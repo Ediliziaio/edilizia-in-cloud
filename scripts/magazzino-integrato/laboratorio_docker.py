@@ -49,8 +49,11 @@ def impronte():
                "warehouse_oda_scan_receipts_v3", "ddt_ricezione", "ddt_consegne", "goods_receipts",
                "fatture_ricevute", "company_costs", "article_families", "campo_rapportini",
                "rendiconti_giornalieri", "appalto_rendiconto_righe")
+    if '--demo2' in sys.argv:
+        import demo2_snapshot
+        tabelle = tuple(sorted(set(tabelle) | set(demo2_snapshot.COLS)))
     return qa.must(" union all ".join(
-        f"select '{t}',count(*),md5(coalesce(string_agg(md5(to_jsonb(r)::text),',' order by r.id),'')) "
+        f"select '{t}',count(*),md5(coalesce(string_agg(md5(jsonb_strip_nulls(to_jsonb(r))::text),',' order by r.id),'')) "
         f"from public.{t} r" for t in tabelle) + " order by 1")
 
 
@@ -123,6 +126,10 @@ def sequenza():
     if qa.must("select to_regprocedure('public.costo_orario_calcolato(uuid)') is null") == 't':
         qa.must("set check_function_bodies=off;"+lab.estratto(20290415100000,67,103))
     qa.must(lab.estratto(20290703200000))
+    if '--demo2' in sys.argv:
+        import demo2_snapshot
+        qa.must(lab.estratto(20281028150000,82,85))
+        demo2_snapshot.carica(qa)
     lotto = "\n".join(lab.estratto(20291213145000 + i * 100) for i in range(9))
     lotto += "\n" + lab.estratto(20291213150000) + lab.estratto(20291213151000) + lab.estratto(20291213152000) + lab.estratto(20291213153000) + lab.estratto(20291213154000)
     verifica = """select count(*) from pg_proc where pronamespace='public'::regnamespace and proname in
@@ -139,6 +146,14 @@ def sequenza():
     qa.must("BEGIN;\n" + lotto + "\nCOMMIT;")
     assert qa.must(verifica) == "4"
     print("PASS 14 migrazioni in ordine, rollback e seconda applicazione")
+    if '--demo2' in sys.argv:
+        # Le colonne aggiunte devono rimanere vuote sui dati storici.
+        assert qa.must('''select not exists(select from warehouse_movements where rendiconto_id is not null or consumo_id is not null)
+           and not exists(select from appalto_rendiconto_righe where prelievo_stock_id is not null or consumo_id is not null)
+           and not exists(select from article_families where acquisto_origine is not null)''')=='t'
+        dopo=impronte()
+        assert dopo==prima, set(dopo.splitlines())-set(prima.splitlines())
+        demo2_snapshot.salva(pg, nome, qa)
     deposito = qa.must(f"select id from warehouses where company_id='{qa.AZ}' and is_active order by id limit 1")
     assert deposito
     articolo = qa.uid()
@@ -181,7 +196,7 @@ def sequenza():
     subprocess.run(pg + ['pg_restore', '--exit-on-error', '-d', ripristino, archivio], check=True)
     qa.ARGS[-1] = ripristino
     assert qa.must(verifica) == "0" and impronte() == prima
-    print("PASS backup pre-migrazione ripristinato su database vuoto, 14 impronte invariate")
+    print("PASS backup ripristinato su database vuoto, impronte invariate",len(prima.splitlines()))
     prova_fusione(False)
     qa.ARGS[-1] = lab.CLONE
 
@@ -205,7 +220,7 @@ def prove(tmp):
     ricostruisci()
     import load_history
     import install_proposals
-    load_history.load_history()
+    load_history.load_history(solo_attori='--demo2' in sys.argv)
     install_proposals.install()
     sequenza()
     if len(sys.argv)==1:
@@ -213,8 +228,8 @@ def prove(tmp):
 
 
 if __name__ == '__main__':
-    if sys.argv[1:] not in ([], ['--solo-lotto'], ['--bimestre'], ['--http'], ['--bimestre','--http']):
-        raise SystemExit('Uso: laboratorio_docker.py [--solo-lotto | --bimestre | --http | --bimestre --http]')
+    if sys.argv[1:] not in (['--demo2'], ['--demo2','--bimestre','--http'], [], ['--solo-lotto'], ['--bimestre'], ['--http'], ['--bimestre','--http']):
+        raise SystemExit('Uso: laboratorio_docker.py [--demo2 [--bimestre --http] | --solo-lotto | --bimestre | --http | --bimestre --http]')
     if not __debug__:
         raise SystemExit("Eseguire senza -O")
     subprocess.run(['docker','run','-d','--rm','--pull=never','--network','none','--user','postgres',

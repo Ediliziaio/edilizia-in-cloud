@@ -54,3 +54,17 @@ it("un errore non equivale a zero residui o zero fatture", () => {
   expect(screen.getByText(/Saldi di cantiere non disponibili/)).toBeVisible();
   expect(screen.getByText(/Verifica delle fatture non disponibile/)).toBeVisible();
 });
+
+it("47/48 · mostra prima gli scoperti anche dopo quattro saldi sospesi e conserva il dettaglio", () => {
+  const saldi = new Map<string, {riga: string; disponibili: number | null}>();
+  for (const riga of ["b","c","d","e"]) saldi.set(riga, { riga, disponibili:null });
+  saldi.set("a", { riga:"a", disponibili:-1.25 });
+  mock.materiali.mockReturnValue({ data: { saldi } });
+  mock.fatture.mockReturnValue({ data: [] });
+  render(<VerificaChiusuraCommessa {...props} />);
+  expect(screen.getByText("Uscite superiori alle consegne registrate (1)")).toBeVisible();
+  expect(screen.getAllByRole("listitem")).toHaveLength(5);
+  expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("Piastrelle · 1,25 mq da riconciliare");
+  expect(screen.getAllByText(/Saldo da verificare/)).toHaveLength(4);
+  expect(saldi.get("a")?.disponibili).toBe(-1.25);
+});

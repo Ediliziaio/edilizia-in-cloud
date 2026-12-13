@@ -18,7 +18,11 @@ export function VerificaChiusuraCommessa({orderId, articoli, magazzino, costi, a
   const materiali = useConsumiMateriali(magazzino ? orderId : null, magazzino, true);
   const fatture = useFattureFornitoriCommessa(orderId, costi, true);
   const nomi = new Map(articoli.map(r => [r.id, r]));
-  const aperti = magazzino ? Array.from(materiali.data?.saldi.values() ?? []).filter(s => s.disponibili !== 0) : [];
+  const saldi = magazzino ? Array.from(materiali.data?.saldi.values() ?? []) : [];
+  const scoperti = saldi.filter(s => s.disponibili != null && s.disponibili < 0);
+  const sospesi = saldi.filter(s => s.disponibili == null);
+  const residui = saldi.filter(s => s.disponibili != null && s.disponibili > 0);
+  const aperti = [...scoperti, ...residui, ...sospesi];
   const verifiche = costi ? fatture.data?.filter(f => f.legame !== "suggerita" && (!f.verificata || f.daControllare)) ?? [] : [];
   const attesaMateriali = magazzino && (materiali.isPending || materiali.isFetching);
   const attesaCosti = costi && (fatture.isPending || fatture.isFetching);
@@ -31,12 +35,14 @@ export function VerificaChiusuraCommessa({orderId, articoli, magazzino, costi, a
     {!attesaMateriali && (erroreMateriali || aperti.length > 0) && <div>
       {erroreMateriali ? <p>{t("Saldi di cantiere non disponibili.")}</p> : <>
         <p>{t("Righe con residui o quantità da verificare")} ({aperti.length})</p>
-        <ul className="list-disc pl-5">
-          {aperti.slice(0, 4).map(s => {
+        {scoperti.length > 0 && <p className="font-medium">{t("Uscite superiori alle consegne registrate")} ({scoperti.length})</p>}
+        <ul className="max-h-48 list-disc overflow-y-auto pl-5">
+          {aperti.map(s => {
             const r = nomi.get(s.riga);
-            return <li key={s.riga} className="break-words">{r?.name || t("Materiale")} · {s.disponibili == null
-              ? t("Saldo da verificare")
-              : [s.disponibili.toLocaleString("it-IT", { maximumFractionDigits: 12 }), r?.unita_misura].filter(Boolean).join(" ")}</li>;
+            const quantita = s.disponibili == null ? t("Saldo da verificare")
+              : [Math.abs(s.disponibili).toLocaleString("it-IT", { maximumFractionDigits: 12 }), r?.unita_misura,
+                s.disponibili < 0 ? t("da riconciliare") : t("disponibili in cantiere")].filter(Boolean).join(" ");
+            return <li key={s.riga} className="break-words">{r?.name || t("Materiale")} · {quantita}</li>;
           })}
         </ul>
       </>}

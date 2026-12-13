@@ -8,6 +8,10 @@ import assert from "node:assert/strict";
 const css = globSync("dist/assets-*/index-*.css");
 assert.equal(css.length, 1);
 const mock = {
+  "@/hooks/useConsumiMateriali": `
+    const saldi = new Map(Array.from({length:20},(_,i)=>[String(i),{riga:String(i),disponibili:i===19?-8:null}]));
+    export const useConsumiMateriali=()=>({data:{saldi}});`,
+  "./OrderDocumentiFornitore": "export const useFattureFornitoriCommessa=()=>({data:[]})",
   "@/integrations/supabase/client": `
     export const supabase = {from(table) {
       if (table !== "warehouse_stock") throw Error(table);
@@ -26,7 +30,7 @@ const bundle = await build({
   write:false, bundle:true, jsx:"automatic", alias:{"@":resolve("src")},
   define:{"process.env.NODE_ENV":'"production"'},
   plugins:[{name:"contesto",setup(b) {
-    b.onResolve({filter:/^@\//}, a=>mock[a.path] ? {path:a.path,namespace:"qa"} : undefined);
+    b.onResolve({filter:/^(@\/|\.\/OrderDocumentiFornitore$)/}, a=>mock[a.path] ? {path:a.path,namespace:"qa"} : undefined);
     b.onLoad({filter:/.*/,namespace:"qa"},a=>({contents:mock[a.path]}));
   }}],
   stdin:{resolveDir:process.cwd(),loader:"tsx",contents:`
@@ -35,13 +39,17 @@ const bundle = await build({
     import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
     import {PrelievoRendiconto} from "@/components/orders/PrelievoRendiconto";
     import {payloadSalva} from "@/lib/rendiconti/rendicontiGiornalieri";
+    import {VerificaChiusuraCommessa} from "@/components/orders/VerificaChiusuraCommessa";
     function Prova(){
       const [riga, set] = useState({categoria:'materiale',descrizione:'Tasselli',quantita:2,unita:'confezioni'});
       window.riga = payloadSalva({righe:[riga]}).righe[0];
       return <PrelievoRendiconto riga={riga} azienda="a" confermato={false} abilitato={true}
         aggiorna={patch=>set({...riga,...patch})}/>;
     }
-    createRoot(document.querySelector("main")).render(<QueryClientProvider client={new QueryClient()}><Prova/></QueryClientProvider>);
+    createRoot(document.querySelector("main")).render(<QueryClientProvider client={new QueryClient()}><Prova/>
+      <VerificaChiusuraCommessa orderId="ordine" magazzino costi={false} apri={tab=>window.tab=tab}
+        articoli={[{id:"19", name:"Tasselli da cantiere", unita_misura:"pz"}]}/>
+      </QueryClientProvider>);
   `},
 });
 for (const [motore,width] of [[webkit,375],[chromium,360],[chromium,1280]]) {
@@ -67,6 +75,14 @@ for (const [motore,width] of [[webkit,375],[chromium,360],[chromium,1280]]) {
     await pulsante("Rimuovi collegamento").click();
     await expect(pulsante("Scarica dal magazzino")).toBeVisible();
     assert.equal(await page.evaluate(()=>window.riga.consumo_id),undefined);
+    const righe = page.getByRole("listitem");
+    await expect(righe).toHaveCount(20);
+    await expect(righe.first()).toContainText("8 pz da riconciliare");
+    await righe.last().scrollIntoViewIfNeeded();
+    await expect(righe.last()).toBeInViewport();
+    await pulsante("Controlla i materiali").click();
+    assert.equal(await page.evaluate(()=>window.tab),"articoli");
+    console.log("PASS chiusura, saldo negativo prioritario e 20 righe navigabili",motore.name(),width);
     console.log("PASS prelievo, confezioni, unità incompatibile, rimozione",motore.name(),width);
   } finally { await browser.close(); }
 }

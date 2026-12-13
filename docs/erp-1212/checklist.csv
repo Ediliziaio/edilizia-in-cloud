@@ -52,26 +52,26 @@ ID,Modulo,Descrizione,Priorità,Stato,Dipendenze,Problema,Soluzione,File,Test,Ev
 51,Integrità,Replay completo,P0,In verifica,Audit 2,Replay integrato prima non eseguibile,Prerequisiti su copia temporanea,laboratorio_ciclo.py + ciclo_rapportino.sql,80-96,VERIFICA-INTEGRATA.md,Mancano reimportazioni e ciclo di cantiere via interfaccia
 52,Integrità,Rettifiche,P1,In verifica,Audit 2,Modalità omessa permetteva rettifica frazionaria su articolo con matricola,Controllo della modalità salvata e della soglia intera,"20291213151000, StockItemDialog.tsx","87,94, articoloInizialeSql",evidenze-lotto.txt,
 53,Inventario,Inventario,P1,In verifica,Audit 2,,,,"27-35,47",VERIFICA-INTEGRATA.md,
-54,Inventario,Residui,P1,In verifica,Audit 2,Chiusura priva di riepilogo residui,Lettura saldi e accesso agli articoli,VerificaChiusuraCommessa.tsx,"47,99",evidenze-lotto.txt,Prova autenticata con rientro da completare
+54,Inventario,Residui,P1,In verifica,Audit 2,Chiusura priva di riepilogo residui,Lettura saldi e accesso agli articoli,VerificaChiusuraCommessa.tsx,"47,99",evidenze-lotto.txt + COPIA-DEMO2.md,Prova autenticata con rientro da completare
 55,Inventario,Attrezzature,P1,Da analizzare,Audit 2,,,,"27-35,47",,
 56,Controllo,Controllo magazzino,P2,In verifica,Audit 2,Giacenze non aggiornate tra schede dopo acquisti,Rilettura tramite segnale acquisti,"financialRefresh.ts, WarehouseStockTab.tsx","90,98",evidenze-lotto.txt,Due utenti autenticati da verificare
-57,Controllo,Controllo commessa,P2,In verifica,Audit 2,Segnalazione di chiusura mancante,Avvisi contestuali alla fase conclusiva,OrderDetail.tsx,"47,48,90,98",evidenze-lotto.txt,
+57,Controllo,Controllo commessa,P2,In verifica,Audit 2,Segnalazione di chiusura mancante,Avvisi contestuali alla fase conclusiva,OrderDetail.tsx,"47,48,90,98",evidenze-lotto.txt + COPIA-DEMO2.md,
 58,Controllo,Anomalie,P2,In verifica,Audit 2,Fatture da verificare visibili solo nella scheda dei costi,Accesso alle fatture in chiusura,VerificaChiusuraCommessa.tsx,"48,99",evidenze-lotto.txt,Rimangono altre classi di anomalie
 59,Controllo,KPI,P2,Da analizzare,Audit 2,,,,"90,98",,
 60,Controllo,UX,P2,In verifica,Audit 2,"Quantità arrotondate, disponibilità e omonimi",Selezione deposito e pezzi espliciti,MaterialiDaRegolarizzare.tsx,"90,98",vitest.txt,
 61,Controllo,Azioni rapide,P2,Da analizzare,Audit 2,,,,"90,98",,
 62,Controllo,Configurazione,P2,Da analizzare,Audit 2,,,,"90,98",,
-63,Qualità,Isolamento,P0,In verifica,Audit 2,Vedi relazione,,,"88-89,97-99",VERIFICA-INTEGRATA.md + COLLAUDO-DEMO2.md,
+63,Qualità,Isolamento,P0,In verifica,Audit 2,Vedi relazione,,,"88-89,97-99",VERIFICA-INTEGRATA.md + COLLAUDO-DEMO2.md + COPIA-DEMO2.md,
 64,Qualità,Scalabilità,P2,In verifica,Audit 2,Troncamento delle righe alla prima pagina,Lettura ordinata e test 1001 righe con gestione errori,"rapportiniApprovati.ts,saldiCantiere.test.ts","88-89,97-99",VERIFICA-INTEGRATA.md + COLLAUDO-DEMO2.md,
-65,Verifica,Matrice,P1,In verifica,Audit 2,Vedi relazione,,,"91-93,100",VERIFICA-INTEGRATA.md,
-66,Verifica,Diagnosi storica,P1,In analisi,Audit 2,17 materiali in 14 rapportini senza riferimenti o provenienza. In Demo 2 sono irrisolti 58 identificativi storici su 7432 voci.,Verifica individuale prima di rettifiche,diagnosi.sql,"91-93,100",README.md · Eccezioni storiche + COLLAUDO-DEMO2.md,
-67,Verifica,Bonifica,P0,In analisi,Audit 2,Ripristino da verificare prima di rettifiche storiche,Backup su archivio temporaneo e ripristino separato,laboratorio_docker.py,"91-93,100",evidenze-lotto.txt,Schema completo e autorizzazione alla bonifica da verificare
+65,Verifica,Matrice,P1,In verifica,Audit 2,Vedi relazione,,,"91-93,100",VERIFICA-INTEGRATA.md + COPIA-DEMO2.md,
+66,Verifica,Diagnosi storica,P1,In analisi,Audit 2,17 materiali in 14 rapportini senza riferimenti o provenienza. In Demo 2 sono irrisolti 58 identificativi storici su 7432 voci. Otto saldi negativi di cantiere per 32 pezzi nella copia.,Verifica individuale prima di rettifiche,diagnosi.sql,"91-93,100",README.md · Eccezioni storiche + COLLAUDO-DEMO2.md + COPIA-DEMO2.md,
+67,Verifica,Bonifica,P0,In analisi,Audit 2,Da verificare su schema integrale,Ripristinati due archivi locali e confrontate 21 tabelle,laboratorio_docker.py e verifica_demo2.py,"91-93,100",evidenze-lotto.txt + COPIA-DEMO2.md,Schema completo e autorizzazione alla bonifica da verificare
 68,Progetto,Checklist,P2,In verifica,Audit 2,Vedi relazione,,,1-100,VERIFICA-INTEGRATA.md,
 69,Progetto,Avanzamento,P2,In verifica,Audit 2,Vedi relazione,,,1-100,VERIFICA-INTEGRATA.md,
 70,Progetto,Priorità,P2,In analisi,Audit 2,Vedi relazione,,,1-100,,
 71,Progetto,Esecuzione,P2,In verifica,Audit 2,Vedi relazione,,,1-100,VERIFICA-INTEGRATA.md,
-72,Progetto,Criteri di accettazione,P1,Bloccato,Audit 2,Matrice incompleta e rilascio da verificare,,,1-100,,Matrice incompleta e rilascio da verificare
-73,Progetto,Report,P2,In verifica,Audit 2,Vedi relazione,,,1-100,VERIFICA-INTEGRATA.md,
+72,Progetto,Criteri di accettazione,P1,Bloccato,Audit 2,Matrice incompleta e rilascio da verificare,,,1-100,COPIA-DEMO2.md,Matrice incompleta e rilascio da verificare
+73,Progetto,Report,P2,In verifica,Audit 2,Vedi relazione,,,1-100,VERIFICA-INTEGRATA.md + COPIA-DEMO2.md,
 74,Progetto,Vincoli,P1,Da analizzare,Audit 2,,,,1-100,,
 F1,Correzione locale,Quota da scorta assente in selezione,P1,Completato e verificato,2,Quota da scorta assente in selezione,Proiezione condivisa,ordinaDalFabbisogno,ordinaDalFabbisogno,vitest.txt,
 F2,Correzione locale,Distinta espansa oltre il residuo,P1,Completato e verificato,2,Distinta espansa oltre il residuo,Blocco posizioni parziali,materialProcurement,materialProcurement,vitest.txt,
