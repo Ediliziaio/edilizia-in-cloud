@@ -165,7 +165,7 @@ describe("salvare la pagina di un numero che non è Operativo", () => {
     expect(await screen.findByRole("radio", { name: /Spento/ })).toBeChecked();
     fireEvent.click(screen.getByRole("radio", { name: /Solo bozze/ }));
     fireEvent.click(screen.getByRole("button", { name: /Salva impostazioni/ }));
-    await waitFor(() => expect(ultimoAggiornamento()?.operational_settings).toEqual({altro:42, bot_enabled:true, care_mode:"review"}));
+    await waitFor(() => expect(ultimoAggiornamento()?.operational_settings).toEqual({altro:42, bot_enabled:false, care_mode:"review"}));
   });
 
   it("rimanda al database il JSON com'era, senza aggiungere le chiavi dei cantieri", async () => {

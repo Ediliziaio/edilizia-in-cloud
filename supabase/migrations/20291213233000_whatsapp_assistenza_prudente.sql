@@ -17,7 +17,7 @@ grant select,insert,update on public.wa_assistenza_turni to service_role;
 create function public.wa_assistenza_registra(p_id uuid,p_topic text,p_auto boolean)
 returns boolean language plpgsql security invoker set search_path='' as $$
 declare m public.whatsapp_messages%rowtype; t public.support_tickets%rowtype;
- high boolean:=p_topic in ('urgenza','reclamo'); notify_admin boolean:=false;
+ high boolean:=p_topic in ('urgenza','reclamo','priorita'); notify_admin boolean:=false;
  can_send boolean:=false; human_active boolean; recipient uuid;
 begin
  select * into strict m from public.whatsapp_messages where id=p_id and direction='inbound';
@@ -32,7 +32,7 @@ begin
    select from public.whatsapp_messages w where w.company_id=m.company_id and w.wa_number_id=m.wa_number_id
    and w.contact_id=m.contact_id and w.direction='outbound' and w.created_at>now()-interval '30 minutes'
    and not exists(select from public.wa_assistenza_turni a where a.line_id=m.wa_number_id and a.contact_id=m.contact_id
-     and a.state='sent' and a.topic in ('saluto','grazie') and a.outbound_id=w.wa_message_id)
+     and a.state='sent' and a.outbound_id=w.wa_message_id)
  );
  can_send:=p_auto and t.id is null and not human_active;
  if t.id is null and (p_topic not in ('saluto','grazie') or not p_auto) then
@@ -68,8 +68,8 @@ end $$;
 revoke all on function public.wa_assistenza_registra(uuid,text,boolean) from public,anon,authenticated;
 grant execute on function public.wa_assistenza_registra(uuid,text,boolean) to service_role;
 
-create function public.wa_assistenza_coda_admin(p_line uuid,p_close uuid default null,p_last uuid default null)
-returns table(ticket uuid,contact uuid,topic text,state text,urgent boolean,received timestamptz,last_id uuid)
+create function public.wa_assistenza_coda_admin(p_line uuid,p_close uuid default null,p_last uuid default null,p_action text default 'close')
+returns table(ticket uuid,contact uuid,topic text,state text,urgent boolean,received timestamptz,last_id uuid,ownership text,subject text)
 language plpgsql security definer set search_path='' as $$
 declare c uuid:=public.get_my_company_id();
 begin
@@ -78,20 +78,34 @@ begin
  then raise exception 'Accesso negato'; end if;
  if p_close is not null then
    if coalesce(public.utente_sola_lettura(c),true) then raise exception 'Sola lettura'; end if;
+   if p_action is null or p_action not in ('take','release','close') then raise exception 'Azione non valida'; end if;
    perform 1 from public.support_tickets where id=p_close and company_id=c for update;
-   update public.support_tickets s set stato='risolto',resolved_at=now(),updated_at=now()
+   update public.support_tickets s set
+    stato=case p_action when 'take' then 'in_lavorazione' when 'release' then 'aperto' else 'risolto' end,
+    assigned_to=case p_action when 'take' then auth.uid() when 'release' then null else s.assigned_to end,
+    resolved_at=case when p_action='close' then now() else null end,updated_at=now()
     where s.company_id=c and s.id=p_close and s.source='whatsapp' and s.stato in ('aperto','in_lavorazione')
+    and case p_action when 'take' then s.assigned_to is null and s.stato='aperto'
+      when 'release' then s.assigned_to=auth.uid()
+      else s.assigned_to=auth.uid() or (s.assigned_to is null and s.stato='aperto') end
+    and not exists(select from public.wa_assistenza_turni w where w.ticket_id=s.id and w.state='pending'
+       and w.created_at>now()-interval '1 minute')
     and p_last=(select a.message_id from public.wa_assistenza_turni a where a.ticket_id=s.id and a.company_id=c
      and a.line_id=p_line and a.contact_id=s.contact_id order by a.created_at desc,a.message_id desc limit 1);
    if not found then raise exception 'Aggiornare la coda'; end if;
  end if;
- return query select s.id,s.contact_id,a.topic,a.state,s.urgenza='alta',a.created_at,a.message_id
+ return query select s.id,s.contact_id,a.topic,a.state,s.urgenza='alta',a.created_at,a.message_id,
+  case when s.assigned_to=auth.uid() then 'mine' when s.assigned_to is null and s.stato='aperto' then 'free' else 'other' end,
+  (select y.topic from public.wa_assistenza_turni y where y.ticket_id=s.id and y.company_id=c
+   and y.line_id=p_line and y.contact_id=s.contact_id
+   order by case y.topic when 'urgenza' then 0 when 'reclamo' then 1 when 'priorita' then 2
+     when 'saluto' then 5 when 'grazie' then 5 when 'verifica' then 4 else 3 end,y.created_at,y.message_id limit 1)
  from public.support_tickets s join lateral (select x.* from public.wa_assistenza_turni x
    where x.company_id=c and x.line_id=p_line and x.contact_id=s.contact_id and x.ticket_id=s.id
    order by x.created_at desc,x.message_id desc limit 1) a on true
  where s.company_id=c and s.source='whatsapp' and s.stato in ('aperto','in_lavorazione')
  order by (s.urgenza='alta') desc,a.created_at limit 50;
 end $$;
-revoke all on function public.wa_assistenza_coda_admin(uuid,uuid,uuid) from public,anon;
-grant execute on function public.wa_assistenza_coda_admin(uuid,uuid,uuid) to authenticated;
+revoke all on function public.wa_assistenza_coda_admin(uuid,uuid,uuid,text) from public,anon;
+grant execute on function public.wa_assistenza_coda_admin(uuid,uuid,uuid,text) to authenticated;
 commit;

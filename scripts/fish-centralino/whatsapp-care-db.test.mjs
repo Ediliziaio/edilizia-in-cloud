@@ -22,7 +22,7 @@ insert into ai_whatsapp_numbers values('${line}','${company}','assistenza',null)
 create table marketing_contacts(id uuid primary key);insert into marketing_contacts values('${contact}');
 create table whatsapp_messages(id uuid primary key,company_id uuid default '${company}',wa_number_id uuid default '${line}',contact_id uuid default '${contact}',direction text default 'inbound',created_at timestamptz default now(),wa_message_id text);
 insert into whatsapp_messages(id) values ('${first}'),('${next}'),('${third}');
-create table support_tickets(id uuid primary key default gen_random_uuid(),company_id uuid,contact_id uuid,titolo text,descrizione text,urgenza text,categoria text,source text,channel_msg_id text,stato text default 'aperto',created_at timestamptz default now(),updated_at timestamptz,resolved_at timestamptz);
+create table support_tickets(assigned_to uuid,id uuid primary key default gen_random_uuid(),company_id uuid,contact_id uuid,titolo text,descrizione text,urgenza text,categoria text,source text,channel_msg_id text,stato text default 'aperto',created_at timestamptz default now(),updated_at timestamptz,resolved_at timestamptz);
 create table profiles(id uuid,company_id uuid,deleted_at timestamptz,is_blocked boolean);
 create table user_roles(user_id uuid,role text);
 create table user_notification_preferences(user_id uuid,task_assigned_in_app boolean);
@@ -51,6 +51,28 @@ create table user_notification_preferences(user_id uuid,task_assigned_in_app boo
     assert.equal(await register(first, "agenda"), false);
     const [row] = await pending();
     assert.equal(row.state, "pending");
+    assert.equal(row.ownership, "free");
+    const act = (action, id = first) =>
+      db.query("select * from wa_assistenza_coda_admin($1,$2,$3,$4)", [
+        line,
+        row.ticket,
+        id,
+        action,
+      ]);
+    await assert.rejects(act("delete"), /Azione non valida/);
+    await act("take");
+    assert.equal((await pending())[0].ownership, "mine");
+    await db.exec(
+      `create or replace function auth.uid() returns uuid language sql as $$select '${other}'::uuid$$;`,
+    );
+    assert.equal((await pending())[0].ownership, "other");
+    for (const action of ["take", "release", "close"])
+      await assert.rejects(act(action), /Aggiornare/);
+    await db.exec(
+      `create or replace function auth.uid() returns uuid language sql as $$select '${contact}'::uuid$$;`,
+    );
+    await act("release");
+    assert.equal((await pending())[0].ownership, "free");
     await assert.rejects(pending(other), /Accesso negato/);
     assert.equal(await register(next, "reclamo"), false);
     assert.equal((await pending()).length, 1);
@@ -62,7 +84,15 @@ create table user_notification_preferences(user_id uuid,task_assigned_in_app boo
         id,
       ]);
     await assert.rejects(close(first), /Aggiornare/);
-    await close(next);
+    const thanks = crypto.randomUUID();
+    await db.query(
+      "insert into whatsapp_messages(id,created_at) values ($1,now()+interval '1 second')",
+      [thanks],
+    );
+    assert.equal(await register(thanks, "grazie"), false);
+    assert.equal((await pending())[0].subject, "reclamo");
+    assert.equal((await pending())[0].topic, "grazie");
+    await close(thanks);
     assert.deepEqual(await pending(), []);
     assert.equal(await register(third, "preventivo", false), false);
     assert.equal((await pending())[0].state, "review");

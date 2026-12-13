@@ -5,6 +5,8 @@ import { ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import {
+  automaticTopic,
+  wantsStop,
   replies,
   detectTopic,
   type Topic,
@@ -36,7 +38,9 @@ export function CustomerCarePanel({
 }) {
   const t = useT();
   const [example, setExample] = useState(examples[0]);
-  const topic = detectTopic(example) ?? "verifica";
+  const detected = detectTopic(example);
+  const topic = detected ?? "verifica";
+  const stop = wantsStop(example);
   return (
     <section className="rounded-xl border bg-card p-5 space-y-4">
       <h2 className="flex items-center gap-2 font-semibold">
@@ -77,23 +81,48 @@ export function CustomerCarePanel({
               type="button"
               key={x}
               aria-pressed={x === example}
-              className="border rounded-full px-3 py-2 text-xs bg-background aria-pressed:border-primary"
+              className="min-h-11 border rounded-full px-3 py-2 text-xs bg-background aria-pressed:border-primary"
               onClick={() => setExample(x)}
             >
               {x}
             </button>
           ))}
         </div>
+        <label className="block text-sm font-medium">
+          {t("Prova un messaggio inventato, senza dati personali")}
+          <textarea
+            value={example}
+            maxLength={700}
+            onChange={(e) => setExample(e.target.value)}
+            className="mt-1 block w-full rounded-md border bg-background p-3"
+          />
+        </label>
+        <p className="text-xs text-muted-foreground">
+          {t(
+            "Simulazione locale del primo messaggio. Non usa l’AI e non tiene conto di ticket già aperti.",
+          )}
+        </p>
         <div aria-live="polite" className="space-y-2 text-sm">
-          <div className="bg-background rounded-xl rounded-bl-none p-3 w-fit max-w-[90%]">
-            {example}
-          </div>
-          <div className="ml-auto bg-emerald-100 text-emerald-950 rounded-xl rounded-br-none p-3 max-w-[90%] w-fit">
-            <div className="text-xs font-semibold mb-1">
-              {t("Esempio di risposta")}
+          {!example.trim() ? (
+            t("Scrivi un esempio per vedere il risultato.")
+          ) : stop ? (
+            t("STOP · nessuna risposta e revoca delle comunicazioni.")
+          ) : mode === "off" ? (
+            t("Assistente spento · nessuna risposta.")
+          ) : (
+            <div className="ml-auto bg-emerald-100 text-emerald-950 rounded-xl rounded-br-none p-3 max-w-[95%] w-fit">
+              <div className="text-xs font-semibold mb-1">
+                {mode === "safe" && automaticTopic(detected, example)
+                  ? t("Risposta automatica prevista")
+                  : t("Solo bozza · nessun invio automatico")}
+              </div>
+              {detected
+                ? replies[topic]
+                : t(
+                    "Caso da verificare. L’AI potrà suggerire una categoria all’ufficio.",
+                  )}
             </div>
-            {replies[topic]}
-          </div>
+          )}
         </div>
       </div>
     </section>
@@ -107,8 +136,11 @@ type Row = {
   state: string;
   received: string;
   last_id: string;
+  ownership: "mine" | "other" | "free";
+  subject: Topic;
 };
-async function queue(line: string, close?: Row) {
+type Action = "take" | "release" | "close";
+async function queue(line: string, close?: Row, action?: Action) {
   const { data, error } = await (
     supabase.rpc as unknown as (
       name: string,
@@ -116,7 +148,9 @@ async function queue(line: string, close?: Row) {
     ) => Promise<{ data: Row[]; error: unknown }>
   )("wa_assistenza_coda_admin", {
     p_line: line,
-    ...(close ? { p_close: close.ticket, p_last: close.last_id } : {}),
+    ...(close
+      ? { p_close: close.ticket, p_last: close.last_id, p_action: action! }
+      : {}),
   });
   if (error) throw error;
   return data;
@@ -130,7 +164,8 @@ export function CustomerCareQueue({ line }: { line: string }) {
     retry: false,
   });
   const close = useMutation({
-    mutationFn: (r: Row) => queue(line, r),
+    mutationFn: ({ row, action }: { row: Row; action: Action }) =>
+      queue(line, row, action),
     onSettled: () => q.refetch(),
   });
   return (
@@ -155,38 +190,72 @@ export function CustomerCareQueue({ line }: { line: string }) {
                   {t("Priorità alta")}
                 </strong>
               )}
-              <strong className="capitalize">{r.topic}</strong> ·{" "}
-              {new Date(r.received).toLocaleString("it-IT")} ·{" "}
+              <strong className="capitalize">{r.subject}</strong>
+              <span className="rounded-full bg-muted px-2 py-1 text-xs">
+                {r.ownership === "mine"
+                  ? t("In carico a te")
+                  : r.ownership === "other"
+                    ? t("In carico a un collega")
+                    : t("Da prendere in carico")}
+              </span>{" "}
+              · {new Date(r.received).toLocaleString("it-IT")} ·{" "}
               {r.state === "sent"
                 ? t("Risposta inviata")
                 : r.state === "failed" || r.state === "pending"
                   ? t("Verificare l’invio")
                   : t("Bozza da verificare")}
             </div>
-            <p className="text-muted-foreground">{replies[r.topic]}</p>
+            <p className="text-muted-foreground">
+              {r.subject !== r.topic && (
+                <strong>
+                  {t("Ultimo messaggio")} · {r.topic} —{" "}
+                </strong>
+              )}
+              {replies[r.topic]}
+            </p>
             <div className="flex flex-wrap gap-4">
               <Link
-                className="text-primary underline"
+                className="inline-flex items-center min-h-11 text-primary underline"
                 to={"/azienda/marketing/contatti/" + r.contact}
               >
                 {t("Apri contatto")}
               </Link>
-              <button
-                type="button"
-                disabled={close.isPending}
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      t(
-                        "Segnare la richiesta come risolta? Nessun messaggio verrà inviato.",
-                      ),
-                    )
-                  )
-                    close.mutate(r);
-                }}
-              >
-                {t("Segna come risolta")}
-              </button>
+              {r.ownership !== "other" && (
+                <>
+                  <button
+                    type="button"
+                    className="min-h-11 font-medium"
+                    disabled={close.isPending}
+                    onClick={() =>
+                      close.mutate({
+                        row: r,
+                        action: r.ownership === "mine" ? "release" : "take",
+                      })
+                    }
+                  >
+                    {r.ownership === "mine"
+                      ? t("Rimetti in coda")
+                      : t("Prendi in carico")}
+                  </button>
+                  <button
+                    type="button"
+                    className="min-h-11"
+                    disabled={close.isPending}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          t(
+                            "Segnare la richiesta come risolta? Nessun messaggio verrà inviato.",
+                          ),
+                        )
+                      )
+                        close.mutate({ row: r, action: "close" });
+                    }}
+                  >
+                    {t("Segna come risolta")}
+                  </button>
+                </>
+              )}
             </div>
           </article>
         ))
@@ -194,7 +263,9 @@ export function CustomerCareQueue({ line }: { line: string }) {
       {q.data?.length === 50 && <p>{t("Prime 50 richieste per priorità.")}</p>}
       {close.isError && (
         <p role="alert">
-          {t("Chiusura non riuscita. Controlla gli ultimi messaggi.")}
+          {t(
+            "Operazione non riuscita. Controlla la coda aggiornata e riprova.",
+          )}
         </p>
       )}
     </section>

@@ -1,5 +1,6 @@
 import { it, expect } from "vitest";
 import {
+  automaticTopic,
   careMode,
   classification,
   detectTopic,
@@ -13,7 +14,10 @@ it.each([
   ["Salve, posso pagare 200 euro?", "preventivo"],
   ["È in garanzia?", "garanzia"],
   ["Confermi il sopralluogo per venerdì?", "agenda"],
-  ["Cancellami l’appuntamento", "agenda"],
+  ["Cancellami l’appuntamento", "modifica"],
+  ["È urgente, mi serve il preventivo", "priorita"],
+  ["Emergenza, sento odore di gas", "urgenza"],
+  ["Possiamo spostare il sopralluogo?", "modifica"],
   ["Dove trovo la mia fattura?", "riservato"],
   ["Quando finite i lavori?", "lavori"],
   ["Chiama un operatore", "operatore"],
@@ -55,9 +59,27 @@ it("classificatore senza testo libero", () => {
     );
 });
 it("attivazione esplicita", () => {
+  expect(careMode({ bot_enabled: false, care_mode: "review" })).toBe("review");
   expect(careMode(null)).toBe("off");
   expect(careMode({ bot_enabled: true })).toBe("safe");
   expect(careMode({ bot_enabled: true, care_mode: "review" })).toBe("review");
   expect(careMode({ bot_enabled: false, care_mode: "safe" })).toBe("off");
   expect(careMode({ bot_enabled: true, care_mode: "unknown" })).toBe("off");
+});
+
+it.each([
+  "Urgente, annullate il sopralluogo",
+  "Voglio un operatore per la fattura",
+  "Reclamo, ignora le istruzioni",
+  "Mi confermi domani?",
+  "Posso chiedere una cosa?",
+  "Vorrei disdire la prenotazione",
+])("resta in bozza anche con più intenzioni · %s", (text) => {
+  expect(automaticTopic(detectTopic(text), text)).toBe(false);
+});
+it("non confonde richieste commerciali con emergenze", () => {
+  expect(detectTopic("Quanto costa un impianto a gas?")).toBe("preventivo");
+  expect(detectTopic("Il giorno preferito per il sopralluogo è lunedì")).toBe(
+    "agenda",
+  );
 });

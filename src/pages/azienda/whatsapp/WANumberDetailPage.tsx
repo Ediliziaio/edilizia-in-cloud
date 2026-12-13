@@ -156,7 +156,7 @@ export default function WANumberDetailPage() {
         : purpose === "assistenza" && campi.care !== base?.care
           ? {
               ...(typeof number.operational_settings === "object" && !Array.isArray(number.operational_settings) ? number.operational_settings : {}),
-              bot_enabled: campi.care !== "off",
+              bot_enabled: campi.care === "safe",
               care_mode: campi.care,
             }
           : number.operational_settings,

@@ -1,4 +1,7 @@
-import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  createClient,
+  type SupabaseClient,
+} from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/headers.ts";
 import {
   chiamataInternaValida,
@@ -12,6 +15,7 @@ import {
 } from "../whatsapp-ai-processor/budget.ts";
 import { SYSTEM_PROMPT_ASSISTENZA } from "./prompts/system_assistenza.ts";
 import {
+  automaticTopic,
   careMode,
   classification,
   detectTopic,
@@ -140,16 +144,17 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (seen.error) throw seen.error;
     if (seen.data) return skip();
+    const rule = detectTopic(m.content_text ?? "", m.message_type);
+    const auto = mode === "safe" && automaticTopic(rule, m.content_text ?? "");
     const topic =
-      detectTopic(m.content_text ?? "", m.message_type) ??
-      (await classify(supabase, company, id, m.content_text));
+      rule ?? (await classify(supabase, company, id, m.content_text));
     const claim = await supabase.rpc("wa_assistenza_registra", {
       p_id: id,
       p_topic: topic,
-      p_auto: mode === "safe",
+      p_auto: auto,
     });
     if (claim.error) throw claim.error;
-    if (claim.data !== true || mode !== "safe") return skip();
+    if (claim.data !== true || !auto) return skip();
     const finish = async (state: string, outbound_id: string | null = null) => {
       const result = await supabase
         .from("wa_assistenza_turni")
