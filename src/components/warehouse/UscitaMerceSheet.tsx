@@ -341,9 +341,16 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
 
   const erroreRighe = validaRigheUscita(entries);
   const canRegister = canWrite && !outcomeUnknown && !warehousesError && warehouses.some((warehouse) => warehouse.id === warehouseId) && destinatarioValid && !erroreRighe;
-  const availability = useMovementAvailability(companyId, warehouseId, entries, destTipo === "cantiere" ? orderId : undefined, step === "review");
+  const availability = useMovementAvailability(companyId, warehouseId, entries, destTipo === "cantiere" ? orderId : undefined, open && canWrite && step !== "scan");
+  const avvisoQuantita = step === "context" && !erroreRighe && availability.data && !availability.isFetching && !availability.isError
+    ? movementAvailabilityError(entries, availability.data) : null;
   const availabilityProblem = step !== "review" ? null : availability.isLoading || availability.isFetching ? tr("Verifica della disponibilità in corso…") : availability.isError ? tr("Disponibilità non verificabile. Torna alle righe e riprova; i dati inseriti sono conservati.") : movementAvailabilityError(entries, availability.data);
-  const requestReview = () => { setSubmitError(null); setStep("review"); };
+  const requestReview = () => {
+    // Consenti di recuperare una lettura fallita o una disponibilità cambiata anche a righe invariate.
+    if (step === "context" && (availability.isError || avvisoQuantita)) void availability.refetch();
+    setSubmitError(null);
+    setStep("review");
+  };
 
   function buildDestinatario(): UscitaDestinatario {
     if (destTipo === "cliente" && selectedAnagrafica) {
@@ -684,6 +691,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
               entries={entries}
               onEntriesChange={setEntries}
             />
+            {avvisoQuantita && <p role="alert" className="text-sm font-medium text-destructive">{avvisoQuantita}</p>}
             {isMobile ? (
               <Button
                 type="button"

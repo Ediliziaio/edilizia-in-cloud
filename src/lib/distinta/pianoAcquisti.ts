@@ -1,4 +1,5 @@
-import { normalizzaTesto, normalizzaUnita } from "./generaDistinta";
+import { unitaConsumoConfrontabile } from "./consumiMateriali";
+import { normalizzaTesto } from "./generaDistinta";
 import { codiceStockDiverso, contenutoConfezione, convertiInConfezioni, nomiInConflitto, type MaterialeCollegato, type VoceMagazzino } from "./collegaArticoli";
 import { ODA_STATI_EMESSI } from "@/lib/odaStatus";
 import type { ProcurementCoverage } from "@/lib/orders/materialProcurement";
@@ -22,6 +23,7 @@ export interface ContestoAcquisti {
 export interface AcquistoPianificato {
   trasferimento?: { quantita: number; residuo: number };
   chiave: string; materiale: MaterialeCollegato;
+  inRitardo?: number;
   necessario: number; ordinato: number; inBozza: number; daMagazzino: number;
   /** null: dati incompleti, nessuna quantità da comprare presentata come certa. */
   daComprare: number | null; nuovoOrdine: number | null;
@@ -33,7 +35,7 @@ export interface AcquistoPianificato {
 }
 const q = (n: number) => Math.round(n * 1e6) / 1e6;
 const unita = (u: string | null | undefined) => {
-  const n = normalizzaUnita(u);
+  const n = unitaConsumoConfrontabile(u);
   return ["cad", "cadauno", "n", "nr", "pz"].includes(n) ? "pz" : n;
 };
 const validaData = (s: string | null | undefined): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
@@ -80,7 +82,23 @@ export function pianoAcquisti(materiali: MaterialeCollegato[], c: ContestoAcquis
     indicizza(perNome, normalizzaTesto(voce.name), voce);
     indicizza(perCodice, voce.internal_code?.trim().toUpperCase() ?? "", voce);
   }
-  const dataDi = (m: MaterialeCollegato) => c.esistenti.find(e => e.chiave_materiale === m.chiave)?.data_fabbisogno ?? c.fasi.find(f => f.id === m.phase_id)?.start_date ?? null;
+  const perMateriale = new Map<string, MaterialeEsistente>();
+  const ambigui = new Set<string>();
+  for (const e of c.esistenti) {
+    if (e.chiave_materiale == null) continue;
+    const precedente = perMateriale.get(e.chiave_materiale);
+    if (precedente && precedente.id !== e.id) ambigui.add(e.chiave_materiale);
+    else perMateriale.set(e.chiave_materiale, e);
+  }
+  const perFase = new Map(c.fasi.map(f => [f.id, f.start_date]));
+  const perRiga = new Map<string, ProcurementCoverage[]>();
+  for (const r of c.coperture) {
+    if (!r.order_item_id) continue;
+    const gruppo = perRiga.get(r.order_item_id);
+    if (gruppo) gruppo.push(r);
+    else perRiga.set(r.order_item_id, [r]);
+  }
+  const dataDi = (m: MaterialeCollegato) => perMateriale.get(m.chiave)?.data_fabbisogno ?? (m.phase_id ? perFase.get(m.phase_id) : null) ?? null;
   const ordinati = [...materiali].sort((a, b) => (dataDi(a) ?? "9999").localeCompare(dataDi(b) ?? "9999") || a.chiave.localeCompare(b.chiave));
   const risultati = new Map<string, AcquistoPianificato>();
   for (const m of ordinati) {
@@ -93,7 +111,11 @@ export function pianoAcquisti(materiali: MaterialeCollegato[], c: ContestoAcquis
     if (riscontriTavolaObsoleti(m.origini, c.conteggiTavole ?? [])) { incompleto = true; avvisi.push("Il conteggio della tavola è cambiato: confrontalo e conferma di nuovo la quantità prima di acquistare."); }
     const necessario = Number(m.quantita_calcolata);
     if (!Number.isFinite(necessario) || necessario < 0) { incompleto = true; avvisi.push("Quantità prevista non valida"); }
-    const esistente = c.esistenti.find(e => e.chiave_materiale === m.chiave);
+    const esistente = perMateriale.get(m.chiave);
+    if (ambigui.has(m.chiave)) {
+      incompleto = true;
+      avvisi.push("Più righe di commessa per lo stesso materiale. Verifica gli abbinamenti.");
+    }
     const fattoreEsistente = esistente?.unita_misura ? fattoreUnita(esistente.unita_misura, m, m.collegamento?.nome) : 1;
     if (fattoreEsistente === null) { incompleto = true; avvisi.push("Unità dell'articolo modificata rispetto al documento: verifica la conversione"); }
     const riservaArticolo = esistente?.stock_item_id && esistente.auto_deducted === true ? esistente.quantity : esistente?.quantity_reserved;
@@ -103,15 +125,42 @@ export function pianoAcquisti(materiali: MaterialeCollegato[], c: ContestoAcquis
     const attesoArticolo = m.conversione && esistente?.unita_misura && unita(esistente.unita_misura) === unita(m.conversione.unita)
       ? m.conversione.quantita : fattoreEsistente ? necessario / fattoreEsistente : null;
     if (esistente?.quantity != null && attesoArticolo != null && Math.abs(Number(esistente.quantity) - attesoArticolo) > 0.0001) { incompleto = true; avvisi.push("Quantità dell'articolo modificata rispetto al documento: riconcilia il fabbisogno"); }
-    let ordinato = 0, inBozza = 0;
-    for (const r of c.coperture.filter(r => r.order_item_id === esistente?.id)) {
+    let ordinato = 0, inBozza = 0, inRitardo = 0;
+    const viste = new Map<string, ProcurementCoverage>();
+    for (const r of perRiga.get(esistente?.id ?? "") ?? []) {
+      const precedente = viste.get(r.id);
+      if (precedente) {
+        if (precedente.quantity !== r.quantity || precedente.quantity_received !== r.quantity_received ||
+            precedente.unit_of_measure !== r.unit_of_measure || precedente.purchase_orders.id !== r.purchase_orders.id ||
+            precedente.purchase_orders.status !== r.purchase_orders.status ||
+            precedente.purchase_orders.expected_delivery_date !== r.purchase_orders.expected_delivery_date) {
+          incompleto = true;
+          avvisi.push("Versioni discordanti della stessa riga di acquisto");
+        }
+        continue;
+      }
+      viste.set(r.id, r);
       const stato = r.purchase_orders.status;
       if (stato === "annullato") continue;
       const fattore = fattoreUnita(r.unit_of_measure, m, m.collegamento?.nome);
-      if (fattore === null || !Number.isFinite(Number(r.quantity)) || Number(r.quantity) < 0) { incompleto = true; avvisi.push("Unità o quantità dell'ordine da verificare"); continue; }
-      if (stato === "bozza") inBozza += Number(r.quantity) * fattore;
-      else if ((ODA_STATI_EMESSI as readonly string[]).includes(stato)) ordinato += Number(r.quantity) * fattore;
-      if (Number(r.quantity_received) < Number(r.quantity) && validaData(r.purchase_orders.expected_delivery_date) && validaData(dataDi(m)) && r.purchase_orders.expected_delivery_date > dataDi(m)!) avvisi.push(`Consegna ${r.purchase_orders.oda_number} dopo l'inizio della fase`);
+      const ricevuto = Number(r.quantity_received);
+      if (fattore === null || r.quantity == null || !Number.isFinite(Number(r.quantity)) || Number(r.quantity) < 0 ||
+          r.quantity_received == null || !Number.isFinite(ricevuto) || ricevuto < 0 || ricevuto > Number(r.quantity) ||
+          (stato === "ricevuto" && ricevuto !== Number(r.quantity)) || (stato === "bozza" && ricevuto > 0)) { incompleto = true; avvisi.push("Unità o quantità dell'ordine da verificare"); continue; }
+      if (stato === "bozza") {
+        inBozza += Number(r.quantity) * fattore;
+      } else if ((ODA_STATI_EMESSI as readonly string[]).includes(stato)) {
+        ordinato += Number(r.quantity) * fattore;
+        const prevista = r.purchase_orders.expected_delivery_date;
+        const serve = dataDi(m);
+        if (ricevuto < Number(r.quantity) && validaData(prevista) && validaData(serve) && prevista > serve) {
+          inRitardo += (Number(r.quantity) - ricevuto) * fattore;
+          avvisi.push(`Consegna ${r.purchase_orders.oda_number} dopo l'inizio della fase`);
+        }
+      } else {
+        incompleto = true;
+        avvisi.push("Stato dell'ordine da verificare");
+      }
     }
     ordinato = q(ordinato); inBozza = q(inBozza);
     let residuo = Math.max(0, necessario - ordinato), daMagazzino = riservaNota ? Math.min(residuo, riservato) : 0;
@@ -139,7 +188,7 @@ export function pianoAcquisti(materiali: MaterialeCollegato[], c: ContestoAcquis
       const fattore = fattoreUnita(stock.unita_misura, m, stock.name);
       if (fattore === null) { incompleto = true; avvisi.push("Giacenza con unità diversa: verifica la conversione"); continue; }
       const disponibile = Number(stock.quantity_available);
-      if (!Number.isFinite(disponibile) || disponibile < 0) { incompleto = true; avvisi.push("Disponibilità di magazzino non valida"); break; }
+      if (stock.quantity_available == null || !Number.isFinite(disponibile) || disponibile < 0) { incompleto = true; avvisi.push("Disponibilità di magazzino non valida"); break; }
       // Il libero di un altro cantiere è solo una simulazione, al netto delle bozze.
       const limite = esterno(stock) ? residuo - inBozza - trasferibile : residuo;
       const quota = q(Math.min(limite, Math.max(0, disponibile - (usato.get(stock.id) ?? 0)) * fattore));
@@ -167,7 +216,7 @@ export function pianoAcquisti(materiali: MaterialeCollegato[], c: ContestoAcquis
     const dataServe = validaData(dataDi(m)) ? dataDi(m) : null;
     const dataOrdine = dataServe ? new Date(`${dataServe}T00:00:00Z`) : null;
     dataOrdine?.setUTCDate(dataOrdine.getUTCDate() - anticipo);
-    risultati.set(m.chiave, { chiave: m.chiave, materiale: m, necessario, ordinato, inBozza, daMagazzino,
+    risultati.set(m.chiave, { chiave: m.chiave, materiale: m, necessario, ordinato, inBozza, daMagazzino, inRitardo: q(inRitardo),
       trasferimento: nuovoOrdine !== null && trasferibile > 0 ? { quantita: trasferibile, residuo: q(nuovoOrdine - trasferibile) } : undefined,
       daComprare, nuovoOrdine, acquisto: nuovoOrdine == null ? null : { quantita: confezione && !confezione.comune ? confezione.quantita : nuovoOrdine, unita: confezione && !confezione.comune ? confezione.unita : m.unita_misura },
       dataServe, ordinaEntro: nuovoOrdine != null && nuovoOrdine > 0 ? dataOrdine?.toISOString().slice(0, 10) ?? null : null,

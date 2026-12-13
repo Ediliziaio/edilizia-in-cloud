@@ -2,7 +2,11 @@
 
 **Pubblicazione sospesa.** Il ramo locale `codex/erp-verifica-1312` integra la revisione `67acf707d` di main. Sono entrati 29 commit. Il conflitto nella prova di selezione di una voce di listino è stato risolto mantenendo l'apertura dei dettagli e il contesto delle query. Commit di integrazione `118dd6c75`. Correzione della scheda di magazzino e collaudi nel commit `66dcf7667`. Nessuna scrittura sui servizi remoti.
 
-## Stato aggiornato al commit locale 13b08758d
+## Verifica successiva su Demo Azienda 2
+
+Il [collaudo della demo](COLLAUDO-DEMO2.md) aggiorna i risultati con 14 migrazioni locali e il ramo allineato al commit di main `6048e4296`. La matrice contiene 33 scenari superati su clone, 66 parziali e uno bloccato. La checklist aggiornata ha 48 sezioni in verifica, 18 da analizzare, 7 in analisi e una bloccata. Nessuna certificazione integrale o pubblicazione.
+
+## Situazione precedente al commit locale 13b08758d
 
 La [checklist](checklist.csv) distingue le 74 sezioni del mandato dalle 40 verifiche locali F1–F40, che ne coprono singole parti. Delle 74 sezioni, 45 sono in verifica, 7 in analisi, 21 da analizzare e una bloccata. Nessuna sezione è certificata in tutti i suoi requisiti. L’indice rigoroso di completamento integrale è quindi 0/74. I test parziali e le verifiche locali non aumentano questo indice.
 
@@ -58,4 +62,4 @@ Una prova preesistente cercava il menu Silvio rimosso da `e80ea95ab`. Eliminata 
 3. **Contabilità.** La protezione dalla ripetizione copre la stessa bozza. Un costo già presente in una fattura e reinserito in una nuova scheda manuale richiede ancora riconciliazione. Nessuna rettifica retroattiva su aziende reali. Riesaminare periodi chiusi, note di credito, fusioni e collegamenti con i documenti storici.
 4. **Rilascio.** Eseguire i test HTTP e il percorso completo ordine, DDT, fattura, rapportino e rendiconto con utenti di due aziende. Verificare il ripristino su copia. Per la scheda, ripristinare prima il client compatibile e successivamente ritirare la nuova procedura solo quando nessun client la usa più. Ritirare la procedura non annulla i dati già confermati. Nessun rilascio o controllo post-rilascio effettuato.
 
-[Matrice ERP](matrice.csv) aggiornata con le prove parziali 40, 41, 47, 48, 61, 82, 90, 92 e 95. 29 casi superati sul clone storico, 70 parziali incluso il caso 64, uno bloccato (100). [Scenari supplementari](scenari-rapportini.csv) con 13 prove parziali e 22 da eseguire. Il completamento integrale resta da dimostrare.
+[Matrice ERP](matrice.csv) aggiornata con le prove parziali 40, 41, 47, 48, 61, 82, 90, 92 e 95. Lo stato aggiornato è riportato in apertura. [Scenari supplementari](scenari-rapportini.csv) con 13 prove parziali e 22 da eseguire. Il completamento integrale resta da dimostrare.

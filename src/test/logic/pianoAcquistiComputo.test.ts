@@ -172,3 +172,52 @@ describe("rettifiche al piano operativo", () => {
     expect(iniziale).toEqual(copia);
   });
 });
+
+describe("Copertura degli ordini al cambio di data e dopo sincronizzazione", () => {
+  const calcola = (coperture: ContestoAcquisti["coperture"], data = "2027-03-01") =>
+    pianoAcquisti([materiale("m1")], contesto({
+      esistenti: [{ id: "oi1", chiave_materiale: "m1", stock_item_id: null, data_fabbisogno: data }],
+      coperture,
+    }))[0];
+  const parziale = { ...ordine("parziale", 100), quantity_received: 40,
+    purchase_orders: { ...ordine("parziale").purchase_orders, expected_delivery_date: "2027-03-10" } };
+  it("77,75 · evidenzia solo il residuo in ritardo, senza riordinare e ricalcola alla nuova data", () => {
+    expect(calcola([parziale])).toMatchObject({ inRitardo: 60, nuovoOrdine: 0 });
+    expect(calcola([parziale], "2027-03-10")).toMatchObject({ inRitardo: 0, nuovoOrdine: 0 });
+    expect(calcola([{ ...parziale, quantity_received: 100 }]).inRitardo).toBe(0);
+  });
+  it("79 · lo stesso identificativo pesa una volta, versioni discordanti richiedono verifica", () => {
+    expect(calcola([ordine(), ordine()]).nuovoOrdine).toBe(80);
+    expect(calcola([ordine(), ordine("confermato", 25)]).nuovoOrdine).toBeNull();
+    expect(calcola([ordine(), { ...ordine(), id: "altra" }]).nuovoOrdine).toBe(60);
+  });
+  it.each([NaN, Infinity, -1, 21])("16 · blocca proposte se le quantità ricevute sono incoerenti (%s)", quantity_received => {
+    expect(calcola([{ ...ordine(), quantity_received }]).nuovoOrdine).toBeNull();
+  });
+  it("76 · annullati esclusi e stati sconosciuti da verificare", () => {
+    expect(calcola([ordine("annullato")]).nuovoOrdine).toBe(100);
+    expect(calcola([ordine("in_verifica")]).nuovoOrdine).toBeNull();
+    expect(calcola([ordine("ricevuto")]).nuovoOrdine).toBeNull();
+  });
+  it("68–72 · conserva le quantità in 1000 combinazioni di ordini, bozze e disponibilità", () => {
+    for (let i = 0; i < 1000; i++) {
+      const liberi = (i % 10) * 11, emessi = Math.floor(i / 10) % 10 * 12, bozze = Math.floor(i / 100) * 13;
+      const [r] = pianoAcquisti([materiale("m1")], contesto({
+        magazzino: [stock({ quantity_available: liberi })],
+        esistenti: [{ id: "oi1", chiave_materiale: "m1", stock_item_id: null }],
+        coperture: [ordine("confermato", emessi), { ...ordine("bozza", bozze), id: "in-bozza" }],
+      }));
+      expect(r.nuovoOrdine).toBe(Math.max(0, 100 - liberi - emessi - bozze));
+      expect(r.daMagazzino).toBeLessThanOrEqual(liberi);
+    }
+  });
+});
+
+it("due riferimenti di commessa diversi per la stessa chiave impediscono una proposta incerta", () => {
+  const [r] = pianoAcquisti([materiale("m1")], contesto({
+    esistenti: ["oi1", "oi2"].map(id => ({ id, chiave_materiale: "m1", stock_item_id: null as string | null })),
+    coperture: [ordine()],
+  }));
+  expect(r.nuovoOrdine).toBeNull();
+  expect(r.avvisi.join(" ")).toContain("Più righe di commessa");
+});

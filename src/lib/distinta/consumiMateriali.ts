@@ -33,8 +33,8 @@ export interface ConsumoArticolo {
   perFase: Map<string | null, number>;
   /** Righe in un'unità diversa da quella dell'articolo: si mostrano, non si confrontano. */
   altreUnita: Map<string, number>;
-  /** Prodotti di magazzino diversi raccolti sotto l'articolo: nome → quantità e unità. */
-  componenti: Map<string, { quantita: number; unita: string }>;
+  /** Prodotti di magazzino diversi raccolti sotto l'articolo: ID e unità → nome e quantità. */
+  componenti: Map<string, { nome: string; quantita: number; unita: string }>;
   /** Quanti rapportini approvati lo citano. */
   rapportini: number;
 }
@@ -48,7 +48,7 @@ const numero = (v: unknown): number | null => {
 const arrotonda = (n: number) => Math.round(n * 10000) / 10000;
 
 /** Le unità di confezione che il campo scrive al plurale: «sacchi» è «sacco». */
-const SINGOLARE: Record<string, string> = { sacchi: "sacco", confezioni: "confezione", rotoli: "rotolo", secchi: "secchio", bancali: "bancale", "m²": "mq", "m³": "mc" };
+const SINGOLARE: Record<string, string> = { sacchi: "sacco", "conf.": "confezione", conf: "confezione", confezioni: "confezione", rotoli: "rotolo", secchi: "secchio", bancali: "bancale", "m²": "mq", "m³": "mc" };
 export const unitaConsumoConfrontabile = (u: string | null | undefined) => { const n = normalizzaUnita(u); return normalizzaUnita(SINGOLARE[n] ?? n); };
 
 const unita = unitaConsumoConfrontabile;
@@ -100,9 +100,9 @@ export function consumiPerArticolo(
       const prodotto = typeof e.stock_item_id === "string" && e.stock_item_id ? e.stock_item_id : null;
       if (prodotto && prodotto !== (a.stock ?? null)) {
         const nome = typeof e.nome === "string" && e.nome.trim() ? e.nome.replace(/^DEMO · /, "").trim() : "Altro materiale";
-        const k = `${nome}|${ur}`;
+        const k = `${prodotto}|${ur}`;
         const prima = c.componenti.get(k);
-        c.componenti.set(k, { quantita: arrotonda((prima?.quantita ?? 0) + q), unita: ur });
+        c.componenti.set(k, { nome: prima?.nome ?? nome, quantita: arrotonda((prima?.quantita ?? 0) + q), unita: ur });
         continue;
       }
       if (ur === ua && misurabile(ua)) {

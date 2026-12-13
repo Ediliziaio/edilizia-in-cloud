@@ -282,7 +282,7 @@ function Posa({ m, consumo, saldo, nomeFase, onInstallato, onRientro }: {
   const dettaglio = [
     ...[...(consumo?.perFase ?? new Map()).entries()].map(([f, q]) => `${nomeFase(f)}: ${numero(q)} ${unita}`),
     ...[...(consumo?.altreUnita ?? new Map()).entries()].map(([u, q]) => t("In un'altra unità: {quantita} {unita}", { quantita: numero(q), unita: u })),
-    ...[...(consumo?.componenti ?? new Map()).entries()].map(([k, c]) => `${k.split("|")[0]}: ${numero(c.quantita)} ${c.unita}`),
+    ...[...(consumo?.componenti ?? new Map()).values()].map(c => `${c.nome}: ${numero(c.quantita)} ${c.unita}`),
     rientrati ? t("Rientrati in magazzino: {quantita} {unita}", { quantita: numero(rientrati), unita }) : null,
     consumo ? t(consumo.rapportini === 1 ? "Da {n} rapportino approvato" : "Da {n} rapportini approvati", { n: consumo.rapportini }) : null,
   ].filter(Boolean).join("\n");

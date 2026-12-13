@@ -124,7 +124,7 @@ def sequenza():
         qa.must("set check_function_bodies=off;"+lab.estratto(20290415100000,67,103))
     qa.must(lab.estratto(20290703200000))
     lotto = "\n".join(lab.estratto(20291213145000 + i * 100) for i in range(9))
-    lotto += "\n" + lab.estratto(20291213150000) + lab.estratto(20291213151000) + lab.estratto(20291213152000) + lab.estratto(20291213153000)
+    lotto += "\n" + lab.estratto(20291213150000) + lab.estratto(20291213151000) + lab.estratto(20291213152000) + lab.estratto(20291213153000) + lab.estratto(20291213154000)
     verifica = """select count(*) from pg_proc where pronamespace='public'::regnamespace and proname in
         ('warehouse_salva_scheda_articolo','campo_configurazione_salva','listino_da_ricezione','saldi_materiali_cantiere')"""
     prima = impronte()
@@ -138,7 +138,7 @@ def sequenza():
     assert qa.must(verifica) == "4"
     qa.must("BEGIN;\n" + lotto + "\nCOMMIT;")
     assert qa.must(verifica) == "4"
-    print("PASS 13 migrazioni in ordine, rollback e seconda applicazione")
+    print("PASS 14 migrazioni in ordine, rollback e seconda applicazione")
     deposito = qa.must(f"select id from warehouses where company_id='{qa.AZ}' and is_active order by id limit 1")
     assert deposito
     articolo = qa.uid()
@@ -173,6 +173,9 @@ def sequenza():
     if '--bimestre' in sys.argv:
         import bimestre
         bimestre.verifica()
+    if "--http" in sys.argv:
+        import prova_http_lotto
+        prova_http_lotto.verifica(NAME)
     ripristino = 'eic_ripristino'
     subprocess.run(pg + ['createdb', '-T', 'template0', ripristino], check=True)
     subprocess.run(pg + ['pg_restore', '--exit-on-error', '-d', ripristino, archivio], check=True)
@@ -210,8 +213,8 @@ def prove(tmp):
 
 
 if __name__ == '__main__':
-    if sys.argv[1:] not in ([], ['--solo-lotto'], ['--bimestre']):
-        raise SystemExit('Uso: laboratorio_docker.py [--solo-lotto | --bimestre]')
+    if sys.argv[1:] not in ([], ['--solo-lotto'], ['--bimestre'], ['--http'], ['--bimestre','--http']):
+        raise SystemExit('Uso: laboratorio_docker.py [--solo-lotto | --bimestre | --http | --bimestre --http]')
     if not __debug__:
         raise SystemExit("Eseguire senza -O")
     subprocess.run(['docker','run','-d','--rm','--pull=never','--network','none','--user','postgres',

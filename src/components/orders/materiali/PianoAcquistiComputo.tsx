@@ -80,6 +80,11 @@ export function PianoAcquistiComputo({ righe, nomeFase, vociDaScomporre = 0, ogg
           const specifiche = r.materiale.specifiche;
           const ripetute = specifiche && normalizzaTesto(specifiche).includes(normalizzaTesto(r.materiale.descrizione));
           const avvisi = [...new Set(r.avvisi)];
+          const stato = inVerifica(r) ? t("Da verificare")
+            : r.nuovoOrdine !== 0 ? null
+            : r.inRitardo ? t("Consegna tardiva")
+            : r.inBozza > 0 ? t("Ordine in bozza")
+            : r.giacenze.length ? t("Da riservare") : t("Coperto");
           const daRiservare = r.giacenze.reduce((somma, g) => somma + g.quantita, 0);
           const quantita = (valore: number | null) => valore === 0 ? <span className="text-muted-foreground" aria-label={t("Nessuna quantità")}>—</span> : <>{numero(valore)} {valore !== null && r.materiale.unita_misura}</>;
           return <tr key={r.chiave} className="grid grid-cols-2 gap-x-3 gap-y-3 p-3 align-top text-xs lg:table-row lg:p-0" data-acquisto={r.materiale.descrizione}>
@@ -110,7 +115,8 @@ export function PianoAcquistiComputo({ righe, nomeFase, vociDaScomporre = 0, ogg
               ),
               comprare: (
             <td className="tabular-nums lg:p-3 lg:text-right"><span className="mb-1 block text-[11px] text-muted-foreground lg:hidden">{t("Da comprare")}</span>
-              <strong className={cn("text-sm", inVerifica(r) || (r.nuovoOrdine === 0 && r.giacenze.length) ? "text-amber-800" : r.nuovoOrdine === 0 ? "text-emerald-700" : "text-foreground")}>{inVerifica(r) ? t("Da verificare") : r.nuovoOrdine === 0 ? r.giacenze.length ? t("Da riservare") : t("Coperto") : quantita(r.daComprare)}</strong>
+              <strong className={cn("text-sm", stato && (inVerifica(r) || r.inRitardo || r.inBozza || r.giacenze.length ? "text-amber-800" : "text-emerald-700"))}>{stato ?? quantita(r.daComprare)}</strong>
+              {!!r.inRitardo && <p className="mt-1 text-amber-800">{quantita(r.inRitardo)} · {t("Arrivo previsto dopo la data di utilizzo")}</p>}
               {r.inBozza > 0 && <p className="mt-1 text-muted-foreground">{t("{n} già in bozza: completa l'ordine esistente", { n: numero(r.inBozza) })}</p>}
               {r.acquisto && r.nuovoOrdine! > 0 && <p className="mt-1 text-muted-foreground">{t("Nuovo ordine: {quantita} {unita}", { quantita: numero(r.acquisto.quantita), unita: r.acquisto.unita })}</p>}
             </td>
