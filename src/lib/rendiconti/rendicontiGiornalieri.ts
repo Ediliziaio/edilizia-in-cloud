@@ -103,6 +103,9 @@ export interface RigaRendiconto {
   fase_id: string | null;
   /** Da quale rapportino viene la riga: va rimandato al salvataggio, se no il legame si perde e
    *  un rapportino rifiutato dopo non toglie più le sue voci dalla bozza. */
+  id_riga?: string;
+  prelievo_stock_id?: string;
+  consumo_id?: string;
   da_rapportino_id: string | null;
   /** Maggiorazione (straordinario): importo = quantità × prezzo × (1 + %/100). */
   maggiorazione_pct: number;
@@ -165,7 +168,7 @@ async function chiama<T>(funzione: string, args: object): Promise<T> {
 }
 
 export const COLONNE_TESTATA = "id, order_id, data, numero, stato, descrizione_lavori, note, rapportino_id, righe, totale, senza_prezzo, sal_id, sal_stato, rapportini, rapportini_nuovi, rapportini_ritirati, n_manodopera, n_mezzi, n_trasporti, n_materiali, n_voci";
-const COLONNE_RIGHE = "id, categoria, descrizione, unita_misura, quantita, prezzo_unitario, prezzo_a_mano, prezzo_fonte, listino_voce_id, tariffa_id, employee_id, subappaltatore_id, mezzo_id, fase_id, da_rapportino_id, maggiorazione_pct, note, viaggio, ordine, voce_computo_id, extra_contratto";
+const COLONNE_RIGHE = "id, prelievo_stock_id, consumo_id, categoria, descrizione, unita_misura, quantita, prezzo_unitario, prezzo_a_mano, prezzo_fonte, listino_voce_id, tariffa_id, employee_id, subappaltatore_id, mezzo_id, fase_id, da_rapportino_id, maggiorazione_pct, note, viaggio, ordine, voce_computo_id, extra_contratto";
 
 const comeNumero = (x: unknown) => (x == null ? 0 : Number(x));
 
@@ -254,6 +257,9 @@ export async function leggiRendiconto(id: string): Promise<DettaglioRendiconto> 
       subappaltatore_id: (x.subappaltatore_id as string | null) ?? null,
       mezzo_id: (x.mezzo_id as string | null) ?? null,
       fase_id: (x.fase_id as string | null) ?? null,
+      id_riga: String(x.id),
+      prelievo_stock_id: x.prelievo_stock_id as string || undefined,
+      consumo_id: x.consumo_id as string || undefined,
       da_rapportino_id: (x.da_rapportino_id as string | null) ?? null,
       maggiorazione_pct: comeNumero(x.maggiorazione_pct),
       note: (x.note as string | null) ?? null,
@@ -264,7 +270,7 @@ export async function leggiRendiconto(id: string): Promise<DettaglioRendiconto> 
   };
 }
 
-export interface BozzaRendiconto { id?: string | null; richiesta_id?: string; order_id: string; data: string; descrizione_lavori: string; note: string; righe: RigaRendiconto[] }
+export interface BozzaRendiconto { righe_viste?: string[]; id?: string | null; richiesta_id?: string; order_id: string; data: string; descrizione_lavori: string; note: string; righe: RigaRendiconto[] }
 
 /**
  * Il payload di `rendiconto_giornaliero_salva`. Una riga col listino e senza prezzo a mano NON manda il
@@ -272,6 +278,7 @@ export interface BozzaRendiconto { id?: string | null; richiesta_id?: string; or
  */
 export function payloadSalva(b: BozzaRendiconto) {
   return {
+    ...(b.righe_viste?.length ? { righe_viste: b.righe_viste } : {}),
     ...(b.id ? { id: b.id } : {}),
     ...(b.richiesta_id ? { richiesta_id: b.richiesta_id } : {}),
     order_id: b.order_id,
@@ -294,6 +301,7 @@ export function payloadSalva(b: BozzaRendiconto) {
       ...(r.employee_id ? { employee_id: r.employee_id } : {}),
       ...(r.mezzo_id ? { mezzo_id: r.mezzo_id } : {}),
       ...(r.fase_id ? { fase_id: r.fase_id } : {}),
+      ...(r.prelievo_stock_id ? { prelievo_stock_id: r.prelievo_stock_id, consumo_id: r.consumo_id } : {}),
       ...(r.da_rapportino_id ? { da_rapportino_id: r.da_rapportino_id } : {}),
       ...(r.note ? { note: r.note } : {}),
       ...(r.voce_computo_id ? { voce_computo_id: r.voce_computo_id } : {}),

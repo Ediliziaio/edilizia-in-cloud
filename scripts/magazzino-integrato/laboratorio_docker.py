@@ -117,8 +117,14 @@ def sequenza():
         20290801120000, 20290801123000))
     qa.must("BEGIN; SET LOCAL client_min_messages='warning';\n" + "\n".join(basi) + "\nCOMMIT;")
     qa.must(lab.estratto(20290820220000))
+    qa.must("""alter table public.appalto_rendiconto_righe add column if not exists voce_computo_id uuid,
+        add column if not exists extra_contratto boolean default false, add column if not exists viaggio jsonb;""")
+    qa.must(lab.estratto(20290629190000,31,43))
+    if qa.must("select to_regprocedure('public.costo_orario_calcolato(uuid)') is null") == 't':
+        qa.must("set check_function_bodies=off;"+lab.estratto(20290415100000,67,103))
+    qa.must(lab.estratto(20290703200000))
     lotto = "\n".join(lab.estratto(20291213145000 + i * 100) for i in range(9))
-    lotto += "\n" + lab.estratto(20291213150000) + lab.estratto(20291213151000) + lab.estratto(20291213152000)
+    lotto += "\n" + lab.estratto(20291213150000) + lab.estratto(20291213151000) + lab.estratto(20291213152000) + lab.estratto(20291213153000)
     verifica = """select count(*) from pg_proc where pronamespace='public'::regnamespace and proname in
         ('warehouse_salva_scheda_articolo','campo_configurazione_salva','listino_da_ricezione','saldi_materiali_cantiere')"""
     prima = impronte()
@@ -132,7 +138,7 @@ def sequenza():
     assert qa.must(verifica) == "4"
     qa.must("BEGIN;\n" + lotto + "\nCOMMIT;")
     assert qa.must(verifica) == "4"
-    print("PASS 12 migrazioni in ordine, rollback e seconda applicazione")
+    print("PASS 13 migrazioni in ordine, rollback e seconda applicazione")
     deposito = qa.must(f"select id from warehouses where company_id='{qa.AZ}' and is_active order by id limit 1")
     assert deposito
     articolo = qa.uid()
@@ -162,6 +168,11 @@ def sequenza():
         and (select count(*)=1 and sum(amount)=11 from company_costs where name like 'QA-{articolo}%')""") == 't'
     print("PASS rettifica da 2,75 a 2,50, dati obsoleti respinti, costo originario invariato")
     prova_fusione(True)
+    import prova_rendiconto
+    prova_rendiconto.verifica()
+    if '--bimestre' in sys.argv:
+        import bimestre
+        bimestre.verifica()
     ripristino = 'eic_ripristino'
     subprocess.run(pg + ['createdb', '-T', 'template0', ripristino], check=True)
     subprocess.run(pg + ['pg_restore', '--exit-on-error', '-d', ripristino, archivio], check=True)
@@ -194,13 +205,13 @@ def prove(tmp):
     load_history.load_history()
     install_proposals.install()
     sequenza()
-    if '--solo-lotto' not in sys.argv:
+    if len(sys.argv)==1:
         lab.prove('/tmp/pg', True, True, False)
 
 
 if __name__ == '__main__':
-    if sys.argv[1:] not in ([], ['--solo-lotto']):
-        raise SystemExit('Uso: laboratorio_docker.py [--solo-lotto]')
+    if sys.argv[1:] not in ([], ['--solo-lotto'], ['--bimestre']):
+        raise SystemExit('Uso: laboratorio_docker.py [--solo-lotto | --bimestre]')
     if not __debug__:
         raise SystemExit("Eseguire senza -O")
     subprocess.run(['docker','run','-d','--rm','--pull=never','--network','none','--user','postgres',

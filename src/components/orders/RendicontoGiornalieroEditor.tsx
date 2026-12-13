@@ -5,6 +5,8 @@
  * Il prezzo lo decide il database: dopo ogni salvataggio si rilegge. Chi scrive un prezzo a mano lo segna
  * (prezzo_a_mano) e il listino non lo riscrive più. Conferma rifiuta le righe senza prezzo.
  */
+import { PrelievoRendiconto } from "./PrelievoRendiconto";
+import { refreshMaterialQueries } from "@/lib/orders/refreshMaterialQueries";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Loader2, Plus, RefreshCw, Save, Truck, X } from "lucide-react";
@@ -179,8 +181,12 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     queryFn: () => vociPredefinite(orderId, data),
   });
 
+  const viste = useRef<string[]>([]);
+  const conPrelievi = useRef(false);
   const caricato = useRef<string | null>(null);
   const applica = (d: Awaited<ReturnType<typeof leggiRendiconto>>, conViaggio = false) => {
+    viste.current = d.righe.flatMap(r => r.id_riga ? [r.id_riga] : []);
+    conPrelievi.current = d.righe.some(r => r.consumo_id);
     setId(d.testata.id); setStato(d.testata.stato); setNumero(d.testata.numero); setData(d.testata.data);
     setLavori(d.testata.descrizione_lavori ?? ""); setNote(d.testata.note ?? "");
     // «Rendiconto trasporti» su un foglio ancora vuoto: il primo viaggio è già lì da compilare,
@@ -248,8 +254,12 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
       prezzo_fonte: v.prezzo == null ? "mancante" : "committente",
     });
 
-  const bozza = () => ({ id, ...(!id ? { richiesta_id: richiestaId } : {}), order_id: orderId, data, descrizione_lavori: lavori, note, righe });
+  const bozza = () => ({ id, righe_viste: viste.current, ...(!id ? { richiesta_id: richiestaId } : {}), order_id: orderId, data, descrizione_lavori: lavori, note, righe });
   const dopo = async (idSalvato: string) => {
+    if (conPrelievi.current || righe.some(r => r.consumo_id)) {
+      refreshMaterialQueries(qc);
+      void qc.invalidateQueries({ queryKey: ["prelievi-rendiconto", companyId] });
+    }
     // Il prezzo lo ha deciso il server: si rilegge.
     applica(await leggiRendiconto(idSalvato));
     caricato.current = rendicontoId ?? idSalvato;
@@ -515,6 +525,11 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                                 : <Input aria-label={tr("Descrizione")} className="h-7 text-sm" value={r.descrizione} disabled={!modificabile}
                                     onChange={(e) => aggiorna(r.chiave, { descrizione: e.target.value })} />}
                               <span className="block text-[11px]">{fonteRiga(r)}</span>
+                              {r.categoria === "materiale" && companyId && (
+                                <PrelievoRendiconto riga={r} azienda={companyId} confermato={stato === "confermato"}
+                                  abilitato={permessi.canEditWarehouse && modificabile && !occupato}
+                                  aggiorna={patch => aggiorna(r.chiave, patch)} />
+                              )}
                               {r.avviso_unita && <span role="alert" className="block text-[11px] text-amber-700">{r.avviso_unita}</span>}
                               {salvabile && (
                                 <button type="button" disabled={salvaPrezzoCommittente.isPending} onClick={() => salvaPrezzoCommittente.mutate(r)}

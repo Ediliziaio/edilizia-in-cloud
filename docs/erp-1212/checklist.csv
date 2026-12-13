@@ -33,7 +33,7 @@ ID,Modulo,Descrizione,Priorità,Stato,Dipendenze,Problema,Soluzione,File,Test,Ev
 32,Rapportino,Lavoro e materiale,P1,Da analizzare,Audit 2,,,,49-62,,
 33,Rapportino,Correzioni rapportini,P1,In verifica,Audit 2,Rapportini annullati nel saldo,Filtro approvati e attivi,"consumiMateriali.ts,145600","59-62, rientriRapportinoSql, comeIeri",VERIFICA-INTEGRATA.md e evidenze-lotto.txt,
 34,Rendiconto,Rendicontazione,P1,In verifica,Audit 2,Salvataggio bozza distinta dalla conferma fisica,Controllo della riga inviata dopo apertura,rendicontiGiornalieri.test.tsx,"41,63-67",evidenze-lotto.txt,
-35,Rendiconto,Riutilizzo evento,P1,In verifica,Audit 2,Riga manuale senza identità di consumo fisico,,,63-67,ANALISI-PRE-MAIN.md,Origine e identificativo stabile da collegare alla rettifica
+35,Rendiconto,Riutilizzo evento,P1,In verifica,Audit 2,Riga manuale senza identità di consumo fisico,Consumo stabile e conguaglio per deposito,20291213153000_rendiconto_prelievi.sql + PrelievoRendiconto.tsx,63-67,BIMESTRE.md,Verificare totali e ruoli sul clone aggiornato
 36,Rendiconto,Aggregazioni,P1,Da analizzare,Audit 2,,,,63-67,,
 37,Rendiconto,Costo definitivo,P0,In verifica,Audit 2,,,,63-67,VERIFICA-INTEGRATA.md,
 38,Costi,Tipi di costo,P1,Da analizzare,Audit 2,,,,"45-46,65-67",,

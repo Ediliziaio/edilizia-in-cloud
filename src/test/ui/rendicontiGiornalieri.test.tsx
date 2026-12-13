@@ -15,7 +15,7 @@ const m = vi.hoisted(() => ({
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({
-  canViewOrderAmounts: m.importi, canEditOrders: m.modifica, canViewPersone: true, canViewOrders: true,
+  canViewOrderAmounts: m.importi, canEditWarehouse: m.modifica, canEditOrders: m.modifica, canViewPersone: true, canViewOrders: true,
   canViewGiornaleLavori: true, canViewCosts: true, canViewMargins: true,
 }) }));
 vi.mock("@/hooks/useOrderWorkPhases", () => ({ useOrderWorkPhases: () => ({ employees: [{ id: "e1", label: "Mario Rossi" }] }) }));
@@ -38,7 +38,7 @@ vi.mock("@/components/orders/CercaNelListino", async (importOriginal) => ({
 vi.mock("@/integrations/supabase/client", () => {
   const from = (t: string) => {
     const b: Record<string, unknown> = {};
-    for (const k of ["eq", "in", "order"]) b[k] = () => b;
+    for (const k of ["eq", "in", "order", "ilike", "limit"]) b[k] = () => b;
     b.select = (c: string) => { m.tabelleLette.push(`${t}:${c}`); return b; };
     b.maybeSingle = async () => ({ data: { tariffa_manodopera_id: "tar-man" }, error: null as unknown });
     b.then = (res: (v: unknown) => unknown) => Promise.resolve({ data: m.tabelle[t] ?? [], error: null }).then(res);
@@ -358,4 +358,22 @@ it("41 · una voce di prodotto senza magazzino entra una volta in bozza con quan
     righe: [{ categoria: "materiale", descrizione: "Cavo", unita: "m", quantita: 2.75, prezzo_unitario: 4, prezzo_a_mano: true }],
   });
   expect(scritture[1][1].p.righe[0].da_rapportino_id ?? null).toBeNull();
+});
+
+it("64 · collega il deposito scelto e blocca unità incompatibili senza leggere i costi", async () => {
+  m.tabelle.warehouse_stock = [
+    { id: "s1", name: "Cavo", quantity_available: 23, unita_misura: "m", warehouses: { name: "Centrale" } },
+    { id: "s2", name: "Bobina", quantity_available: 2, unita_misura: "pz", warehouses: { name: "Deposito" } },
+  ];
+  await nuovoConVoce(true);
+  fireEvent.click(screen.getByRole("button", { name: "Scarica dal magazzino" }));
+  const cavo = await screen.findByRole("button", { name: /Cavo.*Centrale/ });
+  expect(screen.getByRole("button", { name: /Bobina/ })).toBeDisabled();
+  fireEvent.click(cavo);
+  expect(await screen.findByText(/Scarico alla conferma/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+  await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("rendiconto_giornaliero_salva", {
+    p: expect.objectContaining({ righe: [expect.objectContaining({ prelievo_stock_id: "s1", consumo_id: expect.any(String) })] }),
+  }));
+  expect(m.tabelleLette.filter(t => t.startsWith("warehouse_stock:")).join()).not.toContain("unit_cost");
 });
