@@ -28,6 +28,7 @@
 --   nuova → .2; assegnatario → .4; completata o riaperta → .5; altro e cancellazione → .3.
 BEGIN;
 SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE OR REPLACE FUNCTION private.authorization_vendite_eligible(_company uuid,_actor uuid,_scope text)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''

@@ -69,7 +69,7 @@ BEGIN
     RAISE EXCEPTION 'WhatsApp registra solo annotazioni materiali, senza riferimenti a fasi o magazzino.' USING ERRCODE='22023';END IF;
   END LOOP;
  END IF;
- patch:=(_patch-'updated_at')||jsonb_build_object('company_id',_company,'order_id',_order,'user_id',_actor,'source','whatsapp','updated_at',clock_timestamp());
+ patch:=(_patch-'updated_at')||jsonb_build_object('company_id',_company,'order_id',_order,'user_id',_actor,'source',CASE WHEN operation='INSERT' OR _patch ? 'source' THEN 'whatsapp' ELSE previous.source END,'updated_at',clock_timestamp());
  IF operation='INSERT' THEN patch:=patch||jsonb_build_object('id',gen_random_uuid());END IF;
  SELECT * INTO proposed FROM jsonb_populate_record(previous,patch);
  context:=private.authorization_work_reports_context(_actor,_company);

@@ -1,6 +1,8 @@
 -- Only PN's bounded group command receives a finite bank closure. Original
 -- dispatchers, RLS, native source gates and their ACLs remain unchanged.
 BEGIN;
+SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout = '60s';
 -- Rami nativi di una RPC della fabbrica, letti come private.fattura_rpc_implementazioni (main) ma
 -- nella forma successiva a 20290823151000_ristretti_ufficio_passaggi_interni: per le funzioni senza
 -- dati di vendita l'ingresso manda anche i ristretti al corpo ufficiale (commercial_raw_rpc_N), che
@@ -117,7 +119,6 @@ BEGIN
   EXECUTE format('REVOKE ALL ON FUNCTION private.authorization_rpc_implementazioni(regprocedure) FROM %I',r);
  END LOOP;
 END $revoca$;
-SET LOCAL lock_timeout='3s';
 DO $owner_callbacks$
 DECLARE spec record;target regprocedure;body text;definition text;owner oid;acl aclitem[];
 BEGIN

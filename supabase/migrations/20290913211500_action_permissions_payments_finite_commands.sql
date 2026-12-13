@@ -1,5 +1,6 @@
 BEGIN;
 SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout = '60s';
 DO $locks$
 DECLARE original regprocedure:='private.incasso_importato_blocca_fattura(uuid,uuid)'::regprocedure;body text;definition text;owner oid;n integer;name text;
 BEGIN

@@ -37,7 +37,7 @@ describe("effective company ledger actions", () => {
         remove: false,
       });
       expect(canEnterLedger(p)).toBe(p.canViewPrimaNota);
-      if (sample.includesFederica)
+      if (sample.includesSampleAccount)
         expect(ledgerAuthorization(p, inherited)).toMatchObject({
           read: false,
           create: false,

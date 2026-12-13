@@ -2,6 +2,7 @@
 -- legacy policies, tenant trigger and all commercial row policies are retained.
 BEGIN;
 SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_billing_attachment_kind(c uuid,fiscal uuid,invoice uuid)
 RETURNS text LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $fn$
 DECLARE actual_company uuid;kind text;

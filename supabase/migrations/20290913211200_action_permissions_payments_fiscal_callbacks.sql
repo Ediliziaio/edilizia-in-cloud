@@ -2,6 +2,7 @@
 -- public/raw grant. Native ledger sums, source graphs and idempotence stay exact.
 BEGIN;
 SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_payments_legacy_source(c uuid,ids uuid[],a text)
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $fn$
 DECLARE id uuid;found_source boolean:=false;

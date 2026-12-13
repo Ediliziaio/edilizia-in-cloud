@@ -1,6 +1,7 @@
 -- Disposable full-history replay only: invented records, original callbacks,
 -- no network or cron, full rollback. Replica mode is limited to seed data.
 BEGIN;
+DO $test$ BEGIN IF EXISTS (SELECT 1 FROM private.authorization_actions WHERE binding_ready) THEN RAISE EXCEPTION 'Premature activation'; END IF; END $test$; UPDATE private.authorization_actions SET binding_ready=true WHERE (action_id LIKE 'trasversale.11.%' OR action_id='can_view_settings_orders.7');
 SET LOCAL lock_timeout='5s';
 SET LOCAL statement_timeout='30s';
 SET LOCAL session_replication_role=replica;

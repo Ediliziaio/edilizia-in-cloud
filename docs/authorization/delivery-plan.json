@@ -33,7 +33,7 @@
         "contabilita",
         "analisi"
       ],
-      "deliverable": "Fatture, incassi/pagamenti, scadenze, contabilità e proiezioni economiche indipendenti; flussi Vulcano preservati."
+      "deliverable": "Fatture, incassi/pagamenti, scadenze, contabilità e proiezioni economiche indipendenti; flussi SampleTenant preservati."
     },
     {
       "id": "communications",
@@ -87,7 +87,7 @@
     "Eredità senza differenze per tutte le configurazioni attuali; nessun backfill o riscrittura silenziosa dei diritti esistenti.",
     "Concessioni e dinieghi verificati per attore, azienda, ruolo, ambito, assegnazioni, sola lettura e vincoli nativi.",
     "Interfaccia, azioni rapide e spiegazione dei diritti effettivi coerenti con il server; bozze e pagina conservate dopo conflitto/diniego.",
-    "Casi di lavoro reali rappresentati nei test isolati, compresi Federica e gli altri utenti Vulcano; prove browser e prestazioni pertinenti.",
+    "Casi di lavoro reali rappresentati nei test isolati, compresi SampleAccount e gli altri utenti SampleTenant; prove browser e prestazioni pertinenti.",
     "Contratto registrato soltanto quando le prove dell'intera risorsa passano; il numero dei test non determina la copertura."
   ],
   "testCadence": "Test mirati durante la costruzione del modulo; controllo integrato sul modulo congelato quando cambia un confine condiviso e verifica completa finale del candidato. Nessuna nuova CI completa per soli aggiustamenti locali già coperti.",

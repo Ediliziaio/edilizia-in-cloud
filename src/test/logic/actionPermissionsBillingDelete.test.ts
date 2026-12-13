@@ -65,7 +65,7 @@ describe("finite fiscal deletion and native archival rules",()=>{
   await rejected(()=>q("SELECT public.authorization_billing_annul_issued($1,$2)",[A,D]));
   await rejected(()=>q("UPDATE public.documenti_fiscali SET stato='annullata',deleted_at=now()WHERE id=$1",[D]));
  }));
- it("retains Vulcano's native issued-but-never-delivered annulment and restoration through editing3",run(async()=>{
+ it("retains SampleTenant's native issued-but-never-delivered annulment and restoration through editing3",run(async()=>{
   await seed("emessa","3",3);await policy(action3);
   expect((await q("SELECT public.authorization_billing_annul_issued($1,$2)result",[A,D])).rows[0].result).toHaveProperty("era_emessa",true);
   await q("SELECT public.authorization_billing_restore($1,$2)",[A,D]);

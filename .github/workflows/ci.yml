@@ -725,6 +725,13 @@ jobs:
       - name: Install deps
         run: bun install --frozen-lockfile
 
+      - name: Verify frozen permission contracts and legacy decisions
+        if: matrix.group == 'core'
+        run: |
+          node scripts/authorization/coverage.mjs
+          node scripts/authorization/permission-diff.mjs
+          bun x vitest run src/test/logic/actionPermissionsCurrentCompatibility.test.ts src/test/logic/permissionWatch.test.ts --maxWorkers=1
+
       - name: Verify deployment checkpoint selection
         if: matrix.group == 'core'
         run: node --test scripts/tests/ultimoDeployRiuscito.test.mjs

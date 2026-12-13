@@ -224,16 +224,18 @@ function MarketingOpportunitiesContent() {
   // Fetch saved lists for current pipeline
   const { data: savedLists = [] } = useQuery({
     queryKey: ["marketing-opportunity-lists", companyId, selectedPipelineId],
-    queryFn: async () => {
+    staleTime: 30_000,
+    queryFn: async ({ signal }) => {
       if (!companyId || !selectedPipelineId) return [];
       const { data, error } = await supabase
         .from("marketing_opportunity_lists")
-        .select("*")
+        .select("id, name, filters")
         .eq("company_id", companyId)
         .eq("pipeline_id", selectedPipelineId)
-        .order("created_at");
+        .order("created_at")
+        .abortSignal(signal);
       if (error) throw error;
-      return (data || []) as any[];
+      return data ?? [];
     },
     enabled: !!companyId && !!selectedPipelineId,
   });
@@ -982,7 +984,7 @@ function MarketingOpportunitiesContent() {
           >
             {t("Tutto")}
           </Button>
-          {savedLists.map((list: any) => (
+          {savedLists.map((list) => (
             <div key={list.id} className="group flex shrink-0 items-center">
               <Button
                 variant="ghost"

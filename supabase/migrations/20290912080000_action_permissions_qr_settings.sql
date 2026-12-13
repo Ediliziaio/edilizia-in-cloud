@@ -319,6 +319,6 @@ UPDATE private.authorization_actions SET scope_options=ARRAY['legacy','company']
  WHERE action_id IN('trasversale.11.1','trasversale.11.5');
 -- Native callbacks, concurrency, official UI and complete-history replay
 -- verified on the candidate before this unapplied resource is registered.
-UPDATE private.authorization_actions SET binding_ready=true
+UPDATE private.authorization_actions SET binding_ready=false
  WHERE action_id IN('can_view_settings_orders.7','trasversale.11.1','trasversale.11.2','trasversale.11.3','trasversale.11.4','trasversale.11.5');
 COMMIT;

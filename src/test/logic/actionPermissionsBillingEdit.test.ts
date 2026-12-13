@@ -43,7 +43,7 @@ describe("finite fiscal content editing retains native state and concurrency",()
   await db.exec("RESET ROLE");await q("UPDATE public.documenti_fiscali SET importo_pagato=25,pagato_at=now(),stato='parzialmente_pagata' WHERE id=$1",[D]);
   expect((await q("SELECT importo_pagato,stato FROM public.documenti_fiscali WHERE id=$1",[D])).rows).toEqual([{importo_pagato:"25",stato:"parzialmente_pagata"}]);
  }));
- it("keeps Vulcano's native correction of issued but unsent fiscal content",run(async()=>{
+ it("keeps SampleTenant's native correction of issued but unsent fiscal content",run(async()=>{
   await seed("emessa");await policy({"can_view_billing.1":"allow","can_view_billing.3":"allow"});
   expect(await edit({note_documento:"Issued correction",totale_documento:125,totale_da_pagare:125})).toMatchObject({saved:true,document:{stato:"emessa",numero:"1/2026",totale_da_pagare:125}});
   const refusal=await edit({data_emissione:"2026-02-01"},2);expect(refusal.saved).toBe(false);expect(refusal.motivo).toContain("data_emissione");

@@ -32,6 +32,7 @@
 -- e metadata (li scrive il motore delle proposte).
 BEGIN;
 SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE OR REPLACE FUNCTION private.authorization_finanza_eligible(_company uuid,_actor uuid,_scope text)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''

@@ -7,7 +7,7 @@ import type { AuthorizationResult } from "../../../shared/authorization/types";
 const inherited=(_id:string,allowed:boolean):AuthorizationResult=>({allowed,reason:"legacy"});
 const base=()=>({...mapDbRowToPermissions({can_view_billing:true}),isLoading:false});
 describe("granular fiscal actions retain today's actual billing capabilities",()=>{
- it("preserves both independent cohorts, including Federica and every Vulcano form",()=>{
+ it("preserves both independent cohorts, including SampleAccount and every SampleTenant form",()=>{
   for(const sample of [...current.cases,...december5.cases]){
    const p={...mapDbRowToPermissions(sample.permissions),isLoading:false};
    const write=p.canViewBilling&&!p.solaLettura;

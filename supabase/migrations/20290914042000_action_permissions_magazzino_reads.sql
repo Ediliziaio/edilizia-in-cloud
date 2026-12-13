@@ -12,6 +12,7 @@
 --    identica in produzione e nella ricostruzione (b5cc…).
 BEGIN;
 SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE FUNCTION public.authorization_magazzino_read_allowed(_context jsonb,_company uuid)
 RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''

@@ -10,6 +10,7 @@
 -- restano pronte ma non collegate: la delega si accende solo con la fase 4.
 BEGIN;
 SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout = '60s';
 
 UPDATE private.authorization_actions SET scope_options=ARRAY['company'],delegable=false,delegation_check=NULL,
  grant_check='private.authorization_email_personal_eligible(uuid,uuid,text)'::regprocedure

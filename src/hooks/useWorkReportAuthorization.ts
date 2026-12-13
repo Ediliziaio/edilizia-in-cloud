@@ -7,5 +7,5 @@ export function useWorkReportAuthorization() {
   const {user,role}=useAuth();
   const permissions=usePermissions();
   const {decide,loading}=useActionPermissions();
-  return {...workReportAuthorization(permissions,user?.id,role,decide,loading),loading:permissions.isLoading||loading};
+  return {revision:permissions.actionPermissionsRevision ?? 0,...workReportAuthorization(permissions,user?.id,role,decide,loading),loading:permissions.isLoading||loading};
 }

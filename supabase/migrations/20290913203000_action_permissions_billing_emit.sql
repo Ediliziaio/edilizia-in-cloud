@@ -1,6 +1,8 @@
 -- Finite emission retains native fiscal bodies and source RLS. Only the
 -- server-only allocator sees the full numbering series, never invoice DTOs.
 BEGIN;
+SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout = '60s';
 -- Forma verificata dei rami nativi dopo 20290823151000_ristretti_ufficio_passaggi_interni (main,
 -- in produzione dal 07/12/2026): nei rami ristretti le chiamate agli aiuti chiusi sono diventate
 -- private.<aiuto>( e, per le funzioni senza dati di vendita, l'ingresso manda i ristretti al corpo
@@ -144,7 +146,6 @@ BEGIN
   EXECUTE format('REVOKE ALL ON FUNCTION private.authorization_rpc_implementazioni(regprocedure) FROM %I',r);
  END LOOP;
 END $revoca$;
-SET LOCAL lock_timeout='3s';
 CREATE ROLE eic_billing_emit_executor NOLOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 GRANT authenticated TO eic_billing_emit_executor;
 GRANT USAGE ON SCHEMA public,private TO eic_billing_emit_executor;

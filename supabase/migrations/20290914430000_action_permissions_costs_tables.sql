@@ -56,7 +56,7 @@ BEGIN
  END LOOP;
  SELECT count(*) INTO left_over FROM pg_policy p JOIN pg_class c ON c.oid=p.polrelid WHERE c.relnamespace='public'::regnamespace
   AND NOT (c.relname='company_costs' AND p.polname='Permesso costi: legge')
-  AND (coalesce(pg_get_expr(p.polqual,p.polrelid),'')||coalesce(pg_get_expr(p.polwithcheck,p.polrelid),'')) LIKE '%'||pa||'%';
+  AND (coalesce(pg_get_expr(p.polqual,p.polrelid),'')||coalesce(pg_get_expr(p.polwithcheck,p.polrelid),'')) LIKE ANY (ARRAY['%'||pa||'%', '%'||pb||'%', '%'||pd||'%']);
  IF left_over>0 THEN RAISE EXCEPTION 'Regole costi non riscritte: %',left_over;END IF;
  RAISE NOTICE 'Regole riscritte: %',n;
 END $rewrite$;

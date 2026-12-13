@@ -20,6 +20,7 @@
 -- degli adempimenti» (.5).
 BEGIN;
 SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE FUNCTION private.authorization_sub_mensili_assert(_company uuid,_action text)
 RETURNS void LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''

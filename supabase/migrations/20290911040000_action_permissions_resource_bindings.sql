@@ -283,11 +283,11 @@ AS $function$ SELECT private.authorization_manage_sede(_company,_id,_command,_pa
 REVOKE ALL ON FUNCTION public.authorization_service_manage_sede(uuid,uuid,text,jsonb) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.authorization_service_manage_sede(uuid,uuid,text,jsonb) TO service_role;
 
-UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'],
+UPDATE private.authorization_actions SET binding_ready=false,scope_options=ARRAY['legacy','company'],
  grant_check='private.authorization_sedi_grant_eligible(uuid,uuid,text)'::regprocedure,
  delegable=true,delegation_check='private.authorization_sedi_read_delegation_capacity(uuid,text)'::regprocedure
  WHERE action_id='trasversale.1.1';
-UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'],
+UPDATE private.authorization_actions SET binding_ready=false,scope_options=ARRAY['legacy','company'],
  grant_check='private.authorization_sedi_write_eligible(uuid,uuid,text)'::regprocedure,
  delegable=true,delegation_check='private.authorization_sedi_delegation_capacity(uuid,text)'::regprocedure
  WHERE action_id IN ('trasversale.1.2','trasversale.1.3','trasversale.1.4','trasversale.1.5','trasversale.1.6');

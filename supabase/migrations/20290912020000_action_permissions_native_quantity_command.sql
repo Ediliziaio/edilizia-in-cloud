@@ -112,12 +112,21 @@ REVOKE ALL ON FUNCTION private.authorization_native_quantity_write(uuid,date,tex
 GRANT EXECUTE ON FUNCTION private.authorization_native_quantity_write(uuid,date,text,uuid,jsonb) TO authenticated;
 
 DO $reviewed_native_quantity$
-DECLARE entry record;inv record;raw record;definition text;normalized text;entry_hash text;raw_hash text;raw_acl aclitem[];
+DECLARE direct_december boolean;entry record;inv record;raw record;definition text;normalized text;entry_hash text;raw_hash text;raw_acl aclitem[];
  replacement constant text:=' BEGIN RETURN private.authorization_native_quantity_write($1,$2,$3,$4,$5); END ';
 BEGIN
  SELECT * INTO entry FROM pg_proc WHERE oid=to_regprocedure('public.avanzamento_del_giorno_salva(uuid,date,text,uuid,jsonb)');
- IF NOT FOUND OR entry.prosecdef OR entry.prorettype<>'jsonb'::regtype OR entry.provolatile<>'v'
-  OR md5(private.authorization_native_dispatch_shape(entry.prosrc))<>'f87890a5f98846d6ed70972eee6ed625' THEN
+ -- Due cronologie: il replay incontra prima il dispatcher, mentre il DB
+ -- aggiornato espone già il corpo diretto di 20291213211000. Non riscriverlo.
+ IF NOT FOUND THEN RAISE EXCEPTION 'EIC_AUTH_QUANTITY_DISPATCH_DRIFT'; END IF;
+ direct_december := entry.prosecdef AND md5(entry.prosrc)='942b3a7cea470a132280e09a519ae860'
+   AND entry.proconfig IS NOT DISTINCT FROM ARRAY['search_path=""']
+   AND entry.prolang=(SELECT oid FROM pg_language WHERE lanname='plpgsql')
+   AND NOT has_function_privilege('anon',entry.oid,'EXECUTE')
+   AND has_function_privilege('authenticated',entry.oid,'EXECUTE');
+ IF entry.prorettype<>'jsonb'::regtype OR entry.provolatile<>'v'
+  OR NOT (direct_december IS TRUE OR (NOT entry.prosecdef AND
+    md5(private.authorization_native_dispatch_shape(entry.prosrc))='f87890a5f98846d6ed70972eee6ed625')) THEN
   RAISE EXCEPTION 'EIC_AUTH_QUANTITY_DISPATCH_DRIFT';END IF;
  SELECT * INTO inv FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname='commercial_rls_rpc_'||entry.oid AND proargtypes=entry.proargtypes;
  SELECT * INTO raw FROM pg_proc WHERE pronamespace='private'::regnamespace AND proname='commercial_raw_rpc_'||entry.oid AND proargtypes=entry.proargtypes;
@@ -146,7 +155,7 @@ BEGIN
  definition:=pg_get_functiondef(inv.oid);
  IF length(definition)-length(replace(definition,inv.prosrc,''))<>length(inv.prosrc) THEN RAISE EXCEPTION 'EIC_AUTH_QUANTITY_AMBIGUOUS_BODY';END IF;
  EXECUTE replace(definition,inv.prosrc,replacement);
- IF EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=entry.oid AND(md5(p.prosrc)<>entry_hash OR p.proacl IS DISTINCT FROM entry.proacl OR p.prosecdef))
+ IF EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=entry.oid AND(md5(p.prosrc)<>entry_hash OR p.proacl IS DISTINCT FROM entry.proacl OR p.prosecdef IS DISTINCT FROM entry.prosecdef))
   OR EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=raw.oid AND(md5(p.prosrc)<>raw_hash OR p.proacl IS DISTINCT FROM raw_acl OR NOT p.prosecdef))
   OR EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=inv.oid AND(p.prosecdef OR p.proacl IS DISTINCT FROM inv.proacl)) THEN
   RAISE EXCEPTION 'EIC_AUTH_QUANTITY_BOUNDARY_CHANGED';END IF;

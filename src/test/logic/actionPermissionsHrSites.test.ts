@@ -185,7 +185,9 @@ beforeAll(async () => {
         "utf8",
       ),
     );
-  // The actual migration enables only this completed seven-action contract.
+  // Attivazione solo sulla fixture isolata, dopo il controllo a freddo.
+  await db.exec("DO $test$ BEGIN IF EXISTS (SELECT 1 FROM private.authorization_actions WHERE binding_ready) THEN RAISE EXCEPTION 'Premature activation'; END IF; END $test$; UPDATE private.authorization_actions SET binding_ready=true WHERE action_id LIKE 'trasversale.2.%';");
+  // The isolated fixture now enables only this seven-action contract.
   expect(
     await scalar(
       "SELECT count(*)::int FROM private.authorization_actions WHERE action_id LIKE 'trasversale.2.%' AND binding_ready",

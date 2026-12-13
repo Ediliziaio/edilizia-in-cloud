@@ -16,6 +16,7 @@
 -- lavoro della commessa, non dati del lavoratore: restano a Commesse.
 BEGIN;
 SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE FUNCTION private.authorization_operai_eligible(_company uuid,_actor uuid,_scope text)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''

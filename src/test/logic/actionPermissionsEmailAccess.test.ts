@@ -34,7 +34,7 @@ describe("effective company mailbox actions", () => {
             (name !== "confirmDocument" || !p.solaLettura),
         );
       expect(canEnterEmail(p)).toBe(p.canViewMarketingEmail);
-      if (sample.includesFederica)
+      if (sample.includesSampleAccount)
         expect(access).toMatchObject({
           read: true,
           messages: true,

@@ -14,6 +14,7 @@
 -- applica l'interfaccia (puoRiscrivereLeCondizioni).
 BEGIN;
 SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE FUNCTION private.authorization_condizioni_read_eligible(_company uuid,_actor uuid,_scope text)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=''

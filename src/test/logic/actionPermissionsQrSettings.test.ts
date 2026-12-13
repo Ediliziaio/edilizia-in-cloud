@@ -206,6 +206,8 @@ beforeAll(async () => {
         "utf8",
       ),
     );
+  // Attivazione solo sulla fixture isolata, dopo il controllo a freddo.
+  await db.exec("DO $test$ BEGIN IF EXISTS (SELECT 1 FROM private.authorization_actions WHERE binding_ready) THEN RAISE EXCEPTION 'Premature activation'; END IF; END $test$; UPDATE private.authorization_actions SET binding_ready=true WHERE (action_id LIKE 'trasversale.11.%' OR action_id='can_view_settings_orders.7');");
   expect(
     await value(
       "SELECT count(*)::int FROM private.authorization_actions WHERE (action_id LIKE 'trasversale.11.%' OR action_id='can_view_settings_orders.7') AND binding_ready",

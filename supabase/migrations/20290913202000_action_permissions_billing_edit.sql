@@ -1,6 +1,8 @@
 -- Fiscal editing keeps the original version, VAT, account and issued-document
 -- triggers. Only the finite command can supply a positive edit permission.
 BEGIN;
+SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout = '60s';
 -- Rami nativi di una RPC della fabbrica, letti come private.fattura_rpc_implementazioni (main) ma
 -- nella forma successiva a 20290823151000_ristretti_ufficio_passaggi_interni: per le funzioni senza
 -- dati di vendita l'ingresso manda anche i ristretti al corpo ufficiale (commercial_raw_rpc_N), che
@@ -117,7 +119,6 @@ BEGIN
   EXECUTE format('REVOKE ALL ON FUNCTION private.authorization_rpc_implementazioni(regprocedure) FROM %I',r);
  END LOOP;
 END $revoca$;
-SET LOCAL lock_timeout='3s';
 CREATE ROLE eic_billing_edit_executor NOLOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 GRANT authenticated TO eic_billing_edit_executor;
 GRANT USAGE ON SCHEMA public,private TO eic_billing_edit_executor;

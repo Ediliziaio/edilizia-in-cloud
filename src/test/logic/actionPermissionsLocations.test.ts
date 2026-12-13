@@ -78,6 +78,8 @@ beforeAll(async () => {
         "utf8",
       ),
     );
+  // Attivazione solo sulla fixture isolata, dopo il controllo a freddo.
+  await db.exec("DO $test$ BEGIN IF EXISTS (SELECT 1 FROM private.authorization_actions WHERE binding_ready) THEN RAISE EXCEPTION 'Premature activation'; END IF; END $test$; UPDATE private.authorization_actions SET binding_ready=true WHERE action_id LIKE 'trasversale.1.%';");
   await query(
     "INSERT INTO company_subscriptions VALUES($1,gen_random_uuid(),'active'),($2,gen_random_uuid(),'active')",
     [A, B],

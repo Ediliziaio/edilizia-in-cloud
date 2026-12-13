@@ -394,11 +394,11 @@ REVOKE ALL ON FUNCTION private.authorization_hr_sites_read_delegation_capacity(u
 
 -- Finite contract verified with the historical HR callbacks, native races,
 -- operational projections and the official page. Other resources stay unready.
-UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'],
+UPDATE private.authorization_actions SET binding_ready=false,scope_options=ARRAY['legacy','company'],
  grant_check='private.authorization_hr_sites_eligible(uuid,uuid,text)'::regprocedure,
  delegable=true,delegation_check='private.authorization_hr_sites_read_delegation_capacity(uuid,text)'::regprocedure
  WHERE action_id='trasversale.2.1';
-UPDATE private.authorization_actions SET binding_ready=true,scope_options=ARRAY['legacy','company'],
+UPDATE private.authorization_actions SET binding_ready=false,scope_options=ARRAY['legacy','company'],
  grant_check='private.authorization_hr_sites_write_eligible(uuid,uuid,text)'::regprocedure,
  delegable=true,delegation_check='private.authorization_hr_sites_delegation_capacity(uuid,text)'::regprocedure
  WHERE action_id IN('trasversale.2.2','trasversale.2.3','trasversale.2.4','trasversale.2.5','trasversale.2.6','trasversale.2.7');

@@ -10,6 +10,7 @@
 -- restrittiva le svuoterebbe (vedi «Gli importi delle fasi e delle voci» in CLAUDE.md).
 BEGIN;
 SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout = '60s';
 
 UPDATE private.authorization_actions SET scope_options=ARRAY['company'],delegable=false,delegation_check=NULL,
  grant_check='private.authorization_consultazioni_eligible(uuid,uuid,text)'::regprocedure

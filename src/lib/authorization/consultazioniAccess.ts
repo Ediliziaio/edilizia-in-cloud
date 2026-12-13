@@ -27,7 +27,7 @@ export const CONSULTAZIONI={
  canViewCustomers:'can_view_customers',canViewPreventivi:'can_view_preventivi',
  canViewMarketingOpportunities:'can_view_marketing_opportunities',canViewMarketingActivities:'can_view_marketing_activities',
 }as const satisfies Partial<Record<keyof Permissions,string>>;
-type Source=Pick<Permissions,'isLoading'|'isAdmin'|'actionPolicy'>;
+type Source=Pick<Permissions,'isLoading'|'isAdmin'|'actionPolicy'|'actionPolicyInvalid'>;
 /** Permessi di modifica delle vendite e le loro azioni di modifica nel catalogo (20290914370000). */
 const MODIFICHE_VENDITE:readonly (readonly [keyof Permissions,string,readonly number[]])[]=[
  ['canEditCustomers','can_view_customers',[2,3,4]],
@@ -37,6 +37,7 @@ const MODIFICHE_VENDITE:readonly (readonly [keyof Permissions,string,readonly nu
 /** Vero se l'azione (o la consultazione .1 del suo dominio) è negata. L'amministratore no. */
 export function consultazioneNegata(p:Source,actionId:string){
  if(p.isAdmin||p.isLoading)return false;
+ if(p.actionPolicyInvalid)return true;
  const d=(id:string)=>p.actionPolicy?.actions[id]?.decision==='deny';
  // La .1 del dominio: «can_view_x.3» → «can_view_x.1», «trasversale.6.3» → «trasversale.6.1».
  return d(`${actionId.slice(0,actionId.lastIndexOf('.'))}.1`)||d(actionId);
@@ -46,11 +47,12 @@ export function consultazioneNegata(p:Source,actionId:string){
  * (impostazioni commesse: .1 è «Configurare stati»). L'amministratore no. */
 export function azioneNegata(p:Source,actionId:string,cascata=true){
  if(p.isAdmin||p.isLoading)return false;
+ if(p.actionPolicyInvalid)return true;
  return cascata?consultazioneNegata(p,actionId):p.actionPolicy?.actions[actionId]?.decision==='deny';
 }
 /** I permessi con le consultazioni negate spente. Stesso oggetto se non cambia niente. */
 export function conConsultazioniNegate<T extends Permissions>(p:T):T{
- if(p.isAdmin||p.isLoading||!p.actionPolicy)return p;
+ if(p.isAdmin||p.isLoading||(!p.actionPolicy&&!p.actionPolicyInvalid))return p;
  const spenti:(keyof Permissions)[]=(Object.keys(CONSULTAZIONI)as(keyof typeof CONSULTAZIONI)[]).filter(k=>p[k]===true&&consultazioneNegata(p,`${CONSULTAZIONI[k]}.1`));
  // Operai .3 «Gestire dati operativi» (o la rubrica negata) spegne la modifica.
  if(p.canEditOperai===true&&consultazioneNegata(p,'can_view_operai.3'))spenti.push('canEditOperai');

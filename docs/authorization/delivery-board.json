@@ -40,7 +40,7 @@
         "contabilita",
         "analisi"
       ],
-      "deliverable": "Fatture, incassi/pagamenti, scadenze, contabilità e proiezioni economiche indipendenti; flussi Vulcano preservati.",
+      "deliverable": "Fatture, incassi/pagamenti, scadenze, contabilità e proiezioni economiche indipendenti; flussi SampleTenant preservati.",
       "total": 54,
       "verified": 14
     },

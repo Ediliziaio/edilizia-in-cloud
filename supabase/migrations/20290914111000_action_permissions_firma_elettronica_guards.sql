@@ -17,6 +17,7 @@
 -- fonte nativa non deve nascondere niente.
 BEGIN;
 SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout = '60s';
 
 -- Per le edge function (service role). Restituisce false solo per una regola
 -- esplicita che toglie l'azione; per le letture (.1, .4) solo per un «nega».

@@ -53,20 +53,20 @@ describe.each([
         ).toEqual(sample.expected);
       }
     });
-    it("preserves all four Vulcano staff configurations, including the field-only account", () => {
-      const vulcano = current.cases.filter((row) => row.vulcanoAccounts > 0);
-      expect(vulcano.reduce((n, row) => n + row.vulcanoAccounts, 0)).toBe(4);
-      for (const sample of vulcano)
+    it("preserves all four SampleTenant staff configurations, including the field-only account", () => {
+      const sampleTenant = current.cases.filter((row) => row.sampleTenantAccounts > 0);
+      expect(sampleTenant.reduce((n, row) => n + row.sampleTenantAccounts, 0)).toBe(4);
+      for (const sample of sampleTenant)
         expect(mapDbRowToPermissions(sample.permissions)).toEqual(
           sample.expected,
         );
       expect(
-        vulcano.filter(
+        sampleTenant.filter(
           (row) => row.expected.canViewOrders && row.expected.canEditOrders,
         ),
       ).toHaveLength(3);
       expect(
-        vulcano.some(
+        sampleTenant.some(
           (row) =>
             row.roles.includes("employee") &&
             !row.expected.canViewOrders &&
@@ -74,10 +74,10 @@ describe.each([
         ),
       ).toBe(true);
     });
-    it("preserves Federica viewing/editing and derived purchase costs without rewriting her raw cost permission", () => {
-      const federica = current.cases.filter((row) => row.includesFederica);
-      expect(federica).toHaveLength(1);
-      const sample = federica[0],
+    it("preserves SampleAccount viewing/editing and derived purchase costs without rewriting her raw cost permission", () => {
+      const sampleAccount = current.cases.filter((row) => row.includesSampleAccount);
+      expect(sampleAccount).toHaveLength(1);
+      const sample = sampleAccount[0],
         before = JSON.stringify(sample.permissions),
         mapped = mapDbRowToPermissions(sample.permissions);
       expect(mapped).toMatchObject({

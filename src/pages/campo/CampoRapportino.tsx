@@ -246,8 +246,8 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   // Le sottofasi della commessa: il capocantiere le spunta al posto dello slider.
   // Il server applica lo stesso ambito della fase anche alle sottofasi.
   const { data: sottofasiCommessa = [], isError: erroreFasi, isLoading: caricaFasi, refetch: rileggiFasi } = useQuery({
-    queryKey: chiaveSottofasiCommessa(orderId),
-    enabled: !!orderId,
+    queryKey: [...chiaveSottofasiCommessa(orderId), companyId, user?.id, reportAuthorization.revision],
+    enabled: !!orderId && !!companyId && !!user?.id,
     staleTime: 60_000,
     retry: false,
     queryFn: () => leggiSottofasiCommessa(orderId!),
@@ -260,9 +260,9 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   const [sottofasiAvanzate, setSottofasiAvanzate] = useState<Record<string, { quantita?: number; percentuale?: number }>>({});
   // Quantità e unità delle sottofasi, senza i costi: chi è in cantiere dichiara quanto ha fatto. Senza, si dice la percentuale.
   const quantitaSottofasi = useQuery({
-    queryKey: ["campo-quantita-sottofasi", orderId],
-    enabled: !!orderId,
-    staleTime: 300_000,
+    queryKey: ["campo-quantita-sottofasi", orderId, companyId, user?.id, reportAuthorization.revision],
+    enabled: !!orderId && !!companyId && !!user?.id,
+    staleTime: 60_000,
     retry: false,
     queryFn: () => leggiQuantitaSottofasi(orderId!),
   });
@@ -615,6 +615,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   }, [meteoMap, coordCantiere, rapportinoGiaOggi, workDay]);
   // Solo le fasi non completate sono dichiarabili
   const fasiDichiarabili = fasiCommessa.filter(f => f.status !== "completata");
+  const verificaLavorazioni = puoDichiararePercentuali || fasiDichiarabili.some(f => puoAggiornareFase(f.id)) || Object.keys(fasiDichiarate).some(puoAggiornareFase);
   const rimuoviAvanzamentiDallaBozza = () => {
     setPercentuale(0);
     setFasiDichiarate(prev => Object.fromEntries(Object.keys(prev).map(id => [id, 0])));
@@ -992,7 +993,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
       // L'azienda può pretendere che chi dice di aver lavorato su una lavorazione dica anche quanto.
       // Non è il caso normale: di suo resta facoltativo, c'è chi segna una volta a settimana.
       if (!confermaCliente && parti.avanzamento) {
-        if (puoDichiararePercentuali && Object.keys(fasiDichiarate).length &&
+        if (verificaLavorazioni && Object.keys(fasiDichiarate).length &&
             (erroreFasi || caricaFasi || quantitaSottofasi.isLoading || quantitaSottofasi.isError)) {
           throw new Error(t("Ricarica le lavorazioni prima di salvare le fasi selezionate."));
         }
@@ -1551,7 +1552,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                   </p>
                 )}
 
-                {puoDichiararePercentuali && (erroreFasi || quantitaSottofasi.isError) && (
+                {verificaLavorazioni && (erroreFasi || quantitaSottofasi.isError) && (
                   <div role="alert" className="text-sm text-destructive">
                     {t("Impossibile leggere le lavorazioni del computo.")}
                     <button type="button" className="ml-2 min-h-11 underline" onClick={() => {
@@ -1560,7 +1561,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                     }}>{t("Riprova")}</button>
                   </div>
                 )}
-                {puoDichiararePercentuali && (caricaFasi || quantitaSottofasi.isLoading) && <p role="status">{t("Caricamento lavorazioni…")}</p>}
+                {verificaLavorazioni && (caricaFasi || quantitaSottofasi.isLoading) && <p role="status">{t("Caricamento lavorazioni…")}</p>}
                 {!erroreFasi && !caricaFasi && quantitaSottofasi.isSuccess && fasiDichiarabili.filter(f => f.id in fasiDichiarate && (puoDichiararePercentuali || puoAggiornareFase(f.id))).map(fase => {
                   const sotto = sottofasiDi.get(fase.id) ?? [];
                   if (sotto.length > 0) {

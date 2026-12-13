@@ -2,6 +2,7 @@
 -- command may lock with action 5 when action 3 is denied; no client inherits it.
 BEGIN;
 SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout = '60s';
 CREATE ROLE eic_ledger_delete_executor NOLOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 GRANT authenticated TO eic_ledger_delete_executor;
 GRANT USAGE ON SCHEMA public,private TO eic_ledger_delete_executor;

@@ -1,3 +1,4 @@
+import { sharePermissionWatch, retryPermissionRead } from "@/lib/authorization/sharedPermissionWatch";
 import { setOrderMoneyProjection } from "@/lib/orders/protectedOrderMoneyRequests";
 import { hasOrderMoneyRules } from "@/lib/authorization/orderMoneyAccess";
 import { impostaLetturaSenzaPrezzi } from "@/lib/acquisti/letturaSenzaPrezzi";
@@ -706,10 +707,23 @@ export function senzaScritture(permessi: Permissions): Permissions {
   return copia as unknown as Permissions;
 }
 
+// React Query sostituisce la riga in modo immutabile. Riutilizza la proiezione
+// solo per la medesima riga, mai per ID o tra sessioni con record differenti.
+const staffRows = new WeakMap<Record<string, unknown>, Permissions>();
+function cachedStaffRow(row: Record<string, unknown>) {
+  const cached = staffRows.get(row);
+  if (cached) return cached;
+  const mapped = mapDbRowToPermissions(row);
+  staffRows.set(row, mapped);
+  return mapped;
+}
+
 export function usePermissions(): Permissions {
   const grezzi = usePermessiGrezzi();
   // Cruscotti e consultazioni: il «nega» del titolare spegne il permesso di lettura del dominio.
-  const permessi = useMemo(() => conConsultazioniNegate(grezzi), [grezzi]);
+  const permessi = useMemo(() => grezzi.actionPolicyInvalid && !grezzi.isAdmin
+    ? { ...NO_PERMISSIONS, actionPolicyInvalid: true, loadError: "Configurazione dei permessi non valida. Riprova." }
+    : conConsultazioniNegate(grezzi), [grezzi]);
   const cache = useQueryClient();
   const previousBalances = useRef<boolean | null>(null);
   useEffect(() => {
@@ -778,9 +792,10 @@ function usePermessiGrezzi(): Permissions {
     isError: permissionsIsError,
     error: permissionsError,
   } = useQuery({
+    retry: retryPermissionRead,
     queryKey: ["staff-permissions", user?.id, effectiveCompanyId],
     queryFn: async ({ signal }) => {
-      const { data, error } = await withClientTimeout(
+      const { data, error, status } = await withClientTimeout(
         supabase
           .from("staff_permissions")
           .select(STAFF_PERMISSIONS_SELECT)
@@ -795,7 +810,7 @@ function usePermessiGrezzi(): Permissions {
 
       if (error) {
         logger.error("Error fetching permissions:", error);
-        throw new Error(error.message || "Errore nella verifica permessi");
+        throw Object.assign(new Error(error.message || "Errore nella verifica permessi"), { code: error.code, status });
       }
       return data;
     },
@@ -823,9 +838,10 @@ function usePermessiGrezzi(): Permissions {
     isError: viewAsIsError,
     error: viewAsError,
   } = useQuery({
+    retry: retryPermissionRead,
     queryKey: ["staff-permissions", "view-as", viewAsUserId, effectiveCompanyId],
     queryFn: async ({ signal }) => {
-      const { data, error } = await withClientTimeout(
+      const { data, error, status } = await withClientTimeout(
         supabase
           .from("staff_permissions")
           .select(STAFF_PERMISSIONS_SELECT)
@@ -839,7 +855,7 @@ function usePermessiGrezzi(): Permissions {
       );
       if (error) {
         logger.error("Error fetching view-as permissions:", error);
-        throw new Error(error.message || "Errore nella verifica permessi simulati");
+        throw Object.assign(new Error(error.message || "Errore nella verifica permessi simulati"), { code: error.code, status });
       }
       return data;
     },
@@ -851,48 +867,49 @@ function usePermessiGrezzi(): Permissions {
   // invalidate the cache so the new permissions take effect without a page reload.
   // Esteso a multi_company_user: anche loro hanno una riga staff_permissions.
   useEffect(() => {
-    if (!needsStaffPermsFetch || !user?.id) return;
+    if (!needsStaffPermsFetch || !user?.id || !effectiveCompanyId) return;
+    return sharePermissionWatch(queryClient, user.id, effectiveCompanyId, () => {
+      // Topic canale UNIVOCO per istanza dell'effect. Con un nome fisso
+      // (`staff-permissions-<uid>`) il riuso del topic — quando l'effect ri-gira
+      // durante il caricamento company (effectiveCompanyId null→valore) — faceva
+      // sì che supabase.channel() restituisse un canale GIÀ subscribed: il
+      // successivo .on() lanciava "cannot add postgres_changes after subscribe()"
+      // e l'eccezione buttava giù l'INTERA area azienda (ErrorBoundary) per gli
+      // utenti company_staff. Nome univoco → canale sempre nuovo, .on() valido.
+      const channelUid =
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `${user.id}-${Math.round(Math.random() * 1e9)}`;
 
-    // Topic canale UNIVOCO per istanza dell'effect. Con un nome fisso
-    // (`staff-permissions-<uid>`) il riuso del topic — quando l'effect ri-gira
-    // durante il caricamento company (effectiveCompanyId null→valore) — faceva
-    // sì che supabase.channel() restituisse un canale GIÀ subscribed: il
-    // successivo .on() lanciava "cannot add postgres_changes after subscribe()"
-    // e l'eccezione buttava giù l'INTERA area azienda (ErrorBoundary) per gli
-    // utenti company_staff. Nome univoco → canale sempre nuovo, .on() valido.
-    const channelUid =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `${user.id}-${Math.round(Math.random() * 1e9)}`;
+      const invalidate = () => {
+        queryClient.invalidateQueries({ queryKey: ["staff-permissions", user.id, effectiveCompanyId] });
+      };
 
-    const invalidate = () => {
-      queryClient.invalidateQueries({ queryKey: ["staff-permissions", user.id, effectiveCompanyId] });
-    };
-
-    // La realtime invalidation è best-effort: un suo errore NON deve mai
-    // crashare l'area azienda. Wrap difensivo in try/catch.
-    let channel: ReturnType<typeof supabase.channel> | null = null;
-    try {
-      const filter = `user_id=eq.${user.id}`;
-      channel = supabase
-        .channel(`staff-permissions-${channelUid}`)
-        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "staff_permissions", filter }, invalidate)
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "staff_permissions", filter }, invalidate)
-        .on("postgres_changes", { event: "DELETE", schema: "public", table: "staff_permissions", filter }, invalidate)
-        .subscribe();
-    } catch (e) {
-      logger.error("staff-permissions realtime subscribe failed (non-bloccante):", e);
-    }
-
-    return () => {
-      if (channel) {
-        try {
-          supabase.removeChannel(channel);
-        } catch {
-          /* canale già rimosso — silenzioso */
-        }
+      // La realtime invalidation è best-effort: un suo errore NON deve mai
+      // crashare l'area azienda. Wrap difensivo in try/catch.
+      let channel: ReturnType<typeof supabase.channel> | null = null;
+      try {
+        const filter = `user_id=eq.${user.id}`;
+        channel = supabase
+          .channel(`staff-permissions-${channelUid}`)
+          .on("postgres_changes", { event: "UPDATE", schema: "public", table: "staff_permissions", filter }, invalidate)
+          .on("postgres_changes", { event: "INSERT", schema: "public", table: "staff_permissions", filter }, invalidate)
+          .on("postgres_changes", { event: "DELETE", schema: "public", table: "staff_permissions", filter }, invalidate)
+          .subscribe();
+      } catch (e) {
+        logger.error("staff-permissions realtime subscribe failed (non-bloccante):", e);
       }
-    };
+
+      return () => {
+        if (channel) {
+          try {
+            void supabase.removeChannel(channel).catch(() => undefined);
+          } catch {
+            /* canale già rimosso — silenzioso */
+          }
+        }
+      };
+    });
   }, [user?.id, effectiveCompanyId, needsStaffPermsFetch, queryClient]);
 
   const permissionsLoadError = permissionsIsError
@@ -911,7 +928,7 @@ function usePermessiGrezzi(): Permissions {
       if (viewAsLoading) return { ...NO_PERMISSIONS, isLoading: true };
       if (viewAsLoadError) return { ...NO_PERMISSIONS, loadError: viewAsLoadError };
       if (!viewAsPermsRow) return NO_PERMISSIONS;
-      const vistaCome = mapDbRowToPermissions(viewAsPermsRow);
+      const vistaCome = cachedStaffRow(viewAsPermsRow);
       return SOLO_LETTURA_PER_RUOLO.includes(viewAsRole || "") ? senzaScritture(vistaCome) : vistaCome;
     }
     // Ruolo senza mapping DB (es. employee/subcontractor non ha staff_permissions):
@@ -983,7 +1000,7 @@ function usePermessiGrezzi(): Permissions {
     }
 
     if (!permissions) return NO_PERMISSIONS;
-    const mappati = mapDbRowToPermissions(permissions);
+    const mappati = cachedStaffRow(permissions);
     // Dipendenti e subappaltatori (14/11/2026): nel database i permessi d'ufficio passano da
     // has_permission / has_permission_for_company, che li danno solo a staff, amministratori e
     // team di piattaforma. Un «Modifica commesse» rimasto nella loro riga di staff_permissions

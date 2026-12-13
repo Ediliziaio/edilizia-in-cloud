@@ -125,9 +125,9 @@ describe("effective company order actions", () => {
       );
     }
   });
-  it.each([current, currentDecember5])("retains view/edit/assignment for Federica and all four Vulcano accounts in both cohorts", (cohort) => {
-    const cases = cohort.cases.filter((s) => s.vulcanoAccounts > 0);
-    expect(cases.reduce((n, s) => n + s.vulcanoAccounts, 0)).toBe(4);
+  it.each([current, currentDecember5])("retains view/edit/assignment for SampleAccount and all four SampleTenant accounts in both cohorts", (cohort) => {
+    const cases = cohort.cases.filter((s) => s.sampleTenantAccounts > 0);
+    expect(cases.reduce((n, s) => n + s.sampleTenantAccounts, 0)).toBe(4);
     for (const sample of cases) {
       const p = {
         ...mapDbRowToPermissions(sample.permissions),
@@ -137,7 +137,7 @@ describe("effective company order actions", () => {
         read: sample.expected.canViewOrders,
         edit: sample.expected.canEditOrders,
       });
-      if (sample.includesFederica)
+      if (sample.includesSampleAccount)
         expect(orderAuthorization(p, inherited)).toMatchObject({
           read: true,
           create: true,

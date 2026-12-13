@@ -1,6 +1,6 @@
 # Piano di consegna — priorità corrette il 5 dicembre
 
-Obiettivo invariato: completare i permessi frontend/server preservando gli accessi legittimi attuali, soprattutto di Vulcano e delle altre aziende operative. Stato reale:19/410 azioni certificate su tre risorse;391 azioni ancora da completare. Il lavoro non è pronto per il rilascio complessivo.
+Obiettivo invariato: completare i permessi frontend/server preservando gli accessi legittimi attuali, soprattutto di SampleTenant e delle altre aziende operative. Stato reale:19/410 azioni certificate su tre risorse;391 azioni ancora da completare. Il lavoro non è pronto per il rilascio complessivo.
 
 ## Errore da correggere
 
@@ -11,7 +11,7 @@ Il tempo è stato assorbito da infrastruttura comune, casi laterali e verifiche 
 | Ordine | Modulo | Risultato concreto |
 | --- | --- | --- |
 | 1 | Commesse e lavoro operativo | Chiudere prima elenco/dettaglio, creazione, modifica, archiviazione ed eliminazione vincolata; anagrafica cliente minima e dati economici indipendenti. Poi completare fasi, assegnazioni, rapportini e gli altri flussi operativi. |
-| 2 | Amministrazione e finanza | Lettura/modifica documenti, fatture, pagamenti, scadenze e contabilità; conservare i poteri effettivi degli utenti Vulcano, inclusa Federica. |
+| 2 | Amministrazione e finanza | Lettura/modifica documenti, fatture, pagamenti, scadenze e contabilità; conservare i poteri effettivi degli utenti SampleTenant, inclusa SampleAccount. |
 | 3 | Email, comunicazioni e documenti | Posta operativa, caselle autorizzate, mittenti, invii e allegati; mantenere proprietà e visibilità dei messaggi. |
 | 4 | Organizzazione e configurazioni | Completare aree, responsabili, deleghe limitate, persone/accessi e le configurazioni ancora aperte. Riutilizzare la struttura HR esistente. |
 | 5 | Clienti e vendite | CRM, opportunità, preventivi, listini, sconti e provvigioni con ambiti distinti. |
@@ -25,10 +25,10 @@ Prossima unità concreta: risorsa «Ordini e Commesse». Si completano insieme i
 - Gli accessi precedenti rimangono ereditati. Nessun aggiornamento massivo dei diritti, nessuna cancellazione di dinieghi salvati o autorizzazione ricavata dal ruolo di un'altra azienda.
 - Le concessioni e i dinieghi sono verificati per azienda, ruolo, sola lettura, assegnazione e revoca. I vincoli di business rimangono attivi.
 - Il browser verifica i percorsi modificati, la conservazione delle bozze e i caricamenti pertinenti. Una pagina dimostrativa non certifica il server.
-- Il confronto prima/dopo riguarda i poteri effettivi. La baseline disponibile copre247 righe,191 utenti,39 aziende e118 configurazioni, comprese quattro configurazioni staff Vulcano. Va aggiornata prima del rilascio.
+- Il confronto prima/dopo riguarda i poteri effettivi. La baseline disponibile copre247 righe,191 utenti,39 aziende e118 configurazioni, comprese quattro configurazioni staff SampleTenant. Va aggiornata prima del rilascio.
 - Soltanto dopo queste prove il contratto viene registrato. Il tabellone misura azioni chiuse, non file o quantità di test.
 
-Per Federica restano da preservare consultazione/modifica commesse, fatturazione, pagamenti, email e acquisti, inclusa la visibilità dei costi derivata dagli acquisti. La verifica delle configurazioni anonimizzate non equivale a login e salvataggi reali su tutti gli account.
+Per SampleAccount restano da preservare consultazione/modifica commesse, fatturazione, pagamenti, email e acquisti, inclusa la visibilità dei costi derivata dagli acquisti. La verifica delle configurazioni anonimizzate non equivale a login e salvataggi reali su tutti gli account.
 
 ## Verifiche e pubblicazione
 

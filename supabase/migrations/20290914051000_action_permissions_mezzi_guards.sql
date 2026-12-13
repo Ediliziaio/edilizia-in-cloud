@@ -22,6 +22,7 @@
 -- del campo (mezzo_in_carico_a_me, mezzo_appena_scansionato_da_me) sono definer.
 BEGIN;
 SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout = '60s';
 
 CREATE FUNCTION private.authorization_mezzi_assert(_company uuid,_action text)
 RETURNS void LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''

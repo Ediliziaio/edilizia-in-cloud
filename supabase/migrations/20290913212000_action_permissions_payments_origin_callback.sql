@@ -2,6 +2,7 @@
 -- its writer. Its locking, real INSERT proof and ambiguity checks stay native.
 BEGIN;
 SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout = '60s';
 DO $origin$
 DECLARE signature regprocedure:='private.incasso_prima_nota_cattura()'::regprocedure;
  before_row pg_proc%rowtype;after_row pg_proc%rowtype;definition text;expected text;

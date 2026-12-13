@@ -2,6 +2,7 @@
 -- session, accept a client permission boolean, or expose a general owner proxy.
 BEGIN;
 SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout = '60s';
 CREATE FUNCTION private.authorization_billing_actor_source(_actor uuid,_company uuid,_kind text,_document uuid,_depth integer DEFAULT 0)
 RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $fn$
 DECLARE row jsonb;link record;

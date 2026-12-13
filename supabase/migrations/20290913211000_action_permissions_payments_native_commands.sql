@@ -1,6 +1,8 @@
 -- Fresh denials apply to the real native entrypoints before idempotent reads
 -- or writes. All original native modes, owners and ACLs are retained.
 BEGIN;
+SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout = '60s';
 -- Rami nativi di una RPC della fabbrica, letti come private.fattura_rpc_implementazioni (main) ma
 -- nella forma successiva a 20290823151000_ristretti_ufficio_passaggi_interni: per le funzioni senza
 -- dati di vendita l'ingresso manda anche i ristretti al corpo ufficiale (commercial_raw_rpc_N), che
@@ -117,7 +119,6 @@ BEGIN
   EXECUTE format('REVOKE ALL ON FUNCTION private.authorization_rpc_implementazioni(regprocedure) FROM %I',r);
  END LOOP;
 END $revoca$;
-SET LOCAL lock_timeout='3s';
 DO $entrypoints$
 DECLARE spec record;target regprocedure;body text;definition text;acl aclitem[];owner oid;mode boolean;prefix text;found_entry boolean;targets regprocedure[];clone_name text;clone_sql text;call record;activity_expr text;
 BEGIN

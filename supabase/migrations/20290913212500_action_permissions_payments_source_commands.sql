@@ -1,6 +1,8 @@
 -- Finite source commands reused by Costs, received invoices and their panels.
 -- Native accounting/account/SAL/receipt rules remain in their exact bodies.
 BEGIN;
+SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout = '60s';
 -- Rami nativi di una RPC della fabbrica, letti come private.fattura_rpc_implementazioni (main) ma
 -- nella forma successiva a 20290823151000_ristretti_ufficio_passaggi_interni: per le funzioni senza
 -- dati di vendita l'ingresso manda anche i ristretti al corpo ufficiale (commercial_raw_rpc_N), che
@@ -117,7 +119,6 @@ BEGIN
   EXECUTE format('REVOKE ALL ON FUNCTION private.authorization_rpc_implementazioni(regprocedure) FROM %I',r);
  END LOOP;
 END $revoca$;
-SET LOCAL lock_timeout='3s';
 DO $source_commands$
 DECLARE s record;p pg_proc%rowtype;d text;gate text;prefix text;copy text;f regprocedure;
 BEGIN

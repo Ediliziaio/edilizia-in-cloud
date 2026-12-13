@@ -1,6 +1,8 @@
 -- Source constructors retain their original invoker business bodies and RLS.
 -- Only the nested invoice constructor is bound to the existing finite create2.
 BEGIN;
+SET LOCAL lock_timeout='3s';
+SET LOCAL statement_timeout = '60s';
 -- Rami nativi di una RPC della fabbrica, letti come private.fattura_rpc_implementazioni (main) ma
 -- nella forma successiva a 20290823151000_ristretti_ufficio_passaggi_interni: per le funzioni senza
 -- dati di vendita l'ingresso manda anche i ristretti al corpo ufficiale (commercial_raw_rpc_N), che
@@ -117,7 +119,6 @@ BEGIN
   EXECUTE format('REVOKE ALL ON FUNCTION private.authorization_rpc_implementazioni(regprocedure) FROM %I',r);
  END LOOP;
 END $revoca$;
-SET LOCAL lock_timeout='3s';
 DO $sources$
 DECLARE spec record;target regprocedure;targets regprocedure[];body text;definition text;acl aclitem[];owner oid;mode boolean;copy_sql text;created boolean;
 BEGIN

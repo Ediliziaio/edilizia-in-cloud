@@ -54,8 +54,8 @@ const cases = cohort.cases.map((row, index) => {
     roles: row.roles,
     is_blocked: row.is_blocked,
     accounts: row.accounts,
-    vulcanoAccounts: row.vulcano_accounts,
-    includesFederica: row.includes_federica,
+    sampleTenantAccounts: row.sampleTenant_accounts,
+    includesSampleAccount: row.includes_sampleAccount,
     permissions: row.permissions,
     expected: sandbox.mapDbRowToPermissions(row.permissions),
   };
@@ -75,7 +75,7 @@ writeFileSync(
         permissionRows: cohort.permissionRows,
         users: cohort.users,
         companies: cohort.companies,
-        vulcanoRows: cohort.vulcanoRows,
+        sampleTenantRows: cohort.sampleTenantRows,
       },
       cases,
     },
@@ -87,7 +87,7 @@ console.log(
   JSON.stringify({
     cases: cases.length,
     rows: cohort.permissionRows,
-    vulcanoRows: cohort.vulcanoRows,
+    sampleTenantRows: cohort.sampleTenantRows,
     baseline,
     capabilities: Object.keys(cases[0].expected).length,
   }),
