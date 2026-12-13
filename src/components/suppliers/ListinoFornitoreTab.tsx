@@ -530,6 +530,10 @@ function ListinoEditor({
     mutationFn: async ({ righe, versioneBozza }: { righe: RigaVoce[]; versioneBozza: number }) => {
       if (!companyId) throw new Error(t("Contesto azienda mancante"));
       const valide = righe.filter((v) => v.descrizione.trim().length > 0);
+      for (const voce of valide) {
+        if (!Number.isFinite(voce.prezzo) || voce.prezzo < 0) throw new Error(t("Prezzo non valido"));
+        if (!Number.isFinite(voce.sconto_pct) || voce.sconto_pct < 0 || voce.sconto_pct > 100) throw new Error(t("Sconto non valido"));
+      }
       for (const voce of righe) {
         if (voce.configurazione_serramento && (!voce.descrizione.trim() || !voce.codice.trim()
           || !unitaTariffaSerramento(voce.unita) || prezzoNetto(voce.prezzo, voce.sconto_pct) <= 0)) {
@@ -602,7 +606,7 @@ function ListinoEditor({
                 modificaBozza();
                 setVoci((r) => [
                   ...r,
-                  { id: crypto.randomUUID(), codice: "", descrizione: "", unita: "", prezzo: 0, sconto_pct: 0 },
+                  { id: crypto.randomUUID(), codice: "", descrizione: "", unita: "", prezzo: Number.NaN, sconto_pct: 0 },
                 ]);
               }}
             >
@@ -678,9 +682,9 @@ function ListinoEditor({
                     <Input
                       aria-label={t("Prezzo voce {voce}", { voce: v.codice || v.descrizione || v.id })}
                       type="number" min={0} step="0.01"
-                      value={Number.isFinite(v.prezzo) ? v.prezzo : 0}
+                      value={Number.isFinite(v.prezzo) ? v.prezzo : ""}
                       readOnly={!puoModificare || primaCreazioneInCorso}
-                      onChange={(e) => aggiorna(v.id, { prezzo: parseFloat(e.target.value) || 0 })}
+                      onChange={(e) => aggiorna(v.id, { prezzo: e.target.valueAsNumber })}
                       className="h-8 text-sm text-right"
                     />
                   </td>
@@ -695,7 +699,7 @@ function ListinoEditor({
                     />
                   </td>
                   <td className="p-2 text-right font-medium tabular-nums">
-                    {formatCurrency(prezzoNetto(v.prezzo, v.sconto_pct))}
+                    {Number.isFinite(v.prezzo) ? formatCurrency(prezzoNetto(v.prezzo, v.sconto_pct)) : "—"}
                   </td>
                   <td className="p-1 text-center">
                     {puoModificare && (

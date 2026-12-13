@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "No current contract selected. Check price validity.",
+  "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Price list unavailable. Try again before using agreed prices.",
+  "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Check quantity and price. The cost per piece must be exact to the cent.",
+  "Indica quantità e prezzi maggiori di zero. Per il prezzo usa al massimo due decimali, senza separatori delle migliaia.": "Enter quantities and prices above zero. Use up to two decimals for prices and no thousands separators.",
+  "Nessun contratto in vigore per il committente. Verifica i prezzi prima di inviare.": "No current contract for this client. Check prices before sending.",
+  "Nessuna tariffa del contratto disponibile per oggi. Verifica i prezzi.": "No contract rates available today. Check prices.",
+  "Maturato da fatturare": "Accrued but not invoiced",
+  "Residuo su approvato": "Balance after approvals",
   "Tipo di registrazione": "Entry type",
   "Ore di assenza": "Absence hours",
   "Ore ancora da coprire": "Hours still to account for",
@@ -30582,6 +30590,7 @@ const dizionario: Dizionario = {
   "Un acquisto è costato più del solito.": "One purchase cost more than usual.",
   "{rincari} acquisti sono costati più del solito.": "{rincari} purchases cost more than usual.",
   "La soglia si cambia in Impostazioni → Approvazioni e avvisi.": "The threshold is changed in Settings → Approvals and alerts.",
+  "Articolo già presente in magazzino. Selezionalo per confermare il carico.": "Item already in stock. Select it to confirm receipt.",
   "+{perc}% sul medio": "+{perc}% above average",
   "{spesa_in_piu} in più": "{spesa_in_piu} more",
   "medio di allora {medio_prima}": "average at the time {medio_prima}",

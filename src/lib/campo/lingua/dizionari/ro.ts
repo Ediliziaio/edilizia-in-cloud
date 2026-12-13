@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "Nu ai selectat un contract în vigoare. Verifică valabilitatea prețurilor.",
+  "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Lista nu este disponibilă. Încearcă din nou înainte de a folosi prețurile convenite.",
+  "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Verifică prețul și cantitatea. Costul pe bucată trebuie să fie exact la cent.",
+  "Indica quantità e prezzi maggiori di zero. Per il prezzo usa al massimo due decimali, senza separatori delle migliaia.": "Introdu cantități și prețuri pozitive. Pentru prețuri folosește cel mult două zecimale, fără separatori de mii.",
+  "Nessun contratto in vigore per il committente. Verifica i prezzi prima di inviare.": "Clientul nu are un contract în vigoare. Verifică prețurile înainte de trimitere.",
+  "Nessuna tariffa del contratto disponibile per oggi. Verifica i prezzi.": "Nu există tarife contractuale disponibile azi. Verifică prețurile.",
+  "Maturato da fatturare": "Realizat și nefacturat",
+  "Residuo su approvato": "Rest după aprobare",
   "Tipo di registrazione": "Tip de înregistrare",
   "Ore di assenza": "Ore de absență",
   "Ore ancora da coprire": "Ore rămase de acoperit",
@@ -30674,6 +30682,7 @@ const dizionario: Dizionario = {
   "Un acquisto è costato più del solito.": "O achiziție a costat mai mult decât de obicei.",
   "{rincari} acquisti sono costati più del solito.": "{rincari} achiziții au costat mai mult decât de obicei.",
   "La soglia si cambia in Impostazioni → Approvazioni e avvisi.": "Pragul se schimbă în Setări → Aprobări și avertismente.",
+  "Articolo già presente in magazzino. Selezionalo per confermare il carico.": "Articol deja în depozit. Selectează-l pentru a confirma intrarea.",
   "+{perc}% sul medio": "+{perc}% față de medie",
   "{spesa_in_piu} in più": "{spesa_in_piu} în plus",
   "medio di allora {medio_prima}": "media de atunci {medio_prima}",

@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "No se ha seleccionado un contrato vigente. Verifica la validez de los precios.",
+  "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Lista no disponible. Inténtalo de nuevo antes de usar los precios acordados.",
+  "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Verifica cantidad y precio. El coste por pieza debe ser exacto al céntimo.",
+  "Indica quantità e prezzi maggiori di zero. Per il prezzo usa al massimo due decimali, senza separatori delle migliaia.": "Indica cantidades y precios mayores que cero. Usa hasta dos decimales para los precios, sin separadores de miles.",
+  "Nessun contratto in vigore per il committente. Verifica i prezzi prima di inviare.": "El cliente no tiene contrato vigente. Verifica los precios antes de enviar.",
+  "Nessuna tariffa del contratto disponibile per oggi. Verifica i prezzi.": "No hay tarifas del contrato disponibles hoy. Verifica los precios.",
+  "Maturato da fatturare": "Devengado pendiente de facturar",
+  "Residuo su approvato": "Saldo tras aprobación",
   "Tipo di registrazione": "Tipo de registro",
   "Ore di assenza": "Horas de ausencia",
   "Ore ancora da coprire": "Horas pendientes de cubrir",
@@ -30582,6 +30590,7 @@ const dizionario: Dizionario = {
   "Un acquisto è costato più del solito.": "Una compra costó más de lo habitual.",
   "{rincari} acquisti sono costati più del solito.": "{rincari} compras costaron más de lo habitual.",
   "La soglia si cambia in Impostazioni → Approvazioni e avvisi.": "El umbral se cambia en Configuración → Aprobaciones y avisos.",
+  "Articolo già presente in magazzino. Selezionalo per confermare il carico.": "Artículo ya en almacén. Selecciónalo para confirmar la entrada.",
   "+{perc}% sul medio": "+{perc}% sobre la media",
   "{spesa_in_piu} in più": "{spesa_in_piu} de más",
   "medio di allora {medio_prima}": "media de entonces {medio_prima}",

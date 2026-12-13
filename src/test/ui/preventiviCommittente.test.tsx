@@ -174,13 +174,21 @@ it("voci dal contratto: prezzo proposto, modificabile riga per riga, con la nota
     ]} />,
   );
   expect(screen.getByLabelText("Prezzo di Giornata uomo")).toHaveValue("180,00");
+  for (const value of ["", "abc", "-5", "0", "1,002"]) {
+    fireEvent.change(screen.getByLabelText("Prezzo di Giornata uomo"), { target: { value } });
+    fireEvent.blur(screen.getByLabelText("Prezzo di Giornata uomo"));
+    expect(screen.getByRole("button", { name: "Aggiungi la voce" })).toBeDisabled();
+  }
   fireEvent.change(screen.getByLabelText("Prezzo di Giornata uomo"), { target: { value: "165,50" } });
+  fireEvent.change(screen.getByLabelText("Quantità di Giornata uomo"), { target: { value: "0" } });
+  expect(screen.getByRole("button", { name: "Aggiungi la voce" })).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Quantità di Giornata uomo"), { target: { value: "3" } });
   fireEvent.change(screen.getByLabelText("Nota di Giornata uomo"), { target: { value: "anche sabato" } });
   fireEvent.click(screen.getByRole("button", { name: "Aggiungi la voce" }));
   expect(aggiungi).toHaveBeenCalledTimes(1);
   const scelte = aggiungi.mock.calls[0][0];
   expect(scelte).toHaveLength(1);
-  const [r] = righeDaContratto(scelte, { iva: 22, ordine: 0 });
+  const [r] = righeDaContratto(scelte, { iva: 22, ordine: 0, contratto: { id: "c1", nome: "Alfa" } });
+  expect(r.provenienza_prezzo).toMatchObject({ manualOverride: true, reference: { id: "t1", sourceId: "c1", price: 180 } });
   expect(r).toMatchObject({ name: "Giornata uomo", quantity: 3, unit_price: 165.5, description: "anche sabato", unit_of_measure: "uomo/giorno" });
 });

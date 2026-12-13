@@ -26,7 +26,7 @@ import { costoTariffa, unitaTariffa } from "@/lib/listino/costoTariffa";
 import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 import { parseAssignmentAmount } from "@/lib/orders/assignmentAmounts";
 import { vociListinoPerDitta } from "@/lib/orders/costoDitta";
-import { prezziPerVoce, righeDaSalvare, scartoDalCosto, type PrezzoDitta } from "@/lib/subappaltatori/listinoDitta";
+import { conPrezzoAtteso, prezziPerVoce, righeDaSalvare, scartoDalCosto, type PrezzoDitta } from "@/lib/subappaltatori/listinoDitta";
 import { oggiInItalia } from "../../../shared/silvio-commessa/date.ts";
 import { ImportaListinoDittaDialog } from "./ImportaListinoDittaDialog";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -53,6 +53,10 @@ const unitaBreve = (u: string) => (u === "a_corpo" ? "a corpo" : u);
 const prezzoInCasella = (n: number) => Number(n).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 4, useGrouping: false });
 
 export function ListinoDitta({ companyId, anagraficaId, nomeDitta, consultazione = false }: { companyId: string; anagraficaId: string; nomeDitta: string; consultazione?: boolean }) {
+  return <EditorDitta key={companyId + "/" + anagraficaId} {...{ companyId, anagraficaId, nomeDitta, consultazione }} />;
+}
+
+function EditorDitta({ companyId, anagraficaId, nomeDitta, consultazione }: Parameters<typeof ListinoDitta>[0]) {
   const tr = useT();
   const { canViewCosts, canEditSettingsPricing, solaLettura } = usePermissions();
   const puoScrivere = !consultazione && canViewCosts && canEditSettingsPricing && !solaLettura;
@@ -68,12 +72,11 @@ export function ListinoDitta({ companyId, anagraficaId, nomeDitta, consultazione
         loadCatalogPages<Record<string, unknown> & { id: string }>((from, to) => db.from("tariffe_aziendali")
           .select("id, nome, codice, tipo, unita, unita_fatturazione, prezzo_costo, costo_interno, costo_default, attivo, external_team_id, subappaltatore_id")
           .eq("company_id", companyId).order("nome").order("id").range(from, to)),
-        db.from("tariffa_costi_varianti")
+        loadCatalogPages<PrezzoDitta>((from, to) => db.from("tariffa_costi_varianti")
           .select("id, tariffa_id, nome, costo, is_default, attivo, sort_order, valid_from, valid_to, created_at")
-          .eq("company_id", companyId).eq("subappaltatore_id", anagraficaId),
+          .eq("company_id", companyId).eq("subappaltatore_id", anagraficaId).order("id").range(from, to)),
         db.from("external_teams").select("id").eq("company_id", companyId).eq("subappaltatore_id", anagraficaId),
       ]);
-      if (prezzi.error) throw prezzi.error;
       if (squadre.error) throw squadre.error;
       const tutte: VoceListino[] = voci
         .filter((t) => t.attivo !== false)
@@ -85,10 +88,11 @@ export function ListinoDitta({ companyId, anagraficaId, nomeDitta, consultazione
       const squadraId = ((squadre.data ?? []) as Array<{ id: string }>)[0]?.id ?? null;
       // Le voci aziendali e quelle di questa ditta; mai le voci proprie delle altre ditte.
       const proprie = vociListinoPerDitta(tutte, { squadraId, anagraficaId });
-      return { voci: proprie, prezzi: (prezzi.data ?? []) as PrezzoDitta[] };
+      return { voci: proprie, prezzi };
     },
   });
 
+  const [base, setBase] = useState<PrezzoDitta[] | null>(null);
   const [modifiche, setModifiche] = useState<Record<string, string>>({});
   const [validoDal, setValidoDal] = useState(oggi);
   const [cerca, setCerca] = useState("");
@@ -98,7 +102,7 @@ export function ListinoDitta({ companyId, anagraficaId, nomeDitta, consultazione
   const [caricaFile, setCaricaFile] = useState(false);
 
   // I prezzi del giorno da cui valgono le modifiche: è lo stesso giorno su cui ragiona listino_ditta_salva.
-  const perVoce = useMemo(() => prezziPerVoce(dati.data?.prezzi ?? [], validoDal), [dati.data, validoDal]);
+  const perVoce = useMemo(() => prezziPerVoce(base ?? dati.data?.prezzi ?? [], validoDal), [base, dati.data, validoDal]);
   const { righe: daSalvare, errori } = useMemo(() => righeDaSalvare(modifiche, perVoce), [modifiche, perVoce]);
   const conPrezzo = useMemo(() => [...perVoce.values()].filter((v) => v.principale).length, [perVoce]);
   const storia = useMemo(() => (dati.data?.voci ?? []).flatMap((v) => (perVoce.get(v.id)?.storia ?? []).map((p) => ({ voce: v, p }))), [dati.data, perVoce]);
@@ -118,11 +122,12 @@ export function ListinoDitta({ companyId, anagraficaId, nomeDitta, consultazione
     mutationFn: async () => {
       if (errori.length) throw new Error("Alcuni prezzi non si leggono: correggili prima di salvare.");
       if (!daSalvare.length) return null;
-      const { data: esito, error } = await db.rpc("listino_ditta_salva", { p_subappaltatore: anagraficaId, p_valido_dal: validoDal, p_righe: daSalvare });
+      const { data: esito, error } = await db.rpc("listino_ditta_salva", { p_subappaltatore: anagraficaId, p_valido_dal: validoDal, p_righe: daSalvare.map(r => conPrezzoAtteso(r, perVoce)) });
       if (error) throw error;
       return esito as { nuovi: number; corretti: number; chiusi: number } | null;
     },
     onSuccess: (esito) => {
+      setBase(null);
       setModifiche({});
       void qc.invalidateQueries({ queryKey: chiave });
       void qc.invalidateQueries({ queryKey: ["tariffa-costi-varianti", companyId] });
@@ -217,7 +222,7 @@ export function ListinoDitta({ companyId, anagraficaId, nomeDitta, consultazione
                   <Input
                     value={valore}
                     disabled={!puoScrivere || salva.isPending}
-                    onChange={(e) => setModifiche((m) => ({ ...m, [v.id]: e.target.value }))}
+                    onChange={(e) => { setBase(base ?? dati.data?.prezzi ?? []); setModifiche((m) => ({ ...m, [v.id]: e.target.value })); }}
                     inputMode="decimal" placeholder="—"
                     aria-label={tr("Prezzo di {nomeDitta} per {nome}", { nomeDitta: String(nomeDitta ?? ""), nome: String(v.nome ?? "") })}
                     aria-invalid={sbagliato}
@@ -238,9 +243,9 @@ export function ListinoDitta({ companyId, anagraficaId, nomeDitta, consultazione
           <span className="text-sm">{daSalvare.length} {daSalvare.length === 1 ? tr("prezzo cambiato") : tr("prezzi cambiati")}</span>
           <span className="flex items-center gap-2 sm:ml-auto">
             <Label htmlFor="listino-valido-dal" className="text-xs text-muted-foreground">{tr("Valgono dal")}</Label>
-            <Input id="listino-valido-dal" type="date" value={validoDal} onChange={(e) => setValidoDal(e.target.value || oggi)} className="h-8 w-auto" />
+            <Input disabled={salva.isPending} id="listino-valido-dal" type="date" value={validoDal} onChange={(e) => setValidoDal(e.target.value || oggi)} className="h-8 w-auto" />
           </span>
-          <Button size="sm" variant="ghost" disabled={salva.isPending} onClick={() => setModifiche({})}>{tr("Annulla")}</Button>
+          <Button size="sm" variant="ghost" disabled={salva.isPending} onClick={() => { setBase(null); setModifiche({}); void dati.refetch(); }}>{tr("Annulla")}</Button>
           <Button size="sm" disabled={salva.isPending || errori.length > 0 || daSalvare.length === 0} onClick={() => salva.mutate()}>
             {salva.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}{tr("Salva il listino")}
           </Button>
@@ -248,7 +253,7 @@ export function ListinoDitta({ companyId, anagraficaId, nomeDitta, consultazione
       )}
 
       {caricaFile && (
-        <ImportaListinoDittaDialog companyId={companyId} anagraficaId={anagraficaId} nomeDitta={nomeDitta} voci={voci} validoDal={validoDal}
+        <ImportaListinoDittaDialog prezzi={perVoce} companyId={companyId} anagraficaId={anagraficaId} nomeDitta={nomeDitta} voci={voci} validoDal={validoDal}
           onChiudi={() => setCaricaFile(false)}
           onFatto={() => {
             setCaricaFile(false);
@@ -260,7 +265,7 @@ export function ListinoDitta({ companyId, anagraficaId, nomeDitta, consultazione
           }} />
       )}
       {voceNuova && (
-        <VoceSuaDialog companyId={companyId} anagraficaId={anagraficaId} nomeDitta={nomeDitta} validoDal={validoDal}
+        <VoceSuaDialog anagraficaId={anagraficaId} nomeDitta={nomeDitta} validoDal={validoDal}
           onChiudi={() => setVoceNuova(false)}
           onCreata={() => { setVoceNuova(false); void qc.invalidateQueries({ queryKey: chiave }); void qc.invalidateQueries({ queryKey: ["tariffe-manodopera", companyId] }); void qc.invalidateQueries({ queryKey: ["listino-manodopera-voci", companyId] }); }} />
       )}
@@ -269,8 +274,8 @@ export function ListinoDitta({ companyId, anagraficaId, nomeDitta, consultazione
 }
 
 /** Una voce che ha solo questa ditta (il «punto luce» dell'elettricista): nasce nel listino aziendale, sua, col suo prezzo. */
-function VoceSuaDialog({ companyId, anagraficaId, nomeDitta, validoDal, onChiudi, onCreata }: {
-  companyId: string; anagraficaId: string; nomeDitta: string; validoDal: string; onChiudi: () => void; onCreata: () => void;
+function VoceSuaDialog({ anagraficaId, nomeDitta, validoDal, onChiudi, onCreata }: {
+  anagraficaId: string; nomeDitta: string; validoDal: string; onChiudi: () => void; onCreata: () => void;
 }) {
   const t = useT();
   const [nome, setNome] = useState("");
@@ -283,20 +288,12 @@ function VoceSuaDialog({ companyId, anagraficaId, nomeDitta, validoDal, onChiudi
     mutationFn: async () => {
       if (errore || costo == null) throw new Error(errore ?? "Dati mancanti.");
       const u = UNITA_VOCE_NUOVA.find((x) => x.valore === unita)!;
-      const { data: voce, error } = await db.from("tariffe_aziendali").insert({
-        company_id: companyId, tipo: "manodopera", nome: nome.trim(), unita: u.legacy, unita_fatturazione: u.valore,
-        // Il costo per l'azienda è il prezzo della ditta: la voce esiste solo per lei.
-        prezzo_costo: costo, costo_interno: costo, costo_default: costo, subappaltatore_id: anagraficaId,
-      }).select("id").single();
-      if (error) throw error;
-      const { error: errPrezzo } = await db.rpc("listino_ditta_salva", {
-        p_subappaltatore: anagraficaId, p_valido_dal: validoDal, p_righe: [{ tariffa_id: voce.id, costo }],
+      const { error } = await db.rpc("listino_ditta_salva", {
+        p_subappaltatore: anagraficaId, p_valido_dal: validoDal,
+        p_righe: [{ tariffa_id: crypto.randomUUID(), costo, atteso: null,
+          nuova: { nome: nome.trim(), unita: u.legacy, unita_fatturazione: u.valore } }],
       });
-      if (errPrezzo) {
-        // Senza il prezzo la voce sarebbe una voce della ditta a zero: si toglie.
-        await db.from("tariffe_aziendali").delete().eq("id", voce.id).eq("company_id", companyId);
-        throw errPrezzo;
-      }
+      if (error) throw error;
     },
     onSuccess: () => { toast.success(t("Voce aggiunta al listino di {nomeDitta}.", { nomeDitta: String(nomeDitta ?? "") })); onCreata(); },
     onError: (e: Error) => toast.error(e.message || t("Voce non creata.")),

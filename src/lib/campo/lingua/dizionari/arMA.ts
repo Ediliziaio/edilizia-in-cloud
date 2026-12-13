@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "لم يتم اختيار عقد سارٍ. تحقق من صلاحية الأسعار.",
+  "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "قائمة الأسعار غير متاحة. حاول مجددًا قبل استخدام الأسعار المتفق عليها.",
+  "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "تحقق من الكمية والسعر. يجب أن تكون تكلفة القطعة دقيقة حتى السنت.",
+  "Indica quantità e prezzi maggiori di zero. Per il prezzo usa al massimo due decimali, senza separatori delle migliaia.": "أدخل كميات وأسعارًا أكبر من صفر. استخدم منزلتين عشريتين على الأكثر للسعر دون فواصل الآلاف.",
+  "Nessun contratto in vigore per il committente. Verifica i prezzi prima di inviare.": "لا يوجد عقد سارٍ للعميل. تحقق من الأسعار قبل الإرسال.",
+  "Nessuna tariffa del contratto disponibile per oggi. Verifica i prezzi.": "لا تتوفر أسعار تعاقدية اليوم. تحقق من الأسعار.",
+  "Maturato da fatturare": "مستحق لم تتم فوترته",
+  "Residuo su approvato": "المتبقي بعد الاعتماد",
   "Tipo di registrazione": "نوع التسجيل",
   "Ore di assenza": "ساعات الغياب",
   "Ore ancora da coprire": "الساعات المتبقية للتغطية",
@@ -30582,6 +30590,7 @@ const dizionario: Dizionario = {
   "Un acquisto è costato più del solito.": "شرا واحد غلى على العادة.",
   "{rincari} acquisti sono costati più del solito.": "{rincari} مشتريات غلاو على العادة.",
   "La soglia si cambia in Impostazioni → Approvazioni e avvisi.": "الحد كيتبدل فـ Impostazioni ← Approvazioni e avvisi.",
+  "Articolo già presente in magazzino. Selezionalo per confermare il carico.": "الصنف موجود بالفعل في المخزن. اختره لتأكيد الاستلام.",
   "+{perc}% sul medio": "+{perc}% على المعدل",
   "{spesa_in_piu} in più": "{spesa_in_piu} زايدين",
   "medio di allora {medio_prima}": "المعدل ديال داك الوقت {medio_prima}",

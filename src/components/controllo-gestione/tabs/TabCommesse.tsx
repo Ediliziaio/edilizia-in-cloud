@@ -1,3 +1,4 @@
+import { SimulaLavorazione } from "../SimulaLavorazione";
 /**
  * Tab Commesse — marginalità per cantiere/commessa.
  *
@@ -302,6 +303,7 @@ export function TabCommesse({ anno }: Props) {
         )}
       </div>
 
+      <SimulaLavorazione key={q.data.meta?.company_id} />
       {righe.length > 0 && <SimulaCosti key={q.data.meta?.company_id + "-" + anno + filter} righe={righe} />}
       {isMobile && righe.length > 0 && (
         <ul className="divide-y overflow-hidden rounded-xl border bg-card">

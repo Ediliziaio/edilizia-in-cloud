@@ -11,7 +11,7 @@
  * Le voci proprie delle altre ditte non si propongono mai. Tutto puro: niente rete, verificabile dai test.
  */
 import { normalizeDecimalSeparators } from "@/lib/parseDecimalIT";
-import { unitaCompatibili } from "@/lib/prezzario/confronto";
+import { normalizzaUnita, unitaCompatibili } from "@/lib/prezzario/confronto";
 import { chiaveDescrizione, chiaveSimile, unitaDelListino, type VoceListinoAbbinabile } from "./abbinamentoListino";
 
 export interface RigaListinoImportata {
@@ -165,8 +165,9 @@ export function proponiImport(
     }
     const fuoriScala = prezzoFuoriScala(riga.prezzo, trovata.costo);
     if (fuoriScala) return { riga, scelta: { tipo: "salta" }, motivo, avviso: "Prezzo fuori scala rispetto al costo nostro: controlla il file", fuoriScala: true };
+    if (motivo === "simile") return { riga, scelta: { tipo: "salta" }, motivo, avviso: `Nome simile a «${trovata.nome}»: scegli tu`, fuoriScala: false };
     usate.add(trovata.id);
-    return { riga, scelta: { tipo: "voce", tariffaId: trovata.id }, motivo, avviso: motivo === "simile" ? `Nome simile a «${trovata.nome}»: controlla` : null, fuoriScala: false };
+    return { riga, scelta: { tipo: "voce", tariffaId: trovata.id }, motivo, avviso: null, fuoriScala: false };
   });
 }
 
@@ -185,6 +186,14 @@ export function daSalvareImport(
   for (const p of proposte) {
     if (p.scelta.tipo === "salta" || p.riga.prezzo == null || p.riga.prezzo < 0) continue;
     if (p.scelta.tipo === "nuova") {
+      const codice = p.riga.codice?.trim().toLowerCase();
+      const chiave = codice ? "codice:" + codice : "nome:" + chiaveDescrizione(p.riga.descrizione) + "|" + normalizzaUnita(p.riga.unita);
+      const precedente = viste.get(chiave);
+      if (precedente != null) {
+        errori.push(`Righe ${precedente} e ${p.riga.riga}: possibile voce nuova duplicata. Scegli quale caricare.`);
+        continue;
+      }
+      viste.set(chiave, p.riga.riga);
       if (!unitaRiconosciuta(p.riga.unita)) errori.push(`Riga ${p.riga.riga}: unità «${p.riga.unita ?? ""}» non riconosciuta per una voce nuova.`);
       else nuove.push(p.riga);
       continue;

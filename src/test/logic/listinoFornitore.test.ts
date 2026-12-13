@@ -162,3 +162,15 @@ describe("preferisciVociInVigore", () => {
     expect(trovaVoce(fuse, { descrizione: "Sabbia lavata" })).toBeNull();
   });
 });
+
+it("non applica il prezzo del bancale a un pezzo con lo stesso codice", () => {
+  const articolo = { ...V("a", "C", "Tavola"), unita: "bancale" };
+  expect(trovaVoce([articolo], { codice: "C", descrizione: "Tavola", unita: "pz" })).toBeNull();
+  expect(trovaVoce([{ ...articolo, unita: "mq" }], { codice: "C", descrizione: "Tavola", unita: "m²" })).toBeTruthy();
+});
+it("segnala gli sconti fuori scala e i prezzi malformati senza trasformarli in prezzi validi", () => {
+  const esito = parseVociIncollate("A;Posa;mq;10;12,5%\nB;Posa;mq;10;110\nC;Posa;mq;10;abc\nD;Posa;mq;1.2.3,4;10");
+  expect(esito.voci).toHaveLength(1);
+  expect(esito.voci[0].sconto_pct).toBe(12.5);
+  expect(esito.scartate).toHaveLength(3);
+});

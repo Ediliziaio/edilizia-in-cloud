@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "Kein gültiger Vertrag ausgewählt. Gültigkeit der Preise prüfen.",
+  "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Preisliste nicht verfügbar. Vor Verwendung der vereinbarten Preise erneut versuchen.",
+  "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Menge und Preis prüfen. Die Stückkosten müssen centgenau sein.",
+  "Indica quantità e prezzi maggiori di zero. Per il prezzo usa al massimo due decimali, senza separatori delle migliaia.": "Mengen und Preise größer als null eingeben. Preise mit höchstens zwei Dezimalstellen ohne Tausendertrennzeichen eingeben.",
+  "Nessun contratto in vigore per il committente. Verifica i prezzi prima di inviare.": "Kein gültiger Vertrag für diesen Auftraggeber. Preise vor dem Versand prüfen.",
+  "Nessuna tariffa del contratto disponibile per oggi. Verifica i prezzi.": "Heute sind keine Vertragspreise verfügbar. Preise prüfen.",
+  "Maturato da fatturare": "Erbracht und noch nicht berechnet",
+  "Residuo su approvato": "Rest nach Freigabe",
   "Tipo di registrazione": "Art der Erfassung",
   "Ore di assenza": "Abwesenheitsstunden",
   "Ore ancora da coprire": "Noch zu klärende Stunden",
@@ -30582,6 +30590,7 @@ const dizionario: Dizionario = {
   "Un acquisto è costato più del solito.": "Ein Einkauf war teurer als üblich.",
   "{rincari} acquisti sono costati più del solito.": "{rincari} Einkäufe waren teurer als üblich.",
   "La soglia si cambia in Impostazioni → Approvazioni e avvisi.": "Die Schwelle änderst du unter Einstellungen → Freigaben und Hinweise.",
+  "Articolo già presente in magazzino. Selezionalo per confermare il carico.": "Artikel bereits im Lager. Zur Bestätigung des Wareneingangs auswählen.",
   "+{perc}% sul medio": "+{perc} % über dem Durchschnitt",
   "{spesa_in_piu} in più": "{spesa_in_piu} mehr",
   "medio di allora {medio_prima}": "damaliger Durchschnitt {medio_prima}",

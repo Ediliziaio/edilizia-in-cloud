@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# PostgreSQL temporaneo su socket privato. Non legge la configurazione Supabase.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+d=$(mktemp -d /tmp/eic-listini.XXXXXX)
+trap 'pg_ctl -D "$d/db" -m fast stop >/dev/null 2>&1 || true; rm -rf "$d"' EXIT
+initdb -D "$d/db" -A trust -U postgres --no-locale -E UTF8 >/dev/null
+pg_ctl -D "$d/db" -o "-k $d -c listen_addresses=''" -l "$d/log" start >/dev/null
+sql() { psql -X -qAt -h "$d" -U postgres -d postgres -v ON_ERROR_STOP=1 "$@"; }
+sql <<'SQL'
+create role anon;
+create role authenticated;
+create role service_role;
+create schema auth;
+create function auth.uid() returns uuid language sql as $$select '00000000-0000-0000-0000-000000000001'::uuid$$;
+create function has_permission_for_company(uuid,text,uuid) returns boolean language sql as $$select $1=$3$$;
+create function puo_vedere_costi(uuid,uuid) returns boolean language sql as $$select $1=$2$$;
+create table subappaltatori(id uuid primary key, company_id uuid, ragione_sociale text);
+create table external_teams(id uuid, company_id uuid, subappaltatore_id uuid, is_active boolean, created_at timestamptz);
+create table tariffe_aziendali(id uuid primary key, company_id uuid, tipo text, nome text, codice text, unita text, unita_fatturazione text, prezzo_costo numeric, costo_interno numeric, costo_default numeric, subappaltatore_id uuid, external_team_id uuid);
+create table tariffa_costi_varianti(id uuid primary key default gen_random_uuid(), company_id uuid, tariffa_id uuid references tariffe_aziendali, nome text, descrizione text, modalita_contabile text, external_team_id uuid, subappaltatore_id uuid, costo numeric, valid_from date, valid_to date, is_default boolean, attivo boolean default true, sort_order int default 0, created_at timestamptz default now());
+create table orders(id uuid,company_id uuid,status text);
+create table order_external_teams(phase_id uuid, external_team_id uuid, order_id uuid, costo_origine text);
+insert into subappaltatori values ('00000000-0000-0000-0000-000000000002',auth.uid(),'Beta'),('00000000-0000-0000-0000-000000000003',gen_random_uuid(),'Altra');
+insert into tariffe_aziendali(id,company_id) values ('00000000-0000-0000-0000-000000000004',auth.uid());
+\i supabase/migrations/20290902110000_listino_ditta_atomico.sql
+grant usage on schema auth to authenticated;
+grant select,insert,update,delete on all tables in schema public to authenticated;
+alter table tariffe_aziendali enable row level security;
+create policy azienda on tariffe_aziendali to authenticated using (company_id=auth.uid());
+alter table tariffa_costi_varianti enable row level security;
+create policy azienda on tariffa_costi_varianti to authenticated using (company_id=auth.uid());
+SQL
+save() {
+  sql -c "set role authenticated; begin; select listino_ditta_salva('00000000-0000-0000-0000-00000000000${3:-2}','$1','$2'); select pg_sleep(${4:-0}); commit;"
+}
+t=00000000-0000-0000-0000-000000000004
+r="{\"tariffa_id\":\"$t\",\"costo\":25,\"atteso\":null}"
+new='{"tariffa_id":"00000000-0000-0000-0000-000000000005","nuova":{"nome":"Posa","unita":"mq","unita_fatturazione":"mq","codice":"P1"},"costo":18}'
+fails() { if save "$@" >"$d/out" 2>&1; then exit 1; fi; grep -q "$expected" "$d/out" || { cat "$d/out"; exit 1; }; }
+expected="permessi" fails 2026-01-01 "[$r]" 3
+expected="Due prezzi" fails 2026-01-01 "[$r,$r]"
+expected="Costo mancante" fails 2026-01-01 "[$new,{\"tariffa_id\":\"$t\"}]"
+test "$(sql -c 'select count(*) from tariffe_aziendali')" = 1
+save 2026-01-01 "[$r]" 2 0.6 &
+pid=$!
+for i in {1..100}; do test "$(sql -c "select count(*) from pg_locks where locktype='advisory'")" = 1 && break; sleep .01; done
+expected="prezzo è cambiato" fails 2026-01-01 "[$r]"
+wait "$pid"
+save 2026-03-01 "[$new,{\"tariffa_id\":\"$t\",\"costo\":28}]"
+test "$(sql -c "select string_agg(costo::text,',' order by valid_from) from tariffa_costi_varianti where tariffa_id='$t'")" = 25,28
+test "$(sql -c "select valid_to from tariffa_costi_varianti where costo=25")" = 2026-02-28
+test "$(sql -c "select costo from tariffa_costi_varianti v join tariffe_aziendali t on t.id=v.tariffa_id where t.codice='P1'")" = 18
+sql -c "create policy blocca on tariffa_costi_varianti as restrictive for update to authenticated using (false)"
+expected="non autorizzata" fails 2026-03-01 "[{\"tariffa_id\":\"$t\",\"costo\":29}]"
+sql -c "drop policy blocca on tariffa_costi_varianti"
+save 2026-03-01 "[{\"tariffa_id\":\"$t\",\"costo\":null}]"
+test "$(sql -c "select count(*) from tariffa_costi_varianti where costo=28 and not attivo")" = 1
+echo 'OK permessi, doppioni, rollback, concorrenza, storico e import'
+if [[ "${1:-}" = "--browser" ]]; then node scripts/prove-db/listino-ditta-browser.mjs "$d"; fi

@@ -36,7 +36,7 @@ function apri() {
   const fatto = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <ImportaListinoDittaDialog companyId="az" anagraficaId="rossi" nomeDitta="Rossi srl" voci={voci} validoDal="2026-11-10" onChiudi={vi.fn()} onFatto={fatto} />
+      <ImportaListinoDittaDialog prezzi={new Map()} companyId="az" anagraficaId="rossi" nomeDitta="Rossi srl" voci={voci} validoDal="2026-11-10" onChiudi={vi.fn()} onFatto={fatto} />
     </QueryClientProvider>,
   );
   changeFormControl(screen.getByLabelText("File del listino"), { target: { files: [new File([csv], "listino.csv", { type: "text/csv" })] } });
@@ -51,23 +51,22 @@ describe("Carica il listino della ditta", () => {
     // La rasatura a 0,50 è un errore del file: qui la si lascia fuori, il resto si carica.
     fireEvent.click(screen.getByRole("button", { name: "Carica 2 prezzi" }));
     await waitFor(() => expect(finto.rpc).toHaveBeenCalled());
-    expect(finto.inseriti).toHaveLength(1);
-    expect(finto.inseriti[0]).toMatchObject({ company_id: "az", nome: "Punto luce", unita: "pz", unita_fatturazione: "pz", prezzo_costo: 38, subappaltatore_id: "rossi" });
+    expect(finto.inseriti).toHaveLength(0);
     expect(finto.rpc).toHaveBeenCalledWith("listino_ditta_salva", {
       p_subappaltatore: "rossi", p_valido_dal: "2026-11-10",
-      p_righe: [{ tariffa_id: "t1", costo: 14 }, { tariffa_id: finto.inseriti[0].id, costo: 38 }],
+      p_righe: [{ tariffa_id: "t1", costo: 14, atteso: null }, { tariffa_id: expect.any(String), costo: 38, atteso: null, nuova: expect.objectContaining({ nome: "Punto luce", unita: "pz", unita_fatturazione: "pz" }) }],
     });
     await waitFor(() => expect(fatto).toHaveBeenCalled());
   });
 
-  it("una riga si cambia a mano; se i prezzi non entrano le voci nuove si tolgono", async () => {
+  it("una riga si cambia a mano; in caso di errore nessuna cancellazione dal client", async () => {
     finto.rpc.mockResolvedValueOnce({ data: null, error: { message: "permesso negato" } });
     const fatto = apri();
     const scelta = await screen.findByRole("combobox", { name: "Dove va la riga 3" });
     changeFormControl(scelta, { target: { value: "v:t2" } });
     fireEvent.click(screen.getByRole("button", { name: "Carica 3 prezzi" }));
-    await waitFor(() => expect(finto.tolti).toHaveLength(1));
-    expect(finto.tolti[0]).toEqual([finto.inseriti[0].id]);
+    await waitFor(() => expect(finto.rpc).toHaveBeenCalledOnce());
+    expect(finto.tolti).toHaveLength(0);
     expect(fatto).not.toHaveBeenCalled();
   });
 });

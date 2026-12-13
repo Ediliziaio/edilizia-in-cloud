@@ -34,7 +34,8 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { parseDecimalITStrict, formatDecimalIT } from "@/lib/parseDecimalIT";
-import { contrattoDiOggi, oggiISO } from "@/lib/appalto/contratti";
+import { etichettaValidita, listinoInVigore } from "@/lib/listino/validitaListino";
+import { oggiInItalia } from "../../../shared/silvio-commessa/date";
 import { salvaLavoroConRate, recuperaScritturaLavoro, conservaScritturaLavoro, completaScritturaLavoro, type ScritturaLavoro } from "@/lib/appalto/creaLavoro";
 import { geocodeBestEffort } from "@/lib/geo/geocodeBestEffort";
 import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
@@ -304,10 +305,11 @@ function ModuloLavoroAppaltatore() {
    * Il contratto su cui la commessa nasce: quello scelto a mano se appartiene
    * ancora a questo committente, altrimenti quello valido oggi.
    */
+  const giornoListino = oggiInItalia();
   const contrattoId = useMemo(() => {
     if (contrattoManuale && contratti.some((c) => c.id === contrattoManuale)) return contrattoManuale;
-    return contrattoDiOggi(contratti)?.id ?? "";
-  }, [contrattoManuale, contratti]);
+    return contratti.find(c => listinoInVigore(c, giornoListino))?.id ?? "";
+  }, [contrattoManuale, contratti, giornoListino]);
 
   const contrattoScelto = useMemo(
     () => contratti.find((c) => c.id === contrattoId) ?? null,
@@ -671,11 +673,14 @@ function ModuloLavoroAppaltatore() {
                       <SelectContent>
                         {contratti.map((k) => (
                           <SelectItem key={k.id} value={k.id}>
-                            {k.nome} {t("· dal")} {giornoIT(k.valido_dal)}{k.attivo ? "" : ` ${t("(non attivo)")}`}
+                            {k.nome} {t("· dal")} {giornoIT(k.valido_dal)} {etichettaValidita(k, giornoListino)}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
+                    {(!contrattoScelto || !listinoInVigore(contrattoScelto, giornoListino)) && (
+                      <p role="status" className="text-sm text-amber-800">{t("Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.")}</p>
+                    )}
                     {contrattoScelto && (
                       <p className="text-[11px] text-muted-foreground">
                         {t("Pagamento a {n} giorni ·", { n: String(contrattoScelto.giorni_pagamento ?? "") })}{" "}

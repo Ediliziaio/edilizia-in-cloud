@@ -7,6 +7,7 @@
  * per scadere, mentre i prezzi venivano suggeriti comunque.
  */
 import "@testing-library/jest-dom/vitest";
+import { toast } from "sonner";
 import { render, screen, cleanup, waitFor, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -321,6 +322,15 @@ describe("Salvataggio delle voci", () => {
     apri();
     return screen.findByRole("spinbutton", { name: "Prezzo voce X" });
   }
+
+  it("svuotare il prezzo non registra uno zero", async () => {
+    const prezzo = await prepara();
+    fireEvent.change(prezzo, { target: { value: "" } });
+    expect(prezzo).toHaveValue(null);
+    fireEvent.click(screen.getByRole("button", { name: "Salva listino" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Salvataggio non riuscito", { description: "Prezzo non valido" }));
+    expect(m.salva).not.toHaveBeenCalled();
+  });
 
   it("mantiene le modifiche fatte dopo il clic e usa la nuova revisione per salvarle", async () => {
     let conferma!: (esito: { data: { id: string; revisione: number; totale: number }; error: null }) => void;

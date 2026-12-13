@@ -69,7 +69,7 @@ describe("Listino della ditta", () => {
     fireEvent.change(screen.getByLabelText("Valgono dal"), { target: { value: "2026-12-01" } });
     fireEvent.click(screen.getByRole("button", { name: "Salva il listino" }));
     await waitFor(() => expect(finto.rpc).toHaveBeenCalledWith("listino_ditta_salva", {
-      p_subappaltatore: "rossi", p_valido_dal: "2026-12-01", p_righe: [{ tariffa_id: "rasatura", costo: 7.5 }],
+      p_subappaltatore: "rossi", p_valido_dal: "2026-12-01", p_righe: [{ tariffa_id: "rasatura", costo: 7.5, atteso: null }],
     }));
   });
 

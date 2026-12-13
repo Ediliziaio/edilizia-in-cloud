@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "Nuk është zgjedhur kontratë në fuqi. Kontrollo vlefshmërinë e çmimeve.",
+  "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Lista nuk është e disponueshme. Provo përsëri para përdorimit të çmimeve të rëna dakord.",
+  "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Kontrollo sasinë dhe çmimin. Kostoja për copë duhet të jetë e saktë deri në cent.",
+  "Indica quantità e prezzi maggiori di zero. Per il prezzo usa al massimo due decimali, senza separatori delle migliaia.": "Vendos sasi dhe çmime mbi zero. Për çmimin përdor deri në dy shifra dhjetore, pa ndarës mijëshe.",
+  "Nessun contratto in vigore per il committente. Verifica i prezzi prima di inviare.": "Klienti nuk ka kontratë në fuqi. Kontrollo çmimet para dërgimit.",
+  "Nessuna tariffa del contratto disponibile per oggi. Verifica i prezzi.": "Sot nuk ka tarifa kontrate të disponueshme. Kontrollo çmimet.",
+  "Maturato da fatturare": "Realizuar pa faturuar",
+  "Residuo su approvato": "Mbetja pas miratimit",
   "Tipo di registrazione": "Lloji i regjistrimit",
   "Ore di assenza": "Orët e mungesës",
   "Ore ancora da coprire": "Orët ende për t’u mbuluar",
@@ -30674,6 +30682,7 @@ const dizionario: Dizionario = {
   "Un acquisto è costato più del solito.": "Një blerje ka kushtuar më shumë se zakonisht.",
   "{rincari} acquisti sono costati più del solito.": "{rincari} blerje kanë kushtuar më shumë se zakonisht.",
   "La soglia si cambia in Impostazioni → Approvazioni e avvisi.": "Pragu ndryshohet te Cilësimet → Miratime dhe njoftime.",
+  "Articolo già presente in magazzino. Selezionalo per confermare il carico.": "Artikulli është në magazinë. Zgjidhe për të konfirmuar hyrjen.",
   "+{perc}% sul medio": "+{perc}% mbi mesataren",
   "{spesa_in_piu} in più": "{spesa_in_piu} më shumë",
   "medio di allora {medio_prima}": "mesatarja e atëhershme {medio_prima}",

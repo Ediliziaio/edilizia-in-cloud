@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "Aucun contrat en vigueur sélectionné. Vérifiez la validité des prix.",
+  "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Tarif indisponible. Réessayez avant d’utiliser les prix convenus.",
+  "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Vérifiez la quantité et le prix. Le coût par pièce doit être exact au centime.",
+  "Indica quantità e prezzi maggiori di zero. Per il prezzo usa al massimo due decimali, senza separatori delle migliaia.": "Indiquez des quantités et des prix positifs. Pour les prix, utilisez deux décimales au maximum, sans séparateur de milliers.",
+  "Nessun contratto in vigore per il committente. Verifica i prezzi prima di inviare.": "Aucun contrat en vigueur pour ce client. Vérifiez les prix avant envoi.",
+  "Nessuna tariffa del contratto disponibile per oggi. Verifica i prezzi.": "Aucun tarif contractuel disponible aujourd’hui. Vérifiez les prix.",
+  "Maturato da fatturare": "Acquis à facturer",
+  "Residuo su approvato": "Solde après validation",
   "Tipo di registrazione": "Type de saisie",
   "Ore di assenza": "Heures d’absence",
   "Ore ancora da coprire": "Heures restant à justifier",
@@ -30582,6 +30590,7 @@ const dizionario: Dizionario = {
   "Un acquisto è costato più del solito.": "Un achat a coûté plus cher que d’habitude.",
   "{rincari} acquisti sono costati più del solito.": "{rincari} achats ont coûté plus cher que d’habitude.",
   "La soglia si cambia in Impostazioni → Approvazioni e avvisi.": "Le seuil se modifie dans Paramètres → Approbations et alertes.",
+  "Articolo già presente in magazzino. Selezionalo per confermare il carico.": "Article déjà en stock. Sélectionnez-le pour confirmer la réception.",
   "+{perc}% sul medio": "+{perc} % sur la moyenne",
   "{spesa_in_piu} in più": "{spesa_in_piu} de plus",
   "medio di allora {medio_prima}": "moyenne de l’époque {medio_prima}",

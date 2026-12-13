@@ -111,17 +111,33 @@ export function sceltaIniziale(t: TariffaContratto): SceltaVoce {
 }
 
 /** Le righe del preventivo dalle voci scelte. Il prezzo è quello scritto nella scelta, non quello del listino. */
-export function righeDaContratto(scelte: SceltaVoce[], opts: { iva: number; ordine: number }): QuoteItemPro[] {
+export function righeDaContratto(scelte: SceltaVoce[], opts: { iva: number; ordine: number; contratto?: { id: string; nome: string } | null }): QuoteItemPro[] {
   return scelte.map((s, i) => {
     const corpo = s.tariffa.unita_misura === "corpo";
     const quantita = Number(s.quantita);
+    const applicato = arrotonda(s.prezzo);
+    if (!Number.isFinite(applicato) || applicato <= 0 || (!corpo && (!Number.isFinite(quantita) || quantita <= 0)))
+      throw new Error("Verifica prezzo e quantità della voce contrattuale.");
+    const fonte = opts.contratto;
+    const originario = Number(s.tariffa.prezzo_unitario);
+    const manuale = applicato !== arrotonda(originario);
     return {
       item_type: "service",
       item_category: categoriaVoce(s.tariffa.tipo),
       name: [s.tariffa.descrizione.trim(), (s.tariffa.qualifica ?? "").trim()].filter(Boolean).join(" — "),
       description: s.nota.trim(),
-      quantity: corpo ? 1 : Number.isFinite(quantita) && quantita > 0 ? quantita : 1,
-      unit_price: arrotonda(Number(s.prezzo) || 0),
+      quantity: corpo ? 1 : quantita,
+      unit_price: applicato,
+      provenienza_prezzo: fonte ? {
+        version: 1 as const, origin: "catalogue" as const, acquiredAt: new Date().toISOString(),
+        manualOverride: manuale, basis: manuale ? "Prezzo modificato manualmente" : "Listino committente",
+        reference: {
+          sourceId: fonte.id, sourceName: ("Contratto · " + fonte.nome).slice(0, 300),
+          edition: null as null, id: s.tariffa.id, code: (s.tariffa.codice?.trim() || s.tariffa.id).slice(0, 200),
+          description: s.tariffa.descrizione.slice(0, 6000), unit: unitaVoce(s.tariffa.unita_misura).slice(0, 24),
+          price: originario > 0 ? originario : null,
+        },
+      } : null,
       discount_percent: 0,
       vat_rate: opts.iva,
       unit_of_measure: unitaVoce(s.tariffa.unita_misura),
