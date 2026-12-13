@@ -64,6 +64,8 @@ export function refreshWorkQueries(
     "campo-squadra",
     "order_work_subphases",
     "order-avanzamento",
+    "campo-quantita-sottofasi", "avanzamento-del-giorno", "avanzamento-del-giorno-voci",
+    "avanzamento-del-giorno-importi", "prezzi-computo-rendiconto", "anteprima-computo",
     "order-supplier-payments",
     "esposizione-commessa",
     "order-economics-canonical",

@@ -46,6 +46,7 @@ vi.mock("@/lib/campo/rapportinoAssignment", () => ({ hasRapportinoAssignment: as
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: state.error, loading: vi.fn(), warning: vi.fn() } }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: string[] }) => ({ data:
+    queryKey[0] === "campo-quantita-sottofasi" ? new Map() :
     queryKey[0] === "campo-articoli-commessa-rapportino" ? state.articles :
     queryKey[0] === "campo-materiali-consegnati-rapportino" ? state.deliveries :
     queryKey[0] === "campo-prodotti-listino-rapportino" ? state.prodotti :
@@ -56,6 +57,7 @@ vi.mock("@tanstack/react-query", () => ({
     queryKey[0] === "campo-squadra" ? state.crew :
     queryKey[0] === "campo-rapportino-gia-oggi" ? state.existing :
     queryKey[0] === "campo-cantiere-coord" ? { lat: 45, lng: 9 } : undefined,
+    isSuccess: queryKey[0] === "campo-quantita-sottofasi",
     isError: (queryKey[0] === "campo-articoli-commessa-rapportino" && state.articlesError) || (queryKey[0] === "campo-materiali-consegnati-rapportino" && state.deliveriesError), refetch: state.articlesRefetch }),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
   useMutation: (config: { mutationFn: () => Promise<unknown>; onSuccess?: (esito?: unknown) => void; onError?: (e: unknown) => void }) => ({

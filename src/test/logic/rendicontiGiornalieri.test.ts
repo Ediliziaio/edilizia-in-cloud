@@ -67,3 +67,13 @@ it("l'avviso di unità scatta solo se le unità differiscono", () => {
   expect(avvisoUnitaVoce("Ora", "ora")).toBe(false);
   expect(avvisoUnitaVoce("ora", null)).toBe(false);
 });
+
+it("propone solo prezzi di computo riproducibili nella stessa unità", async () => {
+  const { prezzoDaComputo } = await import("@/lib/rendiconti/rendicontiGiornalieri");
+  const voce = {importo:5000,quantita:100,unita:"m²"};
+  expect(prezzoDaComputo(voce,"m²")).toBe(50);
+  expect(prezzoDaComputo(voce,"pz")).toBeNull();
+  expect(prezzoDaComputo({...voce,quantita:0},"m²")).toBeNull();
+  expect(prezzoDaComputo({...voce,quantita:3},"m²")).toBeNull();
+  expect(prezzoDaComputo({...voce,importo:null},"m²")).toBeNull();
+});

@@ -91,3 +91,27 @@ it("impedisce il PDF di prova con ore fuori intervallo e permette la correzione"
   fireEvent.change(screen.getByLabelText("Ore di prova"), {target:{value:"7"}});
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+it("simula il computo, aggiorna il residuo e segnala lo sforamento senza scrivere", () => {
+  apri();
+  expect(screen.queryByRole("option", {name:/Commessa reale/})).toBeNull();
+  fireEvent.change(screen.getByLabelText("Scenario di prova"), {target:{value:"computo"}});
+  const posa = screen.getByLabelText("Posa pavimento · Oggi");
+  expect(posa).toHaveValue("25");
+  expect(screen.getByText("45")).toBeVisible();
+  fireEvent.change(posa, {target:{value:"32,5"}});
+  expect(screen.getByText("37,5")).toBeVisible();
+  fireEvent.change(posa, {target:{value:"71"}});
+  expect(screen.getByRole("alert")).toHaveTextContent("Oltre la quantità prevista");
+});
+
+it("passa alle percentuali per le fasi e nasconde i materiali nel modulo a ore", () => {
+  apri();
+  const scelta = screen.getByLabelText("Scenario di prova");
+  fireEvent.change(scelta, {target:{value:"fasi"}});
+  fireEvent.change(screen.getByLabelText("Preparazione del fondo · A oggi"), {target:{value:"90"}});
+  expect(screen.getByText("90%")).toBeVisible();
+  fireEvent.change(scelta, {target:{value:"ore"}});
+  expect(screen.queryByText("Materiali")).toBeNull();
+  expect(screen.queryByText("90%")).toBeNull();
+});

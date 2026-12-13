@@ -60,7 +60,7 @@ describe("Rapportini dall'ufficio", () => {
     fireEvent.change(screen.getByLabelText("Giorno del rapportino 1"), { target: { value: "2026-10-27" } });
     await scegli("A nome di, rapportino 1", /Marco Operaio/);
     fireEvent.change(screen.getByLabelText("Cosa si è fatto, rapportino 1"), { target: { value: "Tracce al piano terra" } });
-    fireEvent.click(screen.getByRole("button", { name: "Impianti" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Impianti" }));
     fireEvent.click(screen.getByRole("button", { name: "Tracce: finita" }));
     fireEvent.change(screen.getByLabelText("Cavi: percentuale raggiunta oggi"), { target: { value: "30" } });
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi un altro giorno" }));
@@ -163,7 +163,7 @@ describe("Rapportini dall'ufficio", () => {
     fireEvent.click(screen.getByRole("button", { name: "Scrivi rapportini" }));
     fireEvent.change(screen.getByLabelText("Cosa si è fatto, rapportino 1"), { target: { value: "Posa" } });
     fireEvent.change(screen.getByLabelText("Pezzi"), { target: { value: "1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Impianti" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Impianti" }));
     expect(screen.getAllByText("Impianti").length).toBeGreaterThan(1);
     fireEvent.change(screen.getByLabelText("Pezzi"), { target: { value: "5" } });
     fireEvent.click(screen.getByRole("button", { name: "Salva il rapportino" }));

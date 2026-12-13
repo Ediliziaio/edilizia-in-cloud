@@ -1,3 +1,4 @@
+import { useQuantitaSottofasi } from "@/hooks/campo/useQuantitaSottofasi";
 import { stageCommercialUpload } from "@/lib/commercial/storage";
 // src/components/orders/RapportiniUfficio.tsx
 import { VociRapportinoUfficio } from "@/components/orders/VociRapportinoUfficio";
@@ -178,18 +179,10 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
   const campiDiRigaMateriale = useMemo(() => campiDelLivello(campiModulo, "riga_materiale"), [campiModulo]);
   const oggi = giornoLocale(new Date().toISOString());
   const { phases, unassigned, employees } = useOrderWorkPhases(orderId);
-  const { perFase: sottofasiDi } = useSottofasi(orderId);
+  const { perFase: sottofasiDi, isError: erroreFasi, isLoading: caricaFasi, refetch: rileggiFasi } = useSottofasi(orderId);
   // Quantità e unità delle sottofasi, come in cantiere: con un computo si dichiara quanto si è fatto
   // oggi, senza si dice la percentuale (SottofasiRapportino).
-  const quantitaSottofasi = useQuery({
-    queryKey: ["campo-quantita-sottofasi", orderId],
-    queryFn: async () => {
-      const { data, error } = await (supabase as unknown as { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }> })
-        .rpc("campo_quantita_sottofasi", { p_order_id: orderId });
-      if (error || !Array.isArray(data)) return new Map<string, { quantita: number; unita: string | null }>();
-      return new Map((data as Array<{ subphase_id: string; quantita: number; unita: string | null }>).map((r) => [r.subphase_id, { quantita: Number(r.quantita), unita: r.unita }]));
-    },
-  });
+  const quantitaSottofasi = useQuantitaSottofasi(companyId, orderId);
   const { data: accessi = [] } = useAccessiCommessa(orderId);
   const mezziQuery = useMezzi();
   const tuttiMezzi = mezziQuery.data ?? [];
@@ -390,6 +383,10 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
   const idRichieste = useRef(new Map<string, string>());
   const salva = useMutation({
     mutationFn: async () => {
+      if ((erroreFasi || caricaFasi || quantitaSottofasi.isError || quantitaSottofasi.isLoading)
+          && giorniDaSalvare.some(g => g.fasi.length > 0)) {
+        throw new Error(tr("Ricarica le lavorazioni prima di salvare le fasi selezionate."));
+      }
       const carico = caricoRapportini(giorniDaSalvare, phases.map((p) => ({ id: p.id, percentuale: p.percentuale })), sottofasiDi,
         { persone, mezzi, materiali: articoli.data ?? [], campi: campiModulo, nomiFasi });
       const { data, error } = await (supabase.rpc as unknown as (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>)(
@@ -511,6 +508,15 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
               const tutteLeFasi = phases.map((p) => ({ id: p.id, nome: p.name, percentuale: p.percentuale ?? 0, sottofasi: sottofasiDi.get(p.id) ?? [] }));
               return (
                 <Blocco titolo={tr("Fasi lavorate")}>
+                  {erroreFasi || quantitaSottofasi.isError ? (
+                    <div role="alert" className="text-sm text-destructive">
+                      {tr("Impossibile leggere le lavorazioni del computo.")}
+                      <button type="button" className="ml-2 underline" onClick={() => {
+                        if (erroreFasi) void rileggiFasi();
+                        if (quantitaSottofasi.isError) void quantitaSottofasi.refetch();
+                      }}>{tr("Riprova")}</button>
+                    </div>
+                  ) : caricaFasi || quantitaSottofasi.isLoading ? <p role="status">{tr("Caricamento lavorazioni…")}</p> :
                   <TabellaFasiLavorate
                     fasi={tutteLeFasi}
                     selezionate={g.fasi}
@@ -521,7 +527,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
                     onAvanzata={(sid, dato) => cambiaAvanzata(sid, dato)}
                     percentuali={g.percentuali ?? {}}
                     onPercentualeFase={(id, value) => cambia(g.chiave, { percentuali: { ...g.percentuali, [id]: value } })}
-                  />
+                  />}
                 </Blocco>
               );
             })()}

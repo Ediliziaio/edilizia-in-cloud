@@ -37,7 +37,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import type { VoceListino } from "@/lib/campo/prezzoVoceRapportino";
 import {
   CAMPI_VIAGGIO_RENDICONTO, CATEGORIE, ETICHETTA_FONTE, annullaRendiconto, campiDaPredefinita, vociPredefinite, chiaveRiga, confermaRendiconto, elencoRendiconti, importoRiga, leggiRendiconto,
-  puoCopiare, rendicontoCopia, rendicontoDelGiorno, riapriRendiconto, salvaPrezzoPerCommittente, salvaRendiconto, senzaPrezzo,
+  prezzoDaComputo, puoCopiare, rendicontoCopia, rendicontoDelGiorno, riapriRendiconto, salvaPrezzoPerCommittente, salvaRendiconto, senzaPrezzo,
   mezzoCollegaVoce, vociSuggeriteMezzo, leggiIvaRendiconto, salvaIvaRendiconto, totaleConIva,
   vociListinoSimili, commessaVoceManodopera, avvisoUnitaVoce, type VoceSimile,
   type CategoriaRiga, type RigaRendiconto, type StatoRendiconto, type ViaggioRendiconto, type VoceListinoCommittente,
@@ -174,6 +174,18 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     enabled: sulComputo,
     queryFn: () => leggiLavorazioniDelGiorno(orderId, "rendiconto", null),
   });
+  const vociScelte = [...new Set(righe.flatMap(r => r.voce_computo_id && !r.extra_contratto ? [r.voce_computo_id] : []))].sort();
+  const leggiPrezzi = !!companyId && sulComputo && permessi.canViewOrderAmounts && vociScelte.length > 0;
+  const prezziComputo = useQuery({
+    queryKey: ["prezzi-computo-rendiconto", orderId, companyId, vociScelte],
+    enabled: leggiPrezzi,
+    queryFn: async () => {
+      const {data, error} = await supabase.from("order_work_phase_voci")
+        .select("id, quantita, importo, unita").eq("company_id", companyId!).eq("order_id", orderId).in("id", vociScelte);
+      if (error) throw error;
+      return new Map(data.map(v => [v.id, v]));
+    },
+  });
   const { data: mezzi = [] } = useMezzi();
   // Voce, unità e prezzo delle righe aggiunte a mano: una lettura per apertura, rifatta se cambia il giorno.
   const predefinite = useQuery({
@@ -294,18 +306,20 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   const voceMuta = sulComputo
     ? righe.find((r) => r.categoria === "voce" && !r.voce_computo_id && !r.extra_contratto)
     : undefined;
-  const salva = useMutation({
-    mutationFn: () => {
+  const salvaBozza = () => {
+      if (commessa.isError || commessa.isLoading) throw new Error(tr("Verifica la modalità della commessa prima di salvare."));
       if (senzaQuantita) throw new Error(tr("La riga «{nome}» ha quantità 0: scrivila o toglila", { nome: senzaQuantita.descrizione || tr("senza nome") }));
       if (voceMuta) throw new Error(tr("La riga «{nome}»: di' se è una voce del computo o un lavoro extra", { nome: voceMuta.descrizione || tr("senza nome") }));
       return salvaRendiconto(bozza());
-    },
+  };
+  const salva = useMutation({
+    mutationFn: salvaBozza,
     onSuccess: async (nuovo) => { await dopo(nuovo); toast.success(tr("Rendiconto salvato")); },
     onError: errore,
   });
   const conferma = useMutation({
     mutationFn: async () => {
-      const nuovo = await salvaRendiconto(bozza());
+      const nuovo = await salvaBozza();
       setId(nuovo);
       try {
         await confermaRendiconto(nuovo);
@@ -465,6 +479,9 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
             {id && numero != null ? tr("Rendiconto n. {n}", { n: numero }) : rendicontoId ? tr("Rendiconto") : tr("Nuovo rendiconto del giorno")}
             {id && !lettura.isLoading && <span className="rounded border px-1.5 py-0 text-[11px] font-normal">{nomeStato[stato]}</span>}
           </DialogTitle>
+          {commessa.isError && <p role="alert">{tr("Modalità commessa non disponibile.")} <button type="button" onClick={() => void commessa.refetch()}>{tr("Riprova")}</button></p>}
+          {sulComputo && lavorazioniComputo.isError && <p role="alert">{tr("Lavorazioni non disponibili.")} <button type="button" onClick={() => void lavorazioniComputo.refetch()}>{tr("Riprova")}</button></p>}
+          {leggiPrezzi && prezziComputo.isError && <p role="alert">{tr("Prezzi del computo non disponibili.")} <button type="button" onClick={() => void prezziComputo.refetch()}>{tr("Riprova")}</button></p>}
           <DialogDescription>{tr("Il foglio per il committente: le voci del giorno, con quantità e prezzo. Il rapportino resta il diario interno.")}</DialogDescription>
         </DialogHeader>
         {salSigillato && <p className="rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-xs text-amber-900">{tr("È già nel rendiconto del periodo, che è uscito: per modificarlo annulla quello.")}</p>}
@@ -529,6 +546,8 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                     <ul aria-label={tr(c.titolo)} className="divide-y rounded-md border">
                       {dentro.map((r) => {
                         const legata = !!(r.employee_id || r.mezzo_id || r.subappaltatore_id);
+                        const voce = leggiPrezzi && !prezziComputo.isError && r.voce_computo_id ? prezziComputo.data?.get(r.voce_computo_id) : undefined;
+                        const contratto = voce ? prezzoDaComputo(voce, r.unita) : null;
                         const mancante = senzaPrezzo(r);
                         const conVoce = !!(r.listino_voce_id || r.appalto_tariffa_id);
                         const mostraStraord = c.valore === "manodopera" && (r.maggiorazione_pct > 0 || conStraord.has(r.chiave));
@@ -667,6 +686,14 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                                       .filter((l) => !!l.voce_computo_id)
                                       .map((l) => ({ value: l.voce_computo_id!, label: `${l.fase} · ${l.lavorazione}`, group: tr("Voci del computo") })),
                                   ]} />
+                                {voce && contratto == null && <span className="text-xs text-amber-700">{tr("Verifica unità, quantità e importo del computo.")}</span>}
+                                {contratto != null && <span className="text-xs">
+                                  {tr("Computo")} · {formatCurrency(contratto)} / {r.unita}
+                                  {modificabile && (r.prezzo_unitario !== contratto || mancante) &&
+                                    <button type="button" className="ml-2 underline" onClick={() => aggiorna(r.chiave, {
+                                      prezzo_unitario: contratto, prezzo_a_mano: true, prezzo_fonte: "manuale",
+                                    })}>{tr("Usa come prezzo manuale")}</button>}
+                                </span>}
                                 {!r.voce_computo_id && !r.extra_contratto && (
                                   <span role="alert" className="text-[11px] text-amber-700">{tr("Serve la scelta")}</span>
                                 )}

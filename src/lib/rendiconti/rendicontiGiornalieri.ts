@@ -515,3 +515,14 @@ export async function vociSuggeriteMezzo(orderId: string, mezzoId: string): Prom
 
 export const mezzoCollegaVoce = (mezzoId: string, voceId: string | null) =>
   chiama<unknown>("mezzo_collega_voce", { p_mezzo: mezzoId, p_voce: voceId });
+
+/** Riferimento del computo. Non sostituisce la tariffa concordata senza scelta esplicita. */
+export function prezzoDaComputo(voce: { importo: number | null; quantita: number; unita: string | null }, unita: string) {
+  if (!voce.unita?.trim() || avvisoUnitaVoce(unita, voce.unita) || voce.importo == null ||
+      !Number.isFinite(voce.importo) || voce.importo < 0 || !Number.isFinite(voce.quantita) || voce.quantita <= 0) return null;
+  const prezzo = voce.importo / voce.quantita;
+  // Evita prezzi ricavati che non riproducono l'importo originario al centesimo.
+  const centesimi = Math.round(prezzo * 100);
+  if (Math.round(centesimi * voce.quantita) !== Math.round(voce.importo * 100)) return null;
+  return centesimi / 100;
+}
