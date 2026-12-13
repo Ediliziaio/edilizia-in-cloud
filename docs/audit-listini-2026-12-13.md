@@ -1,6 +1,6 @@
 # Edilizia in Cloud · Verifica dei listini del 13 dicembre 2026
 
-**Esito parziale. Rilascio sospeso.** Lavoro locale sul ramo `codex/listini-1213`, base iniziale `57f4b4632`, aggiornato a `5c7da6442` di origin/main. La copia principale aveva modifiche indipendenti ed è stata lasciata intatta. Nessuna modifica remota di dati, codice applicativo o schema. Le prove usano dati sintetici.
+**Esito parziale. Rilascio sospeso.** Lavoro locale sul ramo `codex/listini-1213`, base iniziale `57f4b4632`, aggiornato a `b03fa08a9` di origin/main. La copia principale aveva modifiche indipendenti ed è stata lasciata intatta. Nessuna modifica remota di dati, codice applicativo o schema. Le prove usano dati sintetici.
 
 ## 1. Architettura e verifiche iniziali
 
@@ -120,6 +120,16 @@ Rimangono inoltre da verificare la disponibilità e le licenze dei prezzari DEI,
 
 ## 7. Registro delle prove e decisioni
 
+### Candidato con aggiornamento presenze
+
+- `npm run typecheck:ci` ha concluso la verifica dell’intero progetto con **zero errori su soglia zero** dopo la correzione. Anche `npm run lint:ci` è riuscito con zero regressioni, 674 errori già censiti e 4.105 avvisi. Sono i risultati sulla base delle presenze prima del successivo aggiornamento editoriale e di tesoreria.
+- L’ultima integrazione `4d3464acf` preserva le nuove traduzioni di tesoreria e listini in tutti gli otto dizionari. Le 86 prove mirate su quattro file sono passate. Le nuove modifiche da main non toccano lo schema né il motore dei listini.
+
+- Il primo controllo completo di TypeScript ha segnalato un errore TS2739 nel dato di prova del contratto. Con `b99fec2e1` il maturato non fatturato è zero e il residuo sull’approvato coincide col valore del contratto quando non sono presenti avanzamenti. Superati i 24 test mirati successivi alla correzione.
+- La fusione `342cec7bc` include l’aggiornamento delle presenze da main. Su questa revisione sono passati **2.109 test Vitest in 165 file**, incluse le verifiche di riconciliazione ore e paghe. Questo conteggio sostituisce quelli parziali delle precedenti esecuzioni.
+- Superata anche l’esecuzione completa di `bash scripts/prove-db/listini-e2e.sh`, con ricostruzione delle 6.981 migrazioni, verifica dei prerequisiti e dei processi pianificati, test SQL transazionale, tutti i 35 scenari, conflitto sulla data fornitore e pulizia del laboratorio.
+- Build standard con Bun e Vite terminata con codice 0, 12.431 moduli trasformati. Anche la build locale Rolldown è riuscita con 11.825 moduli. Entrambe hanno restituito 248 pagine valide e due avvisi SEO su 250 pagine, senza errori.
+
 ### Seconda verifica sulla base aggiornata
 
 - In `ada35d6cc` il conflitto di versione della ditta restituisce PT409. Con 40001 le due richieste concorrenti superavano il limite del client. Lo stesso test ora osserva una sola nuova versione. Le due migrazioni locali sono ordinate dopo quelle remote.
@@ -156,7 +166,7 @@ bash scripts/prove-db/listino-ditta-isolato.sh --browser
 bash scripts/prove-db/listini-e2e.sh
 node scripts/prova-simulatore-listini.mjs chromium
 node scripts/prova-simulatore-listini.mjs webkit
-node_modules/.bin/vitest run --maxWorkers=3 listino appalto subappalt committente lavoroAppaltatore salSub financialPaymentPropagation contrattoSub ditteLavori costoDitta prezzario laborEconomics analisiPrezzo rendicontiGiornalieri listiniEconomia PurchaseOrderItemRow ddtCostoMedio ddtConsegnaCantiere ddtIntegritaMagazzino ddtQuantitaPerUnita campoPresenzeDaRapportini collegaDdtFattura listinoCaricoConfezioni caricoConfermaP1 caricoRapidoNuovaSessione caricoSerialiConferma prelievoConfermaP1 uscitaCommessaPreselezionata articoliScansionatiIdentita materialiPrenotatiPrelievo ufficioLingua rapportiniPrezzoListino commercialFattureRicevuteRouting
+node_modules/.bin/vitest run --maxWorkers=3 listino appalto subappalt committente lavoroAppaltatore salSub financialPaymentPropagation contrattoSub ditteLavori costoDitta prezzario laborEconomics analisiPrezzo rendicontiGiornalieri listiniEconomia PurchaseOrderItemRow ddtCostoMedio ddtConsegnaCantiere ddtIntegritaMagazzino ddtQuantitaPerUnita campoPresenzeDaRapportini collegaDdtFattura listinoCaricoConfezioni caricoConfermaP1 caricoRapidoNuovaSessione caricoSerialiConferma prelievoConfermaP1 uscitaCommessaPreselezionata articoliScansionatiIdentita materialiPrenotatiPrelievo ufficioLingua rapportiniPrezzoListino commercialFattureRicevuteRouting elencoContrattiSub $(git diff --name-only 5c7da6442 79eab8af4 -- src/test)
 node_modules/.bin/vitest run --maxWorkers=2 abbinamentoListino listinoDitta listinoCommittenteValidita
 node_modules/.bin/vitest run --maxWorkers=2 verificaCollisioniFatture fattureRicevuteSaldi margineCommessa costiNascostiCommessa ripartizioneQuantitaFattura ripartizioneFattura ricaviSoloDalleFatture ricaviCostiPerMese fattureNativeNeiRicavi fatturaDalSalImportoEsatto
 npm run lint:ci
@@ -177,7 +187,7 @@ La prima esecuzione della build ha trovato occupata la porta 4173. Una prova sul
 
 ## 8. File modificati
 
-Elenco dei 56 file di codice, database e prova rispetto a `5c7da6442`, oltre a questo report.
+Elenco dei 57 file di codice, database e prova rispetto a `b03fa08a9`, oltre a questo report.
 
 - `scripts/fixtures/commesse-storage-piani-statici.sql`
 - `scripts/prova-simulatore-listini.mjs`
@@ -226,6 +236,7 @@ Elenco dei 56 file di codice, database e prova rispetto a `5c7da6442`, oltre a q
 - `src/test/logic/rapportiniPrezzoListino.test.ts`
 - `src/test/ui/edili/listinoPerCapitoloNelSelettore.test.tsx`
 - `src/test/ui/edili/scegliListinoRigaEsistente.test.tsx`
+- `src/test/ui/elencoContrattiSub.test.tsx`
 - `src/test/ui/importaListinoDittaDialog.test.tsx`
 - `src/test/ui/listinoCaricoConfezioni.test.tsx`
 - `src/test/ui/listinoCommittenteValidita.test.tsx`
