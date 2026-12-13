@@ -17,3 +17,28 @@ export function calculateEconomics(input:EconomicInput){
  const offered=fixed+discounted;const margin=offered-costs;
  return{base:decimal(base),eligible:decimal(eligible),fixed:decimal(fixed),offered:decimal(offered),reduction:decimal(eligible-discounted),industrial_cost:decimal(costs),margin:costCoverage?decimal(margin):null,cost_coverage_complete:costCoverage,margin_percent:costCoverage&&offered>0n?Number(margin*10000n/offered)/100:null,rule_source:input.rule_source};
 }
+
+// Cerca il massimo in milionesimi, applicando le stesse regole dello scenario.
+// L'arrotondamento per voce può spostare la soglia rispetto alla formula continua.
+export function sustainableDiscount(input:EconomicInput, target:string) {
+ const goal=scaled(target,2);
+ if(goal>=10000n) throw Error('Indica un margine tra 0 e 99,99%.');
+ const base=calculateEconomics(input);
+ if(!base.cost_coverage_complete || !cents(base.eligible))return null;
+ const cost=cents(base.industrial_cost);
+ const evaluate=(units:number)=>{
+  const discount=(units/10000).toFixed(4);
+  const result=calculateEconomics({...input,discount});
+  const price=cents(result.offered);
+  return price>0n && (price-cost)*10000n>=goal*price
+   ? {discount,price:result.offered,margin:result.margin} : null;
+ };
+ let low=0,high=1000000;
+ if(!evaluate(0))return null;
+ while(low<high){
+  const mid=Math.ceil((low+high)/2);
+  if(evaluate(mid))low=mid;
+  else high=mid-1;
+ }
+ return evaluate(low);
+}

@@ -73,6 +73,12 @@ try {
     "insert into public.gare_participations(company_id,tender_id,responsible) values ($1,$2,'Prova') returning id",
     [pilot, id],
   );
+  const scenario = await db.query(
+    "insert into public.gare_economic_scenarios(company_id,participation_id,title,input) values ($1,$2,'Costi interni',$3) returning id",
+    [pilot, participationId, JSON.stringify({rule_source:'Prova locale',items:[{label:'Opere',amount:'1200',industrial_cost:'700',discountable:true}]})],
+  );
+  const economicId = scenario.rows[0].id;
+  assert.equal((await db.query('select input from public.gare_economic_scenarios where id=$1', [economicId])).rows.length, 1);
   await db.query("update public.gare_participations set stage = 'in_revisione' where id = $1", [participationId]);
   await assert.rejects(db.query("update public.gare_participations set stage = 'presentata' where id = $1", [participationId]));
   await assert.rejects(db.query("update public.gare_participations set stage = 'pronta' where id = $1", [participationId]));
@@ -149,6 +155,9 @@ try {
   await db.query("update public.gare_documents set status='in_verifica' where id=$1", [response]);
   assert.equal(await handoffCurrent(response),true);
   await use('authenticated',outsider);
+  assert.deepEqual((await db.query('select input from public.gare_economic_scenarios where id=$1', [economicId])).rows, []);
+  assert.deepEqual((await db.query("update public.gare_economic_scenarios set title='Modifica negata' where id=$1 returning id", [economicId])).rows, []);
+  assert.deepEqual((await db.query("select storage_path from public.gare_documents where id=$1", [response])).rows, []);
   assert.equal(await handoffCurrent(response),false,'Different company cannot see the handoff');
   assert.equal(await checkCurrent(goodHandoff),false);
   await use('authenticated',member);

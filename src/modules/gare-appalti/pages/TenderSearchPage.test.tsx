@@ -25,3 +25,15 @@ it('spiega il perimetro dei risultati vuoti e permette di azzerare la ricerca',(
  fireEvent.click(screen.getByRole('button',{name:'Azzera filtri'}));
  expect(screen.getByRole('link',{name:'Autorimesse via Marconi'})).toBeVisible();
 });
+
+it('segnala un intervallo impossibile e ripristina i campi azzerati',()=>{
+ render(<MemoryRouter initialEntries={['/azienda/gare/cerca?territorio=Lombardia']}><TenderSearchPage/></MemoryRouter>);
+ fireEvent.click(screen.getByRole('button',{name:'Filtri avanzati'}));
+ fireEvent.change(screen.getByLabelText('Base minima (€)'),{target:{value:'100'}});
+ fireEvent.change(screen.getByLabelText('Base massima (€)'),{target:{value:'90'}});
+ fireEvent.click(screen.getByRole('button',{name:'Applica filtri'}));
+ expect(screen.getByRole('alert')).toHaveTextContent('inferiore');
+ fireEvent.click(screen.getByRole('button',{name:'Azzera'}));
+ expect(screen.getByLabelText('Territorio')).toHaveValue('');
+ expect(screen.getByLabelText('Base minima (€)')).toHaveValue(null);
+});

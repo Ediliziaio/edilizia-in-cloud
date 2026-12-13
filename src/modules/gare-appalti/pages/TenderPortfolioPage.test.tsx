@@ -13,7 +13,7 @@ const participation=(id:string,stage:Participation['stage'])=>({id:`p-${id}`,ten
 const data={
  tenders:[tender('nuova'),tender('attiva','2020-01-01'),tender('presentata'),tender('ritirata'),tender('scaduta','2020-01-01')],
  participations:[participation('attiva','in_preparazione'),participation('presentata','presentata'),participation('ritirata','ritirata')],
- documents:[],requirements:[],preferences:[],lots:[],
+ documents:[],requirements:[],preferences:[],lots:[],tasks:[],evidence:[],documentRequests:[],
  savedSearches:[{id:'saved',name:'Gara nuova',filters:{q:'nuova'}}],
 } as unknown as Workspace;
 function Url(){const location=useLocation();return <output aria-label="URL">{location.pathname+location.search}</output>;}
