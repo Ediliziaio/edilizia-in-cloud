@@ -72768,5 +72768,8 @@ const dizionario: Dizionario = {
   "Apri la fattura per verificare il piano di pagamento.": "Abre la factura para revisar el calendario de pagos.",
   "A ogni fattura viene assegnata una categoria di spesa (materiali, subappalti, affitti, provvigioni…) leggendo fornitore e righe. Se hai accesso ai costi, vengono compilate solo le categorie vuote dei costi collegati con tutte le righe disponibili.": "El proveedor y las líneas determinan la categoría de gasto (materiales, subcontratas, alquileres, comisiones…). Si tienes acceso a los costes, solo se rellenan las categorías vacías de costes vinculados con todas las líneas disponibles.",
   "L’elaborazione consuma crediti AI aziendali. Se si interrompe, verifica gli esiti prima di riprovare.": "El proceso consume créditos de IA de la empresa. Si se interrumpe, revisa los resultados antes de reintentar.",
+  "Intervallo inferiore a 5 minuti": "Intervalo inferior a 5 minutos",
+  "Senza data di assunzione": "Sin fecha de contratación",
+  "Profili attivi da verificare sui documenti di assunzione ({n})": "Perfiles activos que verificar con los documentos de contratación ({n})",
 };
 export default dizionario;

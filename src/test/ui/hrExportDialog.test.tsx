@@ -197,7 +197,7 @@ it.each([
 it("blocca il consulente se una delle fonti HR necessarie fallisce", () => {
   app.hrFailure = true;
   render(dialog());
-  expect(app.sources).toHaveBeenLastCalledWith("2026-09", { includeHr: true, includeCantiere: false });
+  expect(app.sources).toHaveBeenLastCalledWith("2026-09", { includeHr: true, includeCantiere: true });
   expect(screen.getByRole("alert")).toHaveTextContent("Impossibile caricare tutti i registri HR");
   expect(screen.getByRole("button", { name: "Scarica Excel" })).toBeDisabled();
 });
@@ -270,4 +270,24 @@ it("un elenco di profili non univoco impedisce il download senza far cadere il d
   fireEvent.click(screen.getByRole("checkbox", { name: /Includi anche i profili/ }));
   expect(screen.getByRole("alert")).toHaveTextContent("selezione univoca");
   expect(screen.getByRole("button", { name: "Scarica PDF" })).toBeDisabled();
+});
+
+it("al consulente passano solo i totali giornalieri di cantiere autorizzati", async () => {
+  render(dialog());
+  fireEvent.click(screen.getByRole("button", { name: "Scarica Excel" }));
+  await waitFor(() => expect(app.save).toHaveBeenCalledOnce());
+  const pack = app.model.mock.calls[0][0];
+  expect(pack).toMatchObject({ canReadCosts: false, siteLines: [], unassigned: [], obstacles: [] });
+  expect(pack.orders.size).toBe(0);
+  expect(pack.rows[0].celle.get(giorno).oreCantiere).toEqual([
+    expect.objectContaining({ hours: 8, pending: false, cost: null, orderId: "", reportId: "", employeeId: "" }),
+  ]);
+});
+
+it("blocca il consulente quando manca una fonte autorizzata", () => {
+  app.failure = true;
+  render(dialog());
+  expect(screen.getByRole("button", { name: "Scarica Excel" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
+  expect(app.retry).toHaveBeenCalledOnce();
 });

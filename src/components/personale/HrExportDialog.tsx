@@ -1,3 +1,4 @@
+import type { DailyHoursLine } from "@/lib/orders/dailyHours";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BriefcaseBusiness, Check, Download, FileSpreadsheet, FileText, HardHat, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -55,9 +56,10 @@ export function HrExportDialog({ mese, initialDestination = "consulente", onClos
   const accessoCantieri = p.canViewOrders && p.canViewEmployees && p.canViewGiornaleLavori;
   const richiestaEffettiva = (richiesta === "cantiere" || richiesta === "commercialista") && !accessoCantieri || richiesta === "commercialista" && !p.canViewCosts ? "consulente" : richiesta;
   const includeHr = richiestaEffettiva === "consulente" || richiestaEffettiva === "commercialista";
-  const dati = useHrMensile(mese, { includeHr, includeCantiere: richiestaEffettiva === "cantiere" || richiestaEffettiva === "commercialista" });
+  const caricaRapportini = accessoCantieri && richiestaEffettiva !== "anagrafica";
+  const dati = useHrMensile(mese, { includeHr, includeCantiere: caricaRapportini });
   const chiusura = useHrMonthClosure(mese).query;
-  const griglia = useGrigliaMensile(mese, dati, { includeHr, includeCantiere: richiestaEffettiva === "cantiere" || richiestaEffettiva === "commercialista" });
+  const griglia = useGrigliaMensile(mese, dati, { includeHr, includeCantiere: caricaRapportini });
   const [persona, setPersona] = useState("");
   const [inattivi, setInattivi] = useState(false);
   const [tipoPdf, setTipoPdf] = useState<"sintesi" | "completo">("sintesi");
@@ -68,7 +70,7 @@ export function HrExportDialog({ mese, initialDestination = "consulente", onClos
 
   const companyId = effectiveCompany?.id;
   const autorizzato = !!companyId && !!user?.id && !p.isLoading && p.canViewPersone && dati.allowed;
-  const permessoCantiere = autorizzato && dati.cantiere.allowed;
+  const permessoCantiere = autorizzato && accessoCantieri && dati.cantiere.allowed;
   const permessoCosti = permessoCantiere && p.canViewCosts && dati.cantiere.showCosts;
   const datiCantiere = permessoCantiere && !dati.cantiere.loading && !dati.cantiere.error ? dati.cantiere.data : undefined;
   const destinatari: DestinatarioHrExport[] = ["consulente", "anagrafica"];
@@ -86,7 +88,8 @@ export function HrExportDialog({ mese, initialDestination = "consulente", onClos
     };
   }, [chiave]);
 
-  const richiedeCantiere = destinatario === "commercialista" || destinatario === "cantiere";
+  const dettaglioCantiere = destinatario === "commercialista" || destinatario === "cantiere";
+  const richiedeCantiere = dettaglioCantiere || (destinatario === "consulente" && permessoCantiere);
   const queries = [dati.persone, dati.sedi, ...(includeHr ? [dati.giornate, dati.richieste, dati.timbrature] : [])];
   const erroreHR = queries.some(query => query.isError);
   const caricamentoHR = queries.some(query => !query.isSuccess);
@@ -105,13 +108,14 @@ export function HrExportDialog({ mese, initialDestination = "consulente", onClos
   const etichettePersona = etichette.valori;
   const nomiUguali = [...etichettePersona.values()].some(label => / · Profilo \d+$/.test(label));
   const selezionate = opzioniPersona.filter(p => !persona || p.id === persona);
-  const giornateIncluse = includeHr ? griglia.filter(r => selezionate.some(p => p.id === r.persona.id))
+  const idsSelezionati = new Set(selezionate.map(p => p.id));
+  const giornateIncluse = includeHr ? griglia.filter(r => idsSelezionati.has(r.persona.id))
     .reduce((n, r) => n + [...r.celle.values()].filter(c => !!c.giornata).length, 0) : 0;
   const personaValida = !persona || opzioniPersona.some(p => p.id === persona);
   const busy = inCorso?.contesto === identitaContesto ? inCorso.formato : null;
   const esitoVisibile = esito?.chiave === chiave ? esito : null;
   const impossibile = !autorizzato || caricaFonti || erroreHR || !etichette.valide || !personaValida || (richiedeCantiere && !datiCantiere);
-  const haDati = opzioniPersona.length > 0 || !persona && includeCantiere
+  const haDati = opzioniPersona.length > 0 || !persona && dettaglioCantiere
     && (!!datiCantiere?.lines.length || !!datiCantiere?.unassigned.length);
   const descrizioneSintesi = destinatario === "anagrafica" ? "Identificativi, contratto e organizzazione essenziale." :
     destinatario === "cantiere" ? "Ore per profilo, quote da attribuire e verifiche." :
@@ -139,10 +143,10 @@ export function HrExportDialog({ mese, initialDestination = "consulente", onClos
       const anagrafiche = await leggiAnagraficaHrExport(companyId, [...ids], destinatario, controller.signal);
       controllaContesto();
 
-      const lineePersona = includeCantiere ? rows.flatMap(r => [...r.celle.values()].flatMap(c => c.oreCantiere)) : [];
+      const lineePersona = dettaglioCantiere ? rows.flatMap(r => [...r.celle.values()].flatMap(c => c.oreCantiere)) : [];
       const rapportiniPersona = new Set(lineePersona.map(r => r.reportId));
       const ostacoli = (verifica?.ostacoli ?? []).filter(o =>
-        (includeCantiere || !o.order_id) && (!persona || o.profilo_id === persona ||
+        (dettaglioCantiere || !o.order_id && !o.tipo.startsWith("rapportino")) && (!persona || o.profilo_id === persona ||
           !o.profilo_id && !!o.record_id && rapportiniPersona.has(o.record_id)));
       const statoSalvato = !chiusura.isFetching && chiusura.data?.company_id === companyId && chiusura.data.mese === `${mese}-01` ? chiusura.data : null;
       const statoMese = statoSalvato
@@ -152,16 +156,25 @@ export function HrExportDialog({ mese, initialDestination = "consulente", onClos
       const righeDocumento = destinatario === "anagrafica" ? [] : rows.map(r => ({
         ...r, celle: new Map([...r.celle].map(([giorno, c]) => [giorno, {
           ...(destinatario === "cantiere" ? { timbrature: [], richieste: [] } : c),
-          oreCantiere: includeCantiere ? c.oreCantiere.map(r => puoIncludereCosti ? r : { ...r, cost: null }) : [],
+          oreCantiere: !includeCantiere ? [] : dettaglioCantiere
+            ? c.oreCantiere.map(r => puoIncludereCosti ? r : { ...r, cost: null })
+            : [false, true].flatMap<DailyHoursLine>(pending => {
+              const gruppo = c.oreCantiere.filter(line => line.pending === pending);
+              return gruppo.length ? [{
+                day: giorno, pending, hours: gruppo.reduce((sum, line) => sum + line.hours, 0),
+                key: String(pending), reportId: "", employeeId: "", orderId: "", updatedAt: "",
+                office: false, note: null, cost: null,
+              }] : [];
+            }),
         }])),
       }));
       const pacchetto = preparaPacchettoHr({
         companyId, companyName: effectiveCompany.name, month: mese, state: statoMese, revision: statoSalvato?.revisione ?? null,
         recipient: destinatario, generatedAt: new Date().toISOString(), people: anagrafiche, rows: righeDocumento,
-        siteLines: includeCantiere
+        siteLines: dettaglioCantiere
           ? (persona ? lineePersona : datiCantiere?.lines ?? []).map(r => puoIncludereCosti ? r : { ...r, cost: null }) : [],
-        unassigned: includeCantiere && !persona ? datiCantiere?.unassigned ?? [] : [],
-        orders: new Map(includeCantiere ? datiCantiere?.orders.map(o => [o.id, o.name]) : []),
+        unassigned: dettaglioCantiere && !persona ? datiCantiere?.unassigned ?? [] : [],
+        orders: new Map(dettaglioCantiere ? datiCantiere?.orders.map(o => [o.id, o.name]) : []),
         sites: new Map((dati.sedi.data ?? []).map(s => [s.id, s.nome])),
         canReadSites: includeCantiere, canReadCosts: puoIncludereCosti,
         obstacles: ostacoli, preflightComplete: controlloCompleto,

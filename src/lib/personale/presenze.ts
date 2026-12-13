@@ -76,8 +76,19 @@ export function filtraPresenze<T extends GiornataWithProfilo>(
       (!anomalie || giornataDaVerificare(g, oggi)),
   );
 }
+/** Avviso operativo sulla durata effettiva, senza arrotondare o rettificare le ore. */
+export function intervalloBreve(g: Pick<GiornataWithProfilo, "prima_entrata" | "ultima_uscita">) {
+  function istante(ora: string) {
+    return Date.parse(/^\d{2}:/.test(ora) ? `2000-01-01T${ora}Z` : ora);
+  }
+  if (!g.prima_entrata || !g.ultima_uscita) return false;
+  const durata = istante(g.ultima_uscita) - istante(g.prima_entrata);
+  return durata >= 0 && durata < 5 * 60_000;
+}
+
 export function giornataDaVerificare(g: Pick<GiornataWithProfilo, "anomalia" | "data" | "prima_entrata" | "ultima_uscita">, oggi: string) {
-  return !!g.anomalia || (g.data < oggi && !!g.prima_entrata && !g.ultima_uscita);
+  if (g.data > oggi) return false;
+  return !!g.anomalia || intervalloBreve(g) || (g.data < oggi && !!g.prima_entrata && !g.ultima_uscita);
 }
 export function riepilogoPresenze(rows: GiornataWithProfilo[], oggi = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" })) {
   return {

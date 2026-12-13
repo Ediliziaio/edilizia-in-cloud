@@ -1,7 +1,7 @@
 import type { GiornataWithProfilo } from "@/hooks/useGiornate";
 import type { DailyHoursLine } from "@/lib/orders/dailyHours";
 import type { HrRichiesta } from "@/types/hr";
-import { giornataDaVerificare, giorniMese } from "@/lib/personale/presenze";
+import { giornataDaVerificare, giorniMese, intervalloBreve } from "@/lib/personale/presenze";
 
 export interface PersonaMensile {
   id: string;
@@ -87,7 +87,11 @@ export function creaGrigliaMensile({
   for (const timbratura of timbrature) {
     cella(timbratura.profilo_id, timbratura.data_evento)?.timbrature.push(timbratura);
   }
+  const viste = new Set<string>();
   for (const ore of oreCantiere) {
+    const identita = JSON.stringify([ore.reportId, ore.employeeId, ore.key]);
+    if (viste.has(identita)) continue;
+    viste.add(identita);
     const profili = personeCollegate.get(ore.employeeId) ?? [];
     // Anche un profilo non più attivo conserva le ore già registrate.
     const candidati = profili.length <= 1 ? profili : profili.filter(p => impiegataNelPeriodo(p, ore.day, ore.day));
@@ -118,8 +122,11 @@ export function impiegataNelPeriodo(persona: PersonaMensile, inizio: string, fin
 export function anomalieCella(cella: CellaMensile, oggi: string): string[] {
   const { giornata, timbrature, oreCantiere } = cella;
   const anomalie: string[] = [];
+  if ((giornata?.data ?? timbrature[0]?.data_evento ?? oreCantiere[0]?.day) > oggi) return anomalie;
+  if (!giornata && oreCantiere.length) anomalie.push("Da consolidare");
   if (conflittoPermessoParziale(cella)) anomalie.push("Ore ordinarie e permessi superiori al previsto");
-  if (giornata && giornataDaVerificare(giornata, oggi) && !permessoParzialeCompatibile(cella)) {
+  if (giornata && giornata.data <= oggi && intervalloBreve(giornata)) anomalie.push("Intervallo inferiore a 5 minuti");
+  else if (giornata && giornataDaVerificare(giornata, oggi) && !permessoParzialeCompatibile(cella)) {
     anomalie.push(giornata.anomalia_motivo || "Giornata HR da verificare");
   }
   if (!giornata && timbrature.length && timbrature[0].data_evento < oggi) {

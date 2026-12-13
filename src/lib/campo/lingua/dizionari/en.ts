@@ -72768,5 +72768,8 @@ const dizionario: Dizionario = {
   "Apri la fattura per verificare il piano di pagamento.": "Open the invoice to check its payment schedule.",
   "A ogni fattura viene assegnata una categoria di spesa (materiali, subappalti, affitti, provvigioni…) leggendo fornitore e righe. Se hai accesso ai costi, vengono compilate solo le categorie vuote dei costi collegati con tutte le righe disponibili.": "Supplier and line items determine each invoice’s expense category (materials, subcontracting, rent, commissions…). With cost access, only empty categories of linked costs with all lines available are filled.",
   "L’elaborazione consuma crediti AI aziendali. Se si interrompe, verifica gli esiti prima di riprovare.": "Processing uses company AI credits. If interrupted, check results before retrying.",
+  "Intervallo inferiore a 5 minuti": "Interval under 5 minutes",
+  "Senza data di assunzione": "Missing hire date",
+  "Profili attivi da verificare sui documenti di assunzione ({n})": "Active profiles to check against hiring documents ({n})",
 };
 export default dizionario;

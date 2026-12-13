@@ -4,12 +4,7 @@ import type { RigaMensile } from "./hrMensile";
 /**
  * Le giornate che il sistema ha RILEVATO, non solo quelle consolidate in `hr_giornate`.
  *
- * Fino al 12/12/2026 «Giornate HR» leggeva soltanto `hr_giornate`, che si riempie da
- * timbrature, orario teorico e registrazioni manuali. Le ore dei rapportini di cantiere
- * non ci arrivano mai: Alex Casagranda aveva 16 ore su O-0050, visibili nel cantiere e in
- * «Ore per cantiere», e zero giornate nel riepilogo del personale e nell'export per il
- * consulente. Qui le due fonti si incontrano, senza sommarsi: una giornata resta una
- * giornata, con le sue evidenze.
+ * Le fonti restano distinte anche quando coesistono nella stessa giornata.
  */
 export interface GiornataRilevata extends GiornataWithProfilo {
   /** true se esiste la riga in `hr_giornate`. Altrimenti la giornata è solo rilevata. */

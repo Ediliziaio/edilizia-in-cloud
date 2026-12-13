@@ -73080,5 +73080,8 @@ const dizionario: Dizionario = {
   "Apri la fattura per verificare il piano di pagamento.": "Deschide factura pentru a verifica planul de plată.",
   "A ogni fattura viene assegnata una categoria di spesa (materiali, subappalti, affitti, provvigioni…) leggendo fornitore e righe. Se hai accesso ai costi, vengono compilate solo le categorie vuote dei costi collegati con tutte le righe disponibili.": "Furnizorul și liniile determină categoria de cheltuieli (materiale, subcontractări, chirii, comisioane…). Dacă ai acces la costuri, se completează doar categoriile goale ale costurilor asociate cu toate liniile disponibile.",
   "L’elaborazione consuma crediti AI aziendali. Se si interrompe, verifica gli esiti prima di riprovare.": "Procesarea consumă creditele IA ale firmei. La întrerupere, verifică rezultatele înainte să reîncerci.",
+  "Intervallo inferiore a 5 minuti": "Interval mai mic de 5 minute",
+  "Senza data di assunzione": "Fără data angajării",
+  "Profili attivi da verificare sui documenti di assunzione ({n})": "Profiluri active de verificat în documentele de angajare ({n})",
 };
 export default dizionario;

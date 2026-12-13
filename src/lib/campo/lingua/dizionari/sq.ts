@@ -73060,5 +73060,8 @@ const dizionario: Dizionario = {
   "Apri la fattura per verificare il piano di pagamento.": "Hap faturën për të kontrolluar planin e pagesës.",
   "A ogni fattura viene assegnata una categoria di spesa (materiali, subappalti, affitti, provvigioni…) leggendo fornitore e righe. Se hai accesso ai costi, vengono compilate solo le categorie vuote dei costi collegati con tutte le righe disponibili.": "Furnitori dhe rreshtat përcaktojnë kategorinë e shpenzimit (materiale, nënkontraktime, qira, komisione…). Nëse ke akses te kostot, plotësohen vetëm kategoritë bosh të kostove të lidhura me të gjithë rreshtat e disponueshëm.",
   "L’elaborazione consuma crediti AI aziendali. Se si interrompe, verifica gli esiti prima di riprovare.": "Procesi harxhon kredite të IA-së së kompanisë. Nëse ndërpritet, kontrollo rezultatet para se të riprovosh.",
+  "Intervallo inferiore a 5 minuti": "Interval më i shkurtër se 5 minuta",
+  "Senza data di assunzione": "Pa datë punësimi",
+  "Profili attivi da verificare sui documenti di assunzione ({n})": "Profile aktive për verifikim në dokumentet e punësimit ({n})",
 };
 export default dizionario;

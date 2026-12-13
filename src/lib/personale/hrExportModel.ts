@@ -54,7 +54,7 @@ function costruisciPacchetto(input: InputPacchettoHr): HrExportPackage {
   if (!companyId || people.some(p => p.company_id !== companyId) || new Set(people.map(p => p.id)).size !== people.length) {
     throw new Error("Anagrafiche non coerenti con l’azienda selezionata.");
   }
-  const ids = new Set(people.map(p => p.id));
+  const ids = new Map(people.map(p => [p.id, p]));
   if (new Set(rows.map(r => r.persona.id)).size !== rows.length || new Set(input.siteLines.map(r => r.key)).size !== input.siteLines.length) throw new Error("Il prospetto contiene registrazioni duplicate.");
   if (rows.some(r => !ids.has(r.persona.id))) throw new Error("Le anagrafiche del prospetto sono incomplete.");
   if ((recipient === "cantiere" || recipient === "commercialista") && !input.canReadSites) throw new Error("Lettura dei cantieri non consentita.");
@@ -96,6 +96,7 @@ function costruisciPacchetto(input: InputPacchettoHr): HrExportPackage {
   const oggi = `${parte("year")}-${parte("month")}-${parte("day")}`;
   for (const r of rows) for (const [data, cella] of [...r.celle].sort(([a], [b]) => a.localeCompare(b))) {
     controllaData(data);
+    if (!input.canReadSites && cella.oreCantiere.length) throw new Error("Lettura dei cantieri non consentita.");
     const g = cella.giornata;
     if (g && (g.company_id !== companyId || g.profilo_id !== r.persona.id || g.data !== data)) throw new Error("Giornata non coerente con l’azienda o la persona del prospetto.");
     const richieste = cella.richieste.filter(x => x.stato === "approvata");
@@ -104,7 +105,7 @@ function costruisciPacchetto(input: InputPacchettoHr): HrExportPackage {
     if (!g && !richieste.length && !cella.timbrature.length && !cella.oreCantiere.length) continue;
     const totale = numero(g?.ore_lavorate), extra = numero(g?.ore_straordinario);
     const valido = totale != null && extra != null && extra <= totale;
-    const motivi = anomalieCella(cella, oggi);
+    const motivi = anomalieCella(cella, oggi).filter(motivo => motivo !== "Da consolidare");
     if (!g) motivi.push("Giornata HR da consolidare");
     if (g && !valido) motivi.push("Ore ordinarie o straordinarie da verificare");
     const richiestaSingola = richieste.filter(x => x.data_inizio === data && x.data_fine === data);
@@ -125,9 +126,18 @@ function costruisciPacchetto(input: InputPacchettoHr): HrExportPackage {
     const sommaPerPersona = (key: string, label: string): HrExportColumn => ({ ...col(key, label, "number", 18),
       sumIf: { sourceTable: "Giornate", sourceMatchKey: "profiloId", sourceValueKey:
         key === "giornate" ? "registrata" : key === "rilevate" ? "rilevata" : key === "verifiche" ? "segnalata" : key, matchKey: "profiloId" } });
+    const perProfilo = new Map<string, typeof giornate>();
+    for (const g of giornate) {
+      const key = String(g.profiloId);
+      const gruppo = perProfilo.get(key);
+      if (gruppo) gruppo.push(g);
+      else perProfilo.set(key, [g]);
+    }
     const riepilogo = fields.map(p => {
-      const giorni = giornate.filter(g => g.profiloId === p.profiloId);
+      const giorni = perProfilo.get(p.profiloId) ?? [];
+      const rapporti = giorni.filter(g => g.cantiere != null);
       return { profiloId: p.profiloId, cognome: p.cognome, nome: p.nome, codiceFiscale: p.codiceFiscale,
+        cantiere: somma(rapporti, "cantiere"), cantiereAttesa: somma(rapporti, "cantiereAttesa"),
         giornate: giorni.reduce((n, g) => n + Number(g.registrata), 0),
         rilevate: giorni.length, ordinarie: somma(giorni, "ordinarie"),
         straordinarie: somma(giorni, "straordinarie"), totale: somma(giorni, "totale"), verifiche: giorni.reduce((n, g) => n + Number(g.segnalata), 0) };
@@ -136,14 +146,16 @@ function costruisciPacchetto(input: InputPacchettoHr): HrExportPackage {
       col("codiceFiscale", "Codice fiscale", "text", 23),
       sommaPerPersona("rilevate", "Giornate rilevate"), sommaPerPersona("giornate", "Di cui consolidate HR"),
       sommaPerPersona("ordinarie", "Ore ordinarie"), sommaPerPersona("straordinarie", "Straordinari inclusi"),
-      sommaPerPersona("totale", "Ore HR totali"), sommaPerPersona("verifiche", "Giornate segnalate")], rows: riepilogo,
+      sommaPerPersona("totale", "Ore HR totali"), sommaPerPersona("verifiche", "Giornate segnalate"),
+      ...(input.canReadSites ? [sommaPerPersona("cantiere", "Ore di cantiere approvate"),
+        sommaPerPersona("cantiereAttesa", "Ore di cantiere in attesa")] : [])], rows: riepilogo,
       totalKeys: ["rilevate", "giornate", "ordinarie", "straordinarie", "totale", "verifiche"] });
     tables.push({ name: "Giornate", title: "Dettaglio giornaliero delle presenze", columns: [id, ...nome,
       col("data", "Data", "date", 16), col("ordinarie", "Ore ordinarie", "number", 18),
       col("straordinarie", "Straordinari inclusi", "number", 20), col("totale", "Ore HR totali", "number", 18),
       col("causale", "Causale", "text", 22), col("oreCausale", "Ore causale documentate", "number", 23),
-      col("cantiere", "Ore rilevate dai cantieri", "number", 24),
-      col("cantiereAttesa", "Di cui da approvare", "number", 21),
+      col("cantiere", "Ore di cantiere approvate", "number", 24),
+      col("cantiereAttesa", "Ore di cantiere in attesa", "number", 21),
       col("fonte", "Fonte", "text", 32), col("verifica", "Da verificare", "text", 45),
       { ...col("registrata", "Giornata HR registrata", "number"), hidden: true },
       { ...col("rilevata", "Giornata rilevata", "number"), hidden: true },
@@ -178,9 +190,9 @@ function costruisciPacchetto(input: InputPacchettoHr): HrExportPackage {
     input.obstacles.forEach(o => { if (o.data) controllaData(o.data); });
     const verifiche = input.obstacles.filter(o => (!o.profilo_id || ids.has(o.profilo_id)) &&
       (recipient !== "cantiere" || ["rapportino_attesa", "rapportino_senza_persona", "profilo_ambiguo"].includes(o.tipo))).map(o => {
-      const p = people.find(p => p.id === o.profilo_id);
+      const p = ids.get(o.profilo_id ?? "");
       return { tipo: cause[o.tipo] ?? "Da verificare", persona: p ? `${p.cognome} ${p.nome}` : "Verifica del periodo",
-        data: o.data, commessa: o.order_id ? input.orders.get(o.order_id) ?? "Commessa non disponibile" : null };
+        data: o.data, commessa: recipient !== "consulente" && o.order_id ? input.orders.get(o.order_id) ?? "Commessa non disponibile" : null };
     });
     if (verifiche.length) tables.push({ name: "Verifiche", title: "Verifiche prima della chiusura", columns: [
       col("tipo", "Tipo di verifica", "text", 45), col("persona", "Persona / ambito", "text", 30),
