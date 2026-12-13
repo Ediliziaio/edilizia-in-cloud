@@ -1,0 +1,109 @@
+ID,Modulo,Descrizione,Priorità,Stato,Dipendenze,Problema,Soluzione,File,Test,Evidenza,Impedimento
+1,Architettura,Missione,P1,Da analizzare,,,,,1-100,,
+2,Architettura,Audit repository,P1,In analisi,,Vedi relazione,,,1-100,,
+3,Architettura,Principi di integrità,P0,In verifica,Audit 2,Vedi relazione,,,1-100,VERIFICA-13.md,
+4,Architettura,Modelli operativi,P1,Da analizzare,Audit 2,,,,1-100,,
+5,Architettura,Eventi fisici documentali economici,P1,In verifica,Audit 2,Vedi relazione,,,1-100,VERIFICA-13.md,
+6,Articoli,Anagrafica,P1,In verifica,Audit 2,Beni configurabili e materiali standard,Esclusione misure e ambiguità,20291213145000,listinoMaterialiRicevuti,verifiche-2.txt,
+7,Articoli,Creazione distribuita,P1,In verifica,Audit 2,Materiale ricevuto fuori catalogo,Proposta con conferma da DDT o quota fattura,MaterialeRicevutoListino.tsx,listinoMaterialiRicevuti,verifiche-2.txt,
+8,Articoli,Duplicati articoli,P1,Da analizzare,Audit 2,,,,"11-12,32,94-95",,
+9,Articoli,Conversioni,P1,Da analizzare,Audit 2,,,,"11-12,32,94-95",,
+10,Magazzino,Depositi,P1,In analisi,Audit 2,Vedi relazione,,,19-35,,
+11,Magazzino,Scarico senza DDT,P1,In verifica,Audit 2,Vedi relazione,,,19-35,VERIFICA-INTEGRATA.md,
+12,Magazzino,Trasferito e consumato,P1,In verifica,Audit 2,Limite di reso da quantità prevista,Saldo fisico per riga e limite su consumi approvati,"145300,145600,MaterialiPerFase.tsx",19-35,VERIFICA-INTEGRATA.md,
+13,Magazzino,Consegna in cantiere,P1,In verifica,Audit 2,Prenotazione centrale implicita sulla consegna diretta,Conservare la sola riserva preesistente,145400,19-35,VERIFICA-INTEGRATA.md,
+14,Magazzino,Giacenze e riserve,P0,In verifica,Audit 2,Limite di reso da quantità prevista,Saldo fisico per riga e limite su consumi approvati,"145300,145600,MaterialiPerFase.tsx",19-35,VERIFICA-INTEGRATA.md,
+15,DDT,DDT,P1,In verifica,Audit 2,Vedi relazione,,,1-18,VERIFICA-13.md,
+16,DDT,DDT imprevisti,P1,Da analizzare,Audit 2,,,,1-18,,
+17,DDT,Legami multipli,P1,Da analizzare,Audit 2,,,,1-18,,
+18,Fatture,Fatture,P1,In verifica,Audit 2,Vedi relazione,,,"1-18,96",VERIFICA-13.md,
+19,Fatture,Matching tre fonti,P1,In verifica,Audit 2,Consegna diretta assente nel riepilogo,Includere valorizzazioni di cantiere confermate,145500,"1-18,96",VERIFICA-INTEGRATA.md,
+20,Fatture,Fattura senza DDT,P1,In verifica,Audit 2,,,,"1-18,96",VERIFICA-13.md,
+21,Fatture,Riconciliazione estesa,P1,Da analizzare,Audit 2,,,,"1-18,96",,
+22,Commessa,Commesse,P1,In verifica,Audit 2,Vedi relazione,,,36-48,VERIFICA-INTEGRATA.md,
+23,Commessa,Quantità distinte,P1,In verifica,Audit 2,Limite di reso da quantità prevista,Saldo fisico per riga e limite su consumi approvati,"145300,145600,MaterialiPerFase.tsx",36-48,VERIFICA-INTEGRATA.md,
+24,Commessa,Aggiunta dinamica,P1,In verifica,Audit 2,,,,36-48,VERIFICA-INTEGRATA.md,
+25,Commessa,Extra,P1,Da analizzare,Audit 2,,,,36-48,,
+26,Commessa,Origini,P1,Da analizzare,Audit 2,,,,36-48,,
+27,Rapportino,Rapportini,P1,In analisi,Audit 2,Vedi relazione,,,49-62,,
+28,Rapportino,Materiali dichiarati,P1,In verifica,Audit 2,"Quantità arrotondate, disponibilità e omonimi",Selezione deposito e pezzi espliciti,MaterialiDaRegolarizzare.tsx,49-62,vitest.txt,
+29,Rapportino,Articoli fuori commessa,P1,In verifica,Audit 2,Riga esterna al computo,Ricerca per nome o codice,listinoRapportino.ts,rapportiniUfficio,verifiche-2.txt,
+30,Rapportino,Articolo nuovo,P1,In verifica,Audit 2,Articolo sconosciuto,Provenienza facoltativa e testo libero,CampoRapportino.tsx,campoRapportinoMaterials,verifiche-2.txt,
+31,Rapportino,Documentazione tardiva,P1,In verifica,Audit 2,,,,49-62,VERIFICA-INTEGRATA.md,
+32,Rapportino,Lavoro e materiale,P1,Da analizzare,Audit 2,,,,49-62,,
+33,Rapportino,Correzioni rapportini,P1,In verifica,Audit 2,Rapportini annullati nel saldo,Filtro approvati e attivi,"consumiMateriali.ts,145600",rientriRapportinoSql,VERIFICA-INTEGRATA.md,
+34,Rendiconto,Rendicontazione,P1,In verifica,Audit 2,Vedi relazione,,,63-67,VERIFICA-INTEGRATA.md,
+35,Rendiconto,Riutilizzo evento,P1,In verifica,Audit 2,,,,63-67,VERIFICA-INTEGRATA.md,
+36,Rendiconto,Aggregazioni,P1,Da analizzare,Audit 2,,,,63-67,,
+37,Rendiconto,Costo definitivo,P0,In verifica,Audit 2,,,,63-67,VERIFICA-INTEGRATA.md,
+38,Costi,Tipi di costo,P1,Da analizzare,Audit 2,,,,"45-46,65-67",,
+39,Costi,Valorizzazione,P1,In analisi,Audit 2,Vedi relazione,,,"45-46,65-67",,
+40,Costi,Acquisto e consumo,P0,Da analizzare,Audit 2,,,,"45-46,65-67",,
+41,Costi,Allocazioni,P0,Da analizzare,Audit 2,,,,"45-46,65-67",,
+42,Costi,Sconti e rettifiche,P1,Da analizzare,Audit 2,,,,"45-46,65-67",,
+43,Acquisti,MRP,P1,In verifica,Audit 2,Vedi relazione,,,68-79,VERIFICA-INTEGRATA.md,
+44,Acquisti,Pianificazione,P1,In verifica,Audit 2,"Quota stock omessa, scansione ripetuta",Proiezione condivisa e indice per articolo,materialProcurement.ts,68-79,VERIFICA-INTEGRATA.md,
+45,Acquisti,Copertura netta,P1,In verifica,Audit 2,Scorte esterne considerate subito disponibili,Simulazione con trasferimento distinto e depositi attivi,"pianoAcquisti.ts,usePianoAcquistiComputo.ts,PianoAcquistiComputo.tsx",68-79,VERIFICA-INTEGRATA.md,
+46,Acquisti,Bozze acquisto,P1,In verifica,Audit 2,"Quota stock omessa, scansione ripetuta",Proiezione condivisa e indice per articolo,materialProcurement.ts,68-79,benchmark.txt e vitest.txt,
+47,Integrità,Automazioni,P1,In verifica,Audit 2,Vedi relazione,,,80-96,VERIFICA-13.md,
+48,Integrità,Motore eventi,P1,Da analizzare,Audit 2,,,,80-96,,
+49,Integrità,Associazioni,P1,Da analizzare,Audit 2,,,,80-96,,
+50,Integrità,Idempotenza,P0,In verifica,Audit 2,Vedi relazione,,,80-96,VERIFICA-INTEGRATA.md,
+51,Integrità,Replay completo,P0,In verifica,Audit 2,Replay integrato prima non eseguibile,Prerequisiti su copia temporanea,laboratorio_ciclo.py + ciclo_rapportino.sql,80-96,VERIFICA-INTEGRATA.md,Mancano reimportazioni e ciclo di cantiere via interfaccia
+52,Integrità,Rettifiche,P1,In verifica,Audit 2,,,,80-96,VERIFICA-13.md,
+53,Inventario,Inventario,P1,In verifica,Audit 2,,,,"27-35,47",VERIFICA-INTEGRATA.md,
+54,Inventario,Residui,P1,Da analizzare,Audit 2,,,,"27-35,47",,
+55,Inventario,Attrezzature,P1,Da analizzare,Audit 2,,,,"27-35,47",,
+56,Controllo,Controllo magazzino,P2,Da analizzare,Audit 2,,,,"90,98",,
+57,Controllo,Controllo commessa,P2,Da analizzare,Audit 2,,,,"90,98",,
+58,Controllo,Anomalie,P2,Da analizzare,Audit 2,,,,"90,98",,
+59,Controllo,KPI,P2,Da analizzare,Audit 2,,,,"90,98",,
+60,Controllo,UX,P2,In verifica,Audit 2,"Quantità arrotondate, disponibilità e omonimi",Selezione deposito e pezzi espliciti,MaterialiDaRegolarizzare.tsx,"90,98",vitest.txt,
+61,Controllo,Azioni rapide,P2,Da analizzare,Audit 2,,,,"90,98",,
+62,Controllo,Configurazione,P2,Da analizzare,Audit 2,,,,"90,98",,
+63,Qualità,Isolamento,P0,In verifica,Audit 2,Vedi relazione,,,"88-89,97-99",VERIFICA-INTEGRATA.md,
+64,Qualità,Scalabilità,P2,In verifica,Audit 2,Troncamento delle righe alla prima pagina,Lettura ordinata e test 1001 righe con gestione errori,"rapportiniApprovati.ts,saldiCantiere.test.ts","88-89,97-99",VERIFICA-INTEGRATA.md,
+65,Verifica,Matrice,P1,In verifica,Audit 2,Vedi relazione,,,"91-93,100",VERIFICA-INTEGRATA.md,
+66,Verifica,Diagnosi storica,P1,In analisi,Audit 2,17 materiali in 14 rapportini senza riferimenti o provenienza,Verifica individuale prima di rettifiche,diagnosi.sql,"91-93,100",README.md · Eccezioni storiche,
+67,Verifica,Bonifica,P0,In analisi,Audit 2,Vedi relazione,,,"91-93,100",,
+68,Progetto,Checklist,P2,In verifica,Audit 2,Vedi relazione,,,1-100,VERIFICA-INTEGRATA.md,
+69,Progetto,Avanzamento,P2,In verifica,Audit 2,Vedi relazione,,,1-100,VERIFICA-INTEGRATA.md,
+70,Progetto,Priorità,P2,In analisi,Audit 2,Vedi relazione,,,1-100,,
+71,Progetto,Esecuzione,P2,In verifica,Audit 2,Vedi relazione,,,1-100,VERIFICA-INTEGRATA.md,
+72,Progetto,Criteri di accettazione,P1,Bloccato,Audit 2,Matrice incompleta e rilascio da verificare,,,1-100,,Matrice incompleta e rilascio da verificare
+73,Progetto,Report,P2,In verifica,Audit 2,Vedi relazione,,,1-100,VERIFICA-INTEGRATA.md,
+74,Progetto,Vincoli,P1,Da analizzare,Audit 2,,,,1-100,,
+F1,Correzione locale,Quota da scorta assente in selezione,P1,Completato e verificato,2,Quota da scorta assente in selezione,Proiezione condivisa,ordinaDalFabbisogno,ordinaDalFabbisogno,vitest.txt,
+F2,Correzione locale,Distinta espansa oltre il residuo,P1,Completato e verificato,2,Distinta espansa oltre il residuo,Blocco posizioni parziali,materialProcurement,materialProcurement,vitest.txt,
+F3,Correzione locale,Falsa eccedenza decimale,P1,Completato e verificato,2,Falsa eccedenza decimale,Confronto alla precisione del piano,materialProcurement,materialProcurement,vitest.txt,
+F4,Correzione locale,Scansione completa per articolo,P2,Completato e verificato,2,Scansione completa per articolo,Indice per order_item_id,materialProcurement,erpBenchmark,vitest.txt,
+F5,Correzione locale,Stato della bozza ambiguo,P2,Completato e verificato,2,Stato della bozza ambiguo,Visualizza anche Da fatturare,DocumentiFiscaliList,statoMobileDdt,vitest.txt,
+F6,Correzione locale,Test firme obsoleto,P2,Completato e verificato,2,Test firme obsoleto,Verifica aria-label e immagini,OrdineRapportiniCampo,rapportinoFirmaFineLavori,vitest.txt,
+F7,Correzione locale,Arrotondamento implicito,P1,Completato e verificato,2,Arrotondamento implicito,Conferma pezzi effettivi,MaterialiDaRegolarizzare,materialiScaricoMagazzino,vitest.txt,
+F8,Correzione locale,Omonimi fra depositi,P1,Completato e verificato,2,Omonimi fra depositi,Scelta origine esplicita,MaterialiDaRegolarizzare,materialiScaricoMagazzino,vitest.txt,
+F9,Correzione locale,Disponibilità lorda,P1,Completato e verificato,2,Disponibilità lorda,Usa disponibilità netta cumulata,MaterialiDaRegolarizzare,materialiScaricoMagazzino,vitest.txt,
+F10,Correzione locale,Beni configurabili e materiali standard,P1,Completato e verificato,2,Beni configurabili e materiali standard,Esclusione misure e ambiguità,20291213145000,listinoMaterialiRicevuti,verifiche-2.txt,"Solo test locali, verifica integrata aperta nella sezione 6"
+F11,Correzione locale,Materiale ricevuto fuori catalogo,P1,Completato e verificato,2,Materiale ricevuto fuori catalogo,Proposta con conferma da DDT o quota fattura,MaterialeRicevutoListino.tsx,listinoMaterialiRicevuti,verifiche-2.txt,"Solo test locali, verifica integrata aperta nella sezione 7"
+F12,Correzione locale,Riga esterna al computo,P1,Completato e verificato,2,Riga esterna al computo,Ricerca per nome o codice,listinoRapportino.ts,rapportiniUfficio,verifiche-2.txt,"Solo test locali, verifica integrata aperta nella sezione 29"
+F13,Correzione locale,Articolo sconosciuto,P1,Completato e verificato,2,Articolo sconosciuto,Provenienza facoltativa e testo libero,CampoRapportino.tsx,campoRapportinoMaterials,verifiche-2.txt,"Solo test locali, verifica integrata aperta nella sezione 30"
+F14,Correzione locale,Restituzione indebita su modifica,P1,Completato e verificato,2,Restituzione indebita su modifica,Rientro differenziale su gruppo invariato,20291213145100,rientriRapportinoSql,verifiche-2.txt,"Solo test locali, verifica integrata aperta nella sezione 33"
+F15,Correzione locale,Ricezione da fattura confusa con imputazione costi,P1,Completato e verificato,20,Ricezione da fattura confusa con imputazione costi,Azione esplicita con blocco doppio clic,CollegaFatturaCommesseDialog.tsx,"7,10,80",evidenze-13.txt,Verifica locale limitata al caso indicato
+F16,Correzione locale,Quantità bozza obsoleta dopo correzione,P1,Completato e verificato,35,Quantità bozza obsoleta dopo correzione,Sincronizzare righe univoche intatte senza SAL,20291213145200,"59,63",evidenze-13.txt,Verifica locale limitata al caso indicato
+F17,Correzione locale,Rientro su rifiuto ripetuto da garantire,P1,Completato e verificato,33,Rientro su rifiuto ripetuto da garantire,Rientro netto sul rifiuto,20291213145100,60 + prova rifiuto,evidenze-13.txt,Verifica locale limitata al caso indicato
+F18,Correzione locale,Misure strutturate con descrizione generica,P1,Completato e verificato,6,Misure strutturate con descrizione generica,Esclusione dal listino standard,20291213145000,listinoMaterialiRicevuti,evidenze-13.txt,Verifica locale limitata al caso indicato
+F19,Verifica locale,Limite di reso da quantità prevista,P1,Completato e verificato,12,Limite di reso da quantità prevista,Saldo fisico per riga e limite su consumi approvati,"145300,145600,MaterialiPerFase.tsx","22,25,26,56",VERIFICA-INTEGRATA.md,Limitato alla prova descritta
+F20,Verifica locale,Prenotazione centrale implicita sulla consegna diretta,P1,Completato e verificato,13,Prenotazione centrale implicita sulla consegna diretta,Conservare la sola riserva preesistente,145400,24,VERIFICA-INTEGRATA.md,Limitato alla prova descritta
+F21,Verifica locale,Consegna diretta assente nel riepilogo,P1,Completato e verificato,19,Consegna diretta assente nel riepilogo,Includere valorizzazioni di cantiere confermate,145500,"1,96",VERIFICA-INTEGRATA.md,Limitato alla prova descritta
+F22,Verifica locale,Rapportini annullati nel saldo,P1,Completato e verificato,33,Rapportini annullati nel saldo,Filtro approvati e attivi,"consumiMateriali.ts,145600","59,60",VERIFICA-INTEGRATA.md,Limitato alla prova descritta
+F23,Verifica locale,Troncamento delle righe alla prima pagina,P1,Completato e verificato,64,Troncamento delle righe alla prima pagina,Lettura ordinata e test 1001 righe con gestione errori,"rapportiniApprovati.ts,saldiCantiere.test.ts",97,VERIFICA-INTEGRATA.md,Limitato alla prova descritta
+F24,Verifica locale,Scorte esterne considerate subito disponibili,P1,Completato e verificato,45,Scorte esterne considerate subito disponibili,Simulazione con trasferimento distinto e depositi attivi,"pianoAcquisti.ts,usePianoAcquistiComputo.ts,PianoAcquistiComputo.tsx",70,VERIFICA-INTEGRATA.md,Limitato alla prova descritta
+F25,Verifica locale,Conferma listino da verificare su touch,P1,Completato e verificato,7,Conferma listino da verificare su touch,Prova WebKit e Chromium con RPC su copia,prova_listino_browser.mjs,98,VERIFICA-INTEGRATA.md,Limitato alla prova descritta
+F26,Verifica locale,Inventario doppio e conteggio obsoleto,P1,Completato e verificato,53,Comportamento da accertare,Verificata procedura esistente,ciclo_rapportino.sql,27,evidenze-integrate.txt,Solo clone locale
+F27,Verifica locale,"Trasferimenti, insufficienza e ripetizione",P1,Completato e verificato,11,Comportamento da accertare,Verificata procedura esistente,ciclo_rapportino.sql,"21,23,30",evidenze-integrate.txt,Solo clone locale
+F28,Verifica locale,Perdite già avvenute con causale nel conteggio,P1,Completato e verificato,53,Comportamento da accertare,Verificata procedura esistente,ciclo_rapportino.sql,"28,29",evidenze-integrate.txt,Solo clone locale
+F29,Verifica locale,Consumo precedente alla conferma della consegna e alla fattura,P1,Completato e verificato,31,Comportamento da accertare,Simulazione con controllo della bozza,prova_cantiere_fattura.py,"53,54",evidenze-integrate.txt,Solo clone locale
+F30,Verifica locale,Doppia approvazione e correzione selettiva di due materiali,P1,Completato e verificato,33,Comportamento da accertare,Simulazione con controllo della bozza,ciclo_rapportino.sql,"57,62",evidenze-integrate.txt,Solo clone locale
+F31,Verifica locale,Costo di fase ancorato al prezzo ordine,P1,Completato e verificato,37,Costo di fase ancorato al prezzo ordine,Sostituzione su singola consegna diretta interamente riconciliata,"145700, costiFaseDdt.ts, useCostiMaterialiFasi.ts","15,65,67",evidenze-integrate.txt,Solo il caso descritto
+F32,Verifica locale,Riserva e precisione risposta movimento rapido,P1,Completato e verificato,14,Riserva e precisione risposta movimento rapido,Verifica del libero e risposta numerica esatta,"145800, ciclo_rapportino.sql","30,31",evidenze-integrate.txt,Solo il caso descritto
+F33,Verifica locale,Materiali con tre origini e blocco scarico cliente,P1,Completato e verificato,30,Verifica di movimentazioni implicite,Confermata la conservazione di tre voci in bozza senza scarico implicito,ciclo_rapportino.sql,"33,34,42,52",evidenze-integrate.txt,Solo movimentazioni e quantità
+F34,Fatture,Copie XML nello stesso lotto,P0,Completato e verificato,50,Selezionate 1100 su 1000 distinte,"Confronto con originale e firma, copia esclusa dalla selezione massiva","importaFatture.ts, ImportaFattureDialog.tsx","14,91",importaFatture.test.ts,Solo anteprima XML delle ricevute

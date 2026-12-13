@@ -7,6 +7,8 @@ import { riscontriTavolaObsoleti, type ConteggioTavola } from "./confrontaTavole
 
 export interface MaterialeEsistente { id: string; updated_at?: string; chiave_materiale: string | null; stock_item_id: string | null; auto_deducted?: boolean | null; data_fabbisogno?: string | null; quantity_reserved?: number | null; quantity?: number | null; supplier_id?: string | null; phase_id?: string | null; riferimento?: string | null; name?: string; article_template_id?: string | null; product_code?: string | null; unita_misura?: string | null; specifiche?: string | null; quantita_calcolata?: number | null; origini?: OrigineRiga[] | null; description?: string | null }
 export interface ContestoAcquisti {
+  companyId?: string;
+  orderId?: string | null;
   conteggiTavole?: ConteggioTavola[];
   coperturaIncompleta?: boolean;
   /** null significa lettura non disponibile, non magazzino vuoto. */
@@ -18,6 +20,7 @@ export interface ContestoAcquisti {
   codiciArticoli?: Record<string, string | null | undefined>;
 }
 export interface AcquistoPianificato {
+  trasferimento?: { quantita: number; residuo: number };
   chiave: string; materiale: MaterialeCollegato;
   necessario: number; ordinato: number; inBozza: number; daMagazzino: number;
   /** null: dati incompleti, nessuna quantità da comprare presentata come certa. */
@@ -66,7 +69,17 @@ function fattoreUnita(u: string | null | undefined, m: MaterialeCollegato, nome?
  */
 export function pianoAcquisti(materiali: MaterialeCollegato[], c: ContestoAcquisti): AcquistoPianificato[] {
   const usato = new Map<string, number>();
-  const visti = new Set<string>();
+  const perNome = new Map<string, VoceMagazzino[]>(), perCodice = new Map<string, VoceMagazzino[]>();
+  function indicizza(indice: Map<string, VoceMagazzino[]>, chiave: string, voce: VoceMagazzino) {
+    if (!chiave) return;
+    if (!indice.has(chiave)) indice.set(chiave, []);
+    indice.get(chiave)!.push(voce);
+  }
+  for (const voce of c.magazzino ?? []) {
+    if (voce.deposito?.is_active === false) continue;
+    indicizza(perNome, normalizzaTesto(voce.name), voce);
+    indicizza(perCodice, voce.internal_code?.trim().toUpperCase() ?? "", voce);
+  }
   const dataDi = (m: MaterialeCollegato) => c.esistenti.find(e => e.chiave_materiale === m.chiave)?.data_fabbisogno ?? c.fasi.find(f => f.id === m.phase_id)?.start_date ?? null;
   const ordinati = [...materiali].sort((a, b) => (dataDi(a) ?? "9999").localeCompare(dataDi(b) ?? "9999") || a.chiave.localeCompare(b.chiave));
   const risultati = new Map<string, AcquistoPianificato>();
@@ -106,23 +119,39 @@ export function pianoAcquisti(materiali: MaterialeCollegato[], c: ContestoAcquis
     const giacenze: AcquistoPianificato["giacenze"] = [];
     const codice = m.collegamento?.tipo === "articolo" ? c.codiciArticoli?.[m.collegamento.id]?.trim().toUpperCase() : null;
     const nome = normalizzaTesto([m.descrizione, m.specifiche].filter(Boolean).join(" "));
-    if (!incompleto) for (const stock of c.magazzino ?? []) {
-      const stessoCodice = !!codice && stock.internal_code?.trim().toUpperCase() === codice;
-      const stessoNome = normalizzaTesto(stock.name) === nome || (!m.specifiche && normalizzaTesto(stock.name) === normalizzaTesto(m.descrizione));
-      // quantity_available è già al netto di tutte le riserve: il libero residuo dello
-      // stesso lotto è utilizzabile senza contare di nuovo la quota assegnata.
-      if (!stessoCodice && !stessoNome) continue;
+    const candidati = [...(perNome.get(nome) ?? []), ...(codice ? perCodice.get(codice) ?? [] : [])];
+    const quote = new Map<string, number>();
+    const esterno = (v: VoceMagazzino) => !!v.deposito?.linked_order_id && v.deposito.linked_order_id !== c.orderId;
+    let trasferibile = 0;
+    if (!incompleto) for (const stock of candidati.sort((a,b) => Number(esterno(a)) - Number(esterno(b)))) {
+      if (quote.has(stock.id)) continue;
+      if (stock.warehouse_id && (!stock.deposito?.is_active || stock.deposito.company_id !== c.companyId)) {
+        incompleto = true;
+        avvisi.push("Deposito da verificare");
+        continue;
+      }
       if (nomiInConflitto(nome, stock.name)) { incompleto = true; avvisi.push("Giacenza con caratteristiche tecniche diverse: non copre il fabbisogno"); continue; }
       const fattore = fattoreUnita(stock.unita_misura, m, stock.name);
       if (fattore === null) { incompleto = true; avvisi.push("Giacenza con unità diversa: verifica la conversione"); continue; }
       const disponibile = Number(stock.quantity_available);
       if (!Number.isFinite(disponibile) || disponibile < 0) { incompleto = true; avvisi.push("Disponibilità di magazzino non valida"); break; }
-      const quota = q(Math.min(residuo, Math.max(0, disponibile - (usato.get(stock.id) ?? 0)) * fattore));
-      if (quota <= 0 || visti.has(`${m.chiave}|${stock.id}`)) continue;
-      visti.add(`${m.chiave}|${stock.id}`);
-      usato.set(stock.id, (usato.get(stock.id) ?? 0) + quota / fattore);
+      // Il libero di un altro cantiere è solo una simulazione, al netto delle bozze.
+      const limite = esterno(stock) ? residuo - inBozza - trasferibile : residuo;
+      const quota = q(Math.min(limite, Math.max(0, disponibile - (usato.get(stock.id) ?? 0)) * fattore));
+      if (quota <= 0) continue;
+      quote.set(stock.id, quota / fattore);
+      if (esterno(stock)) {
+        trasferibile = q(trasferibile + quota);
+        continue;
+      }
       daMagazzino = q(daMagazzino + quota); residuo = q(residuo - quota);
       giacenze.push({ id: stock.id, quantita: quota });
+    }
+    if (!incompleto) {
+      for (const [id, quantita] of quote) usato.set(id, (usato.get(id) ?? 0) + quantita);
+    } else {
+      giacenze.length = 0;
+      daMagazzino = riservaNota ? Math.min(Math.max(0, necessario - ordinato), riservato) : 0;
     }
     const daComprare = incompleto ? null : q(residuo);
     const nuovoOrdine = daComprare === null ? null : q(Math.max(0, daComprare - inBozza));
@@ -134,6 +163,7 @@ export function pianoAcquisti(materiali: MaterialeCollegato[], c: ContestoAcquis
     const dataOrdine = dataServe ? new Date(`${dataServe}T00:00:00Z`) : null;
     dataOrdine?.setUTCDate(dataOrdine.getUTCDate() - anticipo);
     risultati.set(m.chiave, { chiave: m.chiave, materiale: m, necessario, ordinato, inBozza, daMagazzino,
+      trasferimento: nuovoOrdine !== null && trasferibile > 0 ? { quantita: trasferibile, residuo: q(nuovoOrdine - trasferibile) } : undefined,
       daComprare, nuovoOrdine, acquisto: nuovoOrdine == null ? null : { quantita: confezione && !confezione.comune ? confezione.quantita : nuovoOrdine, unita: confezione && !confezione.comune ? confezione.unita : m.unita_misura },
       dataServe, ordinaEntro: nuovoOrdine != null && nuovoOrdine > 0 ? dataOrdine?.toISOString().slice(0, 10) ?? null : null,
       anticipo, fonteAnticipo: daFornitore ? "fornitore" : "stima", giacenze, avvisi: [...new Set(avvisi)] });

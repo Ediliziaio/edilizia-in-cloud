@@ -77,7 +77,7 @@ import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { COLORE_BARRA, COLORE_STATO } from "./coloriStato";
 import { bilancioPosa, consumiPerArticolo, type ConsumoArticolo } from "@/lib/distinta/consumiMateriali";
-import { useConsumiMateriali } from "@/hooks/useConsumiMateriali";
+import { useConsumiMateriali, type SaldoCantiere } from "@/hooks/useConsumiMateriali";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const UscitaCommessaDialog = lazy(() => import("@/components/warehouse/UscitaCommessaDialog"));
@@ -267,14 +267,16 @@ function OrdineArrivo({ m, info, oda }: { m: MaterialeFase; info: InfoStatoMater
 }
 
 /** Quanto il cantiere ha posato, dai rapportini approvati: per fase al passaggio. */
-function Posa({ m, consumo, rientrati, nomeFase, onInstallato, onRientro }: {
-  m: MaterialeFase; consumo: ConsumoArticolo | undefined; rientrati: number; nomeFase: (id: string | null) => string; onInstallato?: () => void;
+function Posa({ m, consumo, saldo, nomeFase, onInstallato, onRientro }: {
+  m: MaterialeFase; consumo: ConsumoArticolo | undefined; saldo?: SaldoCantiere; nomeFase: (id: string | null) => string; onInstallato?: () => void;
   /** Con questo, quello che avanza si fa rientrare in magazzino. */
   onRientro?: (avanzano: number, posati: number) => void;
 }) {
   const t = useT();
-  if (!consumo && !rientrati) return null;
-  const posati = consumo?.posati ?? 0;
+  if (!consumo && !saldo) return null;
+  const rientrati = saldo?.rientrati ?? 0;
+  const posati = saldo?.disponibili != null ? saldo.usati : consumo?.posati ?? 0;
+  const avanzo = saldo?.disponibili ?? 0;
   const b = bilancioPosa(m.quantity, m.unita_misura, posati, rientrati);
   const unita = quantitaLeggibile(1, m.unita_misura).unita;
   const dettaglio = [
@@ -285,17 +287,21 @@ function Posa({ m, consumo, rientrati, nomeFase, onInstallato, onRientro }: {
     consumo ? t(consumo.rapportini === 1 ? "Da {n} rapportino approvato" : "Da {n} rapportini approvati", { n: consumo.rapportini }) : null,
   ].filter(Boolean).join("\n");
   const altre = [...(consumo?.altreUnita ?? new Map()).entries()];
-  const testo = b.confrontabile && (posati > 0 || rientrati > 0)
-    ? <>{t("Posati {posati} di {totale}", { posati: numero(posati), totale: numero(m.quantity) })}{b.avanzano > 0 && <span className="text-amber-700 dark:text-amber-400"> · {t("{n} avanzano", { n: numero(b.avanzano) })}</span>}{b.oltre && <span className="text-red-700 dark:text-red-400"> · {t("oltre il previsto")}</span>}</>
+  const testo = b.confrontabile && (posati > 0 || rientrati > 0 || !!saldo)
+    ? <>{t("Posati {posati} di {totale}", { posati: numero(posati), totale: numero(m.quantity) })}{saldo && <span className="text-amber-700 dark:text-amber-400"> · {saldo.disponibili == null
+        ? t("Verifica quantità e unità")
+        : t("{n} consegnati", { n: numero(saldo.consegnati) }) + " · " + (avanzo < 0
+          ? t("{n} da riconciliare", { n: numero(-avanzo) })
+          : t("{n} disponibili in cantiere", { n: numero(avanzo) }))}</span>}{b.oltre && <span className="text-red-700 dark:text-red-400"> · {t("oltre il previsto")}</span>}</>
     : altre.length ? <>{t("Usati {elenco}", { elenco: altre.map(([u, q]) => `${numero(q)} ${u}`).join(", ") })}</>
     : consumo?.componenti.size ? <>{t(consumo.componenti.size === 1 ? "{n} prodotto posato" : "{n} prodotti posati", { n: consumo.componenti.size })}</> : null;
   if (!testo) return null;
   return (
     <span className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-muted-foreground tabular-nums">
       <Suggerimento testo={dettaglio}><span tabIndex={0} className="underline decoration-dotted underline-offset-2">{testo}</span></Suggerimento>
-      {b.avanzano > 0 && posati > 0 && onRientro && (
-        <button type="button" onClick={() => onRientro(b.avanzano, posati)} className="tap-compact font-medium text-foreground underline underline-offset-2">
-          {t("Fai rientrare {quantita}", { quantita: numero(b.avanzano) })}
+      {avanzo >= 1 && onRientro && (
+        <button type="button" onClick={() => onRientro(avanzo, posati)} className="tap-compact font-medium text-foreground underline underline-offset-2">
+          {t("Fai rientrare {quantita}", { quantita: numero(avanzo) })}
         </button>
       )}
       {b.tuttoPosato && onInstallato && (
@@ -825,7 +831,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
   const { proposte } = usePrezziProposti(orderId, tuttiNormali, canViewCosts);
   const applicaPrezzi = useApplicaPrezziProposti(orderId);
   const stima = totaleStimato(tuttiMateriali, proposte);
-  const consumi = useConsumiMateriali(orderId);
+  const consumi = useConsumiMateriali(orderId, !!perm.canEditOrders && !!perm.canEditWarehouse);
   const perArticolo = useMemo(
     () => consumiPerArticolo(consumi.data?.rapportini ?? [], new Map(tuttiMateriali.map((m) => [m.id, { unita: m.unita_misura, stock: m.stock_item_id }]))),
     [consumi.data, tuttiMateriali],
@@ -863,11 +869,11 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
   const posaDi = (m: MaterialeFase) => {
     const cambia = cambiaStatoDi(m);
     return (
-      <Posa m={m} consumo={perArticolo.get(m.id)} rientrati={consumi.data?.rientrati.get(m.id) ?? 0} nomeFase={nomeFase}
+      <Posa m={m} consumo={perArticolo.get(m.id)} saldo={consumi.isError ? undefined : consumi.data?.saldi?.get(m.id)} nomeFase={nomeFase}
         onInstallato={cambia && infoStato(m).stato !== "installato" ? () => cambia("installato") : undefined}
         // Rientra solo ciò che è passato da un ordine emesso o dal magazzino: il costo delle righe pagate con una fattura sta lì.
         onRientro={puoScrivere && (m.stock_item_id || infoStato(m).ordini.some((o) => (ODA_STATI_EMESSI as string[]).includes(o.stato)))
-          ? (avanzano, posati) => setRientroDi({ id: m.id, nome: m.name, unita: quantitaLeggibile(1, m.unita_misura).unita, avanzano, posati, quantita: m.quantity, rientrati: consumi.data?.rientrati.get(m.id) ?? 0, daGiacenza: !!m.stock_item_id })
+          ? (avanzano, posati) => setRientroDi({ id: m.id, nome: m.name, unita: quantitaLeggibile(1, m.unita_misura).unita, avanzano, posati, quantita: consumi.data?.saldi?.get(m.id)?.consegnati ?? 0, rientrati: consumi.data?.saldi?.get(m.id)?.rientrati ?? 0, daGiacenza: !!m.stock_item_id })
           : undefined} />
     );
   };
@@ -984,6 +990,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
       <div className="space-y-2" id="materiali-per-fase">
         <VariazioniVariante orderId={orderId} puoDecidere={permessi.canValidateBom} />
         <MaterialiDaRegolarizzare orderId={orderId} />
+        {(consumi.isError || consumi.data?.erroreSaldi) && <p role="status">{t("Saldi del cantiere non disponibili. Riprova prima di registrare un rientro.")}</p>}
         {permessi.canEditOrders && <MaterialiDaConfermare orderId={orderId} fasi={fasi.map((f) => ({ id: f.id, nome: f.nome }))}
           faseIniziale={faseProposteIniziale} aperto={confermaProposti} onAperto={setConfermaProposti} />}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-card px-3 py-2">

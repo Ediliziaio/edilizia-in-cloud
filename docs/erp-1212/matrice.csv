@@ -1,0 +1,101 @@
+ID,Scenario,Condizioni,Atteso,Effettivo,Evidenza,Errore,Correzione,Esito
+1,Ordine DDT fattura singoli,"Ordine, DDT e fattura XML collegata di 100 pezzi",Una consegna e una valorizzazione,100 e 1000 euro nel riepilogo anche dopo retry,evidenze-integrate.txt,Riepilogo privo di consegne dirette,145500,Superato su clone SQL
+2,Ordine con più DDT,Due consegne da 2 m,4 m su un ordine,4 m e due movimenti,evidenze-13.txt + VERIFICA-13.md,,,"Parziale, PostgreSQL locale"
+3,Fattura per più DDT,XML con due DDT e retry,Due valorizzazioni,"Due valorizzazioni, media 25",evidenze-13.txt + VERIFICA-13.md,,,"Parziale, PostgreSQL locale"
+4,DDT su più fatture,Due fatture parziali,Prezzo sospeso fino a copertura,Provato in PGlite,ddtPrezziDaFatturaSql.test.ts,,,"Parziale, ambiente isolato"
+5,Consegna parziale,"Ricezione 1,5 su 4","Stock, riserva e ricevuto 1,5, nessun costo","Stock, riserva e ricevuto 1,5, nessun costo",postgres.txt L1,,,Superato su clone SQL
+6,Fatturazione parziale,Fattura parziale,Proteggere il residuo,Nessuna valorizzazione del residuo,evidenze-13.txt + VERIFICA-13.md,,,"Parziale, PostgreSQL locale"
+7,Fattura senza DDT,50 pezzi e trasporto senza ordine,Zero movimenti fino alla conferma,Un ingresso da 50 dopo conferma,evidenze-13.txt + VERIFICA-13.md,,,"Parziale, PostgreSQL locale"
+8,DDT senza ordine,Bolla senza ordine in attesa di fattura,Bolla visibile,"Visibilità nel percorso diretto, ricezione da provare",generaleDdtDiretti.test.ts,,,"Parziale, ambiente isolato"
+9,Anticipo fattura,Fattura prima della consegna,Separare fatturato e consegnato,"Calcolo verificato, acquisizione da provare",acquistiCatena.test.ts,,,"Parziale, ambiente isolato"
+10,Fattura accompagnatoria,Accompagnatoria ripetuta,Riutilizzare il documento,Una sola origine e un carico,evidenze-13.txt + VERIFICA-13.md,,,"Parziale, PostgreSQL locale"
+11,Articolo ignoto DDT,"DDT confermato, materiale standard assente",Una sola scheda anche al replay,Salvata una scheda con fornitore e costo,listinoMaterialiRicevuti,,,"Parziale, ambiente isolato"
+12,Articolo ignoto fattura,Malta QA assente,Creare su conferma,"Articolo e prezzo 10, replay senza duplicato",evidenze-13.txt + VERIFICA-13.md,,,"Parziale, PostgreSQL locale"
+13,DDT duplicato,DDT simultanei stesso anno,Una sola registrazione,"Una nello stesso anno, ammessa nel successivo",evidenze-13.txt + VERIFICA-13.md,Due inserimenti sul clone incompleto,Ripristinati prerequisiti storici nel clone,"Parziale, PostgreSQL locale"
+14,Fattura duplicata,1000 XML e 100 copie rinominate,1000 selezionati poi zero con tutti presenti,1000 poi zero in anteprima. Persistenza massiva non collaudata,"importaFatture.test.ts, evidenze-integrate.txt",1100 selezionati al primo tentativo,Confronto contenuto e originali nel lotto,"Parziale, ambiente isolato"
+15,Prezzo discordante,"Ordine a 10, fattura a 11",Differenziare concordato ed effettivo,200 ordine e 220 su consegna. Gestione contestazione da provare,evidenze-integrate.txt,,,"Parziale, ambiente isolato"
+16,Quantità discordante,Due richieste da 3 su 4,Bloccare eccedenza,Una sola quota da 3,evidenze-13.txt + VERIFICA-13.md,,,"Parziale, PostgreSQL locale"
+17,Nota credito,Nota di credito parziale,Nessun movimento fisico,Nessun movimento fisico,evidenze-13.txt + VERIFICA-13.md,,,"Parziale, PostgreSQL locale"
+18,Reso fornitore,"DDT 2 m, reso di 1 m e ricezione di 1 m",Saldo 2 senza duplicare il reso,"Saldo 2 verificato, rimborso economico da provare","prova_concorrenza_clone.py, registro_test",,,"Parziale, PostgreSQL locale"
+19,Carico diretto,Carico con costo e replay,Un solo carico e costo,Un solo carico e costo,postgres.txt L35,,,Superato su clone SQL
+20,Scarico senza DDT,"Riserva, uscita interna e reso",Saldi coerenti senza DDT,Saldi coerenti senza DDT,postgres.txt L29,,,Superato su clone SQL
+21,Trasferimento fra depositi,"100 in origine, doppia richiesta da 30",70 e 30,70 e 30 dopo retry,evidenze-integrate.txt,,,Superato su clone SQL
+22,Trasferimento a cantiere,"100 in sede, trasferire 30 due volte con stessa chiave, usarne 20",70 in sede e 10 sul posto,70 e 10,evidenze-integrate.txt,,,Superato su clone SQL
+23,Trasferimento tra cantieri,"Due depositi collegati a due commesse, trasferimento di 12 da A a B",Conservare il totale,"70 centrali, 18 in A e 12 in B dopo retry",evidenze-integrate.txt,,,Superato su clone SQL
+24,Ricezione diretta in cantiere,50 da fattura accompagnatoria e prova separata con 100 da DDT,Nessun carico centrale,50 e 100 in cantiere senza prenotazione centrale indebita,evidenze-integrate.txt,PT409 su stock centrale a zero,145400,Superato su clone SQL
+25,Consumo parziale,"Consegna di 50, consumo di 20",30 disponibili,30 residui,evidenze-integrate.txt,,,Superato su clone SQL
+26,Restituzione,Restano 10 dopo posa,"Rifiutare 11, accettare 10","80 centrali, zero in cantiere",evidenze-integrate.txt,Limite basato sul preventivo,145300 e 145600,Superato su clone SQL
+27,Rettifica inventario,"Contati 97 su 100, doppia applicazione e controllo successivo su stato obsoleto",Un movimento da 3 e rifiuto della rettifica obsoleta,Un solo scarico e conflitto PT409 su conteggio superato,evidenze-integrate.txt,,,Superato su clone SQL
+28,Danno,Due danneggiati già smaltiti su 100,98 e causale tracciata,98 e causale nel conteggio. Quarantena da provare,evidenze-integrate.txt,,,"Parziale, ambiente isolato"
+29,Perdita,Due smarriti su 98,96 e causale tracciata,96 e causale nel conteggio. Ricerca e recupero da provare,evidenze-integrate.txt,,,"Parziale, ambiente isolato"
+30,Disponibilità insufficiente,Trasferimento di 101 su 100,Rifiuto atomico,"PT409, nessun trasferimento o articolo di destinazione e saldo 100",evidenze-integrate.txt,,,Superato su clone SQL
+31,Prenotazione,Rilascio a zero,Libera solo la riserva propria,Libera solo la riserva propria,postgres.txt L32,,,Superato su clone SQL
+32,Conversione unità,400 kg in sacchi da 25,16 sacchi,16 in test unitario,src/test/logic/computoFabbisognoMaster.test.ts,,,"Parziale, ambiente isolato"
+33,Acquisto e consumo immediato,15 tubi da acquisto diretto nel rapportino,Consumo e acquisto senza scorta fittizia,"15 nella bozza senza carico, riconciliazione acquisto ancora da provare",evidenze-integrate.txt + campoRapportinoMaterials.test.tsx,,,"Parziale, ambiente isolato"
+34,Fornitura cliente,"7 forniti dal cliente, tentativo di scarico",Nessuno scarico e nessuna quantità aziendale inventata,"7 nella bozza e tentativo respinto, saldo 100",evidenze-integrate.txt + campoRapportinoMaterials.test.tsx,,,Superato su clone SQL
+35,Assegnazione e rientro attrezzatura,Periodi e omonimi,Separare commesse e assegnazioni,"Aggregazione verificata, rientro fisico da provare",src/test/logic/attrezzatureCommessa.test.ts,,,"Parziale, ambiente isolato"
+36,Articolo previsto,"Riga pianificata da 100, consegna da 50, consumo da 20",Piano invariato,"100 previsti, residuo fisico 30",evidenze-integrate.txt,,,Superato su clone SQL
+37,Aggiunta manuale,Inserimento riga collante da 20 kg,Usare la stessa voce,"Riga usata nel rapportino, inserimento via SQL",evidenze-integrate.txt,,,"Parziale, ambiente isolato"
+38,Aggiunta da DDT,DDT diretto su riga collegata,Una sola riga dopo retry,Una riga operativa. Inserimento extra dal DDT ancora da coprire,evidenze-integrate.txt,,,"Parziale, ambiente isolato"
+39,Aggiunta da fattura,Fattura senza ordine destinata al cantiere,Creazione su conferma,Riga commessa collegata alla consegna,evidenze-13.txt + VERIFICA-13.md,,,"Parziale, PostgreSQL locale"
+40,Aggiunta da rapportino,"Rapportino con articolo assente in commessa, poi conferma ufficio",Una voce operativa riutilizzata dal successivo DDT,Non eseguito,,,,Da testare
+41,Aggiunta da rendicontazione,Nuovo materiale inserito in rendiconto,Una voce operativa e un solo evento,Non eseguito,,,,Da testare
+42,Extra,3 kg extra con origine sconosciuta,Riga libera senza acquisto inventato,"3 nella bozza senza movimento, approvazione e marginalità da provare",evidenze-integrate.txt + campoRapportinoMaterials.test.tsx,,,"Parziale, ambiente isolato"
+43,Sostituzione,Articolo sostitutivo con specifiche distinte,"Mantenere separati codici, storico e preventivo originale",Non eseguito,,,,Da testare
+44,Superamento preventivo,Posa oltre il previsto,Segnalare eccedenza,Scostamento rilevato dal calcolo locale,consumiMateriali.test.ts,,,"Parziale, ambiente isolato"
+45,Riparto materiali,Riga ordine tra due commesse,Conservare il totale,"Ripartizione UI provata, movimenti a più destinazioni da completare",purchaseOrderItemRow.test.tsx,,,"Parziale, ambiente isolato"
+46,Riparto costi,XML per più cantieri con trasporto,Riparto proporzionale,"Verificata funzione di riparto, scritture complete da verificare",fatturaDdtCommesse.test.ts,,,"Parziale, ambiente isolato"
+47,Chiusura con residui,Cantiere con 15 residui prima della chiusura,Mostrare il saldo ed eseguire il rientro una volta,Non eseguito,,,,Da testare
+48,Chiusura con anomalie,Fattura non riconciliata alla chiusura,Segnalare il costo aperto prima della conferma,Non eseguito,,,,Da testare
+49,Rapportino disponibile,100 disponibili e rapportino approvato,Scarico unico da 30,"70 residui, scarico valorizzato a 600",evidenze-integrate.txt,,,Superato su clone SQL
+50,Materiale imprevisto,Prodotto a listino fuori commessa,Possibile dichiarazione senza ordine,Riga ufficio senza order_item_id,rapportiniUfficio,,,"Parziale, ambiente isolato"
+51,Articolo ignoto,Nuovo prodotto senza stock,Conservare origine senza inventare un acquisto,Payload di campo con provenienza,campoRapportinoMaterials,,,"Parziale, ambiente isolato"
+52,Acquisto diretto in rapportino,15 tubi PVC acquistati senza ordine o listino,Origine acquisto conservata,"Payload 15 pz e prova SQL separata con 15 nella bozza, costo da completare",evidenze-integrate.txt + campoRapportinoMaterials.test.tsx,,,"Parziale, ambiente isolato"
+53,Rapportino prima del DDT,Rapportino prima della conferma del DDT già in bozza,Saldo da riconciliare poi 70,"-30 prima della conferma, poi 70. Mancano acquisizione tardiva del file e collegamento automatico",evidenze-integrate.txt,,,"Parziale, ambiente isolato"
+54,Rapportino prima della fattura,Rapportino già in bozza di rendiconto prima della fattura,Identica bozza dopo valorizzazione,"Saldo 70, una valorizzazione e una sola voce da 30",evidenze-integrate.txt,,,Superato su clone SQL
+55,Prelievo centrale,Scarico da stock centrale per rapportino,70 in sede e zero liberi dopo consumo,"30 scaricati una volta, 70 in sede, zero disponibili in cantiere",evidenze-integrate.txt,,,Superato su clone SQL
+56,Prelievo cantiere,"30 trasferiti, 20 in rapportino",Consumo soltanto in cantiere,10 in cantiere e 70 in sede,evidenze-integrate.txt,,,Superato su clone SQL
+57,Più articoli,15 m e 8 kg poi correzione a 6 kg,Due voci e rettifica selettiva,15 m e 6 kg nella stessa bozza,evidenze-integrate.txt,,,Superato su clone SQL
+58,Più lavorazioni,Posa su due fasi,Separare le quote,"Ripartizione tra fasi provata, lavorazioni distinte da collaudare",consumiMateriali.test.ts,,,"Parziale, ambiente isolato"
+59,Correzione quantità,Su 50 correggere da 20 a 15,Ripristinare 5,Saldo da 30 a 35,evidenze-integrate.txt,,,Superato su clone SQL
+60,Annullamento,Annullare il consumo corretto e ripetere su stock libero,Ripristino senza doppi rientri,50 in cantiere e 100 nel caso separato di stock libero,evidenze-integrate.txt,,,Superato su clone SQL
+61,Duplicazione,Duplicazione esplicita di un rapporto già approvato,Nuovo identificativo senza scarico implicito né copia dei riferimenti di approvazione,Non eseguito,,,,Da testare
+62,Riapprovazione,Inviato poi approvato due volte,Un solo consumo per materiale e una bozza,15 m e 8 kg riportati una volta,evidenze-integrate.txt,,,Superato su clone SQL
+63,Rendiconto automatico,Rapportino con 30 e generazione ripetuta della bozza,Una voce da 30,Bozza unica dopo due chiamate. Attivazione automatica da provare,evidenze-integrate.txt,,,"Parziale, ambiente isolato"
+64,Consumo da rendiconto,Consumo da rendiconto su materiale disponibile,Un evento con la stessa provenienza in commessa e magazzino,Non eseguito,,,,Da testare
+65,Rettifica prezzo da fattura,"20 consumati, prezzo da 10 a 11",Costo gestionale da 200 a 220,"220 in proiezione e calcolo di fase. Bozza commerciale a zero invariata, prospetto aggregato da provare",costiFaseDdt.test.ts + evidenze-integrate.txt,Costo della fase fermo al valore ordine,145700 e acquistiPerFase,"Parziale, ambiente isolato"
+66,Unicità consumi,Generazione ripetuta dal rapportino di 30,Un consumo e una voce,"30 in bozza, saldo 70",evidenze-integrate.txt,,,Superato su clone SQL
+67,Unicità costi,Bozza ripetuta e fattura XML,Una sola valorizzazione,Un importo da 1000 nel riepilogo. Da verificare costo aggregato finale,evidenze-integrate.txt,,,"Parziale, ambiente isolato"
+68,Fabbisogno netto,"100 previsti, 70 da scorta e 20 ordinati",10 da proporre,10 al servizio simulato,ordinaDalFabbisogno.test.ts,Quota omessa,Selezione condivisa,"Parziale, manca E2E"
+69,Copertura magazzino,100 kg con 20 liberi,80 da acquistare,80 in simulazione,src/test/logic/computoFabbisognoMaster.test.ts,,,"Parziale, ambiente isolato"
+70,Copertura da altro cantiere,"100 richiesti, 40 centrali, 30 esterni, 20 ordinati",Trasferimento da confermare,"40 scoperti, 10 se trasferiti. Nessun doppio utilizzo",src/test/logic/pianoAcquistiComputo.test.ts,,,"Parziale, ambiente isolato"
+71,Arrivi utili,"100, ordine da 20 e scorta 30",50 residui,"50 in simulazione, calendario completo da provare",src/test/logic/pianoAcquistiComputo.test.ts,,,"Parziale, ambiente isolato"
+72,Copertura parziale,"100 previsti, 70 da scorta e 20 ordinati",10 da proporre,10 al servizio simulato,ordinaDalFabbisogno.test.ts,Quota omessa,Selezione condivisa,"Parziale, manca E2E"
+73,Dopo consumo,Fabbisogno e scorte rilevati prima e dopo consumo coperto,Aggiornare i residui senza riordinare il materiale utilizzato,Non eseguito,,,,Da testare
+74,Dopo extra,Extra operativo destinato a fase futura,Aggiornare il fabbisogno operativo mantenendo il valore contrattuale,Non eseguito,,,,Da testare
+75,Dopo riprogrammazione,Data specifica e data fase,Precedenza al materiale,"Priorità verificata, riprogrammazione live da testare",src/test/logic/pianoAcquistiComputo.test.ts,,,"Parziale, ambiente isolato"
+76,Ordine annullato,Ordine annullato,Nessuna copertura,Escluso dal calcolo,src/test/logic/pianoAcquistiComputo.test.ts,,,"Parziale, ambiente isolato"
+77,Ritardo,Arrivo dopo avvio fase,Avviso di ritardo,"Avviso presente, ordine resta in copertura",src/test/logic/pianoAcquistiComputo.test.ts,,,"Parziale, ambiente isolato"
+78,Bozza da fabbisogno,"100 previsti, 70 da scorta e 20 ordinati",10 da proporre,10 al servizio simulato,ordinaDalFabbisogno.test.ts,Quota omessa,Selezione condivisa,"Parziale, manca E2E"
+79,Prevenzione doppio ordine,Bozza esistente,Nessuna proposta doppia,"Quantità in bozza sottratta, concorrenza da provare",src/test/logic/pianoAcquistiComputo.test.ts,,,"Parziale, ambiente isolato"
+80,Doppio clic,Doppio clic su Ricevi merce,Un invio senza allocare costi,Una chiamata simulata nel dialogo,evidenze-13.txt + VERIFICA-13.md,,,"Parziale, UI simulata"
+81,Replay API,Replay prenotazione,Una sola prenotazione,Una sola prenotazione,postgres.txt L33,,,Superato su clone SQL
+82,Webhook duplicato,Doppia consegna dello stesso evento al webhook di test,"Un solo effetto documentale, fisico ed economico",Non eseguito,,,,Da testare
+83,Replay automazione,Replay RPC di scarico,Secondo invio senza effetto,Seconda RPC restituisce zero,evidenze-13.txt + VERIFICA-13.md,,,"Parziale, PostgreSQL locale"
+84,Ripresa dopo interruzione,Prima scrittura piano risorse interrotta,Riprovare senza duplicare,"Conflitto simulato, archivio preservato",src/test/logic/computoFabbisognoMaster.test.ts,,,"Parziale, ambiente isolato"
+85,Concorrenza movimento,Richieste concorrenti stessa chiave,Un carico,Un carico,postgres.txt L45,,,Superato su clone SQL
+86,Concorrenza documento,Ricezioni concorrenti sullo stesso ordine,Rispetto residuo,Rispetto residuo,postgres.txt L46,,,Superato su clone SQL
+87,Rettifica retroattiva,Periodo chiuso,Proteggere la valorizzazione,Nessuna rivalutazione del movimento chiuso,evidenze-13.txt + VERIFICA-13.md,,,"Parziale, PostgreSQL locale"
+88,Accesso negato,Utente lettore,Ricezione negata,Ricezione negata,postgres.txt L4 + evidenze-13.txt,,,Superato su clone SQL
+89,Isolamento tenant,Altra azienda,Ricezione negata,Ricezione negata,postgres.txt L5 + evidenze-13.txt,,,Superato su clone SQL
+90,Dashboard,"Due sessioni aperte durante storno, reso e rettifica",Indicatori aggiornati e coerenti con il dettaglio,Non eseguito,,,,Da testare
+91,Importazione massiva,1000 XML e 100 copie rinominate,1000 selezionati poi zero con tutti presenti,1000 poi zero in anteprima. Persistenza massiva non collaudata,"importaFatture.test.ts, evidenze-integrate.txt",1100 selezionati al primo tentativo,Confronto contenuto e originali nel lotto,"Parziale, ambiente isolato"
+92,Migrazione storico,Copia storica equivalente con schema completo e backup ripristinabile,"Verificare sequenza, riconciliazioni e ripristino senza perdita dati",Non eseguito,,,,Da testare
+93,Riconciliazione corretta,Correzione manuale totale,Quantità nuovamente associabile,Registrazione storica mantenuta nella prova PGlite,fatturaRicezioneAutonomaSenzaDdtSql.test.ts,,,"Parziale, ambiente isolato"
+94,Correzione articolo usato,Articolo con documenti e consumi precedenti,Mantenere lo storico verificabile dopo la correzione,Non eseguito,,,,Da testare
+95,Fusione articoli,"Due codici equivalenti con movimenti, prezzi e alias distinti","Unificare senza perdita di riferimenti, né duplicazione delle scorte",Non eseguito,,,,Da testare
+96,Ciclo ordine DDT fattura rapportino rendiconto,"Ordine, DDT diretto ripetuto, XML collegato, prezzo ripetuto, rapportino e doppia bozza","100 ricevuti, 30 consumati, 70 residui","Un articolo, consegna 100, valorizzazione 1000, bozza 30, residuo 70. Collegamento simulato e nessuna reimportazione file",evidenze-integrate.txt,,,"Parziale, ambiente isolato"
+97,Prestazioni,5000 articoli e 20000 righe,5000 residui da uno,Risultato corretto,benchmark.txt,,Indice in memoria,"Parziale, solo CPU locale"
+98,Mobile,WebKit touch a 375 px e Chromium a 1280 px,Conferma listino senza duplicati,Una scheda a 10 euro dopo due ripetizioni. Solo componente isolato,evidenze-integrate.txt,,,"Parziale, ambiente isolato"
+99,Permessi,Lettore e dipendente esterno,Negare accesso ai saldi,Accesso negato su clone. Ruoli browser simulati,evidenze-integrate.txt,,,"Parziale, ambiente isolato"
+100,Ciclo aziendale E2E,Clone del laboratorio,"100 ricevuti, 30 consumati, 70 residui",Solo integrazione SQL,VERIFICA-13.md,Ambiente equivalente con utenti di test da validare,,Bloccato per E2E

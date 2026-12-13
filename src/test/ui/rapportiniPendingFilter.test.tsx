@@ -37,6 +37,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     // scrive niente. Se finisse in `writes`, il controllo «aprire un rapportino non scrive» non proverebbe più nulla.
     rpc: (nome: string, args?: unknown) => {
       if (nome === "modulo_cantiere_proposta") return Promise.resolve({ data: null, error: null });
+      if (nome === "rendiconto_lavorazioni_del_giorno") return Promise.resolve({ data: [], error: null });
       return state.writes(nome, args);
     },
     from: (table: string) => {

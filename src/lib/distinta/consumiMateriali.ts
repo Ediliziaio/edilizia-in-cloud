@@ -22,6 +22,7 @@ import { normalizzaUnita } from "./generaDistinta";
 
 export interface RapportinoConMateriali {
   stato: string | null;
+  annullato_at?: string | null;
   materiali_usati: unknown;
 }
 
@@ -83,7 +84,7 @@ export function consumiPerArticolo(
   };
   const out = new Map<string, ConsumoArticolo>();
   for (const r of rapportini) {
-    if (!r.stato || !stati.includes(r.stato) || !Array.isArray(r.materiali_usati)) continue;
+    if (r.annullato_at || !r.stato || !stati.includes(r.stato) || !Array.isArray(r.materiali_usati)) continue;
     const citati = new Set<string>();
     for (const e of r.materiali_usati as Record<string, unknown>[]) {
       const id = typeof e?.order_item_id === "string" ? e.order_item_id : null;
@@ -94,7 +95,8 @@ export function consumiPerArticolo(
       citati.add(id);
       const a = art(id);
       const ua = unita(a.unita);
-      const ur = typeof e.unita === "string" && e.unita.trim() ? unita(e.unita) : ua;
+      const dichiarata = typeof e.unita === "string" && e.unita.trim() ? e.unita : e.unita_misura;
+      const ur = typeof dichiarata === "string" && dichiarata.trim() ? unita(dichiarata) : ua;
       const prodotto = typeof e.stock_item_id === "string" && e.stock_item_id ? e.stock_item_id : null;
       if (prodotto && prodotto !== (a.stock ?? null)) {
         const nome = typeof e.nome === "string" && e.nome.trim() ? e.nome.replace(/^DEMO · /, "").trim() : "Altro materiale";

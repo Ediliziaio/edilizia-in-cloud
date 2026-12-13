@@ -1,3 +1,4 @@
+import { MaterialeRicevutoListino } from "@/components/listino/MaterialeRicevutoListino";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
@@ -146,6 +147,8 @@ function CollegamentoFattura({ companyId, fatturaId, righe, abilitato, userId }:
           <p>{t("Ricezione")}: {c.receipt_date || "—"} · {t("Riferimento")}: <span title={c.ricezione_id}>{c.ricezione_id.slice(0, 8)}</span> · {t("Residuo ricezione")}: {Number(c.residuo_ricezione)} {c.unit_of_measure || ""}</p>
           {(c.quote ?? []).map(q => <details key={q.quota_id} className="rounded border p-2"><summary className="cursor-pointer font-medium">{t("Collegato alla fattura")}: {Number(q.residuo)} {c.unit_of_measure || ""}</summary>
             <div className="mt-2 space-y-2"><p>{t("Quantità originaria")}: {Number(q.quantita)} {c.unit_of_measure || ""} · {t("Prezzo netto unitario")}: {Number(q.prezzo_unitario).toLocaleString("it-IT", { maximumFractionDigits: 4 })} €</p>
+              {Number(q.residuo) > 0 && <MaterialeRicevutoListino companyId={companyId} tipo="fattura"
+                documento={fatturaId} fonte={q.quota_id} riga={riga} dopo={cursore} />}
               {(q.rettifiche ?? []).map((r, i) => <p key={`${r.created_at}:${i}`} className="text-muted-foreground">{t("Rettifica")}: {Number(r.quantita)} {c.unit_of_measure || ""} · {r.motivo} {r.created_at ? `· ${r.created_at.slice(0, 10)}` : ""}{r.nota_credito_id ? ` · ${t("Nota di credito")} · ${t("Riga")} ${r.nota_credito_riga || "—"}` : ""}</p>)}
               {Number(q.residuo) <= 0 ? <p>{t("Collegamento interamente rettificato.")}</p> : <><p>{t("Scegli se correggere un abbinamento errato o collegare una nota di credito.")}</p>
               <label className="block space-y-1">{t("Tipo di rettifica")}<select className="flex h-10 w-full rounded-md border bg-background px-3" value={modalitaRettifica[q.quota_id] ?? "manuale"} disabled={pendente || pendenteRettifica || occupato} onChange={e => { setModalitaRettifica(v => ({ ...v, [q.quota_id]: e.target.value === "nota" ? "nota" : "manuale" })); setNoteScelte(v => ({ ...v, [q.quota_id]: null })); setConfermaRettifica(v => ({ ...v, [q.quota_id]: false })); }}><option value="manuale">{t("Abbinamento errato")}</option><option value="nota">{t("Nota di credito")}</option></select></label>

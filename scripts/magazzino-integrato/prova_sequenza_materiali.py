@@ -35,9 +35,13 @@ SEQUENZA = (
     "ricezione-autonoma-unita-snapshot.sql",
 )
 
-def main():
-    if any(arg not in ("--ricostruisci-prerequisiti", "--installa-clone") for arg in sys.argv[1:]):
-        raise SystemExit("Uso: prova_sequenza_materiali.py [--ricostruisci-prerequisiti] [--installa-clone]")
+def main(utente="eic_test"):
+    if any(arg not in ("--ricostruisci-prerequisiti", "--installa-clone", "--ciclo-rapportino") for arg in sys.argv[1:]):
+        raise SystemExit("Uso: prova_sequenza_materiali.py [--ricostruisci-prerequisiti] [--installa-clone] [--ciclo-rapportino]")
+    ciclo = "--ciclo-rapportino" in sys.argv
+    if ciclo and "--installa-clone" in sys.argv:
+        raise SystemExit("Il ciclo rapportino richiede rollback integrale")
+    q = 100 if ciclo else 4
     clone = "--installa-clone" in sys.argv[1:]
     database = "eic_materiali_sequenza_test" if clone else "eic_magazzino_integrato"
     guardia = "DO $$ BEGIN IF current_database() <> '" + database + "' OR inet_server_addr() NOT IN ('127.0.0.1'::inet, '::1'::inet) OR inet_server_port() <> 55439 THEN RAISE EXCEPTION 'Database locale dedicato richiesto'; END IF; END $$;"
@@ -127,19 +131,19 @@ def main():
     INSERT INTO public.suppliers(id,company_id,name) SELECT supplier_id,'d2000000-0000-4000-a000-000000000002','Fornitore QA' FROM qa_ids;
     INSERT INTO public.orders(id,company_id,description,order_code) SELECT order_id,'d2000000-0000-4000-a000-000000000002','Collaudo QA','QA-'||order_id FROM qa_ids;
     INSERT INTO public.warehouse_stock(id,company_id,warehouse_id,name,quantity,unit_cost,unita_misura,tracking_mode) SELECT stock_id,'d2000000-0000-4000-a000-000000000002',warehouse_id,'Articolo QA',0,10,'m','fungible' FROM qa_ids;
-    INSERT INTO public.order_items(id,order_id,name,quantity,stock_item_id,unita_misura,purchase_price) SELECT order_item_id,order_id,'Posizione QA',4,stock_id,'m',10 FROM qa_ids;
+    INSERT INTO public.order_items(id,order_id,name,quantity,stock_item_id,unita_misura,purchase_price) SELECT order_item_id,order_id,'Posizione QA',@Q@,stock_id,'m',10 FROM qa_ids;
     INSERT INTO public.purchase_orders(id,company_id,supplier_id,oda_number,status,order_id,delivery_warehouse_id) SELECT po_id,'d2000000-0000-4000-a000-000000000002',supplier_id,'QA-'||po_id,'confermato',order_id,warehouse_id FROM qa_ids;
-    INSERT INTO public.purchase_order_items(id,company_id,purchase_order_id,order_item_id,stock_item_id,description,quantity,unit_of_measure,unit_price) SELECT poi_id,'d2000000-0000-4000-a000-000000000002',po_id,order_item_id,stock_id,'Posizione QA',4,'m',10 FROM qa_ids;
-    INSERT INTO public.fatture_ricevute(id,company_id,cedente_ragione_sociale,numero_fattura,data_fattura,fornitore_id,righe) SELECT invoice_id,'d2000000-0000-4000-a000-000000000002','Fornitore QA','QA-'||invoice_id,CURRENT_DATE,supplier_id,'[{"numero_linea":1,"quantita":4,"unita_misura":"m","imponibile":80}]'::jsonb FROM qa_ids;
+    INSERT INTO public.purchase_order_items(id,company_id,purchase_order_id,order_item_id,stock_item_id,description,quantity,unit_of_measure,unit_price) SELECT poi_id,'d2000000-0000-4000-a000-000000000002',po_id,order_item_id,stock_id,'Posizione QA',@Q@,'m',10 FROM qa_ids;
+    INSERT INTO public.fatture_ricevute(id,company_id,cedente_ragione_sociale,numero_fattura,data_fattura,fornitore_id,righe) SELECT invoice_id,'d2000000-0000-4000-a000-000000000002','Fornitore QA','QA-'||invoice_id,CURRENT_DATE,supplier_id,'[{"numero_linea":1,"quantita":@Q@,"unita_misura":"m","imponibile":@IMP@}]'::jsonb FROM qa_ids;
     INSERT INTO public.ddt_ricezione(id,company_id,purchase_order_id,warehouse_id,numero_ddt,supplier_id) SELECT ddt_id,'d2000000-0000-4000-a000-000000000002',po_id,warehouse_id,'DDT-QA',supplier_id FROM qa_ids;
-    INSERT INTO public.ddt_righe(id,company_id,ddt_ricezione_id,descrizione,unita_misura,quantita,purchase_order_item_id) SELECT ddt_riga_id,'d2000000-0000-4000-a000-000000000002',ddt_id,'Posizione QA','m',4,poi_id FROM qa_ids;
+    INSERT INTO public.ddt_righe(id,company_id,ddt_ricezione_id,descrizione,unita_misura,quantita,purchase_order_item_id) SELECT ddt_riga_id,'d2000000-0000-4000-a000-000000000002',ddt_id,'Posizione QA','m',@Q@,poi_id FROM qa_ids;
     GRANT SELECT ON qa_ids TO authenticated;
     SET LOCAL ROLE authenticated;
     SET LOCAL request.jwt.claim.sub='80000000-0000-4000-a000-000000000001';
     SET LOCAL request.jwt.claims='{"sub":"80000000-0000-4000-a000-000000000001","role":"authenticated"}';
     SET LOCAL request.headers='{"x-azienda-scheda":"d2000000-0000-4000-a000-000000000002"}';
     DO $$ DECLARE x record; payload jsonb; BEGIN SELECT * INTO x FROM qa_ids;
-      payload:=jsonb_build_array(jsonb_build_object('stock_item_id',x.stock_id,'oda_item_id',x.poi_id,'quantity',4,'expected_received',0,'serial_numbers','[]'::jsonb));
+      payload:=jsonb_build_array(jsonb_build_object('stock_item_id',x.stock_id,'oda_item_id',x.poi_id,'quantity',@Q@,'expected_received',0,'serial_numbers','[]'::jsonb));
       PERFORM public.warehouse_receive_oda_autonoma(x.po_id,x.warehouse_id,payload,CURRENT_DATE,x.receive_key,NULL);
       PERFORM public.warehouse_receive_oda_autonoma(x.po_id,x.warehouse_id,payload,CURRENT_DATE,x.receive_key,NULL);
     END $$;
@@ -149,23 +153,28 @@ def main():
     SET LOCAL ROLE authenticated;
     DO $$ DECLARE x record; rid uuid; BEGIN SELECT * INTO x FROM qa_ids; SELECT id INTO rid FROM qa_rec;
       IF rid IS NULL THEN RAISE EXCEPTION 'Ricezione non trovata'; END IF;
-      PERFORM public.fattura_collega_ricezione_autonoma(x.invoice_id,'1',rid,4,x.invoice_key,true);
-      PERFORM public.fattura_collega_ricezione_autonoma(x.invoice_id,'1',rid,4,x.invoice_key,true);
-      PERFORM public.ricezione_autonoma_collega_ddt(x.ddt_id,x.ddt_riga_id,rid,4,4,4,x.ddt_key);
-      PERFORM public.ricezione_autonoma_collega_ddt(x.ddt_id,x.ddt_riga_id,rid,4,4,4,x.ddt_key);
+      PERFORM public.fattura_collega_ricezione_autonoma(x.invoice_id,'1',rid,@Q@,x.invoice_key,true);
+      PERFORM public.fattura_collega_ricezione_autonoma(x.invoice_id,'1',rid,@Q@,x.invoice_key,true);
+      PERFORM public.ricezione_autonoma_collega_ddt(x.ddt_id,x.ddt_riga_id,rid,@Q@,@Q@,@Q@,x.ddt_key);
+      PERFORM public.ricezione_autonoma_collega_ddt(x.ddt_id,x.ddt_riga_id,rid,@Q@,@Q@,@Q@,x.ddt_key);
     END $$;
     RESET ROLE;
     DO $$ DECLARE x record; BEGIN SELECT * INTO x FROM qa_ids;
-      IF (SELECT quantity FROM public.warehouse_stock WHERE id=x.stock_id) IS DISTINCT FROM 4::numeric
+      IF (SELECT quantity FROM public.warehouse_stock WHERE id=x.stock_id) IS DISTINCT FROM @Q@::numeric
         OR (SELECT unit_cost FROM public.warehouse_stock WHERE id=x.stock_id) IS DISTINCT FROM 20::numeric
         OR (SELECT count(*) FROM public.warehouse_movements WHERE stock_item_id=x.stock_id)<>1
         OR (SELECT count(*) FROM public.fattura_ricezione_autonoma_quote WHERE fattura_id=x.invoice_id)<>1
         OR (SELECT count(*) FROM public.ricezione_autonoma_ddt_quote WHERE ddt_riga_id=x.ddt_riga_id)<>1
       THEN RAISE EXCEPTION 'Il flusso sintetico non conserva quantità, costo e unicità'; END IF;
     END $$;
-    """, "\\echo PROVA SINTETICA SUPERATA", "ROLLBACK TO SAVEPOINT qa_dati;", "COMMIT;" if clone else "ROLLBACK;", "\\echo INSTALLAZIONE CLONE COMPLETATA" if clone else "\\echo ROLLBACK COMPLETATO"]
-    args = [PSQL, "-X", "-q", "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1", "-p", "55439", "-U", "eic_test", "-d", database]
+    """.replace("@Q@",str(q)).replace("@IMP@",str(20*q)), "\\echo PROVA SINTETICA SUPERATA", "ROLLBACK TO SAVEPOINT qa_dati;", "COMMIT;" if clone else "ROLLBACK;", "\\echo INSTALLAZIONE CLONE COMPLETATA" if clone else "\\echo ROLLBACK COMPLETATO"]
+    if ciclo:
+        estensione = Path(__file__).with_name("ciclo_rapportino.sql").read_text(encoding="utf-8")
+        chunks.insert(chunks.index("ROLLBACK TO SAVEPOINT qa_dati;"), estensione)
+    args = [PSQL, "-X", "-q", "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1", "-p", "55439", "-U", utente, "-d", database]
     tabelle = ("purchase_orders", "purchase_order_items", "warehouse_stock", "warehouse_movements", "warehouse_oda_scan_receipts_v3", "ddt_ricezione", "ddt_consegne", "goods_receipts", "fatture_ricevute", "company_costs")
+    if ciclo:
+        tabelle += ("article_families", "campo_rapportini", "rendiconti_giornalieri", "appalto_rendiconto_righe")
     hashes = [f"(SELECT md5(coalesce(string_agg(md5(to_jsonb(t)::text),',' ORDER BY t.id::text),'')) FROM public.{nome} t)" for nome in tabelle]
     controllo = "SELECT jsonb_build_array(" + ",".join(hashes) + ",to_regprocedure('public.ricezione_ddt_legacy_guard(uuid,uuid)') IS NOT NULL,EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='warehouse_oda_scan_receipts_v3' AND column_name='unita_snapshot'))"
     def impronta():
@@ -182,7 +191,10 @@ def main():
     if (json.loads(prima)[:10] if clone else json.loads(prima)) != (json.loads(dopo)[:10] if clone else json.loads(dopo)):
         print("ERRORE: impronte delle tabelle o indicatori schema differiscono dopo la prova.", file=sys.stderr)
         return 1
-    print("Controllo: impronte delle dieci tabelle invariate." if clone else "Controllo dopo rollback: impronte delle dieci tabelle e indicatori schema invariati.")
+    if ciclo:
+        print("Rollback verificato su 14 tabelle e indicatori schema.")
+    else:
+        print("Controllo: impronte delle dieci tabelle invariate." if clone else "Controllo dopo rollback: impronte delle dieci tabelle e indicatori schema invariati.")
     return result.returncode
 
 if __name__ == "__main__":

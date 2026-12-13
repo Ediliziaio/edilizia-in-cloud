@@ -3,6 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 // Le chiavi storiche non hanno tutte lo stesso ordine. Non usare un prefisso
 // globale per compensare: farebbe ricaricare anche le altre commesse aperte.
 const ORDER_FIRST = new Set([
+  "consumi-materiali", "campo-materiali-gia-usati", "materiali-da-regolarizzare",
   "order-campo-rapportini", "campo-rapportini-ordine", "order-diary-audit",
   "cronoprogramma-rapportini", "order-material-usage", "order-campo-fasi-nomi",
   "campo-lavoro-rapportino-oggi", "campo-ore-gia-registrate",
@@ -12,6 +13,7 @@ const COMPANY_FIRST = new Set([
   "campo-materiali-consegnati-rapportino", "campo-materiali-cantiere", "mezzi-arrivi-rapportini",
 ]);
 const WITH_COMPANY_SUFFIX = new Set([
+  "consumi-materiali", "campo-materiali-gia-usati",
   "order-campo-rapportini", "order-diary-audit", "cronoprogramma-rapportini",
   "order-material-usage", "order-campo-fasi-nomi",
 ]);

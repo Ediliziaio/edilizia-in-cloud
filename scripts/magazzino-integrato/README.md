@@ -64,3 +64,23 @@ L’adattamento locale di `auth.uid()` legge `request.jwt.claims` come PostgREST
 La proposta P10, installata dopo P9 dal bootstrap, conserva esattamente le ricezioni frazionarie per unità non a pezzi. Le prove native di questa fase sono 143 regressioni + 28 integrate + 6 prenotazioni + 4 concorrenza + 10 carico/costi = 191. I servizi Storage, GoTrue e i worker Edge non sono emulati da questi test.
 
 Rapporto finale e limiti del collaudo: `docs/ux/magazzino-sicurezza-rilascio/revisione.md`.
+
+## Verifica integrata del 13 dicembre
+
+Da radice, con Python 3, PostgreSQL 17 Homebrew, APFS, porta 55439 libera e laboratorio storico locale del 18 novembre fermo, eseguire
+
+```sh
+python3 -B scripts/magazzino-integrato/laboratorio_ciclo.py --concorrenza --documenti
+```
+
+Il programma utilizza una copia temporanea locale e scarta le modifiche a fine esecuzione. Senza opzioni esegue il ciclo, le rettifiche e le destinazioni alternative. Le opzioni aggiungono le corse fra sessioni e i test delle fatture incluse quelle XML. Eseguire solo sulla macchina di laboratorio isolata. La proiezione storica e i log grezzi restano privati. Il laboratorio include estratti di migrazioni specifici per questa base, con permessi e tabelle parziali. Non usare il programma per installare uno schema o per migrare clienti.
+
+## Verifica integrata del 13 dicembre
+
+Da radice, con la copia storica PostgreSQL 17 ferma configurata in laboratorio_ciclo.py, gli eseguibili Homebrew, APFS, le dipendenze del progetto e i browser Playwright installati, dopo la build del frontend per il CSS, eseguire
+
+```sh
+python3 -B scripts/magazzino-integrato/laboratorio_ciclo.py --concorrenza --browser
+```
+
+Per escludere i browser sostituire --browser con --documenti. Il laboratorio usa una copia temporanea, carica prerequisiti storici selezionati e prova le nuove funzioni in gruppi secondo le dipendenze. Non certifica la sequenza integrale delle migrazioni su un ambiente equivalente. Le prove del listino usano un collegamento locale limitato alle operazioni ammesse dal test e permessi simulati. I log completi restano locali.

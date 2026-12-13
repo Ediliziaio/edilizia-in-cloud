@@ -1,0 +1,11 @@
+src/components/orders/materiali/MaterialiDaRegolarizzare.tsx 0
+src/lib/acquisti/ordinaDalFabbisogno.ts 0
+src/lib/orders/createMaterialPurchaseOrder.ts 0
+src/lib/orders/materialProcurement.ts 0
+src/pages/azienda/fatturazione/DocumentiFiscaliList.tsx 0
+src/test/logic/materialProcurement.test.ts 0
+src/test/logic/ordinaDalFabbisogno.test.ts 0
+src/test/logic/rapportinoFirmaFineLavori.test.ts 0
+src/test/logic/statoMobileDdt.test.ts 0
+src/test/ui/materialiScaricoMagazzino.test.tsx 0
+src/test/logic/erpBenchmark.test.ts 0

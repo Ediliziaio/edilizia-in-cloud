@@ -117,3 +117,28 @@ it('il salvataggio trasferisce motivi e stato tecnico alle origini lette alla ri
  const salvata=rigaDaSalvare(m);
  expect(salvata.origini.every(o=>o.tipo==='computo'&&o.verifica_acquisto?.stato==='da_verificare')).toBe(true);
 });
+
+describe("Copertura per deposito", () => {
+  const sito = (linked_order_id: string, is_active = true) => stock({
+    id: linked_order_id, warehouse_id: "deposito", deposito: { company_id: "impresa", linked_order_id, is_active },
+  });
+  const base = { companyId: "impresa", orderId: "a" };
+  it("100 richiesti, 20 ordinati, 40 liberi, 30 da verificare altrove e 10 residui ipotetici", () => {
+    const [prima, seconda] = pianoAcquisti([materiale("m1"), materiale("m2")], contesto({
+      ...base, magazzino: [sito("b"), stock({ quantity_available: 40 }), sito("c", false)],
+      esistenti: [{ id: "oi1", chiave_materiale: "m1", stock_item_id: null }], coperture: [ordine()],
+    }));
+    expect(prima).toMatchObject({ daMagazzino: 40, nuovoOrdine: 40, trasferimento: { quantita: 30, residuo: 10 } });
+    expect(prima.giacenze).toEqual([{ id: "w1", quantita: 40 }]);
+    expect(seconda.nuovoOrdine).toBe(100);
+    expect(seconda.trasferimento).toBeUndefined();
+  });
+  it("include il cantiere corrente e ignora il deposito disattivato", () => {
+    expect(pianoAcquisti([materiale("x")], contesto({ ...base, magazzino: [sito("a"), sito("b", false)] }))[0].nuovoOrdine).toBe(70);
+  });
+  it("sospende la stima per depositi illeggibili o di un'altra azienda", () => {
+    for (const voce of [stock({ warehouse_id: "ignoto" }), sito("a")]) {
+      expect(pianoAcquisti([materiale("x")], contesto({ ...base, companyId: "altra", magazzino: [voce] }))[0].nuovoOrdine).toBeNull();
+    }
+  });
+});

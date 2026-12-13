@@ -53,7 +53,10 @@ export type FonteCollegamento = "scelto" | "ricordato" | "codice" | "gia_usato" 
 export interface AliasMateriale { alias_text: string; article_template_id: string }
 
 /** Una giacenza di magazzino (warehouse_stock): solo per dire che c'è, non si preleva da qui. */
-export interface VoceMagazzino { id: string; name: string; internal_code?: string | null; unita_misura?: string | null; quantity_available?: number | null }
+export interface VoceMagazzino {
+  warehouse_id?: string | null;
+  deposito?: { company_id: string; is_active: boolean | null; linked_order_id: string | null } | null;
+  id: string; name: string; internal_code?: string | null; unita_misura?: string | null; quantity_available?: number | null }
 
 export interface DatiCatalogo {
   articoli: ArticoloCatalogo[];

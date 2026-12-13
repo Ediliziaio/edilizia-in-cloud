@@ -148,3 +148,16 @@ describe("quali rapportini contano (09/12/2026)", () => {
     expect(consumiPerArticolo(righe, articoli, STATI_DICHIARATI).get("r")!.posati).toBe(14);
   });
 });
+
+it("esclude il rapporto annullato anche se lo stato è rimasto approvato", () => {
+  const annullato = { ...r("approvato", { order_item_id: "cem", quantita: 20 }), annullato_at: "2026-12-13" };
+  expect(consumiPerArticolo([annullato], unita).size).toBe(0);
+  expect(consumiPerArticolo([annullato], unita, STATI_DICHIARATI).size).toBe(0);
+});
+
+it("non sottrae chilogrammi dai sacchi se la riga storica usa unita_misura", () => {
+  const rapporto = r("approvato", { order_item_id: "cem", quantita: "2,5", unita_misura: "kg" });
+  const uso = consumiPerArticolo([rapporto], unita).get("cem");
+  expect(uso?.posati).toBe(0);
+  expect(uso?.altreUnita.get("kg")).toBe(2.5);
+});

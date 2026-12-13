@@ -96,7 +96,7 @@ async function monta(slug: string) {
 }
 
 const apriSelettore = async () => {
-  fireEvent.click(screen.getByRole("button", { name: /Cerca voce/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Cerca nei listini$/ }));
   return screen.findByRole("dialog");
 };
 

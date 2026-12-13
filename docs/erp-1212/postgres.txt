@@ -1,0 +1,53 @@
+test_01_partial_scan_real_triggers_preserve_fraction_and_no_cost_yet (test_integrated.Integrated) ... ok
+test_02_completion_creates_one_real_cost_and_automation_event (test_integrated.Integrated) ... ok
+test_03_assigned_staff_can_receive_with_real_permissions (test_integrated.Integrated) ... ok
+test_04_viewer_cannot_receive_via_rpc (test_integrated.Integrated) ... ok
+test_05_foreign_company_cannot_receive_via_rpc (test_integrated.Integrated) ... ok
+test_06_duplicate_goods_receipt_is_one_carico (test_integrated.Integrated) ... ok
+test_07_scan_and_receipt_share_residual_with_real_trigger_chain (test_integrated.Integrated) ... ok
+test_08_ddt_uses_real_fiscal_generator_once (test_integrated.Integrated) ... ok
+test_09_direct_viewer_stock_update_is_denied (test_integrated.Integrated) ... ok
+test_10_direct_viewer_goods_insert_is_denied (test_integrated.Integrated) ... ok
+test_11_receipt_delete_reverses_stock_without_erasing_legacy_balance (test_integrated.Integrated) ... ok
+test_12_maintenance_functions_are_not_public_rpc (test_integrated.Integrated) ... ok
+test_13_reconciled_history_has_no_unassigned_receipts_or_counter_differences (test_integrated.Integrated) ... ok
+test_14_pending_and_damaged_receipts_do_not_reserve_missing_stock (test_integrated.Integrated) ... ok
+test_15_cancel_pending_receipt_also_restores_commessa_counter (test_integrated.Integrated) ... ok
+test_16_cancellation_after_material_was_used_is_atomic (test_integrated.Integrated) ... ok
+test_17_direct_receipt_quantity_edit_is_denied (test_integrated.Integrated) ... ok
+test_18_authorized_staff_can_edit_article_metadata (test_integrated.Integrated) ... ok
+test_19_reconciliation_rejects_stale_plan (test_integrated.Integrated) ... ok
+test_20_reconciliation_replay_does_not_duplicate_opening_balance (test_integrated.Integrated) ... ok
+test_21_second_opening_balance_keeps_first_provenance (test_integrated.Integrated) ... ok
+test_22_overordered_history_does_not_apply (test_integrated.Integrated) ... ok
+test_23_cost_valuation_requires_real_cost_permission (test_integrated.Integrated) ... ok
+test_24_real_audit_and_procurement_revision_are_recorded (test_integrated.Integrated) ... ok
+test_25_ambiguous_receipt_is_quarantined_not_guessed (test_integrated.Integrated) ... ok
+test_26_new_ddt_receipt_after_opening_balance_keeps_history_without_new_stock (test_integrated.Integrated) ... ok
+test_27_cancel_uses_original_stock_without_releasing_other_stock_reservation (test_integrated.Integrated) ... ok
+test_28_fractional_documental_receipt_cancels_exactly (test_integrated.Integrated) ... ok
+test_01_reserve_issue_return_balances (test_reservations.Reservations) ... ok
+test_02_net_issued_caps_remaining_reservation (test_reservations.Reservations) ... ok
+test_03_return_reopens_need_only_for_returned_quantity (test_reservations.Reservations) ... ok
+test_04_zero_releases_only_own_reservation (test_reservations.Reservations) ... ok
+test_05_same_request_replays_without_second_reservation (test_reservations.Reservations) ... ok
+test_06_permissions_stay_enforced (test_reservations.Reservations) ... ok
+test_01_cost_and_carico_once_on_replay (test_carico_costi.CaricoCosti) ... ok
+test_02_missing_price_rolls_back_all (test_carico_costi.CaricoCosti) ... ok
+test_03_ordinary_carico_creates_no_company_expense (test_carico_costi.CaricoCosti) ... ok
+test_04_viewer_and_foreign_company_denied (test_carico_costi.CaricoCosti) ... ok
+test_05_staff_with_economic_permission_allowed (test_carico_costi.CaricoCosti) ... ok
+test_06_warehouse_only_staff_cannot_insert_expense (test_carico_costi.CaricoCosti) ... ok
+test_07_changed_payload_cannot_reuse_key (test_carico_costi.CaricoCosti) ... ok
+test_08_cost_failure_rolls_back_stock (test_carico_costi.CaricoCosti) ... ok
+test_09_zero_amount_after_stock_update_rolls_back_everything (test_carico_costi.CaricoCosti) ... ok
+test_10_unpaid_expense_has_due_date_without_payment (test_carico_costi.CaricoCosti) ... ok
+test_01_same_request_concurrent_uses_one_carico (test_concurrency.Concurrency) ... ok
+test_02_competing_receipts_respect_shared_residual (test_concurrency.Concurrency) ... ok
+test_03_reconciliation_plan_race_applies_once (test_concurrency.Concurrency) ... ok
+test_04_reservation_and_issue_share_lock_order_and_residual (test_concurrency.Concurrency) ... ok
+
+----------------------------------------------------------------------
+Ran 48 tests in 9.472s
+
+OK

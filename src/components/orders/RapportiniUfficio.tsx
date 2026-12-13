@@ -19,7 +19,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { CampiModulo } from "@/components/campo/CampiModulo";
 import { useModuloRapportino } from "@/hooks/useModuliCantiere";
 import { campiDelLivello, campiPerContesto } from "../../../supabase/functions/_shared/moduliCantiere";
-import { sorgenteAmmessa } from "@/lib/campo/rapportinoMaterials";
+import { etichettaProdottoCampo, materialeDaTesto, useListinoRapportino } from "@/lib/campo/listinoRapportino";
+import { sorgenteAmmessa, unitaDelModulo } from "@/lib/campo/rapportinoMaterials";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOrderWorkPhases } from "@/hooks/useOrderWorkPhases";
@@ -169,9 +170,10 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
   const { schema: moduloCantiere } = useModuloRapportino(orderId);
   const parti = moduloCantiere.blocchi;
   const campiModulo = useMemo(() => campiPerContesto(moduloCantiere, { ruolo: "ufficio", momento: "giornaliero", subappaltatore: false, soloOre: false }), [moduloCantiere]);
-  // Le scelte dell'azienda sul blocco materiali: dall'ufficio i materiali sono sempre articoli del computo, quindi
-  // il blocco si vede solo se quella provenienza è ammessa. Senza configurazione è ammessa, come oggi.
   const configMateriali = moduloCantiere.materiali;
+  const ammetteLiberi = sorgenteAmmessa(configMateriali, "libero");
+  const { data: listino = [] } = useListinoRapportino(companyId, parti.materiali && ammetteLiberi);
+  const [testiMateriali, setTestiMateriali] = useState<Record<string, string>>({});
   const materialiDalComputo = sorgenteAmmessa(configMateriali, "computo");
   const campiDiRigaMateriale = useMemo(() => campiDelLivello(campiModulo, "riga_materiale"), [campiModulo]);
   const oggi = giornoLocale(new Date().toISOString());
@@ -367,7 +369,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
       }
       const letti = ((data as { rapportini?: RapportinoLetto[] })?.rapportini ?? []);
       const avvisi = ((data as { avvisi?: string[] })?.avvisi ?? []);
-      const nuovi = letti.map((r, i) => giornoDaLetto(r, `ai-${Date.now()}-${i}`));
+      const nuovi = letti.map((r, i) => giornoDaLetto(r, `ai-${Date.now()}-${i}`, ammetteLiberi && parti.materiali));
       const conOrigineDaCollegare = nuovi.filter(g => g.ore_aggregate?.length || Object.keys(g.persone_a_mano ?? {}).length);
       // Con un solo documento la provenienza è univoca. Con più documenti la conferma la fa l'ufficio.
       if (conOrigineDaCollegare.length && files.length === 1) {
@@ -639,19 +641,58 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
                 valori={g.mezzi ?? {}} segnaposto={tr("ore (facolt.)")} valoreNuovo="" onCambia={(v) => cambia(g.chiave, { mezzi: v })} />
             </Blocco>}
 
-            {parti.materiali && materialiDalComputo && (articoli.data?.length ?? 0) > 0 && (
+            {parti.materiali && (ammetteLiberi || (materialiDalComputo && (articoli.data?.length ?? 0) > 0)) && (
               <Blocco titolo={tr("Materiali usati")}>
-                <RigheConValore etichetta={tr("materiale")} voci={(articoli.data ?? []).map((a) => ({ id: a.id, nome: a.nome, coda: a.unita ?? undefined }))}
+                <RigheConValore etichetta={tr("materiale")} voci={[
+                  ...(materialiDalComputo ? articoli.data ?? [] : []).map(a => ({ id: a.id, nome: a.nome, coda: a.unita ?? undefined })),
+                  ...Object.entries(g.materiali_liberi ?? {}).map(([id, m]) => ({ id, nome: m.nome })),
+                ]}
                   valori={g.materiali ?? {}} segnaposto={tr("quantità")} valoreNuovo="1"
                   onCambia={(v) => cambia(g.chiave, { materiali: v,
                     // Una riga togliata porta via anche i suoi campi propri.
+                    materiali_liberi: Object.fromEntries(Object.entries(g.materiali_liberi ?? {}).filter(([k]) => k in v)),
                     materiali_campi: Object.fromEntries(Object.entries(g.materiali_campi ?? {}).filter(([k]) => k in v)),
                     materiali_fase: Object.fromEntries(Object.entries(g.materiali_fase ?? {}).filter(([k]) => k in v)) })} />
+                {ammetteLiberi && <>
+                  <div className="mt-2 flex gap-2">
+                    <Input placeholder={tr("Listino o nuovo materiale")} aria-label={tr("Listino o nuovo materiale")}
+                      list={"listino-" + g.chiave} value={testiMateriali[g.chiave] ?? ""}
+                      onChange={e => setTestiMateriali({ ...testiMateriali, [g.chiave]: e.target.value })} />
+                    <datalist id={"listino-" + g.chiave}>{listino.map(p => <option key={p.id} value={etichettaProdottoCampo(p)} />)}</datalist>
+                    <Button type="button" variant="outline" disabled={!testiMateriali[g.chiave]?.trim()} onClick={() => {
+                      const id = "libero_" + crypto.randomUUID();
+                      cambia(g.chiave, {
+                        materiali: { ...g.materiali, [id]: "1" },
+                        materiali_liberi: { ...g.materiali_liberi, [id]: materialeDaTesto(testiMateriali[g.chiave], listino) },
+                      });
+                      setTestiMateriali({ ...testiMateriali, [g.chiave]: "" });
+                    }}>{tr("Aggiungi alla giornata")}</Button>
+                  </div>
+                  {Object.entries(g.materiali_liberi ?? {}).map(([id, m]) => (
+                    <div className="mt-2 grid gap-2 sm:grid-cols-3" key={id}>
+                      <span className="truncate text-sm">{m.nome}</span>
+                      <UniformSelect aria-label={tr("Unità di {nome}", { nome: m.nome })} value={m.unita}
+                        onChange={e => cambia(g.chiave, { materiali_liberi: { ...g.materiali_liberi, [id]: { ...m, unita: e.target.value } } })}>
+                        <option value="">{tr("Scegli unità")}</option>
+                        {unitaDelModulo(configMateriali, m.unita).map(u => <option key={u} value={u}>{u}</option>)}
+                      </UniformSelect>
+                      <UniformSelect aria-label={tr("Provenienza di {nome}", { nome: m.nome })} value={m.provenienza ?? ""}
+                        onChange={e => cambia(g.chiave, { materiali_liberi: { ...g.materiali_liberi, [id]: { ...m, provenienza: e.target.value } } })}>
+                        <option value="">{tr("Origine da verificare")}</option>
+                        <option value="acquistato">{tr("Comprato direttamente")}</option>
+                        <option value="fornitore">{tr("Consegnato dal fornitore")}</option>
+                        <option value="cliente">{tr("Fornito dal cliente")}</option>
+                        <option value="magazzino">{tr("Da magazzino")}</option>
+                        <option value="cantiere">{tr("Già in cantiere")}</option>
+                      </UniformSelect>
+                    </div>
+                  ))}
+                </>}
                 {/* La fase di ogni materiale (serve solo con più fasi scelte: con una sola va lì da sé) e i campi
                     propri che l'azienda chiede su ogni riga di materiale: stanno dentro la riga. */}
                 {(campiDiRigaMateriale.length > 0 || g.fasi.length > 1) && Object.keys(g.materiali ?? {}).map((id) => (
                   <div key={id} className="mt-2 space-y-1.5 rounded-md border p-2">
-                    <p className="text-xs font-medium">{(articoli.data ?? []).find((a) => a.id === id)?.nome ?? tr("Materiale")}</p>
+                    <p className="text-xs font-medium">{g.materiali_liberi?.[id]?.nome ?? (articoli.data ?? []).find((a) => a.id === id)?.nome ?? tr("Materiale")}</p>
                     {g.fasi.length > 1 && (
                       <label className="flex items-center gap-2 text-xs text-muted-foreground">{tr("Fase")}
                         <UniformSelect aria-label={tr("Fase del materiale")} className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm"

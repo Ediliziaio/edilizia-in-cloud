@@ -1,0 +1,68 @@
+Vitest 4.1.12, seconda selezione. Configurazione del progetto con percorso dipendenze aggiunto a server.fs.allow.
+node_modules/.bin/vitest run campoRapportinoMaterials rapportinoFirmaFineLavori materialiScaricoMagazzino ordinaDalFabbisogno magazzino fabbisogno rapportino rapportini ddt ricezioneAutonoma materialiMagazzino rendiconto materialProcurement createMaterialPurchaseOrder erpBenchmark warehouse approvvigionamenti riconciliazione acquisti prelievo ordineAcquisto purchaseOrder listino rientriRapportinoSql collegaFatturaCommesse --maxWorkers=4
+Prima esecuzione
+ Test Files  3 failed | 334 passed (337)
+      Tests  34 failed | 4096 passed | 2 skipped (4132)
+   Start at  22:27:24
+   Duration  115.52s (transform 21.91s, setup 10.58s, import 126.83s, tests 151.91s, environment 102.96s)
+
+Ripetizione dei tre file UI dopo aggiornamento dei selettori, del provider e della simulazione RPC
+ Test Files  3 passed (3)
+      Tests  36 passed (36)
+   Start at  22:29:43
+   Duration  4.25s (transform 2.44s, setup 151ms, import 4.30s, tests 4.12s, environment 889ms)
+
+Seconda esecuzione con due casi SQL aggiuntivi
+ Test Files  337 passed (337)
+      Tests  4132 passed | 2 skipped (4134)
+   Start at  22:30:02
+   Duration  185.54s (transform 30.80s, setup 17.03s, import 221.31s, tests 247.11s, environment 162.92s)
+
+Ripetizione dopo modifica inizializzazione finestra fattura
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Start at  22:31:06
+   Duration  6.77s (transform 818ms, setup 116ms, import 4.18s, tests 1.33s, environment 793ms)
+
+Build locale rapida Rolldown, uscita 0
+✓ 11817 modules transformed.
+✓ built in 41.55s
+precache  23 entries (189.70 KiB)
+tsgo --noEmit -p tsconfig.app.json con file incrementale temporaneo, uscita 0 prima della modifica finale della finestra. ESLint su 33 file, uscita 0. Diagnostiche TypeScript per file
+src/components/ddt/ConsegneDDTCard.tsx 0
+src/components/fatturazione/CollegaFatturaCommesseDialog.tsx 0
+src/components/fatturazione/CollegaRicezioneAutonomaFattura.tsx 0
+src/components/orders/CorreggiRapportino.tsx 0
+src/components/orders/RapportiniUfficio.tsx 0
+src/components/orders/materiali/MaterialiDaRegolarizzare.tsx 0
+src/integrations/supabase/types.ts 0
+src/lib/acquisti/ordinaDalFabbisogno.ts 0
+src/lib/campo/rapportiniUfficio.ts 0
+src/lib/campo/rapportinoMaterials.ts 0
+src/lib/orders/createMaterialPurchaseOrder.ts 0
+src/lib/orders/materialProcurement.ts 0
+src/pages/azienda/fatturazione/DocumentiFiscaliList.tsx 0
+src/pages/campo/CampoRapportino.tsx 0
+src/test/logic/materialProcurement.test.ts 0
+src/test/logic/ordinaDalFabbisogno.test.ts 0
+src/test/logic/rapportiniDaDocumento.test.ts 0
+src/test/logic/rapportinoFirmaFineLavori.test.ts 0
+src/test/logic/statoMobileDdt.test.ts 0
+src/test/ui/campoRapportinoMaterials.test.tsx 0
+src/test/ui/collegaFatturaCommesse.test.tsx 0
+src/test/ui/edili/listinoPerCapitoloNelSelettore.test.tsx 0
+src/test/ui/edili/scegliListinoRigaEsistente.test.tsx 0
+src/test/ui/materialiScaricoMagazzino.test.tsx 0
+src/test/ui/rapportiniPendingFilter.test.tsx 0
+src/test/ui/rapportiniUfficio.test.tsx 0
+src/components/listino/MaterialeRicevutoListino.tsx 0
+src/lib/campo/listinoRapportino.ts 0
+src/test/logic/erpBenchmark.test.ts 0
+src/test/logic/listinoMaterialiRicevuti.test.ts 0
+src/test/logic/listinoRapportino.test.ts 0
+src/test/logic/rientriRapportinoSql.test.ts 0
+src/test/ui/materialeRicevutoListino.test.tsx 0
+Ultimo controllo dopo modifica finestra
+src/components/fatturazione/CollegaFatturaCommesseDialog.tsx 0
+Query finale di diagnosi.sql, conteggi aggregati
+{"rapportini":14,"trattate":1,"senza_nome":0,"furgone":0,"da_verificare":16}

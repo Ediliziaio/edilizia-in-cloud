@@ -128,7 +128,7 @@ describe("Prodotti del listino nel materiale libero (25/11/2026)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi" }));
     expect(screen.getByLabelText("Unità GUAINA")).toHaveValue("m²");
     fireEvent.click(screen.getByRole("button", { name: "Invia rapportino" }));
-    await waitFor(() => expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({ materiali_usati: [expect.objectContaining({ nome: "GUAINA", quantita: 1, unita: "m²" })] })));
+    await waitFor(() => expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({ materiali_usati: [expect.objectContaining({ nome: "GUAINA", quantita: 1, unita: "m²", article_family_id: "a1" })] })));
   });
 });
 
@@ -430,4 +430,20 @@ describe("Ore del rapportino: interazione e arrivo asincrono dei dati", () => {
     expect(screen.getByText("4 h")).toBeInTheDocument();
   });
 
+});
+
+it("registra un prodotto nuovo senza ordine, listino o magazzino e conserva l'origine dichiarata", async () => {
+  state.articles = [];
+  render(<CampoRapportino />);
+  changeFormControl(screen.getByLabelText("Ore ordinarie su questo cantiere"), { target: { value: "0" } });
+  fireEvent.click(screen.getByRole("button", { name: "Avanti" }));
+  changeFormControl(screen.getByPlaceholderText("Altro materiale…"), { target: { value: "Tubi PVC" } });
+  fireEvent.click(screen.getByRole("button", { name: "Aggiungi" }));
+  changeFormControl(screen.getByLabelText("Quantità Tubi PVC"), { target: { value: "15" } });
+  changeFormControl(screen.getByLabelText("Unità Tubi PVC"), { target: { value: "pz" } });
+  changeFormControl(screen.getByLabelText("Provenienza di Tubi PVC"), { target: { value: "acquistato" } });
+  fireEvent.click(screen.getByRole("button", { name: "Invia rapportino" }));
+  await waitFor(() => expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({
+    materiali_usati: [{ nome: "Tubi PVC", quantita: 15, unita: "pz", provenienza: "acquistato", da_furgone: false }],
+  })));
 });

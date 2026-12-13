@@ -88,6 +88,10 @@ export function PianoAcquistiComputo({ righe, nomeFase, vociDaScomporre = 0, ogg
               materiale: (
             <td className="col-span-2 min-w-0 lg:max-w-sm lg:p-3"><p className="line-clamp-2 text-sm font-medium leading-5" title={r.materiale.descrizione}>{r.materiale.descrizione}</p>
               <p className="mt-1 text-xs text-muted-foreground">{nomeFase(r.materiale.phase_id)}</p>
+              {r.trasferimento && <p className="mt-1 text-xs text-amber-800">{t("Verifica se puoi trasferire {quota} da altri cantieri. Dopo il trasferimento resterebbero da acquistare {residuo}.", {
+                quota: numero(r.trasferimento.quantita) + " " + r.materiale.unita_misura,
+                residuo: numero(r.trasferimento.residuo) + " " + r.materiale.unita_misura,
+              })}</p>}
               {(avvisi.length > 0 || r.materiale.dati_documentali || (specifiche && !ripetute)) && <details className="mt-2 text-xs"><summary className="cursor-pointer text-muted-foreground">{inVerifica(r) ? t("Cosa manca e fonti") : t("Dettagli e fonti")}</summary>
                 {specifiche && !ripetute && <p className="mt-2 leading-5 text-muted-foreground">{specifiche}</p>}
                 {avvisi.length > 0 && <ul className="mt-2 space-y-1.5 leading-5 text-amber-800">{avvisi.map(a => <li key={a}>{a}</li>)}</ul>}
