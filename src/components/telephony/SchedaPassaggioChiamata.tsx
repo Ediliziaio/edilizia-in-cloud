@@ -1,3 +1,4 @@
+import {useBattitoCentralino} from "@/hooks/useOperatorePresenza";
 /**
  * SchedaPassaggioChiamata — quello che l'operatore legge mentre gli squilla.
  *
@@ -47,9 +48,15 @@ function daQuanto(iso: string, t: ReturnType<typeof useT>): string {
 }
 
 export function SchedaPassaggioChiamata() {
-  const t = useT();
+  useBattitoCentralino();
   const companyId = useEffectiveCompanyId();
   const { user } = useAuth();
+  if (!companyId || !user?.id) return null;
+  return <SchedaOperatore key={companyId+":"+user.id} companyId={companyId} userId={user.id}/>;
+}
+
+function SchedaOperatore({companyId,userId}:{companyId:string;userId:string}) {
+  const t=useT();
   const [passaggio, setPassaggio] = useState<Passaggio | null>(null);
   const [errore,setErrore]=useState("");
   const [, forzaRedraw] = useState(0);
@@ -57,8 +64,7 @@ export function SchedaPassaggioChiamata() {
   // Carica un eventuale passaggio già in attesa (es. pagina ricaricata mentre
   // il telefono squillava) e poi resta in ascolto.
   useEffect(() => {
-    setPassaggio(null);
-    if (!companyId || !user?.id) return;
+
     let attivo = true;
 
     const carica = async () => {
@@ -66,24 +72,24 @@ export function SchedaPassaggioChiamata() {
         .from("passaggi_chiamata")
         .select("id, company_id, nome_cliente, telefono_cliente, riassunto, creato_il, stato, chiuso_il, contesto_ai")
         .eq("company_id", companyId)
-        .eq("operatore_id", user.id)
+        .eq("operatore_id", userId)
         .in("stato", ["in_attesa","risposto"]).is("chiuso_il",null)
         .order("creato_il", { ascending: false })
         .limit(1)
         .maybeSingle();
-      if (attivo && data) setPassaggio(data as Passaggio);
+      if (attivo && data) setPassaggio(current=>current??data as Passaggio);
     };
     carica();
 
     const canale = supabase
-      .channel(`passaggi-${companyId}-${user.id}`)
+      .channel(`passaggi-${companyId}-${userId}`)
       .on(
         "postgres_changes",
         {
           event: "*",
           schema: "public",
           table: "passaggi_chiamata",
-          filter: `operatore_id=eq.${user.id}`,
+          filter: `operatore_id=eq.${userId}`,
         },
         (payload) => {
           const riga = payload.new as Passaggio & { stato?: string };
@@ -97,7 +103,7 @@ export function SchedaPassaggioChiamata() {
       attivo = false;
       supabase.removeChannel(canale);
     };
-  }, [companyId, user?.id]);
+  }, [companyId, userId]);
 
   // Il "da quanto" deve avanzare da solo: una scheda ferma su "0 secondi fa"
   // non dice se il telefono sta squillando adesso o da un minuto.
@@ -114,7 +120,7 @@ export function SchedaPassaggioChiamata() {
     if(passaggio.contesto_ai?.provider==="fish_audio"){
       const {error}=await supabase.rpc("fish_operator_handoff_status" as never,{p_company:companyId,p_handoff:id,p_action:stato==="risposto"?"answer":stato==="terminata"?"finish":"missed"} as never);
       if(error){setErrore(t("Non riesco a salvare lo stato. Riprova."));return;}
-      if(stato==="risposto")setPassaggio(current=>current?{...current,stato:"risposto"}:current);else setPassaggio(null);
+      setPassaggio(current=>current?.id!==id?current:stato==="risposto"?{...current,stato:"risposto"}:null);
       return;
     }
     setPassaggio(null);

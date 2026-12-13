@@ -6,6 +6,7 @@
  * la scheda all'ufficio. Quindi questo interruttore decide, molto
  * concretamente, se un cliente caldo parla con una persona o riattacca.
  */
+import { numeroInterno } from "@/lib/centralinoInterni";
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -16,9 +17,9 @@ import { toast } from "sonner";
 import { useOperatorePresenza } from "@/hooks/useOperatorePresenza";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export function DisponibilitaOperatore() {
+export function DisponibilitaOperatore({soloProfilo=false}:{soloProfilo?:boolean}={}) {
   const t = useT();
-  const { disponibile, telefono, occupatoFinoA, caricamento, salvataggio, impostaDisponibilita, colleghi } =
+  const { disponibile, telefono, occupatoFinoA, caricamento, salvataggio, impostaDisponibilita, colleghi, me, errore, errorePersonale, ricaricaPresenza, aggiorna } =
     useOperatorePresenza();
   // `null` = l'utente non ha ancora toccato il campo, quindi si mostra il
   // numero salvato. Derivare invece di sincronizzare con un effetto: il
@@ -35,23 +36,24 @@ export function DisponibilitaOperatore() {
     return () => clearInterval(id);
   }, []);
 
-  const numeroValido = /^\+\d{8,15}$/.test(numero.replace(/\s/g, ""));
-  const occupato = !!occupatoFinoA && new Date(occupatoFinoA).getTime() > adesso;
+  const numeroValido = !!numeroInterno(numero);
+  const occupato = me?.occupato ?? (!!occupatoFinoA && new Date(occupatoFinoA).getTime() > adesso);
 
-  const cambia = async (acceso: boolean) => {
+  const cambia = async (acceso: boolean, salvaNumero = false) => {
     if (acceso && !numeroValido) {
       toast.error(t("Serve il tuo numero in formato internazionale, per esempio +39 340 1234567."));
       return;
     }
     try {
-      await impostaDisponibilita(acceso, acceso ? numero.replace(/\s/g, "") : undefined);
+      await impostaDisponibilita(acceso, acceso || salvaNumero ? numeroInterno(numero) : undefined);
       setBozzaNumero(null);
-      toast.success(acceso ? t("Sei disponibile: le chiamate qualificate arrivano a te.") : t("Non ricevi più chiamate passate dall'assistente."));
+      toast.success(salvaNumero ? "Recapito salvato." : acceso ? "Disponibilità attiva. Verifica reparto e pubblicazione." : t("Non ricevi più chiamate passate dall'assistente."));
     } catch (e) {
       toast.error((e as Error).message || t("Non sono riuscito a salvare la disponibilità."));
     }
   };
 
+  if(errorePersonale)return <Card className="p-4"><p role="alert">Presenza non disponibile.</p><Button variant="outline" onClick={()=>ricaricaPresenza()}>Riprova</Button></Card>;
   const liberi = colleghi.filter((c) => c.libero);
 
   return (
@@ -69,7 +71,7 @@ export function DisponibilitaOperatore() {
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-medium max-md:text-[13px]">
-              {caricamento ? "…" : disponibile ? (occupato ? t("Disponibile — chiamata in corso") : t("Disponibile")) : t("Non disponibile")}
+              {caricamento ? "…" : disponibile ? (me && !me.libero && !occupato ? me.stato : occupato ? t("Disponibile — chiamata in corso") : t("Disponibile")) : t("Non disponibile")}
             </p>
             <p className="text-xs text-muted-foreground max-md:hidden">
               {disponibile
@@ -99,7 +101,7 @@ export function DisponibilitaOperatore() {
               className="max-w-xs max-md:max-w-none"
             />
             {toccato && (
-              <Button size="sm" variant="outline" disabled={!numeroValido || salvataggio} onClick={() => cambia(disponibile)}>
+              <Button size="sm" variant="outline" disabled={!numeroValido || salvataggio} onClick={() => cambia(disponibile,true)}>
                 {t("Salva")}
               </Button>
             )}
@@ -107,11 +109,11 @@ export function DisponibilitaOperatore() {
           <p className="text-xs text-muted-foreground max-md:hidden">{t("È il telefono su cui squilla davvero. In formato internazionale.")}</p>
         </div>
 
-        <div className="border-t pt-3">
+        {!soloProfilo&&<div className="border-t pt-3">
           <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground max-md:text-[11px] max-md:normal-case max-md:tracking-normal">
             {t("Chi può rispondere adesso")}
           </p>
-          {colleghi.length === 0 ? (
+          {errore?<p role="alert">Rubrica non disponibile. <button className="underline" onClick={()=>aggiorna()}>Riprova</button></p>:colleghi.length === 0 ? (
             <p className="text-sm text-muted-foreground max-md:text-[13px]">
               {t("Nessuno è disponibile.")}
               <span className="max-md:hidden">
@@ -129,7 +131,7 @@ export function DisponibilitaOperatore() {
                   />
                   <span className="min-w-0 truncate">{c.nome}</span>
                   <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                    {c.libero ? t("libero") : c.occupato ? t("in chiamata") : !c.vivo ? t("app chiusa") : t("senza numero")}
+                    {c.duplicato ? c.stato : c.libero ? t("libero") : c.occupato ? t("in chiamata") : !c.vivo ? t("app chiusa") : t("senza numero")}
                   </span>
                 </li>
               ))}
@@ -140,7 +142,7 @@ export function DisponibilitaOperatore() {
               {t("Nessuno è raggiungibile in questo momento, anche se qualcuno risulta disponibile.")}
             </p>
           )}
-        </div>
+        </div>}
       </CardContent>
     </Card>
   );

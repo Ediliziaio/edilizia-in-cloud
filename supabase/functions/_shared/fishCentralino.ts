@@ -136,7 +136,7 @@ export function createFishManagementHandler(deps: FishRuntimeDeps) {
           }
           attached.push(ids[name]);
         }
-        if(agent.tools_config?.fish?.routing==="first_available")nextBinding.transfer_destinations=await fishOperatorDestinations(deps.db,access.companyId,agent);
+        if(agent.tools_config?.system_tools?.transfer_number===true && agent.tools_config?.fish?.routing==="first_available")nextBinding.transfer_destinations=await fishOperatorDestinations(deps.db,access.companyId,agent);
         const config = fishAgentConfig(agent, nextBinding, baseUrl, deps.secret, attached);
         await deps.fish.agentRequest(`/v1/agent/agents/${encodeURIComponent(binding.fish_agent_id)}/config`, "PATCH", config);
         checked(await deps.db.from("ai_fish_agents").update({ tool_ids: ids, transfer_destinations: config.conversation.transfer_destinations, config_fingerprint: await fishConfigurationFingerprint(agent, nextBinding) }).eq("agent_id", agent.id).eq("company_id", access.companyId));
@@ -318,6 +318,9 @@ export function createFishToolHandler(deps: FishRuntimeDeps) {
       if (!phone && ["stato_consegna", "stato_preventivo", "info_cliente"].includes(body.tool)) return json({ risposta: "Non posso identificare il chiamante. Posso raccogliere una richiesta di richiamo senza consultare dati personali." });
       const def = FISH_TOOLS[body.tool]; const supplied = body.parameters || {};
       const params: Record<string, string> = {};
+      if (body.tool==="passa_a_operatore" && supplied.interno!=null && supplied.interno!=="" &&
+          (typeof supplied.interno!=="string" || !/^[1-9][0-9]{1,4}$/.test(supplied.interno.trim())))
+        return json({trovato:false,risposta:"Chiedi conferma delle cifre dell’interno. Non trasferire."});
       for (const key of def.fields) if (typeof supplied[key] === "string" && supplied[key].trim()) params[key] = supplied[key].trim().slice(0, 2000);
       if (def.required.some(key => !params[key])) return json({ risposta: "Prima di procedere devo raccogliere tutti i dati richiesti.", missing: def.required.filter(k => !params[k]) });
       if (body.tool === "richiesta_richiamo") {
@@ -342,7 +345,10 @@ export function createFishToolHandler(deps: FishRuntimeDeps) {
         leadBooking = linked;
       }
       // A lead callback is retriable using the database's unique call link.
-      if (def.writes && !(outboundLead && body.tool === "richiesta_richiamo")) {
+      // La prenotazione SQL è idempotente e ricontrolla il turno anche sui retry.
+      if (body.tool === "passa_a_operatore" && (agent.tools_config?.system_tools?.transfer_number !== true || !binding.transfer_destinations?.length))
+        return json({trovato:false,risposta:"Passaggio non configurato. Proponi un richiamo."});
+      if (def.writes && body.tool!=="passa_a_operatore" && !(outboundLead && body.tool === "richiesta_richiamo")) {
         operationKey = await fishDerivedToken(deps.secret, JSON.stringify([body.session_id, body.tool, params]), "operation");
         const claim = await deps.db.from("ai_fish_tool_results").insert({ operation_key: operationKey, company_id: binding.company_id, session_id: body.session_id });
         if (claim.error) {
@@ -355,7 +361,7 @@ export function createFishToolHandler(deps: FishRuntimeDeps) {
       if(body.tool==="non_richiamare")result=checked(await deps.db.rpc("fish_record_call_optout",{p_company:binding.company_id,p_agent:agent.id,p_session:body.session_id,p_reason:params.motivo || null}));
       else if(["memoria_pratica","aggiorna_ticket"].includes(body.tool))result=await fishCaseMemoryTool(deps.db,binding.company_id,agent.id,body.session_id,phone,body.tool,params);
       else if(body.tool==="aggiorna_opportunita")result=await fishOpportunityOutcome(deps.db,binding.company_id,agent.id,body.session_id,params);
-      else if(body.tool==="passa_a_operatore" && agent.tools_config?.fish?.routing==="first_available")result=await fishReserveOperator(deps.db,binding.company_id,agent.id,body.session_id,phone,params);
+      else if(body.tool==="passa_a_operatore")result=await fishReserveOperator(deps.db,binding.company_id,agent.id,body.session_id,phone,params);
       else if(calendarId && ["disponibilita","fissa_appuntamento"].includes(body.tool))result=await deps.executeTool!(binding.company_id,phone,body.session_id,body.tool,params,{calendarId,...(leadBooking ? {leadBooking} : {})});
       else if (body.tool === "richiesta_richiamo" && outboundLead) {
         const callbackContact = await fishLeadContact(deps.db, binding.company_id, agent.id, body.session_id, phone);
@@ -369,7 +375,8 @@ export function createFishToolHandler(deps: FishRuntimeDeps) {
       }
       if (body.tool === "passa_a_operatore" && result.trovato) {
         const destination = (binding.transfer_destinations || []).find((d: any) => d.phone_number === result.numero_operatore);
-        result = destination ? { ...result, destinazione: destination.label } : { trovato: false, risposta: "L'operatore disponibile non ha una destinazione telefonica abilitata. Proponi un richiamo, senza tentare il trasferimento." };
+        delete result.numero_operatore;
+        result = destination && destination.label===result.destinazione ? { ...result, destinazione: destination.label } : { trovato: false, risposta: "L'operatore disponibile non ha una destinazione telefonica abilitata. Proponi un richiamo, senza tentare il trasferimento." };
       }
       if (operationKey) checked(await deps.db.from("ai_fish_tool_results").update({ result }).eq("operation_key", operationKey).eq("company_id", binding.company_id));
       if (isFishAssistance(agent) && ((body.tool === "richiesta_richiamo" && result.creato) || (body.tool === "passa_a_operatore" && result.trovato))) {
