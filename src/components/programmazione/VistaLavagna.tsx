@@ -48,13 +48,14 @@ function ZonaGiorno({ giorno, attiva, children }: { giorno: string; attiva: bool
   return <div ref={setNodeRef} className={cn("rounded-xl", attiva && "ring-1 ring-dashed ring-orange-200", isOver && "ring-2 ring-orange-500 bg-orange-50")}>{children}</div>;
 }
 
-export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attuale, trascinaCarta = false }: {
+export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attuale, automatico = true, trascinaCarta = false }: {
   giorno: string;
   onGiorno: (g: string) => void;
   companyId: string | null;
   nelDatabase: boolean;
   /** La giornata aperta adesso, con le modifiche non ancora salvate: per il giorno scelto vale questa. */
   attuale: Giornata | null;
+  automatico?: boolean;
   /** Si sta trascinando una carta: i giorni diventano zone dove lasciarla. */
   trascinaCarta?: boolean;
 }) {
@@ -62,7 +63,7 @@ export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attual
   const inizio = lunediDi(giorno);
   const giorni = useMemo(() => Array.from({ length: GIORNI_VISIBILI }, (_, n) => spostaGiorno(inizio, n)), [inizio]);
   const preparate = useGiornatePreparate(companyId, giorni, nelDatabase);
-  const proposte = useProposteGiorni(companyId, giorni[0], giorni[giorni.length - 1]);
+  const proposte = useProposteGiorni(automatico ? companyId : null, giorni[0], giorni[giorni.length - 1]);
   const lista = useRef<HTMLOListElement | null>(null);
   useEffect(() => {
     // Solo la striscia dei giorni scorre (su telefono e tablet): scrollIntoView spostava anche la pagina di lato.
@@ -90,7 +91,7 @@ export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attual
           // Mai preparato (né nel database né aperto adesso): si apre con la proposta delle squadre.
           // Preparato in parte (un cantiere spostato lì): si apre con la proposta più quello che è stato aggiunto.
           const proposta = proposte.data?.[g];
-          const parziale = !!dati?.parziale && !(g === giorno && attuale?.giorno === g);
+          const parziale = automatico && !!dati?.parziale && !(g === giorno && attuale?.giorno === g);
           const aggiunti = parziale ? dati!.interventi.filter((i) => !i.orderId || !proposta?.commesse.includes(i.orderId)).length : 0;
           const daPreparare = !preparate[n]?.caricamento && !preparate[n]?.errore && (!dati || parziale) ? (proposta?.n ?? 0) + aggiunti : 0;
           return (
@@ -228,6 +229,12 @@ function Chip({ children, onTogli, modificabile, titolo }: { children: ReactNode
 }
 
 function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoDi, esternoDi, fasi, avvisi, merce, assenti, senzaDocumenti, visti, scelto, onScegli, attiva, onTocca, onCambia, onTogli, onDuplica, onDettagli, onTogliRisorsa, appenaAggiunto }: PropsCarta) {
+  const problema = avvisi.some(a=>a.tipo==="assente"||a.tipo==="doppio_mezzo"||a.tipo==="doppio_persona") ||
+    i.mezzi.some(id=>!mezzoDi.has(id)||!!mezzoDi.get(id)?.stato&&mezzoDi.get(id)?.stato!=="in_servizio");
+  const stato = problema ? ["Problema","bg-red-50 text-red-800"] :
+    !i.persone.length&&!i.esterni?.length ? ["Da programmare","bg-slate-100 text-slate-700"] :
+    avvisi.length||!i.inizio||!i.fine||(!i.capoId&&i.persone.length>1) ? ["Da completare","bg-amber-50 text-amber-900"] :
+    ["Organizzato","bg-emerald-50 text-emerald-800"];
   const colore = coloreIntervento(i);
   const giornoCantiere = info.commessa ? giornoDelCantiere(giorno, info.commessa.dal ?? null, info.commessa.al ?? null) : null;
   // Quanto è fatto: l'avanzamento della commessa, altrimenti la media delle sue lavorazioni.
@@ -268,6 +275,7 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
         )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+            <span className={cn("rounded-full px-2 py-1 normal-case tracking-normal",stato[1])}>{stato[0]}</span>
             {i.codice && <span className="font-mono normal-case tracking-normal text-slate-500">{i.codice}</span>}
             {tipo && <span className="rounded px-1.5 py-px text-white" style={{ backgroundColor: colore }}>{tipo}</span>}
           </div>
@@ -497,7 +505,7 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
         ) : null}
       </div>
 
-      <footer className="mt-auto flex items-center gap-1 border-t border-slate-100 px-2 py-1.5 pt-1.5">
+      <footer className="mt-auto flex flex-wrap items-center gap-1 border-t border-slate-100 px-2 py-1.5 pt-1.5">
         <button type="button" onClick={onDettagli} aria-label={`Dettagli ${i.titolo}`} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-slate-600 hover:bg-slate-100">
           <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Dettagli
         </button>
@@ -506,6 +514,7 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
             <Copy className="h-3.5 w-3.5" aria-hidden="true" /> Altro lavoro qui
           </button>
         </>}
+        {modificabile && info.fineLavori && info.fineLavori>giorno && i.tipo==="commessa" && <button type="button" className="min-h-11 px-2 text-xs font-medium text-primary" onClick={()=>extra.onFisso("fine")}>Continua fino a fine lavori</button>}
       </footer>
     </article>
   );

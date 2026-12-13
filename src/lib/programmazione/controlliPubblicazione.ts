@@ -1,0 +1,122 @@
+import {
+  metriTra,
+  type Giornata,
+  type Intervento,
+  type Punto,
+  type Avviso,
+  type PersonaGiorno,
+  type MezzoGiorno,
+} from "./giornata";
+import type { ProntezzaCommessa } from "@/lib/operations/readiness";
+export type Controllo = { testo: string; blocco: boolean; id?: string };
+export function controlliPubblicazione(
+  g: Giornata,
+  avvisi: Avviso[],
+  persone: ReadonlyMap<string, PersonaGiorno>,
+  mezzi: ReadonlyMap<string, MezzoGiorno>,
+  punto: (i: Intervento) => Punto | null,
+  prontezza: Record<string, ProntezzaCommessa>,
+) {
+  const esiti: Controllo[] = [];
+  const titoli = new Map(g.interventi.map((i) => [i.id, i.titolo]));
+  const nome = (id: string) => {
+    const p = persone.get(id);
+    return p
+      ? [p.nome, p.cognome].filter(Boolean).join(" ")
+      : "Persona da verificare";
+  };
+  for (const a of avvisi) {
+    if ("interventi" in a) {
+      const risorsa =
+        a.tipo === "doppio_mezzo"
+          ? (mezzi.get(a.mezzoId)?.nome ?? "Mezzo")
+          : nome(a.personaId);
+      esiti.push({
+        id: a.interventi[0],
+        blocco: true,
+        testo:
+          risorsa +
+          " · sovrapposizione tra " +
+          a.interventi.map((id) => titoli.get(id)).join(" e "),
+      });
+      continue;
+    }
+    const testo =
+      a.tipo === "vuoto"
+        ? "Nessuna persona assegnata"
+        : a.tipo === "assente"
+          ? nome(a.personaId) + " assente"
+          : a.tipo === "documenti"
+            ? "Documenti scaduti per " + nome(a.personaId)
+            : a.tipo === "mancano"
+              ? "Persone mancanti · " + a.mancano
+              : a.tipo === "abilitazione"
+                ? "Abilitazione da verificare · " + a.manca
+                : a.tipo === "da_completare"
+                  ? "Profilo incompleto · " + nome(a.personaId)
+                  : "Caposquadra da scegliere";
+    esiti.push({
+      id: a.interventoId,
+      blocco: a.tipo === "assente",
+      testo: titoli.get(a.interventoId) + " · " + testo,
+    });
+  }
+  const agenda = new Map<string, Intervento[]>();
+  for (const i of g.interventi) {
+    const avvisa = (testo: string, blocco = false) =>
+      esiti.push({ id: i.id, blocco, testo: i.titolo + " · " + testo });
+    if (i.tipo === "commessa" && i.persone.length >= 2 && !i.capoId)
+      avvisa("Caposquadra da scegliere");
+    if (i.persone.some((id) => !persone.has(id)))
+      avvisa("Persona non disponibile", true);
+    if (i.mezzi.some((id) => !mezzi.has(id)))
+      avvisa("Mezzo non disponibile", true);
+    for(const id of i.mezzi){
+      const mezzo=mezzi.get(id);
+      if(mezzo?.stato&&mezzo.stato!=="in_servizio")avvisa(mezzo.nome+" fuori servizio o in officina",true);
+    }
+    const stato = i.orderId ? prontezza[i.orderId] : undefined;
+    if (i.orderId && (!stato || !stato.completa))
+      avvisa("Verifiche di cantiere incomplete");
+    for (const motivo of stato?.motivi ?? [])
+      if (motivo.livello !== "info" && motivo.fonte !== "programma")
+        avvisa(motivo.testo, motivo.livello === "blocco");
+    if (i.inizio && i.fine)
+      for (const id of i.persone) {
+        const turni = agenda.get(id) ?? [];
+        turni.push(i);
+        agenda.set(id, turni);
+      }
+  }
+  const minuti = (t: string) =>
+    Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  for (const [id, turni] of agenda) {
+    turni.sort((a, b) => a.inizio!.localeCompare(b.inizio!));
+    for (let k = 1; k < turni.length; k++) {
+      const a = turni[k - 1],
+        b = turni[k],
+        da = punto(a),
+        aPunto = punto(b);
+      const pausa = minuti(b.inizio!) - minuti(a.fine!);
+      if (!da || !aPunto || pausa < 0) continue;
+      const km = metriTra(da, aPunto) / 1000;
+      if (km > 0.3 && km > pausa)
+        esiti.push({
+          id: b.id,
+          blocco: false,
+          testo:
+            nome(id) +
+            " · da " +
+            a.titolo +
+            " a " +
+            b.titolo +
+            " in " +
+            pausa +
+            " min per " +
+            km.toFixed(1) +
+            " km in linea d’aria. Verifica il tragitto.",
+        });
+    }
+  }
+  return esiti;
+}

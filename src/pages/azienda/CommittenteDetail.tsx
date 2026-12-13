@@ -1,3 +1,4 @@
+import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 /**
  * CommittenteDetail — la scheda di un'impresa che ti passa lavori in appalto.
  * ──────────────────────────────────────────────────────────────────────────
@@ -1173,6 +1174,7 @@ export default function CommittenteDetail() {
             onSaved={() => {
               setAppuntamentoOpen(false);
               queryClient.invalidateQueries({ queryKey: ["scheda-cliente", id, companyId] });
+              commessaModificata(queryClient, effectiveCompany?.id);
               queryClient.invalidateQueries({ queryKey: queryKeys.calendarOrders.all });
             }}
           />

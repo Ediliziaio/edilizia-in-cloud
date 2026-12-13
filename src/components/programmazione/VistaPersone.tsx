@@ -62,8 +62,8 @@ export default function VistaPersone({ companyId, giornata, persone, squadraDell
 
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="min-w-[56rem]">
-        <div className="grid grid-cols-[13rem_9rem_minmax(0,1fr)] border-b border-slate-100 bg-slate-50/60 text-[10px] font-semibold text-slate-500">
+      <div className="lg:min-w-[56rem]">
+        <div className="hidden lg:grid grid-cols-[13rem_9rem_minmax(0,1fr)] border-b border-slate-100 bg-slate-50/60 text-[10px] font-semibold text-slate-500">
           <div className="px-3 py-1.5">Persona</div>
           <div className="px-2 py-1.5">In giornata</div>
           <div className="relative h-7">
@@ -91,7 +91,7 @@ export default function VistaPersone({ companyId, giornata, persone, squadraDell
           const conOra = suoi.filter((i) => i.inizio);
           const sq = squadraDellaPersona.get(p.id);
           return [testata, (
-            <div key={p.id} className="grid grid-cols-[13rem_9rem_minmax(0,1fr)] items-center border-b border-slate-100 last:border-0 hover:bg-slate-50/40">
+            <div key={p.id} className="lg:grid lg:grid-cols-[13rem_9rem_minmax(0,1fr)] items-center border-b border-slate-100 last:border-0 hover:bg-slate-50/40">
               <div className="flex min-w-0 items-center gap-2 px-3 py-1.5">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold text-white" style={{ backgroundColor: p.colore || "#64748B" }} aria-hidden="true">
                   {`${p.nome?.[0] ?? ""}${p.cognome?.[0] ?? ""}`.toUpperCase()}
@@ -105,12 +105,23 @@ export default function VistaPersone({ companyId, giornata, persone, squadraDell
                   </span>
                 </span>
               </div>
-              <div className="flex flex-wrap gap-1 px-2 py-1.5">
+              <div className="space-y-1 px-3 pb-3 lg:hidden">
+                {suoi.map(i=>{
+                  const doppio=suoi.some(x=>x.id!==i.id&&siSovrappongono(i,x));
+                  return <button key={i.id} type="button" onClick={()=>onApri(i.id)}
+                    className={cn("flex min-h-11 w-full flex-wrap items-center gap-x-3 rounded-lg border px-3 py-2 text-left text-sm",doppio||p.assenza?"border-rose-200 bg-rose-50 text-rose-900":"bg-slate-50")}>
+                    <span className="text-xs tabular-nums">{i.inizio?i.inizio+(i.fine?" – "+i.fine:""):"In giornata"}</span>
+                    <strong className="break-words [overflow-wrap:anywhere]">{i.titolo}</strong>
+                    {doppio&&<span className="text-xs">Orari sovrapposti</span>}
+                  </button>
+                })}
+              </div>
+              <div className="hidden flex-wrap gap-1 px-2 py-1.5 lg:flex">
                 {senzaOra.map((i) => (
                   <Blocco key={i.id} i={i} p={p} onApri={onApri} className="max-w-full" />
                 ))}
               </div>
-              <div className="relative h-9">
+              <div className="relative hidden h-9 lg:block">
                 {ORE.map((h) => <span key={h} className="absolute inset-y-0 w-px bg-slate-100" style={{ left: `${((h - DALLE) / (ALLE - DALLE)) * 100}%` }} aria-hidden="true" />)}
                 {/* Il viaggio: una barra prima di ogni tappa con orario, rossa se non ci si arriva. */}
                 {viaggi.tappe.map((t) => {
@@ -144,6 +155,9 @@ export default function VistaPersone({ companyId, giornata, persone, squadraDell
           )];
         })}
 
+        {persone.some(p=>p.assenza&&!agenda.has(p.id))&&<div className="flex flex-wrap gap-2 border-t px-3 py-2 text-xs text-rose-800">
+          <strong>Non disponibili</strong>{persone.filter(p=>p.assenza&&!agenda.has(p.id)).map(p=><span key={p.id}>{p.nome} {p.cognome} · {p.assenza}</span>)}
+        </div>}
         {libere.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 bg-emerald-50/40 px-3 py-2 text-[11px] text-slate-600">
             <span className="font-semibold text-emerald-700">Liberi · {libere.length}</span>

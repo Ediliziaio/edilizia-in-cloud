@@ -106,3 +106,70 @@ it("la settimana senza database non usa bozze locali senza identità del precede
  expect(result.current[0].errore).toMatchObject({message:expect.stringContaining("database della programmazione")});
  expect(api.rpc).not.toHaveBeenCalled();
 });
+
+it("staff con accesso tramite RPC alle tabelle riservate, rilegge e modifica senza scritture dirette",async()=>{
+ const originale=api.rpc.getMockImplementation()!;
+ api.rpc.mockImplementation(async(nome:string,args:Record<string,unknown>)=>{
+  if(nome==="programmazione_leggi")return {data:null,error:{code:"42501",message:"permission denied for table programmazione_giornate"}};
+  if(nome==="programmazione_lettura_operativa")return {data:{esiste:true,versione:1,stato:"bozza",interventi:[intervento],utenti:{},completa:true,letturaVerificata:true},error:null};
+  if(nome==="programmazione_salva_giorni")return {data:{versioni:{"2026-12-07":2},giaApplicata:false},error:null};
+  return originale(nome,args);
+ });
+ const {result}=await avvia();
+ act(()=>result.current.cambia(g=>({...g,interventi:g.interventi.map(i=>({...i,titolo:"Rettifica"}))})));
+ await waitFor(()=>expect(result.current.server?.versione).toBe(2),{timeout:4000});
+ expect(api.rpc).toHaveBeenCalledWith("programmazione_salva_giorni",expect.objectContaining({p_versioni:{"2026-12-07":1}}));
+ expect(api.rpc.mock.calls.some(c=>c[0]==="programmazione_salva")).toBe(false);
+});
+it("un diniego applicativo nella copia resta definitivo anche con una bozza nel browser",async()=>{
+ const {result}=await avvia();
+ api.rpc.mockClear();
+ localStorage.setItem("programmazione:azienda:2026-12-15",JSON.stringify({giorno:"2026-12-15",interventi:[intervento]}));
+ api.rpc.mockResolvedValue({data:null,error:{code:"42501",message:"Commessa non visibile"}});
+ await expect(result.current.leggiGiorno("2026-12-15")).rejects.toMatchObject({code:"42501"});
+ expect(api.rpc.mock.calls.map(c=>c[0])).toEqual(["programmazione_leggi"]);
+});
+
+it("rilegge una giornata pulita aggiornata in un’altra scheda solo per la stessa azienda",async()=>{
+ const originale=api.rpc.getMockImplementation()!;
+ api.rpc.mockImplementation(async (nome:string,args:Record<string,unknown>)=>nome==="programmazione_modalita"?{data:{attiva:true,origine:"manuale"},error:null}:originale(nome,args));
+ const {result}=await avvia();
+ api.versioneServer=2;
+ const evento=(azienda:string)=>act(()=>{window.dispatchEvent(new StorageEvent("storage",{key:"programmazione:aggiornata",newValue:JSON.stringify([azienda,"2026-12-07",1])}));});
+ const letture=()=>api.rpc.mock.calls.filter(([nome])=>nome==="programmazione_leggi").length;
+ const prima=letture();
+ evento("altra");expect(letture()).toBe(prima);
+ evento("azienda");
+ await waitFor(()=>expect(result.current.server?.versione).toBe(2));
+});
+
+it("non mostra la copia locale dopo un diniego sulla giornata corrente",async()=>{
+ localStorage.setItem("programmazione:azienda:2026-12-07",JSON.stringify({giorno:"2026-12-07",interventi:[intervento]}));
+ api.rpc.mockResolvedValue({data:null,error:{code:"42501",message:"Commessa non visibile"}});
+ const {result}=renderHook(()=>useBozzaGiornata("2026-12-07"),{wrapper});
+ expect(result.current.giornata).toBeNull();
+ await waitFor(()=>expect(result.current.errore).toBeTruthy());
+ expect(result.current.giornata).toBeNull();
+ expect(result.current.server).toBeNull();
+ expect(api.rpc.mock.calls.filter(([nome])=>nome==="programmazione_leggi")).toHaveLength(1);
+});
+
+it("rientra sulla giornata modificata dal calendario senza ripristinare lo stato locale precedente",async()=>{
+ const originale=api.rpc.getMockImplementation()!;
+ let schede=[intervento];
+ api.rpc.mockImplementation(async(nome:string,args:Record<string,unknown>)=>{
+   if(nome==="programmazione_leggi")return {data:{esiste:true,versione:api.versioneServer,stato:"bozza",interventi:schede,utenti:{},completa:true},error:null};
+   if(nome==="programmazione_salva_giorni"){
+     schede=(args.p_giornate as Giornata[])[0].interventi;
+     api.versioneServer=3;
+     return {data:{versioni:{"2026-12-07":3}},error:null};
+   }
+   return originale(nome,args);
+ });
+ const {result}=await avvia();
+ act(()=>result.current.cambia(g=>({...g,interventi:[{...intervento,titolo:"Locale"}]})));
+ await waitFor(()=>expect(result.current.server?.versione).toBe(2),{timeout:2500});
+ await act(async()=>{await result.current.salvaAltriGiorni([{giorno:"2026-12-07",interventi:[{...intervento,titolo:"Aggiornato",persone:["mario"]}]}],{versioni:{"2026-12-07":2}})});
+ await waitFor(()=>expect(result.current.giornata?.interventi[0]).toMatchObject({titolo:"Aggiornato",persone:["mario"]}));
+ expect(result.current.puoAnnullare).toBe(false);
+});

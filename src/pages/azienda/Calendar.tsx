@@ -42,7 +42,7 @@ import { CalendarWeekView } from "@/components/calendar/CalendarWeekView";
 import { campoDayWindow } from "@/lib/campo/timeSummary";
 import { CalendarDayView } from "@/components/calendar/CalendarDayView";
 import { ProgrammazioneCalendarioContext, useRiepilogoProgrammazione } from "@/hooks/useProgrammazioneCalendario";
-import { StrisciaProgrammazione } from "@/components/programmazione/ProgrammazioneNelCalendario";
+import { StatoProgrammazione, StrisciaProgrammazione } from "@/components/programmazione/ProgrammazioneNelCalendario";
 import { CalendarGanttView } from "@/components/calendar/CalendarGanttView";
 
 import { CalendarHeatmapView } from "@/components/calendar/CalendarHeatmapView";
@@ -466,7 +466,7 @@ function CalendarInner() {
   );
   const { data: ordersRaw = [], isLoading, isError } = calendarData.orders;
   // La Programmazione dei giorni in vista (26/11/2026): segno nel mese, dettaglio del giorno, riga in alto.
-  const programmazione = useRiepilogoProgrammazione(companyId, calendarRangeStart, calendarRangeEnd, permissions.canViewOrders);
+  const programmazione = useRiepilogoProgrammazione(companyId, calendarRangeStart, calendarRangeEnd, permissions.canViewOrders && !mostraMappa, calendarData.scope);
   const { data: appointments = [], isLoading: isAppointmentsLoading } =
     calendarData.appointments;
   const { data: unplannedData = [] } = calendarData.unplanned;
@@ -1984,6 +1984,7 @@ function CalendarInner() {
         </div>
       )}
 
+      <StatoProgrammazione stato={programmazione} />
       {permissions.canViewOrders && !mostraMappa && (view === "day" || view === "week" || view === "teams") && (
         <StrisciaProgrammazione giorno={currentDate} />
       )}

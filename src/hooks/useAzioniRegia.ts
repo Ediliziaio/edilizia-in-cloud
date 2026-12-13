@@ -1,3 +1,4 @@
+import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 /**
  * Le tre azioni dirette della regia operativa (/azienda), per chi può
  * modificare le commesse:
@@ -31,6 +32,7 @@ export function useAzioniRegia() {
     // fornitore: altrimenti elenco e calendario mostravano la data vecchia
     for (const key of ["orders", "orders-global-stats", "orders-pipeline", "orders-monthly-sales-chart"])
       void queryClient.invalidateQueries({ queryKey: [key] });
+    commessaModificata(queryClient, companyId);
     for (const queryKey of [queryKeys.calendarOrders.all, queryKeys.dashboard.all, queryKeys.cruscotto.all, queryKeys.purchaseOrders.all])
       void queryClient.invalidateQueries({ queryKey });
     toast.success(messaggio);
