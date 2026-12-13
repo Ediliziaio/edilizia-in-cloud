@@ -820,3 +820,37 @@ describe("messaggi di errore", () => {
     expect(scritture("update", "marketing_calendars")).toHaveLength(0);
   });
 });
+
+describe("Orari aperti da Opportunità", () => {
+  it("apre il secondo calendario vuoto e lascia la settimana chiusa finché non viene configurata", async () => {
+    db.stato.orari.c2 = [];
+    monta("/azienda/impostazioni/calendari?tab=availability&calendarId=c2");
+    expect(await screen.findByText("Nessun orario settimanale salvato.")).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Calendario" })).toHaveTextContent("Commerciale Roma");
+    expect(screen.getByText("0 giorni attivi su 7")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", {name: "Lunedì-venerdì 9-18"}));
+    expect(screen.getByText("5 giorni attivi su 7")).toBeTruthy();
+    expect(scritture("insert", "marketing_calendar_availability")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", {name: "Salva gli orari"}));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Orari salvati"));
+    const [insert] = scritture("insert", "marketing_calendar_availability");
+    const rows = argomenti(insert, "insert")[0] as Riga[];
+    expect(rows.filter(r => r.is_enabled)).toHaveLength(5);
+    expect(rows.every(r => r.calendar_id === "c2")).toBe(true);
+  });
+  it("un link inesistente non permette di modificare il primo calendario", async () => {
+    monta("/azienda/impostazioni/calendari?tab=availability&calendarId=inesistente");
+    expect(await screen.findByText("Calendario non disponibile")).toBeTruthy();
+    expect(screen.queryByLabelText("Lunedì: dalle")).toBeNull();
+  });
+  it("copia la pausa pranzo e ripristina la settimana senza duplicare fasce", async () => {
+    monta("/azienda/impostazioni/calendari?tab=availability&calendarId=c1");
+    await screen.findByLabelText("Lunedì: dalle");
+    fireEvent.click(screen.getAllByRole("button", { name: /Aggiungi una seconda fascia/ })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Copia gli orari di Lunedì a tutti i giorni aperti" }));
+    expect(screen.getByLabelText("Venerdì, seconda fascia: dalle")).toHaveValue("14:30");
+    fireEvent.click(screen.getByRole("button", { name: "Lunedì-venerdì 9-18" }));
+    expect(screen.queryByLabelText("Venerdì, seconda fascia: dalle")).toBeNull();
+    expect(screen.getByLabelText("Venerdì: alle")).toHaveValue("18:00");
+  });
+});

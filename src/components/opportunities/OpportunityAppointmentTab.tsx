@@ -1,3 +1,4 @@
+import { AvvisoOrariCalendario } from "./AvvisoOrariCalendario";
 import { PrimeDisponibilita } from "./PrimeDisponibilita";
 import { commercialRpc } from "@/lib/commercial/api";
 import { controllaOrario, perSettore, showroomDisponibili } from "@/lib/opportunita/modelliAppuntamento";
@@ -284,12 +285,14 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
   // Tutte le regole del calendario per quel giorno, anche quelle spente: una giornata speciale
   // spenta (ferie, chiusura) deve chiudere il giorno, non ricadere sulla regola settimanale.
   const { data: availability = [], ...stato_availability } = useQuery({
-    queryKey: ["calendar_availability", calendarId, dayOfWeek, dateStr],
+    queryKey: ["calendar_availability", calendarId, dayOfWeek, dateStr, companyId],
+    refetchOnWindowFocus: "always",
     queryFn: async () => {
       const { data, error } = await supabase
         .from("marketing_calendar_availability")
         .select("*")
         .eq("calendar_id", calendarId)
+        .eq("company_id", companyId)
         .or(`specific_date.eq.${dateStr},and(specific_date.is.null,day_of_week.eq.${dayOfWeek})`);
       if (error) throw error;
       return data || [];
@@ -349,7 +352,7 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("appointments")
-        .select("*, marketing_calendars:calendar_id(name)")
+        .select("*, marketing_calendars!appointments_calendar_id_fkey(name)")
         .eq("contact_id", contactId)
         .eq("opportunity_id",opportunityId)
         .eq("company_id", companyId)
@@ -814,7 +817,7 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
                     {format(new Date(`${appt.appointment_date}T00:00:00`), "EEEE d MMMM yyyy", { locale: dateFnsCampo() })}
                     {appt.appointment_time && ` ${tr("alle {ora}", { ora: appt.appointment_time.substring(0, 5) })}`}
                   </p>
-                  <p className="text-xs text-muted-foreground">{tr("Calendario:")} {(appt as any).marketing_calendars?.name || "—"}</p>
+                  <p className="text-xs text-muted-foreground">{tr("Calendario:")} {appt.marketing_calendars?.name || "—"}</p>
                   <Badge variant="outline" className="mt-1">{appt.status}</Badge>
                 </div>
                 <div className={cn("flex items-center gap-1 shrink-0",solaLettura && "hidden")}>
@@ -1092,7 +1095,7 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
             </p>
           )}
           {esitoSlot.motivoVuoto === "chiuso" ? (
-            <p className="text-sm text-muted-foreground py-2">{tr("Il calendario non lavora in questo giorno (nessuna disponibilità, o giornata chiusa).")}</p>
+            <AvvisoOrariCalendario azienda={companyId} calendario={calendarId} messaggio={tr("Il calendario non lavora in questo giorno (nessuna disponibilità, o giornata chiusa).")} />
           ) : esitoSlot.motivoVuoto === "tetto" ? (
             <p className="text-sm text-muted-foreground py-2">{tr("Raggiunto il limite di {max_per_day} appuntamenti. Scegli un altro giorno.", { max_per_day: String(selectedCalendar?.max_per_day ?? "") })}</p>
           ) : !freeSlots.length ? (
