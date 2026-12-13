@@ -41,7 +41,7 @@ ID,Scenario,Condizioni,Atteso,Effettivo,Evidenza,Errore,Correzione,Esito
 40,Aggiunta da rapportino,"Rapportino con articolo assente in commessa, poi conferma ufficio",Una voce operativa riutilizzata dal successivo DDT,Non eseguito,,,,Da testare
 41,Aggiunta da rendicontazione,Nuovo materiale inserito in rendiconto,Una voce operativa e un solo evento,Non eseguito,,,,Da testare
 42,Extra,3 kg extra con origine sconosciuta,Riga libera senza acquisto inventato,"3 nella bozza senza movimento, approvazione e marginalità da provare",evidenze-integrate.txt + campoRapportinoMaterials.test.tsx,,,"Parziale, ambiente isolato"
-43,Sostituzione,Articolo sostitutivo con specifiche distinte,"Mantenere separati codici, storico e preventivo originale",Non eseguito,,,,Da testare
+43,Sostituzione,Articolo sostitutivo con specifiche distinte,"Mantenere separati codici, storico e preventivo originale",Su 100 kg richiesti esclusi 100 kg omonimi con altro codice. 30 kg validi e 70 kg residui. Storico non verificato,pianoAcquistiComputo.test.ts,Il piano impegnava la scorta omonima,Confronto tra SKU e codice di magazzino,"Parziale, calcolo locale"
 44,Superamento preventivo,Posa oltre il previsto,Segnalare eccedenza,Scostamento rilevato dal calcolo locale,consumiMateriali.test.ts,,,"Parziale, ambiente isolato"
 45,Riparto materiali,Riga ordine tra due commesse,Conservare il totale,"Ripartizione UI provata, movimenti a più destinazioni da completare",purchaseOrderItemRow.test.tsx,,,"Parziale, ambiente isolato"
 46,Riparto costi,XML per più cantieri con trasporto,Riparto proporzionale,"Verificata funzione di riparto, scritture complete da verificare",fatturaDdtCommesse.test.ts,,,"Parziale, ambiente isolato"
@@ -71,8 +71,8 @@ ID,Scenario,Condizioni,Atteso,Effettivo,Evidenza,Errore,Correzione,Esito
 70,Copertura da altro cantiere,"100 richiesti, 40 centrali, 30 esterni, 20 ordinati",Trasferimento da confermare,"40 scoperti, 10 se trasferiti. Nessun doppio utilizzo",src/test/logic/pianoAcquistiComputo.test.ts,,,"Parziale, ambiente isolato"
 71,Arrivi utili,"100, ordine da 20 e scorta 30",50 residui,"50 in simulazione, calendario completo da provare",src/test/logic/pianoAcquistiComputo.test.ts,,,"Parziale, ambiente isolato"
 72,Copertura parziale,"100 previsti, 70 da scorta e 20 ordinati",10 da proporre,10 al servizio simulato,ordinaDalFabbisogno.test.ts,Quota omessa,Selezione condivisa,"Parziale, manca E2E"
-73,Dopo consumo,Fabbisogno e scorte rilevati prima e dopo consumo coperto,Aggiornare i residui senza riordinare il materiale utilizzato,Non eseguito,,,,Da testare
-74,Dopo extra,Extra operativo destinato a fase futura,Aggiornare il fabbisogno operativo mantenendo il valore contrattuale,Non eseguito,,,,Da testare
+73,Dopo consumo,Fabbisogno e scorte rilevati prima e dopo consumo coperto,Aggiornare i residui senza riordinare il materiale utilizzato,Riserva di 100 kg sostituita da prelievo automatico di 100 kg. Nuovo ordine zero in entrambi i calcoli. Consumo parziale da verificare,pianoAcquistiComputo.test.ts,,,"Parziale, calcolo locale"
+74,Dopo extra,Extra operativo destinato a fase futura,Aggiornare il fabbisogno operativo mantenendo il valore contrattuale,105 kg disponibili. Base 100 kg invariata. Extra di 15 kg con 5 kg coperti e 10 kg da acquistare. Ingresso manuale in distinta simulato,pianoAcquistiComputo.test.ts,,,"Parziale, calcolo locale"
 75,Dopo riprogrammazione,Data specifica e data fase,Precedenza al materiale,"Priorità verificata, riprogrammazione live da testare",src/test/logic/pianoAcquistiComputo.test.ts,,,"Parziale, ambiente isolato"
 76,Ordine annullato,Ordine annullato,Nessuna copertura,Escluso dal calcolo,src/test/logic/pianoAcquistiComputo.test.ts,,,"Parziale, ambiente isolato"
 77,Ritardo,Arrivo dopo avvio fase,Avviso di ritardo,"Avviso presente, ordine resta in copertura",src/test/logic/pianoAcquistiComputo.test.ts,,,"Parziale, ambiente isolato"

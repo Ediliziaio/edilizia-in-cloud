@@ -1,3 +1,5 @@
+> [Aggiornamento su rapportini, verbali e fabbisogno](RAPPORTINI-13.md). Include tre prove parziali aggiuntive nella matrice e una decima migrazione locale.
+
 # Verifica integrata ERP del 13 dicembre 2026
 
 **Rilascio sospeso.** Ramo locale `codex/erp-verifica-1312` su `57f4b4632`. Per eventuali integrazioni usare esclusivamente questa copia. I nomi delle migrazioni sperimentali del ramo del 12 dicembre entravano in conflitto con versioni già presenti. La cronologia remota consultata in lettura arriva a 20291212120000. La parità dello schema resta da dimostrare.
@@ -6,7 +8,7 @@
 
 [Checklist](checklist.csv) con 74 sezioni applicabili. 26 da analizzare, 7 in analisi, 40 in verifica e una bloccata. Le 34 correzioni o verifiche locali F1–F34 sono evidenze interne alle sezioni. Nessuna sezione ha concluso tutte le condizioni contrattuali, incluso il collaudo integrale. Avanzamento certificato 0/74 = 0%. Il contatore riguarda sezioni complete, non quantità di codice implementato.
 
-[Matrice](matrice.csv) di 100 scenari. 29 superati sul clone SQL, 56 parziali, 14 da testare, uno bloccato per il ciclo completo. Le verifiche parziali comprendono simulazioni di funzioni isolate. I test automatici del repository possono coprire lo stesso scenario più volte. [Evidenze sintetiche](evidenze-integrate.txt) e [istruzioni di riproduzione](../../scripts/magazzino-integrato/README.md). Per le prove precedenti vedere [verifica del primo ramo](VERIFICA-13.md), [inventario iniziale](README.md) e [piano](PIANO.md).
+[Matrice](matrice.csv) di 100 scenari. 29 superati sul clone SQL, 59 parziali, 11 da testare, uno bloccato per il ciclo completo. Le verifiche parziali comprendono simulazioni di funzioni isolate. I test automatici del repository possono coprire lo stesso scenario più volte. [Evidenze sintetiche](evidenze-integrate.txt) e [istruzioni di riproduzione](../../scripts/magazzino-integrato/README.md). Per le prove precedenti vedere [verifica del primo ramo](VERIFICA-13.md), [inventario iniziale](README.md) e [piano](PIANO.md).
 
 ## Cosa cambia
 

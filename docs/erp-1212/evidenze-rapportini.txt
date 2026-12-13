@@ -1,0 +1,61 @@
+Verifiche locali su dati sintetici · 13 dicembre 2026
+Gruppi sovrapposti, esecuzioni distinte
+Rapportini, rendiconto, modelli e verbali
+ Test Files  65 passed (65)
+      Tests  1240 passed (1240)
+   Duration  135.53s (transform 23.64s, setup 8.08s, import 92.21s, tests 84.90s, environment 59.39s)
+Fabbisogno prima della correzione
+AssertionError: expected [ { id: 'sostituto', quantita: 100 } ] to deeply equal [ { id: 'w1', quantita: 30 } ]
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 29 passed (30)
+   Duration  4.15s (transform 1.14s, setup 697ms, import 1.44s, tests 691ms, environment 3.28s)
+Fabbisogno dopo la correzione
+ Test Files  2 passed (2)
+      Tests  30 passed (30)
+   Duration  3.34s (transform 909ms, setup 597ms, import 1.30s, tests 610ms, environment 2.15s)
+Verifica conclusiva
+{"benchmark":"computo-fabbisogno","voci":2000,"esecuzioni":5,"ms":[135.16,62.3,60.68,58.58,65.01],"mediana_ms":62.3,"ai_chiamate":0}
+ Test Files  48 passed (48)
+      Tests  796 passed (796)
+   Duration  50.79s (transform 4.66s, setup 4.21s, import 24.72s, tests 30.12s, environment 28.62s)
+Browser dopo la build
+OK chromium 1366 guida, 42 pz, ufficio, due PDF, larghezza, zero richieste esterne
+OK webkit 375 guida, 42 pz, ufficio, due PDF, larghezza, zero richieste esterne
+Build locale
+✓ 11829 modules transformed.
+✓ built in 1m 56s
+Diagnostiche TypeScript per file modificato
+src/components/settings/AnteprimaModuloDialog.tsx 0
+src/components/settings/ModuliCantiereConfig.tsx 0
+src/components/settings/RegoleCampoConfig.tsx 0
+src/hooks/useRegoleCampo.ts 0
+src/lib/campo/anteprimaModulo.ts 0
+src/lib/distinta/collegaArticoli.ts 0
+src/lib/distinta/pianoAcquisti.ts 0
+src/test/logic/pianoAcquistiComputo.test.ts 0
+src/test/logic/regoleCampo.test.ts 0
+src/test/logic/regoleCampoPersistenza.test.tsx 0
+src/test/ui/anteprimaModulo.test.tsx 0
+src/test/ui/moduliCantiereConfig.test.tsx 0
+src/test/ui/rapportiniPagina.test.tsx 0
+src/components/settings/GuidaCampo.tsx 0
+src/lib/campo/pdfDimostrativo.ts 0
+src/test/logic/configurazioneCampoSql.test.ts 0
+src/test/logic/pdfDimostrativo.test.ts 0
+Controllo globale avviato prima delle ultime modifiche, codice di uscita 0
+Files:                    17524
+Lines:                  3851939
+Identifiers:            6938536
+Symbols:               18226920
+Types:                  6814018
+Instantiations:        26831264
+Memory used:          11179733K
+Memory allocs:         96794534
+Config time:             0.093s
+BuildInfo read time:     0.000s
+Parse time:             20.472s
+Bind time:               0.200s
+Check time:           1158.127s
+Emit time:               4.757s
+Changes compute time:   24.123s
+Total time:           1209.160s

@@ -1,0 +1,36 @@
+ID,Scenario,Condizioni,Atteso,Effettivo,Evidenza,Errore,Correzione,Esito
+E1,Nuova azienda senza configurazioni.,Ambiente isolato con utenti e commesse di prova,Impostazioni iniziali sicure,Guida senza scrittura anticipata,RAPPORTINI-13.md,,,"Parziale, E2E da eseguire"
+E2,Azienda già operativa.,Ambiente isolato con utenti e commesse di prova,Scelte precedenti conservate,Cambio azienda e annullamento della bozza,RAPPORTINI-13.md,,,"Parziale, E2E da eseguire"
+E3,Creazione di un modello di rapportino.,Ambiente isolato con utenti e commesse di prova,Un solo modello persistito,Creazione SQL con due modelli,RAPPORTINI-13.md,,,"Parziale, E2E da eseguire"
+E4,Modifica di un modello.,Ambiente isolato con utenti e commesse di prova,Stesso ID e dati aggiornati,Modifica senza duplicazione,RAPPORTINI-13.md,,,"Parziale, E2E da eseguire"
+E5,Duplicazione di un modello.,Ambiente isolato con utenti e commesse di prova,Copia distinta senza modificare il modello precedente,Nessuna prova E2E attuale,,,,Da testare
+E6,Verifica delle anteprime.,Ambiente isolato con utenti e commesse di prova,Stessi dati tra compilazione ufficio e stampa secondo visibilità,Chromium e WebKit con 42 pz,RAPPORTINI-13.md,,,"Parziale, E2E da eseguire"
+E7,Generazione PDF.,Ambiente isolato con utenti e commesse di prova,File leggibile e privato secondo destinatario,Due PDF leggibili e verifica della nota interna,RAPPORTINI-13.md,,,"Parziale, E2E da eseguire"
+E8,Rapportino individuale.,Ambiente isolato con utenti e commesse di prova,Una sola giornata per operatore,Nessuna prova E2E attuale,,,,Da testare
+E9,Rapportino di squadra.,Ambiente isolato con utenti e commesse di prova,Ore attribuite alla squadra corretta,Nessuna prova E2E attuale,,,,Da testare
+E10,Operaio su più cantieri.,Ambiente isolato con utenti e commesse di prova,Nessuna sovrapposizione di ore,Nessuna prova E2E attuale,,,,Da testare
+E11,Rapportino con timbrature già presenti.,Ambiente isolato con utenti e commesse di prova,Ore proposte senza doppio conteggio,Nessuna prova E2E attuale,,,,Da testare
+E12,Modifica delle ore.,Ambiente isolato con utenti e commesse di prova,Differenza corretta e tracciata,Nessuna prova E2E attuale,,,,Da testare
+E13,Annullamento o rettifica del rapportino.,Ambiente isolato con utenti e commesse di prova,Storno esatto senza duplicati,Nessuna prova E2E attuale,,,,Da testare
+E14,Inserimento materiali da magazzino.,Ambiente isolato con utenti e commesse di prova,Un solo scarico dalla sede giusta,Nessuna prova E2E attuale,,,,Da testare
+E15,Inserimento materiali da DDT.,Ambiente isolato con utenti e commesse di prova,Nessun secondo carico,Nessuna prova E2E attuale,,,,Da testare
+E16,Materiali non previsti.,Ambiente isolato con utenti e commesse di prova,Extra separato dal contratto,Nessuna prova E2E attuale,,,,Da testare
+E17,Prevenzione dei costi duplicati.,Ambiente isolato con utenti e commesse di prova,Valore definitivo contabilizzato una sola volta,Nessuna prova E2E attuale,,,,Da testare
+E18,Lavorazioni extra.,Ambiente isolato con utenti e commesse di prova,Extra tracciato e approvabile,Nessuna prova E2E attuale,,,,Da testare
+E19,Rendiconto giornaliero.,Ambiente isolato con utenti e commesse di prova,Totali del giorno riconciliati,Nessuna prova E2E attuale,,,,Da testare
+E20,Rendiconto settimanale.,Ambiente isolato con utenti e commesse di prova,Settimana senza sovrapposizioni,Nessuna prova E2E attuale,,,,Da testare
+E21,Rendiconto mensile.,Ambiente isolato con utenti e commesse di prova,Mese senza sovrapposizioni,Nessuna prova E2E attuale,,,,Da testare
+E22,Verifica dei costi della commessa.,Ambiente isolato con utenti e commesse di prova,Costi verificabili alla fonte,Nessuna prova E2E attuale,,,,Da testare
+E23,Creazione verbale.,Ambiente isolato con utenti e commesse di prova,Verbale correttamente associato,Modello di verbale nel pacchetto SQL,RAPPORTINI-13.md,,,"Parziale, E2E da eseguire"
+E24,Compilazione checklist.,Ambiente isolato con utenti e commesse di prova,Esiti salvati in ordine,Voce di controllo visibile nel PDF,RAPPORTINI-13.md,,,"Parziale, E2E da eseguire"
+E25,Acquisizione firma.,Ambiente isolato con utenti e commesse di prova,Firma associata alla versione giusta,Nessuna prova E2E attuale,,,,Da testare
+E26,Invio e archiviazione PDF.,Ambiente isolato con utenti e commesse di prova,Una sola copia archiviata e invio autorizzato,Nessuna prova E2E attuale,,,,Da testare
+E27,Accesso da smartphone.,Ambiente isolato con utenti e commesse di prova,Interazioni accessibili su telefono,WebKit a 375 px su componenti isolati,RAPPORTINI-13.md,,,"Parziale, E2E da eseguire"
+E28,Connessione lenta.,Ambiente isolato con utenti e commesse di prova,Nessuna perdita di dati,Nessuna prova E2E attuale,,,,Da testare
+E29,Interruzione durante il salvataggio.,Ambiente isolato con utenti e commesse di prova,Tutto salvato o tutto annullato,Secondo modello invalido e risposta incompleta,RAPPORTINI-13.md,,,"Parziale, E2E da eseguire"
+E30,Invio ripetuto dello stesso documento.,Ambiente isolato con utenti e commesse di prova,Nessuna duplicazione,Ripetizione della creazione modello rifiutata,RAPPORTINI-13.md,,,"Parziale, E2E da eseguire"
+E31,Controllo dei permessi.,Ambiente isolato con utenti e commesse di prova,Letture e modifiche secondo ruolo,Rifiuto ruolo anonimo e sola lettura,RAPPORTINI-13.md,,,"Parziale, E2E da eseguire"
+E32,Isolamento tra aziende.,Ambiente isolato con utenti e commesse di prova,Nessun accesso incrociato,Rifiuto azienda diversa nel laboratorio,RAPPORTINI-13.md,,,"Parziale, E2E da eseguire"
+E33,Verifica dei documenti storici.,Ambiente isolato con utenti e commesse di prova,Storico invariato,Nessuna prova E2E attuale,,,,Da testare
+E34,Verifica delle automazioni.,Ambiente isolato con utenti e commesse di prova,Ripetizione senza ulteriori effetti,Nessuna prova E2E attuale,,,,Da testare
+E35,Esportazione delle presenze e delle paghe.,Ambiente isolato con utenti e commesse di prova,Totali coerenti con le presenze,Nessuna prova E2E attuale,,,,Da testare
