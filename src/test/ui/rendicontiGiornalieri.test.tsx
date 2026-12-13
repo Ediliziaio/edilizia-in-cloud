@@ -1,3 +1,4 @@
+import { refreshRapportinoFromOrderEvent } from "@/lib/orders/refreshRapportinoQueries";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -73,8 +74,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const draw = () => render(
-  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+const draw = (client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) => render(
+  <QueryClientProvider client={client}>
     <RendicontiGiornalieri orderId="o" />
   </QueryClientProvider>,
 );
@@ -362,7 +363,7 @@ it("41 · una voce di prodotto senza magazzino entra una volta in bozza con quan
 
 it("64 · collega il deposito scelto e blocca unità incompatibili senza leggere i costi", async () => {
   m.tabelle.warehouse_stock = [
-    { id: "s1", name: "Cavo", quantity_available: 23, unita_misura: "m", warehouses: { name: "Centrale" } },
+    { id: "s1", name: "Cavo", internal_code: "CAV-23", quantity_available: 23, unita_misura: "m", warehouses: { name: "Centrale" } },
     { id: "s2", name: "Bobina", quantity_available: 2, unita_misura: "pz", warehouses: { name: "Deposito" } },
   ];
   await nuovoConVoce(true);
@@ -371,9 +372,63 @@ it("64 · collega il deposito scelto e blocca unità incompatibili senza leggere
   expect(screen.getByRole("button", { name: /Bobina/ })).toBeDisabled();
   fireEvent.click(cavo);
   expect(await screen.findByText(/Scarico alla conferma/)).toBeVisible();
+  expect(await screen.findByText(/CAV-23/)).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Quantità"),{target:{value:"24"}});
+  expect(await screen.findByText(/24 m > 23 m/)).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Quantità"),{target:{value:"2"}});
+  expect(screen.queryByText(/24 m > 23 m/)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Salva" }));
   await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("rendiconto_giornaliero_salva", {
     p: expect.objectContaining({ righe: [expect.objectContaining({ prelievo_stock_id: "s1", consumo_id: expect.any(String) })] }),
   }));
   expect(m.tabelleLette.filter(t => t.startsWith("warehouse_stock:")).join()).not.toContain("unit_cost");
+});
+
+it("notifica il nuovo rapportino a editor aperto senza riscrivere la bozza o importare di nascosto", async () => {
+  const qc = new QueryClient();
+  draw(qc);
+  fireEvent.click(await screen.findByText(/Massetto piano terra/));
+  const campo = await screen.findByDisplayValue("Massetto piano terra");
+  fireEvent.change(campo, {target:{value:"Variante ancora da salvare"}});
+  m.tabelle.v_rendiconti_giornalieri = [testata({rapportini_nuovi:1})];
+  refreshRapportinoFromOrderEvent(qc,"c1","o",{event_type:"reportino_cantiere",company_id:"c1",order_id:"o"});
+  expect(await screen.findByRole("button",{name:/Aggiungi le voci dei rapportini nuovi/})).toBeVisible();
+  expect(campo).toHaveValue("Variante ancora da salvare");
+  expect(m.rpc).not.toHaveBeenCalledWith("rendiconto_giornaliero_salva",expect.anything());
+});
+
+it("non perde i dati se la conferma si ferma già al salvataggio della bozza", async () => {
+  await nuovoConVoce(true);
+  fireEvent.change(screen.getByLabelText("Quantità"),{target:{value:"12"}});
+  m.rpc.mockImplementation(async (nome:string) => nome==="rendiconto_giornaliero_salva"
+    ? {error:{message:"Salvataggio rifiutato"},data:null} : {data:"g1",error:null});
+  const conferma = screen.getByRole("button",{name:"Conferma"});
+  fireEvent.click(conferma);
+  await waitFor(()=>expect(m.rpc).toHaveBeenCalledWith("rendiconto_giornaliero_salva",expect.anything()));
+  await waitFor(()=>expect(conferma).toBeEnabled());
+  expect(screen.getByLabelText("Lavori del giorno")).toHaveValue("Posa");
+  expect(screen.getByLabelText("Quantità")).toHaveValue("12");
+  expect(m.rpc).not.toHaveBeenCalledWith("rendiconto_giornaliero_conferma",expect.anything());
+});
+
+it("blocca il secondo salvataggio durante l'importazione dei rapportini", async () => {
+  m.tabelle.v_rendiconti_giornalieri = [testata({rapportini_nuovi:1})];
+  draw();
+  fireEvent.click(await screen.findByText(/Massetto piano terra/));
+  const aggiungi = await screen.findByRole("button",{name:/Aggiungi le voci dei rapportini nuovi/});
+  let fine!: () => void;
+  const attesa = new Promise<void>(resolve => { fine = resolve; });
+  m.rpc.mockImplementation(async (nome:string) => {
+    if (nome==="rendiconto_giornaliero_del_giorno") {
+      await attesa;
+      return {data:{id:"g1",aggiunti:1,rapportini:1},error:null};
+    }
+    return {data:"g1",error:null};
+  });
+  fireEvent.click(aggiungi);
+  try {
+    await waitFor(()=>expect(aggiungi).toBeDisabled());
+    expect(screen.getByRole("button",{name:"Salva"})).toBeDisabled();
+  } finally { fine(); }
+  await waitFor(()=>expect(screen.getByRole("button",{name:"Salva"})).toBeEnabled());
 });

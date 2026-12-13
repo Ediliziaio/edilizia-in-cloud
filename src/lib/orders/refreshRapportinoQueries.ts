@@ -3,7 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 // Le chiavi storiche non hanno tutte lo stesso ordine. Non usare un prefisso
 // globale per compensare: farebbe ricaricare anche le altre commesse aperte.
 const ORDER_FIRST = new Set([
-  "consumi-materiali", "campo-materiali-gia-usati", "materiali-da-regolarizzare",
+  "consumi-materiali", "campo-materiali-gia-usati", "materiali-da-regolarizzare", "rendiconti-giornalieri",
   "order-campo-rapportini", "campo-rapportini-ordine", "order-diary-audit",
   "cronoprogramma-rapportini", "order-material-usage", "order-campo-fasi-nomi",
   "campo-lavoro-rapportino-oggi", "campo-ore-gia-registrate",
@@ -27,6 +27,14 @@ export function refreshRapportinoQueries(qc: QueryClient, orderId: string | null
 export function isRapportinoQueryKey(queryKey: readonly unknown[], orderId: string, companyId?: string | null): boolean {
     const prefix = queryKey[0];
     if (typeof prefix !== "string") return false;
+    if (prefix === "rendiconto-giornaliero") {
+      return queryKey[2] === orderId && (!companyId || queryKey[3] === companyId);
+    }
+    if (prefix === "rendiconti-azienda") return !!companyId && queryKey[1] === companyId;
+    // Un articolo può essere consumato in più commesse della stessa azienda.
+    if (prefix === "consumi-materiali" && queryKey[1] === "scorta") {
+      return !!companyId && queryKey[2] === companyId;
+    }
     if (prefix === "fabbisogno-materiali" || prefix === "piano-acquisti-computo") {
       return !!companyId && queryKey[1] === companyId
         && (queryKey[2] === orderId || (prefix === "fabbisogno-materiali" && queryKey[2] === "tutte"));

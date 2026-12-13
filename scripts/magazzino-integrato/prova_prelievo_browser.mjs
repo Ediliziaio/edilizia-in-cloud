@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { globSync } from "node:fs";
 import assert from "node:assert/strict";
 
-const css = globSync("dist/assets-*/index-*.css");
+const css = globSync(resolve(process.env.EIC_DIST_CLONE || "dist", "assets-*/index-*.css"));
 assert.equal(css.length, 1);
 const mock = {
   "@/hooks/useConsumiMateriali": `
@@ -19,7 +19,7 @@ const mock = {
         select(s){if(s.includes('cost')) throw Error(s);return this},
         eq(){return this},ilike(){return this},order(){return this},
         limit(){return {data: [
-          {id:"a", name:"Tasselli", unita_misura:"conf.", quantity_available:15, warehouses:{name:"Centrale"}},
+          {id:"a", name:"Tasselli", internal_code:"TAS01", unita_misura:"conf.", quantity_available:15, warehouses:{name:"Centrale"}},
           {id:"b", name:"Tasselli", unita_misura:"pz", quantity_available:50, warehouses:{name:"Deposito B"}}
         ]}}
       }
@@ -41,7 +41,7 @@ const bundle = await build({
     import {payloadSalva} from "@/lib/rendiconti/rendicontiGiornalieri";
     import {VerificaChiusuraCommessa} from "@/components/orders/VerificaChiusuraCommessa";
     function Prova(){
-      const [riga, set] = useState({categoria:'materiale',descrizione:'Tasselli',quantita:2,unita:'confezioni'});
+      const [riga, set] = useState({categoria:'materiale',descrizione:'Tasselli',quantita:16,unita:'confezioni'});
       window.riga = payloadSalva({righe:[riga]}).righe[0];
       return <PrelievoRendiconto riga={riga} azienda="a" confermato={false} abilitato={true}
         aggiorna={patch=>set({...riga,...patch})}/>;
@@ -68,6 +68,8 @@ for (const [motore,width] of [[webkit,375],[chromium,360],[chromium,1280]]) {
     await expect(pulsante(/Deposito B/)).toBeDisabled();
     await pulsante(/Centrale/).click();
     await expect(page.getByText(/Scarico alla conferma/)).toBeVisible();
+    await expect(page.getByText(/TAS01/)).toBeVisible();
+    await expect(page.getByRole("alert")).toContainText("16 confezioni > 15 conf.");
     const r=await page.evaluate(()=>window.riga);
     assert.equal(r.prelievo_stock_id,"a");
     assert.match(r.consumo_id,/^[0-9a-f-]{36}$/);

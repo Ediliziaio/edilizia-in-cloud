@@ -82,3 +82,17 @@ it.each([
   expect(refreshRapportinoFromOrderEvent(qc, "c", "o", row)).toBe(false);
   expect(spy).not.toHaveBeenCalled(); qc.clear();
 });
+
+it("aggiorna rendiconti e autonomia alla ricezione del rapportino nella sola azienda interessata", () => {
+  const qc = new QueryClient();
+  const proprie = [["rendiconti-giornalieri","o"], ["rendiconto-giornaliero","r","o","c"],
+    ["rendiconti-azienda","c","2026-01-01"], ["consumi-materiali","scorta","c","s"]];
+  const altre = [["rendiconti-giornalieri","altro"], ["rendiconto-giornaliero","r","altro","c"],
+    ["rendiconto-giornaliero","r","o","altra"], ["rendiconti-azienda","altra"],
+    ["consumi-materiali","scorta","altra","s"]];
+  [...proprie,...altre].forEach(k => qc.setQueryData(k, []));
+  refreshRapportinoFromOrderEvent(qc,"c","o",{event_type:"reportino_cantiere",company_id:"c",order_id:"o"});
+  for(const k of proprie) expect(qc.getQueryState(k)?.isInvalidated).toBe(true);
+  for(const k of altre) expect(qc.getQueryState(k)?.isInvalidated).toBe(false);
+  qc.clear();
+});

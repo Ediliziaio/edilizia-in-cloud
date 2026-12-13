@@ -109,7 +109,7 @@ def ciclo(rpc):
     fatture(x, rpc)
 
 
-def fatture(x, rpc):
+def valorizza_xml(x, rpc, quantita, prezzo):
     """Importazione nel DB del lotto. Le associazioni al DDT sono predisposte come in bimestre.py."""
     assert qa.must("select current_database()||'|'||current_setting('data_directory')") == 'eic_lotto_erp|/tmp/pg'
     doc, ordine, iva = x['ddt'], x['order'], '22222222220'
@@ -119,7 +119,7 @@ def fatture(x, rpc):
     <DatiGeneraliDocumento><TipoDocumento>TD01</TipoDocumento><Divisa>EUR</Divisa></DatiGeneraliDocumento>
     <DatiDDT><NumeroDDT>QA-{doc}</NumeroDDT><DataDDT>{data}</DataDDT><RiferimentoNumeroLinea>1</RiferimentoNumeroLinea></DatiDDT>
     </DatiGenerali><DatiBeniServizi><DettaglioLinee><NumeroLinea>1</NumeroLinea><Descrizione>QA-CONCORRENZA</Descrizione>
-    <Quantita>100</Quantita><UnitaMisura>m</UnitaMisura><PrezzoUnitario>10</PrezzoUnitario><PrezzoTotale>1000</PrezzoTotale>
+    <Quantita>{quantita}</Quantita><UnitaMisura>m</UnitaMisura><PrezzoUnitario>{prezzo}</PrezzoUnitario><PrezzoTotale>{quantita*prezzo}</PrezzoTotale>
     <AliquotaIVA>22</AliquotaIVA></DettaglioLinee></DatiBeniServizi></FatturaElettronicaBody></FatturaElettronica>"""
     servizio = """begin;set local request.jwt.claims='{"role":"service_role"}';"""
     colonne="company_id,cedente_ragione_sociale,cedente_piva,numero_fattura,data_fattura,fornitore_id,xml_raw"
@@ -135,6 +135,12 @@ def fatture(x, rpc):
             assert esito['righe_prezzate']==0
         else:
             assert esito['stato'] in ('aggiornata','confermata')
+    return fid, servizio, colonne, iva
+
+
+def fatture(x, rpc):
+    ordine=x['order']
+    fid, servizio, colonne, iva=valorizza_xml(x,rpc,100,10)
     assert qa.must(f"select count(*)=1 and sum(prezzo_unitario*quantita)=1000 from ddt_valorizzazioni where fattura_id='{fid}'")=='t'
     assert rpc('saldi_materiali_cantiere',dict(p_order_id=ordine))[0]['disponibili']==70
     print("PASS HTTP fattura successiva al consumo, costo 1000 una volta, saldo 70")

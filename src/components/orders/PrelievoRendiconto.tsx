@@ -27,7 +27,7 @@ export function PrelievoRendiconto({ riga, azienda, confermato, abilitato, aggio
     enabled: !!abilitato && !riga.da_rapportino_id && (!!id || aperto),
     queryFn: async () => {
       const q = supabase.from("warehouse_stock")
-        .select("id, name, quantity_available, unita_misura, warehouses(name)")
+        .select("id, internal_code, name, quantity_available, unita_misura, warehouses(name)")
         .eq("company_id", azienda).eq("tracking_mode", "fungible");
       const { data, error } = await (id ? q.eq("id", id) : q.ilike("name", "%"+filtro+"%")).order("name").limit(15);
       if (error) throw error;
@@ -40,7 +40,12 @@ export function PrelievoRendiconto({ riga, azienda, confermato, abilitato, aggio
   const scelto = scorte.data?.find(s => s.id === id);
   if (id) return (
     <div className="my-1 space-y-1 rounded-md bg-muted p-2 text-xs">
-      <strong>{scelto ? [scelto.name, scelto.warehouses?.name].filter(Boolean).join(" · ") : tr("Materiale collegato")}</strong>
+      <strong>{scelto ? [scelto.name, scelto.internal_code, scelto.warehouses?.name].filter(Boolean).join(" · ") : tr("Materiale collegato")}</strong>
+      {scorte.isError || (!scorte.isLoading && scelto?.quantity_available == null)
+        ? <p role="alert">{tr("Disponibilità da verificare")}</p>
+        : scelto && <p>{tr("Disponibile")} {scelto.quantity_available} {scelto.unita_misura}</p>}
+      {!confermato && !scorte.isError && scelto?.quantity_available != null && riga.quantita > scelto.quantity_available &&
+        <p role="alert" className="font-medium text-amber-800">{tr("Disponibilità da verificare")} · {riga.quantita} {riga.unita} &gt; {scelto.quantity_available} {scelto.unita_misura}</p>}
       <p>{confermato ? tr("Il salvataggio aggiorna lo scarico. Tornando in bozza il materiale rientra.") : tr("Scarico alla conferma. La bozza non riserva il materiale.")}</p>
       <button type="button" className={azione} onClick={() => aggiorna({ consumo_id: undefined, prelievo_stock_id: undefined })}>
         {tr("Rimuovi collegamento")}
@@ -63,7 +68,7 @@ export function PrelievoRendiconto({ riga, azienda, confermato, abilitato, aggio
                 aggiorna({ consumo_id: crypto.randomUUID(), prelievo_stock_id: s.id });
                 apri(false);
               }}>
-              <strong>{s.name}</strong> · {s.warehouses?.name} · {s.quantity_available ?? "—"} {s.unita_misura}
+              <strong>{s.name}</strong>{s.internal_code && <span> · {s.internal_code}</span>} · {s.warehouses?.name} · {s.quantity_available ?? "—"} {s.unita_misura}
               {!compatibile && <span> · {tr("Unità diversa")}</span>}
             </button>;
           })}

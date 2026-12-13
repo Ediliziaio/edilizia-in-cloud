@@ -197,12 +197,19 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     setRapportiniNuovi(d.testata.rapportini_nuovi);
   };
   const lettura = useQuery({
-    queryKey: ["rendiconto-giornaliero", rendicontoId],
+    queryKey: ["rendiconto-giornaliero", rendicontoId, orderId, companyId],
     enabled: !!rendicontoId,
     queryFn: () => leggiRendiconto(rendicontoId!),
   });
   useEffect(() => {
-    if (lettura.data && caricato.current !== rendicontoId) { caricato.current = rendicontoId; applica(lettura.data, partiDaTrasporti); }
+    if (!lettura.data) return;
+    if (caricato.current !== rendicontoId) {
+      caricato.current = rendicontoId;
+      applica(lettura.data, partiDaTrasporti);
+    } else {
+      // Un evento di cantiere aggiorna l'avviso senza sovrascrivere il lavoro in corso.
+      setRapportiniNuovi(lettura.data.testata.rapportini_nuovi);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lettura.data, rendicontoId, partiDaTrasporti]);
 
@@ -258,13 +265,13 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   const dopo = async (idSalvato: string) => {
     if (conPrelievi.current || righe.some(r => r.consumo_id)) {
       refreshMaterialQueries(qc);
-      void qc.invalidateQueries({ queryKey: ["prelievi-rendiconto", companyId] });
     }
     // Il prezzo lo ha deciso il server: si rilegge.
     applica(await leggiRendiconto(idSalvato));
     caricato.current = rendicontoId ?? idSalvato;
     void qc.invalidateQueries({ queryKey: ["rendiconti-giornalieri", orderId] });
     void qc.invalidateQueries({ queryKey: ["rendiconto-giornaliero", idSalvato] });
+    if (companyId) void qc.invalidateQueries({ queryKey: ["rendiconti-azienda", companyId] });
     void qc.invalidateQueries({ queryKey: ["appalto-rendiconto"] });
     void qc.invalidateQueries({ queryKey: ["hr-commessa-ore", orderId] });
   };
@@ -299,11 +306,21 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     onError: errore,
   });
   const conferma = useMutation({
-    mutationFn: async () => { const nuovo = await salvaRendiconto(bozza()); setId(nuovo); await confermaRendiconto(nuovo); return nuovo; },
+    mutationFn: async () => {
+      const nuovo = await salvaRendiconto(bozza());
+      setId(nuovo);
+      try {
+        await confermaRendiconto(nuovo);
+      } catch (e) {
+        // Si può rileggere il documento solo se la bozza è stata salvata.
+        await dopo(nuovo).catch((): void => undefined);
+        throw e;
+      }
+      return nuovo;
+    },
     onSuccess: async (nuovo) => { await dopo(nuovo); toast.success(tr("Rendiconto confermato")); },
-    onError: async (e) => {
+    onError: (e) => {
       errore(e);
-      if (id) await dopo(id).catch((): void => undefined);
       // Righe senza prezzo: si scorre alla prima, col bordo ambra.
       setTimeout(() => sezione.current?.querySelector('[data-senza-prezzo="true"]')?.scrollIntoView({ block: "center", behavior: "smooth" }), 80);
     },
@@ -392,7 +409,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     onSuccess: async (v) => { if (v) await dopo(v); },
     onError: errore,
   });
-  const occupato = salva.isPending || conferma.isPending || cambiaStato.isPending || copiaGiorno.isPending;
+
 
   const nomeStato: Record<StatoRendiconto, string> = { bozza: tr("Bozza"), confermato: tr("Confermato"), annullato: tr("Annullato") };
 
@@ -434,6 +451,8 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     onError: errore,
   });
 
+  const occupato = salva.isPending || conferma.isPending || cambiaStato.isPending || copiaGiorno.isPending || prendiNuovi.isPending;
+
   const fonteRiga = (r: RigaRendiconto) => {
     if (senzaPrezzo(r)) return <span className="text-amber-700">{tr("prezzo da definire")}</span>;
     if (r.prezzo_fonte) return <span className="text-muted-foreground">{tr(ETICHETTA_FONTE[r.prezzo_fonte])}</span>;
@@ -467,7 +486,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                 : "Ci sono {n} rapportini nuovi di questo giorno: le loro voci non sono ancora qui.", { n: rapportiniNuovi })}
             </span>
             {modificabile && (
-              <Button type="button" size="sm" variant="outline" className="h-7 gap-1 bg-background text-xs" disabled={occupato || prendiNuovi.isPending} onClick={() => prendiNuovi.mutate()}>
+              <Button type="button" size="sm" variant="outline" className="h-7 gap-1 bg-background text-xs" disabled={occupato} onClick={() => prendiNuovi.mutate()}>
                 {prendiNuovi.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}{tr("Aggiungi le voci dei rapportini nuovi")}
               </Button>
             )}

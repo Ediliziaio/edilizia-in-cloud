@@ -95,7 +95,7 @@ def start(oda=False):
     print('GoTrue pronto')
     return dict(name=NAME,password=password,actors=[ADMIN,VIEWER,DENIED])
 
-def ciclo_autenticato(config,oda=False,fatture=False):
+def ciclo_autenticato(config,oda=False,fatture=False,consuntivi=False):
     import prova_concorrenza_clone as qa
     import prova_http_lotto
     from laboratorio_ciclo import estratto
@@ -124,6 +124,9 @@ def ciclo_autenticato(config,oda=False,fatture=False):
         result,status=raw.rsplit(b'\n',1)
         assert int(status) in attesi,(name,status,result[:120])
         return json.loads(result or b'null')
+    if consuntivi:
+        import prova_consuntivi
+        return prova_consuntivi.verifica(rpc)
     if fatture:
         import prove_bolla_diretta
         return prove_bolla_diretta.da_fattura(rpc)
@@ -201,8 +204,9 @@ if __name__=='__main__':
             print("PASS registro, un solo scarico e un carico di ripristino sul medesimo articolo")
             raise SystemExit(0)
         fatture=sys.argv[1:]==["--fatture"]
-        ciclo_autenticato(config,oda,fatture)
-        if oda or fatture: raise SystemExit(0)
+        consuntivi=sys.argv[1:]==["--consuntivi"]
+        ciclo_autenticato(config,oda,fatture,consuntivi)
+        if oda or fatture or consuntivi: raise SystemExit(0)
         run_browser=['node','scripts/magazzino-integrato/portale_demo2.mjs']
         subprocess.run(run_browser,input=json.dumps(config),text=True,check=True)
     finally:

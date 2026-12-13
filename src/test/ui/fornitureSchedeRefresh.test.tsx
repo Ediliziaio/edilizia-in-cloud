@@ -20,11 +20,13 @@ it('propaga un salvataggio alle altre schede senza rimbalzi o dati personali', (
   const client = new QueryClient();
   client.setQueryData(['materiali-per-fase', 'commessa'], ['vecchio']);
   client.setQueryData(['ddt-fatture-collegate', 'ddt'], []);
+  client.setQueryData(['prelievi-rendiconto', 'azienda', 'stock'], []);
   client.setQueryData(['calendar'], []);
   render(<QueryClientProvider client={client}><FinancialRefreshBridge /></QueryClientProvider>);
   act(() => channels[0].onmessage?.({ data: { event: 'purchasing' } }));
   expect(client.getQueryState(['materiali-per-fase', 'commessa'])?.isInvalidated).toBe(true);
   expect(client.getQueryState(['ddt-fatture-collegate', 'ddt'])?.isInvalidated).toBe(true);
+  expect(client.getQueryState(['prelievi-rendiconto', 'azienda', 'stock'])?.isInvalidated).toBe(true);
   expect(client.getQueryState(['calendar'])?.isInvalidated).toBe(false);
   expect(post).not.toHaveBeenCalled();
   refreshMaterialQueries(client);
