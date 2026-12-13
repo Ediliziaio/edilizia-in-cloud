@@ -60,3 +60,30 @@ it("non offre il prezzo generale in caso di errore e riprova solo il listino fal
   expect(await screen.findByText(/35,00/)).toBeVisible();
   expect(rpc).toHaveBeenCalledTimes(3);
 });
+
+const prodotto = { origine: "prodotto", articolo_id: "p", codice: "C12", descrizione: "Cavo", unita: "m", prezzo: 9, fonte: "generale" };
+const materiale = { ...voce, codice: "C12", tipo: "materiale", descrizione: "Cavo a contratto" };
+
+it("cerca la tariffa materiale per codice e usa il riferimento contrattuale solo dopo conferma", async () => {
+  rpc.mockImplementation((f,a) => ({ data: f === "commessa_listino_cerca" ? [prodotto] :
+    a.p_testo === "C12" ? [materiale, { ...materiale, tipo: "nolo" }, { ...materiale, codice: "C123" }] : [] }));
+  const { cerca, scegli } = avvia();
+  cerca("Cavo");
+  fireEvent.click(await screen.findByRole("button", { name: /Cavo/ }));
+  const tariffa = await screen.findByRole("button", { name: /Prezzo di cantiere/ });
+  expect(scegli).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: /Listino prodotti/ })).toHaveTextContent("9,00");
+  fireEvent.click(tariffa);
+  expect(scegli).toHaveBeenCalledWith(materiale);
+  expect(rpc).toHaveBeenCalledWith("rendiconto_listino_committente", expect.objectContaining({ p_order_id:"A", p_data:"2026-12-11", p_testo:"C12" }));
+});
+
+it("non applica al metro una tariffa per bobina e non riutilizza il confronto su un’altra commessa", async () => {
+  rpc.mockImplementation((f,a) => ({ data: f === "commessa_listino_cerca" ? [prodotto] :
+    a.p_testo === "C12" ? [{ ...materiale, unita: "bobina" }] : [] }));
+  const { cambia } = avvia();
+  fireEvent.click(await screen.findByRole("button", { name: /Cavo/ }));
+  expect(await screen.findByRole("button", { name: /bobina/ })).toBeDisabled();
+  cambia();
+  expect(screen.queryByText(/bobina/)).toBeNull();
+});

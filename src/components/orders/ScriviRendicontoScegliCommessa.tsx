@@ -7,7 +7,7 @@
  */
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, NotebookPen, Truck } from "lucide-react";
+import { Loader2, NotebookPen } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -19,7 +19,7 @@ import type { AssistenzaScelta } from "./AssistenzaCombobox";
 import { useAuth } from "@/contexts/AuthContext";
 import { RendicontoGiornalieroEditor } from "@/components/orders/RendicontoGiornalieroEditor";
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
-import { PILLOLA, PILLOLA_ATTIVA, PILLOLA_SPENTA, RIGA_PILLOLE } from "@/lib/ui/pillole";
+import { TipoRapportino } from "./TipoRapportino";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
@@ -82,19 +82,8 @@ export function ScriviRendicontoScegliCommessa({ className, daRapportini, onDaRa
   if (!canEditOrders) return null;
   const esito = prova?.esito;
   /** La scelta che decide tutto sta per prima: un foglio di soli trasporti è un altro documento. */
-  const tipo = (
-    <div className="space-y-1.5">
-      <Label>{t("Che cosa scrivi")}</Label>
-      <div role="group" aria-label={t("Che cosa scrivi")} className={RIGA_PILLOLE}>
-        {([[false, t("Lavori")], [true, t("Solo trasporti")]] as const).map(([v, etichetta]) => (
-          <button key={String(v)} type="button" aria-pressed={trasporti === v} onClick={() => setTrasporti(v)}
-            className={cn(PILLOLA, trasporti === v ? PILLOLA_ATTIVA : PILLOLA_SPENTA)}>
-            {v && <Truck className="mr-1 inline h-3 w-3" />}{etichetta}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
+  const tipo = <TipoRapportino rendiconto trasporti tipo={trasporti ? "trasporti" : "lavori"}
+    onChange={(v) => setTrasporti(v === "trasporti")} />;
   const scelta = (
     <div className="space-y-1.5">
       <Label>{t("Commessa")}</Label>
