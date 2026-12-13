@@ -12,6 +12,7 @@ interface Membro {
   gia_registrato_da_altri?: boolean;
 }
 interface Contesto {
+  responsabile?: boolean;
   persone: Membro[];
   solo_ore: boolean;
   solo_timbratura: boolean;
@@ -20,6 +21,7 @@ interface Contesto {
 export interface Presenza { employee_id: string; nome: string; ore: number }
 
 interface ContestoRapportinoVerificato {
+  responsabile?: boolean;
   presenze?: Presenza[];
   nomiPerRiepilogo?: string[];
   giorniIndietro: number;
@@ -184,6 +186,16 @@ export async function verificaContestoRapportino(
       return squadra ? presenza.nome + " · " + squadra : presenza.nome;
     }),
     giorniIndietro: contesto.giorni_indietro,
+    responsabile: contesto.responsabile === true,
     soloOre: contesto.solo_ore,
   };
+}
+
+/** La giornata del messaggio resta fissa, i permessi si rivalutano alla conferma. */
+export function giornoConsentito(data: string, giorniIndietro: number, ora = new Date()): boolean {
+  if (!Number.isInteger(giorniIndietro) || giorniIndietro < 0) return false;
+  const oggi = oggiARoma(ora);
+  const primo = new Date(oggi + "T12:00:00Z");
+  primo.setUTCDate(primo.getUTCDate() - giorniIndietro);
+  return data <= oggi && data >= primo.toISOString().slice(0, 10);
 }

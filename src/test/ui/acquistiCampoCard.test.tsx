@@ -3,24 +3,24 @@ import { changeFormControl } from "@/test/helpers/changeFormControl";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { AcquistiCampoCard } from "@/components/warehouse/AcquistiCampoCard";
 
 const state = vi.hoisted(() => ({
   acquisti: [] as Record<string, unknown>[],
   oda: [] as Record<string, unknown>[],
   rpc: vi.fn(), rpcError: null as unknown, error: vi.fn(), success: vi.fn(), signed: vi.fn(),
-  elencoError: null as unknown, odaError: null as unknown, risposta: { ok: true, messaggio: "Registrato come costo del cantiere." } as unknown,
+  selezione: vi.fn(), conteggio: vi.fn(), elencoError: null as unknown, odaError: null as unknown, risposta: { ok: true, messaggio: "Registrato come costo del cantiere." } as unknown,
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "company" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditOrders: true }) }));
 vi.mock("sonner", () => ({ toast: { success: state.success, error: state.error } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: (table: string) => {
-    const result = () => ({ data: table === "campo_acquisti" ? state.acquisti : state.oda, error: table === "campo_acquisti" ? state.elencoError : state.odaError });
+    let head = false;
+    const result = () => head ? state.conteggio() : ({ data: table === "campo_acquisti" ? state.acquisti : state.oda, error: table === "campo_acquisti" ? state.elencoError : state.odaError });
     const q: Record<string, unknown> = {};
     for (const m of ["select", "eq", "or", "order", "in"]) q[m] = () => q;
+    q.select = (fields: string, opts?: { head?: boolean }) => { state.selezione(fields, opts); head = !!opts?.head; return q; };
     q.then = (yes: (r: unknown) => unknown, no: (e: unknown) => unknown) => Promise.resolve(result()).then(yes, no);
     return q;
   },
@@ -65,9 +65,11 @@ describe("Merce presa in negozio (ufficio)", () => {
     expect(await screen.findByText("Mario Bianchi · da WhatsApp")).toBeInTheDocument();
   });
 
-  it("legge l'operaio dal collegamento giusto: la tabella ha due collegamenti ai profili", () => {
+  it("legge l'operaio dal collegamento giusto: la tabella ha due collegamenti ai profili", async () => {
     // Senza il nome del collegamento PostgREST risponde 300 (scelta ambigua) e la scheda resta vuota.
-    const codice = readFileSync(resolve(process.cwd(), "src/components/warehouse/AcquistiCampoCard.tsx"), "utf8");
+    mostra();
+    await screen.findByText(/Tecnomat/);
+    const codice = state.selezione.mock.calls[0][0];
     expect(codice).toContain("operaio:profiles!campo_acquisti_user_id_fkey(");
     expect(codice).not.toMatch(/operaio:profiles\(/);
   });
@@ -179,4 +181,29 @@ describe("Merce presa in negozio (ufficio)", () => {
     expect(await formOptions().findByRole("option", { name: "ODA-7 · Tecnomat · Confermato" })).toBeInTheDocument();
     expect(formOptions().queryByRole("option", { name: /· confermato$/ })).toBeNull();
   });
+});
+
+it("relazione mancante, conta le pratiche senza consentire operazioni economiche", async () => {
+  state.elencoError = { code: "PGRST200" };
+  state.conteggio.mockReturnValue({ count: 3, error: null });
+  mostra();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Acquisti in attesa di verifica o rimborso (3)");
+  expect(screen.queryByText(/Tecnomat/)).toBeNull();
+  expect(screen.getAllByRole("button")).toHaveLength(1);
+  expect(state.rpc).not.toHaveBeenCalled();
+  expect(state.selezione).toHaveBeenLastCalledWith("id", { head: true, count: "exact" });
+});
+
+it("un diniego non avvia letture alternative", async () => {
+  state.elencoError = { code: "42501" };
+  mostra();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Non riesco a caricare");
+  expect(state.conteggio).not.toHaveBeenCalled();
+});
+
+it("il conteggio mancante non equivale a zero", async () => {
+  state.elencoError = { code: "PGRST200" };
+  state.conteggio.mockReturnValue({ count: null, error: null });
+  mostra();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Non riesco a caricare");
 });

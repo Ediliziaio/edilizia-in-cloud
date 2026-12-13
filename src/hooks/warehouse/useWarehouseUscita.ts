@@ -1,3 +1,4 @@
+import { aggiornaSaldi } from "@/lib/magazzino/aggiornaSaldi";
 /**
  * useWarehouseUscita — uscita merce a 2 FASI (doppio controllo).
  *
@@ -13,7 +14,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { warehouseCapabilities, warehouseRpc, warehouseRequestScope, warehouseRequestStorage, WarehouseRequestSlot } from "@/lib/magazzino/protocolloMovimenti";
+import { warehouseResponseVerified, warehouseCapabilities, warehouseRpc, warehouseRequestScope, warehouseRequestStorage, WarehouseRequestSlot } from "@/lib/magazzino/protocolloMovimenti";
 import { queryKeys } from "@/lib/queryKeys";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -109,7 +110,7 @@ export function useRegisterUscita() {
           version2 ? { ...payload, p_request_id: slot.request(payload) } : payload);
         if (error) throw error;
         row = Array.isArray(data) ? data[0] : data;
-        if (!row?.uscita_id || !row?.numero) throw new Error("Esito uscita non disponibile. Controlla il registro prima di riprovare.");
+        if (!row?.uscita_id || !row?.numero || !warehouseResponseVerified("uscita", row)) throw new Error("Esito uscita non disponibile. Controlla il registro prima di riprovare.");
         if (version2) { slot.succeeded(); setRecoverableScope(null); }
       } catch (error) {
         if (version2) { slot.failed(error); setRecoverableScope(slot.hasPending() ? scope : null); }
@@ -117,12 +118,9 @@ export function useRegisterUscita() {
       }
       return row as { uscita_id: string; numero: string; created_movements: number; updated_units: number; errors: unknown[] };
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.warehouse.all });
+    onSuccess: (_, input) => {
+      if (effectiveCompany?.id) aggiornaSaldi(qc, effectiveCompany.id, input.scans.map(s => s.stock_item_id));
       qc.invalidateQueries({ queryKey: ["warehouse-uscite"] });
-      qc.invalidateQueries({ queryKey: ["warehouse-stock"] });
-      qc.invalidateQueries({ queryKey: ["warehouse-movements"] });
-      if (effectiveCompany?.id) void qc.invalidateQueries({ queryKey: queryKeys.warehouse.movementsRegistry(effectiveCompany.id) });
       qc.invalidateQueries({ queryKey: ["order-material-usage"] });
       qc.invalidateQueries({ queryKey: ["warehouse-uscite-order"] });
     },

@@ -1,3 +1,4 @@
+import "./TabellaDocumentiCantiere.css";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { format, parseISO } from "date-fns";
@@ -98,12 +99,12 @@ export function TabellaDocumentiCantiere({
     { chiave: "data", titolo: t("Data"), prima: true, valore: (d) => d.data, classe: "w-[6.5rem] px-3 py-2 font-medium" },
     { chiave: "stato", titolo: t("Stato"), valore: (d) => t(statoDocumento(d).label), classe: "w-[6.5rem] px-3 py-2 font-medium" },
     ...(conTipo ? [{ chiave: "tipo", titolo: t("Tipo"), valore: (d: DocumentoCantiere) => d.tipo, classe: "w-32 px-3 py-2 font-medium" }] : []),
-    { chiave: "cantiere", titolo: t("Cantiere"), valore: (d) => cantiereDi(d), classe: "w-44 px-3 py-2 font-medium" },
+    { chiave: "cantiere", titolo: t("Cantiere"), valore: (d) => cantiereDi(d), classe: "w-[19%] px-3 py-2 font-medium" },
     { chiave: "lavori", titolo: t("Lavori eseguiti"), valore: (d) => descrizioneDi(d), classe: "px-3 py-2 font-medium" },
-    { chiave: "persone", titolo: t("Persone / presenze"), valore: (d) => (d.tipo === "giornale" ? d.riga.personale_presente ?? null : personeDi(d.riga).length), classe: "w-32 px-3 py-2 font-medium" },
-    { chiave: "ore", titolo: t("Ore"), destra: true, valore: (d) => (d.tipo === "giornale" ? null : oreDi(d.riga)), classe: "w-16 px-3 py-2 font-medium" },
+    { chiave: "persone", titolo: t("Persone / presenze"), valore: (d) => (d.tipo === "giornale" ? d.riga.personale_presente ?? null : personeDi(d.riga).length), classe: "w-[17%] px-3 py-2 font-medium" },
+    { chiave: "ore", titolo: t("Ore"), destra: true, valore: (d) => (d.tipo === "giornale" ? null : oreDi(d.riga)), classe: "w-20 px-3 py-2 font-medium" },
     { chiave: "foto", titolo: t("Foto"), destra: true, valore: (d) => fotoDi(d) || null, classe: "w-14 px-3 py-2 font-medium" },
-    { chiave: "azioni", titolo: t("Azioni"), ultima: true, classe: cn(azioniRiga ? "w-24" : "w-14", "px-3 py-2 font-medium") },
+    { chiave: "azioni", titolo: t("Azioni"), ultima: true, classe: cn(azioniRiga ? "w-24" : "w-20", "px-3 py-2 font-medium") },
   ]);
   const ordinate = tab.ordina(righe);
   return (
@@ -111,7 +112,7 @@ export function TabellaDocumentiCantiere({
       <div className="flex justify-end px-3 pb-2">
         <SceltaColonne colonne={tab.scelta} compatto />
       </div>
-      <div className="overflow-x-auto">
+      <div className="documenti-cantiere overflow-x-auto">
         <table
           aria-label={t("Elenco rapportini")}
           className="w-full min-w-[1000px] table-fixed border-collapse text-sm"
@@ -196,10 +197,10 @@ export function TabellaDocumentiCantiere({
                       </td>
                     ),
                     cantiere: (
-                      <td className="min-w-0 px-3">
+                      <td data-voce="cantiere" className="min-w-0 px-3">
                         {d.tipo === "giornale" ? (
                           <Link
-                            className="block truncate font-medium text-slate-900 hover:underline"
+                            className="whitespace-normal line-clamp-2 break-words py-2 font-medium text-slate-900 hover:underline"
                             title={cantiere}
                             aria-label={etichetta}
                             to={linkGiornale(d.riga)}
@@ -209,7 +210,7 @@ export function TabellaDocumentiCantiere({
                         ) : (
                           <button
                             type="button"
-                            className="block w-full truncate text-left font-medium text-slate-900 hover:underline"
+                            className="whitespace-normal line-clamp-2 w-full break-words py-2 text-left font-medium text-slate-900 hover:underline"
                             title={cantiere}
                             aria-label={etichetta}
                             onClick={(e) => {
@@ -223,13 +224,13 @@ export function TabellaDocumentiCantiere({
                       </td>
                     ),
                     lavori: (
-                      <td className="truncate px-3 text-slate-700" title={descrizione}>
-                        {descrizione}
+                      <td data-voce="lavori" className="break-words px-3 py-2 text-slate-700">
+                        <span className="whitespace-normal line-clamp-2" title={descrizione}>{descrizione}</span>
                       </td>
                     ),
                     persone: (
-                      <td className="truncate px-3 text-xs text-slate-500" title={persone}>
-                        {persone}
+                      <td data-voce="persone" className="break-words px-3 py-2 text-xs text-slate-600" title={persone}>
+                        <span className="whitespace-normal line-clamp-2">{persone}</span>
                       </td>
                     ),
                     ore: (
@@ -243,12 +244,12 @@ export function TabellaDocumentiCantiere({
                       >
                         {d.tipo === "giornale"
                           ? "—"
-                          : `${oreDi(d.riga).toLocaleString(intlCampo(), { maximumFractionDigits: 1 })} h`}
+                          : `${oreDi(d.riga).toLocaleString(intlCampo(), { maximumFractionDigits: 2 })} h`}
                       </td>
                     ),
-                    foto: <td className="px-3 text-right tabular-nums">{fotoDi(d) || "—"}</td>,
+                    foto: <td className="px-3 text-right tabular-nums"><span className="etichetta-foto">{t("Foto")} </span>{fotoDi(d) || "—"}</td>,
                     azioni: (
-                      <td className="px-1" onClick={azioniRiga ? (e) => e.stopPropagation() : undefined}>
+                      <td data-voce="azioni" className="px-1" onClick={azioniRiga ? (e) => e.stopPropagation() : undefined}>
                         {d.tipo === "giornale" ? (
                           <Button
                             asChild

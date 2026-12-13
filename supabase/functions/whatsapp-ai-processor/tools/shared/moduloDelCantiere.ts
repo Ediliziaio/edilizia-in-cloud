@@ -14,27 +14,40 @@ import {
   type CampoModulo,
 } from "../../../_shared/moduliCantiere.ts";
 
-/** I campi che questa persona deve compilare sul rapportino di questa commessa. Vuoto se l'azienda non chiede niente. */
-export async function campiDelRapportino(
-  ctx: ToolCtx,
-  orderId: string,
-  opzioni: { soloOre?: boolean; subappaltatore?: boolean; fineLavori?: boolean } = {},
-): Promise<CampoModulo[]> {
+/** Nessun modello risolto usa le impostazioni standard. Un errore di lettura non le sostituisce. */
+export async function leggiModuloWhatsapp(
+  ctx: ToolCtx, orderId: string, regole: {soloOre: boolean; responsabile?: boolean},
+  dati: {ore_straordinario?: number; materiali_usati?: Array<{quantita?:number; unita_misura?:string}>} = {},
+) {
   const { data, error } = await ctx.supabase.rpc("modulo_rapportino_servizio", {
-    p_order_id: orderId,
-    p_company_id: ctx.company_id,
+    p_order_id: orderId, p_company_id: ctx.company_id,
   });
-  if (error || data == null) return [];
+  if (error || (data != null && (typeof data !== "object" || Array.isArray(data)))) {
+    throw new Error("Modulo non disponibile");
+  }
   const schema = leggiSchema(data);
   const campi = campiPerContesto(schema, {
-    ruolo: "operaio",
-    momento: opzioni.fineLavori ? "fine_lavori" : "giornaliero",
-    subappaltatore: opzioni.subappaltatore ?? false,
-    soloOre: opzioni.soloOre ?? false,
+    ruolo: regole.responsabile ? "capo" : "operaio", momento: "giornaliero",
+    subappaltatore: false, soloOre: regole.soloOre,
   });
-  // I campi di riga di materiale non si chiedono a voce: stanno dentro la riga e
-  // li completa l'ufficio. Da WhatsApp non si scelgono nemmeno le fasi.
-  return campiDelLivello(campi, "rapportino");
+  const righe = dati.materiali_usati ?? [];
+  const config = schema.materiali;
+  const problemi = () => {
+    if (dati.ore_straordinario && !schema.blocchi.straordinario)
+      return "Questo modulo non prevede straordinari. Verifica le ore con il responsabile.";
+    if (!righe.length) return null;
+    if (!schema.blocchi.materiali) return "In questo modulo i materiali sono disattivati. Verifica con il responsabile.";
+    if (config && !config.sorgenti.includes("libero"))
+      return "Qui i materiali vanno scelti dal computo o dal magazzino. Apri Campo per selezionarli.";
+    if (config?.quantita_obbligatoria && righe.some(r => !(Number(r.quantita) > 0)))
+      return "Qual è la quantità utilizzata per ciascun materiale?";
+    if (config?.unita.length && righe.some(r => r.unita_misura && !config.unita.some(u => u.toLowerCase() === r.unita_misura?.trim().toLowerCase())))
+      return "Quale unità usi tra quelle previste dal modulo? " + config.unita.join(", ");
+    if (campiDelLivello(campi, "riga_materiale").some(c => c.obbligatorio))
+      return "Apri Campo per completare i campi obbligatori dei materiali.";
+    return null;
+  };
+  return { campi: campiDelLivello(campi, "rapportino"), problema: problemi() };
 }
 
 /** Come si chiede un campo a voce: etichetta, cosa rispondere, e la chiave da ripassare. */

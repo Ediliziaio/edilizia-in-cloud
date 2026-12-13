@@ -53,7 +53,10 @@ export type FonteCollegamento = "scelto" | "ricordato" | "codice" | "gia_usato" 
 export interface AliasMateriale { alias_text: string; article_template_id: string }
 
 /** Una giacenza di magazzino (warehouse_stock): solo per dire che c'è, non si preleva da qui. */
-export interface VoceMagazzino { id: string; name: string; internal_code?: string | null; unita_misura?: string | null; quantity_available?: number | null }
+export interface VoceMagazzino {
+  warehouse_id?: string | null;
+  deposito?: { company_id: string; is_active: boolean | null; linked_order_id: string | null } | null;
+  id: string; name: string; internal_code?: string | null; unita_misura?: string | null; quantity_available?: number | null }
 
 export interface DatiCatalogo {
   articoli: ArticoloCatalogo[];
@@ -358,12 +361,19 @@ export function trovaCollegamento(r: RigaDistintaCalcolata, dati: DatiCatalogo):
   return candidatiArticolo(r, dati).find((c) => c.automatico)?.collegamento ?? null;
 }
 
+/** Un codice di computo può indicare una lavorazione. Confrontiamo solo lo SKU dell'articolo collegato. */
+export function codiceStockDiverso(sku: string | null | undefined, voce: VoceMagazzino): boolean {
+  const articolo = sku?.trim().toUpperCase();
+  const lotto = voce.internal_code?.trim().toUpperCase();
+  return !!articolo && !!lotto && articolo !== lotto;
+}
+
 /** La stessa cosa in magazzino: stesso codice interno, o lo stesso nome con un'unità compatibile. */
-export function inMagazzino(r: RigaDistintaCalcolata, magazzino: VoceMagazzino[]): MaterialeCollegato["magazzino"] {
-  const codici = codiciRiga(r);
+export function inMagazzino(r: RigaDistintaCalcolata, magazzino: VoceMagazzino[], sku?: string | null): MaterialeCollegato["magazzino"] {
+  const codici = sku?.trim() ? [sku.trim().toUpperCase()] : codiciRiga(r);
   let migliore: { v: VoceMagazzino; p: number } | null = null;
   for (const v of magazzino) {
-    if (!(Number(v.quantity_available) > 0)) continue;
+    if (!(Number(v.quantity_available) > 0) || codiceStockDiverso(sku, v)) continue;
     if (!unitaCompatibili(r.unita_misura, v.unita_misura, v.name) || nomiInConflitto(`${r.descrizione} ${r.specifiche ?? ""}`, v.name)) continue;
     const perCodice = !!v.internal_code && codici.includes(v.internal_code.trim().toUpperCase());
     const p = perCodice ? 1 : unitaCompatibili(r.unita_misura, v.unita_misura, v.name) ? somiglianzaNome(r.descrizione, v.name) : 0;
@@ -418,6 +428,7 @@ export function collegaMateriali(
   dati: DatiCatalogo,
   scelte: Record<string, SceltaArticolo> = {},
 ): MaterialeCollegato[] {
+  const sku = new Map(dati.articoli.map(a => [a.id, a.sku]));
   return righe.map((r) => {
     const gia = r.article_template_id ? dati.articoli.find((a) => a.id === r.article_template_id) : undefined;
     const candidati = candidatiArticolo(r, dati);
@@ -437,7 +448,7 @@ export function collegaMateriali(
       collegamento,
       conversione,
       candidati,
-      magazzino: dati.magazzino?.length ? inMagazzino(r, dati.magazzino) : null,
+      magazzino: dati.magazzino?.length ? inMagazzino(r, dati.magazzino, collegamento?.tipo === "articolo" ? sku.get(collegamento.id) : null) : null,
       ...(incoerente ? { verifica_acquisto: { stato: "da_verificare" as const,
         motivi: [...(r.verifica_acquisto?.motivi ?? []), "Articolo scelto incompatibile con unità o caratteristiche tecniche: scegli un prodotto compatibile."],
         campi_mancanti: [...(r.verifica_acquisto?.campi_mancanti ?? []), "articolo_compatibile"] } } : {}),

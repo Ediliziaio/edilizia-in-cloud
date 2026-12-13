@@ -1,3 +1,4 @@
+import { aggiornaSaldi } from "@/lib/magazzino/aggiornaSaldi";
 /**
  * useBatchCarico — wrapper RPC `batch_carico_from_scans`.
  *
@@ -7,9 +8,8 @@
 
 import { useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { warehouseRequestStorage, WarehouseRequestSlot, warehouseRequestScope, warehouseCapabilities, warehouseRpc } from "@/lib/magazzino/protocolloMovimenti";
+import { warehouseResponseVerified, warehouseRequestStorage, WarehouseRequestSlot, warehouseRequestScope, warehouseCapabilities, warehouseRpc } from "@/lib/magazzino/protocolloMovimenti";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { queryKeys } from "@/lib/queryKeys";
 import { toast } from "sonner";
 import type { BatchScanEntry } from "@/components/warehouse/BatchBarcodeScanner";
 
@@ -83,20 +83,13 @@ export function useBatchCarico() {
         const result = (Array.isArray(data) ? data[0] : data) as BatchCaricoResult | null;
         if (!result || !Array.isArray(result.errors) || !Number.isInteger(result.created_movements)) throw new Error("Esito del carico non disponibile: controlla i movimenti.");
         if (input.companyCost && (!result.company_cost_id || !/^[0-9a-f-]{36}$/i.test(result.company_cost_id) || typeof result.company_cost_amount !== "number" || result.company_cost_amount <= 0)) throw new Error("Esito del costo non disponibile: verifica la richiesta prima di ripetere il carico.");
+        if (!warehouseResponseVerified("carico", data, args)) throw new Error("Esito del carico non disponibile. Controlla i movimenti prima di ripetere la registrazione.");
         if (v2) slot.succeeded();
       } catch (error) { if (v2) slot.failed(error); throw error; }
-      // L'RPC ritorna TABLE → array di 1 riga
-      const row = (Array.isArray(data) ? data[0] : data) as BatchCaricoResult | undefined;
-      if (!row || !Number.isInteger(row.created_movements) || row.created_movements < 0 || !Array.isArray(row.errors)) {
-        throw new Error("Esito del carico non disponibile. Controlla i movimenti prima di ripetere la registrazione.");
-      }
-      return row;
+      return (Array.isArray(data) ? data[0] : data) as BatchCaricoResult;
     },
-    onSuccess: (res) => {
-      qc.invalidateQueries({ queryKey: queryKeys.warehouse.all });
-      qc.invalidateQueries({ queryKey: queryKeys.warehouse.unitsAll });
-      qc.invalidateQueries({ queryKey: ["warehouse-stock"] });
-      qc.invalidateQueries({ queryKey: ["wh", "valorizzazione"] });
+    onSuccess: (res, input) => {
+      if (effectiveCompany?.id) aggiornaSaldi(qc, effectiveCompany.id, input.entries.flatMap(e => e.stockItemId ? [e.stockItemId] : []));
       if (res.company_cost_id) { void qc.invalidateQueries({ queryKey: ["company-costs"] }); }
       const errCount = res.errors?.length ?? 0;
       if (errCount > 0) {

@@ -94,7 +94,6 @@ const PianoMezziCantiere = lazy(() => import("@/components/mezzi/PianoMezziCanti
 const CantiereLogistica = lazy(() => import("@/components/orders/CantiereLogistica").then((m) => ({ default: m.CantiereLogistica })));
 const PrevistoRealeCommessa = lazy(() => import("@/components/orders/PrevistoRealeCommessa").then((m) => ({ default: m.PrevistoRealeCommessa })));
 const OrderEconomicsSummary = lazy(() => import("@/components/orders/OrderEconomicsSummary").then((m) => ({ default: m.OrderEconomicsSummary })));
-const RapportiniUfficio = lazy(() => import("@/components/orders/RapportiniUfficio").then((m) => ({ default: m.RapportiniUfficio })));
 const OrderAcceptanceReports = lazy(() => import("@/components/orders/OrderAcceptanceReports").then((m) => ({ default: m.OrderAcceptanceReports })));
 const OreEPersone = lazy(() => import("@/components/orders/OreEPersone").then((m) => ({ default: m.OreEPersone })));
 const OrderLaborEconomics = lazy(() => import("@/components/orders/OrderLaborEconomics").then((m) => ({ default: m.OrderLaborEconomics })));
@@ -132,6 +131,7 @@ import { StrisciaSilvioCommessa } from "@/components/silvio-commessa/StrisciaSil
 import { CompletaConSilvio } from "@/components/silvio-commessa/CompletaConSilvio";
 import { PianoDiVoloCommessa } from "@/components/silvio-commessa/PianoDiVoloCommessa";
 import { OrderStatusWorkflow } from "@/components/orders/OrderStatusWorkflow";
+import { VerificaChiusuraCommessa } from "@/components/orders/VerificaChiusuraCommessa";
 import { avvisoAlCliente, statoConclusivo } from "@/lib/orders/statoCommessa";
 import { OrderProcurementTools } from "@/components/orders/OrdineArticoli";
 import { OrderAttachments } from "@/components/orders/OrderAttachments";
@@ -480,8 +480,6 @@ function OrderDetailInner() {
   const { vertical } = useVertical();
 
   const [isEditingNotes, setIsEditingNotes] = useState(false);
-  // «Rapportini dai documenti» dal menu Silvio AI apre «Scrivi rapportini» nella vista Rapportini.
-  const [scriviRapportini, setScriviRapportini] = useState(false);
   const [rendicontoDaAprire, setRendicontoDaAprire] = useState<string | null>(null);
   const [editedNotes, setEditedNotes] = useState("");
   const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
@@ -2240,7 +2238,6 @@ function OrderDetailInner() {
                 lavoriExtra={permissions.canViewOrderAmounts && effectiveCompany?.id ? <LavoriExtraPopup orderId={id!} companyId={effectiveCompany.id} context={contestoVarianti}
                   className="h-9 border-transparent bg-transparent px-2.5 font-medium hover:bg-accent"
                   onOpenDocuments={()=>navigateTo({tab:"panoramica",section:"section-documenti"})} /> : undefined} />
-              {/* «Supporto AI per le assegnazioni» è nel menu «Silvio AI» in testa alla commessa (31/10/2026). */}
             </div>
             </>}
             {vistaCantiere === "sicurezza" && <div id="section-sicurezza" className="scroll-mt-24">
@@ -2282,8 +2279,6 @@ function OrderDetailInner() {
             </div>}
             {vistaCantiere === "diario" && sezioneDiario === "rapportini" && <>
             <div id="section-rapportini" className="scroll-mt-24 space-y-4">
-              {/* I pulsanti «Rapportino lavori / trasporti» stanno in testa all'elenco; qui resta la finestra che apre Silvio. */}
-              {permissions.canEditOrders && <RapportiniUfficio orderId={id!} senzaPulsante aperta={scriviRapportini} onApertaChange={setScriviRapportini} />}
               <DaApprovareCommessa orderId={id!} onApriRapportini={() => document.getElementById("rapportini-campo-elenco")?.scrollIntoView({ behavior: "smooth", block: "start" })} />
               <div id="rapportini-campo-elenco" className="scroll-mt-24"><OrdineRapportiniCampo orderId={id!} onApriRendiconto={(rid) => { setRendicontoDaAprire(rid); navigateTo({ tab: "cantiere", cantiereView: "diario", sezioneDiario: "rendiconti" }); }} /></div>
             </div>
@@ -2455,6 +2450,14 @@ function OrderDetailInner() {
                 : t("Il cliente non riceverà avvisi.")}
             </DialogDescription>
           </DialogHeader>
+          {statusChangeDialog.open && id && permissions.canEditOrders && statoConclusivo(statuses, statusChangeDialog.targetStatusId) && (
+            <VerificaChiusuraCommessa orderId={id} articoli={materialItems}
+              magazzino={!!permissions.canEditWarehouse} costi={!!permissions.canViewCosts}
+              apri={tab => {
+                setStatusChangeDialog({ open: false, targetStatusId: null, targetStatusName: "" });
+                navigateTo(tab === "articoli" ? { tab, materialiView: "articoli" } : { tab, costiView: "fornitori" });
+              }} />
+          )}
           <DialogFooter>
             <Button
               variant="outline"

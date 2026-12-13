@@ -13886,6 +13886,7 @@ export type Database = {
       }
       article_families: {
         Row: {
+          acquisto_origine: Json | null
           attivo: boolean | null
           categoria_id: string | null
           codice: string | null
@@ -13931,6 +13932,7 @@ export type Database = {
           vertical: string
         }
         Insert: {
+          acquisto_origine?: Json | null
           attivo?: boolean | null
           categoria_id?: string | null
           codice?: string | null
@@ -13976,6 +13978,7 @@ export type Database = {
           vertical: string
         }
         Update: {
+          acquisto_origine?: Json | null
           attivo?: boolean | null
           categoria_id?: string | null
           codice?: string | null
@@ -108031,6 +108034,7 @@ export type Database = {
       }
       rapportino_materiali_regolarizzati: {
         Row: {
+          quantita_netta: number | null
           chiave: string
           ddt_ricezione_id: string | null
           fatto_da: string | null
@@ -108040,6 +108044,7 @@ export type Database = {
           rapportino_id: string
         }
         Insert: {
+          quantita_netta?: number | null
           chiave: string
           ddt_ricezione_id?: string | null
           fatto_da?: string | null
@@ -108049,6 +108054,7 @@ export type Database = {
           rapportino_id: string
         }
         Update: {
+          quantita_netta?: number | null
           chiave?: string
           ddt_ricezione_id?: string | null
           fatto_da?: string | null
@@ -167389,6 +167395,18 @@ export type Database = {
         }
         Returns: Json
       }
+      listino_da_ricezione: {
+        Args: {
+          p_company: string
+          p_documento: string
+          p_dopo?: string | null
+          p_fonte: string
+          p_impronta?: string | null
+          p_riga?: string | null
+          p_tipo: string
+        }
+        Returns: Json
+      }
       listino_modello_installa: {
         Args: {
           p_company_id: string
@@ -168452,6 +168470,20 @@ export type Database = {
           p_riga: string
         }
         Returns: Json
+      }
+      costi_fase_ddt_diretto: {
+        Args: { p_order_id: string }
+        Returns: { acquisto: string; quantita: number; importo: number }[]
+      }
+      saldi_materiali_cantiere: {
+        Args: { p_order_id: string }
+        Returns: {
+          riga: string
+          consegnati: number
+          usati: number
+          rientrati: number
+          disponibili: number | null
+        }[]
       }
       materiali_da_regolarizzare: {
         Args: { p_order_id: string }
@@ -176983,6 +177015,10 @@ export type Database = {
           p_request_id: string
         }
         Returns: Json
+      }
+      warehouse_salva_scheda_articolo: {
+        Args: { p_company_id: string; p_id: string; p_articolo: Json; p_costo?: Json; p_vista?: Json }
+        Returns: string
       }
       warehouse_rettifica_giacenza: {
         Args: {

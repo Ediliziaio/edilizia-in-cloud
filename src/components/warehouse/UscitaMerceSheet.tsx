@@ -1,3 +1,4 @@
+import { movementLayout, movementHeader, movementTitle, movementIcon } from "./movementLayout";
 import { useMovementBalances } from "@/hooks/warehouse/useMovementBalances";
 import { materialiPrenotatiDaPrelevare, rigaMovimentoIniziale } from "@/lib/magazzino/righeMovimento";
 /**
@@ -49,10 +50,9 @@ import {
   User,
   HardHat,
   PencilLine,
-  PackageCheck,
 } from "lucide-react";
 import { usePermissions } from "@/hooks/usePermissions";
-import { warehouseCapabilities } from "@/lib/magazzino/protocolloMovimenti";
+import { movementOutcomeUnknown, warehouseCapabilities } from "@/lib/magazzino/protocolloMovimenti";
 import { movementAvailabilityError, useMovementAvailability } from "@/hooks/warehouse/useMovementAvailability";
 import { MovementReviewDialog } from "./MovementReviewDialog";
 import { useAuth } from "@/contexts/AuthContext";
@@ -142,7 +142,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
   const companyId = effectiveCompany?.id;
   const register = useRegisterUscita();
   const permissions = usePermissions();
-  const canWrite = !permissions.isLoading && permissions.canEditWarehouse;
+  const canWrite = !permissions.isLoading && !permissions.solaLettura && permissions.canEditWarehouse;
   const commitInFlight = useRef(false);
   const [outcomeUnknown, setOutcomeUnknown] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -341,9 +341,16 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
 
   const erroreRighe = validaRigheUscita(entries);
   const canRegister = canWrite && !outcomeUnknown && !warehousesError && warehouses.some((warehouse) => warehouse.id === warehouseId) && destinatarioValid && !erroreRighe;
-  const availability = useMovementAvailability(companyId, warehouseId, entries, destTipo === "cantiere" ? orderId : undefined, step === "review");
+  const availability = useMovementAvailability(companyId, warehouseId, entries, destTipo === "cantiere" ? orderId : undefined, open && canWrite && step !== "scan");
+  const avvisoQuantita = step === "context" && !erroreRighe && availability.data && !availability.isFetching && !availability.isError
+    ? movementAvailabilityError(entries, availability.data) : null;
   const availabilityProblem = step !== "review" ? null : availability.isLoading || availability.isFetching ? tr("Verifica della disponibilità in corso…") : availability.isError ? tr("Disponibilità non verificabile. Torna alle righe e riprova; i dati inseriti sono conservati.") : movementAvailabilityError(entries, availability.data);
-  const requestReview = () => { setSubmitError(null); setStep("review"); };
+  const requestReview = () => {
+    // Consenti di recuperare una lettura fallita o una disponibilità cambiata anche a righe invariate.
+    if (step === "context" && (availability.isError || avvisoQuantita)) void availability.refetch();
+    setSubmitError(null);
+    setStep("review");
+  };
 
   function buildDestinatario(): UscitaDestinatario {
     if (destTipo === "cliente" && selectedAnagrafica) {
@@ -452,8 +459,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
         righe: res.created_movements,
       });
     } catch (e) {
-      if (replay && (e as { code?: string }).code) setOutcomeUnknown(false);
-      if (requestSent && /fetch|network|connessione|timeout|timed out|esito uscita non disponibile/i.test((e as Error).message)) setOutcomeUnknown(true);
+      if (requestSent) setOutcomeUnknown(movementOutcomeUnknown(e));
       setSubmitError((e as Error).message);
       toast.error(tr("Prelievo non confermato"), { description: (e as Error).message });
     } finally { commitInFlight.current = false; setSubmitting(false); }
@@ -473,7 +479,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
     );
   }
 
-  if (step === "review") return <MovementReviewDialog open={open} operation="prelievo" balances={balances.data} balancesLoading={balances.isFetching} balancesUnavailable={balances.isError} ownReservations={ownReservations} warehouse={warehouseObj?.name ?? tr("Magazzino")} counterpart={destTipo === "cantiere" ? selectedOrder?.order_code : destTipo === "cliente" && selectedAnagrafica ? anagraficaDisplayName(selectedAnagrafica) : liberoRagione} entries={entries} onBack={() => setStep("context")} onConfirm={() => void handleRegister()} onOpenChange={onOpenChange} pending={submitting || register.isPending} onRecover={outcomeUnknown && register.canReplay ? () => void handleRegister(true) : undefined} blocked={outcomeUnknown ? tr("Esito da verificare: la richiesta potrebbe essere già stata elaborata. Usa la verifica esito se disponibile oppure controlla la scheda Uscite prima di registrare di nuovo.") : !canWrite ? tr("Non hai il permesso di registrare movimenti.") : erroreRighe || availabilityProblem} error={submitError} />;
+  if (step === "review") return <MovementReviewDialog open={open} operation="prelievo" balances={balances.data} balancesLoading={balances.isFetching} balancesUnavailable={balances.isError} ownReservations={ownReservations} warehouse={warehouseObj?.name ?? tr("Magazzino")} counterpart={destTipo === "cantiere" ? selectedOrder?.order_code : destTipo === "cliente" && selectedAnagrafica ? anagraficaDisplayName(selectedAnagrafica) : liberoRagione} entries={entries} onBack={() => setStep("context")} onConfirm={() => void handleRegister()} onOpenChange={onOpenChange} pending={submitting || register.isPending} onRecover={outcomeUnknown && register.canReplay ? () => void handleRegister(true) : undefined} blocked={outcomeUnknown ? tr("Esito da verificare: la richiesta potrebbe essere già stata elaborata. Usa la verifica esito se disponibile oppure controlla la scheda Uscite prima di registrare di nuovo.") : !canWrite ? tr("Non hai il permesso di registrare movimenti.") : !canRegister ? erroreRighe || tr("Verifica il destinatario e il magazzino di partenza.") : availabilityProblem} error={submitError} />;
 
   // ── Step 'scan' ───────────────────────────────────────────────
   if (step === "scan") {
@@ -498,7 +504,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
           onOpenChange={(v) => {
             if (!v) setStep("context");
           }}
-          mode="carico"
+          mode="scarico"
           contextLabel={contextLabel}
           allowedOrderItems={destTipo === "cantiere" && allowedOrderItems.length > 0 ? allowedOrderItems : undefined}
           initialEntries={entries}
@@ -534,14 +540,14 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="!fixed !left-3 !right-3 !top-3 !bottom-[calc(5.25rem+env(safe-area-inset-bottom))] !flex !flex-col !w-auto !max-w-none !translate-x-0 !translate-y-0 gap-0 overflow-hidden p-0 sm:!left-[50%] sm:!right-auto sm:!top-[50%] sm:!bottom-auto sm:!w-full sm:!max-w-3xl sm:!max-h-[90svh] sm:!translate-x-[-50%] sm:!translate-y-[-50%]">
-        <DialogHeader className="shrink-0 px-5 py-4 border-b">
-          <DialogTitle className="flex items-center gap-2 text-base">
-            <ArrowUpFromLine className="h-5 w-5 text-primary" />
+      <DialogContent className={movementLayout}>
+        <DialogHeader className={movementHeader}>
+          <DialogTitle className={movementTitle}>
+            <ArrowUpFromLine className={movementIcon} aria-hidden />
             {tr("Uscita merce")}
           </DialogTitle>
-          <DialogDescription className="text-xs">
-            {tr("Registri l'uscita e la giacenza scende subito. Subito dopo ti proponiamo il DDT; se non serve ora, lo crei più tardi da Arrivi e uscite → Uscite.")}
+          <DialogDescription className="text-xs leading-5 sm:pl-9">
+            {tr("La giacenza diminuisce alla conferma. Puoi creare il DDT subito dopo o dalla scheda Uscite.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -549,7 +555,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
           {warehousesError && <Alert variant="destructive"><AlertDescription>{tr("Magazzini non disponibili.")} <Button variant="link" onClick={() => void refetchWarehouses()}>{tr("Riprova magazzini")}</Button></AlertDescription></Alert>}
           {/* 1 · Destinatario */}
           <section className="rounded-xl border bg-card p-3 space-y-2">
-            <StepHead n={1} label={tr("A chi esce la merce")} />
+            <StepHead n={1} label={tr("Destinazione")} />
             <div className="grid grid-cols-3 gap-1.5">
               {DEST_TABS.map(({ key, label, icon: Icon }) => (
                 <button
@@ -559,7 +565,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
                   aria-pressed={destTipo === key}
                   className={`flex flex-col items-center justify-center gap-1 rounded-lg border px-1 py-2.5 text-xs font-medium transition-colors sm:h-9 sm:flex-row sm:gap-2 sm:py-0 ${
                     destTipo === key
-                      ? "border-orange-300 bg-orange-50 text-orange-700"
+                      ? "border-eic-navy-deep bg-eic-navy-deep text-white"
                       : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
                   }`}
                 >
@@ -628,7 +634,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
 
           {/* 2 · Magazzino sorgente */}
           <section className="rounded-xl border bg-card p-3 space-y-2">
-            <StepHead n={2} label={tr("Da quale magazzino")} />
+            <StepHead n={2} label={tr("Magazzino di partenza")} />
             {warehousesLoading ? (
               <div className="h-10 border rounded-md flex items-center justify-center text-xs text-muted-foreground">
                 <Loader2 className="h-3 w-3 animate-spin mr-2" />
@@ -666,7 +672,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
           {/* 3 · Articoli */}
           <section className="rounded-xl border bg-card p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <StepHead n={3} label={tr("Cosa esce")} />
+              <StepHead n={3} label={tr("Articoli da prelevare")} />
               {entries.length > 0 && (
                 <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
                   {entries.length === 1 ? tr("{n} articolo", { n: 1 }) : tr("{n} articoli", { n: entries.length })}
@@ -684,6 +690,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
               entries={entries}
               onEntriesChange={setEntries}
             />
+            {avvisoQuantita && <p role="alert" className="text-sm font-medium text-destructive">{avvisoQuantita}</p>}
             {isMobile ? (
               <Button
                 type="button"
@@ -739,7 +746,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
                         aria-pressed={vettoreTipo === t}
                         className={`rounded-lg border px-1 py-2 text-xs font-medium transition-colors sm:h-8 sm:py-0 ${
                           vettoreTipo === t
-                            ? "border-orange-300 bg-orange-50 text-orange-700"
+                            ? "border-eic-navy-deep bg-eic-navy-deep text-white"
                             : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
                         }`}
                       >
@@ -790,15 +797,9 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
           </section>
 
           {outcomeUnknown && <Alert variant="destructive"><AlertDescription>{tr("Esito da verificare: controlla la scheda Uscite prima di registrare nuovamente il prelievo.")}</AlertDescription></Alert>}
-          <Alert>
-            <PackageCheck className="h-4 w-4" />
-            <AlertDescription className="text-xs">
-              {tr("Registri l'uscita (scarico merce + giacenza). Subito dopo ti proponiamo il DDT con causale e dati di trasporto: puoi crearlo lì o più tardi dalla scheda Uscite.")}
-            </AlertDescription>
-          </Alert>
         </div>
 
-        <DialogFooter className="shrink-0 border-t p-3 bg-card flex-col gap-2">
+        <DialogFooter className="shrink-0 border-t p-3 bg-card flex-col sm:flex-col gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {missingReason && (
             <p className="w-full text-center text-[11px] text-muted-foreground">
               {tr("Per registrare manca:")} <strong className="text-foreground">{missingReason}</strong>

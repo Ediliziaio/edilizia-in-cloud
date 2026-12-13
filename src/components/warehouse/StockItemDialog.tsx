@@ -62,6 +62,8 @@ interface StockItemDialogProps {
   editingItem?: StockItem | null;
   isPending?: boolean;
   canViewCosts?: boolean;
+  /** Quantità, zona e costo aziendale sono gestiti dal carico in corso. */
+  fromReceipt?: boolean;
   /** Pre-compila il barcode (es. quando si crea articolo da una scansione no-match). */
   prefillBarcode?: string;
   /** Pre-compila il fornitore (utile dal flow scan). */
@@ -82,6 +84,7 @@ function StockItemDialogSession({
   editingItem,
   isPending,
   canViewCosts = true,
+  fromReceipt = false,
   prefillBarcode,
   prefillSupplierId,
   prefillSerials,
@@ -117,7 +120,7 @@ function StockItemDialogSession({
       setDescription(editingItem.description || "");
       setQuantity(editingItem.quantity.toString());
       setUnit(editingItem.unita_misura || "");
-      setUnitCost(editingItem.unit_cost.toString());
+      setUnitCost(editingItem.unit_cost?.toString() ?? "");
       setVatRate(editingItem.vat_rate ?? 22);
       setSupplierId(editingItem.supplier_id || undefined);
       setSectionId(editingItem.section_id || undefined);
@@ -156,10 +159,11 @@ function StockItemDialogSession({
     }
   }
 
-  const invalidCost = canViewCosts && (!unitCost.trim() || !Number.isFinite(Number(unitCost)) || Number(unitCost) < 0);
+  const costoIncompleto = canViewCosts && !editingItem && registerCost && (!costPaidDate || !(Number(quantity) > 0) || !(Number(unitCost) > 0));
+  const invalidCost = costoIncompleto || canViewCosts && (!unitCost.trim() || !Number.isFinite(Number(unitCost)) || Number(unitCost) < 0);
   const invalidWarranty = !!defaultWarrantyMonths.trim() && (!Number.isSafeInteger(Number(defaultWarrantyMonths)) || Number(defaultWarrantyMonths) <= 0);
-  const invalidQuantity = !quantity.trim() || !Number.isFinite(Number(quantity)) || Number(quantity) < 0 || ((trackingMode === "serialized" || (!!unit.trim() && unitaConsumoConfrontabile(unit) === "pz")) && !Number.isInteger(Number(quantity)));
-  const invalidMinimum = !minStockLevel.trim() || !Number.isFinite(Number(minStockLevel)) || Number(minStockLevel) < 0;
+  const invalidQuantity = !quantity.trim() || !Number.isFinite(Number(quantity)) || Number(quantity) < 0 || ((trackingMode === "serialized" || (unitaConsumoConfrontabile(unit.trim() || "pz") === "pz")) && !Number.isInteger(Number(quantity)));
+  const invalidMinimum = !minStockLevel.trim() || !Number.isFinite(Number(minStockLevel)) || Number(minStockLevel) < 0 || !Number.isInteger(Number(minStockLevel)) || Number(minStockLevel) > 2147483647;
   const handleSave = () => {
     if (isPending || !name.trim() || invalidQuantity || invalidMinimum || invalidCost || invalidWarranty) return;
     const warrantyMonthsNum = defaultWarrantyMonths.trim()
@@ -168,7 +172,7 @@ function StockItemDialogSession({
     onSave({
       name: name.trim(),
       description: description.trim() || undefined,
-      quantity: Number(quantity),
+      quantity: fromReceipt ? 0 : Number(quantity),
       unit_cost: Number(unitCost),
       ...(!editingItem ? { unita_misura: trackingMode === "serialized" ? "pz" : unit.trim() || "pz" } : {}),
       vat_rate: vatRate,
@@ -246,7 +250,7 @@ function StockItemDialogSession({
             {editingItem && <p className="text-xs text-muted-foreground">{t("L’unità della scheda si conserva per mantenere coerenti i movimenti.")}</p>}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
+            {!fromReceipt && <div className="space-y-2">
               <Label>{editingItem ? t("Giacenza") : t("Giacenza iniziale")}</Label>
               <Input
                 type="number"
@@ -255,13 +259,13 @@ function StockItemDialogSession({
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
               />
-              {trackingMode === "serialized" && !Number.isInteger(Number(quantity)) && <p role="alert" className="text-xs text-destructive">{t("Per gli articoli con seriali serve una quantità intera.")}</p>}
+              {invalidQuantity && <p role="alert" className="text-xs text-destructive">{t("Inserisci una quantità valida. Per pezzi e matricole usa numeri interi.")}</p>}
               {editingItem && Number(quantity) !== Number(editingItem.quantity) && (
                 <p className="text-[11px] text-amber-700">
                   {t("Da {prima} a {dopo}: diventa una rettifica nei movimenti.", { prima: editingItem.quantity, dopo: Number(quantity) || 0 })}
                 </p>
               )}
-            </div>
+            </div>}
             {canViewCosts && <div className="space-y-2">
               <Label>{t("Costo Unitario (€)")}</Label>
               <div className="relative">
@@ -301,11 +305,13 @@ function StockItemDialogSession({
               <Label>{t("Soglia Minima")}</Label>
               <Input
                 type="number"
-                step="any"
+                step="1"
                 min="0"
+                max="2147483647"
                 value={minStockLevel}
                 onChange={(e) => setMinStockLevel(e.target.value)}
               />
+              {invalidMinimum && <p role="alert" className="text-xs text-destructive">{t("Inserisci una soglia intera maggiore o uguale a zero.")}</p>}
             </div>
           </div>
 
@@ -320,7 +326,7 @@ function StockItemDialogSession({
             />
           </div>
 
-          {sections.length > 0 && (
+          {!fromReceipt && sections.length > 0 && (
             <div className="space-y-2">
               <Label>{t("Zona Magazzino")}</Label>
               <Select
@@ -439,7 +445,7 @@ function StockItemDialogSession({
           </Accordion>
 
           {/* Cost registration toggle - only for new items */}
-          {canViewCosts && isCreating && (
+          {!fromReceipt && canViewCosts && isCreating && (
             <div className="border rounded-lg p-3 space-y-3 bg-muted/30">
               <div className="flex items-center gap-2">
                 <Checkbox
@@ -451,6 +457,8 @@ function StockItemDialogSession({
                   {t("Registra costo acquisto nei Costi Aziendali")}
                 </Label>
               </div>
+              {registerCost && <p className="text-xs text-muted-foreground">{t("Il costo verrà segnato come pagato. Verifica che non sia già registrato da un ordine o una fattura.")}</p>}
+              {costoIncompleto && <p role="alert" className="text-xs text-destructive">{t("Indica quantità e costo unitario positivi e la data di pagamento.")}</p>}
               {registerCost && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <div className="space-y-1.5">

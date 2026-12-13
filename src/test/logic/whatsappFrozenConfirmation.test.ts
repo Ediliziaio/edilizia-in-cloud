@@ -164,12 +164,20 @@ describe("aggiunta al rapportino: il rapportino si cerca prima del Sì (08/12/20
     const db = new DbMinimo();
     db.tabelle.orders = [{ id: "o1", company_id: "company", order_code: "ORD-1", client_name: "Marchetti", description: "Cartongesso", deleted_at: null, status: "in_corso" }];
     db.tabelle.campo_rapportini = rapportini as never[];
+    db.rpcs.whatsapp_contesto_rapportino = () => ({ giorni_indietro: 1, solo_ore: false, solo_timbratura: false, persone: [] });
     return { supabase: db, company_id: "company", user_id: "u1", kind: "admin", waNumberId: "number", mediaCorrente: null } as unknown as ToolCtx;
   };
   const args = { order_id: "o1", data_lavoro: "2026-12-08", materiali_usati: [{ descrizione: "cemento", quantita: 5, unita_misura: "sacchi" }] };
   it("senza rapportino chiede le ore invece di proporre un'aggiunta impossibile", async () => {
     await expect(freezeConfirmation(prepara([]), "aggiungi_attivita_rapportino", args, "m", new Date("2026-12-08T08:00:00Z")))
       .rejects.toMatchObject({ code: "rapportino_non_trovato" });
+  });
+  it("dopo mezzanotte mantiene giorno e versione della bozza nel riepilogo firmato", async () => {
+    const r = { id: "r1", company_id: "company", user_id: "u1", order_id: "o1", data_lavoro: "2026-12-08", stato: "bozza", updated_at: "2026-12-08T22:00:00Z" };
+    const frozen = await freezeConfirmation({ ...prepara([r]), sentAt: "2026-12-08T22:59:00Z" }, "aggiungi_attivita_rapportino",
+      { ...args, data_lavoro: "oggi" }, "m", new Date("2026-12-08T23:01:00Z"));
+    expect(frozen.pending.parametri).toMatchObject({ data_lavoro: r.data_lavoro, versione_rapportino: { id: r.id, updated_at: r.updated_at } });
+    expect(await frozenConfirmationValid(frozen.pending)).toBe(true);
   });
   it("con il rapportino in bozza prepara la conferma", async () => {
     const r = { id: "r1", company_id: "company", user_id: "u1", order_id: "o1", data_lavoro: "2026-12-08", stato: "bozza", updated_at: null as string | null };

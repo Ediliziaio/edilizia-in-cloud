@@ -6,10 +6,10 @@ set local lock_timeout='3s';
 set local session_replication_role=replica;
 insert into public.companies(id,name,email,status,payment_method,billing_mode)
 select md5('qa-lis-'||n)::uuid,'QA Listini '||n,'qa-lis-'||n||'@example.invalid','active','comped','native' from generate_series(1,2)n;
-insert into auth.users(id,email) select md5('qa-actor-'||n)::uuid,'qa-actor-'||n||'@example.invalid' from generate_series(1,3)n;
+insert into auth.users(id,email) select md5('qa-actor-'||n)::uuid,'qa-actor-'||n||'@example.invalid' from generate_series(1,4)n;
 insert into public.profiles(id,company_id,first_name,last_name,email)
-select md5('qa-actor-'||n)::uuid,md5('qa-lis-'||case when n=3 then 2 else 1 end)::uuid,'QA','Listino','qa-actor-'||n||'@example.invalid' from generate_series(1,3)n;
-update public.profiles set customer_type='appaltatore' where id=md5('qa-actor-2')::uuid;
+select md5('qa-actor-'||n)::uuid,md5('qa-lis-'||case when n=3 then 2 else 1 end)::uuid,'QA','Listino','qa-actor-'||n||'@example.invalid' from generate_series(1,4)n;
+update public.profiles set customer_type='appaltatore' where id in (md5('qa-actor-2')::uuid,md5('qa-actor-4')::uuid);
 insert into public.user_roles(user_id,role) select md5('qa-actor-'||n)::uuid,'company_admin' from unnest(array[1,3])n;
 insert into public.anagrafica_azienda(company_id,ragione_sociale,partita_iva,codice_fiscale,indirizzo_via,indirizzo_cap,indirizzo_comune,indirizzo_provincia)
 values(md5('qa-lis-1')::uuid,'QA Demo','00000000000','00000000000','Via Test 1','00100','Roma','RM');
@@ -142,6 +142,21 @@ begin
  prezzo:=public.prezzo_voce_commessa(o,t,'2026-01-10');
  vendita:=(prezzo->>'prezzo')::numeric;
  if vendita is distinct from 42 or prezzo->>'fonte' is distinct from 'committente' then raise exception 'Prezzo cliente inatteso';end if;
+ declare
+  secondo uuid:=md5('qa-actor-4')::uuid; k2 uuid:=gen_random_uuid(); o2 uuid:=gen_random_uuid(); esito jsonb;
+ begin
+  insert into public.appalto_contratti(id,company_id,committente_id,nome,valido_dal,attivo)
+  values(k2,c,secondo,'QA Delta','2026-01-01',true);
+  insert into public.appalto_tariffe(id,company_id,contratto_id,tipo,descrizione,unita_misura,prezzo_unitario,tariffa_id,attivo,ordine)
+  values(gen_random_uuid(),c,k2,'lavorazione','Posa QA','mq',57,t,true,1);
+  insert into public.orders(id,company_id,customer_id,description,total_amount,vat_rate,appalto_contratto_id,order_type,valorizzazione)
+  values(o2,c,secondo,'Pavimentazione Delta',57000,0,k2,'appaltatore_lavoro','a_misura');
+  esito:=public.prezzo_voce_commessa(o2,t,'2026-01-10');
+  if (esito->>'prezzo')::numeric is distinct from 57 or esito->>'fonte' is distinct from 'committente'
+    or (public.prezzo_voce_commessa(o,t,'2026-01-10')->>'prezzo')::numeric is distinct from 42
+  then raise exception 'Prezzi confusi tra due committenti'; end if;
+  raise notice 'OK stessa voce per due committenti 42/57/42';
+ end;
  select substring(prosrc from 'private[.](commercial_rls_rpc_[0-9]+)') into strict delegata
  from pg_proc where oid='public.prezzo_voce_commessa(uuid,uuid,date)'::regprocedure;
  if delegata is null or has_function_privilege('anon','private.prezzo_voce_commessa_raw(uuid,uuid,date)','execute') then

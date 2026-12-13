@@ -1,0 +1,12 @@
+[
+  {
+    "fatture_stessa_origine": 0,
+    "gruppi_fatture_da_verificare": 0,
+    "file_piu_ddt": 0,
+    "gruppi_costo_oda": 0,
+    "legami_costo_incoerenti": 0,
+    "codici_ripetuti": 0,
+    "movimenti_condivisi": 0,
+    "richieste_ripetute": 0
+  }
+]

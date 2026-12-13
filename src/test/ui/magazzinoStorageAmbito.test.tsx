@@ -20,3 +20,18 @@ it('consente modifiche anche se il browser nega lo storage',()=>{
 it('senza ambito non scrive preferenze aziendali',()=>{
  const save=vi.spyOn(Storage.prototype,'setItem');const {result}=renderHook(()=>useScopedStorage(null,1));act(()=>result.current[1](2));expect(save).not.toHaveBeenCalled();
 });
+
+it("su un PC condiviso conserva le preferenze originali e separa ufficio e magazziniere", () => {
+  localStorage.setItem("azienda", '["stock_items"]');
+  const { result, rerender } = renderHook(({ user }) =>
+    useScopedStorage("azienda:" + user, [] as string[], undefined, undefined, "azienda"),
+    { initialProps: { user: "ufficio" } });
+  expect(result.current[0]).toEqual(["stock_items"]);
+  act(() => result.current[1](["inventory_value"]));
+  rerender({ user: "deposito" });
+  expect(result.current[0]).toEqual(["stock_items"]);
+  act(() => result.current[1](["low_stock"]));
+  rerender({ user: "ufficio" });
+  expect(result.current[0]).toEqual(["inventory_value"]);
+  expect(localStorage.getItem("azienda")).toBe('["stock_items"]');
+});

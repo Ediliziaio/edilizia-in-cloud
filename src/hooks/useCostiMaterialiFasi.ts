@@ -1,3 +1,5 @@
+import { acquistiPerFase, type AcquistoFase, type CostoDdt } from "@/lib/orders/costiFaseDdt";
+import { readAllOrderRows } from "@/lib/orders/listScope";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -30,32 +32,30 @@ export function useCostiMaterialiFasi(orderId: string | null | undefined, abilit
     enabled: abilitato && !!orderId && !!companyId,
     staleTime: 60_000,
     queryFn: async (): Promise<{ acquisti: RigaAcquisto[]; movimenti: MovimentoMagazzino[]; rapportini: RapportinoConMateriali[] }> => {
-      const [acquisti, movimenti, rapportini] = await Promise.all([
-        db
+      const [acquisti, movimenti, rapportini, valori] = await Promise.all([
+        readAllOrderRows<AcquistoFase>((from, to) => db
           .from("purchase_order_items")
-          .select("order_item_id, quantity, line_total, purchase_orders!inner(status, order_id)")
+          .select("id, order_item_id, quantity, line_total, purchase_orders!inner(status, order_id)")
           // l'azienda oltre alla commessa: chi lavora su più aziende le vede tutte
           .eq("company_id", companyId)
           .eq("purchase_orders.order_id", orderId)
           .in("purchase_orders.status", STATI_EMESSI)
-          .not("order_item_id", "is", null),
-        db
+          .not("order_item_id", "is", null).order("id").range(from, to)),
+        readAllOrderRows<MovimentoMagazzino>((from, to) => db
           .from("warehouse_movements")
           .select("order_item_id, phase_id, movement_type, quantity, unit_cost, rientro_commessa, notes")
-          .eq("order_id", orderId)
+          .eq("company_id", companyId).eq("order_id", orderId)
           .in("movement_type", ["carico", "scarico"])
           // gli arrivi da ordine d'acquisto non sono rientri della commessa
-          .or("movement_type.eq.scarico,rientro_commessa.is.true"),
+          .or("movement_type.eq.scarico,rientro_commessa.is.true").order("id").range(from, to)),
         leggiRapportiniApprovati(companyId!, orderId!),
+        readAllOrderRows<CostoDdt>((from, to) => supabase
+          .rpc("costi_fase_ddt_diretto", { p_order_id: orderId! })
+          .order("acquisto").range(from, to)),
       ]);
-      if (acquisti.error) throw acquisti.error;
-      if (movimenti.error) throw movimenti.error;
       return {
-        acquisti: ((acquisti.data ?? []) as Array<{ order_item_id: string | null; line_total: number | null }>).map((r) => ({
-          order_item_id: r.order_item_id,
-          line_total: r.line_total != null ? Number(r.line_total) : 0,
-        })),
-        movimenti: ((movimenti.data ?? []) as MovimentoMagazzino[]).map((m) => ({
+        acquisti: acquistiPerFase(acquisti, valori),
+        movimenti: movimenti.map((m) => ({
           order_item_id: m.order_item_id,
           phase_id: m.phase_id ?? null,
           movement_type: m.movement_type,

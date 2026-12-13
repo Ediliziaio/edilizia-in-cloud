@@ -5,13 +5,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const stato = vi.hoisted(() => ({ righe: null as unknown, costo: null as unknown, rpc: vi.fn(), chiudi: vi.fn(), scelte: 0, condiviso: false, xml: null as string | null, legami: [] as unknown[], merce: {} as unknown }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canManagePurchasing: true, solaLettura: false }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
-  rpc: (f: string, a: unknown) => { stato.rpc(f, a); return Promise.resolve({ data: f === "fattura_voci_merce" ? stato.merce : {}, error: null }); },
+  rpc: (f: string, a: unknown) => { stato.rpc(f, a); return Promise.resolve({ data: f === "fattura_voci_merce" ? stato.merce : f === "fattura_crea_bolle" ? { creati: [{ id: "ddt-1", numero: "AB1" }] } : {}, error: null }); },
   from: (t: string) => {
     const q: Record<string, unknown> = {};
     Object.assign(q, { select: () => q, eq: () => q, is:()=>q, order:()=>q, neq: () => Promise.resolve({data: stato.condiviso ? [{id:"altra",tipo_documento:"TD01"}] : [], error:null}), limit:()=>Promise.resolve({data:[],error:null}), maybeSingle: () => Promise.resolve({ data: t === "fatture_ricevute" ? { righe: stato.righe, xml_raw: stato.xml } : stato.costo, error: null }),
-      then: (ok: (v: unknown) => unknown) => ok({ data: t === "fattura_ddt" ? stato.legami : [], error: null }) });
+      then: (ok: (v: unknown) => unknown) => ok({ data: t === "fattura_ddt" ? stato.legami : t === "fatture_ricevute" && stato.condiviso ? [{id:"altra",tipo_documento:"TD01"}] : [], error: null }) });
     return q;
   },
 } }));
@@ -223,20 +224,32 @@ describe("l'ampiezza della finestra", () => {
       expect(screen.queryByText(/Crea anche la bolla/)).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Manda a magazzino: Profilo alluminio" }));
       expect(await screen.findByText("Solo il costo: senza bolla la merce non entra")).toBeInTheDocument();
-      expect(screen.getByText(/Crea anche la bolla dalla fattura/)).toBeInTheDocument();
+      expect(screen.getByRole("checkbox")).not.toBeChecked();
+      fireEvent.click(screen.getByText(/Crea anche la bolla dalla fattura/));
       for (const b of screen.getAllByRole("button", { name: "Commessa…" })) fireEvent.click(b);
       fireEvent.click(screen.getByRole("button", { name: "Salva" }));
       await waitFor(() => expect(stato.rpc).toHaveBeenCalledWith("fattura_crea_bolle", { p_fattura: "f1" }));
       const ordine = stato.rpc.mock.calls.map((c) => c[0]);
       expect(ordine.indexOf("fattura_collega_commesse")).toBeLessThan(ordine.indexOf("fattura_crea_bolle"));
     });
-    it("tolta la spunta, la bolla non si crea", async () => {
+    it("prepara la ricezione senza salvare quote o creare movimenti al doppio clic", async () => {
+      stato.righe = righe;
+      stato.merce = { bolle: 0, voci: [voce(1, "senza_bolla"), voce(2, "senza_bolla")] };
+      mostra();
+      const bottone = await screen.findByRole("button", { name: "Ricevi merce" });
+      fireEvent.click(bottone);
+      fireEvent.click(bottone);
+      expect(await screen.findByRole("link", { name: /Verifica consegna AB1/ })).toHaveAttribute("href", "/azienda/ddt/ddt-1?conferma=1");
+      expect(stato.rpc.mock.calls.filter(([nome]) => nome !== "fattura_voci_merce")).toEqual([["fattura_crea_bolle", { p_fattura: "f1" }]]);
+      expect(stato.chiudi).not.toHaveBeenCalled();
+    });
+    it("senza consenso esplicito registra solo la quota economica", async () => {
       stato.righe = righe;
       stato.merce = { bolle: 0, voci: [voce(1, "senza_bolla"), voce(2, "senza_bolla"), voce(3, "senza_bolla")] };
       mostra();
       fireEvent.click(await screen.findByRole("button", { name: "Cerca la commessa…" }));
       fireEvent.click(screen.getByRole("button", { name: "Una parte resta in magazzino" }));
-      fireEvent.click(await screen.findByRole("checkbox"));
+      expect(await screen.findByRole("checkbox")).not.toBeChecked();
       fireEvent.click(screen.getByRole("button", { name: "Salva" }));
       await waitFor(() => expect(stato.chiudi).toHaveBeenCalled());
       expect(stato.rpc).not.toHaveBeenCalledWith("fattura_crea_bolle", expect.anything());

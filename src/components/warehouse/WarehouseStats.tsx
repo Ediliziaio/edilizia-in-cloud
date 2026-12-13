@@ -8,7 +8,7 @@
  */
 
 import { Package, ShoppingCart, Truck, AlertOctagon } from "lucide-react";
-import { OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { WarehouseMetric } from "./WarehouseMetric";
 import { formatCurrency } from "@/lib/formatters";
 import type { OrderItemStatus } from "@/types/warehouse";
 import type { MagazzinoRiepilogo } from "@/hooks/useMagazzinoRiepilogo";
@@ -68,128 +68,76 @@ export default function WarehouseStats({ riepilogo, activeFilter, onCardClick, v
     visibleCards ?? ["overdue", "in_magazzino", "ordinato", "da_ordinare"],
   );
 
+  if (!visible.size) return null;
   return (
-    // Quattro per riga da 768px: sono conteggi brevi (38, 7, 42) e a due per
-    // riga, con gli altri quattro riquadri sotto, i numeri prendevano 320px.
-    <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
+    <div className="warehouse-metrics">
       {/* In Ritardo */}
       {visible.has("overdue") && (
-        <ClickableCard
+        <WarehouseMetric
           isLoading={isLoading || !riepilogo}
           active={isFilterActive(activeFilter, { kind: "quick", value: "overdue" })}
           onClick={() => handleClick({ kind: "quick", value: "overdue" })}
-          accent={stats.overdue.count > 0 ? "destructive" : "muted"}
-          title={t("In Ritardo")}
+          accent={stats.overdue.count > 0 ? "red" : "muted"}
+          label={t("In Ritardo")}
           icon={AlertOctagon}
           value={stats.overdue.count}
-          primaryHint={stats.overdue.count > 0 ? t("{commesse} · scaduti", { commesse: commesse(stats.overdue.orders) }) : t("nessun ritardo")}
-          secondaryHint={null}
+          hint={stats.overdue.count > 0 ? t("{commesse} · scaduti", { commesse: commesse(stats.overdue.orders) }) : t("nessun ritardo")}
         />
       )}
 
       {/* In Magazzino */}
       {visible.has("in_magazzino") && (
-        <ClickableCard
+        <WarehouseMetric
           isLoading={isLoading || !riepilogo}
           active={isFilterActive(activeFilter, { kind: "status", value: "in_magazzino" })}
           onClick={() => handleClick({ kind: "status", value: "in_magazzino" })}
           accent="emerald"
-          title={t("In Magazzino")}
+          label={t("In Magazzino")}
           icon={Package}
           value={stats.inMagazzino.count}
-          primaryHint={
+          hint={
             stats.inMagazzino.count > 0
               ? `${commesse(stats.inMagazzino.orders)}${canViewCosts ? ` · ${formatCurrency(stats.inMagazzino.value)}` : ""}`
               : t("nessuna riga pronta")
           }
-          secondaryHint={null}
         />
       )}
 
       {/* In Transito */}
       {visible.has("ordinato") && (
-        <ClickableCard
+        <WarehouseMetric
           isLoading={isLoading || !riepilogo}
           active={isFilterActive(activeFilter, { kind: "status", value: "ordinato" })}
           onClick={() => handleClick({ kind: "status", value: "ordinato" })}
           accent="blue"
-          title={t("In Transito")}
+          label={t("In Transito")}
           icon={Truck}
           value={stats.ordinati.count}
-          primaryHint={
+          hint={
             stats.ordinati.count > 0
               ? `${commesse(stats.ordinati.orders)}${canViewCosts ? ` · ${formatCurrency(stats.ordinati.value)}` : ""}`
               : t("nessun arrivo")
           }
-          secondaryHint={null}
         />
       )}
 
       {/* Da Ordinare */}
       {visible.has("da_ordinare") && (
-        <ClickableCard
+        <WarehouseMetric
           isLoading={isLoading || !riepilogo}
           active={isFilterActive(activeFilter, { kind: "status", value: "da_ordinare" })}
           onClick={() => handleClick({ kind: "status", value: "da_ordinare" })}
           accent="amber"
-          title={t("Da Ordinare")}
+          label={t("Da Ordinare")}
           icon={ShoppingCart}
           value={stats.daOrdinare.count}
-          primaryHint={
+          hint={
             stats.daOrdinare.count > 0
               ? `${commesse(stats.daOrdinare.orders)}${canViewCosts ? ` · ${formatCurrency(stats.daOrdinare.value)}` : ""}`
               : t("lista vuota")
           }
-          secondaryHint={null}
         />
       )}
     </div>
-  );
-}
-
-const accentTone = {
-  destructive: "red",
-  emerald: "green",
-  blue: "blue",
-  amber: "amber",
-  muted: "slate",
-} as const;
-
-function ClickableCard({
-  active,
-  isLoading,
-  onClick,
-  accent,
-  title,
-  icon: Icon,
-  value,
-  primaryHint,
-  secondaryHint,
-}: {
-  active: boolean;
-  isLoading: boolean;
-  onClick: () => void;
-  accent: keyof typeof accentTone;
-  title: string;
-  icon: typeof Package;
-  value: number;
-  primaryHint: string;
-  // null = empty-state pulito (mostriamo solo primaryHint per evitare
-  // rumore tipo "0 ordini · 0,00 €" che si tronca e non aggiunge info).
-  secondaryHint: string | null;
-}) {
-  const hint = secondaryHint ? `${primaryHint} · ${secondaryHint}` : primaryHint;
-  return (
-    <OperationalSummaryMetric
-      icon={Icon}
-      label={title}
-      value={value}
-      hint={isLoading ? undefined : hint}
-      isLoading={isLoading}
-      tone={accentTone[accent]}
-      onClick={onClick}
-      active={active}
-      className="h-full text-left"
-    />
   );
 }

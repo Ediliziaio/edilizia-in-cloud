@@ -1,0 +1,37 @@
+Prima delle correzioni, riproduzioni su pagina simulata e gestori WhatsApp
+   × mostra nel calendario anche le ore inserite dal responsabile, senza rileggere i rapportini per autore 65ms
+   × un errore nelle richieste non diventa un falso totale 1008ms
+   × conta le ferie solo nel mese selezionato 1013ms
++   "campo_rapportini",
+      Tests  3 failed (3)
+     × non modifica né reinserisce se la selezione è incerta (1 righe) 6ms
+     × non modifica né reinserisce se la selezione è incerta (2 righe) 2ms
+     × non modifica né reinserisce se la selezione è incerta (5 righe) 2ms
+     × usa il solo giornaliero attivo anche se prima trova una bozza annullata e un collaudo 7ms
+      Tests  4 failed | 17 passed (21)
+Vitest run --maxWorkers=4 presenze rapportino rapportini rendiconto rendiconti hrMensile dailyHours whatsapp campoGiorniDiRoma refreshCommessaCampo ufficioLingua filtriElenchiRicordati
+ Test Files  217 passed (217)
+      Tests  2886 passed (2886)
+   Duration  186.00s (transform 42.65s, setup 23.17s, import 223.49s, tests 221.61s, environment 173.57s)
+Vitest run contabilitaLavoriPubblici e rendicontoAppaltoTotali
+ Test Files  2 passed (2)
+      Tests  33 passed (33)
+   Duration  2.53s (transform 628ms, setup 254ms, import 128ms, tests 875ms, environment 2.13s)
+Browser, adattatore sintetico
+PASS presenze, dettaglio, cambio mese, quattro letture per mese webkit 375
+PASS presenze, dettaglio, cambio mese, quattro letture per mese chromium 360
+PASS presenze, dettaglio, cambio mese, quattro letture per mese chromium 768
+PASS presenze, dettaglio, cambio mese, quattro letture per mese chromium 1280
+TypeScript mirato ai file modificati in src
+checked 15
+ESLint su src modificati, nessun errore o avviso
+Deno check --cached-only
+Check supabase/functions/_shared/rapportoGiornaliero.ts
+Check supabase/functions/whatsapp-ai-processor/frozenConfirmation.ts
+Check supabase/functions/whatsapp-ai-processor/tools/operaio/aggiungi_attivita_rapportino.ts
+Check supabase/functions/whatsapp-ai-processor/tools/operaio/crea_rapportino.ts
+Check supabase/functions/whatsapp-send/index.ts
+Build locale
+✓ built in 2m 7s
+mode      generateSW
+precache  23 entries (189.70 KiB)

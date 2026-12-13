@@ -1,0 +1,106 @@
+PostgreSQL 17 e PostgREST, dati sintetici
+PASS 14 migrazioni in ordine, rollback e seconda applicazione
+PASS scheda sullo schema ricostruito, un carico e un costo dopo retry
+PASS rettifica da 2,75 a 2,50, dati obsoleti respinti, costo originario invariato
+PASS fusione, differenze di prezzo, prenotazioni e codici protetti, due movimenti e 15 metri dopo retry
+Resi 20.0 5.0 15.0 0.0
+PASS costo interno 150, prezzo cliente 25, reso ulteriore zero, conflitto due salvataggi
+PASS 64 bozza, conferma ripetuta, 20→15, conflitto, disponibilità e unità, riapertura, annullamento
+PASS cantiere 1 458 424 34
+PASS cantiere 2 286 248 38
+PASS cantiere 3 352 306 46
+PASS cantiere 4 352 310 42
+PASS cantiere 5 203 173 30
+PASS cantiere 6 292 256 36
+PASS BIMESTRE 6 ODA, 178 DDT, 278 XML, 169 valorizzazioni, euro 16522 rapporti 113 metri 1943 1717 226
+PASS HTTP doppia conferma simultanea, permessi, consumo 20 e saldo 80
+PASS 80 due conferme DDT HTTP simultanee
+PASS HTTP consegna diretta 100, uso 30, residuo 70, deposito invariato e una bozza da rapportino
+PASS HTTP fattura successiva al consumo, costo 1000 una volta, saldo 70
+PASS 14/84/91 duplicato con nuovo UUID respinto, interruzione e ripresa del lotto 1100 invii, 1000 poi 0
+PASS backup pre-migrazione ripristinato su database vuoto, 14 impronte invariate
+Seconda verifica, sequenza storica
+PASS 14 migrazioni in ordine, rollback e seconda applicazione
+PASS scheda sullo schema ricostruito, un carico e un costo dopo retry
+PASS rettifica da 2,75 a 2,50, dati obsoleti respinti, costo originario invariato
+PASS fusione, differenze di prezzo, prenotazioni e codici protetti, due movimenti e 15 metri dopo retry
+PASS costo interno 150, prezzo cliente 25, reso ulteriore zero, conflitto due salvataggi
+PASS 64 bozza, conferma ripetuta, 20→15, conflitto, disponibilità e unità, riapertura, annullamento
+PASS backup pre-migrazione ripristinato su database vuoto, 14 impronte invariate
+TRASFERIMENTO SUPERATO - 100 iniziali, 30 trasferiti, 20 usati, 70 in sede e 10 in cantiere, 11 respinti, 10 restituiti, totale 80
+INVENTARIO SUPERATO - conteggio 97 su 100, doppia conferma, unico scarico di 3, fotografia obsoleta respinta
+INSUFFICIENTE SUPERATO - richiesta 101 su 100 respinta senza effetti parziali
+DEPOSITI SUPERATO - 100 iniziali, 70 alla partenza e 30 a destinazione anche dopo retry
+CANTIERI SUPERATO - rettifica obsoleta bloccata, 70 centrali, 18 in A e 12 in B
+PERDITE SUPERATO - due smaltiti per danno e due smarriti, causali conservate nei conteggi, saldo 96
+MULTIPLO SUPERATO - 15 m e 8 kg, doppia approvazione, modifica a 6 kg, due voci, piano e stock centrale invariati
+RAPIDO SUPERATO - 95 riservati su 100, scarico di 6 respinto e ricevuta decimale da 5.75 a 3.75
+ORIGINI SUPERATO - 15 acquistati, 7 cliente, 3 da verificare, tre righe, nessuna movimentazione implicita, scarico cliente respinto
+PASS ricezione: retry condiviso e proposta obsoleta; 2 ricezioni, 4 m, 2 movimenti
+PASS fatture: due imputazioni concorrenti, una quota di 3 m sulla ricezione da 4 m
+PASS DDT reale: retry condiviso e residuo obsoleto; 2 consegne, 2 m, 2 movimenti
+PASS autonoma-prima: il secondo ingresso è stato respinto, 1 m e 1 movimento
+PASS ddt-prima: il secondo ingresso è stato respinto, 1 m e 1 movimento
+PASS registri: DDT 2 m, reso 1 m, ricezione 1 m; ricalcolo conserva 2 m e rifiuta resi anomali
+PASS legacy: possibile duplicato blocca ricalcolo e ricezione senza cambiare quantità o movimenti
+PASS quota documentale: il collegamento DDT non incrementa contatore o giacenza
+PASS saldo storico ambiguo: ricalcolo e ricezione bloccati, dati preservati
+PASS fingerprint: unità, movimento, stock e destinazione invalidano anteprima a quantità invariata
+PASS fingerprint: scansioni e saldi compensati invalidano anteprima
+PASS fingerprint: cambio fra due origini reso valide invalida anteprima
+PASS preview/ddt: nuova ricezione invalida il piano precedente; 1 m e 1 movimento
+PASS preview/goods: nuova ricezione invalida il piano precedente; 1 m e 1 movimento
+PASS movimento rapido: null, zero e negativo respinti, un solo scarico concorrente da 6 su 10 e saldo 4
+test_fattura_parziale_non_valorizza_il_residuo (test_autonomous_invoice.FatturaDemo) ... ok
+test_lettore_e_azienda_esterna_non_possono_collegare_fattura (test_autonomous_invoice.FatturaDemo) ... ok
+test_nota_credito_parziale_non_crea_movimenti (test_autonomous_invoice.FatturaDemo) ... ok
+test_periodo_chiuso_non_rivaluta_movimento (test_autonomous_invoice.FatturaDemo) ... ok
+test_ricezione_fattura_retry_senza_duplicati (test_autonomous_invoice.FatturaDemo) ... ok
+test_01_same_request_concurrent_uses_one_carico (test_autonomous_invoice_concurrency.FatturaConcorrenza) ... ok
+test_02_competing_receipts_respect_shared_residual (test_autonomous_invoice_concurrency.FatturaConcorrenza) ... ok
+test_03_reconciliation_plan_race_applies_once (test_autonomous_invoice_concurrency.FatturaConcorrenza) ... ok
+test_04_reservation_and_issue_share_lock_order_and_residual (test_autonomous_invoice_concurrency.FatturaConcorrenza) ... ok
+test_due_fatture_non_superano_ricezione (test_autonomous_invoice_concurrency.FatturaConcorrenza) ... ok
+Ran 10 tests in 79.027s
+OK
+PASS riferimento documentale: stessa fattura ammessa; altra fattura e seconda valorizzazione respinte; un solo movimento
+PASS cantiere XML: ordine 100, una consegna 100, una valorizzazione 1000, consumo e bozza 30, residuo 70, centrale invariato
+PASS consumo anticipato: saldo -30 prima della conferma DDT, poi 70 con la stessa bozza e senza ulteriori carichi
+PASS cantiere XML: ordine 100, una consegna 100, una valorizzazione 1000, consumo e bozza 30, residuo 70, centrale invariato
+PASS costi fase: lettore e dipendente esterno esclusi, ordine parziale escluso, ripristino senza duplicati
+PREZZI ordine, valorizzazione DDT, importo della bozza [200.0, 220.0, 0.0] costo di fase 220.0
+PASS una fattura XML, due DDT e retry: 4 m, due movimenti, costo medio 25, due valorizzazioni
+Componente prelievo
+PASS prelievo, confezioni, unità incompatibile, rimozione webkit 375
+PASS prelievo, confezioni, unità incompatibile, rimozione chromium 360
+PASS prelievo, confezioni, unità incompatibile, rimozione chromium 1280
+Piano acquisti, ms prima e dopo
+{"benchmark":"piano-5000","misure":[3910,3408,3233]}
+{"benchmark":"piano-5000","misure":[242,250,261]}
+Diagnostica TypeScript mirata per file
+src/components/orders/materiali/MaterialiPerFase.tsx 0
+src/components/orders/materiali/PianoAcquistiComputo.tsx 0
+src/components/warehouse/UscitaMerceSheet.tsx 0
+src/lib/distinta/consumiMateriali.ts 0
+src/lib/distinta/pianoAcquisti.ts 0
+src/test/logic/consumiMateriali.test.ts 0
+src/test/logic/pianoAcquistiComputo.test.ts 0
+src/test/ui/pianoAcquistiComputo.test.tsx 0
+src/test/ui/prelievoConfermaP1.test.tsx 0
+src/test/logic/pianoCaricoERP.test.ts 0
+final71
+{"benchmark":"piano-5000","misure":[1703,2960,2580]}
+ Test Files  232 passed (232)
+      Tests  2739 passed | 2 skipped (2741)
+   Duration  654.05s (transform 93.33s, setup 43.16s, import 415.62s, tests 296.80s, environment 391.78s)
+extra71
+{"benchmark":"piano-5000","misure":[690,1113,799]}
+ Test Files  7 passed (7)
+      Tests  123 passed (123)
+   Duration  35.02s (transform 7.34s, setup 1.30s, import 29.48s, tests 21.18s, environment 10.31s)
+pre72
+ Test Files  5 passed (5)
+      Tests  30 passed (30)
+   Duration  35.17s (transform 3.28s, setup 1.32s, import 16.94s, tests 27.80s, environment 9.29s)
+✓ 11838 modules transformed.
+✓ built in 3m 40s

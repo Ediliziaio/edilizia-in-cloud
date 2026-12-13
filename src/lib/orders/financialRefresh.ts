@@ -25,7 +25,8 @@ const prefixes = new Set([
 // Gli acquisti cambiano insieme documento, quantità, prezzi e conto economico.
 // Nessun polling globale: si avvisano le altre schede soltanto dopo un salvataggio.
 const purchasingPrefixes = new Set([
-  'material-procurement', 'material-procurement-unmapped', 'po-item-coverage', 'po-item-coverage-panel',
+  'warehouse', 'prelievi-rendiconto', 'campo-materiali-cantiere', 'fabbisogno-materiali', 'piano-acquisti-computo',
+  'costi-materiali-fasi', 'material-procurement', 'material-procurement-unmapped', 'po-item-coverage', 'po-item-coverage-panel',
   'linked-purchase-orders', 'oes-oda', 'commessa-bolle-ddt', 'commessa-fatture-fornitori',
   'generale-controllo-forniture', 'generale-materiali-operazione', 'generale-piano-reale', 'commessa-generale-riepilogo',
   'ddt-ricezione', 'ddt-consegne', 'ddt-controllo-ordini', 'ddt-righe-ordine', 'oda-residui-destinazioni', 'ddt-righe-ordini-citati',
@@ -34,7 +35,7 @@ const purchasingPrefixes = new Set([
   'fattura-collegamenti', 'fattura-ddt-riepilogo', 'fattura-collega-commesse', 'fattura-confronto', 'purchase-orders', 'purchase-order-items',
   // Una destinazione DDT può aggiornare anche la ripartizione del costo della fattura.
   'company-costs', 'costs', 'scadenzario', 'fatture-ricevute', 'fattura-ricevuta-riepilogo',
-  'order-items', 'order_items', 'materiali-per-fase', 'materiali', 'oda-contabilita',
+  'order-items', 'order_items', 'materiali-per-fase', 'consumi-materiali', 'campo-materiali-gia-usati', 'materiali', 'oda-contabilita',
   'oda-pagamenti-riepilogo', 'commessa-impegni-acquisti', 'order-economics-canonical', 'orders',
 ]);
 export function isPurchasingQuery(key: readonly unknown[]) {

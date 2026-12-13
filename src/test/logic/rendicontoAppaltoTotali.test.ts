@@ -113,3 +113,14 @@ describe("righe per giorno", () => {
     expect(righePerGiorno([])).toEqual([]);
   });
 });
+
+it("T19 · il margine diretto sulle quattro componenti confermate esclude una bozza",()=>{
+  const righe = [3000,2500,500,1000].map((costo,i)=>{
+    const importo = [4000,3500,1000,1500][i];
+    return r({importo,costo_interno:costo,margine:importo-costo});
+  });
+  const bozza = r({stato:"bozza",importo:600,costo_interno:300,margine:300});
+  expect(totaliRendiconto([...righe,bozza])).toMatchObject({
+    confermato:10000,inBozza:600,costo:7000,margine:3000,marginePct:30,righeSenzaCosto:0,
+  });
+});

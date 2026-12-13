@@ -35,25 +35,30 @@ export function MovementReviewDialog({ open, operation, warehouse, counterpart, 
   const incoming = operation === "carico";
   const [verified, setVerified] = useState(false);
   const ambiguous = entries.some((entry) => entry.ambiguous);
+  const byId = new Map(balances?.map(balance => [balance.id, balance]));
+  const totals = new Map<string, number>();
+  for (const entry of entries) {
+    if (entry.stockItemId) totals.set(entry.stockItemId, (totals.get(entry.stockItemId) ?? 0) + entry.quantity);
+  }
   return <Dialog open={open} onOpenChange={(value) => { if (!pending) onOpenChange(value); }}>
-    <DialogContent className="max-h-[90svh] max-w-3xl overflow-y-auto">
+    <DialogContent struttura="scorrevole" className="max-w-3xl">
       <DialogHeader><DialogTitle>{incoming ? t("Controlla il carico") : t("Controlla il prelievo")}</DialogTitle><DialogDescription>{t("Verifica magazzino, articoli e quantità prima di registrare il movimento.")}</DialogDescription></DialogHeader>
-      <dl className="grid gap-3 rounded-xl bg-eic-navy-deep p-4 text-white sm:grid-cols-3">
+      <dl className="grid grid-cols-2 gap-2 rounded-lg bg-eic-navy-deep p-3 text-sm text-white sm:grid-cols-[1fr_1fr_auto] [&>div]:min-w-0 [&_dd]:break-words">
         <div><dt className="text-xs text-blue-100">{incoming ? t("Magazzino di arrivo") : t("Magazzino di partenza")}</dt><dd className="mt-1 font-semibold">{warehouse}</dd></div>
         <div><dt className="text-xs text-blue-100">{incoming ? t("Fornitore / riferimento") : t("Destinazione")}</dt><dd className="mt-1 font-semibold">{counterpart || t("Non indicato")}</dd></div>
-        <div><dt className="text-xs text-blue-100">{t("Righe da registrare")}</dt><dd className="mt-1 text-xl font-semibold">{entries.length}</dd></div>
+        <div className="col-span-2 flex items-center gap-2 sm:col-span-1 sm:block"><dt className="text-xs text-blue-100">{t("Righe da registrare")}</dt><dd className="mt-1 font-semibold">{entries.length}</dd></div>
       </dl>
-      <ul aria-label={t("Articoli da confermare")} className="max-h-[40vh] divide-y overflow-y-auto rounded-xl border">
+      <ul aria-label={t("Articoli da confermare")} className="divide-y rounded-lg border">
         {entries.map((entry) => <li key={entry.clientUuid} className="space-y-1 p-3">
-          <div className="flex items-start justify-between gap-3"><span className="font-medium">{entry.itemName || t("Articolo da associare")}</span><span className="shrink-0 font-semibold tabular-nums">{Number(entry.quantity).toLocaleString(intlCampo(), { maximumFractionDigits: 6 })} {entry.unitOfMeasure || t("unità")}</span></div>
+          <div className="flex items-start justify-between gap-3"><span className="min-w-0 break-words font-medium">{entry.itemName || t("Articolo da associare")}</span><span className="shrink-0 font-semibold tabular-nums">{Number(entry.quantity).toLocaleString(intlCampo(), { maximumFractionDigits: 6 })} {entry.unitOfMeasure || t("unità")}</span></div>
           {(() => {
-            const balance = balances?.find((row) => row.id === entry.stockItemId);
+            const balance = entry.stockItemId && byId.get(entry.stockItemId);
             if (!balance) return null;
-            const total = entries.filter((row) => row.stockItemId === entry.stockItemId).reduce((sum, row) => sum + row.quantity, 0);
+            const total = totals.get(balance.id) ?? 0;
             const nextQuantity = balance.quantity + (incoming ? total : -total);
             const nextReserved = balance.reserved - (incoming ? 0 : Math.min(total, ownReservations?.get(entry.stockItemId ?? "") ?? 0, balance.reserved));
             return <dl className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-2 text-xs" aria-label={t("Saldi previsti {itemName}", { itemName: String(entry.itemName ?? "") })}>
-              {[["Giacenza", balance.quantity, nextQuantity], ["Impegnato", balance.reserved, nextReserved], ["Disponibile", balance.quantity - balance.reserved, nextQuantity - nextReserved]].map(([label, before, after]) => <div key={label}><dt className="text-muted-foreground">{t(String(label))}</dt><dd className="mt-1 font-medium tabular-nums">{fmt(Number(before))} → {fmt(Number(after))}</dd></div>)}
+              {[["Giacenza", balance.quantity, nextQuantity], ["Impegnato", balance.reserved, nextReserved], ["Disponibile", balance.quantity - balance.reserved, nextQuantity - nextReserved]].map(([label, before, after]) => <div key={label}><dt className="text-muted-foreground">{t(String(label))}</dt><dd className="mt-1 break-words font-medium tabular-nums">{fmt(Number(before))} → {fmt(Number(after))}</dd></div>)}
             </dl>;
           })()}
           {entry.ambiguous && <p className="text-xs font-medium text-amber-700">{t("Associazione da verificare")}</p>}

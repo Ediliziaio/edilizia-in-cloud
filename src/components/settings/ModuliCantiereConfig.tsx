@@ -1,15 +1,16 @@
+import "./ModuliCantiereConfig.css";
+import type { RegoleCampo } from "@/lib/campo/regoleCampo";
 import { RILEVAZIONI_MEZZI } from "@/lib/campo/rilevazioniMezzi";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Impostazioni → Rapportini e presenze: quali parti del rapportino usa l'azienda, i suoi campi e i modelli di verbale.
- * Si salva a parte dalle regole del flusso, perché è un altro documento. Da telefono non c'è: si configura da tablet o
- * computer, il telefono compila.
+ * La pagina integrata permette di provare il modulo anche da telefono.
  *
  * Un campo che ha già dati non cambia tipo e, eliminandolo, si archivia: i documenti scritti restano leggibili.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, GripVertical, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -28,7 +29,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { presetPerSettore, type PresetModulo } from "@/lib/campo/moduliPreset";
 import { useLibreriaModuli } from "@/hooks/useLibreriaModuli";
-import { AnteprimaModuloDialog } from "@/components/settings/AnteprimaModuloDialog";
+import { AnteprimaModuloDialog, VistaModulo } from "@/components/settings/AnteprimaModuloDialog";
 import { NOMI_BLOCCHI } from "@/lib/campo/anteprimaModulo";
 import {
   BLOCCHI_STANDARD, AVANZAMENTO_COME_OGGI, MATERIALI_COME_OGGI, MAX_UNITA_MATERIALE, SCHEMA_COME_OGGI, SORGENTI_MATERIALE, UNITA_MATERIALE_STANDARD,
@@ -67,10 +68,13 @@ function Scelta<T extends string>({ etichetta, aria, value, opzioni, disabled, o
 }
 
 /** Esportato anche per la libreria di settore dell'area superadmin (AdminSettingsModuliCantiere). */
-export function EditorCampi({ tipoModulo, campi, uso, bloccato, onChange }: {
-  tipoModulo: TipoModulo; campi: CampoModulo[]; uso: Record<string, number>; bloccato: boolean; onChange: (c: CampoModulo[]) => void;
+export function EditorCampi({ evidenzia, tipoModulo, campi, uso, bloccato, onChange }: {
+  evidenzia?: (key: string) => void; tipoModulo: TipoModulo; campi: CampoModulo[]; uso: Record<string, number>; bloccato: boolean; onChange: (c: CampoModulo[]) => void;
 }) {
   const tr = useT();
+  const origine = useRef<string | null>(null);
+  const [destinazione, setDestinazione] = useState<string | null>(null);
+  const fineTrascinamento = () => { origine.current = null; setDestinazione(null); };
   const [apertoCampo, setApertoCampo] = useState<string | null>(null);
   const attivi = campi.filter(c => !c.archiviato);
   const archiviati = campi.filter(c => c.archiviato);
@@ -117,8 +121,29 @@ export function EditorCampi({ tipoModulo, campi, uso, bloccato, onChange }: {
         const aperto = apertoCampo === c.chiave;
         const usato = uso[c.chiave] ?? 0;
         return (
-          <div key={c.chiave} className="space-y-2 rounded-lg border p-3">
+          <div key={c.chiave} className="space-y-2 rounded-lg border p-3"
+            data-evidenza={destinazione === c.chiave || undefined}
+            onFocusCapture={() => evidenzia?.("campo-" + c.chiave)}
+            onDragOver={e => {
+              if (bloccato || !origine.current) return;
+              e.preventDefault();
+              setDestinazione(c.chiave);
+            }}
+            onDrop={e => {
+              const da = attivi.findIndex(a => a.chiave === origine.current);
+              fineTrascinamento();
+              if (bloccato || da < 0 || da === i) return;
+              e.preventDefault();
+              sposta(da, i - da);
+              evidenzia?.("campo-" + attivi[da].chiave);
+            }}>
             <div className="flex flex-wrap items-end gap-2">
+              {!bloccato && <span draggable title={tr("Trascina per spostare il campo")} className="cursor-grab py-2 text-muted-foreground"
+                onDragStart={e => {
+                  origine.current = c.chiave;
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("application/x-campo-modulo", c.chiave);
+                }} onDragEnd={fineTrascinamento}><GripVertical className="h-5 w-5" /></span>}
               <label className="grid min-w-48 flex-1 gap-1 text-xs text-muted-foreground">{tr("Nome")}
                 <Input aria-label={tr("Nome del campo {n}", { n: String(n ?? "") })} value={c.etichetta} maxLength={80} disabled={bloccato} onChange={e => cambia(i, { etichetta: e.target.value, etichette: undefined })} className="h-9" />
               </label>
@@ -152,7 +177,7 @@ export function EditorCampi({ tipoModulo, campi, uso, bloccato, onChange }: {
               </Button>
               {!aperto && riassunto(c) && <span className="text-xs text-muted-foreground">{riassunto(c)}</span>}
             </div>
-            {aperto && <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
+            {aperto && <div className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))]">
               {c.tipo === "number" && <label className="grid gap-1 text-xs text-muted-foreground">{tr("Unità")}
                 <Input aria-label={tr("Unità del campo {n}", { n: String(n ?? "") })} value={c.unita ?? ""} maxLength={12} disabled={bloccato} onChange={e => cambia(i, { unita: e.target.value || undefined })} className="h-9" />
               </label>}
@@ -256,7 +281,7 @@ function EditorMateriali({ config, bloccato, onChange }: {
           </Button>}
         </div>}
       </div>
-      <div className="grid gap-1 sm:grid-cols-2">
+      <div className="grid gap-x-6 gap-y-1 [grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))]">
         <label className="flex min-h-10 items-center justify-between gap-3 text-sm">
           {tr("Quantità obbligatoria")}
           <Switch aria-label={tr("Quantità obbligatoria")} checked={config.quantita_obbligatoria} disabled={bloccato}
@@ -340,9 +365,18 @@ const erroreSalvataggio = (e: unknown) => {
 interface Bozza { id: string | null; nome: string; schema: ModuloSchema; attivo: boolean }
 
 /** Quello che la pagina deve sapere per salvare tutto con il suo unico bottone. */
-export interface StatoModulo { modificato: boolean; inCorso: boolean; salva: () => Promise<boolean>; annulla: () => void }
+export interface ModuloGuida extends Bozza {
+  modelli: PresetModulo[];
+  aggiorna: (schema: ModuloSchema) => boolean;
+}
 
-export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: TipoModulo; evidenziate?: Record<string, boolean>; onStato?: (stato: StatoModulo) => void }) {
+export interface StatoModulo {
+  guida?: () => ModuloGuida | null;
+  prepara: () => import("@/hooks/useRegoleCampo").ModelloDaSalvare | null;
+  confermato: (id: string) => void;
+  modificato: boolean; inCorso: boolean; salva: () => Promise<boolean>; annulla: () => void }
+
+export function ModuliCantiereConfig({ tipo, regole, evidenziate, onStato, bloccatoDaPagina = false }: { tipo: TipoModulo; regole?: RegoleCampo; bloccatoDaPagina?: boolean; evidenziate?: Record<string, boolean>; onStato?: (stato: StatoModulo) => void }) {
   const t = useT();
   const { effectiveCompany, role } = useAuth();
   const permessi = usePermissions();
@@ -350,7 +384,7 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
   const companyId = effectiveCompany?.id;
   const puoModificare = !permessi.isLoading && (role === "company_admin" || role === "super_admin" || !!permessi.canEditSettingsOrders);
   const { data: moduli = [], isLoading, isError, refetch } = useModuliAzienda(companyId, tipo);
-  const { data: uso = {} } = useUsoModulo(companyId, tipo);
+  const { data: uso = {}, isLoading: caricaUso, isError: erroreUso, refetch: rileggiUso } = useUsoModulo(companyId, tipo);
   const { data: assegnazioni = [] } = useAssegnazioniModuli(companyId, tipo);
   const { data: lingueAzienda = [] } = useLingueAzienda(companyId);
   // I modelli di partenza: dalla libreria di piattaforma, quelli del settore dichiarato in anagrafica in testa.
@@ -358,25 +392,57 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
   const modelli = useMemo(() => presetPerSettore(libreria, effectiveCompany?.sector), [libreria, effectiveCompany?.sector]);
   const [parametri, setParametri] = useSearchParams();
   const salva = useSalvaModulo(companyId);
+  const [evidenza, evidenzia] = useState<string>();
+  const pannello = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const box = pannello.current;
+    const riga = box?.querySelector('[data-evidenza="true"]');
+    if (!box || !riga || box.scrollHeight <= box.clientHeight) return;
+    const area = box.getBoundingClientRect();
+    const campo = riga.getBoundingClientRect();
+    if (campo.bottom > area.bottom || campo.top < area.top + (box.querySelector(".modulo-testata")?.clientHeight ?? 0)) {
+      box.scrollTop += campo.top - area.top - box.clientHeight / 2;
+    }
+  }, [evidenza]);
   const [bozza, setBozza] = useState<Bozza | null>(null);
   const [apertoId, setApertoId] = useState<string | null>(null);
-  useSettingsDraftGuard(bozza != null || salva.isPending);
+  useSettingsDraftGuard(!onStato && (bozza != null || salva.isPending));
   const salvaOra = useRef<() => Promise<boolean>>(async () => true);
+  const guidaOra = useRef<ModuloGuida | null>(null);
+  const preparaOra = useRef<StatoModulo["prepara"]>(() => null);
   const modificato = bozza != null;
   useEffect(() => {
-    onStato?.({ modificato, inCorso: salva.isPending, salva: () => salvaOra.current(), annulla: () => setBozza(null) });
+    onStato?.({ guida: () => guidaOra.current, prepara: () => preparaOra.current(), confermato: id => { setApertoId(id); setBozza(null); }, modificato, inCorso: salva.isPending, salva: () => salvaOra.current(), annulla: () => setBozza(null) });
   }, [onStato, modificato, salva.isPending]);
 
   // Quale modulo si sta modificando. Per il rapportino, finché nessuno ne apre un altro, è il predefinito: con un solo
   // modulo è esattamente quello che si apriva prima del 08/12/2026.
   const scelto = moduli.find(m => m.id === apertoId);
-  const aperto = tipo === "rapportino" ? (scelto ?? moduli.find(m => m.predefinito) ?? (moduli[0] as ModuloAzienda | undefined)) : scelto;
+  const aperto = bozza?.id === null ? undefined : tipo === "rapportino" ? (scelto ?? moduli.find(m => m.predefinito) ?? (moduli[0] as ModuloAzienda | undefined)) : scelto;
   const base: Bozza | null = useMemo(() => {
     if (aperto) return { id: aperto.id, nome: aperto.nome, schema: aperto.schema, attivo: aperto.attivo };
     return tipo === "rapportino" ? { id: null, nome: "Rapportino", schema: SCHEMA_COME_OGGI, attivo: true } : null;
   }, [aperto, tipo]);
   const corrente = bozza ?? base;
-  const bloccato = !puoModificare || salva.isPending;
+  const bloccato = !puoModificare || salva.isPending || bloccatoDaPagina || !!caricaUso || !!erroreUso;
+
+  useEffect(() => {
+    if (!corrente || tipo !== "rapportino" || bloccato || isLoading || isError) {
+      guidaOra.current = null;
+      return;
+    }
+    guidaOra.current = {
+      ...corrente, modelli,
+      aggiorna(schema) {
+        const ora = guidaOra.current;
+        if (!ora || ora.id !== corrente.id || ora.schema !== corrente.schema || ora.nome !== corrente.nome ||
+            ora.attivo !== corrente.attivo || JSON.stringify(ora.modelli) !== JSON.stringify(modelli)) return false;
+        if (schema !== corrente.schema) setBozza({ ...corrente, schema });
+        return true;
+      },
+    };
+    return () => { guidaOra.current = null; };
+  }, [corrente, tipo, bloccato, isLoading, isError, modelli]);
 
   const cambiaSchema = (parte: Partial<ModuloSchema>) => { if (corrente && !bloccato) setBozza({ ...corrente, schema: { ...corrente.schema, ...parte } }); };
 
@@ -390,11 +456,14 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
   };
 
   // Un modulo nuovo accanto a quelli che ci sono: resta una bozza finché non si salva.
+  const puoSostituire = () => !bloccato && (!bozza || window.confirm(t("Scartare le modifiche non salvate a questo modello?")));
   const nuovoDaPreset = (p: PresetModulo) => {
+    if (!puoSostituire()) return;
     setApertoId(null);
     setBozza({ id: null, nome: p.nome, schema: p.schema, attivo: true });
   };
   const duplica = (m: ModuloAzienda) => {
+    if (!puoSostituire()) return;
     setApertoId(null);
     setBozza({ id: null, nome: `${m.nome} (copia)`.slice(0, 80), schema: m.schema, attivo: true });
   };
@@ -402,7 +471,7 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
     <>
       <ElencoModuli tipo={tipo} moduli={moduli} assegnazioni={assegnazioni} companyId={companyId} apertoId={aperto?.id ?? null}
         puoModificare={puoModificare} bloccato={bloccato} preset={modelli}
-        onApri={id => { setBozza(null); setApertoId(id); }} onNuovo={nuovoDaPreset} onDuplica={duplica} />
+        onApri={id => { if (!puoSostituire()) return; setBozza(null); setApertoId(id); }} onNuovo={nuovoDaPreset} onDuplica={duplica} />
       {bozza?.id === null && <p className="text-xs text-amber-700 dark:text-amber-400">{t("Modulo nuovo, non ancora salvato.")}</p>}
     </>
   );
@@ -411,7 +480,7 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
   // salva. Nessuna squadra cambia modulo finché il titolare non preme Salva.
   const chiesto = parametri.get("modello");
   useEffect(() => {
-    if (!chiesto || !corrente || bloccato) return;
+    if (!chiesto || !corrente || bloccato || isLoading || isError || bozza) return;
     const m = modelli.find(x => x.id === chiesto);
     if (!m) return;
     const nuove = new Set(m.schema.campi.map(c => c.chiave));
@@ -423,28 +492,34 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
     setParametri(resto, { replace: true });
     // Una volta sola, all'arrivo: le dipendenze mutevoli (bozza, uso) non devono rilanciarlo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chiesto, modelli.length, bloccato]);
+  }, [chiesto, modelli.length, bloccato, isLoading, isError]);
 
-  const conferma = async (): Promise<boolean> => {
-    if (!corrente || bloccato) return false;
+  const prepara: StatoModulo["prepara"] = () => {
+    if (!corrente || bloccato) return null;
     const schema = fissaChiavi(corrente.schema);
     const errori = [
       ...(corrente.nome.trim() ? [] : [t("Dai un nome al modello.")]),
       ...validaSchema(schema),
       ...validaModifica(aperto?.schema ?? SCHEMA_COME_OGGI, schema, uso),
     ];
-    if (errori.length) { toast.error(t(errori[0])); return false; }
+    if (errori.length) { toast.error(t(errori[0])); return null; }
+    return { id: corrente.id, tipo, nome: corrente.nome.trim(), schema, attivo: corrente.attivo };
+  };
+  const conferma = async (): Promise<boolean> => {
+    const payload = prepara();
+    if (!payload) return false;
     try {
-      const id = await salva.mutateAsync({ id: corrente.id, tipo, nome: corrente.nome.trim(), schema, attivo: corrente.attivo });
+      const id = await salva.mutateAsync(payload);
+      if (!id) throw new Error("Conferma assente");
       setApertoId(id);
       setBozza(null);
       if (!onStato) toast.success(t("Modello salvato"));
       return true;
     } catch (e) { toast.error(t(erroreSalvataggio(e))); return false; }
   };
-  useEffect(() => { salvaOra.current = conferma; });
+  useEffect(() => { salvaOra.current = conferma; preparaOra.current = prepara; });
 
-  if (mobile || !companyId) return null;
+  if ((mobile && !onStato) || !companyId) return null;
   if (isLoading) return null;
   if (isError) {
     return <Alert variant="destructive"><AlertDescription className="flex flex-wrap items-center gap-3">
@@ -460,15 +535,40 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
     </div>
   );
 
+  const aziendaProva = !permessi.isLoading && permessi.canViewOrders ? companyId : undefined;
+  const confronto = tipo === "rapportino" && bozza && base && bozza.id === base.id ? base.schema : undefined;
+  const anteprima = onStato && corrente && <aside ref={pannello} aria-label={t("Anteprima")} className="modulo-risultato min-w-0 rounded-xl border bg-muted/30">
+    <div className="modulo-testata flex items-center justify-between gap-2 border-b bg-background px-4 py-3">
+      <div className="min-w-0">
+        <h3 className="truncate text-sm font-semibold">{corrente.nome || t("Anteprima")}</h3>
+        <span className="text-xs text-muted-foreground">{t("Dati di esempio")}</span>
+      </div>
+      <span className={tipo === "rapportino" ? "modulo-espandi" : undefined}><AnteprimaModuloDialog regole={regole} attivo={corrente.attivo} modelli={modelli} aziendaProva={aziendaProva} precedente={confronto} tipo={tipo} schema={corrente.schema} nome={corrente.nome} /></span>
+    </div>
+    <div className="p-3">
+      <VistaModulo regole={regole} attivo={corrente.attivo} modelli={modelli} aziendaProva={aziendaProva} precedente={confronto} evidenza={evidenza} key={corrente.id ?? "nuovo"} schema={corrente.schema} nome={corrente.nome} tipo={tipo} />
+    </div>
+  </aside>;
+  const griglia = onStato ? "modulo-con-anteprima" : "";
+  const avvisoUso = erroreUso && <Alert variant="destructive"><AlertDescription>
+    {t("Non riesco a verificare quali campi sono già in uso.")} <Button type="button" variant="outline" onClick={() => rileggiUso()}>{t("Riprova")}</Button>
+  </AlertDescription></Alert>;
   if (tipo === "rapportino" && corrente) {
     return (
-      <>
+      <div className={onStato ? "modulo-spazio" : undefined}>
+      <div className={griglia}>
+        {onStato && <div className="modulo-apri flex items-center justify-between gap-2 border-b bg-background py-2">
+          <span className="truncate text-sm font-semibold">{corrente.nome}</span>
+          <AnteprimaModuloDialog regole={regole} attivo={corrente.attivo} modelli={modelli} aziendaProva={aziendaProva} precedente={confronto} tipo={tipo} schema={corrente.schema} nome={corrente.nome} />
+        </div>}
+        <div className="min-w-0 space-y-4">
+        {avvisoUso}
         <SezioneImpostazione id="parti" titolo={t("Parti del rapportino")} evidenziata={evidenziate?.parti}
-          descrizione={t("Spegnere nasconde solo l’inserimento: quello che è già scritto resta nei rapportini.")}>
-          <div className="space-y-3 p-4">
+          descrizione={t("Scegli cosa può compilare la squadra. I dati già registrati restano disponibili.")}>
+          <div className="modulo-opzioni space-y-3 p-4">
             {elenco}
             <div className="flex flex-wrap items-end gap-3">
-              <label className="grid min-w-56 flex-1 gap-1 text-xs text-muted-foreground">{t("Nome del modulo")}
+              <label className="grid min-w-0 flex-1 sm:min-w-56 gap-1 text-xs text-muted-foreground">{t("Nome del modulo")}
                 <Input aria-label={t("Nome del modulo")} value={corrente.nome} maxLength={80} disabled={bloccato} onChange={e => setBozza({ ...corrente, nome: e.target.value })} className="h-9" />
               </label>
               <label className="flex h-9 items-center gap-2 text-xs">{t("Modulo attivo")}
@@ -477,21 +577,25 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
             </div>
             {aperto && <AssegnazioniModulo companyId={companyId} modulo={aperto} assegnazioni={assegnazioni} bloccato={bloccato} />}
             {puoModificare && <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-muted-foreground">{t("Parti da un modello:")}</span>
+              <details className="min-w-0 flex-1" open={!onStato}>
+                <summary className="cursor-pointer py-2 text-sm font-medium">{t("Parti da un modello")} ({modelli.length})</summary>
+                <div className="flex flex-wrap gap-2 pb-2">
               {modelli.map(p => <Button key={p.id} type="button" variant="outline" size="sm" className="h-8"
-                title={p.descrizione} aria-label={t("Parti dal modello {nome}", { nome: t(p.nome) })} onClick={() => prendiPreset(p)}>{t(p.nome)}</Button>)}
-              <span className="ml-auto"><AnteprimaModuloDialog schema={corrente.schema} nome={corrente.nome} /></span>
+                title={p.descrizione} aria-label={t("Parti dal modello {nome}", { nome: t(p.nome) })} disabled={bloccato} onClick={() => prendiPreset(p)}>{t(p.nome)}</Button>)}
+                </div>
+              </details>
+              {!onStato && <span className="ml-auto"><AnteprimaModuloDialog regole={regole} attivo={corrente.attivo} modelli={modelli} aziendaProva={aziendaProva} precedente={confronto} tipo={tipo} schema={corrente.schema} nome={corrente.nome} /></span>}
             </div>}
-            <ul className="grid gap-x-6 md:grid-cols-2">
+            <ul className="grid gap-x-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,max(13rem,45%)),1fr))]">
               <li className="flex min-h-11 items-center justify-between gap-3 border-b text-sm"><span>{t("Ore")}</span><span className="text-xs text-muted-foreground">{t("Sempre")}</span></li>
               <li className="flex min-h-11 items-center justify-between gap-3 border-b text-sm"><span>{t("Descrizione dei lavori")}</span><span className="text-xs text-muted-foreground">{t("Sempre")}</span></li>
               {(Object.keys(PARTI) as BloccoStandard[]).map(b => (
-                <li key={b} className="border-b py-2">
-                  <div className="flex items-center justify-between gap-3 text-sm">
+                <li key={b} onFocusCapture={() => evidenzia("parte-" + b)} className="border-b py-2">
+                  <label className="flex items-center justify-between gap-3 text-sm">
                     <span>{t(PARTI[b].nome)}</span>
                     <Switch aria-label={t(PARTI[b].nome)} checked={corrente.schema.blocchi[b]} disabled={bloccato}
-                      onCheckedChange={v => cambiaSchema({ blocchi: { ...corrente.schema.blocchi, [b]: v } })} />
-                  </div>
+                      onCheckedChange={v => { evidenzia("parte-" + b); cambiaSchema({ blocchi: { ...corrente.schema.blocchi, [b]: v } }); }} />
+                  </label>
                   {!corrente.schema.blocchi[b] && PARTI[b].conseguenza && <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">{t(PARTI[b].conseguenza)}</p>}
                 </li>
               ))}
@@ -516,7 +620,7 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
                 </label>
               </fieldset>
             )}
-            {corrente.schema.blocchi.mezzi && <fieldset className="grid gap-2 rounded-lg border px-3 pb-2 sm:grid-cols-2 xl:grid-cols-3">
+            {corrente.schema.blocchi.mezzi && <fieldset className="grid gap-x-6 gap-y-2 rounded-lg border px-3 pb-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))]">
               <legend className="px-1 text-sm font-medium">{t("Rilevazioni dei mezzi da cantiere")}</legend>
               {RILEVAZIONI_MEZZI.map(campo => <label key={campo.chiave} className="flex min-h-10 items-center justify-between gap-3 text-sm">
                 {campo.etichetta}
@@ -531,7 +635,7 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
           descrizione={t("I dati che servono alla tua azienda, in app, dall’ufficio e nel PDF.")}>
           <div className="space-y-4 p-4">
             <RimandoRegistroCampi etichette={corrente.schema.campi.filter(c => !c.archiviato).map(c => c.etichetta)} />
-            <EditorCampi tipoModulo="rapportino" campi={corrente.schema.campi} uso={uso} bloccato={bloccato} onChange={campi => cambiaSchema({ campi })} />
+            <EditorCampi evidenzia={evidenzia} tipoModulo="rapportino" campi={corrente.schema.campi} uso={uso} bloccato={bloccato} onChange={campi => cambiaSchema({ campi })} />
             <Anteprima schema={corrente.schema} lingue={lingueAzienda} />
           </div>
         </SezioneImpostazione>
@@ -542,7 +646,10 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
           </div>
         </SezioneImpostazione>
         {barraSalva && <div className="sticky bottom-2 z-10 rounded-lg border bg-card/95 p-2 shadow-sm backdrop-blur">{barraSalva}</div>}
-      </>
+        </div>
+        {anteprima}
+      </div>
+      </div>
     );
   }
 
@@ -555,14 +662,16 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
             {puoModificare && modelli.map(p => (
               <Button key={p.id} type="button" size="sm" className="h-8" variant="ghost" title={p.descrizione}
                 aria-label={t("Nuovo verbale da {nome}", { nome: t(p.nome) })}
-                onClick={() => nuovoDaPreset(p)}><Plus className="mr-1 h-3.5 w-3.5" />{t(p.nome)}</Button>
+                disabled={bloccato} onClick={() => nuovoDaPreset(p)}><Plus className="mr-1 h-3.5 w-3.5" />{t(p.nome)}</Button>
             ))}
           </div>
         )}
+        {avvisoUso}
         {corrente && (
-          <div className="space-y-3">
+          <div className={onStato ? "modulo-spazio" : undefined}><div className={griglia}>
+          <div className="min-w-0 space-y-3">
             <div className="flex flex-wrap items-end gap-3">
-              <label className="grid min-w-56 flex-1 gap-1 text-xs text-muted-foreground">{t("Nome del modello")}
+              <label className="grid min-w-0 flex-1 sm:min-w-56 gap-1 text-xs text-muted-foreground">{t("Nome del modello")}
                 <Input aria-label={t("Nome del modello")} value={corrente.nome} maxLength={80} disabled={bloccato} onChange={e => setBozza({ ...corrente, nome: e.target.value })} className="h-9" />
               </label>
               <label className="flex h-9 items-center gap-2 text-xs">{t("Modello attivo")}
@@ -571,15 +680,25 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
               <label className="flex h-9 items-center gap-2 text-xs">{t("Compilabile dal capo in cantiere")}
                 <Switch aria-label={t("Compilabile dal capo in cantiere")} checked={corrente.schema.dal_cantiere === true} disabled={bloccato} onCheckedChange={dal_cantiere => cambiaSchema({ dal_cantiere })} />
               </label>
-              <AnteprimaModuloDialog schema={corrente.schema} nome={corrente.nome} />
+              <AnteprimaModuloDialog regole={regole} attivo={corrente.attivo} modelli={modelli} aziendaProva={aziendaProva} precedente={confronto} tipo={tipo} schema={corrente.schema} nome={corrente.nome} />
             </div>
             {aperto && <AssegnazioniModulo companyId={companyId} modulo={aperto} assegnazioni={assegnazioni} bloccato={bloccato} />}
             <div className="space-y-2">
               <p className="text-sm font-semibold">{t("Voci da controllare")}</p>
               {(corrente.schema.voci ?? []).map((v, i) => (
                 <div key={i} className="flex items-center gap-2">
-                  <Input aria-label={t("Voce {i}", { i: i + 1 })} value={v} maxLength={160} disabled={bloccato} className="h-9"
+                  <Input aria-label={t("Voce {i}", { i: i + 1 })} value={v} maxLength={160} disabled={bloccato} className="h-9 min-w-0"
                     onChange={e => cambiaSchema({ voci: (corrente.schema.voci ?? []).map((x, k) => k === i ? e.target.value : x) })} />
+                  {!bloccato && [-1, 1].map(d => (
+                    <Button type="button" key={d} variant="ghost" size="icon" className="h-9 w-9 shrink-0"
+                      aria-label={t(d < 0 ? "Sposta su la voce {i}" : "Sposta giù la voce {i}", {i:i+1})}
+                      disabled={i+d < 0 || i+d >= (corrente.schema.voci?.length ?? 0)}
+                      onClick={() => {
+                        const voci = [...(corrente.schema.voci ?? [])];
+                        [voci[i],voci[i+d]] = [voci[i+d],voci[i]];
+                        cambiaSchema({voci});
+                      }}>{d < 0 ? <ArrowUp className="h-4 w-4"/> : <ArrowDown className="h-4 w-4"/>}</Button>
+                  ))}
                   {!bloccato && <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0 text-rose-600" aria-label={t("Togli la voce {i}", { i: i + 1 })}
                     onClick={() => cambiaSchema({ voci: (corrente.schema.voci ?? []).filter((_, k) => k !== i) })}><Trash2 className="h-4 w-4" /></Button>}
                 </div>
@@ -594,6 +713,8 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato }: { tipo: Tip
             <TraduzioniModuloConfig companyId={companyId} schema={corrente.schema} bloccato={bloccato} onChange={cambiaSchema} />
             {barraSalva}
           </div>
+          {anteprima}
+          </div></div>
         )}
       </div>
     </SezioneImpostazione>

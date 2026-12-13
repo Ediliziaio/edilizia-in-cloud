@@ -171,11 +171,17 @@ describe("contratto di composizione del dettaglio commessa", () => {
   it("gli allegati non diventano modificabili per chi non può editare la commessa", () => {
     expect(value(named("OrderAttachments")[0], "editable")).toBe("{permissions.canEditOrders}");
   });
-  it("l'AI della commessa è un solo menu in testa, «Silvio AI», non un blocco in Lavorazioni", () => {
-    expect(named("SilvioCommessa")).toHaveLength(1);
+  it("la commessa usa i pulsanti dell’elenco rapportini e una sola verifica alla chiusura", () => {
+    expect(named("VerificaChiusuraCommessa")).toHaveLength(1);
+    expect(value(named("VerificaChiusuraCommessa")[0], "magazzino")).toBe("{!!permissions.canEditWarehouse}");
+    expect(value(named("VerificaChiusuraCommessa")[0], "costi")).toBe("{!!permissions.canViewCosts}");
+    expect(named("SilvioCommessa")).toHaveLength(0);
     expect(named("AllocazioneOperaiAIDialog")).toHaveLength(0);
     expect(named("ChiediASilvio")).toHaveLength(0);
-    expect(named("RapportiniUfficio")).toHaveLength(1);
+    expect(named("RapportiniUfficio")).toHaveLength(0);
+    expect(named("OrdineRapportiniCampo")).toHaveLength(1);
+    const elenco = readFileSync("src/components/orders/OrdineRapportiniCampo.tsx", "utf8");
+    expect(elenco.match(/<NuoviRapportiniUfficio\b/g)).toHaveLength(1);
   });
   it("date e appuntamenti stanno in Panoramica, visibili e modificabili", () => {
     expect(named("OrdineCliente")[0].pos).toBeLessThan(named("OrdineTempistiche")[0].pos);

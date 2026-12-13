@@ -155,3 +155,15 @@ describe("non contare due volte lo stesso lavoro", () => {
     expect(screen.queryByText(/ha già dichiarato/)).not.toBeInTheDocument();
   });
 });
+
+it.each([false,true])("rilegge prima del salvataggio e richiede conferma per una seconda squadra (%s)", async conferma => {
+  const domanda = vi.spyOn(window, "confirm").mockReturnValue(conferma);
+  try {
+    disegna([sottofase()]);
+    fireEvent.change(await screen.findByLabelText("Quantità fatta oggi di Posa pavimento gres 60x60"), {target:{value:"12"}});
+    m.lavorazioni = [sottofase({altrove_da:"rapportino",altrove_quantita:12,quantita_fatta:12})];
+    fireEvent.click(screen.getByRole("button",{name:"Salva 1 lavorazione"}));
+    await waitFor(() => expect(domanda).toHaveBeenCalledWith(expect.stringContaining("12 m²")));
+    expect(m.salvate).toEqual(conferma ? [{sottofase_id:"s2",quantita:12}] : []);
+  } finally { domanda.mockRestore(); }
+});

@@ -23,13 +23,9 @@
  * continua a dichiarare come prima, senza i numeri di contorno.
  */
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { leggiMaterialiDichiarati } from "@/lib/distinta/rapportiniApprovati";
 import { consumiPerArticolo, STATI_DICHIARATI, type ArticoloPerConsumi } from "@/lib/distinta/consumiMateriali";
 import { sommaMaterialiUsati, type GiaUsato } from "@/lib/campo/materialiGiaUsati";
-
-// campo_rapportini si legge col client senza tipi, come gli altri lettori dei rapportini.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const db = supabase as any;
 
 const VUOTA: ReadonlyMap<string, GiaUsato> = new Map();
 
@@ -48,15 +44,8 @@ export function useMaterialiGiaUsati(
     staleTime: 60_000,
     retry: false,
     queryFn: async (): Promise<ReadonlyMap<string, GiaUsato>> => {
-      let q = db.from("campo_rapportini")
-        .select("id, stato, materiali_usati")
-        .eq("order_id", orderId).eq("company_id", companyId)
-        .is("annullato_at", null).in("stato", [...STATI_DICHIARATI]);
-      if (escludiRapportinoId) q = q.neq("id", escludiRapportinoId);
-      const { data, error } = await q;
-      if (error) return VUOTA;
-      const righe = (data ?? []) as { stato: string | null; materiali_usati: unknown }[];
-
+      const righe = await leggiMaterialiDichiarati(companyId!, orderId!, escludiRapportinoId).catch((): null => null);
+      if (!righe) return VUOTA;
       const usati = new Map<string, GiaUsato>();
       // Gli articoli della commessa: il conto dell'ufficio, con le sue regole.
       if (articoli?.size) {

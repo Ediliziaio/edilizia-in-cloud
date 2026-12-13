@@ -65,7 +65,7 @@ describe("Scrivi rapportini: lavori o trasporti", () => {
     apri();
     const trasporti = screen.getByRole("radio", { name: /Rapportino trasporti/ });
     expect(trasporti).toBeDisabled();
-    expect(trasporti).toHaveTextContent("Serve il permesso Costi o Acquisti");
+    expect(trasporti).toHaveAccessibleDescription("Serve il permesso Costi o Acquisti");
   });
 });
 

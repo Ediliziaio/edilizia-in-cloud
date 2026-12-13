@@ -1,0 +1,28 @@
+Test Files  243 passed (243)
+      Tests  2595 passed | 2 skipped (2597)
+   Start at  22:04:57
+   Duration  147.73s (transform 48.06s, setup 21.71s, import 208.54s, tests 221.72s, environment 180.92s)
+
+ RUN  v4.1.12 .
+
+ ✓ src/test/logic/statoMobileDdt.test.ts > il DDT collegato a una bozza resta da fatturare in entrambe le viste 29ms
+ ✓ src/test/logic/statoMobileDdt.test.ts > il DDT emesso si vede fatturato e la rimozione del collegamento con la bozza non cambia lo stato 11ms
+ ✓ src/test/ui/materialiScaricoMagazzino.test.tsx > non arrotonda il consumo e richiede i pezzi realmente prelevati 222ms
+ ✓ src/test/ui/materialiScaricoMagazzino.test.tsx > senza il permesso di magazzino lo scarico non si offre 23ms
+ ✓ src/test/ui/materialiScaricoMagazzino.test.tsx > mostra i dichiarati non ancora approvati, e non si possono scegliere 9ms
+ ✓ src/test/ui/materialiScaricoMagazzino.test.tsx > compare anche quando da regolarizzare non c'è niente 6ms
+ ✓ src/test/ui/materialiScaricoMagazzino.test.tsx > senza niente di niente non si vede nulla 2ms
+ ✓ src/test/ui/materialiScaricoMagazzino.test.tsx > propone la riga del contratto, e la porta nello scarico 58ms
+ ✓ src/test/ui/materialiScaricoMagazzino.test.tsx > la stessa riga va anche sulla bolla, col prezzo che l'ufficio scrive 29ms
+ ✓ src/test/ui/materialiScaricoMagazzino.test.tsx > senza prezzo la bolla si fa lo stesso 22ms
+ ✓ src/test/ui/materialiScaricoMagazzino.test.tsx > «è un'altra cosa» stacca la riga, e il costo resta a parte 29ms
+ ✓ src/test/ui/materialiScaricoMagazzino.test.tsx > niente avviso se il contratto non lo prevedeva 37ms
+ ✓ src/test/ui/materialiScaricoMagazzino.test.tsx > riconosce il prodotto anche quando il nome non è identico 49ms
+ ✓ src/test/ui/materialiScaricoMagazzino.test.tsx > non sceglie il primo deposito quando lo stesso prodotto è presente in due magazzini 50ms
+ ✓ src/test/ui/materialiScaricoMagazzino.test.tsx > trova il prodotto anche oltre i primi mille articoli disponibili 46ms
+ ✓ src/test/ui/materialiScaricoMagazzino.test.tsx > somma i prelievi per lo stesso articolo prima di confermare più rapportini 53ms
+
+ Test Files  2 passed (2)
+      Tests  16 passed (16)
+   Start at  22:07:46
+   Duration  3.38s (transform 478ms, setup 305ms, import 1.89s, tests 678ms, environment 1.62s)

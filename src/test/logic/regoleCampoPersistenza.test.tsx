@@ -90,3 +90,17 @@ describe("Persistenza delle regole aziendali", () => {
     expect(qc.getQueryData(["campo-regole-azienda", "azienda"])).toBeUndefined();
   });
 });
+
+it("rifiuta una risposta parziale e aggiorna la cache solo dopo la conferma completa",async () => {
+  const {qc,wrapper} = contesto();
+  const {result} = renderHook(() => useSalvaRegoleAzienda("azienda"), {wrapper});
+  const { SCHEMA_COME_OGGI } = await import("../../../supabase/functions/_shared/moduliCantiere");
+  const modelli = [{id:"id1",tipo:"rapportino" as const,nome:"Squadra",attivo:true,schema:SCHEMA_COME_OGGI}];
+  state.rpc.mockResolvedValueOnce({data:{regole:salvate,modelli:{}},error:null});
+  await expect(result.current.pacchetto.mutateAsync({regole,modelli})).rejects.toThrow("Conferma modello assente");
+  expect(qc.getQueryData(["campo-regole-azienda","azienda"])).toBeUndefined();
+  state.rpc.mockResolvedValueOnce({data:{regole:salvate,modelli:{rapportino:"id1"}},error:null});
+  await result.current.pacchetto.mutateAsync({regole,modelli});
+  expect(state.rpc).toHaveBeenLastCalledWith("campo_configurazione_salva",{p_company_id:"azienda",p_regole:regole,p_modelli:modelli});
+  expect(qc.getQueryData(["campo-regole-azienda","azienda"])).toEqual({regole,sceltaFatta:true});
+});

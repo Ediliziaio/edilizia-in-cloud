@@ -1,0 +1,72 @@
+PASS login GoTrue amministratore, lettore e dipendente esterno
+PASS 99 saldi storici con tre sessioni, amministratore ammesso, lettore ed esterno respinti
+PASS riepilogo prima articoli 69 valore verificato
+PASS HTTP doppia conferma simultanea, permessi, consumo 20 e saldo 80
+PASS 80 due conferme DDT HTTP simultanee
+PASS HTTP consegna diretta 100, uso 30, residuo 70, deposito invariato e una bozza da rapportino
+PASS HTTP fattura successiva al consumo, costo 1000 una volta, saldo 70
+PASS 14/84/91 duplicato con nuovo UUID respinto, interruzione e ripresa del lotto 1100 invii, 1000 poi 0
+PASS riepilogo dopo articoli 70 valore verificato
+PASS lettura autenticata magazzino_righe_da_abbinare
+PASS lettura autenticata ddt_arrivate_non_fatturate
+PASS lettura autenticata ddt_discordanze
+PASS lettura autenticata get_low_stock_alerts
+HTTP /auth/v1/health 200
+404 /rest/v1/company_branding PGRST205
+HTTP /auth/v1/token 200
+404 /rest/v1/platform_feature_flags PGRST205
+403 /rest/v1/platform_settings 42501
+404 /rest/v1/platform_announcements PGRST205
+404 /rest/v1/platform_changelog_entries PGRST205
+HTTP /auth/v1/user 200
+404 /rest/v1/passaggi_chiamata PGRST205
+404 /rest/v1/rpc/gare_pilot_role PGRST202
+404 /rest/v1/rpc/conversazioni_non_lette PGRST202
+404 /rest/v1/rpc/silvio_alerts_stats PGRST202
+404 /rest/v1/rpc/get_internal_chat_sidebar_state PGRST202
+404 /rest/v1/lifecycle_notifications PGRST205
+HTTP /rest/v1/prelievi_campo 200
+404 /rest/v1/tasks_personali_e_aree PGRST205
+400 /rest/v1/campo_acquisti PGRST200
+HTTP /rest/v1/campo_acquisti 400
+HTTP /rest/v1/warehouse_stock 200
+HTTP /rest/v1/warehouse_stock 200
+HTTP /rest/v1/prelievi_campo 200
+PASS conteggio protetto di una pratica, nessun dettaglio incompleto
+PASS Chromium login dal portale, sessione dopo navigazione e articolo della copia visibile
+Righe senza DDT abbinato o scarico di deposito 13
+UM mq stati {'ordinato': 1, 'in_magazzino': 4} voci {'pz': 30}
+UM pz stati {'da_ordinare': 4, 'in_magazzino': 3, 'ordinato': 1} voci {'pz': 32}
+Quantità dichiarata 32 pz
+Vitest 31 file 470 superati
+fatturaDdtCommesse.test.ts 16 passed
+acquistiCampoCard.test.tsx 23 passed
+attrezzatureCommessa.test.tsx 8 passed
+campoRapportinoMaterials.test.tsx 40 passed
+fornitureSchedeRefresh.test.tsx 3 passed
+generaleDdtDiretti.test.tsx 4 passed
+importaFattureDialog.test.tsx 14 passed
+pianoAcquistiComputo.test.tsx 6 passed
+purchaseOrderItemRow.test.tsx 20 passed
+rapportiniUfficio.test.tsx 6 passed
+rapportiniUfficioTipo.test.tsx 6 passed
+rendicontiGiornalieri.test.tsx 18 passed
+verificaChiusuraCommessa.test.tsx 5 passed
+acquistiCatena.test.ts 31 passed
+articoloInizialeSql.test.ts 11 passed
+attrezzatureCommessa.test.ts 10 passed
+campoCommessaSync.test.ts 64 passed
+comeIeri.test.ts 3 passed
+computoFabbisognoMaster.test.ts 24 passed
+consumiMateriali.test.ts 20 passed
+costiFaseDdt.test.ts 2 passed
+ddtPrezziDaFatturaSql.test.ts 10 passed
+fatturaRicezioneAutonomaSenzaDdtSql.test.ts 16 passed
+generaleDdtDiretti.test.ts 8 passed
+importaFatture.test.ts 15 passed
+listinoMaterialiRicevuti.test.ts 9 passed
+ordinaDalFabbisogno.test.ts 6 passed
+pianoAcquistiComputo.test.ts 34 passed
+rapportiniUfficio.test.ts 21 passed
+saldiCantiere.test.ts 4 passed
+sdiNotificheConcorrenti.test.ts 13 passed
