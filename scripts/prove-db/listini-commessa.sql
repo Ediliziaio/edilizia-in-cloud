@@ -28,7 +28,7 @@ begin
  begin
   insert into public.computo_modelli_lavoro(company_id,nome,versione,contenuto) values(c,'qa',1,dati);
   raise exception 'Collisione non rilevata';
- exception when serialization_failure or unique_violation then null;end;
+ exception when sqlstate 'PT409' or unique_violation then null;end;
  insert into public.computo_modelli_lavoro(company_id,nome,versione,contenuto) values(c,'QA',2,dati);
  if (select count(*) from public.computo_modelli_lavoro where company_id=c and created_by=auth.uid())<>2 then raise exception 'Storico perso';end if;
  begin

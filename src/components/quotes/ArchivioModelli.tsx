@@ -62,7 +62,7 @@ export default function ArchivioModelli({
         contenuto: contenuto.data,
       } as never);
       if (error) {
-        if (["23505", "40001"].includes(error.code)) {
+        if (["23505", "PT409"].includes(error.code)) {
           toast.error(
             "Versione già salvata. Controlla la cronologia prima di riprovare.",
           );

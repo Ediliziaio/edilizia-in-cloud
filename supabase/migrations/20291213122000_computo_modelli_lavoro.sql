@@ -39,7 +39,7 @@ language plpgsql security invoker set search_path='' as $$
 begin
  if new.versione <> coalesce((select max(m.versione) from public.computo_modelli_lavoro m
    where m.company_id=new.company_id and lower(m.nome)=lower(new.nome)),0)+1 then
-   raise exception 'Versione superata' using errcode='40001';
+   raise exception 'Versione superata' using errcode='PT409';
  end if;
  return new;
 end $$;
