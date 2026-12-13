@@ -385,7 +385,10 @@ export function createFishToolHandler(deps: FishRuntimeDeps) {
 
 export async function initiateFishCall(db: any, fish: FishAudioClient, input: any) {
   if (input.campaignRecipientId) throw new Error("Le campagne automatiche Fish richiedono l'abilitazione della coda dedicata; usa una chiamata singola.");
-  const numbers = checked(await db.from("ai_fish_numbers").select("phone_id").eq("company_id", input.companyId).eq("agent_id", input.agentId).eq("supports_outbound", true).order("created_at").limit(1));
+  const lineQuery = db.from("ai_fish_numbers").select("phone_id").eq("company_id", input.companyId).eq("agent_id", input.agentId).eq("supports_outbound", true);
+  if (input.lineId) lineQuery.eq("phone_id",input.lineId);
+  const numbers = checked(await lineQuery.order("created_at").limit(2));
+  if (numbers?.length > 1) throw new Error("Scegli la linea di uscita dell’assistente.");
   if (!numbers?.[0]) throw new Error("Collega un numero Fish abilitato alle chiamate in uscita.");
   const call = checked(await db.rpc("fish_prepare_outbound", { p_company: input.companyId, p_agent: input.agentId, p_phone: numbers[0].phone_id,
     p_to: input.targetPhone, p_key: input.requestKey || crypto.randomUUID(), p_contact: input.contactId || null }));

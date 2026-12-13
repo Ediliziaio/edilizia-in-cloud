@@ -27,7 +27,7 @@ const cancelled = (row: FishAssistanceActivity) =>
     ["annullato", "cancellato", "cancelled", "disdetto"].includes(
       row.appointment.status,
     ));
-const needsOffice = (row: FishAssistanceActivity) =>
+export const needsOffice = (row: FishAssistanceActivity) =>
   row.stage === "needs_office" || cancelled(row);
 function dateLabel(date: string, time: string | null, t: ReturnType<typeof useT>) {
   const parsed = new Date(`${date}T12:00:00`);

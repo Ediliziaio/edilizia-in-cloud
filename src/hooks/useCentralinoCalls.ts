@@ -8,17 +8,36 @@ export type CentralinoCallFilters = {
   customerId?: string | null;
   phone?: string | null;
   agentId?: string;
+  search?: string;
+  outcome?: string;
+  today?:boolean;
   kind?: "ai" | "human";
 };
 
 export function useCentralinoCalls(filters: CentralinoCallFilters = {}, limit = 100) {
   const companyId = useEffectiveCompanyId();
-  const { contactId, customerId, phone, agentId, kind } = filters;
+  const { contactId, customerId, phone, agentId, kind, search, outcome,today } = filters;
   return useQuery({
-    queryKey: ["centralino-calls", companyId, contactId, customerId, phone, limit, agentId, kind],
+    queryKey: ["centralino-calls", companyId, contactId, customerId, phone, limit, agentId, kind, search, outcome,today],
     enabled: !!companyId,
     refetchInterval: 20_000,
     queryFn: async () => {
+      if (outcome && !contactId && !customerId && !phone) {
+        const pages = [];
+        for (let offset=0;offset<limit;offset+=100) {
+          const {data,error}=await supabase.rpc("centralino_history" as never,{
+            p_company:companyId,p_kind:kind,p_agent:agentId,p_search:search,p_today:today,p_outcome:outcome,p_offset:offset,
+          } as never);
+          if(error) throw new Error("Storico chiamate non disponibile. Riprova.");
+          const page=(data || []) as unknown as {kind:string;name:string;row:Record<string,unknown>}[];
+          pages.push(...page.map(({kind,name,row})=>{
+            const [call]=kind==="human"?centralinoCalls([row],[]):centralinoCalls([],[row]);
+            return {...call,name:name || call.name};
+          }));
+          if(page.length<100) break;
+        }
+        return [...new Map(pages.map(c=>[c.kind+c.id,c])).values()];
+      }
       const scope = (query: any) => {
         const ids = [contactId && `contact_id.eq.${contactId}`, customerId && `customer_id.eq.${customerId}`].filter(Boolean);
         return ids.length ? query.or(ids.join(",")) : query;
@@ -51,5 +70,20 @@ export function useCentralinoCalls(filters: CentralinoCallFilters = {}, limit = 
       }
       return calls.map(c => ({ ...c, name: names.get(c.customerId || "") || names.get(c.contactId || "") || c.name }));
     },
+  });
+}
+
+export function useCallStats(filters:CentralinoCallFilters){
+  const company=useEffectiveCompanyId();
+  return useQuery({
+    queryKey:["centralino-calls",company,"today",filters],
+    enabled:!!company,refetchInterval:20000,
+    queryFn:async()=>{
+      const {data,error}=await supabase.rpc("centralino_history" as never,{
+        p_company:company,p_agent:filters.agentId,p_kind:filters.kind,p_today:true,p_stats:true
+      } as never);
+      if(error) throw new Error("Riepilogo non disponibile");
+      return data as unknown as {total:number;missed:number;completed:number;seconds:number};
+    }
   });
 }

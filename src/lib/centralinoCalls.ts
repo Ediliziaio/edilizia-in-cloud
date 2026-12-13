@@ -11,4 +11,4 @@ export function matchesCallParty(call: CentralinoCall, party: { contactId?: stri
   if (party.contactId || party.customerId || call.contactId || call.customerId) return false;
   return phone.length >= 7 && completePhone(call.number) === phone;
 }
-export const callStatus = (value: string) => ({ completed:"Completata",completata:"Completata",active:"In corso",in_progress:"In corso",in_corso:"In corso",ringing:"Squilla",failed:"Fallita",fallita:"Fallita",no_answer:"Senza risposta",no_risposta:"Senza risposta",occupato:"Occupato",busy:"Occupato",prepared:"In preparazione" }[value] || value);
+export const callStatus = (value: string) => ({ completed:"Completata",completata:"Completata",active:"In corso",in_progress:"In corso",in_corso:"In corso",ringing:"Squilla",failed:"Fallita",fallita:"Fallita",missed:"Senza risposta",no_answer:"Senza risposta",no_risposta:"Senza risposta",occupato:"Occupato",busy:"Occupato",prepared:"In preparazione" }[value] || value);

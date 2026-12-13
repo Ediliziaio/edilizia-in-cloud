@@ -324,3 +324,21 @@ describe('Fish speech model selection',()=>{
   expect(()=>fishVoiceOptions({...agent,tools_config:{fish:{voice:{tts_model:'unknown'}}}})).toThrow('Modello vocale');
  });
 });
+
+describe("Selezione della linea Fish", () => {
+  const request = { companyId: "company-A", agentId: "local-A", targetPhone: "+390302345678", requestKey: "richiamo-demo" };
+  it("richiede una scelta quando più linee possono chiamare", async () => {
+    const db = database(() => ({ data: [{ phone_id: "prima" }, { phone_id: "seconda" }] }));
+    await expect(initiateFishCall(db, new FishAudioClient("fixture"), request)).rejects.toThrow("Scegli la linea");
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+  it("non sostituisce una linea revocata con un’altra", async () => {
+    const db = database(() => ({ data: [] }));
+    await expect(initiateFishCall(db, new FishAudioClient("fixture"), {...request, lineId:"revocata"})).rejects.toThrow("Collega un numero");
+    expect(db.queries[0].steps).toEqual(expect.arrayContaining([
+      ["eq","phone_id","revocata"],["eq","company_id","company-A"],
+      ["eq","agent_id","local-A"],["eq","supports_outbound",true]
+    ]));
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+});
