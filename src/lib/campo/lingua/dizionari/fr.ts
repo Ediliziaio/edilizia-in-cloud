@@ -2,6 +2,12 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Elenco incompleto. Verifica il dettaglio della banca.": "Liste incomplète. Vérifiez le détail bancaire.",
+  "Più fatture con totale coincidente. Verifica il gruppo prima di spostare rate.": "Plusieurs factures correspondent au total. Vérifiez le groupe avant de déplacer des échéances.",
+  "Più riferimenti da verificare.": "Plusieurs références à vérifier.",
+  "Riferimenti diversi o incompleti. Verifica ogni abbinamento.": "Références différentes ou incomplètes. Vérifiez chaque rapprochement.",
+  "Ho verificato questa corrispondenza sui documenti": "J’ai vérifié cette correspondance dans les documents",
+  "Verifica i riferimenti evidenziati prima di chiudere.": "Vérifiez les références surlignées avant de clôturer.",
   "Valore vinto": "Montant gagné",
   "Vista personale": "Ma vue",
   "Salva filtri": "Enregistrer les filtres",

@@ -2,6 +2,12 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Elenco incompleto. Verifica il dettaglio della banca.": "Lista incompleta. Revisa el detalle del banco.",
+  "Più fatture con totale coincidente. Verifica il gruppo prima di spostare rate.": "Varias facturas suman el total. Verifica el grupo antes de mover cuotas.",
+  "Più riferimenti da verificare.": "Varias referencias por verificar.",
+  "Riferimenti diversi o incompleti. Verifica ogni abbinamento.": "Referencias distintas o incompletas. Revisa cada coincidencia.",
+  "Ho verificato questa corrispondenza sui documenti": "He comprobado esta coincidencia en los documentos",
+  "Verifica i riferimenti evidenziati prima di chiudere.": "Revisa las referencias resaltadas antes de cerrar.",
   "Valore vinto": "Valor ganado",
   "Vista personale": "Mi vista",
   "Salva filtri": "Guardar filtros",

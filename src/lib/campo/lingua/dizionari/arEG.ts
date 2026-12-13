@@ -2,6 +2,12 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Elenco incompleto. Verifica il dettaglio della banca.": "القائمة غير مكتملة. راجع تفاصيل البنك.",
+  "Più fatture con totale coincidente. Verifica il gruppo prima di spostare rate.": "عدة فواتير تطابق المجموع. تحقق من المجموعة قبل نقل الأقساط.",
+  "Più riferimenti da verificare.": "عدة مراجع تتطلب التحقق.",
+  "Riferimenti diversi o incompleti. Verifica ogni abbinamento.": "مراجع مختلفة أو ناقصة. تحقق من كل مطابقة.",
+  "Ho verificato questa corrispondenza sui documenti": "تحققت من هذه المطابقة في المستندات",
+  "Verifica i riferimenti evidenziati prima di chiudere.": "راجع المراجع المميزة قبل الإغلاق.",
   "Valore vinto": "قيمة العروض المقبولة",
   "Vista personale": "عرضي الخاص",
   "Salva filtri": "حفظ عوامل التصفية",

@@ -2,6 +2,12 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Elenco incompleto. Verifica il dettaglio della banca.": "Unvollständige Liste. Bankdetails prüfen.",
+  "Più fatture con totale coincidente. Verifica il gruppo prima di spostare rate.": "Mehrere Rechnungen ergeben den Gesamtbetrag. Vor dem Verschieben von Raten die Gruppe prüfen.",
+  "Più riferimenti da verificare.": "Mehrere Referenzen prüfen.",
+  "Riferimenti diversi o incompleti. Verifica ogni abbinamento.": "Abweichende oder unvollständige Referenzen. Jede Zuordnung prüfen.",
+  "Ho verificato questa corrispondenza sui documenti": "Ich habe diese Zuordnung anhand der Belege geprüft",
+  "Verifica i riferimenti evidenziati prima di chiudere.": "Vor dem Abschluss die markierten Referenzen prüfen.",
   "Valore vinto": "Auftragswert gewonnen",
   "Vista personale": "Meine Ansicht",
   "Salva filtri": "Filter speichern",

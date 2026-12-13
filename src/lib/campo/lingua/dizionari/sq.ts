@@ -2,6 +2,12 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Elenco incompleto. Verifica il dettaglio della banca.": "Listë e paplotë. Kontrollo hollësitë e bankës.",
+  "Più fatture con totale coincidente. Verifica il gruppo prima di spostare rate.": "Disa fatura japin të njëjtin total. Kontrollo grupin para se të lëvizësh këstet.",
+  "Più riferimenti da verificare.": "Disa referenca për verifikim.",
+  "Riferimenti diversi o incompleti. Verifica ogni abbinamento.": "Referenca të ndryshme ose të paplota. Kontrollo çdo përputhje.",
+  "Ho verificato questa corrispondenza sui documenti": "E verifikova këtë përputhje në dokumente",
+  "Verifica i riferimenti evidenziati prima di chiudere.": "Kontrollo referencat e theksuara para mbylljes.",
   "Valore vinto": "Vlera e fituar",
   "Vista personale": "Pamja ime",
   "Salva filtri": "Ruaj filtrat",

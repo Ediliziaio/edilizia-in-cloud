@@ -2,6 +2,12 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Elenco incompleto. Verifica il dettaglio della banca.": "Incomplete list. Check the bank breakdown.",
+  "Più fatture con totale coincidente. Verifica il gruppo prima di spostare rate.": "Several invoices match the total. Check the group before moving instalments.",
+  "Più riferimenti da verificare.": "Multiple references to check.",
+  "Riferimenti diversi o incompleti. Verifica ogni abbinamento.": "Different or incomplete references. Check each match.",
+  "Ho verificato questa corrispondenza sui documenti": "I checked this match against the documents",
+  "Verifica i riferimenti evidenziati prima di chiudere.": "Check the highlighted references before closing.",
   "Valore vinto": "Won value",
   "Vista personale": "My view",
   "Salva filtri": "Save filters",

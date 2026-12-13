@@ -40,6 +40,8 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import {
   CollegaNotaCreditoDialog, type NotaDaCollegare,
 } from "@/components/fatturazione/CollegaNotaCreditoDialog";
+import { AvvisoVerifica, DistintaVerifiche } from "./DistintaVerifiche";
+import { verificaAbbinamento, riferimentiMultipli } from "@/lib/finance/distintaRibaRiferimenti";
 import { DistintaDaAllegato } from "./DistintaDaAllegato";
 import { type LetturaDocumento, genereDalNome, impronta, leggiEffettiDaFile } from "@/lib/finance/distintaLeggiFile";
 import {
@@ -170,7 +172,7 @@ export function DistintaDocumentiArea({
       const { error } = await db.rpc("distinta_documento_rimuovi", { p_documento: documento });
       if (error) throw new Error(error.message);
     },
-    onSuccess: () => { toast.success(t("Documento togliato dal confronto")); aggiorna(); },
+    onSuccess: () => { toast.success(t("Documento rimosso dal confronto")); aggiorna(); },
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -232,7 +234,12 @@ export function DistintaDocumentiArea({
   const blocco = impedimentoChiusura(c);
   const daDecidere = righePerStato(c, "da_decidere");
   const spiegate = righePerStato(c, "spiegata");
-  const abbinate = righePerStato(c, "abbinata");
+  const proposte = righePerStato(c, "abbinata");
+  const incerte = proposte.filter(verificaAbbinamento);
+  const abbinate = proposte.filter(r => !verificaAbbinamento(r));
+  const gruppi = useMemo(() => riferimentiMultipli(c?.righe ?? []), [c]);
+  const [verificate, setVerificate] = useState<Set<RigaConfronto>>(() => new Set());
+  const daVerificare = incerte.some(r => !verificate.has(r));
   const manca = mancanti(c);
   const lavorando = occupato !== null || correggi.isPending || chiudi.isPending || rimuovi.isPending;
 
@@ -560,6 +567,14 @@ export function DistintaDocumentiArea({
           <div className="grid grid-cols-[1fr_1fr_auto] gap-2 border-b bg-muted/40 px-4 py-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
             <span>{t("Nostro")}</span><span>{t("Loro")}</span><span className="text-right">{t("Scarto")}</span>
           </div>
+          <DistintaVerifiche gruppi={gruppi} incerte={incerte} verificate={verificate}
+            lavorando={lavorando} mostraRiga={r => <Riga r={r} />}
+            onVerifica={(r, checked) => setVerificate(prev => {
+              const prossime = new Set(prev);
+              if (checked) prossime.add(r);
+              else prossime.delete(r);
+              return prossime;
+            })} />
           {daDecidere.length > 0 && (
             <>
               <p className="flex items-center gap-1.5 bg-amber-50/60 px-4 py-1 text-[11px] font-medium text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
@@ -692,7 +707,8 @@ export function DistintaDocumentiArea({
             {t("Carica la distinta o la contabile: senza un numero che viene da fuori non si chiude niente.")}
           </p>
         )}
-        <Button size="sm" disabled={!!blocco || lavorando} onClick={() => chiudi.mutate()}>
+        {daVerificare && <AvvisoVerifica />}
+        <Button size="sm" disabled={!!blocco || lavorando || daVerificare || confronto.isError || confronto.isFetching} onClick={() => chiudi.mutate()}>
           {t("Chiudi la distinta")}
         </Button>
       </div>

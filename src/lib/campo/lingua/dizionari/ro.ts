@@ -2,6 +2,12 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Elenco incompleto. Verifica il dettaglio della banca.": "Listă incompletă. Verifică detaliile bancare.",
+  "Più fatture con totale coincidente. Verifica il gruppo prima di spostare rate.": "Mai multe facturi însumează totalul. Verifică grupul înainte de a muta ratele.",
+  "Più riferimenti da verificare.": "Mai multe referințe de verificat.",
+  "Riferimenti diversi o incompleti. Verifica ogni abbinamento.": "Referințe diferite sau incomplete. Verifică fiecare asociere.",
+  "Ho verificato questa corrispondenza sui documenti": "Am verificat această asociere în documente",
+  "Verifica i riferimenti evidenziati prima di chiudere.": "Verifică referințele evidențiate înainte de închidere.",
   "Valore vinto": "Valoare câștigată",
   "Vista personale": "Vizualizare personală",
   "Salva filtri": "Salvează filtrele",
