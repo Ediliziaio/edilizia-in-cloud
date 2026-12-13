@@ -134,14 +134,14 @@ export function ScegliLavoroDocumento({ open, onOpenChange, titolo, children, tr
 
   return <>
     <Dialog open={open} onOpenChange={(v) => { if (!continua.isPending) onOpenChange(v); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 max-sm:[&_input]:h-11" onInteractOutside={(e) => { if (continua.isPending) e.preventDefault(); }} onEscapeKeyDown={(e) => { if (continua.isPending) e.preventDefault(); }}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 max-sm:[&_input:not([type=radio])]:h-11" onInteractOutside={(e) => { if (continua.isPending) e.preventDefault(); }} onEscapeKeyDown={(e) => { if (continua.isPending) e.preventDefault(); }}>
         <DialogHeader><DialogTitle>{titolo}</DialogTitle><DialogDescription>{t("Scegli un lavoro esistente oppure parti da cliente e lavorazione.")}</DialogDescription></DialogHeader>
         <fieldset disabled={bloccato} className="min-w-0 space-y-4">
           {children}
           {!rendiconto && (contesto === "assistenza" || contesto === "manutenzione") && <p className="text-sm text-muted-foreground">{t("Aprirai il modulo dell’intervento, con firma del tecnico e scelta dello stato finale.")}</p>}
-          <div className="space-y-2"><Label>{t("A cosa si riferisce")}</Label><div role="group" aria-label={t("A cosa si riferisce")} className={cn(RIGA_PILLOLE, "flex-wrap overflow-x-visible")}>
+          <div className="space-y-2"><Label>{t("A cosa si riferisce")}</Label><div role="group" aria-label={t("A cosa si riferisce")} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {([["commessa", t("Commessa esistente")], ["assistenza", t("Assistenza")], ["manutenzione", t("Manutenzione")], ["nuovo", t("Nuovo lavoro")]] as const).map(([v, label]) =>
-              (v !== "assistenza" || puoAssistenza) && (v !== "manutenzione" || puoManutenzione) && <button type="button" key={v} disabled={(v === "assistenza" || v === "manutenzione") && trasporti} aria-pressed={contesto === v} className={cn(PILLOLA, "disabled:opacity-50", contesto === v ? PILLOLA_ATTIVA : PILLOLA_SPENTA)} onClick={() => setContesto(v)}>{label}</button>)}
+              (v !== "assistenza" || puoAssistenza) && (v !== "manutenzione" || puoManutenzione) && <button type="button" key={v} disabled={(v === "assistenza" || v === "manutenzione") && trasporti} aria-pressed={contesto === v} className={cn("min-h-11 rounded-md border px-2 text-sm font-medium disabled:opacity-50", contesto === v ? "border-blue-600 bg-blue-50 text-blue-900" : "hover:bg-muted")} onClick={() => setContesto(v)}>{label}</button>)}
           </div></div>
           {contesto === "commessa" ? <div className="space-y-1.5"><Label>{t("Commessa")}</Label><CommessaCombobox value={commessa} onChange={setCommessa} nessunaLabel={t("Scegli la commessa")} ariaLabel={t("Scegli la commessa")} /></div>
             : contesto === "assistenza" ? <div className="space-y-1.5"><Label>{t("Assistenza")}</Label><AssistenzaCombobox value={assistenza} onChange={setAssistenza} />{trasporti && <p role="alert" className="text-sm">{t("Per un’assistenza scegli Lavori.")}</p>}</div>

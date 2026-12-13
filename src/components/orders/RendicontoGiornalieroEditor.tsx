@@ -258,7 +258,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     aggiungi({
       categoria, descrizione: v.descrizione, unita: v.unita || "cad", appalto_tariffa_id: v.appalto_tariffa_id,
       listino_voce_id: v.tariffa_id ?? null, prezzo_unitario: v.prezzo ?? null, prezzo_a_mano: false,
-      prezzo_fonte: v.prezzo == null ? "mancante" : "committente",
+      prezzo_fonte: v.prezzo == null ? "mancante" : v.fonte === "cantiere" ? "cantiere" : "committente",
     });
 
   const bozza = () => ({ id, righe_viste: viste.current, ...(!id ? { richiesta_id: richiestaId } : {}), order_id: orderId, data, descrizione_lavori: lavori, note, righe });
@@ -337,7 +337,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     aggiorna(r.chiave, {
       listino_voce_id: v.listino_voce_id, appalto_tariffa_id: v.appalto_tariffa_id,
       prezzo_unitario: v.prezzo == null ? null : Number(v.prezzo), prezzo_a_mano: false,
-      prezzo_fonte: v.prezzo == null ? "mancante" : (v.fonte === "committente" ? "committente" : "generale"),
+      prezzo_fonte: v.prezzo == null ? "mancante" : (v.fonte === "cantiere" || v.fonte === "committente" ? v.fonte : "generale"),
       avviso_unita: avvisoUnitaVoce(r.unita, v.unita)
         ? tr("La voce è a {unita}: controlla la quantità", { unita: v.unita ?? "" })
         : null,
@@ -595,7 +595,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                                         .map((v) => ({
                                           value: v.listino_voce_id!,
                                           label: `${v.descrizione}${v.prezzo != null ? ` · ${formatCurrency(v.prezzo)}/${v.unita ?? ""}` : ""}`,
-                                          group: v.fonte === "committente" ? tr("Listino del committente") : tr("Listino generale"),
+                                          group: v.fonte === "cantiere" ? tr("Prezzo di cantiere") : v.fonte === "committente" ? tr("Listino del committente") : tr("Listino generale"),
                                         }))} />
                                     <button type="button" className="text-[11px] text-muted-foreground underline-offset-2 hover:underline"
                                       onClick={() => setMezzoDaCollegare(null)}>{tr("Annulla")}</button>
@@ -625,7 +625,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                                       options={(suggerimentiRiga.data ?? []).map((v, i) => ({
                                         value: String(i),
                                         label: `${v.descrizione}${v.prezzo != null ? ` · ${formatCurrency(Number(v.prezzo))}/${v.unita ?? ""}` : ""}`,
-                                        group: v.fonte === "committente" ? tr("Listino del committente") : tr("Listino generale"),
+                                        group: v.fonte === "cantiere" ? tr("Prezzo di cantiere") : v.fonte === "committente" ? tr("Listino del committente") : tr("Listino generale"),
                                       }))} />
                                     <button type="button" className="text-[11px] text-muted-foreground underline-offset-2 hover:underline"
                                       onClick={() => setRigaDaPrezzare(null)}>{tr("Annulla")}</button>

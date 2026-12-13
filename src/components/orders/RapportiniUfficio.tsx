@@ -7,13 +7,13 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useCatalogoVociRapportino } from "@/hooks/useCatalogoVociRapportino";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarRange, Camera, FileUp, Hammer, Loader2, NotebookPen, Plus, Sparkles, Trash2, Truck, Users, X } from "lucide-react";
+import { CalendarRange, Camera, FileUp, Loader2, NotebookPen, Plus, Sparkles, Trash2, Truck, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { PILLOLA, PILLOLA_ATTIVA, PILLOLA_SPENTA, RIGA_PILLOLE } from "@/lib/ui/pillole";
+import { TipoRapportino } from "./TipoRapportino";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { CampiModulo } from "@/components/campo/CampiModulo";
@@ -146,7 +146,7 @@ function FinestraRapportiniUfficio({ orderId, aperta, onApertaChange, tipo, gior
   const t = useT();
   return (
     <Dialog open={aperta} onOpenChange={onApertaChange}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-4xl">
+      <DialogContent className="max-h-[94dvh] overflow-y-auto p-4 sm:max-w-5xl sm:p-6">
         <DialogHeader>
           <DialogTitle>{t("Rapportini dall'ufficio")}</DialogTitle>
           <DialogDescription>{t("Come quelli del cantiere, anche più giorni insieme. Entrano da approvare: all'approvazione le ore di ognuno diventano costo.")}</DialogDescription>
@@ -413,32 +413,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
 
   return (
     <div className="space-y-4">
-      {nascondiScelta ? null : (() => {
-        const voci = [
-          { v: "lavori" as const, icona: Hammer, corto: tr("Lavori"), titolo: tr("Rapportino lavori"), sotto: tr("Lavori, ore, mezzi e materiali della giornata") },
-          { v: "trasporti" as const, icona: Truck, corto: tr("Trasporti"), titolo: tr("Rapportino trasporti"),
-            sotto: canViewCosts ? tr("Ogni giorno un viaggio: carico, scarico, mezzo, DDT, km") : tr("Serve il permesso Costi o Acquisti") },
-        ];
-        return (
-          <div className="space-y-1.5">
-            <div role="radiogroup" aria-label={tr("Tipo di rapportino")} className={RIGA_PILLOLE}>
-              {voci.map(({ v, icona: Icona, corto, titolo, sotto }) => (
-                <button key={v} type="button" role="radio" aria-checked={tipo === v} aria-label={titolo} title={sotto}
-                  disabled={v === "trasporti" && !canViewCosts} onClick={() => setTipoScelto(v)}
-                  className={cn(PILLOLA, "disabled:cursor-not-allowed disabled:opacity-60", tipo === v ? PILLOLA_ATTIVA : PILLOLA_SPENTA)}>
-                  <Icona className="mr-1 inline h-3 w-3" />{corto}
-                  {/* Il motivo sta sul comando spento, per chi legge con lo schermo e per il test. */}
-                  {v === "trasporti" && !canViewCosts && <span className="sr-only"> — {sotto}</span>}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {voci.find((x) => x.v === tipo)?.sotto}
-              {!canViewCosts && tipo !== "trasporti" && <span className="ml-1 text-amber-700">{tr("I trasporti servono il permesso Costi o Acquisti.")}</span>}
-            </p>
-          </div>
-        );
-      })()}
+      {!nascondiScelta && <TipoRapportino tipo={tipo} onChange={setTipoScelto} trasporti={canViewCosts} />}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" size="sm" className="h-8" aria-expanded={!!periodo}
           onClick={() => setPeriodo(periodo ? null : { dal: giorni[giorni.length - 1].data, al: oggi, feriali: true })}>
@@ -758,8 +733,8 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
         <Plus className="mr-1 h-4 w-4" />{tr("Aggiungi un altro giorno")}
       </Button>
       {tentato && errori.length > 0 && <ul role="alert" className="list-disc pl-5 text-xs text-rose-700">{errori.map((e) => <li key={e}>{e}</li>)}</ul>}
-      <DialogFooter>
-        <Button variant="ghost" onClick={onFatto}>{tr("Annulla")}</Button>
+      <DialogFooter className="sticky -bottom-4 z-10 border-t bg-background py-3 sm:-bottom-6">
+        <Button variant="ghost" disabled={salva.isPending} onClick={onFatto}>{tr("Annulla")}</Button>
         <Button disabled={salva.isPending || !!caricando} onClick={() => { setTentato(true); if (!errori.length) salva.mutate(); }}>
           {salva.isPending ? tr("Salvo…") : giorni.length === 1 ? tr("Salva il rapportino") : tr("Salva {n} rapportini", { n: giorni.length })}
         </Button>

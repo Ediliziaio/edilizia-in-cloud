@@ -27,7 +27,7 @@ export function CercaVoceRendiconto({ orderId, data, conProdotti, onScegliCommit
   const [testo, setTesto] = useState("");
   const [cercato, setCercato] = useState("");
   useEffect(() => { const t = setTimeout(() => setCercato(testo.trim()), 250); return () => clearTimeout(t); }, [testo]);
-  const attiva = cercato.length >= 2;
+  const attiva = cercato.length >= 2 && cercato === testo.trim();
   const committente = useQuery({
     queryKey: ["rendiconto-voci-committente", orderId, data, cercato],
     enabled: attiva, retry: false, staleTime: 30_000,
@@ -45,7 +45,7 @@ export function CercaVoceRendiconto({ orderId, data, conProdotti, onScegliCommit
     },
   });
   const { committente: dalCommittente, generale: dalGenerale } = unisciVoci(committente.data ?? [], generale.data ?? []);
-  const caricando = committente.isFetching || generale.isFetching;
+  const caricando = committente.fetchStatus !== "idle" || generale.fetchStatus !== "idle";
   const errore = generale.error ?? committente.error;
   const chiudi = () => { setTesto(""); setCercato(""); };
   return (
@@ -61,7 +61,12 @@ export function CercaVoceRendiconto({ orderId, data, conProdotti, onScegliCommit
           {!errore && !caricando && dalCommittente.length + dalGenerale.length === 0 && (
             <li className="px-2 py-1.5 text-xs text-muted-foreground">{tr("Nessuna voce del listino con «{testo}»", { testo: cercato })}</li>
           )}
-          {dalCommittente.map((v) => (
+          {!errore && caricando && <li role="status" className="p-2 text-sm">{tr("Cerco nel listino…")}</li>}
+          {errore && <li><button type="button" className="p-2 text-sm underline" onClick={() => {
+            if (committente.error) void committente.refetch();
+            if (generale.error) void generale.refetch();
+          }}>{tr("Riprova")}</button></li>}
+          {!errore && !caricando && dalCommittente.map((v) => (
             <li key={`c-${v.appalto_tariffa_id}`}>
               <button type="button" onClick={() => { onScegliCommittente(v); chiudi(); }}
                 className="tap-compact grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-2 px-2 py-1.5 text-left hover:bg-muted/50">
@@ -72,11 +77,11 @@ export function CercaVoceRendiconto({ orderId, data, conProdotti, onScegliCommit
                 <span className="truncate text-[11px] text-muted-foreground">
                   {[v.tipo ? tr(sezioneDelTipo(v.tipo).titolo) : "", v.collegata ? "" : tr("non collegata al listino generale")].filter(Boolean).join(" · ")}
                 </span>
-                <span className="text-right text-[11px] text-blue-800">{tr("listino committente")}</span>
+                <span className="text-right text-[11px] text-blue-800">{v.fonte === "cantiere" ? tr("Prezzo di cantiere") : tr("listino committente")}</span>
               </button>
             </li>
           ))}
-          {dalGenerale.map((v) => (
+          {!errore && !caricando && dalGenerale.map((v) => (
             <li key={v.tariffa_id ?? `prodotto-${v.articolo_id}`}>
               <button type="button" onClick={() => { onScegliGenerale(v); chiudi(); }}
                 className="tap-compact grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-2 px-2 py-1.5 text-left hover:bg-muted/50">
