@@ -153,3 +153,23 @@ it("non mostra la copia locale dopo un diniego sulla giornata corrente",async()=
  expect(result.current.server).toBeNull();
  expect(api.rpc.mock.calls.filter(([nome])=>nome==="programmazione_leggi")).toHaveLength(1);
 });
+
+it("rientra sulla giornata modificata dal calendario senza ripristinare lo stato locale precedente",async()=>{
+ const originale=api.rpc.getMockImplementation()!;
+ let schede=[intervento];
+ api.rpc.mockImplementation(async(nome:string,args:Record<string,unknown>)=>{
+   if(nome==="programmazione_leggi")return {data:{esiste:true,versione:api.versioneServer,stato:"bozza",interventi:schede,utenti:{},completa:true},error:null};
+   if(nome==="programmazione_salva_giorni"){
+     schede=(args.p_giornate as Giornata[])[0].interventi;
+     api.versioneServer=3;
+     return {data:{versioni:{"2026-12-07":3}},error:null};
+   }
+   return originale(nome,args);
+ });
+ const {result}=await avvia();
+ act(()=>result.current.cambia(g=>({...g,interventi:[{...intervento,titolo:"Locale"}]})));
+ await waitFor(()=>expect(result.current.server?.versione).toBe(2),{timeout:2500});
+ await act(async()=>{await result.current.salvaAltriGiorni([{giorno:"2026-12-07",interventi:[{...intervento,titolo:"Aggiornato",persone:["mario"]}]}],{versioni:{"2026-12-07":2}})});
+ await waitFor(()=>expect(result.current.giornata?.interventi[0]).toMatchObject({titolo:"Aggiornato",persone:["mario"]}));
+ expect(result.current.puoAnnullare).toBe(false);
+});

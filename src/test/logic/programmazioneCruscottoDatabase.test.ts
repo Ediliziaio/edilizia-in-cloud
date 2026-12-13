@@ -70,3 +70,13 @@ it("tremila rapportini storici e trenta giorni correnti, solo i dati autorizzati
  await db.exec("set test.cost='false'");
  expect((await load({},A,"2026-11-01","2026-11-30")).cantieri.every(x=>x.costo_approvato===null)).toBe(true);
 },30000);
+
+it("il trasferimento aggiorna il riepilogo dei due cantieri senza raddoppiare le ore", async () => {
+  expect((await load()).cantieri.find(c => c.id === O)?.ore_previste).toBe(8);
+  await db.query("insert into public.programmazione_interventi(id,order_id,giornata_id,company_id,inizio,fine) values(gen_random_uuid(),$1,$2,$3,'08:00','16:00')", [O2,G,A]);
+  await db.query("update public.programmazione_persone set intervento_id=(select id from public.programmazione_interventi where order_id=$1 and giornata_id=$2) where intervento_id=$3 and hr_profilo_id=$4", [O2,G,I,H]);
+  const r = await load();
+  expect(r.cantieri.find(c => c.id === O)?.ore_previste ?? 0).toBe(0);
+  expect(r.cantieri.find(c => c.id === O2)?.ore_previste).toBe(8);
+  expect(r.indicatori.ore_previste).toBe(8);
+});

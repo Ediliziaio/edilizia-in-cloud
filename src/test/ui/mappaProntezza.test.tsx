@@ -36,3 +36,11 @@ describe("GPS opzionale e non attuale",()=>{
  it("cambio attore elimina opt-in e una risposta tardiva non riappare",async()=>{let complete!:(v:unknown)=>void;m.gps.mockReturnValue(new Promise(r=>{complete=r;}));const p=props();const q=new QueryClient({defaultOptions:{queries:{retry:false}}});const view=render(<QueryClientProvider client={q}><VistaMappa {...p}/></QueryClientProvider>);fireEvent.click(screen.getByRole("button",{name:"Mostra ultime timbrature GPS"}));await waitFor(()=>expect(m.rpc).toHaveBeenCalledTimes(1));m.actor="other";view.rerender(<QueryClientProvider client={q}><VistaMappa {...p}/></QueryClientProvider>);complete({data:[{persona_id:"u",tipo:"entrata",ora:"2026-12-04T08:00:00Z",lat:45,lng:9}],error:null});await screen.findByRole("button",{name:"Mostra ultime timbrature GPS"});expect(m.carto.mock.lastCall?.[0].pin.some((p:{tipo?:string})=>p.tipo==="gps")).toBe(false);expect(screen.queryByLabelText("Stato timbrature GPS")).not.toBeInTheDocument();});
  it("permesso mappa revocato non lascia né nomi né posizioni a video",async()=>{const p=props();const view=render(shell(p));await screen.findByLabelText("Mappa di collaudo");m.permissions.canViewCalendar=false;view.rerender(shell(p));expect(screen.queryByLabelText("Mappa di collaudo")).not.toBeInTheDocument();expect(screen.queryByText(/Cantiere i1/)).not.toBeInTheDocument();expect(screen.getByRole("status")).toHaveTextContent("Mappa non disponibile");});
 });
+it("ricerca per cantiere aggiorna elenco e punti insieme senza chiedere strade o GPS",async()=>{
+ render(shell());await screen.findByLabelText("Mappa di collaudo");
+ fireEvent.change(screen.getByLabelText("Cerca tappe sulla mappa"),{target:{value:"i2"}});
+ expect(screen.queryByRole("button",{name:/Cantiere i1/})).toBeNull();
+ expect(within(screen.getByRole("region",{name:"Cantieri e tappe della mappa"})).getByRole("button",{name:/Cantiere i2/})).toBeVisible();
+ expect(m.carto.mock.lastCall?.[0].pin.filter((p:{tipo?:string})=>p.tipo!=="base")).toHaveLength(0);
+ expect(m.gps).not.toHaveBeenCalled();
+});

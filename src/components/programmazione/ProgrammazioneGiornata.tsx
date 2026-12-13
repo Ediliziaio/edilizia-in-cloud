@@ -79,7 +79,7 @@ import {ControlloPubblicazione} from "./ControlloPubblicazione";
 import {controlliPubblicazione} from "@/lib/programmazione/controlliPubblicazione";
 const ImportaGiornata = lazy(()=>import("./ImportaGiornata"));
 const BloccoNote = lazy(()=>import("./BloccoNote"));
-type Vista = "note" | "ibrida" | "lavagna" | "giorno" | "persone" | "mappa" | "tutti_cantieri" | "periodo" | "riepilogo";
+type Vista = "settimana" | "mese" | "note" | "ibrida" | "lavagna" | "giorno" | "persone" | "mappa" | "tutti_cantieri" | "periodo" | "riepilogo";
 
 function etichettaGiorno(giorno: string): string {
   const oggi = oggiRoma();
@@ -175,8 +175,13 @@ export default function ProgrammazioneGiornata() {
   const assenti = useMemo(() => new Set(persone.filter((p) => p.assenza).map((p) => p.id)), [persone]);
   const senzaDocumenti = useMemo(() => new Set(persone.filter((p) => documentiScaduti(p, giorno)).map((p) => p.id)), [persone, giorno]);
   const vistaRichiesta = parametri.get("vista_programmazione");
-  const vista: Vista = ([...(config ? ["note","ibrida"] : []),"lavagna", "giorno", "persone", "mappa", "tutti_cantieri", "periodo", "riepilogo"] as string[]).includes(vistaRichiesta ?? "") ? vistaRichiesta as Vista : config?.vista ?? "lavagna";
-  const setVista = (nuova: Vista) => setParametri(prima => { const p = new URLSearchParams(prima); p.set("vista_programmazione", nuova); return p; });
+  const vista: Vista = ([...(config ? ["note","ibrida","settimana","mese"] : []),"lavagna", "giorno", "persone", "mappa", "tutti_cantieri", "periodo", "riepilogo"] as string[]).includes(vistaRichiesta ?? "") ? vistaRichiesta as Vista : config?.vista ?? "lavagna";
+  const setVista = (nuova: Vista, data=giorno) => setParametri(prima => {
+    const p = new URLSearchParams(prima);
+    p.set("vista_programmazione", nuova);
+    if(config)p.set("giorno",data);
+    return p;
+  });
   const vistaDellaGiornata = ["note","ibrida","lavagna", "giorno", "persone", "mappa"].includes(vista);
   const ordiniProntezza = useMemo(() => [...new Map((giornata?.giorno === giorno ? giornata.interventi : [])
     .filter((i): i is Intervento & { orderId: string } => !!i.orderId)
@@ -262,7 +267,9 @@ export default function ProgrammazioneGiornata() {
     setRipeti(false);
     setStaccati(new Set());
     setAppenaAggiunto(null);
-    setGiornoGrezzo(v);
+    const data=typeof v==="function"?v(giorno):v;
+    setGiornoGrezzo(data);
+    if(config)setParametri(prima=>{const p=new URLSearchParams(prima);p.set("giorno",data);return p;},{replace:true});
   };
 
   useEffect(() => {
@@ -617,6 +624,12 @@ export default function ProgrammazioneGiornata() {
   return (
     <DndContext sensors={sensori} onDragStart={inizio} onDragEnd={fine} onDragCancel={() => setTrascinato(null)}>
       <div className={cn("space-y-2",rapida&&modificabile&&"max-sm:pb-40")}>
+        {config&&<nav aria-label="Viste della programmazione" className="grid grid-cols-4 gap-1 rounded-xl border bg-white p-1 sm:flex sm:flex-wrap">
+        {([["lavagna","Giorno"],["settimana","Settimana"],["mese","Mese"],["mappa","Mappa"],["persone","Persone"],["tutti_cantieri","Cantieri"],["riepilogo","Riepilogo"],["giorno","Orari"]] as const).map(([v,nome])=>
+        <button key={v} className="min-h-11 rounded-lg px-1 text-xs font-medium text-slate-700 hover:bg-slate-100 aria-pressed:bg-blue-700 aria-pressed:text-white sm:px-4 sm:text-sm" aria-pressed={vista===v} onClick={()=>setVista(v)}>{nome}</button>)}
+        {!rapida&&modificabile&&<><button className="min-h-11 rounded-lg bg-blue-50 text-sm text-blue-800 sm:px-4" onClick={()=>{richiediNota({tipo:"scrivi",giorno,ambito:pickerScope});setVista("note")}}>Scrivi</button>
+        <button className="min-h-11 rounded-lg bg-blue-50 text-sm text-blue-800 sm:px-4" onClick={()=>{richiediNota({tipo:"detta",giorno,ambito:pickerScope});setVista("note")}}>Detta</button></>}
+        </nav>}
         {rapida&&giornata&&<AzioniGiornata g={giornata} oggi={oggiR} persone={persone} problemi={verifiche.length} modifica={modificabile} pronta={dati.nelDatabase} selezione={!!scelto||!!trascinato} vista={vista}
           cambiaData={setGiorno} importa={()=>apriImporta(true)} settimana={()=>setCopiaSett(true)} ripeti={()=>setRipeti(true)} pubblica={()=>void pubblica()}
           apri={tipo=>{
@@ -814,7 +827,7 @@ export default function ProgrammazioneGiornata() {
             <button type="button" onClick={() => void pubblica()} className="rounded-md bg-orange-500 px-2.5 py-1 font-semibold text-white hover:bg-orange-600">Pubblica ora</button>
           </div>
         )}
-        {!["tutti_cantieri", "periodo", "riepilogo"].includes(vista) && <StatoGiornata nelDatabase={dati.nelDatabase} salvataggio={dati.salvataggio} server={dati.server} erroreServer={dati.erroreServer} onRicarica={() => void dati.ricarica()} />}
+        {!["tutti_cantieri", "periodo", "riepilogo","settimana","mese"].includes(vista) && <StatoGiornata nelDatabase={dati.nelDatabase} salvataggio={dati.salvataggio} server={dati.server} erroreServer={dati.erroreServer} onRicarica={() => void dati.ricarica()} />}
         {/* Senza questo le lavorazioni sparivano e la pagina taceva: «non ce ne sono»
             e «non riesco a leggerle» sembravano la stessa cosa. */}
         {fasiQ.error && (
@@ -873,12 +886,12 @@ export default function ProgrammazioneGiornata() {
             <Button size="sm" variant={periodoRiepilogo === "mese" ? "default" : "outline"} aria-pressed={periodoRiepilogo === "mese"} onClick={() => setPeriodoRiepilogo("mese")}>Mese della data</Button>
           </div>
           <CruscottoProgrammazione key={companyId ?? "nessuna"} companyId={companyId} dal={inizioRiepilogo} al={fineRiepilogo} filtroAnomalia={filtroAnomalia}
-            onApriGiorno={g => { setGiorno(g); setVista("lavagna"); }} onApriCantiere={id => naviga(`/azienda/commesse/${id}`)} />
+            onApriGiorno={g => { setGiorno(g); setVista("lavagna",g); }} onApriCantiere={id => naviga(`/azienda/commesse/${id}`)} />
         </Suspense>}
-        {vista === "periodo" && <Suspense fallback={<p role="status" className="p-8 text-center text-sm text-muted-foreground">Caricamento periodo…</p>}>
-          <ProgrammazionePeriodo key={`${companyId ?? "nessuna"}:${giorno}`} companyId={companyId} giorno={giorno} nelDatabase={dati.nelDatabase} persone={persone} squadraDellaPersona={squadraDellaPersona}
-            comando={comandoPeriodo} onComandoConsumato={() => setComandoPeriodo(attuale => attuale?.id === comandoPeriodo?.id ? undefined : attuale)}
-            onApriGiorno={g => { setGiorno(g); setVista("lavagna"); }} onVerificaGiorni={dati.verificaAltriGiorni} onSalvaGiorni={dati.salvaAltriGiorni} />
+        {(vista === "periodo"||vista==="settimana"||vista==="mese") && <Suspense fallback={<p role="status" className="p-8 text-center text-sm text-muted-foreground">Caricamento periodo…</p>}>
+          <ProgrammazionePeriodo key={JSON.stringify([pickerScope,giorno,vista])} modo={vista==="periodo"?undefined:vista} cambiaData={setGiorno} companyId={companyId} giorno={giorno} nelDatabase={dati.nelDatabase} persone={persone} squadraDellaPersona={squadraDellaPersona}
+            comando={vista==="periodo"?comandoPeriodo:undefined} onComandoConsumato={() => setComandoPeriodo(attuale => attuale?.id === comandoPeriodo?.id ? undefined : attuale)}
+            onApriGiorno={g => { setGiorno(g); setVista("lavagna",g); }} onVerificaGiorni={dati.verificaAltriGiorni} onSalvaGiorni={dati.salvaAltriGiorni} />
         </Suspense>}
         {vista === "persone" && giornata && (
           <VistaPersone companyId={companyId} giornata={giornata} persone={persone} squadraDellaPersona={squadraDellaPersona} puntoDi={puntoDi} onApri={apri} />

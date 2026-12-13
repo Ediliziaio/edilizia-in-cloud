@@ -87,7 +87,7 @@ describe("Workspace giornata: cantieri e risorse senza duplicare il planner",()=
   mocks.readonly=true;app.rerender(<Shell/>);
   expect(screen.queryByRole("textbox",{name:"Cerca cantiere da programmare"})).toBeNull();expect(mocks.change).not.toHaveBeenCalled();
  });
- it("la vecchia vista Settimana non c'è più: un indirizzo salvato apre Pianifica",()=>{
+ it("senza la personalizzazione un indirizzo Settimana continua ad aprire Pianifica",()=>{
   render(<Shell view="settimana"/>);expect(screen.getByRole("tab",{name:"Pianifica"})).toHaveAttribute("aria-selected","true");expect(screen.queryByRole("tab",{name:"Settimana"})).toBeNull();
  });
  it("il titolo dell'intervento è completo e apre un controllo accessibile da tastiera",()=>{
@@ -461,3 +461,16 @@ it("apre la vista scelta dall’azienda e permette di passare alle schede senza 
   expect(mocks.vistaAzienda).toBe("note");
   mocks.rpc.mockReset();
 },15000);
+
+it("azienda abilitata passa tra settimana e mese e mantiene la data selezionata",async()=>{
+ mocks.vistaAzienda="lavagna";
+ render(<Shell view="settimana"/>);
+ const nav=screen.getByRole("navigation",{name:"Viste della programmazione"});
+ expect(within(nav).getByText("Settimana")).toHaveAttribute("aria-pressed","true");
+ fireEvent.click(within(nav).getByText("Mese"));
+ expect(within(nav).getByText("Mese")).toHaveAttribute("aria-pressed","true");
+ expect(screen.getByLabelText("Scegli il giorno")).toHaveValue(DAY);
+ fireEvent.click(within(nav).getByText("Giorno"));
+ expect(screen.getByRole("region",{name:"Lavagna del giorno"})).toBeVisible();
+ expect(mocks.change).not.toHaveBeenCalled();
+});

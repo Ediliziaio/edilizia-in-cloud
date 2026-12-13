@@ -841,6 +841,7 @@ export function useBozzaGiornata(giorno: string) {
         const [azienda,data]=JSON.parse(e.newValue);
         if(azienda!==companyId)return;
         void qc.invalidateQueries({queryKey:["programmazione","cruscotto",companyId]});
+        void qc.invalidateQueries({queryKey:["programmazione","preparata",companyId,data]});
         if(data!==giorno||daSalvare.current||salvataggio!=="salvato"||pubblicando||leggiInAttesa(companyId,giorno)||erroriSalvataggio.current.has(chiave))return;
         setStato(st=>st?.chiave===chiave&&!st.daBozza?null:st);
         void qc.invalidateQueries({queryKey:chiaveServer(companyId,giorno,ambito)});
@@ -1050,14 +1051,26 @@ export function useBozzaGiornata(giorno: string) {
     if (!richiesta.versioni) richiesta.versioni = opzioni.versioni ?? (await verificaGiornate(dbLibero, companyId, giornate)).versioni;
     const esito = await salvaGiornate(dbLibero, companyId, giornate, { versioni: richiesta.versioni, origineNota: opzioni.origineNota, richiesta: opzioni.richiesta ?? richiesta.richiesta });
     // Copie di sicurezza locali aggiornate soltanto dopo la conferma atomica.
-    for (const g of giornate) { salvaBozza(companyId, g); try { localStorage.removeItem(CHIAVE_IN_ATTESA(companyId, g.giorno)); } catch { /* storage non disponibile */ } void qc.invalidateQueries({ queryKey: chiaveServer(companyId, g.giorno, ambito) }); }
+    for (const g of giornate) {
+      // Una modifica locale iniziata durante la richiesta deve conservare la propria versione.
+      if(!leggiInAttesa(companyId,g.giorno)){
+        salvaBozza(companyId,g);
+        if(g.giorno===giorno&&!daSalvare.current){
+          setStato(st=>st?.chiave===chiave&&!st.daBozza?null:st);
+        }
+        const key=chiaveServer(companyId,g.giorno,ambito);
+        qc.setQueryData<GiornataServer|null>(key,old=>old&&old.versione<esito.versioni[g.giorno]?{...old,esiste:true,completa:!g.parziale,versione:esito.versioni[g.giorno],interventi:g.interventi,modificata_dopo:old.stato==="pubblicata"}:old);
+        void qc.invalidateQueries({queryKey:key});
+      }
+      void qc.invalidateQueries({queryKey:["programmazione","preparata",companyId,g.giorno]});
+    }
     for (const g of giornate) segnalaModifica(companyId,g.giorno);
     void qc.invalidateQueries({queryKey:["programmazione","cruscotto",companyId]});
     ultimaRichiestaMultipla.current = null;
-    void qc.invalidateQueries({ queryKey: ["programmazione", "preparata"] });
+
     void qc.invalidateQueries({ queryKey: ["programmazione", "riepilogo"] });
     return esito;
-  }, [ambito,companyId, nelDatabase, qc, verificaBozzePendenti]);
+  }, [ambito,companyId, giorno, chiave, nelDatabase, qc, verificaBozzePendenti]);
 
   const puoAnnullare = (mia?.passato.length ?? 0) > 0;
   const puoRifare = (mia?.futuro.length ?? 0) > 0;
@@ -1111,7 +1124,7 @@ export function chiaveMeteo(p: Punto): string {
  * The week only presents current, authorized native snapshots. Browser drafts
  * predate actor attribution and cannot certify a programme for another view.
  */
-export function useGiornatePreparate(companyId: string | null, giorni: string[], nelDatabase: boolean) {
+export function useGiornatePreparate(companyId: string | null, giorni: string[], nelDatabase: boolean, mensile=false) {
   const auth = useAuth();
   const permissions = usePermissions();
   const identityPending = !auth.user?.id || !companyId || permissions.isLoading;
@@ -1119,6 +1132,23 @@ export function useGiornatePreparate(companyId: string | null, giorni: string[],
   const nativeAvailable = nelDatabase && !programmazioneAssente();
   const enabled = !identityPending && !permissions.loadError && allowed && nativeAvailable;
   const authority = [auth.user?.id, auth.viewAsUserId, auth.viewAsRole, auth.role, JSON.stringify(permissions)];
+  // Il mese usa le stesse letture autorizzate della settimana, al massimo sette in parallelo.
+  const leggiLimitato = useMemo(()=>{
+    const attesa:Array<()=>void>=[];
+    let inCorso=0;
+    return async (azienda:string|null,data:string,signal:AbortSignal)=>{
+      if(inCorso>=7) await new Promise<void>(ok=>attesa.push(ok));
+      else inCorso++;
+      try {
+        signal.throwIfAborted();
+        return await leggiProgramma(azienda,data,signal);
+      } finally {
+        const prossimo=attesa.shift();
+        if(prossimo)prossimo();
+        else inCorso--;
+      }
+    };
+  },[]);
   const r = useQueries({
     queries: giorni.map((g) => ({
       queryKey: ["programmazione", "preparata", companyId, g, nelDatabase, ...authority],
@@ -1128,11 +1158,11 @@ export function useGiornatePreparate(companyId: string | null, giorni: string[],
       retry: false,
       refetchOnMount: "always" as const,
       refetchOnWindowFocus: "always" as const,
-      refetchInterval: 60_000,
+      refetchInterval: mensile?false as const:60_000,
       refetchIntervalInBackground: false,
       queryFn: async ({ signal }: { signal: AbortSignal }): Promise<(Giornata & { versione?: number }) | null> => {
         signal.throwIfAborted();
-        const { data, error } = await leggiProgramma(companyId, g, signal);
+        const { data, error } = await leggiLimitato(companyId, g, signal);
         signal.throwIfAborted();
         if (error) throw error;
         const snapshot = data as GiornataServer | null;
