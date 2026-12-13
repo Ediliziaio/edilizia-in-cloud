@@ -73231,5 +73231,8 @@ const dizionario: Dizionario = {
   "Verifica il collegamento SIP con il gestore.": "Verifică SIP cu operatorul.",
   "Verifica deviazione, costi e numero del chiamante con il gestore.": "Verifică redirecționarea, costurile și numărul cu operatorul.",
   "Priorità alta": "Prioritate ridicată",
+  "Trascina le pagine per riordinarle. Usa l’occhio per mostrarle o nasconderle. La copertina resta all’inizio. Le immagini dei prodotti precedono la composizione dell’offerta, seguita dalla proposta economica.": "Trage paginile pentru a le reordona. Folosește pictograma cu ochi pentru a le afișa sau ascunde. Coperta rămâne la început. După imaginile produselor urmează detaliile ofertei, apoi propunerea financiară.",
+  "controlla ogni percentuale e la somma delle rate ({sommaRate}%)": "verifică fiecare procent și suma ratelor ({sommaRate}%)",
+  "PDF A4 pronto da stampare o allegare via email. Include anagrafica, totale preventivo, modalità di pagamento, composizione dell’offerta e render.": "PDF A4 gata de tipărit sau de atașat la un e-mail. Include datele clientului, totalul devizului, condițiile de plată, detaliile ofertei și randările.",
 };
 export default dizionario;

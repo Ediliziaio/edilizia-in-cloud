@@ -72919,5 +72919,8 @@ const dizionario: Dizionario = {
   "Verifica il collegamento SIP con il gestore.": "تحقق من SIP مع المشغل.",
   "Verifica deviazione, costi e numero del chiamante con il gestore.": "تحقق من التحويل والتكلفة ورقم المتصل مع المشغل.",
   "Priorità alta": "أولوية عالية",
+  "Trascina le pagine per riordinarle. Usa l’occhio per mostrarle o nasconderle. La copertina resta all’inizio. Le immagini dei prodotti precedono la composizione dell’offerta, seguita dalla proposta economica.": "جرّ الصفحات باش ترتّبها. استعمل رمز العين باش تبيّن الصفحات أو تخبيها. الغلاف كيبقى فاللول. من بعد صور المنتجات كيجيو تفاصيل العرض ومن بعد العرض المالي.",
+  "controlla ogni percentuale e la somma delle rate ({sommaRate}%)": "راجع كل نسبة مئوية ومجموع الدفعات ({sommaRate}%)",
+  "PDF A4 pronto da stampare o allegare via email. Include anagrafica, totale preventivo, modalità di pagamento, composizione dell’offerta e render.": "ملف PDF بحجم A4 واجد للطباعة أو للإرفاق مع الإيميل. فيه معلومات الزبون والمجموع ديال عرض الثمن وشروط الأداء وتفاصيل العرض والصور المجسمة.",
 };
 export default dizionario;
