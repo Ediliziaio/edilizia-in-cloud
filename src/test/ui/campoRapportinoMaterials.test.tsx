@@ -166,6 +166,8 @@ describe("Giornata e invio entro il giorno successivo", () => {
     // stessa giornata è ammessa, stessa operazione resta idempotente.
     const originale = Object.freeze({ id: "old-report", created_at: "2026-09-24T08:00:00Z", stato,
       company_id: "company", order_id: "order", user_id: "worker", data_lavoro: "2026-09-24",
+      materiali_usati: [{ nome: "Cavo", stock_item_id: "old-stock", quantita: 20, unita: "m" }],
+      approvato_da: stato === "approvato" ? "responsabile" : null, firma_operaio_url: "firma-originale",
       invio_operazione_id: "old-operation", descrizione_lavori: "Primo intervento già inviato", ore_lavorate: 8 });
     state.existing = originale;
     state.ricevute.set(originale.id, { ...originale });
@@ -179,6 +181,10 @@ describe("Giornata e invio entro il giorno successivo", () => {
     await waitFor(() => expect(state.insert).toHaveBeenCalledTimes(1));
     const nuovo = state.insert.mock.calls[0][0] as Record<string, unknown>;
     expect(nuovo).toMatchObject({ data_lavoro: originale.data_lavoro, ore_lavorate: 2, descrizione_lavori: "Secondo intervento autonomo" });
+    expect(nuovo.materiali_usati ?? []).toEqual([]);
+    expect(nuovo.stato).not.toBe("approvato");
+    expect(nuovo.approvato_da ?? null).toBeNull();
+    expect(nuovo.firma_operaio_url ?? null).toBeNull();
     expect(nuovo.id).not.toBe(originale.id);
     expect(nuovo.id).toBe(nuovo.invio_operazione_id);
     expect(nuovo.id).toMatch(/^[0-9a-f-]{36}$/i);

@@ -84,3 +84,9 @@ python3 -B scripts/magazzino-integrato/laboratorio_ciclo.py --concorrenza --brow
 ```
 
 Per escludere i browser sostituire --browser con --documenti. Il laboratorio usa una copia temporanea, carica prerequisiti storici selezionati e prova le nuove funzioni in gruppi secondo le dipendenze. Non certifica la sequenza integrale delle migrazioni su un ambiente equivalente. Le prove del listino usano un collegamento locale limitato alle operazioni ammesse dal test e permessi simulati. I log completi restano locali.
+
+## Lotto ERP del 13 dicembre in PostgreSQL 17 isolato
+
+Dalla radice del progetto eseguire `python3 -B scripts/magazzino-integrato/laboratorio_docker.py --solo-lotto` per ricostruzione, backup, dodici migrazioni, verifica della scheda, fusione di articoli sintetici e ripristino. Omettere `--solo-lotto` per eseguire anche le prove di ciclo, documenti e concorrenza su database separati.
+
+Servono Docker, l’immagine locale indicata in `prova_scheda_pg17.py`, i metadati e i dati dimostrativi nella cache privata indicata sopra e i cataloghi `triggers.json` ed `extra-triggers.json` in `~/Library/Caches/EdiliziaInCloud/magazzino-allineamento-20261118-210507/files/docs/ux/magazzino-riconciliazione/`. Usare soltanto la copia locale attendibile. I cataloghi includono SQL eseguibile. Non pubblicare dati, cataloghi o log grezzi. Il contenitore usa la propria interfaccia locale, senza rete esterna, porte pubblicate o montaggio delle cartelle del computer. L’archivio temporaneo resta nel contenitore fino all’arresto. Le prove usano uno schema parziale e non richiedono le credenziali dei clienti.

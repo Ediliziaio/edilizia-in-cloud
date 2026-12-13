@@ -30,6 +30,7 @@ begin
     end if;
     a.warehouse_id := precedente.warehouse_id;
     a.unita_misura := precedente.unita_misura;
+    a.tracking_mode := coalesce(a.tracking_mode,precedente.tracking_mode);
     if a.quantity < precedente.quantity and a.quantity < coalesce(precedente.quantity_reserved,0) then
       raise exception 'La rettifica supera la disponibilità libera. Verifica gli impegni.' using errcode='PT409';
     end if;
@@ -39,7 +40,7 @@ begin
   if nullif(a.name,'') is null or a.quantity is null or a.quantity < 0 or a.quantity >= 'Infinity'::numeric
      or a.unit_cost is null or a.unit_cost < 0 or a.unit_cost >= 'Infinity'::numeric
      or a.vat_rate is null or a.vat_rate not between 0 and 100
-     or (a.quantity <> trunc(a.quantity) and (a.tracking_mode='serialized' or lower(a.unita_misura) in ('pz','nr','cad','pezzi','pezzo'))) then
+     or (a.quantity <> trunc(a.quantity) and (a.tracking_mode='serialized' or precedente.tracking_mode='serialized' or lower(a.unita_misura) in ('pz','nr','cad','pezzi','pezzo'))) then
     raise exception 'Verifica nome, quantità, prezzo e IVA.' using errcode='22023';
   end if;
   if (a.unit_cost > 0 or p_costo is not null) and

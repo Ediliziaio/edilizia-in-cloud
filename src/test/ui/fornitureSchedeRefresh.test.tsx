@@ -65,3 +65,44 @@ it('rilegge le rate del portale cliente dopo un salvataggio finanziario in un’
     client.clear();
   }
 });
+
+it('90 · due schede rileggono giacenze e saldi dopo tre segnali di acquisto consecutivi', async () => {
+  class Channel {
+    onmessage: ((event: { data: unknown }) => void) | null = null;
+    constructor() { channels.push(this); }
+    postMessage(data: unknown) {
+      post(data);
+      channels.forEach(channel => channel.onmessage?.({ data }));
+    }
+    close() {}
+  }
+  vi.stubGlobal('BroadcastChannel', Channel);
+  const clients = [new QueryClient(), new QueryClient()];
+  const keys = [['warehouse', 'stock', 'azienda'], ['campo-materiali-cantiere', 'azienda', 'ordine'],
+    ['consumi-materiali', 'ordine', 'azienda', 'utente', true]];
+  let versione = 0;
+  const rileggi = vi.fn(async () => versione);
+  const stop = clients.flatMap(client => {
+    render(<QueryClientProvider client={client}><FinancialRefreshBridge /></QueryClientProvider>);
+    client.setQueryData(['calendar'], []);
+    return keys.map(queryKey => {
+      client.setQueryData(queryKey, versione);
+      return new QueryObserver(client, { queryKey, queryFn: rileggi, staleTime: 120000 }).subscribe(() => {});
+    });
+  });
+  try {
+    for (const nuova of [1, 2, 3]) {
+      versione = nuova;
+      act(() => refreshMaterialQueries(clients[0]));
+      await waitFor(() => clients.forEach(client => {
+        for (const key of keys) expect(client.getQueryData(key)).toBe(nuova);
+        expect(client.getQueryState(['calendar'])?.isInvalidated).toBe(false);
+      }));
+      expect(post).toHaveBeenCalledTimes(nuova);
+      expect(post).toHaveBeenLastCalledWith({ event: 'purchasing' });
+    }
+  } finally {
+    stop.forEach(dispose => dispose());
+    clients.forEach(client => client.clear());
+  }
+});

@@ -159,8 +159,8 @@ function StockItemDialogSession({
   const costoIncompleto = canViewCosts && !editingItem && registerCost && (!costPaidDate || !(Number(quantity) > 0) || !(Number(unitCost) > 0));
   const invalidCost = costoIncompleto || canViewCosts && (!unitCost.trim() || !Number.isFinite(Number(unitCost)) || Number(unitCost) < 0);
   const invalidWarranty = !!defaultWarrantyMonths.trim() && (!Number.isSafeInteger(Number(defaultWarrantyMonths)) || Number(defaultWarrantyMonths) <= 0);
-  const invalidQuantity = !quantity.trim() || !Number.isFinite(Number(quantity)) || Number(quantity) < 0 || ((trackingMode === "serialized" || (!!unit.trim() && unitaConsumoConfrontabile(unit) === "pz")) && !Number.isInteger(Number(quantity)));
-  const invalidMinimum = !minStockLevel.trim() || !Number.isFinite(Number(minStockLevel)) || Number(minStockLevel) < 0 || (!editingItem && !Number.isInteger(Number(minStockLevel)));
+  const invalidQuantity = !quantity.trim() || !Number.isFinite(Number(quantity)) || Number(quantity) < 0 || ((trackingMode === "serialized" || (unitaConsumoConfrontabile(unit.trim() || "pz") === "pz")) && !Number.isInteger(Number(quantity)));
+  const invalidMinimum = !minStockLevel.trim() || !Number.isFinite(Number(minStockLevel)) || Number(minStockLevel) < 0 || !Number.isInteger(Number(minStockLevel)) || Number(minStockLevel) > 2147483647;
   const handleSave = () => {
     if (isPending || !name.trim() || invalidQuantity || invalidMinimum || invalidCost || invalidWarranty) return;
     const warrantyMonthsNum = defaultWarrantyMonths.trim()
@@ -256,7 +256,7 @@ function StockItemDialogSession({
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
               />
-              {trackingMode === "serialized" && !Number.isInteger(Number(quantity)) && <p role="alert" className="text-xs text-destructive">{t("Per gli articoli con seriali serve una quantità intera.")}</p>}
+              {invalidQuantity && <p role="alert" className="text-xs text-destructive">{t("Inserisci una quantità valida. Per pezzi e matricole usa numeri interi.")}</p>}
               {editingItem && Number(quantity) !== Number(editingItem.quantity) && (
                 <p className="text-[11px] text-amber-700">
                   {t("Da {prima} a {dopo}: diventa una rettifica nei movimenti.", { prima: editingItem.quantity, dopo: Number(quantity) || 0 })}
@@ -302,8 +302,9 @@ function StockItemDialogSession({
               <Label>{t("Soglia Minima")}</Label>
               <Input
                 type="number"
-                step="any"
+                step="1"
                 min="0"
+                max="2147483647"
                 value={minStockLevel}
                 onChange={(e) => setMinStockLevel(e.target.value)}
               />

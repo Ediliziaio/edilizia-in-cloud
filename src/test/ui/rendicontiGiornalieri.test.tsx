@@ -23,7 +23,9 @@ vi.mock("@/components/orders/PulsantePdfRendiconto", () => ({ PulsantePdfRendico
 vi.mock("@/hooks/useMezzi", () => ({ useMezzi: () => ({ data: [] as unknown[] }) }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" }, effectiveCompany: { id: "c1", name: "Impresa" } }) }));
 vi.mock("@/components/orders/CercaVoceRendiconto", () => ({
-  CercaVoceRendiconto: ({ onScegliGenerale }: { onScegliGenerale: (v: unknown) => void }) => (
+  CercaVoceRendiconto: ({ onScegliGenerale, conProdotti }: { onScegliGenerale: (v: unknown) => void; conProdotti?: boolean }) => conProdotti ? (
+    <button type="button" onClick={() => onScegliGenerale({ tariffa_id: null, descrizione: "Cavo", unita: "m", prezzo: 4 })}>scegli-prodotto</button>
+  ) : (
     <button type="button" onClick={() => onScegliGenerale({ tariffa_id: "t1", codice: null, descrizione: "Posa pavimento", unita: "mq", prezzo: 20, fonte: "committente" })}>scegli-voce</button>
   ),
 }));
@@ -127,21 +129,22 @@ it("«Crea dai rapportini» prima prova e mostra i conteggi, poi crea", async ()
   await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("rendiconti_giornalieri_da_rapportini", { p_order_id: "o", p_dal: null, p_al: null, p_prova: false }));
 });
 
-async function nuovoConVoce() {
+async function nuovoConVoce(materiale = false) {
   draw();
   fireEvent.click(await screen.findByRole("button", { name: /Rendiconto lavori/ }));
   fireEvent.change(await screen.findByLabelText("Giorno"), { target: { value: "2026-11-20" } });
   fireEvent.click(screen.getByRole("button", { name: "Apri" }));
   fireEvent.change(await screen.findByLabelText("Lavori del giorno"), { target: { value: "Posa" } });
-  fireEvent.click(screen.getByRole("button", { name: "Aggiungi Altre voci" }));
-  fireEvent.click(screen.getByRole("button", { name: "scegli-voce" }));
+  fireEvent.click(screen.getByRole("button", { name: materiale ? "Aggiungi Materiali" : "Aggiungi Altre voci" }));
+  fireEvent.click(screen.getByRole("button", { name: materiale ? "scegli-prodotto" : "scegli-voce" }));
 }
 
 it("salva mandando il payload giusto: col listino il prezzo lo calcola il database", async () => {
   await nuovoConVoce();
   fireEvent.change(screen.getByLabelText("Quantità"), { target: { value: "2,5" } });
   fireEvent.click(screen.getByRole("button", { name: "Salva" }));
-  await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("rendiconto_giornaliero_salva", expect.anything()));
+  await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("rendiconto_giornaliero_salva",
+    { p: expect.objectContaining({ id: "g1", righe: expect.arrayContaining([expect.any(Object)]) }) }));
   const p = (m.rpc.mock.calls.filter((c) => c[0] === "rendiconto_giornaliero_salva").at(-1)![1] as { p: Record<string, unknown> }).p;
   expect(p).toMatchObject({ order_id: "o", descrizione_lavori: "Posa" });
   // Il rendiconto del giorno esiste già (lo ha aperto «del giorno»): si aggiorna, non se ne crea un altro.
@@ -153,7 +156,8 @@ it("un prezzo modificato diventa prezzo a mano", async () => {
   await nuovoConVoce();
   fireEvent.change(screen.getByLabelText("Prezzo"), { target: { value: "55,5" } });
   fireEvent.click(screen.getByRole("button", { name: "Salva" }));
-  await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("rendiconto_giornaliero_salva", expect.anything()));
+  await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("rendiconto_giornaliero_salva",
+    { p: expect.objectContaining({ id: "g1", righe: expect.arrayContaining([expect.any(Object)]) }) }));
   const p = (m.rpc.mock.calls.filter((c) => c[0] === "rendiconto_giornaliero_salva").at(-1)![1] as { p: { righe: Array<Record<string, unknown>> } }).p;
   expect(p.righe[0]).toMatchObject({ prezzo_unitario: 55.5, prezzo_a_mano: true, listino_voce_id: "t1" });
 });
@@ -339,4 +343,19 @@ it("rilegge il ricavo e il margine tornando dal rendiconto dopo avere cambiato l
   expect(await screen.findByText(/360,00/)).toBeVisible();
   expect(screen.getByText(/110,00/)).toBeVisible();
   expect(m.rpc.mock.calls.filter(([name]) => name === "hr_confronto_ore_commessa")).toHaveLength(2);
+});
+
+it("41 · una voce di prodotto senza magazzino entra una volta in bozza con quantità decimale", async () => {
+  await nuovoConVoce(true);
+  fireEvent.change(screen.getByLabelText("Quantità"), { target: { value: "2,75" } });
+  fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+  await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("rendiconto_giornaliero_salva", { p: expect.objectContaining({ id: "g1" }) }));
+  const scritture = m.rpc.mock.calls.filter(([nome]) => nome === "rendiconto_giornaliero_salva");
+  expect(scritture).toHaveLength(2);
+  expect(scritture[0][1].p.righe).toEqual([]);
+  expect(scritture[1][1].p).toMatchObject({
+    id: "g1", order_id: "o",
+    righe: [{ categoria: "materiale", descrizione: "Cavo", unita: "m", quantita: 2.75, prezzo_unitario: 4, prezzo_a_mano: true }],
+  });
+  expect(scritture[1][1].p.righe[0].da_rapportino_id ?? null).toBeNull();
 });

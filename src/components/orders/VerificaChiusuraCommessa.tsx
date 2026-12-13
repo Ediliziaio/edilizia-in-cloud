@@ -1,0 +1,50 @@
+import { Button } from "@/components/ui/button";
+import { useConsumiMateriali } from "@/hooks/useConsumiMateriali";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import type { OrderItemData } from "@/lib/orderUtils";
+import { useFattureFornitoriCommessa } from "./OrderDocumentiFornitore";
+
+interface Props {
+  orderId: string;
+  articoli: Pick<OrderItemData, "id" | "name" | "unita_misura">[];
+  magazzino: boolean;
+  costi: boolean;
+  apri: (tab: "articoli" | "costi") => void;
+}
+
+// La chiusura non dispone rientri, pagamenti o aggiornamenti delle fatture.
+export function VerificaChiusuraCommessa({orderId, articoli, magazzino, costi, apri}: Props) {
+  const t = useT();
+  const materiali = useConsumiMateriali(magazzino ? orderId : null, magazzino, true);
+  const fatture = useFattureFornitoriCommessa(orderId, costi, true);
+  const nomi = new Map(articoli.map(r => [r.id, r]));
+  const aperti = magazzino ? Array.from(materiali.data?.saldi.values() ?? []).filter(s => s.disponibili !== 0) : [];
+  const verifiche = costi ? fatture.data?.filter(f => f.legame !== "suggerita" && (!f.verificata || f.daControllare)) ?? [] : [];
+  const attesaMateriali = magazzino && (materiali.isPending || materiali.isFetching);
+  const attesaCosti = costi && (fatture.isPending || fatture.isFetching);
+  const erroreMateriali = magazzino && (materiali.isError || materiali.data?.erroreSaldi);
+  const erroreCosti = costi && fatture.isError;
+  if (!attesaMateriali && !attesaCosti && !erroreMateriali && !erroreCosti && !aperti.length && !verifiche.length) return null;
+  return <section role="status" className="space-y-2 rounded-lg border border-amber-300 p-3 text-sm">
+    <strong>{t("Prima di chiudere la commessa")}</strong>
+    {(attesaMateriali || attesaCosti) && <p>{t("Verifica in corso…")}</p>}
+    {!attesaMateriali && (erroreMateriali || aperti.length > 0) && <div>
+      {erroreMateriali ? <p>{t("Saldi di cantiere non disponibili.")}</p> : <>
+        <p>{t("Righe con residui o quantità da verificare")} ({aperti.length})</p>
+        <ul className="list-disc pl-5">
+          {aperti.slice(0, 4).map(s => {
+            const r = nomi.get(s.riga);
+            return <li key={s.riga} className="break-words">{r?.name || t("Materiale")} · {s.disponibili == null
+              ? t("Saldo da verificare")
+              : [s.disponibili.toLocaleString("it-IT", { maximumFractionDigits: 12 }), r?.unita_misura].filter(Boolean).join(" ")}</li>;
+          })}
+        </ul>
+      </>}
+      <Button type="button" size="sm" variant="link" onClick={() => apri("articoli")}>{t("Controlla i materiali")}</Button>
+    </div>}
+    {!attesaCosti && (erroreCosti || verifiche.length > 0) && <div>
+      <p>{erroreCosti ? t("Verifica delle fatture non disponibile.") : t("Fatture fornitore da verificare") + " (" + verifiche.length + ")"}</p>
+      <Button type="button" size="sm" variant="link" onClick={() => apri("costi")}>{t("Controlla le fatture")}</Button>
+    </div>}
+  </section>;
+}

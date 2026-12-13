@@ -28,7 +28,7 @@ def estratto(versione, inizio=1, fine=None):
     return "\n".join(parti[inizio-1:fine]) + "\n"
 
 
-def prerequisiti():
+def prerequisiti(storico_solo=False):
     # Nel laboratorio le quantità sono già numeric. I wrapper commerciali non sono
     # presenti. Si prova il corpo raw, previa verifica dei permessi interni.
     yield "do $$ begin if (select count(*) from information_schema.columns where table_schema='public' and table_name in ('warehouse_stock','warehouse_movements') and column_name='quantity' and data_type='numeric')<>2 then raise exception 'Quantità storiche incompatibili'; end if; end $$;"
@@ -78,6 +78,8 @@ def prerequisiti():
     yield estratto(20281027160200, 95, 113)
     yield estratto(20281129100000, 216, 349)
     yield estratto(20281022223000, 169, 244)
+    if storico_solo:
+        return
     yield estratto(20291213145800) * 2
     for versione in (20291213145000, 20291213145100, 20291213145200, 20291213145300, 20291213145600):
         yield estratto(versione)

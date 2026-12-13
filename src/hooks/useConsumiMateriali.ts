@@ -29,12 +29,13 @@ export interface SaldoCantiere {
   disponibili: number | null;
 }
 
-export function useConsumiMateriali(orderId: string | null | undefined, leggiSaldi = false) {
+export function useConsumiMateriali(orderId: string | null | undefined, leggiSaldi = false, aggiornaAllaApertura = false) {
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
   return useQuery({
     queryKey: [...chiaveConsumi(orderId ?? ""), companyId, user?.id, leggiSaldi],
     enabled: !!orderId && !!companyId,
+    ...(aggiornaAllaApertura ? { refetchOnMount: "always" as const } : {}),
     staleTime: 60_000,
     queryFn: async () => {
       const rapportini = await leggiRapportiniApprovati(companyId!, orderId!);

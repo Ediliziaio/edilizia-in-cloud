@@ -527,12 +527,13 @@ export function quoteDeiCostiRipartiti(
   return quote;
 }
 
-export function useFattureFornitoriCommessa(orderId: string, abilitato = true) {
+export function useFattureFornitoriCommessa(orderId: string, abilitato = true, aggiornaAllaApertura = false) {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   return useQuery({
     queryKey: ["commessa-fatture-fornitori", companyId, orderId],
     enabled: !!companyId && !!orderId && abilitato,
+    ...(aggiornaAllaApertura ? { refetchOnMount: "always" as const } : {}),
     staleTime: 30_000,
     queryFn: async (): Promise<RigaFattura[]> => {
       // Stesse regole di Economia → Pagamenti (useSupplierPayments): costi diretti e ripartiti, liste a lotti.

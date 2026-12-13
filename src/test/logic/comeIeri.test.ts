@@ -42,3 +42,20 @@ describe("Come ieri", () => {
     expect(r).toEqual({ presenze: {}, fasi: [], sottofasiLavorate: [], mezzi: [], ore: 7.5 });
   });
 });
+
+it("61 · dal rapportino approvato non eredita identità, materiali, scarichi o approvazione", () => {
+  const approvato = {
+    ...ieri,
+    id: "originale",
+    invio_operazione_id: "invio-ieri",
+    stato: "approvato",
+    approvato_da: "responsabile",
+    materiali_usati: [{ nome: "Cavo", stock_item_id: "cavo", quantita: 20, unita: "m", movimento_id: "scarico-ieri" }],
+    firma: "firma-ieri",
+  };
+  const prima = structuredClone(approvato);
+  const copia = daRicopiare(approvato, oggi);
+  expect(copia).toStrictEqual(daRicopiare(ieri, oggi));
+  expect(Object.keys(copia).sort()).toEqual(["fasi", "mezzi", "ore", "presenze", "sottofasiLavorate"]);
+  expect(approvato).toStrictEqual(prima);
+});

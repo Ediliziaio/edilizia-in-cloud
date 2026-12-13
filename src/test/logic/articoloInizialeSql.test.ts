@@ -104,3 +104,9 @@ it("94 · la correzione anagrafica dopo uno scarico conserva movimenti e costo o
   expect(await saldi()).toMatchObject({giacenza:1.75,movimenti:2,costi:1,spesa:11});
   expect((await db.query("select name,unit_cost::float prezzo from warehouse_stock")).rows).toEqual([{name:"Cavo corretto",prezzo:8}]);
 });
+
+it("la rettifica senza modalità esplicita rispetta le matricole già attive", async()=>{
+  await crea({...riga,quantity:2,tracking_mode:"serialized"},null);
+  await expect(modifica(await leggiVista(),{quantity:1.5})).rejects.toMatchObject({code:"22023"});
+  expect(await saldi()).toMatchObject({giacenza:2,movimenti:1,costi:0});
+});

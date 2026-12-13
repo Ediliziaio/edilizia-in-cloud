@@ -7,6 +7,7 @@ import { useDraggable } from "@dnd-kit/core";
 import { supabase } from "@/integrations/supabase/client";
 import { Link } from "react-router-dom";
 import { queryKeys } from "@/lib/queryKeys";
+import { refreshMaterialQueries } from "@/lib/orders/refreshMaterialQueries";
 import { readAllOrderRows } from "@/lib/orders/listScope";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -469,8 +470,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
       if (conferma !== id) throw new Error(t("Conferma assente. Controlla il magazzino prima di riprovare."));
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.costs.list(companyId) });
+      refreshMaterialQueries(queryClient);
       creazione.current = null;
       setDialogOpen(false);
       setEditingItem(null);
@@ -550,8 +550,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.stockAll });
-      queryClient.invalidateQueries({ queryKey: queryKeys.costs.list(companyId) });
+      refreshMaterialQueries(queryClient);
       setMovementDialog({ open: false, type: "carico", item: null });
       toast.success(t("Movimento registrato"));
     },
