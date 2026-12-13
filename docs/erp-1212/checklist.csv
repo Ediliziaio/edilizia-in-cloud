@@ -41,10 +41,10 @@ ID,Modulo,Descrizione,Priorità,Stato,Dipendenze,Problema,Soluzione,File,Test,Ev
 40,Costi,Acquisto e consumo,P0,Da analizzare,Audit 2,,,,"45-46,65-67",,
 41,Costi,Allocazioni,P0,Da analizzare,Audit 2,,,,"45-46,65-67",,
 42,Costi,Sconti e rettifiche,P1,Da analizzare,Audit 2,,,,"45-46,65-67",,
-43,Acquisti,MRP,P1,In verifica,Audit 2,Ordini tardivi mostrati come coperti,Mostrare solo residuo tardivo e segnalare conflitti,pianoAcquisti.ts + PianoAcquistiComputo.tsx,68-79,VERIFICA-INTEGRATA.md + COLLAUDO-DEMO2.md,
-44,Acquisti,Pianificazione,P1,In verifica,Audit 2,"Quota stock omessa, scansione ripetuta",Proiezione condivisa e indice per articolo,materialProcurement.ts,68-79,VERIFICA-INTEGRATA.md + COLLAUDO-DEMO2.md,
-45,Acquisti,Copertura netta,P1,In verifica,Audit 2,Scorte esterne considerate subito disponibili,Simulazione con trasferimento distinto e depositi attivi,"pianoAcquisti.ts,usePianoAcquistiComputo.ts,PianoAcquistiComputo.tsx",68-79,VERIFICA-INTEGRATA.md,
-46,Acquisti,Bozze acquisto,P1,In verifica,Audit 2,"Quota stock omessa, scansione ripetuta",Proiezione condivisa e indice per articolo,materialProcurement.ts,68-79,benchmark.txt e vitest.txt,
+43,Acquisti,MRP,P1,In verifica,Audit 2,Ordini tardivi mostrati come coperti,Mostrare solo residuo tardivo e segnalare conflitti,pianoAcquisti.ts + PianoAcquistiComputo.tsx,68-79,VERIFICA-INTEGRATA.md + COLLAUDO-DEMO2.md + DIRETTE-DEMO2.md,
+44,Acquisti,Pianificazione,P1,In verifica,Audit 2,"Quota stock omessa, scansione ripetuta",Proiezione condivisa e indice per articolo,materialProcurement.ts,68-79,VERIFICA-INTEGRATA.md + COLLAUDO-DEMO2.md + DIRETTE-DEMO2.md,
+45,Acquisti,Copertura netta,P1,In verifica,Audit 2,Scorte esterne considerate subito disponibili,Simulazione con trasferimento distinto e depositi attivi,"pianoAcquisti.ts,usePianoAcquistiComputo.ts,PianoAcquistiComputo.tsx",68-79,VERIFICA-INTEGRATA.md + DIRETTE-DEMO2.md,
+46,Acquisti,Bozze acquisto,P1,In verifica,Audit 2,"Quota stock omessa, scansione ripetuta",Proiezione condivisa e indice per articolo,materialProcurement.ts,68-79,benchmark.txt e vitest.txt + DIRETTE-DEMO2.md,
 47,Integrità,Automazioni,P1,In verifica,Audit 2,Vedi relazione,,,80-96,VERIFICA-13.md e evidenze-lotto.txt,Canale passivo da verificare
 48,Integrità,Motore eventi,P1,Da analizzare,Audit 2,,,,80-96,,
 49,Integrità,Associazioni,P1,Da analizzare,Audit 2,,,,80-96,,
@@ -70,7 +70,7 @@ ID,Modulo,Descrizione,Priorità,Stato,Dipendenze,Problema,Soluzione,File,Test,Ev
 69,Progetto,Avanzamento,P2,In verifica,Audit 2,Vedi relazione,,,1-100,VERIFICA-INTEGRATA.md,
 70,Progetto,Priorità,P2,In analisi,Audit 2,Vedi relazione,,,1-100,,
 71,Progetto,Esecuzione,P2,In verifica,Audit 2,Vedi relazione,,,1-100,VERIFICA-INTEGRATA.md,
-72,Progetto,Criteri di accettazione,P1,Bloccato,Audit 2,Matrice incompleta e rilascio da verificare,,,1-100,COPIA-DEMO2.md + PORTALE-DEMO2.md,Matrice incompleta e rilascio da verificare
+72,Progetto,Criteri di accettazione,P1,Bloccato,Audit 2,Matrice incompleta e rilascio da verificare,,,1-100,COPIA-DEMO2.md + PORTALE-DEMO2.md + DIRETTE-DEMO2.md,Matrice incompleta e rilascio da verificare
 73,Progetto,Report,P2,In verifica,Audit 2,Vedi relazione,,,1-100,VERIFICA-INTEGRATA.md + COPIA-DEMO2.md + PORTALE-DEMO2.md + DIRETTE-DEMO2.md,
 74,Progetto,Vincoli,P1,Da analizzare,Audit 2,,,,1-100,,
 F1,Correzione locale,Quota da scorta assente in selezione,P1,Completato e verificato,2,Quota da scorta assente in selezione,Proiezione condivisa,ordinaDalFabbisogno,ordinaDalFabbisogno,vitest.txt,

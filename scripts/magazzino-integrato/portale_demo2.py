@@ -45,7 +45,7 @@ def prerequisiti():
         "notify pgrst, 'reload schema';"
     ])
 
-def start():
+def start(oda=False):
     run('docker','run','-d','--rm','--pull=never','--network','none','--user','postgres',
         '--name',NAME,'--tmpfs','/tmp:rw,mode=1777','--entrypoint','sh',IMAGE,
         '-c','initdb -D /tmp/pg -A trust --no-locale -E UTF8 && exec postgres -D /tmp/pg -k /tmp -h 127.0.0.1 -p 55439')
@@ -65,6 +65,9 @@ def start():
     for _ in range(2):
         sql('eic_lotto_erp','begin;\n'+mig+'\ncommit;')
     print('PASS 155000 rollback e applicazione ripetuta')
+    if oda:
+        import prove_oda
+        sql('eic_lotto_erp',prove_oda.prerequisiti())
     sql('login','create schema auth;create extension pgcrypto;alter database login set search_path=auth,public;')
     secret=secrets.token_hex(32)
     def service(label,image,env):
@@ -92,7 +95,7 @@ def start():
     print('GoTrue pronto')
     return dict(name=NAME,password=password,actors=[ADMIN,VIEWER,DENIED])
 
-def ciclo_autenticato(config):
+def ciclo_autenticato(config,oda=False):
     import prova_concorrenza_clone as qa
     import prova_http_lotto
     from laboratorio_ciclo import estratto
@@ -121,6 +124,9 @@ def ciclo_autenticato(config):
         result,status=raw.rsplit(b'\n',1)
         assert int(status) in attesi,(name,status,result[:120])
         return json.loads(result or b'null')
+    if oda:
+        import prove_oda
+        return prove_oda.verifica(rpc)
     from demo2_snapshot import AZ
     order=qa.must(f"""select o.id from orders o where o.company_id='{AZ}' and o.deleted_at is null
         and exists(select from private.saldi_materiali_cantiere(o.company_id,o.id)) order by o.id limit 1""")
@@ -152,8 +158,11 @@ def ciclo_autenticato(config):
 if __name__=='__main__':
     if not __debug__: raise SystemExit('Eseguire senza -O')
     try:
-        config=start()
-        ciclo_autenticato(config)
+        import sys
+        oda=sys.argv[1:]==["--oda"]
+        config=start(oda)
+        ciclo_autenticato(config,oda)
+        if oda: raise SystemExit(0)
         run_browser=['node','scripts/magazzino-integrato/portale_demo2.mjs']
         subprocess.run(run_browser,input=json.dumps(config),text=True,check=True)
     finally:

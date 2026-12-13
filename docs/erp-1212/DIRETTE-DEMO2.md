@@ -29,3 +29,15 @@ Riprodotto errore 409 per ordine estraneo a precedenti ingressi anonimi senza or
 ## Limiti
 
 Chromium ha verificato accesso, sessione e visibilità di un articolo. Restano errori HTTP su servizi e relazioni assenti nella copia, compreso il dettaglio degli acquisti di campo. Il conteggio di riserva funziona. Mancano il percorso completo attraverso l'interfaccia, le integrazioni esterne e la risoluzione documentale delle anomalie storiche descritte in COPIA-DEMO2.md.
+
+## Ordini concorrenti e annullamenti
+
+    python3 -Bu scripts/magazzino-integrato/portale_demo2.py --oda
+
+Il comando separato ricostruisce la funzione di creazione ordine e la politica di lettura fornitori dalle migrazioni locali. Usa la copia effimera e tre sessioni di prova. Il test di creazione opera con quella amministrativa. Prepara via SQL gli impegni e lo stato dell'ordine, invia le richieste autenticate e verifica direttamente le righe salvate.
+
+- 79. Su 100 metri, con 70 riservati e 20 ordinati, respinta la richiesta da 11. Due richieste da 10 in parallelo e una ripetizione lasciano una sola nuova bozza da 10, senza movimento.
+- 76. Annullando i 20 già ordinati si rendono nuovamente ordinabili esattamente 20. Respinti sia 21 prima dell'ordine sia 1 dopo l'esaurimento del residuo.
+- 68, 69, 71, 72 e 78. Confermati i limiti di 10, 80, 50 e zero nelle combinazioni in evidenza. Scorte e riserve invariate. Restano da verificare la selezione attraverso il portale, l'assegnazione della riserva e le date utili degli arrivi.
+
+Dopo questa prova la matrice conta 44 scenari superati al livello indicato e 56 parziali. La checklist conta 40 attività completate e verificate su 114 (35,1%). Il criterio finale 72 resta bloccato.
