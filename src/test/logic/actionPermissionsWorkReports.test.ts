@@ -278,7 +278,9 @@ it("adds to an own sent report from WhatsApp without touching hours, and only wi
  await db.exec("RESET ROLE");
  expect((await q("SELECT stato,ore_lavorate,descrizione_lavori,note LIKE 'Aggiunto dopo l’invio%' AS nota FROM campo_rapportini")).rows)
   .toEqual([{stato:"inviato",ore_lavorate:"4",descrizione_lavori:"Sent work. Late work",nota:true}]);
- const r=await q("SELECT id,updated_at FROM campo_rapportini");const id=r.rows[0].id,v=r.rows[0].updated_at;
+ // Il driver pg converte timestamptz in Date e perde i microsecondi del token di concorrenza.
+ const r=await q("SELECT id,updated_at::text AS updated_at FROM campo_rapportini");const id=r.rows[0].id,v=r.rows[0].updated_at;
+ await service();await rejected("SELECT public.authorization_work_report_whatsapp_save($1,$2,$3,$4,$5,$6)",[A,U,O,id,"2000-01-01",JSON.stringify({stato:"inviato",ore_lavorate:9})],"PT409");
  await service();await rejected("SELECT public.authorization_work_report_whatsapp_save($1,$2,$3,$4,$5,$6)",[A,U,O,id,v,JSON.stringify({stato:"inviato",ore_lavorate:9})],"22023");
  await service();await rejected("SELECT public.authorization_work_report_whatsapp_save($1,$2,$3,$4,$5,$6)",[A,U,O,id,v,JSON.stringify({stato:"inviato",descrizione_lavori:"Rewritten"})],"22023");
  await save({"can_view_giornale_lavori.3":"deny"});await c.refresh();

@@ -41,7 +41,8 @@ const members = entries.filter((entry) => /^\.?\/?postgrest$/.test(entry));
 if (members.length !== 1)
   throw new Error("Unexpected official binary archive.");
 const binary = execFileSync("tar", ["-xOf", archive, members[0]], {
-  maxBuffer: 64 * 1024 * 1024,
+  // The pinned macOS arm64 executable expands to 71 MiB. The archive limit and digest stay unchanged.
+  maxBuffer: 96 * 1024 * 1024,
 });
 writeFileSync(join(directory, "postgrest"), binary, { mode: 0o755 });
 process.stdout.write(

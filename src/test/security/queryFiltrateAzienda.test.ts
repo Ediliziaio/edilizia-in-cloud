@@ -40,6 +40,7 @@ const CARTELLE_ESCLUSE = [
 
 /** Eccezioni legittime: `file|tabella` → perché va bene così. */
 const ECCEZIONI: Record<string, string> = {
+  "src/pages/campo/subappaltatore/SubOrdiniServizio.tsx|ordini_servizio_ditte": "Casella personale multi-committente. ordini_servizio_lettura verifica subappaltatore o autore con auth.uid(). Prova subOrdiniServizio.test.tsx.",
   "src/lib/finanziamenti/verificaSupportoModalita.ts|orders": "sonda dello schema con limit(0): non legge righe; il test dedicato impone il limite zero",
   "src/hooks/useCostiDirettiPerTipo.ts|company_costs": "costi ripartiti filtrati tramite allocations contenente l'order_id della commessa; controllo specifico sotto",
   "src/lib/orders/dossierEconomico.ts|company_costs": "costi ripartiti filtrati tramite allocations contenente l'order_id della commessa; controllo specifico sotto",

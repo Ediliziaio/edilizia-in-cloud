@@ -32,9 +32,12 @@ export default function SubOrdiniServizio() {
   const [foto, setFoto] = useState<File[]>([]);
   const q = useQuery({
     queryKey: ["sub-ordini-servizio", user?.id, companyId],
-    enabled: !!user?.id && !!companyId,
+    // Casella personale di tutti i committenti. La policy ordini_servizio_lettura
+    // verifica le schede della ditta e l'autore anche senza azienda selezionata.
+    enabled: !!user?.id,
+    placeholderData: (): undefined => undefined,
     queryFn: async (): Promise<OrdineServizio[]> => {
-      const { data, error } = await db().from("ordini_servizio_ditte").select(COLONNE_OS).eq("company_id", companyId).order("created_at", { ascending: false }).limit(100);
+      const { data, error } = await db().from("ordini_servizio_ditte").select(COLONNE_OS).order("created_at", { ascending: false }).limit(100);
       if (error) throw error;
       return (data ?? []) as OrdineServizio[];
     },

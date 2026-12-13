@@ -5,6 +5,24 @@ import {billingHistoryFunction} from "../fixtures/authorizationBillingCanonicalN
 import {authorizationBillingDeleteFixture} from "../fixtures/authorizationBillingDelete";
 import {AUTH_COMPANY_A as A,AUTH_COMPANY_B as B,AUTH_STAFF as U} from "../fixtures/authorizationDatabase";
 let db:LedgerTestDatabase;
+// PostgreSQL condivide i ruoli fra i database dello stesso cluster. Le prove
+// ricreano gli schemi, riusando solo ruoli di test con gli attributi previsti.
+function prepareDatabase(sql:string){
+ if(process.env.EIC_AUTH_LEDGER_GROUPS_PG==="1"){
+  sql=sql.replace(/\bCREATE ROLE (anon|authenticated|service_role|eic_[a-z_]+_executor)\b[^;]*;/g,
+   (statement:string,role:string)=>{
+    return `
+DO $test_role$ BEGIN
+ IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='${role}') THEN ${statement} END IF;
+ IF EXISTS(SELECT FROM pg_roles WHERE rolname='${role}' AND
+   (rolsuper OR rolcanlogin OR rolcreatedb OR rolcreaterole OR rolreplication OR NOT rolinherit
+    OR rolbypassrls IS DISTINCT FROM ${role==='service_role'}))
+ THEN RAISE EXCEPTION 'Ruolo di prova inatteso'; END IF;
+END $test_role$;`;
+   });
+ }
+ return ledgerTestDatabase(sql,"groups");
+}
 const D="ff660000-0000-4000-8000-000000000001",H="ff660000-0000-4000-8000-000000000002";
 const q=(sql:string,args:unknown[]=[])=>db.query<Record<string,unknown>>(sql,args);
 const actor=async()=>{await db.exec("RESET ROLE");await q("SELECT set_config('request.jwt.claim.sub',$1,true)",[U]);await db.exec("SET LOCAL ROLE authenticated");};
@@ -25,8 +43,6 @@ const nativeCreditReference=()=>{
   +billingHistoryFunction('20290810110300_nota_credito_fattura_riferimento','nota_credito_verifica_riferimento')
   +"CREATE TRIGGER nota_credito_riferimento_valido BEFORE INSERT OR UPDATE OF fattura_riferimento,documento_correlato_id,anagrafica_id,tipo,stato,data_emissione ON public.documenti_fiscali FOR EACH ROW EXECUTE FUNCTION public.nota_credito_verifica_riferimento();";
 };
-beforeAll(async()=>{db=await ledgerTestDatabase(authorizationBillingDeleteFixture(),"groups");},30_000);
-afterAll(async()=>{await db?.close();});
 // 20290823151000 (main): l'ingresso manda anche i ristretti al corpo ufficiale e lo apre ad
 // authenticated. La migrazione lo accetta solo in quella forma; anon resta un'esposizione.
 describe("never-delivered predicate after main's restricted-office passage",()=>{
@@ -41,15 +57,18 @@ GRANT EXECUTE ON FUNCTION private.commercial_raw_rpc_1425278(public.documenti_fi
 `+mig;
  };
  it("accepts the authenticated grant when the entry calls the official body",async()=>{
-  const prova=await ledgerTestDatabase(forma("authenticated"),"groups");
+  const prova=await prepareDatabase(forma("authenticated"));
   try{expect((await prova.query<{n:number}>("SELECT count(*)::int n FROM pg_proc WHERE proname='authorization_billing_never_delivered_native'")).rows[0].n).toBe(1);}
   finally{await prova.close();}
  },30_000);
  it("still refuses an anon grant on the official body",async()=>{
-  await expect(ledgerTestDatabase(forma("anon"),"groups")).rejects.toThrow(/Predicato fiscale privato esposto/);
+  await expect(prepareDatabase(forma("anon"))).rejects.toThrow(/Predicato fiscale privato esposto/);
  },30_000);
 });
 describe("finite fiscal deletion and native archival rules",()=>{
+ // La prima suite prepara due database indipendenti con lo stesso nome.
+beforeAll(async()=>{db=await prepareDatabase(authorizationBillingDeleteFixture());},30_000);
+afterAll(async()=>{await db?.close();});
  it("deletes a numbered draft with8 without borrowing editing and preserves the highest hidden number",run(async()=>{
   await seed("bozza","3",3);
   await q("INSERT INTO public.documenti_fiscali(id,company_id,tipo,stato,numero,numero_progressivo,anno,source_denied)VALUES($1,$2,'fattura','emessa','PRIVATE-2',2,2026,true)",[H,A]);
