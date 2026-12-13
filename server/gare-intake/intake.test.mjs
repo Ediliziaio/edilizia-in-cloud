@@ -15,3 +15,100 @@ test('P7M payload identification fails closed for unknown binary content',()=>{a
 test('rejects encrypted archive flags without attempting extraction',()=>fixture(async dir=>{const source=await zipfile(dir,z=>z.file('a.pdf','test'));const bytes=await readFile(source);for(let i=0;i<bytes.length-4;i++){if(bytes.readUInt32LE(i)===0x02014b50)bytes.writeUInt16LE(bytes.readUInt16LE(i+8)|1,i+8);}await writeFile(source,bytes);await assert.rejects(archiveInventory(source),/cifrato/);}));
 test('detects a damaged member CRC before it can become an imported document',()=>fixture(async dir=>{const zip=new JSZip();zip.file('a.pdf','CRC-ORIGINAL-CONTENT');const bytes=await zip.generateAsync({type:'nodebuffer',compression:'STORE'});const at=bytes.indexOf(Buffer.from('CRC-ORIGINAL-CONTENT'));assert.ok(at>0);bytes[at]=88;const source=path.join(dir,'broken.zip');await writeFile(source,bytes);const catalog=await archiveInventory(source);await assert.rejects(archiveInventory(source,{selected:[catalog.entries[0].key],output:dir}),/CRC/);}));
 test('including archived root rows for history does not reactivate their members',()=>{const rows=[{id:'zip',sha256:'x',archived:true},{id:'child',source_parent_id:'zip',source_parent_sha256:'x'}];assert.deepEqual(currentDocuments(rows,{includeArchived:true}).map(r=>r.id),['zip']);});
+
+async function importFixture({ auditFails = false, loseStorageResponse = false, loseInsertResponse = false, concurrentUploads = false } = {}) {
+ const {createHash} = await import('node:crypto');
+ const {installGareIntake} = await import('./service.mjs');
+ const companyId = 'd2000000-0000-4000-a000-000000000002';
+ const zip = new JSZip();
+ zip.file('allegato.txt', 'Testo sintetico');
+ const archive = await zip.generateAsync({type:'nodebuffer'});
+ const parent = {
+  id:'e3000000-0000-4000-a000-000000000001', company_id:companyId,
+  name:'originale.zip', storage_path:'originale.zip', tender_id:'gara',
+  sha256:createHash('sha256').update(archive).digest('hex'),
+ };
+ let route;
+ let registered;
+ const removed = [];
+ const objects = new Map();
+ const arrivals = Promise.withResolvers();
+ let attempts = 0;
+ const bucket = {
+  download:async key => ({data:new Blob([key===parent.storage_path?archive:objects.get(key)])}),
+  upload:async (key, bytes) => {
+   if(concurrentUploads){if(++attempts===2)arrivals.resolve();await arrivals.promise;}
+   if(objects.has(key))return {error:{message:'Originale già acquisito'}};
+   objects.set(key,bytes);
+   if(loseStorageResponse){loseStorageResponse=false;return {error:{message:'Risposta Storage persa'}};}
+   return {data:{}};
+  },
+  remove:async paths => {removed.push(...paths); return {data:[]};},
+ };
+ const docQuery = {
+  select:() => docQuery, eq:() => docQuery, order:() => docQuery, limit:() => docQuery,
+  single:async () => ({data:parent}), maybeSingle:async () => ({data:registered}),
+  then:resolve => resolve({data:registered?[registered]:[]}),
+ };
+ const client = {from:() => docQuery, rpc:async () => ({data:true}), storage:{from:() => bucket}};
+ const auditQuery = {
+  update:() => auditQuery, eq:() => auditQuery,
+  is:async () => auditFails?{error:{message:'Aggiornamento audit non disponibile'}}:{data:[]},
+ };
+ const service = {
+  from:table => table === 'gare_audit' ? auditQuery : {
+   insert(row) { return {select:() => ({single:async () => {
+    if(registered)return {error:{message:'Allegato già registrato'}};
+    registered=row;
+    if(loseInsertResponse){loseInsertResponse=false;return {error:{message:'Risposta metadati persa'}};}
+    return {data:row};
+   }})}; },
+  },
+ };
+ installGareIntake({use:(_prefix, handler) => {route = handler;}}, {
+  auth:async () => ({companyId, client, role:'editor', userId:'compilatore'}),
+  service,
+ });
+ async function run() {
+  const req = {
+   method:'POST', url:'/import',
+   async *[Symbol.asyncIterator]() {yield JSON.stringify({document_id:parent.id, selected:['0'], confirmed:true});},
+  };
+  let result;
+  const res = {setHeader() {}, end(body) {result = JSON.parse(body);}};
+  await route(req, res, () => assert.fail('Rotta di importazione non riconosciuta'));
+  assert.equal(res.statusCode, 200);
+  return result;
+ }
+ return {run, removed, objects, registered:() => registered};
+}
+
+test('ZIP import keeps a registered member when audit attribution is unavailable', async () => {
+ const {run, removed, registered}=await importFixture({auditFails:true});
+ const result=await run();
+ assert.equal(result.entries[0].imported_document_id, registered().id);
+ assert.deepEqual(removed, []);
+ assert.deepEqual(result.failures, []);
+ assert.deepEqual(result.audit_warnings.map(warning => warning.path), ['allegato.txt']);
+});
+
+test('ZIP import recovers a lost Storage and metadata response without copying or removing the original', async () => {
+ const {run, removed, objects, registered}=await importFixture({loseStorageResponse:true,loseInsertResponse:true});
+ const result=await run();
+ assert.deepEqual(result.failures, []);
+ assert.equal(result.entries[0].imported_document_id, registered().id);
+ assert.equal((await run()).entries[0].imported_document_id, registered().id);
+ assert.deepEqual(removed, []);
+ assert.equal(objects.size, 1);
+ assert.equal(objects.get(registered().storage_path).toString(), 'Testo sintetico');
+});
+
+test('Concurrent ZIP imports share one original and one registered member', async () => {
+ const {run, removed, objects, registered}=await importFixture({concurrentUploads:true});
+ for(const result of await Promise.all([run(),run()])) {
+  assert.deepEqual(result.failures, []);
+  assert.equal(result.entries[0].imported_document_id, registered().id);
+ }
+ assert.deepEqual(removed, []);
+ assert.equal(objects.size, 1);
+});

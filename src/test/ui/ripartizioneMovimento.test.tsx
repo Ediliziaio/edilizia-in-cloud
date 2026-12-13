@@ -65,3 +65,14 @@ describe("un movimento su più documenti", () => {
     expect(conferma()).toBeDisabled();
   });
 });
+
+it('collega una prova senza presentarla come un nuovo incasso e mantiene il limite residuo', () => {
+  const onConferma = apri(62000, [c('pagata', 62000, 'prova_fattura')]);
+  expect(screen.getByText('Importo ancora da documentare in banca')).toBeInTheDocument();
+  scegli('pagata');
+  fireEvent.change(importo('pagata'), { target: { value: '62000,01' } });
+  expect(conferma()).toBeDisabled();
+  fireEvent.change(importo('pagata'), { target: { value: '62000' } });
+  fireEvent.click(conferma());
+  expect(onConferma).toHaveBeenCalledWith([{ tipo: 'prova_fattura', id: 'pagata', importo: 62000 }], '');
+});

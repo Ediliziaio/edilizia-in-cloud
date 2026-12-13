@@ -17,7 +17,7 @@ vi.mock("@/integrations/supabase/client", () => {
   catena.select = () => catena; catena.eq = () => catena;
   catena.order = async () => ({ data: [{ name: "materiali" }, { name: "consulenze_professionali" }], error: null as unknown });
   catena.update = (v: unknown) => { m.update(v); return { eq: () => ({ eq: async () => ({ error: null as unknown }) }) }; };
-  return { supabase: { from: () => catena, rpc: async () => ({ data: null as unknown, error: { message: "Accesso negato" } }) } };
+  return { supabase: { from: () => catena, rpc: async (name: string) => name === "fattura_conto_generale_leggi" ? ({ data: { contabilita_attiva: false, version: "2026-12-05T08:00:00Z", conto_generale_id: null, conto_effettivo: null, categoria_storica: "materiali", conti: [], modificabile: true }, error: null }) : ({ data: null as unknown, error: { message: "Accesso negato" } }) } };
 });
 
 import { ContoDiCosto } from "@/components/fatturazione/ContoDiCosto";
@@ -31,7 +31,7 @@ afterEach(cleanup);
 describe("Conto di costo", () => {
   it("dopo il cambio mostra il conto nuovo e dice che è salvato", async () => {
     render(<QueryClientProvider client={new QueryClient()}><ContoDiCosto companyId="c1" fatturaId="f1" costoId={null} attuale="materiali" onCambiato={vi.fn()} /></QueryClientProvider>);
-    const menu = screen.getByRole("combobox", { name: "Conto di costo" });
+    const menu = await screen.findByRole("combobox", { name: "Conto di costo" });
     fireEvent.keyDown(menu, { key: "ArrowDown" });
     fireEvent.click(await screen.findByRole("option", { name: "consulenze_professionali" }));
     await waitFor(() => expect(m.update).toHaveBeenCalledWith({ categoria_ai: "consulenze_professionali", conto_costo_origine: "manuale" }));

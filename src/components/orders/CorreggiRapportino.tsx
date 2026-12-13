@@ -52,12 +52,12 @@ const Riga = ({ nome, valore, onValore, unita, onTogli }: { nome: string; valore
   </li>;
 };
 
-type PropsCorrezione = { rapportinoId: string; orderId: string; onCorretto?: () => void };
+type PropsCorrezione = { compatto?: boolean; rapportinoId: string; orderId: string; onCorretto?: () => void };
 export function CorreggiRapportino(props: PropsCorrezione) {
   const t = useT();
   const [aperto, setAperto] = useState(false);
   return <>
-    <Button type="button" size="sm" variant="outline" className="shrink-0" onClick={() => setAperto(true)}><PenLine className="mr-1 h-3.5 w-3.5" />{t("Modifica rapportino")}</Button>
+    <Button type="button" size={props.compatto ? "icon" : "sm"} variant={props.compatto ? "ghost" : "outline"} className="shrink-0" aria-label={t("Modifica rapportino")} onClick={() => setAperto(true)}><PenLine className="h-3.5 w-3.5" />{!props.compatto && t("Modifica rapportino")}</Button>
     {aperto && <EditorRapportino {...props} onClose={() => setAperto(false)} />}
   </>;
 }
@@ -240,7 +240,7 @@ function FormRapportino({ rapportinoId, orderId, onCorretto, onClose, riga }: Pr
                   }}><option value="">{t("Aggiungi mezzo…")}</option>{mezzi.data?.filter((x) => !b.mezzi.some((m) => m.mezzo_id === x.id)).map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</UniformSelect>}
                   <p className="text-xs text-muted-foreground">{t("Per sostituire un mezzo, rimuovilo e aggiungi quello corretto. Ore vuote o pari a zero: si usa la stima prevista dal sistema. Togli i mezzi non utilizzati.")}</p>
                 </div>
-                {riga.data && !isClientReport(riga.data) && <ArrivoRapportino valore={b.arrivo} onChange={arrivo => setB({ ...b, arrivo })}
+                {riga.data && !isClientReport(riga.data) && <ArrivoRapportino compatto valore={b.arrivo} onChange={arrivo => setB({ ...b, arrivo })}
                   mezzi={(mezzi.data ?? []).filter(mezzoStradale)} caricamento={mezzi.isLoading} errore={mezzi.isError}
                   riprova={() => void mezzi.refetch()} />}
                 <div><p className={titolo}>{t("Note")}</p><Textarea aria-label={t("Note del rapportino")} rows={2} className="mt-1 text-[13px]" value={b.note} onChange={(e) => setB({ ...b, note: e.target.value })} /></div>

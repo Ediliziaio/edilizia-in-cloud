@@ -94,7 +94,8 @@ Deno.serve(async (req: Request) => {
     const paymentBlock = await gateAiPayment(supabaseAdmin, company_id, cors);
     if (paymentBlock) return paymentBlock;
 
-    const effMime = mime_type || mime || "application/pdf";
+    const effMime = (mime_type || mime || "application/pdf").split(";")[0].trim().toLowerCase();
+    const isPdf = effMime === "application/pdf";
     const fileContent = file_base64
       ? `data:${effMime};base64,${file_base64}`
       : image_url!;
@@ -109,6 +110,7 @@ Deno.serve(async (req: Request) => {
       userId,
       effMime,
       fingerprint,
+      ...(isPdf ? ["pdf-file-v2"] : []),
     ]);
 
     let aiResult;
@@ -123,7 +125,9 @@ Deno.serve(async (req: Request) => {
             role: "user",
             content: [
               { type: "text", text: "Estrai tutti i movimenti (data, descrizione, importo con segno) da questo estratto conto." },
-              { type: "image_url", image_url: { url: fileContent } },
+              isPdf
+                ? { type: "file", file: { filename: "estratto-conto.pdf", file_data: fileContent } }
+                : { type: "image_url", image_url: { url: fileContent } },
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
             ] as any,
           },

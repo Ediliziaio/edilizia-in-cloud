@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const stato = { attiva: false, righeAggiornate: 1, aggiornamenti: [] as unknown[] };
+const stato = { attiva: false, errore: false, mancante: false, righeAggiornate: 1, aggiornamenti: [] as unknown[] };
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "az-1" } }) }));
 const permessi = { isAdmin: true, canEditSettingsProfile: false };
@@ -12,7 +12,7 @@ vi.mock("@/components/contabilita/ContabilitaGenerale", () => ({ default: () => 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: () => ({
-      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { contabilita_generale_attiva: stato.attiva }, error: null as null }) }) }),
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: stato.mancante ? null : { contabilita_generale_attiva: stato.attiva }, error: stato.errore ? { message: "Timeout" } : null }) }) }),
       update: (v: unknown) => {
         stato.aggiornamenti.push(v);
         return { eq: () => ({ select: async () => ({ data: Array.from({ length: stato.righeAggiornate }, () => ({ id: "az-1" })), error: null as null }) }) };
@@ -29,7 +29,26 @@ function monta() {
 }
 
 describe("Contabilità generale nel menu Contabilità", () => {
-  beforeEach(() => { stato.attiva = false; stato.righeAggiornate = 1; stato.aggiornamenti = []; permessi.isAdmin = true; });
+  beforeEach(() => { stato.attiva = false; stato.errore = false; stato.mancante = false; stato.righeAggiornate = 1; stato.aggiornamenti = []; permessi.isAdmin = true; });
+
+  it("un errore non lascia caricamento infinito né presenta la contabilità come spenta, e permette di riprovare", async () => {
+    stato.errore = true;
+    monta();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Dati fiscali non disponibili");
+    expect(screen.queryByText(/La partita doppia è spenta/)).toBeNull();
+    stato.errore = false;
+    stato.attiva = true;
+    fireEvent.click(screen.getByRole("button", { name: "Riprova caricamento" }));
+    expect(await screen.findByText("SCHERMATA PARTITA DOPPIA")).toBeTruthy();
+    expect(stato.aggiornamenti).toEqual([]);
+  });
+
+  it("una configurazione non leggibile non viene trattata come interruttore spento", async () => {
+    stato.mancante = true;
+    monta();
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByRole("switch")).toBeNull();
+  });
 
   it("spenta: spiega cos'è e non mostra il piano vuoto", async () => {
     monta();

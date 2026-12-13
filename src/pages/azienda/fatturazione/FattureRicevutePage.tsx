@@ -1,3 +1,8 @@
+import { verificaPianoRicevuta } from "@/lib/fatturazione/verificaPianoRicevuta";
+import { classificaLotti } from "../../../../shared/finance/classificazioneLotti";
+import { useContiDocumenti } from "@/hooks/useContiDocumenti";
+import { ContoDocumentoCella } from "@/components/fatturazione/ContoDocumentoCella";
+import { etichettaPagamento, conflittoPagamento, saldoRicevutaConfermato } from "@/lib/fatturazione/saldoDocumento";
 import { CampoRicercaRicevute } from "@/components/fatturazione/CampoRicercaRicevute";
 import { InvoiceSearchError, useInvoiceSearchIds } from "@/hooks/useInvoiceSearch";
 import { ordinaElementiTabella } from "@/lib/tabelle/ordinaElementiTabella";
@@ -24,7 +29,7 @@ import { AzioniInBloccoRicevute } from "@/components/fatturazione/AzioniInBlocco
 import type { RicevutaInBlocco } from "@/lib/fatturazione/azioniInBlocco";
 import { PagamentoRicevutaCella, etichettaTipoRicevuta, isNotaCreditoRicevuta } from "@/components/fatturazione/PagamentoRicevuta";
 import { useSaldiRicevute, type SaldoRicevuta } from "@/hooks/useSaldiRicevute";
-import { imponibileIvaFornitori, importoFornitori, nonSiPaga, testoRatePagate } from "@/lib/fatturazione/noteDiCredito";
+import { imponibileIvaFornitori, importoFornitori, nonSiPaga } from "@/lib/fatturazione/noteDiCredito";
 import { importoNotaCredito } from "@/lib/fatturazione/notaCreditoStorno";
 import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 import { COLONNE_RICEVUTE, metodiPagamento, prossimaScadenza } from "@/lib/fatturazione/colonneRicevute";
@@ -188,6 +193,7 @@ interface FatturaRicevuta {
   iva_totale: number | null;
   totale_documento: number | null;
   ritenuta_importo: number | null;
+  trattenuta_garanzia?: number | null;
   xml_url: string | null;
   /** Costo generato contabilizzando: c'è = la fattura è nei conti. */
   company_cost_id: string | null;
@@ -247,15 +253,7 @@ const segnataNonRegistrata = (saldo: SaldoRicevuta | undefined) => (saldo?.segna
 
 function testoSaldo(saldo: SaldoRicevuta | undefined, t: ReturnType<typeof useT>) {
   if (!saldo) return "—";
-  if (saldo.stornata) return t("Stornata");
-  if (segnataNonRegistrata(saldo)) return t("Segnata, non registrata");
-  if (saldo.pagata_il || saldo.data_saldo) return t("Pagata");
-  if (saldo.residuo == null) return t("Da verificare");
-  if (saldo.residuo === 0) return saldo.pagato ? t("Pagata") : t("Nessun residuo");
-  if (saldo.rate_pagate > 0 && saldo.rate_pagate < saldo.rate_totali) {
-    return testoRatePagate(saldo.rate_pagate, saldo.rate_totali);
-  }
-  return saldo.pagato ? t("Parziale") : t("Da pagare");
+  return t(etichettaPagamento(saldo));
 }
 
 function ImportoRicevuta({ valore, titolo }: { valore?: number | null; titolo?: string }) {
@@ -363,6 +361,7 @@ const COLONNE_FATTURE_RICEVUTE: ColonnaTabella[] = [
   { chiave: "data", etichetta: "Emessa il" },
   { chiave: "scadenza", etichetta: "Prossima scadenza" },
   { chiave: "fornitore", etichetta: "Fornitore", fissa: true },
+  { chiave: "conto", etichetta: "Conto di costo" },
   { chiave: "arrivo", etichetta: "Arrivata il" },
   { chiave: "imponibile", etichetta: "Imponibile" },
   { chiave: "totale", etichetta: "Totale" },
@@ -401,6 +400,7 @@ export default function FattureRicevutePage() {
   const companyId = useEffectiveCompanyId();
   const lettura = useLetturaRicevuta(companyId);
   const permessiCosti = usePermissions();
+  const puoClassificare = permessiCosti.canViewBilling && !permessiCosti.solaLettura;
   // Protocollo interno: colonna accanto al numero, per chi legge la contabilità (23/11/2026).
   const protocolli = useProtocolliRicevute(companyId);
   // Protocollo del cantiere: «Che12», un progressivo per commessa generale (25/11/2026).
@@ -569,7 +569,10 @@ export default function FattureRicevutePage() {
     [storni],
   );
   const { data: saldi, isError: erroreSaldi, refetch: rileggiSaldi } = useSaldiRicevute(companyId, annoFilter);
-  const pagataIl = useCallback((id: string) => saldi?.get(id)?.pagata_il ?? null, [saldi]);
+  const pagataIl = useCallback((id: string) => {
+    const s = saldi?.get(id);
+    return saldoRicevutaConfermato(s) && !s?.stornata ? s?.pagata_il ?? null : null;
+  }, [saldi]);
   const stornataDelTutto = useCallback((f: FatturaRicevuta) => {
     const saldo = saldi?.get(f.id);
     if (saldo) return saldo.stornata;
@@ -638,7 +641,7 @@ export default function FattureRicevutePage() {
       let q = supabase
         .from("fatture_ricevute" as never)
         .select(
-          "id, da_leggere, company_id, sdi_id_trasmissione, cedente_piva, cedente_cf, cedente_ragione_sociale, cedente_paese, tipo_documento, numero_fattura, data_fattura, data_ricezione_sdi, imponibile_totale, iva_totale, totale_documento, ritenuta_importo, xml_url, stato, note, created_at, purchase_order_id, company_cost_id, aggancio_oda_manuale, categoria_ai, sottocategoria_ai, categoria_confidenza, storico_esterno, fornitore_id, note_interne, piano_pagamento, netto_a_pagare, rettifica_motivo, riepilogo_iva, aliquota_reverse_charge, cedente_indirizzo, cedente_cap, cedente_comune, cedente_provincia, pdf_storage_bucket, pdf_storage_path, protocollo_commessa_id, protocollo_commessa_numero, protocollo_spese_generali" as never,
+          "id, da_leggere, company_id, sdi_id_trasmissione, cedente_piva, cedente_cf, cedente_ragione_sociale, cedente_paese, tipo_documento, numero_fattura, data_fattura, data_ricezione_sdi, imponibile_totale, iva_totale, totale_documento, ritenuta_importo, trattenuta_garanzia, xml_url, stato, note, created_at, purchase_order_id, company_cost_id, aggancio_oda_manuale, categoria_ai, sottocategoria_ai, categoria_confidenza, storico_esterno, fornitore_id, note_interne, piano_pagamento, netto_a_pagare, rettifica_motivo, riepilogo_iva, aliquota_reverse_charge, cedente_indirizzo, cedente_cap, cedente_comune, cedente_provincia, pdf_storage_bucket, pdf_storage_path, protocollo_commessa_id, protocollo_commessa_numero, protocollo_spese_generali" as never,
         )
         .eq("company_id", companyId!)
         .order("data_fattura", { ascending: false })
@@ -659,6 +662,7 @@ export default function FattureRicevutePage() {
 
   // Le fatture divise tra più ordini: una quota per ordine (30/10/2026).
   // Il tipo dei fornitori collegati (materiali, subappalto, spese generali…).
+  const contiDocumenti = useContiDocumenti(companyId, { ricevute: fatture.map(f => f.id) }, colonne.has("conto"));
   const { data: tipiFornitori = {} } = useQuery({
     queryKey: ["fatture-ricevute-tipi-fornitori", companyId],
     enabled: !!companyId,
@@ -744,7 +748,7 @@ export default function FattureRicevutePage() {
   const commesseDi = useCallback((f: FatturaRicevuta) => (f.company_cost_id ? datiCosti?.quote[f.company_cost_id] ?? [] : []), [datiCosti]);
   const pagataSulCosto = useCallback((f: FatturaRicevuta) => {
     const saldo = saldi?.get(f.id);
-    return saldo?.residuo === 0 && (saldo.pagato ?? 0) > 0 && !saldo.stornata;
+    return saldoRicevutaConfermato(saldo) && saldo?.residuo === 0 && (saldo.pagato ?? 0) > 0 && !saldo.stornata;
   }, [saldi]);
   const haCollegamento = useCallback((f: FatturaRicevuta) => haOrdine(f) || commesseDi(f).length > 0, [haOrdine, commesseDi]);
 
@@ -991,6 +995,8 @@ export default function FattureRicevutePage() {
     totale: f.totale_documento,
     stato: f.stato,
     tipo: f.tipo_documento,
+    saldoIncerto: !saldi?.has(f.id) || conflittoPagamento(saldi.get(f.id)),
+    pianoDaVerificare: !!verificaPianoRicevuta(f),
     pagataIl: pagataIl(f.id),
     pagataSulCosto: pagataSulCosto(f),
     verificata: verificata(f),
@@ -998,8 +1004,8 @@ export default function FattureRicevutePage() {
     storico: !!f.storico_esterno,
     notaSenzaOrdine: isNotaCreditoRicevuta(f.tipo_documento) && !f.purchase_order_id,
     conOrdine: !!f.purchase_order_id,
-    scadenze: Array.isArray(f.piano_pagamento) ? (f.piano_pagamento as Array<{ scadenza?: string | null }>).map((r) => r.scadenza ?? null) : [],
-  })), [filtered, selezionate, pagataIl, pagataSulCosto, verificata, stornataDelTutto]);
+    scadenze: Array.isArray(f.piano_pagamento) ? (f.piano_pagamento as Array<{ scadenza?: string | null }>).map((r) => r?.scadenza ?? null) : [],
+  })), [filtered, selezionate, saldi, pagataIl, pagataSulCosto, verificata, stornataDelTutto]);
   const tutteSelezionate = filtered.length > 0 && righeInBlocco.length === filtered.length;
   const [quanteTelefono, setQuanteTelefono] = useState(40);
   const selezionaTutte = useCallback(() => setSelezionate(new Set(filtered.map((f) => f.id))), [filtered]);
@@ -1066,13 +1072,10 @@ export default function FattureRicevutePage() {
     mutationFn: async () => {
       const daFare = fatture.filter((f) => !f.categoria_ai).length;
       setClassProgress({ fatte: 0, totale: daFare });
-      let fatte = 0;
-      let falliteTot = 0;
-      // Tetto di giri: se per qualche motivo la edge smette di consumare la
-      // coda, si esce invece di girare all'infinito a spese dell'azienda.
-      for (let giro = 0; giro < 40; giro++) {
+      return classificaLotti(async (escluse) => {
         const { data, error } = await supabase.functions.invoke("ai-fattura-classify", {
-          body: { company_id: companyId, classify_unclassified: true, limit: 25 },
+          body: { company_id: companyId, classify_unclassified: true, limit: 25, escluse },
+          timeout: 145_000,
         });
         if (error) {
           // error.message da solo dice "non-2xx": il motivo vero (crediti AI
@@ -1084,22 +1087,26 @@ export default function FattureRicevutePage() {
           } catch { /* il corpo non era JSON: resta il messaggio generico */ }
           throw new Error(motivo);
         }
-        const esito = data as { classified?: { error?: string }[] } | null;
-        const lotto = esito?.classified ?? [];
-        if (lotto.length === 0) break;
-        const riuscite = lotto.filter((r) => !r.error).length;
-        falliteTot += lotto.length - riuscite;
-        fatte += riuscite;
-        setClassProgress({ fatte, totale: Math.max(daFare, fatte) });
-        // La edge ripesca chi ha `categoria_ai` NULL: le fatture fallite
-        // tornerebbero nel lotto successivo all'infinito. Se un giro intero non
-        // ne salva nemmeno una, il problema non e' la singola fattura — si
-        // esce, invece di ripagare lo stesso errore venticinque volte.
-        if (riuscite === 0) break;
-      }
-      return { fatte, fallite: falliteTot };
+        if (data?.success !== true || !Array.isArray(data.classified))
+          throw new Error(tr("Risposta incompleta. Ricarica le fatture prima di riprovare."));
+        return data.classified;
+      }, (fatte) => setClassProgress({ fatte, totale: Math.max(daFare, fatte) }));
     },
-    onSuccess: ({ fatte, fallite }) => {
+    retry: false,
+    onSuccess: ({ fatte, fallite, daVerificare, interrotto }) => {
+      if (fallite || interrotto || daVerificare) {
+        toast.warning(tr("Classificazione da verificare"), {
+          description: tr("Classificate {n}. Errori {e}. Costi da verificare {c}.", {
+            n: String(fatte), e: String(fallite), c: String(daVerificare),
+          }) + (interrotto ? " " + tr("Elaborazione interrotta. Verifica le fatture rimanenti.") : ""),
+        });
+      } else {
+        toast.success(fatte ? tr("{fatte} fatture classificate", { fatte: String(fatte) }) : tr("Nessuna fattura da classificare"));
+      }
+    },
+    onError: (e) => toast.error(tr("Classificazione interrotta. Verifica gli esiti prima di riprovare."), { description: e.message }),
+    onSettled: () => {
+      setClassProgress(null);
       queryClient.invalidateQueries({ queryKey: ["fatture-ricevute"] });
       queryClient.invalidateQueries({ queryKey: ["fattura-ricevuta-riepilogo"] });
       // NB: la chiave e' quella del registro condiviso — ["company-costs"]
@@ -1107,17 +1114,7 @@ export default function FattureRicevutePage() {
       // restava ferma sui dati vecchi.
       queryClient.invalidateQueries({ queryKey: queryKeys.costs.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.cashflow.companyCosts(companyId) });
-      toast.success(
-        fatte === 0 ? tr("Nessuna fattura da classificare") : tr("{fatte} fatture classificate", { fatte: String(fatte ?? "") }),
-        {
-          description: fallite > 0
-            ? tr("{fallite} non sono riuscite: restano senza categoria, puoi rilanciare.", { fallite: String(fallite ?? "") })
-            : tr("La categoria è arrivata anche sui costi già contabilizzati."),
-        },
-      );
     },
-    onError: (e) => toast.error(tr("Classificazione non riuscita"), { description: e.message }),
-    onSettled: () => setClassProgress(null),
   });
 
   // Collega/scollega gli ordini d'acquisto. Lo scollegamento e' reversibile in
@@ -1205,7 +1202,7 @@ export default function FattureRicevutePage() {
   // ─── Esporta ────────────────────────────────────────────
   // Quello che si vede nella lista (anno, stato e ricerca già applicati).
   const etichettaEsporta = `${annoFilter === "all" ? "tutte" : annoFilter}${statoFilter !== "all" ? `_${statoFilter}` : ""}`;
-  const righeEsporta = filtered as unknown as RigaRicevuta[];
+  const righeEsporta = (filtered as unknown as RigaRicevuta[]).map(r => ({ ...r, saldo: saldi?.get(r.id) ?? null }));
 
   const handleEsportaElenco = async () => {
     setEsportando("elenco");
@@ -1257,14 +1254,14 @@ export default function FattureRicevutePage() {
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
           <div className="flex flex-wrap items-center justify-end gap-1.5 max-sm:hidden">
-          {kpi.daClassificare > 0 && (
+          {puoClassificare && kpi.daClassificare > 0 && (
             <Button
               variant="outline"
               size="sm"
               className={BOTTONE_SECONDARIO}
               onClick={() => setConfermaClassifica(true)}
               disabled={classProgress !== null}
-              title={tr("Assegna a ogni fattura la categoria di spesa, e la porta anche sul costo")}
+              title={tr("Classifica le fatture senza categoria")}
             >
               {classProgress !== null ? (
                 <Loader2 className="animate-spin" />
@@ -1672,6 +1669,7 @@ export default function FattureRicevutePage() {
                 {colonne.has("data") && <IntestazioneOrdinabile key="data" campo="data" ordinamento={ordinamento} onOrdina={ordinaPer}>{tr("Emessa il")}</IntestazioneOrdinabile>}
                 {colonne.has("scadenza") && <TableHead key="scadenza" className="whitespace-nowrap">{tr("Prossima scadenza")}</TableHead>}
                 <IntestazioneOrdinabile key="fornitore" campo="fornitore" ordinamento={ordinamento} onOrdina={ordinaPer}>{tr("Fornitore")}</IntestazioneOrdinabile>
+                {colonne.has("conto") && <TableHead key="conto">{tr("Conto di costo")}</TableHead>}
                 {colonne.has("arrivo") && <TableHead key="arrivo" className="whitespace-nowrap">{tr("Arrivata il")}</TableHead>}
                 {colonne.has("imponibile") && <TableHead key="imponibile" className="text-right">{tr("Imponibile")}</TableHead>}
                 {colonne.has("totale") && <IntestazioneOrdinabile key="totale" campo="totale" ordinamento={ordinamento} onOrdina={ordinaPer} className="text-right">{tr("Totale")}</IntestazioneOrdinabile>}
@@ -1745,6 +1743,7 @@ export default function FattureRicevutePage() {
                       {f.cedente_ragione_sociale}
                     </button>
                   </TableCell>
+                  {colonne.has("conto") && <TableCell key="conto"><ContoDocumentoCella documenti={(contiDocumenti.data ?? []).filter(d => d.tipo === "ricevuta" && d.id === f.id)} loading={contiDocumenti.isFetching} error={contiDocumenti.isError} retry={() => void contiDocumenti.refetch()} /></TableCell>}
                   {colonne.has("arrivo") && <TableCell key="arrivo" className="whitespace-nowrap">
                     <DataArrivo f={f} />
                   </TableCell>}
@@ -1772,6 +1771,9 @@ export default function FattureRicevutePage() {
                       )
                     ) : nonSiPaga(f.tipo_documento) || f.stato === "rifiutata" ? <span className="text-muted-foreground">—</span> : stornataDelTutto(f) ? (
                       <StatoPill tono="grigio">{tr("Stornata")}</StatoPill>
+                    ) : verificaPianoRicevuta(f) && !pagataSulCosto(f) && !pagataIl(f.id) ? (
+                      <Button variant="link" size="sm" className="h-auto p-0 text-amber-800 dark:text-amber-300"
+                        onClick={() => setRiepilogoId(f.id)}>{tr("Verifica piano")}</Button>
                     ) : pagataSulCosto(f) && !pagataIl(f.id) ? (
                       <StatoPill tono="verde">{tr("Pagata{valore}", { valore: (saldo?.data_saldo ? ` ${formatDateShort(saldo.data_saldo)}` : "") })}</StatoPill>
                     ) : pagataIl(f.id) ? (
@@ -1783,7 +1785,7 @@ export default function FattureRicevutePage() {
                             <StatoPill tono="ambra">{tr("Segnata, non registrata")}</StatoPill>
                           </span>
                         ) : testoSaldo(saldo, tr)}
-                        {daPagare(f) && (permessiCosti.canViewCosts && !permessiCosti.solaLettura
+                        {daPagare(f) && !conflittoPagamento(saldo) && (permessiCosti.canViewCosts && !permessiCosti.solaLettura
                           ? <Button variant="link" size="sm" className="h-auto min-h-0 p-0 text-xs font-semibold"
                               disabled={perPagare.isPending && perPagare.variables === f.id}
                               onClick={() => pagaRiga(f, Number(saldo?.residuo ?? 0))}
@@ -2015,12 +2017,14 @@ export default function FattureRicevutePage() {
                 </dl>
                 <div className="mt-2 flex items-center justify-between gap-2">
                   <span className="text-xs text-muted-foreground">{testoSaldo(saldi?.get(dettaglioMobile.id), tr)}</span>
+                  {verificaPianoRicevuta(dettaglioMobile) && !stornataDelTutto(dettaglioMobile) &&
+                    <span role="status" className="text-xs text-amber-800 dark:text-amber-300">{tr("Apri la fattura per verificare il piano di pagamento.")}</span>}
                   {/* Da telefono lo stesso pannello del computer (23/11/2026): prima qui c'era il vecchio
                       «Segna pagata», senza residuo né banca. */}
-                  {!stornataDelTutto(dettaglioMobile) && !permessiCosti.canViewCosts && (pagataIl(dettaglioMobile.id) || daPagare(dettaglioMobile)) &&
+                  {!stornataDelTutto(dettaglioMobile) && !verificaPianoRicevuta(dettaglioMobile) && !conflittoPagamento(saldi?.get(dettaglioMobile.id)) && !permessiCosti.canViewCosts && (pagataIl(dettaglioMobile.id) || daPagare(dettaglioMobile)) &&
                     <PagamentoRicevutaCella id={dettaglioMobile.id} numero={dettaglioMobile.numero_fattura} tipo={dettaglioMobile.tipo_documento} pagataIl={pagataIl(dettaglioMobile.id)} />}
                 </div>
-                {!stornataDelTutto(dettaglioMobile) && permessiCosti.canViewCosts && (dettaglioMobile.company_cost_id || (!permessiCosti.solaLettura && daPagare(dettaglioMobile))) && (
+                {!stornataDelTutto(dettaglioMobile) && !verificaPianoRicevuta(dettaglioMobile) && !conflittoPagamento(saldi?.get(dettaglioMobile.id)) && permessiCosti.canViewCosts && (dettaglioMobile.company_cost_id || (!permessiCosti.solaLettura && daPagare(dettaglioMobile))) && (
                   <Button
                     className="mt-3 h-10 w-full"
                     variant={daPagare(dettaglioMobile) && !permessiCosti.solaLettura ? "default" : "outline"}
@@ -2123,10 +2127,10 @@ export default function FattureRicevutePage() {
             <AlertDialogDescription asChild>
               <div className="space-y-2">
                 <p>
-                  {tr("A ogni fattura viene assegnata una categoria di spesa (materiali, subappalti, affitti, provvigioni…) leggendo fornitore e righe. Dove la fattura è già contabilizzata, la categoria arriva anche sul costo.")}
+                  {tr("A ogni fattura viene assegnata una categoria di spesa (materiali, subappalti, affitti, provvigioni…) leggendo fornitore e righe. Se hai accesso ai costi, vengono compilate solo le categorie vuote dei costi collegati con tutte le righe disponibili.")}
                 </p>
                 <p>
-                  {tr("È uno strumento a consumo: scala crediti AI dal borsellino dell'azienda, una volta per fattura. Rilanciarlo dopo non ripaga quelle già fatte.")}
+                  {tr("L’elaborazione consuma crediti AI aziendali. Se si interrompe, verifica gli esiti prima di riprovare.")}
                 </p>
                 <p className="text-muted-foreground">
                   {tr("La categoria resta modificabile a mano: è una proposta, non l'ultima parola.")}
@@ -2137,7 +2141,7 @@ export default function FattureRicevutePage() {
           <AlertDialogFooter>
             <AlertDialogCancel>{tr("Annulla")}</AlertDialogCancel>
             <AlertDialogAction
-              disabled={classificaMutation.isPending}
+              disabled={!puoClassificare || classificaMutation.isPending}
               onClick={() => classificaMutation.mutate()}
             >
               <Sparkles className="h-4 w-4 mr-1" />

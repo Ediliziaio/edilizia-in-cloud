@@ -30,8 +30,8 @@
 // Group, Best Infissi e la Demo — sono andate tutte in «statement timeout»;
 // due erano senza copia già dalla domenica prima, e non se n'è accorto
 // nessuno perché il cron non legge la risposta. Ora:
-//   · chi ha più di SOGLIA_RIGHE_A_BLOCCHI righe va dritto a blocchi;
-//   · chi fallisce col dump unico ci ripiega;
+//   · dal 11/12 tutte le aziende vanno direttamente a blocchi;
+//     poche righe possono comunque contenere documenti molto pesanti;
 //   · ogni azienda a blocchi gira in una chiamata sua, una dopo l'altra
 //     ({ companyId, aBlocchi: true, poi: [...] }), così ha tutto il tempo e
 //     tutta la memoria per sé e il database ne serve una per volta;
@@ -51,7 +51,6 @@ import {
   prossimoLimite,
   TETTO_TESTO_PER_CHIAMATA,
   TOKEN_RIPRESA_BACKUP,
-  vaABlocchi,
 } from "../_shared/backupBlocchi.ts";
 import { BYTE_PER_GIRO, comprimiFile, type EsitoCompressione, type FileDaComprimere } from "../_shared/backupCompressi.ts";
 
@@ -427,85 +426,18 @@ serveConMetricheRapida("company-backup", async (req) => {
     const { data: aziende, error: errAziende } = await query;
     if (errAziende) throw new Error(errAziende.message);
 
-    const esiti: Array<{ azienda: string; percorso?: string; record?: number; errore?: string; a_blocchi?: boolean; motivo?: string }> = [];
-    // Le aziende da fare a blocchi, ognuna in una chiamata sua, in fila.
-    const aBlocchi: Array<{ id: string; nome: string }> = [];
-    const piccole: Array<{ id: string; name: string }> = [];
-
-    // Primo giro: solo il conto delle righe, che è svelto (decimi di secondo) e
-    // decide la strada. Nessun dump, così si arriva in fondo in pochi secondi.
-    for (const azienda of aziende ?? []) {
-      const { data: conDati, error: errConto } = await admin.rpc("admin_tabelle_con_dati", { p_company_id: azienda.id });
-      const righe = errConto ? null : ((conDati ?? []) as Array<{ righe: number }>).reduce((n, t) => n + Number(t.righe ?? 0), 0);
-      if (vaABlocchi(righe)) {
-        aBlocchi.push({ id: azienda.id, nome: azienda.name });
-        esiti.push({ azienda: azienda.name, a_blocchi: true, record: righe ?? undefined, motivo: "azienda grande" });
-        continue;
-      }
-      piccole.push({ id: String(azienda.id), name: String(azienda.name) });
-    }
-
-    // 23/11/2026 — LE GRANDI PARTONO PER PRIME, PRIMA DEL LAVORO LUNGO.
-    // La catena stava in fondo al gestore, dopo i dump e i caricamenti di tutte
-    // le aziende piccole: un giro intero (una quarantina di aziende, un minuto e
-    // mezzo di file scritti) non arrivava in fondo — il runtime ritira il worker
-    // e nessuno legge la risposta. Risultato: dal 15/11 le quattordici aziende
-    // che vanno a blocchi — Vulcano con 131 commesse, Renova, Bonarrigo, le Demo
-    // — non avevano più una copia, e Consorzio Amalfi non l'ha mai avuta.
-    // Adesso la catena parte appena si sa chi ne fa parte: ogni azienda grande
-    // gira in una chiamata sua, con tutto il suo tempo, e non dipende più dal
-    // fatto che questo giro arrivi alla fine.
+    // Il numero di righe non limita il peso del JSON né il costo di pianificazione.
+    // Tutte le aziende usano il percorso adattivo: una sola catena seriale,
+    // avviata senza contare/esportare prima ogni tenant nella stessa richiesta.
+    const aBlocchi = (aziende ?? []).map((a) => ({ id: String(a.id), nome: String(a.name) }));
+    const esiti: Array<{ azienda: string; a_blocchi: boolean; errore?: string }> =
+      aBlocchi.map((a) => ({ azienda: a.nome, a_blocchi: true }));
     if (aBlocchi.length > 0) {
       try {
         await avviaBackupABlocchi(aBlocchi[0].id, aBlocchi.slice(1).map((a) => a.id));
       } catch (e) {
         const motivo = (e as Error)?.message ?? "errore sconosciuto";
-        for (const esito of esiti) {
-          if (esito.a_blocchi) esito.errore = `backup a blocchi non partito: ${motivo}`;
-        }
-      }
-    }
-
-    // Secondo giro: le piccole col dump unico. Chi non ce la fa finisce nel
-    // ripiego, che parte in coda con una catena sua.
-    const ripiego: Array<{ id: string; nome: string }> = [];
-    for (const azienda of piccole) {
-      try {
-        // Il dump lo costruisce il database in una chiamata sola: 628 tabelle
-        // via PostgREST sarebbero migliaia di richieste per azienda.
-        const { data: esportato, error: errDump } = await admin.rpc("admin_esporta_azienda", { p_company_id: azienda.id });
-        if (errDump) throw new Error(errDump.message);
-        const dump = esportato as Record<string, unknown>;
-        const record = Number(dump.righe_totali ?? 0);
-
-        const percorso = `${azienda.id}/${new Date().toISOString().slice(0, 10)}-backup.json`;
-        const { error: errUp } = await admin.storage
-          .from(BUCKET)
-          .upload(percorso, new Blob([JSON.stringify(dump)], { type: "application/json" }), {
-            upsert: true,
-            contentType: "application/json",
-          });
-        if (errUp) throw new Error(errUp.message);
-
-        esiti.push({ azienda: azienda.name, percorso, record });
-      } catch (e) {
-        // Il dump unico non è passato (di solito gli 8 secondi di PostgREST):
-        // non si resta senza copia, si ripiega sui blocchi.
-        const motivo = (e as Error)?.message ?? "errore sconosciuto";
-        ripiego.push({ id: azienda.id, nome: azienda.name });
-        esiti.push({ azienda: azienda.name, a_blocchi: true, motivo: `dump unico fallito: ${motivo}` });
-      }
-    }
-
-    if (ripiego.length > 0) {
-      try {
-        await avviaBackupABlocchi(ripiego[0].id, ripiego.slice(1).map((a) => a.id));
-      } catch (e) {
-        const motivo = (e as Error)?.message ?? "errore sconosciuto";
-        const nomi = new Set(ripiego.map((a) => a.nome));
-        for (const esito of esiti) {
-          if (esito.a_blocchi && nomi.has(esito.azienda)) esito.errore = `backup a blocchi non partito: ${motivo}`;
-        }
+        for (const esito of esiti) esito.errore = `backup a blocchi non partito: ${motivo}`;
       }
     }
 

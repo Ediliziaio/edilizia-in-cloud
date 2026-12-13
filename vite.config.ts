@@ -1,7 +1,11 @@
+import { ufficioLocale } from "./dev/ufficio-locale/plugin";
+import { personaleLocale } from "./dev/personale-local/plugin.mts";
 import { clonedPublic } from "./scripts/build-memory/clonedPublic.mjs";
 import { localWarehousePlugin } from "./dev/magazzino-local/plugin.mts";
+import { gareLocalProxy } from "./dev/gare-local/proxy.mts";
+import { gareLocalSandbox } from "./dev/gare-local/sandbox.mts";
 import { pipelineCommesseDev } from "./dev/pipeline-commesse/plugin.mts";
-import { defineConfig } from "vite";
+import { defineConfig, type ResolvedConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { VitePWA } from "vite-plugin-pwa";
@@ -11,6 +15,9 @@ import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { join } from "node:path";
 import { viteLocalCacheKey } from "./config/viteLocalCache";
+import { viteBuildMemoryProfile } from "./config/viteBuildMemory";
+import { viteNamedImports } from "./config/viteNamedImports";
+import { vitePrebuiltBrowserAssets } from "./config/vitePrebuiltBrowserAssets";
 import { localPlanOcrPlugin } from "./dev/preventivatore-ai/planOcrPlugin.mts";
 import { localQuoteChatProxy } from "./dev/preventivatore-ai/chatProxyPlugin.mts";
 import { PERCORSO_MIMIT, rispostaPrezziMimit } from "./shared/carburanti/mimit";
@@ -69,15 +76,17 @@ const DATA_BUILD = (() => {
     return new Date().toISOString();
   }
 })();
-let buildFailed = false;
-export default defineConfig(({ command, mode }) => ({
+export default defineConfig(({ command, mode }) => {
+ const gareSandbox=gareLocalSandbox(command);
+ return ({
   // Multiple local terminals/previews otherwise delete chunks still used by
   // another Vite server, producing 504 Outdated Optimize Dep and reload loops.
-  cacheDir: path.resolve(__dirname, "node_modules", `.vite-${viteLocalCacheKey(command, mode, process.argv, process.env)}`),
+  cacheDir: path.resolve(__dirname, "node_modules", `.vite-${viteLocalCacheKey(command, mode, process.argv, process.env)}${command==='serve'&&process.env.GARE_LOCAL_SANDBOX_CONFIG?'-gare-local':''}`),
   server: {
     host: "::",
     port: process.env.PORT ? parseInt(process.env.PORT) : 8080,
     proxy: {
+      ...gareLocalProxy(command),
       "/__local-assistance": { target: "http://127.0.0.1:8798", changeOrigin: true },
     },
     hmr: {
@@ -95,12 +104,18 @@ export default defineConfig(({ command, mode }) => ({
     __EIC_BUILD__: JSON.stringify(DATA_BUILD),
   },
   plugins: [
+    ...gareSandbox.plugins,
+    ufficioLocale(),
     isolatedTailwind(__dirname),
     clonedPublic(),
     dizionariComeJson(),
+    ...vitePrebuiltBrowserAssets(__dirname),
+    viteNamedImports(__dirname),
+    viteBuildMemoryProfile(process.env.EIC_BUILD_PROFILE, __dirname),
     localWarehousePlugin(),
     react(),
     pipelineCommesseDev(),
+    personaleLocale(),
     localPlanOcrPlugin(),
     localCadPlugin(),
     {
@@ -118,8 +133,8 @@ export default defineConfig(({ command, mode }) => ({
     },
     process.env.VITE_PLANIMETRIE_DWG_LOCALE === "1" && cadPreviewPlugin(),
     command === "serve" && process.env.VITE_PLANIMETRIE_CYCLES_LOCALE === "1"
-      && process.env.PLANIMETRIE_CYCLES_BIN && process.env.PLANIMETRIE_CYCLES_CACHE
-      && renderFotorealisticoPlugin(process.env.PLANIMETRIE_CYCLES_BIN, process.env.PLANIMETRIE_CYCLES_CACHE),
+      && Boolean(process.env.PLANIMETRIE_CYCLES_BIN && process.env.PLANIMETRIE_CYCLES_CACHE)
+      && renderFotorealisticoPlugin(process.env.PLANIMETRIE_CYCLES_BIN ?? "", process.env.PLANIMETRIE_CYCLES_CACHE ?? ""),
     // Explicitly authorized Demo 2 trial. Dev-only, fixed function, tenant checked twice.
     localQuoteChatProxy({ allowDemoRemote: true }),
     // v8.6.109 — Defer del CSS principale per migliorare FCP/LCP mobile.
@@ -184,12 +199,16 @@ export default defineConfig(({ command, mode }) => ({
     // generato e le INLINE nello <style> dell'<head>. Il bundle CSS principale
     // (388KB) resta async (preload+onload→stylesheet via defer-non-critical-css).
     // Effetto atteso: -2s su LCP mobile, +10-15 punti PageSpeed.
-    {
+    ((): Plugin => {
+      let buildFailed = false;
+      let outputDirectory = path.resolve(__dirname, "dist");
+      return {
       name: "beasties-critical-css",
       apply: "build",
       enforce: "post" as const,
+      configResolved(config: ResolvedConfig) { outputDirectory = path.resolve(config.root, config.build.outDir); },
       buildStart() { buildFailed = false; },
-      buildEnd(error) { buildFailed = Boolean(error); },
+      buildEnd(error?: Error) { buildFailed = Boolean(error); },
       async closeBundle() {
         if (buildFailed) return;
         try {
@@ -198,7 +217,7 @@ export default defineConfig(({ command, mode }) => ({
           // (le regole Tailwind effettivamente usate nel DOM completo prerender),
           // gonfiando HTML a 194KB. Ora pruneSource: true + critical only.
           const beasties = new Beasties({
-            path: path.resolve(__dirname, "dist"),
+            path: outputDirectory,
             publicPath: "/",
             preload: "swap",
             inlineFonts: false,
@@ -249,7 +268,7 @@ export default defineConfig(({ command, mode }) => ({
             }
           }
 
-          const distDir = path.resolve(__dirname, "dist");
+          const distDir = outputDirectory;
           let processed = 0;
           let bytesSaved = 0;
           for (const htmlFile of findHtmlFiles(distDir)) {
@@ -289,7 +308,8 @@ export default defineConfig(({ command, mode }) => ({
           console.error(`[beasties] failed: ${(e as Error).message}`);
         }
       },
-    },
+      };
+    })(),
     ...(isMobile ? [] : [VitePWA({
       registerType: "autoUpdate",
       // Do not inject /registerSW.js. With the current Vite/Rolldown build the
@@ -405,6 +425,7 @@ export default defineConfig(({ command, mode }) => ({
   ],
   resolve: {
     alias: [
+      ...gareSandbox.aliases,
       { find: "https://esm.sh/pdf-lib@1.17.1", replacement: "pdf-lib" },
       { find: "https://esm.sh/fontkit@2.0.4", replacement: "fontkit" },
       { find: "@", replacement: path.resolve(__dirname, "./src") },
@@ -533,6 +554,10 @@ export default defineConfig(({ command, mode }) => ({
       },
     },
     rollupOptions: {
+      // Molte letture/trasformazioni concorrenti possono trattenere sorgenti e
+      // AST insieme sui portatili. Il grafo e il tree-shaking restano completi;
+      // si limita soltanto il lavoro contemporaneo, senza escludere moduli.
+      maxParallelFileOps: 32,
       output: {
         // Consolidate date-fns and react-day-picker into a single named chunk.
         // Previously these were split into dozens of tiny per-function files
@@ -699,4 +724,4 @@ export default defineConfig(({ command, mode }) => ({
       },
     },
   },
-}));
+}); });

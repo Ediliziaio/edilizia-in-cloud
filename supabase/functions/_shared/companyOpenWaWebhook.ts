@@ -8,6 +8,7 @@ import {
   verifyOpenWaSignature,
 } from "./companyOpenWaPolicy.ts";
 import { statoGrezzoDaPayload } from "./openwaStato.ts";
+import { inoltraAlBotOperativo } from "./botOperativoLocale.ts";
 
 type Deps = { admin: any; secret: () => Promise<string> };
 export function createCompanyOpenWaWebhook({ admin, secret }: Deps) {
@@ -217,16 +218,42 @@ export function createCompanyOpenWaWebhook({ admin, secret }: Deps) {
           ),
         ),
       ].map((b) => b.toString(16).padStart(2, "0")).join("");
+      // Numero «operativo»: il messaggio va anche al bot operativo (ponte
+      // del 07/12/2026). Se il ponte fallisce si risponde 500 e il gateway
+      // riprova; il messaggio non si duplica (vedi inoltraAlBotOperativo).
+      const inoltra = async (
+        testo: string,
+        percorso: string | null,
+        tipo: string | null,
+      ) => {
+        if (session.purpose !== "operativo") return;
+        const esito = await inoltraAlBotOperativo(admin, {
+          session,
+          phone,
+          providerId,
+          text: testo,
+          mediaPath: percorso,
+          mediaType: tipo,
+        });
+        if (esito !== "inoltrato" && esito !== "duplicato") {
+          console.warn(JSON.stringify({ fn: "company-openwa-webhook", bot_operativo: esito }));
+        }
+      };
       await recordCompanyOpenWaStop(admin,{companyId:session.company_id,sessionId:session.id,phone,text,providerMsgId:providerId});
       if (!channelAllowed(access,company)) return reply({ok:true,ignored:"disabled"});
       const { data: duplicate, error: de } = await admin.from(
         "company_openwa_messages",
-      ).select("id").eq("session_id", session.id).eq(
+      ).select("id,body,media_path,media_type").eq("session_id", session.id).eq(
         "provider_msg_id",
         providerId,
       ).eq("direction", "inbound").maybeSingle();
       if (de) throw de;
-      if (duplicate) return reply({ ok: true, duplicate: true });
+      if (duplicate) {
+        // Un nuovo tentativo del gateway: se il bot non l'aveva ancora ricevuto
+        // (errore al giro prima), glielo si porta ora. È idempotente.
+        await inoltra(duplicate.body ?? "", duplicate.media_path, duplicate.media_type);
+        return reply({ ok: true, duplicate: true });
+      }
       let contactId = null;
       if (phone) {
         const { data: contacts, error } = await admin.rpc(
@@ -273,7 +300,7 @@ export function createCompanyOpenWaWebhook({ admin, secret }: Deps) {
           ),
         ].map((b) => b.toString(16).padStart(2, "0")).join("");
         mediaPath = `${session.company_id}/${session.id}/${digest}.${
-          extensions[mediaType] ?? "bin"
+          extensions[mediaType.split(";")[0].trim().toLowerCase()] ?? "bin"
         }`;
         const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
         const { error } = await admin.storage.from("company-openwa-media")
@@ -297,6 +324,7 @@ export function createCompanyOpenWaWebhook({ admin, secret }: Deps) {
         error: unavailableMedia ? "Media URL-only non acquisito" : null,
       });
       if (error && error.code !== "23505") throw error;
+      await inoltra(text, mediaPath, mediaType);
       return reply({ ok: true, duplicate: error?.code === "23505" });
     } catch {
       return reply({ error: "Processing failed, retry" }, 500);

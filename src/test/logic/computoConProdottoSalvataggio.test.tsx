@@ -1,3 +1,4 @@
+import {progressioneIniziale} from "@/lib/preventivi/progressioneVoce";
 /**
  * La riga del computo scelta dal listino prodotti si salva con la sua foto e la sua
  * descrizione, in tutti gli otto moduli edili, e le conserva quando il preventivo si
@@ -12,7 +13,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.setConfig({ testTimeout: 30_000 });
 
-const { scritture, voceOrigine } = vi.hoisted(() => ({
+const { scritture, voceOrigine, accessoCosto } = vi.hoisted(() => ({
+  accessoCosto:{allowed:false},
   scritture: [] as Array<{ tabella: string; righe: Array<Record<string, unknown>> }>,
   voceOrigine: {
     capitolo_nome: "Sanitari", descrizione: "Piatto doccia in resina 120x80", unita_misura: "cad", quantita: 1, prezzo_unitario: 235,
@@ -22,6 +24,15 @@ const { scritture, voceOrigine } = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("@/lib/quotes/copiaPreventivoAtomica",()=>({copiaPreventivoAtomica:vi.fn(async({tipo}:{tipo:string})=>{
+  // The SQL suite verifies the actual copy. Supply its atomic response here,
+  // preserving source fields so the UI hook can load the returned project.
+  const prefixes:Record<string,string>={bagni:'bgn',tetti:'tet',climatizzazione:'clm',elettrico:'ele',termoidraulico:'idr',pavimenti:'pav',piscine:'pis',ristrutturazione:'rst'};
+  scritture.push({tabella:prefixes[tipo]+'_computo_voci',righe:[{...voceOrigine,progetto_id:'nuovo'}]});
+  return {id:'nuovo',numero:'X-1',righe:1,nonAllegate:[] as string[],riusata:false};
+})}));
+vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({canViewCosts:accessoCosto.allowed,canViewMargins:accessoCosto.allowed,isLoading:false,loadError:null as null})}));
+vi.mock("@/hooks/useFeatureFlags",()=>({useFeatureFlags:()=>({isLoading:false,isFeatureEnabled:()=>accessoCosto.allowed})}));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "c1" }));
 vi.mock("@/integrations/supabase/client", () => {
   const catena = (tabella: string): unknown => {
@@ -76,9 +87,20 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 
 const righeScritte = (p: string) => scritture.filter((s) => s.tabella === `${p}_computo_voci`).flatMap((s) => s.righe);
 
-beforeEach(() => { scritture.length = 0; });
+beforeEach(() => { scritture.length = 0; accessoCosto.allowed=false; });
 
 describe.each(MODULI)("computo $p: foto e descrizione del prodotto", ({ p, hook }) => {
+  it.each([false,true])("salva il nuovo stato costo solo con autorizzazione finanziaria (%s)",async allowed=>{
+    accessoCosto.allowed=allowed;
+    const modulo=await hook();
+    const {result}=renderHook(()=>(modulo.useSaveComputo as (id:string)=>{mutateAsync:(r:unknown[])=>Promise<unknown>})("p1"),{wrapper});
+    const progressione=progressioneIniziale({quantita:1,vendita:235,costo:130});
+    await result.current.mutateAsync([{...voceOrigine,progressione_dati:progressione}]);
+    const [row]=righeScritte(p);
+    expect(row.progressione_costo).toEqual(allowed?progressione.costo:undefined);
+    expect(row.progressione_dati).not.toHaveProperty('costo');
+  });
+
   it("il salvataggio del computo scrive provenienza, foto e descrizione; una riga senza scrive null", async () => {
     const modulo = await hook();
     const { result } = renderHook(() => (modulo.useSaveComputo as (id: string) => { mutateAsync: (r: unknown[]) => Promise<unknown> })("p1"), { wrapper });

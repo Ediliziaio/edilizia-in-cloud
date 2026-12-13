@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+Object.defineProperty(HTMLElement.prototype,'scrollIntoView',{configurable:true,value:()=>{}});
 const api = vi.hoisted(() => ({ enabled: true, recordOnly: false }));
 vi.mock('@/hooks/useCompanyWhatsappLocale', () => ({ useCompanyWhatsappLocale: () => ({ data: { enabled: api.enabled, record_only: api.recordOnly } }) }));
 import { CompanyWhatsappProviderFilter } from '@/components/whatsapp-locale/CompanyWhatsappProviderFilter';
@@ -66,12 +67,14 @@ describe('Distinct Meta and Locale providers', () => {
     expect(screen.queryByText('Invia WhatsApp Locale aziendale')).toBeNull();
     expect(screen.getByText('Invia WhatsApp Meta')).toBeInTheDocument();
   });
-  it('lets the operator select a provider explicitly without choosing a fallback', () => {
+  it('lets the operator select a provider explicitly without choosing a fallback', async () => {
     const onChange = vi.fn();
     const view = render(<CompanyWhatsappProviderFilter value="other" allowLocal onChange={onChange}/>);
-    fireEvent.change(screen.getByLabelText('Filtra elenco per canale'), { target: { value: 'openwa' } });
+    fireEvent.keyDown(screen.getByRole('combobox',{name:'Canale o numero collegato'}),{key:'ArrowDown'});
+    fireEvent.click(await screen.findByRole('option',{name:'WhatsApp Locale aziendale'}));
     expect(onChange).toHaveBeenLastCalledWith('openwa');
-    fireEvent.change(screen.getByLabelText('Filtra elenco per canale'), { target: { value: 'meta' } });
+    fireEvent.keyDown(screen.getByRole('combobox',{name:'Canale o numero collegato'}),{key:'ArrowDown'});
+    fireEvent.click(await screen.findByRole('option',{name:'WhatsApp Meta'}));
     expect(onChange).toHaveBeenLastCalledWith('meta');
     view.rerender(<CompanyWhatsappProviderFilter value="meta" allowLocal onChange={onChange}/>);
     expect(screen.getByText(/Il filtro riguarda l’elenco/)).toBeInTheDocument();

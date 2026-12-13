@@ -97,7 +97,7 @@ export function useConnessioniBanca(abilitato = true) {
 
 /**
  * Il nome di un conto da mostrare. Alcune banche danno come nome un codice
- * («domus-group-s-r-l-5980-bank-account-3»): quello no, meglio l'IBAN
+ * («nome-azienda-s-r-l-5980-bank-account-3»): quello no, meglio l'IBAN
  * accorciato (IT60 ···· 1234).
  */
 function nomeConto(a: BankAccount): string {

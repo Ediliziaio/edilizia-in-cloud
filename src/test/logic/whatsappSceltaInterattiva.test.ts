@@ -64,4 +64,34 @@ describe("scelte a bottoni al posto di «scrivi il numero»", () => {
     expect(dump).toContain("Materiale mancante");
     expect(r.user_message ?? "").not.toContain("Scrivi il numero");
   });
+  it("lista_approvazioni conta anche rapportini, scontrini e materiale, non solo le segnalazioni", async () => {
+    const oggi = new Date().toISOString().slice(0, 10);
+    db.tabelle.campo_rapportini = [
+      { id: "r1", company_id: "company", user_id: "u1", stato: "inviato", ore_lavorate: 7, data_lavoro: oggi },
+      { id: "r2", company_id: "company", user_id: "u2", stato: "inviato", ore_lavorate: 6, data_lavoro: oggi },
+      { id: "r3", company_id: "company", user_id: "u2", stato: "approvato", ore_lavorate: 8, data_lavoro: oggi },
+    ];
+    db.tabelle.profiles = [
+      { id: "u1", first_name: "Davide", last_name: "Costa" },
+      { id: "u2", first_name: "Giovanni", last_name: "Colombo" },
+    ];
+    db.tabelle.campo_acquisti = [{ id: "a1", company_id: "company", fornitore: "Ferramenta", totale: 25, stato: "da_verificare" }];
+    db.tabelle.tickets = [
+      { id: "t1", company_id: "company", subject: "ORD-2026-001: Servono 10 sacchi di colla", priorita: "media", status: "aperto", fonte: "campo", merce_richiesta: true, created_at: oggi },
+    ];
+    const r = await listaApprovazioni(ctx);
+    expect(r.ok).toBe(true);
+    const dump = JSON.stringify((r as { data?: unknown }).data);
+    expect(dump).toContain("Rapportini da approvare*: 2 (13 ore");
+    expect(dump).toContain("Davide Costa 1");
+    expect(dump).toContain("Scontrini da verificare*: 1 (€ 25,00)");
+    expect(dump).toContain("Richieste di materiale aperte*: 1");
+    expect(dump).toContain("Servono 10 sacchi");
+  });
+
+  it("lista_approvazioni senza niente in sospeso lo dice", async () => {
+    const r = await listaApprovazioni(ctx);
+    expect(r.ok).toBe(true);
+    expect(r.user_message).toContain("Niente in sospeso");
+  });
 });

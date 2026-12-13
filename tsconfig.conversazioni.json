@@ -1,0 +1,5 @@
+{
+ "extends":"./tsconfig.app.json",
+ "compilerOptions":{"incremental":false,"types":[],"noEmit":true},
+ "include":["src/components/conversazioni/**/*.tsx","src/lib/conversazioni/adapterAziendale.ts","src/components/computo/NomeRata.tsx","src/components/computo/ComputoEconomia.tsx","src/pages/azienda/PurchaseOrderDetail.tsx","src/pages/azienda/SupplierRfqDetail.tsx","src/pages/azienda/conversazioni/ConversazioniInbox.tsx","src/vite-env.d.ts","src/types/pdfmake.d.ts","src/lib/campo/lingua/dizionari.d.ts"]
+}

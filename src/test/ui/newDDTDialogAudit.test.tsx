@@ -76,7 +76,7 @@ describe("Nuovo DDT in un solo passaggio (12/11/2026)", () => {
     fireEvent.change(screen.getByLabelText("Numero bolla"), { target: { value: "DDT-SIM" } });
     fireEvent.change(screen.getByLabelText("Quantità ricevuta"), { target: { value: "5" } });
     fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
-    await waitFor(() => expect(vai).toHaveBeenCalledWith("/azienda/ddt/d"));
+    await waitFor(() => expect(vai).toHaveBeenCalledWith("/azienda/ddt/d?conferma=1"));
     expect(screen.getByLabelText("Indirizzo attuale")).toHaveTextContent("/azienda/ordini/generale");
     expect(m.create).toHaveBeenCalledTimes(1);
   });

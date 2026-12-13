@@ -28,6 +28,7 @@ export function controlliFatturaSdi(doc:Dati,azienda:Dati={},contesto:ContestoCo
   const avviso=(field:string,message:string)=>p.push({field,message,severity:'warning'});
   const righe:Dati[]=Array.isArray(doc.righe)?doc.righe:[],riepilogo:Dati[]=Array.isArray(doc.riepilogo_iva)?doc.riepilogo_iva:[];
   for(const [i,r]of righe.entries()) {
+    if(r.prezzo_da_definire===true&&doc.tipo!=='ddt')errore(`righe[${i}].prezzo_unitario`,`Riga ${i+1}: completa il prezzo da definire prima di emettere o inviare la fattura. Uno zero va confermato esplicitamente.`);
     if(String(r.descrizione??'').trim().replace(/\s+/g,' ').length>1000)errore(`righe[${i}].descrizione`,`Riga ${i+1}: l’XML ammette 1000 caratteri di descrizione. Sposta il testo aggiuntivo nelle note pubbliche, senza perderlo.`);
     if(r.aliquota_iva!=null&&r.aliquota_iva!==''&&(!Number.isFinite(n(r.aliquota_iva))||n(r.aliquota_iva)<0||n(r.aliquota_iva)>100))errore(`righe[${i}].aliquota_iva`,`Riga ${i+1}: aliquota IVA non valida.`);
     if(r.natura_iva&&!NATURE_SDI_CORRENTI.includes(natura(r.natura_iva)))errore(`righe[${i}].natura_iva`,`Riga ${i+1}: Natura IVA non valida o non più utilizzabile.`);

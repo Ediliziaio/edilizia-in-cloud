@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { assertBalanceAvailable, assertNoOverlappingRequest } from "@/hooks/useRichieste";
+import { assertNoOverlappingRequest } from "@/hooks/useRichieste";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMyHrProfilo } from "@/hooks/useTimbratura";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -76,22 +76,11 @@ export default function CampoFerie() {
       if (!dataInizio || !dataFine) throw new Error(tr("Seleziona le date"));
       if (dataFine < dataInizio) throw new Error(tr("La data fine deve essere dopo la data inizio"));
 
-      // STESSE regole dell'ufficio (prima questo form le bypassava: si
-      // potevano chiedere ferie oltre il saldo o sovrapposte a richieste
-      // già approvate, e l'ufficio se ne accorgeva solo a mano).
+      // Come in ufficio: controllo delle sovrapposizioni all'invio;
+      // calendario e saldo effettivi vengono verificati all'approvazione.
       const companyIdCampo = (profile as any)?.company_id as string | undefined;
       if (hrProfilo?.id && companyIdCampo) {
-        const { data: saldi } = await supabase
-          .from("hr_profili")
-          .select("ferie_residue, permessi_residui_ore, rol_residuo_ore, ore_giornaliere")
-          .eq("id", hrProfilo.id)
-          .maybeSingle();
-        if (saldi) {
-          assertBalanceAvailable(
-            { tipo: tipo as any, data_inizio: dataInizio, data_fine: dataFine, ore_richieste: aOre && ore ? ore : null },
-            saldi as any,
-          );
-        }
+        // Saldo e calendario effettivi vengono verificati atomicamente all’approvazione.
         await assertNoOverlappingRequest({
           companyId: companyIdCampo,
           profiloId: hrProfilo.id,

@@ -66,6 +66,8 @@ interface ChecklistItem {
   ok: boolean;
   label: string;
   hint?: string;
+  /** Mancare non è un problema da correggere (es. foto): icona informativa, non di avviso. */
+  opzionale?: boolean;
 }
 
 export default function StepPdf({ progetto, computo, media, onIndietro, onVaiAlPasso, onCondizioni, opzioniPdf, onOpzioniPdf }: Props) {
@@ -126,6 +128,7 @@ export default function StepPdf({ progetto, computo, media, onIndietro, onVaiAlP
   const clienteLabel =
     [progetto.cliente_nome, progetto.cliente_cognome].filter(Boolean).join(" ") || t("Cliente da definire");
   const ivaPct = Number(progetto.iva_pct ?? IVA_PREDEFINITA_PCT);
+  const haPresentazioneImpresa = Boolean((template?.chi_siamo ?? "").trim()) || (template?.usp ?? []).some((u) => (u.titolo ?? "").trim());
 
   // ─── Checklist (non bloccante, eccetto computo vuoto) ──────────────────────
   const checks: ChecklistItem[] = [
@@ -141,7 +144,7 @@ export default function StepPdf({ progetto, computo, media, onIndietro, onVaiAlP
     },
     {
       ok: !computoVuoto,
-      label: t("{n} voci nel computo ({numCapitoli} capitoli)", { n: computo.length, numCapitoli: String(numCapitoli ?? "") }),
+      label: t("{n} voci nel computo ({numCapitoli} capitoli)", { n: computo.length, numCapitoli: String(numCapitoli) }),
       hint: computoVuoto ? t("Obbligatorio — aggiungi voci nello step Computo") : undefined,
     },
     {
@@ -150,14 +153,15 @@ export default function StepPdf({ progetto, computo, media, onIndietro, onVaiAlP
       hint: totali.totale <= 0 ? t("Verifica quantità e prezzi nel computo") : undefined,
     },
     {
-      ok: Boolean((template?.chi_siamo ?? "").trim()) || (template?.usp ?? []).some((u) => (u.titolo ?? "").trim()),
+      ok: haPresentazioneImpresa,
       label: t("Presentazione impresa (chi siamo / USP)"),
-      hint: t("Configurala nel template per un PDF più convincente"),
+      hint: haPresentazioneImpresa ? undefined : t("Configurala nel template per un PDF più convincente"),
     },
     {
       ok: media.length > 0,
       label: t("Foto o render del progetto"),
       hint: media.length === 0 ? t("Opzionale: aggiungi foto nello step Foto") : undefined,
+      opzionale: true,
     },
   ];
   const erroriCount = checks.filter((c) => !c.ok).length;
@@ -240,7 +244,7 @@ export default function StepPdf({ progetto, computo, media, onIndietro, onVaiAlP
             {/* Titolo cover + destinatario */}
             <div className="px-4 py-3">
               <p className="text-sm font-semibold text-slate-900">
-                {titoloModello || "Preventivo di bagni"}
+                {titoloModello || t("Preventivo di bagni")}
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {t("Preparato per")} <span className="font-medium text-slate-700">{clienteLabel}</span>
@@ -382,11 +386,13 @@ export default function StepPdf({ progetto, computo, media, onIndietro, onVaiAlP
               <div key={i} className="flex items-start gap-2 text-xs">
                 {c.ok ? (
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                ) : c.opzionale ? (
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-blue-400" />
                 ) : (
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
                 )}
                 <div className="flex-1">
-                  <span className={c.ok ? "text-foreground" : "font-medium text-amber-700"}>{c.label}</span>
+                  <span className={c.ok ? "text-foreground" : c.opzionale ? "text-muted-foreground" : "font-medium text-amber-700"}>{c.label}</span>
                   {c.hint && <span className="ml-1 text-muted-foreground">— {c.hint}</span>}
                 </div>
               </div>

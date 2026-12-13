@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { giorniDelMese, type RapportinoRiga } from "@/lib/orders/rapportiniMese";
 import type { IntervalloRapportini } from "@/lib/orders/periodoRapportini";
+import type { MaterialeNota, SottofaseNota } from "../../supabase/functions/genera-pdf-rapportino/model";
 
 // campo_rapportini si legge col client senza tipi, come gli altri lettori dei rapportini.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -141,6 +142,75 @@ export function useNomiFasiCommessa(orderId: string | null | undefined) {
       const { data, error } = await db.from("order_work_phases").select("id, name").eq("order_id", orderId);
       if (error) throw error;
       return new Map(((data ?? []) as { id: string; name: string | null }[]).map((f) => [f.id, f.name ?? ""] as const));
+    },
+  });
+}
+
+/**
+ * Le lavorazioni (sottofasi) della commessa: nome, unità e quantità a contratto, per id.
+ * Servono a leggere un rapportino: dentro `fasi_lavorate` ci sono solo gli id, e senza queste tre cose
+ * «6» non vuol dire niente — col contratto accanto diventa «6 di 26 cad», come sul verbale SAL.
+ * Il nome sta su `order_work_subphases`; la quantità a contratto può stare lì (`quantita_contratto`)
+ * oppure nelle voci del computo, e allora la dà `campo_quantita_sottofasi` — la stessa che usa l'app
+ * di cantiere, così le due schermate dicono lo stesso numero. Dove non c'è, resta il nome.
+ */
+export function useNomiVociCommessa(orderId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["commesse-rapportini-voci", orderId],
+    enabled: !!orderId,
+    staleTime: 60_000,
+    queryFn: async (): Promise<ReadonlyMap<string, SottofaseNota>> => {
+      // `order_work_subphases` non ha `order_id`: si passa dalle fasi. Colonne esplicite, mai `*`.
+      const fasi = await db.from("order_work_phases").select("id").eq("order_id", orderId);
+      if (fasi.error) throw fasi.error;
+      const ids = ((fasi.data ?? []) as { id: string }[]).map((f) => f.id);
+      if (!ids.length) return new Map();
+      const [sotto, dalComputo] = await Promise.all([
+        db.from("order_work_subphases").select("id, name, position, quantita_contratto, unita_contratto").in("phase_id", ids),
+        db.rpc("campo_quantita_sottofasi", { p_order_id: orderId }),
+      ]);
+      if (sotto.error) throw sotto.error;
+      type Riga = { id: string; name: string | null; position: number | null; quantita_contratto: number | null; unita_contratto: string | null };
+      type Qta = { subphase_id: string; quantita: number | null; unita: string | null };
+      const q = new Map(((dalComputo.error ? [] : dalComputo.data ?? []) as Qta[]).map((r) => [r.subphase_id, r] as const));
+      return new Map(((sotto.data ?? []) as Riga[]).map((v) => [v.id, {
+        nome: v.name ?? "",
+        unita: v.unita_contratto ?? q.get(v.id)?.unita ?? null,
+        quantita: v.quantita_contratto ?? q.get(v.id)?.quantita ?? null,
+        position: v.position,
+      }] as const));
+    },
+  });
+}
+
+/**
+ * Quanto prevede il computo di ogni materiale della commessa, per la chiave condivisa col PDF.
+ *
+ * Serve a scrivere «20 di 300 sacchi» invece di «20 sacchi» nella scheda d'ufficio: senza il previsto
+ * accanto, il numero dichiarato dal cantiere non si confronta con niente. La riga si registra sotto
+ * tutte le chiavi con cui il rapportino può averla citata — id della voce, articolo di magazzino,
+ * nome — perché il materiale libero scritto a mano porta solo il nome.
+ *
+ * Colonne esplicite, nessun prezzo: qui si misurano quantità, non soldi.
+ */
+export function usePrevistoMateriali(orderId: string | null | undefined) {
+  return useQuery({
+    queryKey: ["commesse-rapportini-materiali-previsti", orderId],
+    enabled: !!orderId,
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async (): Promise<ReadonlyMap<string, MaterialeNota>> => {
+      const { data, error } = await db.from("order_items")
+        .select("id, name, quantity, unita_misura, stock_item_id").eq("order_id", orderId);
+      if (error) throw error;
+      const previsti = new Map<string, MaterialeNota>();
+      for (const r of (data ?? []) as { id: string; name: string | null; quantity: number | null; unita_misura: string | null; stock_item_id: string | null }[]) {
+        const nota: MaterialeNota = { nome: r.name ?? "", quantita: r.quantity == null ? null : Number(r.quantity), unita: r.unita_misura };
+        for (const k of [`voce:${r.id}`, r.stock_item_id ? `magazzino:${r.stock_item_id}` : "", r.name ? `nome:${r.name.toLowerCase()}` : ""]) {
+          if (k && !previsti.has(k)) previsti.set(k, nota);
+        }
+      }
+      return previsti;
     },
   });
 }

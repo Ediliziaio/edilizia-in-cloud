@@ -50,6 +50,21 @@ it("ricerca documenti: anche errori dinamici e placeholder OdA sono tradotti in 
   }
 });
 
+it("sconto finale ODA: tutte le etichette anche tra apici singoli sono tradotte", () => {
+  const sorgente = readFileSync("src/components/orders/OdaScontoFinale.tsx", "utf8");
+  // Il cricchetto storico legge le stringhe doppie; il nuovo widget usa anche
+  // apici singoli. Copriamo il suo intero contratto senza alterare il debito storico.
+  const frasi = [...sorgente.matchAll(/\bt\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')/g)]
+    .map(m => m[1] !== undefined ? JSON.parse(`"${m[1]}"`) as string : m[2].replace(/\\(['\\])/g, "$1"));
+  expect(frasi.length).toBeGreaterThan(10);
+  frasi.push("Importo fuori intervallo", "Lo sconto della riga supera il suo importo", "Sconto non valido", "Lo sconto supera il valore delle righe ammesse");
+  const parametri = (s: string) => [...s.matchAll(/\{[^{}]+\}/g)].map(m => m[0]).sort();
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) for (const frase of new Set(frasi)) {
+    expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+    expect(parametri(dizionario[frase]), `${lingua}: ${frase}`).toEqual(parametri(frase));
+  }
+});
+
 it("revisione OCR: anche le frasi dinamiche hanno traduzioni con gli stessi parametri", () => {
   const frasi = [
     "Lettura da controllare: confronta i dati con l'originale prima di confermarli.",
@@ -79,6 +94,17 @@ it("acquisizione OCR e separazione locale: tutte le nuove frasi UI sono tradotte
 });
 
 /** I file dell'ufficio già tradotti, blocco per blocco. */
+it("creazione di rapportini e rendiconti da cliente o assistenza: tutte le frasi sono tradotte", () => {
+  expect(frasiSenzaTraduzione([
+    "src/components/orders/ScegliLavoroDocumento.tsx",
+    "src/components/orders/AssistenzaCombobox.tsx",
+    "src/components/orders/ManutenzioneCombobox.tsx",
+    "src/components/orders/DiarioAssistenzeAzienda.tsx",
+    "src/components/orders/ScriviRapportiniScegliCommessa.tsx",
+    "src/components/orders/ScriviRendicontoScegliCommessa.tsx",
+  ])).toEqual([]);
+});
+
 export const BLOCCHI_UFFICIO: Record<string, string[]> = {
   "Altro — R24": [
     "src/components/ui/sidebar.tsx",
@@ -977,6 +1003,11 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
   ],
   "Attività (pagina di partenza)": [
     "src/pages/azienda/AttivitaStaff.tsx",
+    "src/components/attivita/RegistroGiornata.tsx",
+    "src/components/attivita/VisteLavoro.tsx",
+    "src/components/attivita/ProgettiInterni.tsx",
+    "src/components/attivita/Squadra.tsx",
+    "src/components/attivita/ReportRegistro.tsx",
     "src/components/attivita/DashboardAgenda.tsx",
     "src/components/tasks/CollegaAttivitaPicker.tsx",
     "src/components/tasks/TaskAssignmentFields.tsx",
@@ -1188,6 +1219,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/NewPhaseMaterial.tsx",
     "src/components/orders/NumeroOdaModificabile.tsx",
     "src/components/orders/NuovoOdaCommessaDialog.tsx",
+    "src/components/orders/AnteprimaLocaleOda.tsx",
     "src/components/orders/OdVSection.tsx",
     "src/components/orders/OdaAccountingCard.tsx",
     "src/components/orders/OdaDettagliCard.tsx",
@@ -1197,6 +1229,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/OdaImpattoCommessaCard.tsx",
     "src/components/orders/OdaNoteCard.tsx",
     "src/components/orders/OdaPaymentsDialog.tsx",
+    "src/components/orders/OdaScontoFinale.tsx",
     "src/components/orders/OfficeTemplateApplyDialog.tsx",
     "src/components/orders/OfficeWorkspace.tsx",
     "src/components/orders/OperationalArchive.tsx",
@@ -1260,7 +1293,10 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/OrdineDetailHeader.tsx",
     "src/components/orders/OrdineEconomico.tsx",
     "src/components/orders/OrdineNote.tsx",
+    "src/components/orders/EsportaRapportiniExcel.tsx",
+    "src/components/orders/FiltriCampiRapportini.tsx",
     "src/components/orders/OrdineRapportiniCampo.tsx",
+    "src/components/orders/ModuloRapportinoCommessa.tsx",
     "src/components/orders/OreEPersone.tsx",
     "src/components/orders/OrganizzaLavoroDialog.tsx",
     "src/components/orders/PendingVariationPdf.tsx",
@@ -1299,6 +1335,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/SalDraftPhases.tsx",
     "src/components/orders/SalRecordPhases.tsx",
     "src/components/orders/SalTab.tsx",
+    "src/components/orders/InviaLinkFirmaSal.tsx",
     "src/components/orders/SalvaFasiComeModello.tsx",
     "src/components/orders/ScegliInElenco.tsx",
     "src/components/orders/SchedaVoce.tsx",
@@ -1386,6 +1423,9 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/generali/contratto/IncollaElencoDialog.tsx",
     "src/components/orders/generali/contratto/MisureOrdini.tsx",
     "src/components/orders/generali/contratto/NuovoSalDialog.tsx",
+    "src/components/orders/generali/contratto/PortaRendiconti.tsx",
+    "src/components/orders/generali/contratto/LetteraTrasmissione.tsx",
+    "src/components/orders/LetteraSalCommessa.tsx",
     "src/components/orders/generali/contratto/RiquadroContratto.tsx",
     "src/components/orders/generali/contratto/SalContratto.tsx",
     "src/components/orders/generali/contratto/SchedaContratto.tsx",
@@ -1718,6 +1758,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/ddt/CollegamentiBolla.tsx",
     "src/components/ddt/CollegamentiDDTCard.tsx",
     "src/components/ddt/ConsegneDDTCard.tsx",
+    "src/components/ddt/ConfermaInBloccoDialog.tsx",
     "src/components/ddt/ControlloOrdiniDDTCard.tsx",
     "src/components/ddt/DDTAttachmentUploader.tsx",
     "src/components/ddt/DDTFilePreview.tsx",
@@ -1850,6 +1891,9 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/fatturazione/CompletezzaFatture.tsx",
     "src/components/fatturazione/ConfrontoFatturaDialog.tsx",
     "src/components/fatturazione/ContoDiCosto.tsx",
+    "src/components/fatturazione/ConfermaContoFattura.tsx",
+    "src/components/fatturazione/ContoDocumentoCella.tsx",
+    "src/hooks/useContiDocumenti.ts",
     "src/components/fatturazione/ContoPerRiga.tsx",
     "src/components/fatturazione/ControlloSubappaltoFattura.tsx",
     "src/components/fatturazione/DatiXmlRicevuta.tsx",
@@ -1883,6 +1927,9 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/fatturazione/OriginaliConfronto.tsx",
     "src/components/fatturazione/PaDaConfermare.tsx",
     "src/components/fatturazione/PagamentiSegnatiDaSistemare.tsx",
+    "src/components/fatturazione/PagamentiSegnatiRegistra.tsx",
+    "src/components/fatturazione/PagamentiSegnatiMovimenti.tsx",
+    "src/components/fatturazione/AbbinaPagamentoSegnato.tsx",
     "src/components/fatturazione/PagamentoRicevuta.tsx",
     "src/components/fatturazione/PartnerReconciliationPanel.tsx",
     "src/components/fatturazione/PdfRigaConfronto.tsx",
@@ -1902,6 +1949,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/fatturazione/SceltaContoIncasso.tsx",
     "src/components/fatturazione/ScegliDataEmissione.tsx",
     "src/components/fatturazione/ScegliMezzoFattura.tsx",
+    "src/components/fatturazione/SceltaPagamentoRicevuta.tsx",
     "src/components/fatturazione/SdiStatoBanner.tsx",
     "src/components/fatturazione/SegnaPagataDialog.tsx",
     "src/components/fatturazione/SimulazioniRiconciliazioneAI.tsx",
@@ -1948,6 +1996,11 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/tesoreria/TreasuryDueSummary.tsx",
     "src/components/tesoreria/TreasuryOverview.tsx",
     "src/components/tesoreria/UsciteSenzaDocumentoCard.tsx",
+    "src/components/tesoreria/DistinteAddebitiCard.tsx",
+    "src/components/tesoreria/DistintaLetturaDialog.tsx",
+    "src/components/tesoreria/DistintaDalMovimento.tsx",
+    "src/components/tesoreria/PagataDallaDistinta.tsx",
+    "src/lib/finance/distintaLeggiFile.ts",
     "src/components/tesoreria/ChiediFatturaDialog.tsx",
     "src/pages/azienda/fatturazione/AnagraficaDetail.tsx",
     "src/pages/azienda/fatturazione/AnagraficheList.tsx",
@@ -2219,6 +2272,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/settings/ModelloFasiEditor.tsx",
     "src/components/settings/ModelloPagamentoEditor.tsx",
     "src/components/settings/ModuliCantiereConfig.tsx",
+    "src/components/settings/ModuliCantiereElenco.tsx",
     "src/components/settings/NonNelPiano.tsx",
     "src/components/settings/NumerazioneOrdiniConfig.tsx",
     "src/components/settings/NuovaCommessaConfig.tsx",
@@ -2230,8 +2284,10 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/settings/PipelinesConfig.tsx",
     "src/components/settings/PrezzoDalCostoDialog.tsx",
     "src/components/settings/RecensioniOnlineForm.tsx",
+    "src/components/settings/RegistroCampiModuli.tsx",
     "src/components/settings/RegoleCampoAnteprima.tsx",
     "src/components/settings/RegoleCampoConfig.tsx",
+    "src/components/settings/RimandoRegistroCampi.tsx",
     "src/components/settings/SalMaturaConfig.tsx",
     "src/components/settings/SalespeopleConfig.tsx",
     "src/components/settings/StatusItem.tsx",

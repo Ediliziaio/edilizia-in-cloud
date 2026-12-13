@@ -2,3 +2,6 @@
 public/planimetrie/blocchi-cad/*.dxf -text -diff
 # Runtime OCR di terze parti, conservato con le licenze e la formattazione a monte.
 public/planimetrie/ocr/** -whitespace
+
+# Snapshot SQL dei test: i byte originali sono necessari per verificare le impronte.
+src/test/fixtures/bancaQuote/*.sql -whitespace

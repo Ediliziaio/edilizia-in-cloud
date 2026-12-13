@@ -1,0 +1,21 @@
+import {afterEach,beforeEach,it,expect,vi}from'vitest';
+import{cleanup,render,screen,fireEvent,waitFor}from'@testing-library/react';
+import{MemoryRouter}from'react-router-dom';
+const mock=vi.hoisted(()=>({managed:true,denied:false,rpc:vi.fn(),deleted:vi.fn(async()=>{}),updated:vi.fn(async()=>{})}));
+vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({effectiveCompany:{id:'demo'},user:{id:'synthetic-user'}})}));
+vi.mock('@/hooks/usePermissions',()=>({usePermissions:()=>({onlyAssigned:false,solaLettura:false})}));
+vi.mock('@tanstack/react-query',()=>({useQuery:()=>({data:[] as unknown[]}),useQueryClient:()=>({invalidateQueries:vi.fn()})}));
+vi.mock('@/hooks/useCompanyStaffUsers',()=>({useCompanyStaffUsers:()=>({data:[] as unknown[]})}));
+vi.mock('@/hooks/useMembriMieSquadre',()=>({useMembriMieSquadre:()=>({data:[] as unknown[]})}));
+vi.mock('@/hooks/useGoogleCalendarSync',()=>({useGoogleCalendarSync:()=>({hasAnyCompanyGoogleConnection:true,deleteEvent:mock.deleted,updateEvent:mock.updated})}));
+vi.mock('@/hooks/use-toast',()=>({toast:vi.fn()}));
+vi.mock('@/components/shared/EntityCustomFieldsSection',()=>({EntityCustomFieldsSection:():null=>null}));
+vi.mock('@/components/shared/AddressAutocomplete',()=>({default:():null=>null,emptyAddress:{formatted_address:'',address_line:'',address_city:'',address_postal_code:'',address_province:'',address_country:'IT',address_notes:'',place_id:'',lat:null,lng:null}}));
+vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:async(name:string,args:unknown)=>{mock.rpc(name,args);return mock.denied?{data:null as null,error:{code:'42501',message:'Denied'}}:{data:{id:'synthetic-appointment',outbox_managed:mock.managed},error:null as null}},from:()=>{const q:any={update:()=>q,eq:()=>q,select:()=>q,single:async()=>({data:{id:'synthetic-appointment',booking_outbox_managed:mock.managed},error:null as null})};return q}}}));
+import{AppointmentDialog}from'@/components/appointments/AppointmentDialog';
+beforeEach(()=>{mock.managed=true;mock.denied=false;mock.rpc.mockClear();mock.deleted.mockClear();mock.updated.mockClear()});
+afterEach(async()=>{cleanup();await new Promise(resolve=>setTimeout(resolve,1))});
+function mount(){const saved=vi.fn();render(<MemoryRouter><AppointmentDialog open hideMarketingFields onOpenChange={vi.fn()}onSaved={saved}appointment={{id:'synthetic-appointment',title:'Synthetic appointment',description:null,appointment_date:'2026-12-10',appointment_time:'09:00:00',appointment_end_time:'09:30:00',appointment_type:'generico',assigned_to:null,order_id:null,calendar_id:null,contact_id:null,status:'confermato',is_completed:false}}/></MemoryRouter>);return saved}
+it('uses atomic cancellation and leaves managed provider deletion exclusively to the outbox',async()=>{const saved=mount();fireEvent.click(screen.getByRole('button',{name:'Annulla appuntamento'}));await waitFor(()=>expect(saved).toHaveBeenCalledOnce());expect(mock.rpc).toHaveBeenCalledWith('commercial_cancel_booking',{p_appointment:'synthetic-appointment',p_company_id:'demo'});expect(mock.deleted).not.toHaveBeenCalled();expect(mock.updated).not.toHaveBeenCalled()});
+it('preserves direct legacy deletion after a successful row-authorized cancellation',async()=>{mock.managed=false;const saved=mount();fireEvent.click(screen.getByRole('button',{name:'Annulla appuntamento'}));await waitFor(()=>expect(saved).toHaveBeenCalledOnce());expect(mock.rpc).toHaveBeenCalledOnce();expect(mock.deleted).toHaveBeenCalledExactlyOnceWith('synthetic-appointment')});
+it('does not contact a provider or report success when the cancellation is denied',async()=>{mock.denied=true;const saved=mount();fireEvent.click(screen.getByRole('button',{name:'Annulla appuntamento'}));await waitFor(()=>expect(mock.rpc).toHaveBeenCalledOnce());expect(mock.deleted).not.toHaveBeenCalled();expect(saved).not.toHaveBeenCalled()});

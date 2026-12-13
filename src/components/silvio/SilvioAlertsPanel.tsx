@@ -171,7 +171,9 @@ export function SilvioAlertsPanel({
   const detectMut = useMutation({
     mutationFn: async () => {
       if (!companyId) return;
-      const { error } = await supabase.rpc("silvio_detect_alerts", { p_company_id: companyId });
+      // `silvio_detect_alerts` è chiusa al service role (la chiama il giro del mattino):
+      // dal pannello si passa dall'involucro con i controlli ufficio + azienda.
+      const { error } = await supabase.rpc("silvio_rileva_avvisi" as never, { p_company_id: companyId } as never);
       if (error) throw error;
     },
     onSuccess: () => {

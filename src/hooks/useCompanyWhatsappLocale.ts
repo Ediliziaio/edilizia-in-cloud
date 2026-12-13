@@ -1,8 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
+/** A cosa serve il numero Locale (07/12/2026). */
+export type ScopoNumeroLocale = "marketing" | "operativo" | "assistenza";
 export interface CompanyWaSession {
   id: string;
+  /** Assente nelle risposte di prima del 07/12/2026: vale «marketing». */
+  purpose?: ScopoNumeroLocale;
   state: string;
   phone: string | null;
   profile_name: string | null;
@@ -18,6 +22,8 @@ export interface CompanyWaStatus {
   preferred_provider?: "meta" | "openwa";
   /** Restricted operators can work only through an authorized native record. */
   record_only?: boolean;
+  /** Quanti numeri Locale l'azienda può collegare. */
+  max_sessions?: number;
   sessions: CompanyWaSession[];
 }
 export interface CompanyWaMessage {

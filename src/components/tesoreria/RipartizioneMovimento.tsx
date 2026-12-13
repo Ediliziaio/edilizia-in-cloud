@@ -12,7 +12,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface CandidatoRipartizione {
   key: string;
-  tipo: "documento" | "invoice" | "scadenza" | "rata_fornitore" | "ricevuta";
+  tipo: "documento" | "invoice" | "scadenza" | "rata_fornitore" | "ricevuta" | "prova_fattura";
   id: string;
   titolo: string;
   sottotitolo?: string;
@@ -163,6 +163,7 @@ export function RipartizioneMovimento({
                 </button>
                 <div className="shrink-0 text-right">
                   <p className="text-sm font-semibold tabular-nums">{fmtEur(c.residuo)}</p>
+                  {c.tipo === "prova_fattura" && <p className="text-[10px] text-muted-foreground">{tr("Importo ancora da documentare in banca")}</p>}
                   {scelto && (
                     <Input
                       value={importi[c.key]}
@@ -188,7 +189,9 @@ export function RipartizioneMovimento({
       <div className="flex items-center justify-between gap-3 border-t pt-3">
         <p className={cn("text-xs", troppo || erroreRiga ? "text-destructive" : "text-muted-foreground")}>
           {erroreRiga
-            ? tr("Importo non valido su {valore}: al massimo {residuo}.", { valore: String(erroreRiga.candidato.titolo.split(" — ")[0] ?? ""), residuo: fmtEur(erroreRiga.candidato.residuo) })
+            ? erroreRiga.valore === null
+              ? tr("Scrivi un importo valido, per esempio 1.234,50.")
+              : tr("Importo non valido su {valore}: al massimo {residuo}.", { valore: String(erroreRiga.candidato.titolo.split(" — ")[0] ?? ""), residuo: fmtEur(erroreRiga.candidato.residuo) })
             : troppo
               ? tr("Stai abbinando {valore} più del movimento.", { valore: fmtEur(-avanza) })
               : righe.length === 0

@@ -103,6 +103,15 @@ describe("il modulo Investitori", () => {
     expect(within(fonti).getByRole("columnheader", { name: "Versato" })).toBeInTheDocument();
     expect(within(fonti).getByRole("columnheader", { name: "Da versare" })).toBeInTheDocument();
     expect(within(fonti).getByRole("columnheader", { name: "Rientro stimato" })).toBeInTheDocument();
+    // Colonne a scelta e ordinamento col clic sulla testa.
+    expect(screen.getByRole("button", { name: "Colonne" })).toBeInTheDocument();
+    const prime = () => within(fonti).getAllByRole("row").slice(1, -1).map((r) => r.querySelector("td")?.textContent ?? "");
+    const prima = prime();
+    fireEvent.click(within(fonti).getByRole("button", { name: "Fonte" }));
+    const crescente = prime();
+    expect([...crescente]).toEqual([...prima].sort((a, b) => a.localeCompare(b, "it")));
+    fireEvent.click(within(fonti).getByRole("button", { name: "Fonte" }));
+    expect(prime()).toEqual([...crescente].reverse());
     fireEvent.click(screen.getByRole("button", { name: "Analisi" }));
     const tabella = screen.getByRole("table", { name: "Previsione delle fonti" });
     expect(within(tabella).getAllByText("Previsto")).toHaveLength(2);

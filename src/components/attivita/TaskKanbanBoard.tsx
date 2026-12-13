@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { queryKeys } from "@/lib/queryKeys";
+import { invalidateOfficeWorkspace } from "@/lib/orders/officeWorkspace";
+import {isTaskBlockedStatus} from "@/lib/taskStatuses";
 import { TaskCard } from "./TaskCard";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -22,12 +23,14 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface TaskKanbanBoardProps {
   tasks: any[];
+  admin: boolean;
+  readOnly:boolean;
   statusOptions?: TaskStatusDefinition[];
   onTaskSelect: (task: any) => void;
   onAddTaskToColumn?: (status: string) => void;
 }
 
-export function TaskKanbanBoard({ tasks, statusOptions, onTaskSelect, onAddTaskToColumn }: TaskKanbanBoardProps) {
+export function TaskKanbanBoard({ admin,readOnly,tasks, statusOptions, onTaskSelect, onAddTaskToColumn }: TaskKanbanBoardProps) {
   const tr = useT();
   const queryClient = useQueryClient();
   const { effectiveCompany, user } = useAuth();
@@ -36,14 +39,16 @@ export function TaskKanbanBoard({ tasks, statusOptions, onTaskSelect, onAddTaskT
     ? statusOptions
     : mergeTaskStatusDefinitions({ observedStatuses: tasks.map((task) => task.status).filter(Boolean) });
 
+  const allowed=(task:any)=>!!companyId && !!user?.id && !readOnly && (admin||task.assigned_to===user.id)&&!isTaskBlockedStatus(task.status,columns);
   const moveMutation = useMutation({
     mutationFn: async ({ task, newStatus }: { task: any; newStatus: string }) => {
       const updates = buildTaskStatusUpdate(newStatus, columns);
-      const { error } = await supabase
-        .from("tasks")
-        .update(updates as any)
-        .eq("id", task.id);
-      if (error) throw error;
+      if(!allowed(task)||!columns.some(c=>c.value===newStatus&&c.stage!=="blocked"))throw Error(tr("Stato"));
+      let write=supabase.from("tasks").update(updates).eq("id",task.id).eq("company_id",companyId!);
+      if(!admin)write=write.eq("assigned_to",user!.id);
+      if(task.updated_at)write=write.eq("updated_at",task.updated_at);
+      const {data,error}=await write.select("id").single();
+      if(error||!data?.id)throw Error(tr("Attività modificata da un altro utente o non più accessibile. Ricarica."));
       await logTaskActivity({
         companyId,
         userId: user?.id,
@@ -56,9 +61,9 @@ export function TaskKanbanBoard({ tasks, statusOptions, onTaskSelect, onAddTaskT
         afterSnapshot: { ...task, ...updates },
       });
     },
+    onSettled:(_,__,v)=>invalidateOfficeWorkspace(queryClient,v.task.order_id),
+    onError:(err)=>toast.error(err.message),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all });
-      queryClient.invalidateQueries({ queryKey: ["my-task-count"] });
       toast.success(tr("Stato aggiornato"));
     },
   });
@@ -79,7 +84,7 @@ export function TaskKanbanBoard({ tasks, statusOptions, onTaskSelect, onAddTaskT
     const fromStatus = e.dataTransfer.getData("fromStatus");
     if (taskId && fromStatus !== targetStatus) {
       const task = tasks.find((item) => item.id === taskId);
-      if (task) moveMutation.mutate({ task, newStatus: targetStatus });
+      if (task && allowed(task) && !moveMutation.isPending && fromStatus===task.status && !isTaskBlockedStatus(targetStatus,columns)) moveMutation.mutate({ task, newStatus: targetStatus });
     }
   };
 
@@ -117,12 +122,12 @@ export function TaskKanbanBoard({ tasks, statusOptions, onTaskSelect, onAddTaskT
                   items.map((task) => (
                     <div
                       key={task.id}
-                      draggable
+                      draggable={allowed(task)&&!moveMutation.isPending}
                       onDragStart={(e) => {
                         e.dataTransfer.setData("taskId", task.id);
                         e.dataTransfer.setData("fromStatus", task.status);
                       }}
-                      className="cursor-grab active:cursor-grabbing"
+                      className={allowed(task)?"cursor-grab active:cursor-grabbing":""}
                     >
                       <TaskCard task={task} statusOptions={columns} onSelect={() => onTaskSelect(task)} />
                     </div>
@@ -130,7 +135,7 @@ export function TaskKanbanBoard({ tasks, statusOptions, onTaskSelect, onAddTaskT
                 )}
               </div>
             </ScrollArea>
-            {onAddTaskToColumn && (
+            {onAddTaskToColumn && !readOnly && col.stage!=="blocked" && (
               <div className="p-2 border-t bg-background/30">
                 <button
                   onClick={() => onAddTaskToColumn(col.value)}

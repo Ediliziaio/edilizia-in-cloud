@@ -29,7 +29,7 @@ function statoDdt(doc: { ddt_fattura_id: string | null; ddt_fatturato: boolean }
       cn: (...classi: string[]) => classi.join(" "),
       // I testi passano dal traduttore: nella prova rende la frase italiana.
       t: (frase: string) => frase, tr: (frase: string) => frase, tTesto: (frase: string) => frase,
-      Badge: "span",
+      Badge: "span", StatoSaldoDocumento: (): null => null,
     };
     runInNewContext(compiled, context);
     return renderToStaticMarkup(context.view);
@@ -38,7 +38,7 @@ function statoDdt(doc: { ddt_fattura_id: string | null; ddt_fatturato: boolean }
 
 it("il DDT collegato a una bozza resta da fatturare in entrambe le viste", () => {
   for (const html of statoDdt({ ddt_fattura_id: "bozza", ddt_fatturato: false })) {
-    expect(html).toContain("Da fatturare");
+    expect(html).toContain("Bozza collegata");
     expect(html).not.toContain("emerald");
   }
 });

@@ -35,6 +35,7 @@ import {
   Sparkles,
   Camera,
   Building2,
+  Map,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useFileRiservato } from "@/hooks/useFileRiservati";
@@ -72,6 +73,7 @@ const TIPI_MEDIA = [
   { value: "render", label: "Render / progetto", icon: Sparkles, badge: "border-violet-300 bg-violet-50 text-violet-700" },
   { value: "cantiere_simile", label: "Lavoro simile", icon: Building2, badge: "border-blue-300 bg-blue-50 text-blue-700" },
   { value: "allegato", label: "Allegato", icon: FileText, badge: "border-amber-300 bg-amber-50 text-amber-700" },
+  { value: "planimetria", label: "Planimetria", icon: Map, badge: "border-emerald-300 bg-emerald-50 text-emerald-700" },
 ] as const;
 
 const tipoMeta = (tipo: string) =>

@@ -91,6 +91,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   // stile e bloccato dentro i pannelli e le webview, dove il pulsante sembrava non fare niente.
   const chiediConferma = useConfirm();
   const [id, setId] = useState<string | null>(rendicontoId);
+  const [richiestaId] = useState(() => crypto.randomUUID());
   const [stato, setStato] = useState<StatoRendiconto>("bozza");
   const [numero, setNumero] = useState<number | null>(null);
   const [data, setData] = useState(oggi());
@@ -247,7 +248,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
       prezzo_fonte: v.prezzo == null ? "mancante" : "committente",
     });
 
-  const bozza = () => ({ id, order_id: orderId, data, descrizione_lavori: lavori, note, righe });
+  const bozza = () => ({ id, ...(!id ? { richiesta_id: richiestaId } : {}), order_id: orderId, data, descrizione_lavori: lavori, note, righe });
   const dopo = async (idSalvato: string) => {
     // Il prezzo lo ha deciso il server: si rilegge.
     applica(await leggiRendiconto(idSalvato));
@@ -361,8 +362,8 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   const copiaGiorno = useMutation({
     mutationFn: async () => {
       // Con un rendiconto già salvato si salva prima, così la data scelta qui è quella a cui si copia.
-      if (id) await salvaRendiconto(bozza());
-      return rendicontoCopia(origineCopia, data);
+      const destinazione = await salvaRendiconto(bozza());
+      return rendicontoCopia(origineCopia, data, destinazione);
     },
     onSuccess: async (r) => {
       setCopiando(false); setOrigineCopia("");
@@ -413,7 +414,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   const prendiNuovi = useMutation({
     mutationFn: async () => {
       const idSalvato = await salvaRendiconto(bozza());
-      const r = await rendicontoDelGiorno(orderId, data);
+      const r = await rendicontoDelGiorno(orderId, data, idSalvato);
       return { idSalvato, r };
     },
     onSuccess: async ({ idSalvato, r }) => {

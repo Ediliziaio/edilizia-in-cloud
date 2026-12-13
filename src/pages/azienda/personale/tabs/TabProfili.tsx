@@ -1,3 +1,4 @@
+import { mancaDataAssunzione } from "@/lib/personale/hrAnagraficheControllo";
 import { useStatiAppOperai, StatoAppOperaio, type AccessoOperaio } from "@/components/manodopera/AccessoAppOperaio";
 import { lazy, Suspense, useState, useMemo } from "react";
 import { useAllHrProfili } from "@/hooks/useOrganigramma";
@@ -9,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Search, Users, UserCheck, UserX, Briefcase, Mail, Phone, AlertTriangle, KeyRound } from "lucide-react";
+import { FileUp, Plus, Search, Users, UserCheck, UserX, Briefcase, Mail, Phone, AlertTriangle, KeyRound } from "lucide-react";
 import { CercaConFiltri, PannelloFiltri, PilloleFiltro } from "@/components/mobile/FiltriMobile";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { HrPager } from "@/components/hr/HrPager";
@@ -18,6 +19,7 @@ import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { accessoPiattaforma, ETICHETTA_ACCESSO, type EsitoAccesso, type StatoAccesso, type UtenteDiAzienda } from "@/lib/hr/accessoPiattaforma";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { ImportaContrattiDialog } from "./ImportaContrattiDialog";
 
 type ScadCount = { scaduti: number; inScadenza: number };
 const HrAnagraficheControllo = lazy(() => import("@/components/personale/HrAnagraficheControllo").then(module => ({ default: module.HrAnagraficheControllo })));
@@ -51,7 +53,8 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
   const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canEditPersone);
   const [paging, setPaging] = useState({ key: "", page: 0 });
   const [search, setSearch] = useState("");
-  const [filterStato, setFilterStato] = useState<"tutti" | "attivi" | "cessati">("attivi");
+  const [contrattiOpen, setContrattiOpen] = useState(false);
+  const [filterStato, setFilterStato] = useState<"tutti" | "attivi" | "cessati" | "senzaAssunzione">("attivi");
   const [filterAccesso, setFilterAccesso] = useState<"tutti" | "entra" | "senza">("tutti");
   const [filterReparto, setFilterReparto] = useState<string>("tutti");
   const [selectedProfilo, setSelectedProfilo] = useState<HrProfilo | null>(null);
@@ -71,6 +74,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
   const filtered = useMemo(() => {
     let list = profili;
     if (filterStato === "attivi") list = list.filter((p) => p.attivo);
+    if (filterStato === "senzaAssunzione") list = list.filter(mancaDataAssunzione);
     if (filterStato === "cessati") list = list.filter((p) => !p.attivo);
     if (filterReparto !== "tutti") list = list.filter((p) => p.reparto === filterReparto);
     if (filterAccesso !== "tutti" && utentiAzienda) {
@@ -93,6 +97,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
   const kpis = useMemo(() => ({
     totali: profili.length,
     attivi: profili.filter((p) => p.attivo).length,
+    senzaAssunzione: profili.filter(mancaDataAssunzione).length,
     cessati: profili.filter((p) => !p.attivo).length,
     entrano: utentiAzienda
       ? profili.filter((p) => p.attivo && (p.lavora_in_cantiere ? statiApp?.[p.id]?.stato === "attivo" : accessoPiattaforma(p, utentiAzienda)?.stato === "entra")).length
@@ -168,11 +173,12 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input placeholder={t("Cerca nome, email, matricola...")} className="pl-9 h-9 w-full" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
-          <Select value={filterStato} onValueChange={(v) => setFilterStato(v as any)}>
+          <Select value={filterStato} onValueChange={(v) => setFilterStato(v as typeof filterStato)}>
             <SelectTrigger className="w-[110px] shrink-0 h-9"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="tutti">{t("Tutti")}</SelectItem>
               <SelectItem value="attivi">{t("Attivi")}</SelectItem>
+              <SelectItem value="senzaAssunzione">{t("Senza data di assunzione")}</SelectItem>
               <SelectItem value="cessati">{t("Cessati")}</SelectItem>
             </SelectContent>
           </Select>
@@ -194,6 +200,12 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
                 {reparti.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
               </SelectContent>
             </Select>
+          )}
+          {canEdit && permissions.isAdmin && companyId && (
+            <Button size="sm" variant="outline" onClick={() => setContrattiOpen(true)} className="shrink-0">
+              <FileUp className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline ml-1">Importa contratti</span>
+            </Button>
           )}
           <Button disabled={!canEdit} size="sm" onClick={handleNew} className="shrink-0">
             <Plus className="h-4 w-4" />
@@ -223,6 +235,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
       )}
       {!isError && <HrPager total={filtered.length} page={currentPage} onPage={setPage} />}
 
+      {companyId && canEdit && permissions.isAdmin && <ImportaContrattiDialog key={companyId} companyId={companyId} open={contrattiOpen} onOpenChange={setContrattiOpen} />}
       <HrProfiloSheet open={sheetOpen || !!profiloDiretto} onOpenChange={open => {
         setSheetOpen(open);
         if (!open) rimuoviProfiloIniziale?.();
@@ -242,6 +255,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
           scelte={[
             { value: "tutti", label: "Tutti", n: kpis.totali },
             { value: "attivi", label: "Attivi", n: kpis.attivi },
+            { value: "senzaAssunzione", label: t("Senza data di assunzione"), n: kpis.senzaAssunzione },
             { value: "cessati", label: "Cessati", n: kpis.cessati },
           ]}
         />

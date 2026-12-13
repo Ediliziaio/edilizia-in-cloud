@@ -1,9 +1,8 @@
 import "./commessa-workspace.css";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { Banknote, ChevronRight, HardHat, Pencil, ClipboardList } from "lucide-react";
+import { ChevronRight, HardHat, Pencil, ClipboardList } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { QuotePrimaryButton } from "@/components/marketing/preventivi/ui/builderUI";
 import { format } from "date-fns";
 
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -17,13 +16,11 @@ interface OrdineDetailHeaderProps {
   /** Tipo ordine: 'appaltatore_lavoro' mostra badge dedicato. */
   orderType?: "cliente" | "appaltatore_lavoro" | null;
   onModifica: () => void;
-  onRegistraIncasso: () => void;
   /** Le altre voci (registro, PDF, duplica, elimina) stanno in «Altre azioni». */
   canEdit?: boolean;
-  canRegisterPayment?: boolean;
   /**
    * Telefono (06/10/2026): le icone delle azioni rapide (attività, documenti,
-   * altro) nella fila di «Registra incasso», invece di una fila a parte.
+   * altro) accanto ai dati della commessa, invece di una fila a parte.
    */
   azioniTelefono?: ReactNode;
 }
@@ -36,9 +33,7 @@ export function OrdineDetailHeader({
   referente,
   orderType,
   onModifica,
-  onRegistraIncasso,
   canEdit = true,
-  canRegisterPayment = false,
   azioniTelefono,
 }: OrdineDetailHeaderProps) {
   const isMobile = useIsMobile();
@@ -90,20 +85,7 @@ export function OrdineDetailHeader({
           </div>
         </div>
         {!isMobile && <div className="commessa-page-actions">
-          {/* Primary: Registra incasso — sempre visibile, porta al piano rate */}
-          {/* Da telefono no: gli incassi si registrano da Economia. */}
-          {!isMobile && canRegisterPayment && (
-            <QuotePrimaryButton
-              size="sm"
-              onClick={onRegistraIncasso}
-              className="commessa-primary-action tap-compact whitespace-nowrap"
-            >
-              <Banknote className="h-3.5 w-3.5" />
-              {t("Registra incasso")}
-            </QuotePrimaryButton>
-          )}
-          {/* Modifica — icona sola su mobile (il CTA incasso prende la larghezza),
-              testo su desktop. Visibile solo se canEdit. */}
+          {/* Modifica resta nella testata desktop, con i permessi esistenti. */}
           {canEdit && !isMobile && (
             <Button
               variant="outline"

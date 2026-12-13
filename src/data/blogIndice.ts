@@ -18,7 +18,7 @@ export const blogIndice: BlogPostScheda[] = [
       "gestionale edilizia 2027"
     ],
     "coverImage": "/blog/covers/migrazione-gestionale-edilizia-2027.jpg",
-    "updatedAt": "2026-12-01",
+    "updatedAt": "2026-12-03",
     "readTime": 12,
     "publishedAt": "2026-12-01",
     "author": {
@@ -39,9 +39,49 @@ export const blogIndice: BlogPostScheda[] = [
       "budget impresa edile"
     ],
     "coverImage": "/blog/covers/budget-cantieri-2027.jpg",
-    "updatedAt": "2026-12-01",
+    "updatedAt": "2026-12-03",
     "readTime": 12,
     "publishedAt": "2026-12-01",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
+    "id": "eic-20261213-esportare-dati",
+    "slug": "esportare-dati-gestionale-edile-test-commessa",
+    "title": "Esportare i dati da un gestionale edile: la prova su una commessa",
+    "excerpt": "Verifica l’export di una commessa prima di scegliere un gestionale edile: ricostruisci fatture, incassi e allegati fuori dall’account.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "esportazione dati gestionale edile",
+      "archivio commessa",
+      "test software gestionale"
+    ],
+    "readTime": 10,
+    "coverImage": "/blog/covers/esportare-dati-gestionale-edile-test-commessa.jpg",
+    "publishedAt": "2026-12-13",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
+    "id": "eic-20261212-riconciliare-acquisti",
+    "slug": "riconciliare-ordine-ddt-fattura-fornitore",
+    "title": "Come testare un gestionale edile con due consegne parziali",
+    "excerpt": "Collauda un gestionale edile con due DDT, due fatture e un pagamento. Verifica costi, quantità residue e quanto resta da pagare.",
+    "category": "Gestione Cantieri",
+    "tags": [
+      "test gestionale edile",
+      "consegne parziali",
+      "costi commessa"
+    ],
+    "readTime": 11,
+    "coverImage": "/blog/covers/riconciliare-ordine-ddt-fattura-fornitore.jpg",
+    "publishedAt": "2026-12-12",
     "author": {
       "name": "Florin Andriciuc",
       "role": "Fondatore di Edilizia in Cloud",
@@ -1214,8 +1254,8 @@ export const blogIndice: BlogPostScheda[] = [
       "busta paga operai"
     ],
     "publishedAt": "2026-01-24",
-    "readTime": 15,
-    "updatedAt": "2026-11-04",
+    "readTime": 23,
+    "updatedAt": "2026-12-11",
     "author": {
       "name": "Florin Andriciuc",
       "role": "Co-fondatore di Edilizia in Cloud",
@@ -1405,7 +1445,7 @@ export const blogIndice: BlogPostScheda[] = [
       "prova gratuita gestionale"
     ],
     "publishedAt": "2026-02-17",
-    "updatedAt": "2026-08-03",
+    "updatedAt": "2026-12-03",
     "readTime": 19,
     "author": {
       "name": "Florin Andriciuc",

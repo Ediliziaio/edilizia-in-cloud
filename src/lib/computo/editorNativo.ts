@@ -1,3 +1,5 @@
+import { progressioneVoceSchema, progressionePubblica, importoProgressivo, statoConValore, validaProgressioni } from "@/lib/preventivi/progressioneVoce";
+import { provenienzaPrezzoSchema } from "@/lib/preventivi/provenienzaPrezzo";
 import type { DatiFiscaliCliente } from "@/lib/preventivatore/datiFiscaliCliente";
 import { z } from "zod";
 import { valutaFormula } from "./computoStrutturato";
@@ -19,6 +21,8 @@ export const misuraSchema = z.object({
   }).optional(),
 });
 const voceSchema = z.object({
+  progressione_dati: progressioneVoceSchema.nullable().optional(),
+  provenienza_prezzo: provenienzaPrezzoSchema.nullable().optional(),
   id: z.string(), capitolo: testo, categoria: testo, sottocategoria: testo, tariffa: testo,
   descrizione: testo, unita: testo, quantita: testo, prezzo: testo,
   fonte: z.string().max(500).default(""),
@@ -126,6 +130,7 @@ export const bozzaComputoSchema = z.object({
   voci: z.array(voceSchema).max(5000),
 }).superRefine((b, ctx) => {
   if (new Set(b.allegati.map(a => a.id)).size !== b.allegati.length) ctx.addIssue({ code: "custom", message: "Identificativo allegato duplicato." });
+  for(const message of validaProgressioni(b.voci.map(v=>({id:v.id,progressione:v.progressione_dati})))) ctx.addIssue({code:"custom",message});
   const ids = new Set<string>();
   for (const v of b.voci) {
     if (ids.has(v.id)) ctx.addIssue({ code: "custom", message: "Identificativo lavorazione duplicato." });
@@ -223,19 +228,21 @@ export const ePercentuale = (unita: string) => unita.trim() === "%";
 export function calcolaVoce(v: VoceEditor, senzaPrezzi = false) {
   const errori: string[] = [];
   // Una voce «da quantificare» non è incompleta per sbaglio: è una lavorazione che si misura dopo.
-  const dopo = v.daQuantificare === true;
+  const p = v.progressione_dati;
+  const dopo = v.daQuantificare === true || (!!p && !statoConValore(p.quantita));
+  const corpoConfermato = p?.basePrezzo === "corpo";
   if (!v.descrizione.trim()) errori.push("Inserisci la descrizione.");
   if (!v.unita.trim() && !dopo) errori.push("Inserisci l'unità di misura.");
   const misure = v.misure.map(quantitaMisura);
   const q = v.misure.length ? (misure.some(n => n === null) ? null : arrotondaDecimale(misure.reduce<number>((s, n) => s + n!, 0))) : numeroEditor(v.quantita);
-  if (q === null && !dopo) errori.push("Completa quantità o misure con numeri validi.");
+  if (q === null && ((!dopo && !corpoConfermato) || v.misure.some((m,i)=>m.formula.trim()&&misure[i]===null))) errori.push("Completa quantità o misure con numeri validi.");
   if (q !== null && Math.abs(q) > 1e12) errori.push("Quantità fuori limite.");
   const prezzo = numeroEditor(v.prezzo);
-  if (!senzaPrezzi && !dopo && (prezzo === null || prezzo < 0)) errori.push("Inserisci un prezzo unitario valido, anche zero.");
+  if (!senzaPrezzi && !dopo && (!p || statoConValore(p.vendita)) && (prezzo === null || prezzo < 0)) errori.push("Inserisci un prezzo unitario valido, anche zero.");
   const quantita = q === null ? null : v.detrazione ? -Math.abs(q) : q;
   // Fino al 29/10/2026 la «Percentuale» del selettore delle unità moltiplicava
   // senza dividere per 100: l'importo usciva cento volte troppo grande.
-  const importo = dopo || quantita === null || prezzo === null || prezzo < 0 ? null
+  const importo = p ? importoProgressivo({quantita:ePercentuale(v.unita) && quantita !== null ? quantita / 100 : quantita,prezzo,scontoPct:0,progressione:p,detrazione:v.detrazione}) : dopo || quantita === null || prezzo === null || prezzo < 0 ? null
     : arrotondaDecimale((quantita * prezzo) / (ePercentuale(v.unita) ? 100 : 1));
   if (importo !== null && (!Number.isFinite(importo) || Math.abs(importo) > 1e12)) errori.push("Importo fuori limite.");
   return { quantita, prezzo, importo, errori, misure };
@@ -276,10 +283,11 @@ function voceDocumento(v: VoceEditor, i: number, senzaPrezzi: boolean, parziale:
     const somma = c.misure.reduce<number>((s, n) => s + n!, 0);
     const segno = v.detrazione && somma > 0 ? -1 : 1;
     return {
+      progressione_dati:progressionePubblica(v.progressione_dati),
       id: v.id, ordine: i + 1, numero_ordine: (v.numero ?? "").trim() || String(i + 1), codice_voce: null,
       codice_tariffa: v.tariffa.trim() || null, codice_prezzario: null,
       descrizione_breve: v.descrizione.trim() || "Lavorazione da completare", descrizione_estesa: v.descrizione.trim() || "Lavorazione da completare",
-      unita_misura: v.unita.trim(), quantita: c.quantita, prezzo_unitario_computo: c.prezzo !== null && c.prezzo >= 0 ? c.prezzo : null, importo_computo: c.errori.length ? null : c.importo,
+      unita_misura: v.unita.trim(), quantita: v.progressione_dati&&!statoConValore(v.progressione_dati.quantita) ? null : c.quantita, prezzo_unitario_computo: v.progressione_dati&&!statoConValore(v.progressione_dati.vendita)?null:c.prezzo !== null && c.prezzo >= 0 ? c.prezzo : null, importo_computo: c.errori.length ? null : c.importo,
       super_categoria: v.capitolo.trim() || null, categoria: v.categoria.trim() || null, sotto_categoria: v.sottocategoria.trim() || null,
       is_sicurezza: v.sicurezza, is_detrazione: v.detrazione, a_corpo: v.corpo, warnings: [],
       da_quantificare: v.daQuantificare === true,
@@ -308,7 +316,11 @@ export const datiFiscaliBozza = (b: BozzaComputo): DatiFiscaliCliente => ({ tipo
   partitaIva: b.clientePartitaIva, pec: b.clientePec, codiceSdi: b.clienteSdi });
 
 export function leggiBozzaComputo(raw: string): BozzaComputo {
-  return bozzaComputoSchema.parse(JSON.parse(raw));
+  const bozza = bozzaComputoSchema.parse(JSON.parse(raw));
+  // Repair the earlier AI bridge's contradictory metadata without inventing
+  // quantities, rescaling multi-unit rows, or changing rows without metadata.
+  return { ...bozza, voci: bozza.voci.map(voce => voce.corpo && !voce.detrazione && numeroEditor(voce.quantita) === 1 && !voce.misure.length && /^(?:a\s+)?corpo$/i.test(voce.unita.trim()) && voce.progressione_dati?.basePrezzo === "misura"
+    ? { ...voce, progressione_dati: { ...voce.progressione_dati, basePrezzo: "corpo" as const } } : voce) };
 }
 
 export function elencaComputiPreventivo(storage: Pick<Storage, "length" | "key" | "getItem">, company: string, user: string) {

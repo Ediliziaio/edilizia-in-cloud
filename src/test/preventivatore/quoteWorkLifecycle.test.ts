@@ -12,6 +12,13 @@ const code = "LOM252.OC.EEA.Pa02.C1206.L0005.0220.-";
 const row = (id: string, title: string): ChatLine => { const p: QuoteChatProposal = { id, title, description: "Da verificare", unit: "cad", quantity: 1, quantityBasis: "Confermato nel test", referenceId: null }; return { ...p, price: 10, included: false, manual: false, reference: null, original: p }; };
 const doc = (): ChatDocument => ({ revision: 5, title: "Prova bagno", lines: [row("generic", "Bagno · Sanitari"), row("wc", "Bagno · WC"), row("bidet", "Bagno · Bidet"), row("wash", "Bagno · Lavabo")] });
 describe("Doppioni e sostituzioni controllate", () => {
+  it('conserva il capitolo nella memoria, distingue zone note e mantiene prudenza se una zona manca',()=>{
+    const a={...row('a','Punti luce'),nativeChapter:'Piano 1'},b={...row('b','Punti luce'),nativeChapter:'Piano 2'};
+    const d={revision:0,title:'Prova',lines:[a,b]};expect(quoteLineOverlaps(d)).toEqual([]);
+    const snapshot=localSnapshot();snapshot.document=d;
+    expect(readLocalQuoteSnapshot(snapshot).document.lines.map(l=>l.nativeChapter)).toEqual(['Piano 1','Piano 2']);
+    delete (b as ChatLine).nativeChapter;expect(quoteLineOverlaps(d)).toHaveLength(1);
+  });
   it('non elimina manodopera di montaggio distinta da forniture pure; avvisa ancora sui pacchetti comprensivi', () => {
     const d = doc(); d.lines[0].title = 'Montaggio e collegamento sanitari'; d.lines[0].description = 'Manodopera per quattro apparecchi; esclude fornitura tubazioni.';
     d.lines.slice(1).forEach(r => { r.title = `Fornitura ${r.title}`; r.description = 'Solo apparecchio in ceramica'; });

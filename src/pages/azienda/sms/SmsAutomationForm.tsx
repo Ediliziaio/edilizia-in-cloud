@@ -1,7 +1,6 @@
 /**
  * @file SmsAutomationForm.tsx
  * @description Form creazione/modifica automazione SMS transazionale.
- * @author Claude Code — AEDIX S.r.l.
  * @date 2026-04-07
  */
 

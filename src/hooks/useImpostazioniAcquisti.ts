@@ -208,6 +208,64 @@ export function useSalvaSoglieQuadratura() {
   });
 }
 
+/**
+ * Bolla e fattura che non tornano (L5, 07/12/2026): sotto quali scarti una differenza è
+ * arrotondamento, e dopo quanti giorni una bolla senza fattura diventa «mai fatturata».
+ * `discordanze_soglie` le restituisce già risolte (sue → piattaforma → 2% / 5 € / 60 giorni).
+ */
+export interface SoglieDiscordanze {
+  scarto_pct: number;
+  scarto_euro: number;
+  attesa_giorni: number;
+  /** Quelle scritte da questa azienda: null = vale quella di piattaforma. */
+  sua_pct: number | null;
+  sua_euro: number | null;
+  sue_giorni: number | null;
+}
+
+export const chiaveSoglieDiscordanze = (companyId: string | null | undefined) =>
+  ["impostazioni-discordanze", companyId] as const;
+
+export function useSoglieDiscordanze(companyId: string | null | undefined) {
+  return useQuery({
+    queryKey: chiaveSoglieDiscordanze(companyId),
+    enabled: !!companyId,
+    staleTime: 60_000,
+    queryFn: async (): Promise<SoglieDiscordanze> => {
+      const { data, error } = await db.rpc("discordanze_soglie", { p_company: companyId });
+      if (error) throw new Error(error.message);
+      return data as SoglieDiscordanze;
+    },
+  });
+}
+
+export function useSalvaSoglieDiscordanze() {
+  const { effectiveCompany } = useAuth();
+  const companyId = effectiveCompany?.id;
+  const qc = useQueryClient();
+  return useMutation({
+    // La funzione scrive tutte e tre: null riporta quella di piattaforma.
+    mutationFn: async (nuove: { pct: number | null; euro: number | null; giorni: number | null }) => {
+      const { data, error } = await db.rpc("discordanze_impostazioni_salva", {
+        p_company: companyId,
+        p_scarto_pct: nuove.pct,
+        p_scarto_euro: nuove.euro,
+        p_attesa_giorni: nuove.giorni,
+      });
+      if (error) throw new Error(error.message);
+      return data as SoglieDiscordanze;
+    },
+    onSuccess: (soglie) => {
+      qc.setQueryData(chiaveSoglieDiscordanze(companyId), soglie);
+      void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === "ddt-ricezione" && (q.queryKey[1] === "discordanze" || q.queryKey[1] === "non-fatturate") });
+      toast.success("Soglie dei controlli bolla e fattura salvate");
+    },
+    onError: (e: unknown) => {
+      toast.error("Non riesco a salvare", { description: messaggioErrore(e) });
+    },
+  });
+}
+
 export function useSalvaLetturaBolleTelefono() {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;

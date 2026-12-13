@@ -15,8 +15,8 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 type Categoria = { id: string; name: string };
 
-export function RegoleContoFornitore({ companyId, categorie, modifica, onClose }: {
-  companyId: string; categorie: Categoria[]; modifica: boolean; onClose: () => void;
+export function RegoleContoFornitore({ companyId, categorie, modifica, onClose, pianoAttivo = false }: {
+  companyId: string; categorie: Categoria[]; modifica: boolean; onClose: () => void; pianoAttivo?: boolean;
 }) {
   const t = useT();
   const qc = useQueryClient();
@@ -86,12 +86,13 @@ export function RegoleContoFornitore({ companyId, categorie, modifica, onClose }
     <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
       <DialogHeader>
         <DialogTitle>{t("Conto predefinito per fornitore")}</DialogTitle>
-        <DialogDescription>{t("Il conto si applica alle nuove fatture del fornitore e alle ricevute appena collegate, se sono ancora da contabilizzare e senza conto.")}</DialogDescription>
+        <DialogDescription>{pianoAttivo ? t("Con il piano dei conti, scegli il conto su una fattura e conferma che vale anche per le prossime del fornitore. Le categorie precedenti restano conservate.") : t("Il conto si applica alle nuove fatture del fornitore e alle ricevute appena collegate, se sono ancora da contabilizzare e senza conto.")}</DialogDescription>
       </DialogHeader>
       {carica && <p role="status" className="text-sm">{t("Carico fornitori e regole…")}</p>}
       {errore && <p role="alert" className="text-sm">{t("Fornitori o regole non disponibili.")} <button type="button" className="underline" onClick={() => { void fornitori.refetch(); void regole.refetch(); }}>{t("Riprova")}</button></p>}
+      {pianoAttivo && <a className="text-sm text-primary underline" href="/azienda/documenti/fatture-ricevute">{t("Apri fatture ricevute")}</a>}
       {!errore && !carica && <>
-        {modifica && <div className="grid gap-3 rounded-md border p-3">
+        {modifica && !pianoAttivo && <div className="grid gap-3 rounded-md border p-3">
           <div className="space-y-1">
             <Label htmlFor="regola-cerca-fornitore">{t("Cerca fornitore")}</Label>
             <Input id="regola-cerca-fornitore" placeholder={t("Nome, partita IVA o codice fiscale")} value={cerca} onChange={e => setCerca(e.target.value)} disabled={bloccato} />
@@ -134,7 +135,7 @@ export function RegoleContoFornitore({ companyId, categorie, modifica, onClose }
           </div>
         </div>}
         <div className="space-y-2">
-          <h3 className="text-sm font-semibold">{t("Regole attive")}</h3>
+          <h3 className="text-sm font-semibold">{pianoAttivo ? t("Regole storiche conservate") : t("Regole attive")}</h3>
           {attive.length ? <ul className="divide-y rounded-md border">
             {attive.map(f => <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
               <span>{f.name}</span>
@@ -142,7 +143,7 @@ export function RegoleContoFornitore({ companyId, categorie, modifica, onClose }
                 {etichettaCategoria(categorie.find(c => c.id === stati.get(f.id))?.name ?? "—")}
                 {generali.has(f.id) && <span className="ml-2 text-xs">{t("· spese generali")}</span>}
               </span>
-              {modifica && <Button variant="ghost" size="sm" disabled={bloccato} onClick={() => scegli(f.id)}>{t("Modifica")}</Button>}
+              {modifica && !pianoAttivo && <Button variant="ghost" size="sm" disabled={bloccato} onClick={() => scegli(f.id)}>{t("Modifica")}</Button>}
             </li>)}
           </ul> : <p className="text-sm text-muted-foreground">{t("Nessuna regola visibile per i fornitori di questa azienda.")}</p>}
         </div>

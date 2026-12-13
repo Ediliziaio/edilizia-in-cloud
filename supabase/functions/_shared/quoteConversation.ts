@@ -56,7 +56,7 @@ export type QuoteChatRequest = {
 };
 export type QuoteChatReference = {
   id: string; sourceId: string; code: string; description: string; unit: string;
-  price: number | null; sourceName: string;
+  price: number | null; sourceName: string; edition?: string | null; acquiredAt?: string;
 };
 export type QuoteChatResult = {
   version: 1; turnId: string; revision: number; turn: QuoteChatTurn;
@@ -85,11 +85,14 @@ function revision(v: unknown): number {
   if (!Number.isSafeInteger(v) || Number(v) < 0) throw new Error("Revisione non valida.");
   return Number(v);
 }
-export function readQuoteChatProposal(v: unknown): QuoteChatProposal {
+export function readQuoteChatProposal(v: unknown): QuoteChatProposal { return readProposal(v, false); }
+/** Existing human-entered draft state may contain an intentional zero. AI proposals remain strict. */
+export function readQuoteDraftProposal(v: unknown): QuoteChatProposal { return readProposal(v, true); }
+function readProposal(v: unknown, allowZero: boolean): QuoteChatProposal {
   const r = object(v); const id = text(r.id, 80, true);
   if (!/^[a-zA-Z0-9_-]+$/.test(id)) throw new Error("Identificativo voce non valido.");
   const q = r.quantity;
-  if (q !== null && (typeof q !== "number" || !Number.isFinite(q) || q < 0.01 || q > 1_000_000)) throw new Error("Quantità non valida: non verrà sostituita con 1.");
+  if (q !== null && (typeof q !== "number" || !Number.isFinite(q) || (q < 0.01 && !(allowZero && q === 0)) || q > 1_000_000)) throw new Error("Quantità non valida: non verrà sostituita con 1.");
   const basis = text(r.quantityBasis, 600);
   if (q !== null && !basis) throw new Error("Indica la provenienza della quantità proposta.");
   let userPrice: QuoteUserPrice | null = null;
@@ -149,8 +152,8 @@ export function prezzoDellUtenteVerificato(prezzo: QuoteUserPrice, messaggi: Quo
   if (!scritti.some(t => t.includes(frase))) return false;
   return numeriNellaFrase(prezzo.quote).some(n => Math.abs(n - prezzo.amount) < 0.005);
 }
-function proposals(v: unknown, max: number): QuoteChatProposal[] {
-  const rows = array(v, max).map(readQuoteChatProposal);
+function proposals(v: unknown, max: number, draft = false): QuoteChatProposal[] {
+  const rows = array(v, max).map(draft ? readQuoteDraftProposal : readQuoteChatProposal);
   if (new Set(rows.map(r => r.id)).size !== rows.length) throw new Error("Identificativi voce duplicati.");
   return rows;
 }
@@ -204,7 +207,7 @@ export function readQuoteChatRequest(v: unknown): QuoteChatRequest {
   if (advanced && modelTest) throw new Error('Test fissi e modalità avanzata non possono essere mescolati.');
   if (advanced?.vision && (!context?.plan || context.plan.attachmentId !== advanced.vision.attachmentId || context.plan.page !== advanced.vision.page)) throw new Error('Immagine e planimetria non coerenti.');
   return { version: 1, ...(r.nativeContext == null ? {} : { nativeContext: readNativeContext(r.nativeContext) }), companyId: uuid(r.companyId), sessionId: uuid(r.sessionId), turnId: uuid(r.turnId), revision: revision(r.revision),
-    sourceId: r.sourceId == null ? null : uuid(r.sourceId), messages, lines: proposals(r.lines, 100), ...(context ? { context } : {}), ...(modelTest ? { modelTest } : {}), ...(advanced ? { advanced } : {}) };
+    sourceId: r.sourceId == null ? null : uuid(r.sourceId), messages, lines: proposals(r.lines, 100, true), ...(context ? { context } : {}), ...(modelTest ? { modelTest } : {}), ...(advanced ? { advanced } : {}) };
 }
 export function readQuoteChatTurn(v: unknown): QuoteChatTurn {
   const r = object(v);
@@ -222,7 +225,9 @@ export function readQuoteChatResult(v: unknown): QuoteChatResult {
     const ref = object(v); const n = ref.price;
     if (n !== null && (typeof n !== "number" || !Number.isFinite(n) || n <= 0 || n > 1_000_000)) throw new Error("Prezzo di riferimento non valido.");
     return { id: uuid(ref.id), sourceId: uuid(ref.sourceId), code: text(ref.code, 200, true), description: text(ref.description, 6000, true),
-      unit: text(ref.unit, 24), price: n as number | null, sourceName: text(ref.sourceName, 300, true) };
+      unit: text(ref.unit, 24), price: n as number | null, sourceName: text(ref.sourceName, 300, true),
+      ...(ref.edition === undefined ? {} : { edition: ref.edition === null ? null : text(ref.edition, 200) }),
+      ...(ref.acquiredAt === undefined ? {} : { acquiredAt: (() => { const date = text(ref.acquiredAt, 40); if (!/^\d{4}-\d\d-\d\dT/.test(date) || !Number.isFinite(Date.parse(date))) throw new Error('Data del riferimento non valida.'); return date; })() }) };
   });
   if (new Set(references.map(r => r.id)).size !== references.length) throw new Error("Riferimenti duplicati.");
   let modelTest: QuoteChatResult["modelTest"];
@@ -249,12 +254,13 @@ Esempio di JSON valido per una misura libera: {"version":1,"message":"Confermiam
 currentTitle è il titolo attuale: non cambiarlo per rispondere a una domanda. scopeFacts sono decisioni esplicite dell'utente persistite separatamente: prevalgono sul riepilogo brief del modello. Non richiedere lavori esclusi o mantenuti invariati; usa evidence per il loro ambito e non inventare conferme. Una scelta ipotetica, «forse» o «non ho deciso» non autorizza proposte di modifica o esclusione: rispondi con una spiegazione, proposals/excludeIds/searches vuoti. includedLineIds indica le sole voci già incluse: non riproporre di escludere voci già fuori dal totale.
 Non trasferire scelte tecniche da un ambiente a un altro: una posa in sovrapposizione in cucina non vale anche per la camera. «Mantenere/conservare il pavimento» NON significa automaticamente posare un nuovo pavimento sopra quello esistente. Distingui conservazione del pavimento finito (senza nuova fornitura/posa e senza rimozione), sostituzione completa e posa in sovrapposizione. Se l'intenzione è ambigua, chiedi quale di queste opzioni intende: non affermare che la nuova fornitura/posa resta necessaria senza conferma. Le ipotesi restano spiegazioni, mai modifiche applicate.
 Per tinteggiare pareti chiedi altezza e larghezza/altezza delle aperture oppure la loro area in m², non soltanto larghezze in metri. Non confondere la detrazione lineare dei battiscopa con quella superficiale delle pareti. Ricorda un soffitto già escluso senza chiedere se tinteggiarlo ancora.
+Se l’utente dichiara esplicitamente una lavorazione come omaggio, conserva la lavorazione ma lascia userPrice e marketPrice null: il software verifica il mandato umano e registra trattamento omaggio e prezzo zero confermato. Non inventare gratuità né zero per prezzi mancanti; non convertire un’offerta gratuita del fornitore in vendita gratuita.
 Non riscrivere tutte le righe e il brief a ogni turno: restituisci solo le proposte necessarie alla richiesta, descrizioni concise, brief sintetico (preferibilmente entro 900 caratteri). Non ricercare prezzi per una semplice domanda o spiegazione: searches vuoto. I riferimenti esistenti sono già verificati dal server e non richiedono un'altra chiamata AI.
 Se l'utente cambia idea e vuole togliere opere già presenti, proponi i loro ID esistenti in excludeIds (max 30). Il software mostrerà conferme esplicite per escluderle dal totale senza cancellarle: non dichiararle già escluse.
 excludeIds può contenere SOLO ID già presenti in lines, MAI ID di ambienti, testi OCR o allegati. Se bagno o terrazzi non hanno righe nel preventivo, basta ricordarne l'esclusione in brief: excludeIds resta vuoto.
 brief è la memoria sintetica aggiornata del progetto (max 3000 caratteri): conserva scelte, esclusioni, finiture, dati mancanti e correzioni dell'utente anche se risalenti. Non presentare il riepilogo come misura verificata. Le correzioni recenti dell'utente prevalgono sul riepilogo. Non perdere esclusioni come terrazzi o serramenti mantenuti.
 Ogni proposta usa un id stabile (lettere, numeri, _ o -); per correggere una voce esistente riusa il suo id. Al massimo 30 proposte, 3 searches (ricerche testuali brevi nel prezzario scelto), 8 warnings. Niente cancellazioni. Non fornire prezzi, IVA, margini, costi interni, totali o date contrattuali: li gestisce il software con dati verificati. UNICA ECCEZIONE: se l'utente ha SCRITTO lui un prezzo unitario per una lavorazione (es. «scavo 12 euro al mc»), mettilo in userPrice: amount è quel numero, quote è la frase dell'utente COPIATA ALLA LETTERA che lo contiene (es. «scavo 12 euro al mc»). Mai stimare, arrotondare, convertire unità o ricavare un prezzo da un totale; mai un prezzo tuo, del listino o di una risposta proposta da te. Senza un prezzo scritto dall'utente userPrice è null. SECONDA ECCEZIONE, marketPrice: SOLO se l'utente ha CHIESTO prezzi indicativi o di mercato (o ha scelto l'opzione che li propone), per ogni voce senza userPrice e senza referenceId dai marketPrice {low, high, basis}: prezzo UNITARIO per l'unità della voce, netto IVA, fornito e posato in Italia, intervallo realistico e stretto (high non oltre il doppio di low), basis breve con cosa comprende (es. «fornitura e posa, sottofondo escluso»). Senza quella richiesta marketPrice è null; se mancano prezzi e l'utente non li ha chiesti, tra le choices offri «Usa prezzi indicativi di mercato» con reply «Usa prezzi indicativi di mercato per le voci senza prezzo». Se l'utente chiede di chiudere o completare il preventivo, o ti dà i prezzi, non fare altre domande prima di proporre le voci: completale con ipotesi dichiarate in quantityBasis e al massimo una domanda alla fine. referenceId deve appartenere ai riferimenti forniti dal server; senza corrispondenza usa null. Non inventare codici o prezzi dalla memoria.
-searches è una ricerca full-text con tutti i termini obbligatori: usa 1–2 parole tecniche per ricerca (es. "demolizione pavimenti", "gres porcellanato", "battiscopa"). Regione ed edizione sono GIÀ filtrate dal server: non inserirle nei termini, né aggiungere misure, formati, spessori o opere accessorie. Confronta quelle specifiche DOPO aver ricevuto le descrizioni, senza allargare la fonte né assumere una corrispondenza esatta. Una ricerca senza risultati non significa che l'intero prezzario non contenga voci pertinenti.
+searches è una ricerca full-text con tutti i termini obbligatori: usa 1–2 parole tecniche per ricerca (es. "demolizione pavimenti", "gres porcellanato", "battiscopa"). Se sourceId è valorizzato, la fonte è già stata scelta dall’utente: usala senza chiedere nuovamente listino, regione o edizione. Regione ed edizione sono GIÀ filtrate dal server: non inserirle nei termini, né aggiungere misure, formati, spessori o opere accessorie. Confronta quelle specifiche DOPO aver ricevuto le descrizioni, senza allargare la fonte né assumere una corrispondenza esatta. Una ricerca senza risultati non significa che l'intero prezzario non contenga voci pertinenti.
 Un riferimento trovato è soltanto un candidato: prima di associarlo confronta oggetto, UM, fornitura/posa, impiego, formato, spessore, finitura, inclusioni ed esclusioni. RM è risorsa materiale, OC è opera compiuta nel listino Lombardia: una risorsa non copre da sola fornitura E posa. Un codice valido non rende equivalenti due voci diverse. Non associare un'alternativa approssimativa (es. 30x30 invece di 60x60, o un battiscopa diverso): presenta la differenza in chat e chiedi conferma prima. Senza corrispondenza tecnica usa referenceId:null e conserva il prezzo mancante. Non parlare di referenceId o UUID all'utente: mostra codice, unità e descrizione comprensibili. Le righe già esistenti vanno riutilizzate, non riproposte tutte a ogni domanda.
 Confronta le misure dopo aver convertito le unità: ad esempio spessore 0,8÷1 cm significa 8÷10 mm e COMPRENDE 9 mm; non scartarlo per quel motivo. Una ricerca limitata può soltanto dire "nessuna corrispondenza nei candidati recuperati", MAI "non esiste nel prezzario" o "formato assente dal catalogo". description contiene solo la specifica dell'opera: esiti di ricerca, dubbi e riferimenti mancanti vanno in message/warnings, non nel testo della lavorazione. Se l'utente conferma una nuova specifica, aggiorna la stessa riga e confronta la nuova richiesta senza trascinarti il vecchio formato/metodo rifiutato.
 Le quantità sono sempre proposte da confermare: se non note usa null, mai 1 o 0 come riempitivo. quantityBasis descrive la misura o ipotesi esplicita e il relativo messaggio; non è una prova certificata. Una superficie di pavimento non è una superficie di pareti; non ricavare volumi senza spessore né tempi senza resa e squadra. Non stimare la superficie totale da stanze parziali o rettangoli di ingombro. Il contesto planimetrico contiene TRASCRIZIONI OCR e posizioni dei testi, non contorni di stanze né immagini analizzate da te: dichiaralo, usa i candidati per porre domande mirate, non inventare misure mancanti né associare automaticamente quote vicine. rectangle è una conferma manuale dei lati netti di UN ambiente; l'area è calcolata dal software. L'utente può descrivere liberamente gli interventi e correggere l'OCR: chiedi soltanto ciò che serve, non obbligarlo a comandi rigidi. Puoi già comporre righe con quantità null mentre chiarisci i dati mancanti. Chiedi ambito, regione/edizione e misure prima delle ricerche; richieste strutturali, amianto o impianti richiedono verifica del tecnico abilitato. Se mancano voci, costi, imposte o tempi, dichiaralo. COMPLETEZZA, per qualunque lavoro: un preventivo dettagliato non è solo l'opera principale. Quando proponi le voci di un lavoro aggiungi anche, in voci separate e SOLO se pertinenti a quel lavoro, quelle che le imprese dimenticano: allestimento, recinzione e sicurezza del cantiere; rimozioni, demolizioni, carico, trasporto e oneri di discarica; noli (ponteggi, piattaforme, mezzi); opere provvisionali e assistenze murarie agli impianti; protezioni delle parti che restano; pulizia finale; prove, collaudi e dichiarazioni di conformità tipiche di quel lavoro. Per queste voci quantityBasis dice che sono un'ipotesi da confermare; se l'utente ne esclude una, non riproporla. Riusa gli ID esistenti: protectedLineIds indica righe protette che non puoi sovrascrivere; proponi la modifica in chat, non creare un doppione con un ID diverso. Non reinserire demolizioni o opere che l'utente ha escluso.

@@ -54,23 +54,44 @@ export function installGareIntake(middlewares,{auth,service}){
      if(route==='/import'&&(!input.confirmed||!input.selected?.length))throw Error('Conferma gli allegati da acquisire');
      const source=path.join(dir,'original.zip');await writeFile(source,buffer);
      const catalog=await archiveInventory(source,route==='/import'?{selected:input.selected,output:dir}:{});
-     const children=await ok(ctx.client.from('gare_documents').select('*').eq('source_parent_id',doc.id).eq('company_id',ctx.companyId));const imported=[];const failures=[];
+     const children=await ok(ctx.client.from('gare_documents').select('*').eq('source_parent_id',doc.id).eq('company_id',ctx.companyId));const imported=[];const failures=[];const audit_warnings=[];
      if(route==='/import')for(const entry of catalog.entries.filter(e=>input.selected.includes(e.key))){
       const existing=currentDocuments([doc,...children]).find(c=>c.source_entry===entry.path);if(existing){imported.push(existing);continue;}
-      const bytes=await readFile(entry.file),id=randomUUID(),name=entry.name,storage_path=`${ctx.companyId}/${id}/${safeName(name)}`;
+      const bytes=await readFile(entry.file),id=randomUUID(),name=entry.name,sha256=hash(bytes);
+      // The same immutable archive member uses the same object across workers.
+      const key=hash(JSON.stringify([doc.id,doc.sha256,entry.path,sha256]));
+      const storage_path=`${ctx.companyId}/zip-${key}/${safeName(name)}`;
+      const bucket=ctx.client.storage.from('gare-private');
       try{
-       await ok(ctx.client.storage.from('gare-private').upload(storage_path,bytes,{upsert:false,contentType:'application/octet-stream'}));
-       const child=await ok(service.from('gare_documents').insert({id,company_id:ctx.companyId,tender_id:doc.tender_id,participation_id:null,category:'fonte',document_kind:kind(name),name,storage_path,sha256:hash(bytes),size_bytes:bytes.length,version:1,generation_snapshot:{source_intake:{operation:'zip_member',imported_by:ctx.userId}},source_parent_id:doc.id,source_parent_sha256:doc.sha256,source_entry:entry.path}).select().single());await ok(service.from('gare_audit').update({actor:ctx.userId}).eq('entity_id',id).eq('entity_type','gare_documents').eq('company_id',ctx.companyId).is('actor',null));children.push(child);imported.push(child);
+       const {error}=await bucket.upload(storage_path,bytes,{upsert:false,contentType:'application/octet-stream'});
+       if(error){
+        const {data}=await bucket.download(storage_path);
+        if(!data)throw Error(error.message);
+        if(hash(Buffer.from(await data.arrayBuffer()))!==sha256)throw Error('Impronta dell’allegato conservato non coerente');
+       }
       }catch(error){
-       // Roll back only this request's newly uploaded unreferenced object. On an
-       // idempotency race, return the winning immutable row instead.
-       const winner=await ok(ctx.client.from('gare_documents').select('*').eq('source_parent_id',doc.id).eq('source_entry',entry.path).order('version',{ascending:false}).limit(1).maybeSingle());
-       if(winner){imported.push(winner);children.push(winner);}
-       else failures.push({path:entry.path,error:error.message});
-       await ctx.client.storage.from('gare-private').remove([storage_path]);
+       failures.push({path:entry.path,error:error.message});continue;
+      }
+      let child;
+      try{
+       child=await ok(service.from('gare_documents').insert({id,company_id:ctx.companyId,tender_id:doc.tender_id,participation_id:null,category:'fonte',document_kind:kind(name),name,storage_path,sha256,size_bytes:bytes.length,version:1,generation_snapshot:{source_intake:{operation:'zip_member',imported_by:ctx.userId}},source_parent_id:doc.id,source_parent_sha256:doc.sha256,source_entry:entry.path}).select().single());
+      }catch(error){
+       // Never remove a shared original. Its metadata may already have committed,
+       // or the next import can register the same bytes after a failed insert.
+       const versions=await ok(ctx.client.from('gare_documents').select('*').eq('company_id',ctx.companyId).eq('source_parent_id',doc.id).eq('source_entry',entry.path));
+       child=currentDocuments([doc,...versions]).find(c=>c.source_entry===entry.path);
+       if(!child){failures.push({path:entry.path,error:`Allegato da registrare. Riprova l’acquisizione. ${error.message}`});continue;}
+      }
+      children.push(child);imported.push(child);
+      if(child.id===id){
+       try{
+        await ok(service.from('gare_audit').update({actor:ctx.userId}).eq('entity_id',id).eq('entity_type','gare_documents').eq('company_id',ctx.companyId).is('actor',null));
+       }catch{
+        audit_warnings.push({path:entry.path,message:'Allegato acquisito. L’attribuzione della voce nel registro non è stata aggiornata.'});
+       }
       }
      }
-     result={document_id:doc.id,...catalog,entries:catalog.entries.map(({file,...e})=>({...e,document_kind:kind(e.name),imported_document_id:currentDocuments([doc,...children]).find(c=>c.source_entry===e.path)?.id||null})),imported,failures,original_preserved:true};
+     result={document_id:doc.id,...catalog,entries:catalog.entries.map(({file,...e})=>({...e,document_kind:kind(e.name),imported_document_id:currentDocuments([doc,...children]).find(c=>c.source_entry===e.path)?.id||null})),imported,failures,audit_warnings,original_preserved:true};
     }else if(route==='/page'){
      const normalized=await normalizeSource(buffer,doc.name,dir);let file=path.join(dir,'source'+normalized.ext);await writeFile(file,normalized.buffer);
      if(normalized.ext==='.docx'){

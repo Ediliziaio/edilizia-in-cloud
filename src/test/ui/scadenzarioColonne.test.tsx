@@ -7,7 +7,7 @@
  * testata e celle insieme, perché disallinearle è il modo tipico di rompere una tabella.
  */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ScadenzarioTable from "@/components/scadenzario/ScadenzarioTable";
 import { DEF_SCADENZE } from "@/lib/scadenzario/colonneScadenzario";
@@ -61,6 +61,7 @@ describe("le colonne dello scadenzario", () => {
       "Scadenza",
       "Cliente / fornitore",
       "Descrizione",
+      "Conto di costo / ricavo",
       "Documento · commessa",
       "Modalità",
       "Importo",
@@ -105,3 +106,19 @@ describe("le colonne dello scadenzario", () => {
     expect(teste()).toContain("Descrizione");
   });
 });
+
+it("opens desktop rows and keyboard-accessible descriptions without conflating payment or selection", () => {
+  const open = vi.fn(), pay = vi.fn(), select = vi.fn();
+  render(<ScadenzarioTable scadenze={[riga]} onMarkPaid={pay} onCancel={vi.fn()} onRowClick={open} onSeleziona={select} />);
+  const desktop = within(screen.getByRole("table"));
+  fireEvent.click(desktop.getByRole("button", { name: "Saldo lavori" }));
+  expect(open).toHaveBeenCalledTimes(1);expect(open).toHaveBeenLastCalledWith(riga);
+  fireEvent.click(desktop.getByText("10/12/2026"));expect(open).toHaveBeenCalledTimes(2);
+  fireEvent.click(desktop.getByRole("button", {name:"Paga"}));expect(pay).toHaveBeenCalledWith(riga);expect(open).toHaveBeenCalledTimes(2);
+  fireEvent.click(desktop.getByRole("checkbox",{name:"Seleziona Saldo lavori"}));expect(select).toHaveBeenCalledWith(riga.id);expect(open).toHaveBeenCalledTimes(2);
+});
+
+ it("mostra il conto autorevole della fattura collegata al costo, distinto dalla modalità", () => {
+  render(<ScadenzarioTable scadenze={[{...riga,cost_id:"cost"}]} onMarkPaid={vi.fn()} onCancel={vi.fn()} contiDocumenti={{data:[{id:"received",tipo:"ricevuta",costo_id:"cost",conto:{id:"account",codice:"30.03",descrizione:"Servizi"}}],isFetching:false,isError:false,refetch:vi.fn()}} />);
+  expect(screen.getByText("30.03 · Servizi")).toBeInTheDocument();
+ });

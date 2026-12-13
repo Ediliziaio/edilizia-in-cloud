@@ -31,6 +31,8 @@ import type { VarianteDatata } from "@/lib/commissions";
 import { cassaLiberaCommessa } from "@/lib/orders/cassaLibera";
 import { useCostoPrevistoCommessa } from "@/hooks/useCostoPrevistoCommessa";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 
 /** Da dove arriva ogni movimento: la chiave la mette il calcolo, la frase sta qui. */
 const VOCE_CASSA: Record<VoceCassa, string> = {
@@ -228,6 +230,14 @@ export function EsposizioneCommessa({
     return Math.max(0, Math.round(((avanzamentoPct / 100) * cashTotalGross - esposizione.incassato) * 100) / 100);
   }, [avanzamentoPct, cashTotalGross, esposizione.incassato]);
 
+  type MeseCassa = (typeof esposizione.serieMensile)[number];
+  const tab = useTabellaAScelta<MeseCassa>("commessa_cassa_mese", [
+    { chiave: "mese", titolo: t("Mese"), prima: true, classe: "py-1.5 font-medium", valore: (m) => m.ym },
+    { chiave: "incassi", titolo: t("Incassi"), destra: true, classe: "py-1.5 pl-3 font-medium", valore: (m) => m.entrate },
+    { chiave: "uscite", titolo: t("Uscite"), destra: true, classe: "py-1.5 pl-3 font-medium", valore: (m) => m.uscite },
+    { chiave: "saldo", titolo: t("Cassa a fine mese"), destra: true, classe: "py-1.5 pl-3 font-medium", valore: (m) => m.saldo },
+  ]);
+
   if (isLoading) {
     return <Skeleton className="h-40 w-full rounded-xl" />;
   }
@@ -323,45 +333,40 @@ export function EsposizioneCommessa({
               <span className="ml-1.5 font-normal text-muted-foreground">{t("apri un mese per vedere i movimenti")}</span>
             </summary>
             <div className="overflow-x-auto border-t px-3 pb-2">
-              <table className="w-full min-w-[420px] text-[13px]">
+              <div className="flex justify-end pt-1.5"><SceltaColonne colonne={tab.scelta} compatto /></div>
+              <table className="w-full min-w-[420px] text-[13px]" aria-label={t("Cash flow mese per mese")}>
                 <thead>
-                  <tr className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                    <th scope="col" className="py-1.5 text-left font-medium">{t("Mese")}</th>
-                    <th scope="col" className="py-1.5 pl-3 text-right font-medium">{t("Incassi")}</th>
-                    <th scope="col" className="py-1.5 pl-3 text-right font-medium">{t("Uscite")}</th>
-                    <th scope="col" className="py-1.5 pl-3 text-right font-medium">{t("Cassa a fine mese")}</th>
-                  </tr>
+                  <tr className="text-[11px] uppercase tracking-wide text-muted-foreground">{tab.teste()}</tr>
                 </thead>
                 <tbody>
-                  {serieMensile.map((m) => {
+                  {tab.ordina(serieMensile).map((m) => {
                     const apribile = m.movimenti.length > 0;
                     const aperto = meseAperto === m.ym;
                     return (
                       <Fragment key={m.ym}>
-                        <tr className="border-t">
-                          <th scope="row" className="py-1.5 text-left font-normal">
+                        <tr className="border-t">{tab.celle({
+                          mese: <th scope="row" className="py-1.5 text-left font-normal">
                             {apribile ? (
                               <button type="button" className="flex items-center gap-1" aria-expanded={aperto} onClick={() => setMeseAperto(aperto ? null : m.ym)}>
                                 {aperto ? <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /> : <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />}
                                 {m.label}
                               </button>
                             ) : m.label}
-                          </th>
-                          <td className="py-1.5 pl-3 text-right tabular-nums">{m.entrate > 0 ? formatCurrency(m.entrate) : "—"}</td>
-                          <td className="py-1.5 pl-3 text-right tabular-nums">{m.uscite > 0 ? formatCurrency(m.uscite) : "—"}</td>
-                          <td className={`py-1.5 pl-3 text-right font-medium tabular-nums ${m.saldo < 0 ? "text-red-700" : "text-foreground"}`}>
+                          </th>,
+                          incassi: <td className="py-1.5 pl-3 text-right tabular-nums">{m.entrate > 0 ? formatCurrency(m.entrate) : "—"}</td>,
+                          uscite: <td className="py-1.5 pl-3 text-right tabular-nums">{m.uscite > 0 ? formatCurrency(m.uscite) : "—"}</td>,
+                          saldo: <td className={`py-1.5 pl-3 text-right font-medium tabular-nums ${m.saldo < 0 ? "text-red-700" : "text-foreground"}`}>
                             {m.saldo < 0 ? "−" : ""}{formatCurrency(Math.abs(m.saldo))}
-                          </td>
-                        </tr>
+                          </td>,
+                        })}</tr>
                         {aperto && m.movimenti.map((mov, i) => (
-                          <tr key={`${m.ym}-${i}`} className="border-t bg-slate-50/60 text-[12px] dark:bg-muted/20">
-                            <th scope="row" className="py-1 pl-5 text-left font-normal text-muted-foreground">
+                          <tr key={`${m.ym}-${i}`} className="border-t bg-slate-50/60 text-[12px] dark:bg-muted/20">{tab.celle({
+                            mese: <th scope="row" className="py-1 pl-5 text-left font-normal text-muted-foreground">
                               {fmtData(mov.date)} · {t(VOCE_CASSA[mov.voce])}
-                            </th>
-                            <td className="py-1 pl-3 text-right tabular-nums text-emerald-700">{mov.in > 0 ? formatCurrency(mov.in) : ""}</td>
-                            <td className="py-1 pl-3 text-right tabular-nums text-rose-700">{mov.out > 0 ? formatCurrency(mov.out) : ""}</td>
-                            <td />
-                          </tr>
+                            </th>,
+                            incassi: <td className="py-1 pl-3 text-right tabular-nums text-emerald-700">{mov.in > 0 ? formatCurrency(mov.in) : ""}</td>,
+                            uscite: <td className="py-1 pl-3 text-right tabular-nums text-rose-700">{mov.out > 0 ? formatCurrency(mov.out) : ""}</td>,
+                          })}</tr>
                         ))}
                       </Fragment>
                     );

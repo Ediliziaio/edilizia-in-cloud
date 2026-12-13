@@ -1,4 +1,7 @@
-import { CompanyWhatsappAction } from "@/components/whatsapp-locale/CompanyWhatsappAction";
+import { usePipelineLocali } from "@/lib/orders/pipelineLocali";
+import { mostraPipelinePrincipale } from "@/lib/orders/pipelinePrincipale";
+import { usePianoRateVerificato } from "@/hooks/usePianoRateVerificato";
+import { incassoParzialeDaVerificare } from "@/lib/fatturazione/incassoDaVerificare";
 import type { PropostaCommessaMappa } from "@/components/calendar/mappa/servizio";
 import { articoliPerEditor, useDatiArticoliCommessa, useScritturaArticoliCommessa } from "@/hooks/useArticoliCommessaEditor";
 import { pianoSalDaOrdine } from "@/lib/orders/pianoSalAperto";
@@ -64,7 +67,6 @@ import { OrderItem } from "@/components/orders/OrderItemsList";
 import { OrderSerialsTrackingCard } from "@/components/orders/OrderSerialsTrackingCard";
 import { PaymentType } from "@/components/orders/FinancialSummary";
 import { ContrattoAIDialog } from "@/components/orders/ContrattoAIDialog";
-import { SilvioCommessa } from "@/components/orders/SilvioCommessa";
 import { SilvioAcquisti } from "@/components/orders/SilvioAcquisti";
 import { FasiUfficio, RiepilogoFasiUfficio } from "@/components/orders/FasiUfficio";
 import { LinkedAppointments } from "@/components/appointments/LinkedAppointments";
@@ -73,6 +75,7 @@ import { dataAttesaRata } from "@/lib/orders/rateEventi";
 import { useFattureByOrdine } from "@/hooks/billing/useFatturaOrdineLink";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { OrderCommessaSummary } from "@/components/orders/OrderCommessaSummary";
+const ProntezzaCommessa = lazy(() => import("@/components/orders/ProntezzaCommessa"));
 const SubappaltatoriCommessa = lazy(() => import("@/components/orders/SubappaltatoriCommessa").then(m => ({ default: m.SubappaltatoriCommessa })));
 const OrdineRapportiniCampo = lazy(() => import("@/components/orders/OrdineRapportiniCampo").then(m => ({ default: m.OrdineRapportiniCampo })));
 const RendicontiGiornalieri = lazy(() => import("@/components/orders/RendicontiGiornalieri").then(m => ({ default: m.RendicontiGiornalieri })));
@@ -107,7 +110,7 @@ const vistaInCaricamento = (
 );
 import { OrderFinancialOverview } from "@/components/orders/OrderFinancialOverview";
 import { RiepilogoAppaltoCommessa } from "@/components/orders/RiepilogoAppaltoCommessa";
-import { totaliCommessaAppalto, type RigaPerTotali } from "@/lib/appalto/rendiconto";
+import { totaliCommessaAppalto, totaliDaSalClassici, type RigaPerTotali, type SalPerTotali } from "@/lib/appalto/rendiconto";
 import { useConteggiCommessa } from "@/hooks/useConteggiCommessa";
 import { useAvanzamentoCommessa } from "@/hooks/useAvanzamentoCommessa";
 import { OrderDetailNavigation } from "@/components/orders/OrderDetailNavigation";
@@ -167,6 +170,7 @@ import { getOrderPlaybook, PLAYBOOK_LABELS, applyPlaybookToOrder, flussoDaApplic
 import { DaApprovareAvviso, DaApprovareCommessa } from "@/components/orders/DaApprovareCommessa";
 import { CollaudiDalCantiere } from "@/components/orders/CollaudiDalCantiere";
 import { conIncassiUnita, incassiDellaCommessa, nettoUnitaInLordo } from "@/lib/orders/incassiCommessa";
+import { riepilogoFattureCommessa } from "@/lib/orders/fattureCommessa";
 import { useIncassiUnita } from "@/hooks/useCommesseGenerali";
 import { caricaImportiFinanziari } from '@/lib/orders/importiFinanziari';
 import { costoMaterialiIvato } from "@/lib/orders/cassaMateriali";
@@ -306,7 +310,7 @@ function getOrderAlerts(
 
 // ── Types ────────────────────────────────────────────────────────
 
-interface OrderDetail extends Pick<Tables<"orders">, "status" | "quote_number" | "customer_id" | "assigned_to"> {
+interface OrderDetail extends Pick<Tables<"orders">, "status" | "quote_number" | "customer_id" | "assigned_to" | "company_id"> {
   deleted_at?: string | null;
   id: string;
   order_code: string | null;
@@ -542,9 +546,25 @@ function OrderDetailInner() {
         .map((r) => ({ ...r, sal_stato: r.appalto_sal?.stato ?? null }));
     },
   });
+  /* Una commessa in appalto può andare avanti coi SAL classici invece che coi rendiconti
+     (08/12/2026): senza righe l'intestazione diceva «Rendicontato 0 €» con i SAL emessi. */
+  const salAppalto = useQuery({
+    queryKey: ["appalto-rendiconto", id, "sal-classici"],
+    enabled: !!id && inAppalto && permissions.canViewOrderAmounts && righeAppalto.isSuccess && righeAppalto.data.length === 0,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("sal_records_visibili")
+        .select("stato, importo_totale, numero_sal")
+        .eq("order_id", id!);
+      if (error) throw error;
+      return (data ?? []) as SalPerTotali[];
+    },
+  });
   const totaliAppalto = useMemo(
-    () => totaliCommessaAppalto(righeAppalto.data ?? []),
-    [righeAppalto.data],
+    () => (righeAppalto.data?.length ?? 0) === 0 && (salAppalto.data?.length ?? 0) > 0
+      ? totaliDaSalClassici(salAppalto.data!)
+      : totaliCommessaAppalto(righeAppalto.data ?? []),
+    [righeAppalto.data, salAppalto.data],
   );
 
 
@@ -671,6 +691,7 @@ function OrderDetailInner() {
         termine_fine_mese: i.termine_fine_mese ?? null,
         importo_da_misurare: i.importo_da_misurare ?? null,
         documento_fiscale_id: i.documento_fiscale_id ?? null,
+        invoice_id: i.invoice_id ?? null,
         documento_quota_lorda: i.documento_quota_lorda,
         documento_quota_offset: i.documento_quota_offset,
         quota_fattura_esigibile: i.quota_fattura_esigibile,
@@ -685,6 +706,15 @@ function OrderDetailInner() {
 
   const { orderItems, orderItemsPending, orderItemsError, attachments, refetchAttachments } =
     useDatiArticoliCommessa(id, !!user && !!order?.id && schedaPronta);
+
+  const archivioPipeline = usePipelineLocali(effectiveCompany?.id ?? "");
+  const fasePipelineId = id ? archivioPipeline.fasiPerCommessa[id] : undefined;
+  const pipelineCommessa = archivioPipeline.pipeline.find(p => p.fasi.some(f => f.id === fasePipelineId));
+  const nomePipelineCommessa = archivioPipeline.caricamento ? t("Caricamento pipeline…")
+    : archivioPipeline.errore || archivioPipeline.aggiornamentoFallito ? t("Pipeline da verificare")
+    : pipelineCommessa?.nome ?? (fasePipelineId ? t("Pipeline non disponibile")
+    : mostraPipelinePrincipale(effectiveCompany?.id) ? t("Principale") : t("Senza pipeline"));
+  const fasePipelineCommessa = pipelineCommessa?.fasi.find(f => f.id === fasePipelineId)?.name;
 
   // Fetch order statuses
   const { data: statuses = [] } = useQuery({
@@ -747,6 +777,12 @@ function OrderDetailInner() {
   // Fetch linked fatture
   const fattureCommessaQuery = useFattureByOrdine(schedaPronta ? id : undefined);
   const fattureCollegate = fattureCommessaQuery.data ?? [];
+  const fattureSoloNative = fattureCommessaQuery.isSuccess && fattureCommessaQuery.ambito === "native";
+  const quoteFattureIncerte = fattureCollegate.filter(f => f.quota_da_verificare);
+  const importiFattureIncompleti = Object.values(riepilogoFattureCommessa(fattureCollegate)).some(importo => importo == null);
+  const pianoRateVerifica = usePianoRateVerificato(companyId, id, schedaPronta);
+  const pianoRateAffidabile = pianoRateVerifica.isSuccess && pianoRateVerifica.data === false && !pianoRateVerifica.isFetching && !pianoRateVerifica.isPlaceholderData;
+  const incassiAffidabili = fattureCommessaQuery.isSuccess && !fattureSoloNative && quoteFattureIncerte.length === 0 && !importiFattureIncompleti && pianoRateAffidabile;
 
   const { data: documentiCommessa = [] } = useQuery<OrderDocumentSummary[]>({
     queryKey: ["order-documents-summary", id, "tutti"],
@@ -1358,12 +1394,21 @@ function OrderDetailInner() {
     financingCostMode: order.financing_cost_mode,
     varianti: variantiDatate,
   };
-  const incassiBase = conIncassiUnita(fattureCommessaQuery.isSuccess ? incassiConFatture(inputIncassi, fattureCollegate) : incassiDellaCommessa(inputIncassi), incassiUnita.data?.cassa ?? 0, order.vat_rate ?? 22, nettoUnitaInLordo(incassiUnita.data?.permute ?? 0, order.vat_rate ?? 22));
+  const incassiDocumenti = incassiAffidabili ? incassiConFatture(inputIncassi, fattureCollegate) : null;
+  const incassiBase = conIncassiUnita(incassiDocumenti ?? incassiDellaCommessa(inputIncassi), incassiUnita.data?.cassa ?? 0, order.vat_rate ?? 22, nettoUnitaInLordo(incassiUnita.data?.permute ?? 0, order.vat_rate ?? 22));
   const aMisura=order.order_type==='appaltatore_lavoro' && order.valorizzazione==='a_misura';
   const creditiMisura=importiFinanziari.data?.crediti_misura;
   const incassi=aMisura?{totaleLordo:creditiMisura?.fatturato??0,incassatoLordo:creditiMisura?.incassato??0,daIncassareLordo:creditiMisura?.residuo??0,incassatoNetto:(creditiMisura?.incassato??0)/(1+(order.vat_rate??22)/100),costoFinanziaria:0}:incassiBase;
   const collectedAmount = incassi.incassatoNetto;
   const collectedGross = incassi.incassatoLordo;
+  const incassoSenzaAttribuzione = incassoParzialeDaVerificare(fattureCommessaQuery.error);
+  const avvisoQuoteFatture = fattureSoloNative ? <p role="status" className="rounded-lg border p-4 text-sm text-muted-foreground">{t("Sono visibili solo i documenti del gestionale. I totali delle fatture della commessa non sono disponibili con questo accesso.")}</p>
+    : fattureCommessaQuery.isPending || pianoRateVerifica.isPending || pianoRateVerifica.isFetching ? vistaInCaricamento : <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
+    <p>{t(incassoSenzaAttribuzione ? "Un incasso di una fattura condivisa non è attribuibile con certezza a questa commessa. I totali non sono disponibili." : !pianoRateAffidabile ? "Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli." : importiFattureIncompleti && quoteFattureIncerte.length === 0 ? "Importi di alcune fatture da verificare." : "I totali degli incassi non sono disponibili: verifica la ripartizione delle fatture tra le commesse.")}</p>
+    {!pianoRateAffidabile && !incassoSenzaAttribuzione && <Button variant="outline" size="sm" className="mt-2" onClick={() => void pianoRateVerifica.refetch()}>{t("Riprova")}</Button>}
+    {quoteFattureIncerte.map(f => <Link key={f.id} className="mt-1 block font-medium underline" to={`/azienda/documenti/${f.id}/dettaglio`}>{t("Apri fattura {numero}", { numero: f.numero })}</Link>)}
+    {fattureCommessaQuery.isError && !incassoSenzaAttribuzione && <Button variant="outline" size="sm" className="mt-2" onClick={() => void fattureCommessaQuery.refetch()}>{t("Riprova fatture")}</Button>}
+  </div>;
   const azioniFattureCliente = (<div>
                 {documentiBloccati && <p className="mb-2 text-xs text-muted-foreground">{motivoDocumentiBloccati}</p>}
                 <div className="flex flex-wrap gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
@@ -1473,6 +1518,8 @@ function OrderDetailInner() {
               canEdit={permissions.canEditOrders && !!effectiveCompany?.id}
               workProgress={!phaseProgressLoading && !phaseProgressError ? phaseProgress : undefined}
               statuses={statuses}
+              pipelineName={nomePipelineCommessa}
+              pipelinePhase={fasePipelineCommessa}
               currentStatusId={order.current_status_id}
               statusHistory={statusHistory}
               onStatusChange={permissions.canEditOrders ? handleStatusChange : undefined}
@@ -1502,6 +1549,7 @@ function OrderDetailInner() {
       }
       workAddress={order.work_address || order.indirizzo_lavori}
       getPdfBlob={getPdfBlobForOrder}
+      canSharePdf={permissions.canViewOrderAmounts}
       paymentDue={(() => {
         const unpaid = displayInstallments.filter(
           (i) => !i.is_paid && i.amount > 0,
@@ -1545,18 +1593,7 @@ function OrderDetailInner() {
       } : undefined}
       invoiceDisabled={documentiBloccati}
       invoiceHint={documentiBloccati ? motivoDocumentiBloccati : t("Prepara una fattura collegata alla commessa")}
-      askSilvio={
-        <SilvioCommessa
-          className="ml-auto"
-          orderId={order.id}
-          companyId={companyId}
-          puoModificare={permissions.canEditOrders}
-          riferimento={`commessa ${order.order_code ? `"${order.order_code}" ` : ""}${
-            order.customer ? `del cliente ${order.customer.first_name} ${order.customer.last_name} ` : ""
-          }(${order.description || "senza descrizione"})`}
-          onRapportiniDaDocumenti={() => { navigateTo({ tab: "cantiere", cantiereView: "diario" }); setScriviRapportini(true); }}
-        />
-      }
+
     />
   ) : null;
 
@@ -1568,14 +1605,7 @@ function OrderDetailInner() {
     <div id="order-detail-overview" className="commessa-workspace min-h-screen bg-slate-50 scroll-mt-4">
       {/* Dentro una commessa generale: torna alla generale e passa alle commesse sorelle. */}
       <PercorsoGenerale orderId={id!} />
-      <div className="flex justify-end px-3 py-2"><CompanyWhatsappAction companyId={companyId} context={{type:"order",id:id!}} recipientLabel={(order.customer ? nomeClienteProfilo(order.customer) : order.client_name) || "Cliente della commessa"} recipientPhone={order.customer?.phone || order.client_phone} initialText={`Buongiorno, in merito alla commessa ${order.order_code || ""}.`} document={permissions.canViewOrderAmounts ? {
-        name: `Commessa-${order.order_code || id}.pdf`,
-        generate: async () => {
-          const result = await getPdfBlobForOrder();
-          if (!result?.blob) throw new Error("Impossibile generare il PDF cliente della commessa.");
-          return result.blob;
-        },
-      } : undefined} compact /></div>
+
       {lavoroExtraDa && permissions.canEditOrders && permissions.canViewOrderAmounts && companyId && (
         <LavoroExtraDaPreventivo quoteId={lavoroExtraDa} orderId={id!} companyId={companyId} context={contestoVarianti}
           onChiudi={() => setParametriUrl((p) => { const n = new URLSearchParams(p); n.delete("lavoro_extra_da"); return n; }, { replace: true })} />
@@ -1583,7 +1613,6 @@ function OrderDetailInner() {
 
       {/* ── New Header (breadcrumb + title + actions) ──────────── */}
       <OrdineDetailHeader
-        canRegisterPayment={permissions.canViewOrderAmounts && permissions.canEditOrders && !permissions.solaLettura}
         orderCode={order.order_code || "—"}
         descrizione={order.description}
         dataCreazione={order.created_at}
@@ -1596,13 +1625,12 @@ function OrderDetailInner() {
           ? [order.customer.first_name, order.customer.last_name].filter(Boolean).join(" ") : undefined}
         orderType={order.order_type}
         onModifica={() => navigate(`/azienda/ordini/${id}/modifica`)}
-        onRegistraIncasso={() => vaiAllaFinanza("section-pagamenti")}
         canEdit={permissions.canEditOrders && !operationalIntervention}
         azioniTelefono={isMobile ? azioniRapide : undefined}
       />
 
       {/* ── Azioni rapide: contatta cliente · invia PDF · appuntamento ──
-          Da telefono stanno, solo icone, nella fila di «Registra incasso». */}
+          Da telefono stanno, solo icone, accanto ai dati della commessa. */}
       {!isMobile && azioniRapide}
 
       {/* Lotto 1.5: «Silvio ha preparato N cose», con «Annulla tutto». Solo se l'ha fatta Silvio. */}
@@ -1619,7 +1647,7 @@ function OrderDetailInner() {
         {/* Da telefono i numeri della commessa solo in Panoramica ed Economia: nelle schede di
             lavoro (Cantiere, Materiali, Costi) erano 220px ripetuti prima di ciò che si cerca
             (collaudo 23/11/2026). Da tablet e computer restano ovunque. */}
-        {(!isMobile || activeTab === "panoramica" || activeTab === "finanza") && (inAppalto ? (
+        {(!isMobile || activeTab === "panoramica" || activeTab === "finanza") && (!incassiAffidabili ? avvisoQuoteFatture : inAppalto ? (
           <RiepilogoAppaltoCommessa
             totali={totaliAppalto}
             valorizzazione={order.valorizzazione ?? null}
@@ -1630,8 +1658,8 @@ function OrderDetailInner() {
             committenteId={order.customer_id ?? null}
             canViewAmounts={permissions.canViewOrderAmounts}
             canViewMargins={permissions.canViewMargins}
-            caricamento={righeAppalto.isPending}
-            onApriRendiconto={() => navigateTo({ tab: "finanza", economiaView: "rendiconto" })}
+            caricamento={righeAppalto.isPending || (salAppalto.fetchStatus === "fetching" && !salAppalto.data)}
+            onApriRendiconto={() => navigateTo({ tab: "finanza", economiaView: totaliAppalto.fonte === "sal" ? "sal" : "rendiconto" })}
           />
         ) : operationalIntervention || contractFinancePending ? contractFinanceNotice : <OrderFinancialOverview
           orderId={id!}
@@ -1689,6 +1717,11 @@ function OrderDetailInner() {
           <TabsContent value="panoramica" className="order-detail-tab-panel space-y-4 mt-4">
             <OrderPaymentStatus orderId={id!} />
             <OrderViewTransition viewKey="panoramica">
+            {activeTab === "panoramica" && companyId && id === order.id && order.company_id === companyId && permissions.canViewOrders && !permissions.isLoading && !permissions.loadError && (
+              <Suspense fallback={<p role="status" className="text-xs text-muted-foreground">Carico i controlli operativi…</p>}>
+                <ProntezzaCommessa key={`${companyId}:${order.id}`} companyId={companyId} orderId={order.id} />
+              </Suspense>
+            )}
             {isMobile && <div className="rounded-xl border bg-card px-3 py-2">{statoCommessa}</div>}
             {contractLink.data?.workflow_kind !== "intervento" && <ContractInterventions key={id} orderId={id!} />}
             {orderAlerts.length > 0 && <section aria-labelledby="order-attention-title" className="rounded-xl border border-orange-200 bg-white">
@@ -1994,7 +2027,8 @@ function OrderDetailInner() {
                un errore in una NON può buttare giù il dettaglio commessa. ── */}
             {/* Conto economico: riepilogo a colpo d'occhio, sempre in cima */}
             {/* Conto economico = costi + margine → solo a chi può vederli. */}
-            {activeEconomiaView === "margini" && contractLink.data?.workflow_kind !== "contratto" && (permissions.canViewCosts || permissions.canViewMargins) && (
+            {activeEconomiaView === "margini" && !incassiAffidabili && avvisoQuoteFatture}
+            {activeEconomiaView === "margini" && incassiAffidabili && contractLink.data?.workflow_kind !== "contratto" && (permissions.canViewCosts || permissions.canViewMargins) && (
               <ErrorBoundary fallback={<p role="alert" className="rounded-lg border border-amber-300 p-4">{t("Conto economico non disponibile. Ricarica la pagina per riprovare.")}</p>}>
                 <OrderEconomicsSummary
                   orderId={id!}
@@ -2038,12 +2072,12 @@ function OrderDetailInner() {
               </ErrorBoundary>
             )}
 
-            {/* Piano rate: destinazione comune di "Registra incasso" e dei link dalla Panoramica. */}
+            {/* Piano rate: destinazione dei link dalla Panoramica. */}
             {activeEconomiaView === "pagamenti" && <div className="commessa-income-workspace space-y-4">
             {/* Lo stato in una lettura (01/11/2026): i quattro numeri, poi le rate del cliente, poi i SAL
                 emessi. IVA, ritenute, blocca prezzo e bonus in fondo; provvigioni e «Chi finanzia il
                 cantiere» in Margini e costi; le uscite in Fatture e costi. */}
-            <QuadroPagamentiCommessa
+            {!incassiAffidabili ? <>{!fattureSoloNative && avvisoQuoteFatture}{!fattureCommessaQuery.isError && !fattureCommessaQuery.isPending && <FattureCommessaCard documents={fattureCollegate} installments={displayInstallments} onRetry={() => { void fattureCommessaQuery.refetch(); }} onDownload={handleDownloadFiscalDocument} actions={azioniFattureCliente} pianoIncerto={!pianoRateAffidabile} soloNative={fattureSoloNative} />}</> : <QuadroPagamentiCommessa
               orderId={id!}
               mostraIncassi={permissions.canViewOrderAmounts}
               mostraUscite={permissions.canViewCosts}
@@ -2081,7 +2115,7 @@ function OrderDetailInner() {
                   />
                 </div>
               ) : undefined}
-            />
+            />}
             {permissions.canViewTesoreria && effectiveCompany?.id && <BankOrderMovements company={effectiveCompany.id} order={id!} richiudibile />}
             <AltroIncassiCommessa
               orderId={id!}
@@ -2095,7 +2129,7 @@ function OrderDetailInner() {
             />
             </div>}
 
-            {activeEconomiaView === "margini" && permissions.canViewOrderAmounts && permissions.canViewCosts && (
+            {activeEconomiaView === "margini" && incassiAffidabili && permissions.canViewOrderAmounts && permissions.canViewCosts && (
               <ErrorBoundary fallback={<p role="alert" className="rounded-lg border bg-background p-4 text-sm">{t("IVA, trattenute e cassa non disponibili.")}</p>}>
                 <IncassiMarginiCommessa orderId={id!} rate={displayInstallments} documenti={fattureCollegate}
                   statoIncassi={installmentsError || fattureCommessaQuery.isError ? "errore"
@@ -2112,14 +2146,14 @@ function OrderDetailInner() {
             {/* Margini e costi (01/11/2026): dopo il conto economico, le provvigioni dei venditori (sono un
                 costo), chi finanzia il cantiere coi movimenti veri e la previsione sui materiali. Stavano
                 in fondo agli incassi, dove nessuno le trovava. */}
-            {activeEconomiaView === "margini" && permissions.canViewMargins && permissions.canViewOrderAmounts && (
+            {activeEconomiaView === "margini" && incassiAffidabili && permissions.canViewMargins && permissions.canViewOrderAmounts && (
               <ErrorBoundary fallback={<p role="alert" className="rounded-lg border border-amber-300 p-4">{t("Provvigioni non disponibili. Ricarica la pagina per riprovare.")}</p>}>
                 <div id="section-provvigioni" className="scroll-mt-24">
                   <OrderCommissions orderId={id!} totalAmount={agreedAmount} collectedAmount={collectedAmount} vatRate={order.vat_rate ?? 22} readOnly={permissions.solaLettura} />
                 </div>
               </ErrorBoundary>
             )}
-            {activeEconomiaView === "margini" && permissions.canViewOrderAmounts && permissions.canViewCosts && (
+            {activeEconomiaView === "margini" && incassiAffidabili && permissions.canViewOrderAmounts && permissions.canViewCosts && (
               <ErrorBoundary fallback={<p role="alert" className="rounded-lg border border-amber-300 p-4">{t("Movimenti di cassa non disponibili. Ricarica la pagina per riprovare.")}</p>}>
                 <EsposizioneCommessa
                   orderId={id!}

@@ -9,6 +9,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import DOMPurify from "dompurify";
+import { testoDaHtmlEmail } from "@/lib/conversazioni/testoEmail";
 import { Button } from "@/components/ui/button";
 import {
   Bold, Italic, Underline, List, ListOrdered, Link as LinkIcon,
@@ -51,7 +52,7 @@ export function RichTextEditor({
     if (!editorRef.current) return;
     const html = DOMPurify.sanitize(editorRef.current.innerHTML);
     if (editorRef.current.innerHTML !== html) editorRef.current.innerHTML = html;
-    const text = editorRef.current.innerText;
+    const text = testoDaHtmlEmail(html);
     onChange(html, text);
   };
 

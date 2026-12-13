@@ -590,6 +590,7 @@ export default function TettiWizard() {
             initialDirty={statoComputo === "modifiche"}
             aiContext={{ module: "tetti", title: model?.title ?? "Tetti", project: { ...detail.progetto, ...form }, template: templatePdf, media: detail.media }}
             model={model}
+            media={detail.media}
           />
         )}
         {currentStep === "media" && id && detail && (

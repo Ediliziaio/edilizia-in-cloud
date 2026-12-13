@@ -57,6 +57,7 @@ describe("Rapportini e presenze: i riquadri", () => {
     expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(0);
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "Chi scrive il rapportino?",
+      "Chi lavora su un cantiere dove non è in squadra?",
       "Chi fa cosa",
       "In pratica, con queste scelte",
       "Il capocantiere come segna le ore della squadra?",
@@ -71,10 +72,11 @@ describe("Rapportini e presenze: i riquadri", () => {
     expect(screen.queryByText("Qualunque sia la tua scelta:")).toBeNull();
     const inPratica = document.getElementById("in-pratica") as HTMLElement;
     const righe = within(inPratica).getAllByRole("listitem", { hidden: true });
-    expect(righe).toHaveLength(6);
+    expect(righe).toHaveLength(7);
     expect(righe[3]).toHaveTextContent("oggi o il giorno dopo");
-    expect(righe[4]).toHaveTextContent("il giornaliero personale non le ripropone");
-    expect(righe[5]).toHaveTextContent("L’approvazione resta all’ufficio");
+    expect(righe[4]).toHaveTextContent("solo sui cantieri assegnati");
+    expect(righe[5]).toHaveTextContent("il giornaliero personale non le ripropone");
+    expect(righe[6]).toHaveTextContent("L’approvazione resta all’ufficio");
   });
 
   it("«Chi fa cosa» segue le scelte della pagina, anche prima di salvarle", () => {

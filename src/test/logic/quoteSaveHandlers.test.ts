@@ -11,6 +11,7 @@ import { serializeQuoteDraft, readQuoteDraft, quoteDraftInputHash } from "@/lib/
 import { calcolaQuoteIva, serializzaIvaMista } from "@/lib/orders/ivaMista";
 import { descrizioneConMisure, righeConMisureIncomplete, salvaMisurePreventivo } from "@/lib/preventivi/misurePreventivo";
 
+import { validaProgressioni, leggiProgressione, progressionePubblica, identitaVoceProgressiva } from "@/lib/preventivi/progressioneVoce";
 // Execute the real handlers, with synthetic services only. This catches ordering
 // regressions that pure helper tests cannot see, without loading the giant editor.
 function actualHandler(file: string, name: string, context: Record<string, unknown>) {
@@ -109,6 +110,7 @@ function fixture(failAttachment: boolean, legacy = false, newQuote = false) {
     return { data: { ok: true, ...(legacy ? {} : { updated_at: version }) }, error: null };
   });
   const context: Record<string, unknown> = {
+    validaProgressioni, leggiProgressione, progressionePubblica, identitaVoceProgressiva, canViewImpresa: false, canEditCostProgression: false,
     Error, console, JSON, companyId: "company-a", user: { id: "user-a" }, id: newQuote ? undefined : "quote-a", isEdit: !newQuote,
     aiRichiestaId: undefined,
     existingQuote: { status: "bozza" }, existingItemsLoaded: true, existingAttachmentsLoaded: true,

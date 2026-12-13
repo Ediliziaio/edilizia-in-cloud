@@ -15,7 +15,7 @@ import { ordiniNelleFasi } from "@/lib/orders/filtriPipeline";
 import { useState, useMemo, useCallback, useEffect, Suspense, type ReactNode } from "react";
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 import { matchesOrderPayment } from "@/lib/orders/listPayments";
-import { readAllOrderRows, orderMarginKind, orderMarginGroups, ORDER_FOCUS_LABELS, type OrderFocus, type OrderMarginRow } from "@/lib/orders/listScope";
+import { readAllOrderRows, readOrderRowsById, orderMarginKind, orderMarginGroups, ORDER_FOCUS_LABELS, type OrderFocus, type OrderMarginRow } from "@/lib/orders/listScope";
 import { leggiEconomiaCommesse, COLONNE_MARGINI_COMMESSE } from "@/lib/economiaCommesse";
 import "./OrdersList/orders-list.css";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -25,6 +25,7 @@ import { CercaConFiltri, PannelloFiltri, SelettoreSezione } from "@/components/m
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { leggiCostoPrevistoCommesse } from "@/lib/orders/costoPrevistoCommesse";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
 import { useURLFilters } from "@/hooks/useURLFilters";
@@ -57,12 +58,15 @@ import { format } from "date-fns";
 import { annualComparisonPeriod, comparableOrderMonths, orderChartMonthFilter, orderCreatedMonth } from "@/lib/orders/monthlyChart";
 import { OrdersMarginSummary } from "@/components/orders/OrdersMarginSummary";
 import { OrdersSummaryCard } from "@/components/orders/OrdersSummaryCard";
-import { directMarginSummary, groupedSummaryCards } from "@/lib/orders/summaryIndicators";
+import { directMarginSummary, groupedSummaryCards, margineCantieriAFine } from "@/lib/orders/summaryIndicators";
 import { useOrdersPayables } from "@/hooks/useOrdersPayables";
 const OrdersMonthlyChart = lazy(() => import("@/components/orders/OrdersMonthlyChart").then(module => ({default: module.OrdersMonthlyChart})));
 
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
+import { useFeatureAccess } from "@/hooks/useFeatureAccess";
+import { cgRpc } from "@/hooks/controlloGestione/cgRpc";
+import type { BEPResult } from "@/hooks/controlloGestione/useCEriclassificato";
 import { useAuth } from "@/contexts/AuthContext";
 import { exportToCSV, exportToXLSX } from "@/lib/csvExport";
 import { Button } from "@/components/ui/button";
@@ -96,6 +100,7 @@ import { RaggruppaDialog } from "@/components/orders/generali/RaggruppaDialog";
 import { NuovaGeneraleDialog } from "@/components/orders/generali/NuovaGeneraleDialog";
 import { leggiIdGenerali, leggiMovimentiUnita, unitaInVendita, useImpostazioniCommesseGenerali, useMappaGenerali } from "@/hooks/useCommesseGenerali";
 import type { ModelloGenerale } from "@/lib/orders/commesseGenerali";
+import { percentualeSincera } from "@/lib/formatters";
 
 // MP-CAN-001 — types/constants estratti in ./OrdersList/constants.ts
 import {
@@ -105,18 +110,21 @@ import {
 } from "./OrdersList/constants";
 
 /** Commessa cliente spenta e, da telefono, nessuna generale creabile. */
+/** I margini più l'avanzamento dei lavori (media delle fasi, orders.percentuale_avanzamento): serve alla colonna Avanzamento. */
+const COLONNE_ECONOMIA_ELENCO = `${COLONNE_MARGINI_COMMESSE}, percentuale_avanzamento`;
 const NIENTE_DA_CREARE = "Da telefono una commessa generale si legge soltanto: creala dal computer";
 const COLONNE_COMMESSE: ColonnaTabella[] = [
   { chiave: "order_code", etichetta: "Codice", fissa: true },
   { chiave: "date", etichetta: "Data commessa" },
   { chiave: "description", etichetta: "Descrizione", fissa: true },
   { chiave: "customer", etichetta: "Cliente" },
-  { chiave: "totalIvato", etichetta: "Totale IVA inclusa" },
-  { chiave: "imponibile", etichetta: "Imponibile" },
+  { chiave: "totalIvato", etichetta: "Contratto" },
+  { chiave: "imponibile", etichetta: "Imponibile", spentaDiSerie: true },
   { chiave: "collected", etichetta: "Incassato" },
   { chiave: "due", etichetta: "Da incassare" },
   { chiave: "variableCosts", etichetta: "Costi variabili" },
-  { chiave: "margin", etichetta: "Margine", spentaDiSerie: true },
+  { chiave: "margin", etichetta: "Margine" },
+  { chiave: "avanzamento", etichetta: "Avanzamento" },
   { chiave: "deposit", etichetta: "Acconti", spentaDiSerie: true },
   { chiave: "balance", etichetta: "Saldo", spentaDiSerie: true },
   { chiave: "salesperson", etichetta: "Venditore", spentaDiSerie: true },
@@ -127,7 +135,7 @@ const COLONNE_COMMESSE: ColonnaTabella[] = [
   { chiave: "work_start", etichetta: "Inizio lavori", spentaDiSerie: true },
   { chiave: "work_end", etichetta: "Fine lavori", spentaDiSerie: true },
   { chiave: "payment_type", etichetta: "Tipo pagamento", spentaDiSerie: true },
-  { chiave: "payments", etichetta: "Pagamenti" },
+  { chiave: "payments", etichetta: "Pagamenti", spentaDiSerie: true },
   { chiave: "pipeline", etichetta: "Pipeline" },
   { chiave: "status", etichetta: "Stato", fissa: true },
 ];
@@ -381,20 +389,28 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     queryFn: ({signal}) => withAbortableClientTimeout(async(readSignal) => {
       const companyId = effectiveCompany?.id;
       if (!companyId) throw new Error("Azienda non disponibile.");
+      const columns = "id, created_at, customer_id, expected_date, work_start_date, total_amount, vat_rate, vat_breakdown, deposit_amount, deposit_2_amount, balance_amount, deposit_paid, deposit_2_paid, balance_paid, financing_amount, financing_cost, financing_paid, payment_type, current_status_id, deposit_expected_date, deposit_2_expected_date, balance_expected_date, financing_expected_date, installments:order_installments(position, type, amount, is_paid, paid_date, expected_date, fattura:documenti_fiscali(id, importo_pagato)), variazioni:ordini_variazione(status, impatto_economico, offline_signed_on, firmato_il, approval_recorded_at, richiesto_il, created_at)";
+      const buildScopeQuery = (projection: string, ids?: string[]) => {
       let query = supabase
         .from("orders")
-        .select("id, created_at, customer_id, expected_date, work_start_date, total_amount, vat_rate, vat_breakdown, deposit_amount, deposit_2_amount, balance_amount, deposit_paid, deposit_2_paid, balance_paid, financing_amount, financing_cost, financing_paid, payment_type, current_status_id, deposit_expected_date, deposit_2_expected_date, balance_expected_date, financing_expected_date, installments:order_installments(position, type, amount, is_paid, paid_date, expected_date, fattura:documenti_fiscali(id, importo_pagato)), variazioni:ordini_variazione(status, impatto_economico, offline_signed_on, firmato_il, approval_recorded_at, richiesto_il, created_at)")
+        .select(projection)
         .eq("company_id", companyId)
         .is("deleted_at", null);
+      if (ids) query = query.in("id", ids);
       if (isYearCorrente) query = query.lt("created_at",new Date(currentYear + 1,0,1).toISOString());
       if (!isYearCorrente && hasSelectedYear && selectedYear) {
         query = query
           .gte("created_at", new Date(selectedYear, 0, 1).toISOString())
           .lte("created_at", new Date(selectedYear, 11, 31, 23, 59, 59, 999).toISOString());
       }
-      query = query.order("id").abortSignal(readSignal);
+      return query.order("id").abortSignal(readSignal);
+      };
       const [allRows, tickets] = await Promise.all([
-        readAllOrderRows((from, to) => query.range(from, to))
+        readOrderRowsById<OrderWithDetails>(
+          (from, to) => buildScopeQuery("id").range(from, to) as unknown as PromiseLike<{data: {id: string}[] | null; error: unknown}>,
+          ids => buildScopeQuery(columns, ids) as unknown as PromiseLike<{data: OrderWithDetails[] | null; error: unknown}>,
+          readSignal,
+        )
           .then(rows => leggiModalitaCommesse(companyId, rows as unknown as OrderWithDetails[], readSignal)),
         orderPerms.canViewTickets ? readAllOrderRows((from, to) => supabase.from("tickets")
           .select("order_id").eq("company_id", companyId).not("order_id", "is", null)
@@ -423,7 +439,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     enabled: !!effectiveCompany?.id && !!gestione && (orderPerms.canViewMargins || orderPerms.canViewCosts),
     queryFn: ({ signal }) => withAbortableClientTimeout(readSignal => leggiEconomiaCommesse<OrderMarginRow>(scopeOrderIds, {
       companyId: effectiveCompany!.id,
-      colonne: COLONNE_MARGINI_COMMESSE,
+      colonne: COLONNE_ECONOMIA_ELENCO,
       signal: readSignal,
     }), "Margini commesse", 20_000, signal),
     staleTime: 2 * 60 * 1000,
@@ -453,7 +469,10 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   // Senza ricerca né filtri sulle righe, le pagine contano solo generali e commesse normali: le
   // commesse dentro una generale stanno sotto di lei (figlieFuoriPagina), mai sciolte in un'altra
   // pagina. Con un filtro sulle righe si cercano anche quelle dentro, con la loro etichetta «in O-…».
-  const soloPrimoLivello = mappaGenerali.figliePerGenerale.size > 0 && generaliFilter !== "senza"
+  // Il filtro è valido anche quando non esistono generali. Non dipende dalla
+  // loro mappa asincrona: altrimenti l'arrivo della mappa annulla la prima pagina
+  // già in lettura e ricomincia gli stessi join da capo.
+  const soloPrimoLivello = generaliFilter !== "senza"
     && !debouncedSearch && statusFilter === "all" && paymentFilter === "all" && customerFilter === "all"
     && !amountMin && !amountMax && salespersonFilter === "all" && laborFilter === "all" && supplierFilter === "all"
     && focusIds === null && countActiveFilters(sidebarFilters) === 0
@@ -541,7 +560,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     meta: { silent: true },
     queryFn: ({ signal }) => leggiEconomiaCommesse<OrderMarginRow>(idFiglieSenzaMargini, {
       companyId: effectiveCompany!.id,
-      colonne: COLONNE_MARGINI_COMMESSE,
+      colonne: COLONNE_ECONOMIA_ELENCO,
       signal,
     }),
   });
@@ -597,16 +616,26 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     enabled: !!effectiveCompany?.id && elencoInizializzato && riepilogoVisibile && !isMobile && analisiAperta && orderPerms.canViewOrderAmounts && comparisonEnabled,
     queryFn: ({signal}) => withAbortableClientTimeout(async(readSignal) => {
       if (!effectiveCompany?.id || !comparisonPeriod) return [];
-      const query = supabase.from("orders").select(`
+      const columns = `
         id, created_at, total_amount, vat_rate, vat_breakdown, payment_type, financing_cost,
         deposit_amount, deposit_paid, deposit_2_amount, deposit_2_paid,
         balance_amount, balance_paid, financing_amount, financing_paid,
         installments:order_installments(position, type, amount, is_paid, paid_date, expected_date, fattura:documenti_fiscali(id, importo_pagato)),
         variazioni:ordini_variazione(status, impatto_economico, offline_signed_on, firmato_il, approval_recorded_at, richiesto_il, created_at)
-      `).eq("company_id", effectiveCompany.id).is("deleted_at", null)
+      `;
+      const buildComparisonQuery = (projection: string, ids?: string[]) => {
+      let query = supabase.from("orders").select(projection).eq("company_id", effectiveCompany.id).is("deleted_at", null)
         .gte("created_at", comparisonPeriod.previousFrom.toISOString())
         .lt("created_at", comparisonPeriod.previousTo.toISOString());
-      return leggiModalitaCommesse(effectiveCompany.id, await readAllOrderRows((from,to) => query.order("created_at", {ascending:true}).order("id").range(from,to).abortSignal(readSignal)), readSignal);
+      if (ids) query = query.in("id", ids);
+      return query.order("created_at", {ascending:true}).order("id").abortSignal(readSignal);
+      };
+      const rows = await readOrderRowsById<OrderWithDetails>(
+        (from, to) => buildComparisonQuery("id").range(from, to) as unknown as PromiseLike<{data: {id:string}[] | null; error:unknown}>,
+        ids => buildComparisonQuery(columns, ids) as unknown as PromiseLike<{data: OrderWithDetails[] | null; error:unknown}>,
+        readSignal,
+      );
+      return leggiModalitaCommesse(effectiveCompany.id, rows, readSignal);
     }, "Andamento commesse", 20_000, signal),
     staleTime: 5 * 60 * 1000,
   });
@@ -792,17 +821,20 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const orders = rawOrders;
 
   // Preferenze personali per azienda, con migrazione delle colonne scelte in precedenza.
-  const AMOUNT_COL_KEYS = new Set(["totalIvato", "imponibile", "collected", "due", "deposit", "balance", "payments"]);
+  const AMOUNT_COL_KEYS = new Set(["totalIvato", "imponibile", "collected", "due", "deposit", "balance", "payments", "avanzamento"]);
   const COST_COL_KEYS = new Set(["variableCosts", "labor"]);
   const isColumnAllowed = (key: string) =>
     (!AMOUNT_COL_KEYS.has(key) || orderPerms.canViewOrderAmounts) &&
     (!COST_COL_KEYS.has(key) || orderPerms.canViewCosts) &&
     (key !== "margin" || orderPerms.canViewMargins);
+  const unaSolaPipeline = !archivioTabella.caricamento && !archivioTabella.errore && archivioTabella.pipeline.length === 0;
   const definizioneColonne = useMemo(() => COLONNE_COMMESSE.filter(c =>
-    (!["totalIvato", "imponibile", "collected", "due", "deposit", "balance", "payments"].includes(c.chiave) || orderPerms.canViewOrderAmounts) &&
+    (!["totalIvato", "imponibile", "collected", "due", "deposit", "balance", "payments", "avanzamento"].includes(c.chiave) || orderPerms.canViewOrderAmounts) &&
     (!["variableCosts", "labor"].includes(c.chiave) || orderPerms.canViewCosts) &&
-    (c.chiave !== "margin" || orderPerms.canViewMargins)
-  ), [orderPerms.canViewOrderAmounts, orderPerms.canViewCosts, orderPerms.canViewMargins]);
+    (c.chiave !== "margin" || orderPerms.canViewMargins) &&
+    // Con una sola pipeline la colonna direbbe «Principale» su ogni riga.
+    (c.chiave !== "pipeline" || !unaSolaPipeline)
+  ), [orderPerms.canViewOrderAmounts, orderPerms.canViewCosts, orderPerms.canViewMargins, unaSolaPipeline]);
   const colonneCommesse = useColonneTabella("commesse", definizioneColonne, VECCHIE_COLONNE_COMMESSE, traduciColonneCommesse);
   const visibleColumns = colonneCommesse.visibili;
 
@@ -814,6 +846,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       grossMargin: number;
       marginPercent: number;
       marginReliable: boolean;
+      avanzamento: number | null;
     }>();
 
     for (const row of [...(scopeMargins ?? []), ...marginiFuoriPagina]) {
@@ -824,6 +857,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
         grossMargin: Number(row.margine || 0),
         marginPercent: Number(row.margine_perc || 0),
         marginReliable: orderMarginKind(row) !== "missing_costs",
+        avanzamento: row.percentuale_avanzamento == null ? null : Number(row.percentuale_avanzamento),
       });
     }
 
@@ -1099,6 +1133,17 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   }, [scopeMargins, riepilogoPeriodo]);
 
   const visibleOrders = orders;
+  // Il costo previsto delle commesse in pagina: «da sostenere» e % sul previsto (Costi variabili),
+  // margine previsto (Margine), costi rispetto al lavoro (Avanzamento).
+  const idPrevisto = useMemo(() => [...new Set([...visibleOrders, ...figlieFuoriPagina].map((o) => o.id))].sort(), [visibleOrders, figlieFuoriPagina]);
+  const { data: costiPrevisti } = useQuery({
+    queryKey: ["orders-costo-previsto-v3", effectiveCompany?.id, idPrevisto],
+    enabled: !!effectiveCompany?.id && idPrevisto.length > 0 && orderPerms.canViewCosts
+      && ["variableCosts", "margin", "avanzamento"].some((c) => visibleColumns.has(c)),
+    staleTime: 2 * 60 * 1000,
+    meta: { silent: true },
+    queryFn: () => leggiCostoPrevistoCommesse(idPrevisto),
+  });
   const visibleTotalCount = totalCount;
   const visibleShowingFrom = showingFrom;
   const visibleShowingTo = showingTo;
@@ -1421,20 +1466,55 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     appalti: modelliGenerali.includes("appalto"), operazioni: modelliGenerali.includes("sviluppo") || modelliGenerali.includes("compravendita"),
   };
   const margineMedio = useMemo(() => directMarginSummary(scopeMargins ?? [], new Set(riepilogoPeriodo?.ids ?? [])), [scopeMargins, riepilogoPeriodo]);
-  const margineConseguito = useMemo(() => {
+  const completatePeriodo = useMemo(() => {
     const ids = new Set(riepilogoPeriodo?.ids ?? []);
-    const completate = new Set((riepilogoPeriodo?.rows ?? []).filter(order => ids.has(order.id) && !!lastStatusId && order.current_status_id === lastStatusId).map(order => order.id));
-    return directMarginSummary(scopeMargins ?? [], completate);
-  }, [scopeMargins, riepilogoPeriodo, lastStatusId]);
+    return new Set((riepilogoPeriodo?.rows ?? []).filter(order => ids.has(order.id) && !!lastStatusId && order.current_status_id === lastStatusId).map(order => order.id));
+  }, [riepilogoPeriodo, lastStatusId]);
+  const margineConseguito = useMemo(() => directMarginSummary(scopeMargins ?? [], completatePeriodo), [scopeMargins, completatePeriodo]);
+  // Margine cantieri a fine lavori (07/12/2026): le commesse aperte contano col costo previsto delle
+  // lavorazioni, non coi soli costi registrati, che le facevano sembrare molto più ricche del vero
+  // (Demo 2: 39% contro il 3,2% delle commesse finite). Lo calcola il database in una lettura.
+  const idsPeriodo = useMemo(() => [...new Set(riepilogoPeriodo?.ids ?? [])].sort(), [riepilogoPeriodo]);
+  const { data: previstiPeriodo } = useQuery({
+    queryKey: ["orders-costo-previsto-v3", effectiveCompany?.id, idsPeriodo],
+    enabled: !!effectiveCompany?.id && idsPeriodo.length > 0 && orderPerms.canViewCosts && riepilogoVisibile,
+    staleTime: 2 * 60 * 1000,
+    meta: { silent: true },
+    queryFn: () => leggiCostoPrevistoCommesse(idsPeriodo),
+  });
+  const margineAFine = useMemo(() => previstiPeriodo && scopeMargins
+    ? margineCantieriAFine(scopeMargins, new Set(idsPeriodo), previstiPeriodo, completatePeriodo) : null,
+  [previstiPeriodo, scopeMargins, idsPeriodo, completatePeriodo]);
+  /** Costi diretti a fine lavori sul venduto (senza IVA): il complemento del margine cantieri. */
+  const incidenzaVariabili = margineAFine && margineAFine.revenue > 0 && margineAFine.count > 0 ? (margineAFine.costs / margineAFine.revenue) * 100 : null;
   const riquadriRiepilogo = groupedSummaryCards(riquadriVisibili(sceltaRiepilogo.riquadri, permessiRiepilogo));
+  // Costi fissi sul fatturato (07/12/2026): solo con il Controllo di Gestione attivo, che è l'unico
+  // posto dove l'app conosce i costi fissi. Stessa lettura e stessa cache del pareggio del CG.
+  const accessoCG = useFeatureAccess("controllo_gestione_v1");
+  const leggiFissi = riepilogoVisibile && riquadriRiepilogo.includes("costi") && accessoCG.accessLevel === "enabled"
+    && orderPerms.canViewControlloGestione && isYearCorrente && !selectedMonth;
+  const { data: pareggio } = useQuery({
+    queryKey: [...queryKeys.controlloGestione.bep(currentYear), "reconciled-v1", effectiveCompany?.id],
+    enabled: !!effectiveCompany?.id && leggiFissi,
+    staleTime: 5 * 60_000,
+    meta: { silent: true },
+    queryFn: async () => {
+      const { data, error } = await cgRpc<BEPResult>("cg_get_bep_safe", { p_anno: currentYear });
+      if (error) throw error;
+      return data as BEPResult;
+    },
+  });
+  const fissiSulFatturato = leggiFissi && pareggio && pareggio.ricavi_consuntivi > 0 && pareggio.costi_fissi > 0
+    ? (pareggio.costi_fissi / pareggio.ricavi_consuntivi) * 100 : null;
   const costiDaPagare = useOrdersPayables(effectiveCompany?.id, riepilogoPeriodo?.ids ?? [],
     riepilogoVisibile && riquadriRiepilogo.includes("costi") && orderPerms.canViewCosts && !!riepilogoPeriodo && !hasStatsError);
   // I numeri delle generali li dà il server, già filtrati per permesso: si chiedono solo se un riquadro li usa.
   const { data: numeriGenerali, isPending: numeriGeneraliPending } = useCruscottoGenerali(elencoInizializzato && usaGenerali(riquadriRiepilogo));
   const nettoIncassato = riepilogoPeriodo?.vat.collected;
   const nettoResiduo = riepilogoPeriodo?.vat.pending;
-  const quotaIncassata = nettoIncassato != null && nettoResiduo != null && nettoIncassato + nettoResiduo > 0 ? Math.max(0, nettoIncassato) / (Math.max(0, nettoIncassato) + Math.max(0, nettoResiduo)) * 100 : null;
-  const incidenzaCosti = !selectedMonth && isYearCorrente && permessiRiepilogo.fatturazione && costiSostenuti != null && kpiFatturazione?.fatturato_ytd && kpiFatturazione.fatturato_ytd > 0 ? costiSostenuti / kpiFatturazione.fatturato_ytd * 100 : null;
+  const lordoIncassato = riepilogoPeriodo?.gross.collected;
+  const lordoResiduo = riepilogoPeriodo?.gross.pending;
+  const quotaIncassata = lordoIncassato != null && lordoResiduo != null && lordoIncassato + lordoResiduo > 0 ? Math.max(0, lordoIncassato) / (Math.max(0, lordoIncassato) + Math.max(0, lordoResiduo)) * 100 : null;
   const valoriRiepilogo = useMemo(() => {
     const euro = (n: number) => n.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" });
     const periodo = selectedMonthLabel ?? (isYearCorrente ? String(currentYear) : t("del periodo"));
@@ -1448,12 +1528,15 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     const valori: Record<RiquadroRiepilogo, { titolo: string; valore: string; nota: string; icona: typeof Euro }> = {
       commesse: { titolo: t("Commesse {anno}", { anno: String(periodo ?? "") }), valore: String(quanteCommesse), icona: ShoppingBag,
         nota: selectedMonthLabel ? t("Per data di creazione") : t("media mese {n}", { n: ordersPerMonth.toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) }) },
-      venduto: { titolo: t("Venduto · contratti {periodo}", { periodo: String(periodo ?? "") }), valore: soldi(riepilogoPeriodo?.vat.sold), icona: Euro, nota: t("Imponibile · {n} commesse", { n: String(quanteCommesse ?? "") }) },
-      incassato: { titolo: t("Incassi commesse {periodo}", { periodo: String(periodo ?? "") }), valore: soldi(riepilogoPeriodo?.vat.collected), icona: TrendingUp, nota: t("Già incassato · imponibile") },
+      // 07/12/2026: i soldi del cliente IVA inclusa, come la tabella sotto; l'imponibile sta nella «i».
+      venduto: { titolo: t("Totale acquisito {periodo}", { periodo: String(periodo ?? "") }), valore: soldi(riepilogoPeriodo?.gross.sold), icona: Euro, nota: t("{n} commesse", { n: String(quanteCommesse ?? "") }) },
+      incassato: { titolo: t("Incassato {periodo}", { periodo: String(periodo ?? "") }), valore: soldi(riepilogoPeriodo?.gross.collected), icona: TrendingUp,
+        // Il cerchio si spiega qui sotto la cifra: una parola dentro il cerchio usciva dal bordo.
+        nota: quotaIncassata == null ? "" : t("il {n}% del totale acquisito", { n: String(Math.round(quotaIncassata)) }) },
       da_incassare: { titolo: t("Da incassare {periodo}", { periodo: String(periodo ?? "") }), valore: euro(riepilogoPeriodo?.gross.pending ?? 0), icona: AlertCircle,
         nota: t("residuo sulle commesse") },
       ticket_medio: { titolo: t("Valore medio commessa"), valore: euro(quanteCommesse ? (riepilogoPeriodo?.gross.sold ?? 0) / quanteCommesse : 0), icona: Coins, nota: t("su {n} commesse · IVA inclusa", { n: String(quanteCommesse ?? "") }) },
-      costi: { titolo: t("Costi commesse {periodo}", { periodo: String(periodo ?? "") }), valore: costiSostenuti == null ? "—" : euro(costiSostenuti), icona: Wallet, nota: t("Registrati sulle commesse · imponibile") },
+      costi: { titolo: t("Costi {periodo}", { periodo: String(periodo ?? "") }), valore: costiSostenuti == null ? "—" : euro(costiSostenuti), icona: Wallet, nota: t("senza IVA") },
       margine: { titolo: t("Margine {periodo}", { periodo: String(periodo ?? "") }), valore: margine ? euro(margine.margine) : "—", icona: Percent,
         nota: !margine ? "" : margine.senzaCosti
           ? t("{percentuale} su {conCosti} con costi · {senzaCosti} senza", { percentuale: margine.percentuale == null ? "—" : `${margine.percentuale.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`, conCosti: margine.conCosti, senzaCosti: margine.senzaCosti })
@@ -1464,7 +1547,9 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       completate: { titolo: t("Completate"), valore: String(riepilogoPeriodo?.completed ?? 0), icona: CheckCircle2, nota: t("arrivate all'ultima fase") },
       pregresso: { titolo: t("Pregresso da gestire"), valore: String(globalStats?.previous.count ?? 0), icona: History,
         nota: t("{lavori} lavori · {assistenze} assistenze · {saldi} saldi", { lavori: globalStats?.reasons.work ?? 0, assistenze: globalStats?.reasons.support ?? 0, saldi: globalStats?.reasons.payment ?? 0 }) },
-      fatturato: { titolo: t("Fatturato · fatture {anno}", { anno: String(currentYear ?? "") }), valore: kpiFatturazione?.fatturato_ytd == null ? "—" : euro(kpiFatturazione.fatturato_ytd), icona: Receipt, nota: t("Fatture emesse · IVA esclusa · tutta l’azienda") },
+      fatturato: { titolo: t("Fatturato {anno}", { anno: String(currentYear ?? "") }),
+        valore: kpiFatturazione?.fatturato_ytd_ivato != null ? euro(kpiFatturazione.fatturato_ytd_ivato) : kpiFatturazione?.fatturato_ytd == null ? "—" : euro(kpiFatturazione.fatturato_ytd),
+        icona: Receipt, nota: kpiFatturazione?.fatturato_ytd_ivato != null ? t("fatture emesse") : t("fatture emesse · senza IVA") },
       appalti_valore: { titolo: t("Valore appalti in corso"), valore: soldi(ta?.valore), icona: Landmark,
         nota: t(ta?.appalti === 1 ? "{n} appalto · eseguito {eseguito}" : "{n} appalti · eseguito {eseguito}", { n: ta?.appalti ?? 0, eseguito: soldi(ta?.eseguito) }) },
       appalti_da_eseguire: { titolo: t("Lavori da eseguire"), valore: soldi(ta?.daEseguire), icona: Hammer, nota: t("su {valore} di appalti", { valore: String(soldi(ta?.valore) ?? "") }) },
@@ -1479,7 +1564,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       operazioni_margine: { titolo: t("Margine a finire operazioni"), valore: soldi(to?.margineAFinire), icona: Percent, nota: t("stima su {n} operazioni con il piano", { n: to?.conPiano ?? 0 }) },
     };
     return valori;
-  }, [globalStats, riepilogoPeriodo, selectedMonthLabel, isYearCorrente, currentYear, lastStatusId, supportStatusId, scopeMargins, costiSostenuti, ordersPerMonth, numeriGenerali, kpiFatturazione, t]);
+  }, [globalStats, riepilogoPeriodo, selectedMonthLabel, isYearCorrente, currentYear, lastStatusId, supportStatusId, scopeMargins, costiSostenuti, ordersPerMonth, numeriGenerali, kpiFatturazione, quotaIncassata, t]);
 
   const opzioniTabella = viewMode === "table" ? (
     <div role="group" aria-label={t("Opzioni tabella commesse")} className="flex shrink-0 flex-wrap items-center gap-1.5 max-lg:p-3">
@@ -1820,7 +1905,8 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
               </button>}
               </div>
             </div>
-            {orderPerms.canViewMargins && <OrdersMarginSummary average={margineMedio} completed={margineConseguito}
+            {/* Il margine medio sta nel cerchio dei Costi: la riga a parte serve solo se quel riquadro non c'è. */}
+            {orderPerms.canViewMargins && !riquadriRiepilogo.includes("costi") && <OrdersMarginSummary average={margineMedio} completed={margineConseguito}
               loading={isEconomicStatsLoading || scopeMarginsPending} error={scopeMarginsError || isGlobalStatsError || isStatusesError} />}
             {(isGlobalStatsError || isStatusesError) && <div role="alert" className="mt-3 rounded-lg border border-amber-300/40 p-3 text-sm text-amber-100">{t("Riepilogo non disponibile.")} <button type="button" className="underline" onClick={()=>{void retryStatuses();void queryClient.invalidateQueries({queryKey:["orders-global-stats"]});}}>{t("Riprova")}</button></div>}
             {!isGlobalStatsError && !isStatusesError && <div className={`mt-1.5 grid grid-cols-1 gap-1.5 min-[380px]:grid-cols-2 ${analisiAperta ? "" : "xl:grid-cols-4"}`}>
@@ -1829,20 +1915,42 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                 const voce = CATALOGO_RIQUADRI.find(c => c.id === id);
                 const inAttesa = voce?.gruppo !== "commesse" ? numeriGeneraliPending : id === "fatturato" ? !elencoInizializzato || billingLoading
                   : isEconomicStatsLoading || ((voce?.permesso === "costi" || voce?.permesso === "margini") && scopeMarginsPending);
-                const ring = id === "incassato" && quotaIncassata != null ? { value: quotaIncassata, label: t("Quota incassata"), color: "green" as const }
-                  : id === "costi" && incidenzaCosti != null ? { value: incidenzaCosti, label: t("Costi commesse sul fatturato aziendale"), color: "amber" as const } : undefined;
+                const ring = id === "incassato" && quotaIncassata != null ? { value: quotaIncassata, label: t("Incassato sul totale acquisito"), color: "green" as const, didascalia: t("incassato"),
+                    spiegazione: t("Su 100 € acquisiti (IVA inclusa) ne hai già incassati {n}.", { n: String(Math.round(quotaIncassata)) }) }
+                  // Costi: quanto del venduto se ne va in costi diretti, sulle stesse commesse con cui si calcola il margine.
+                  : id === "costi" && incidenzaVariabili != null ? { value: incidenzaVariabili, label: t("Costi sul totale acquisito"), color: "amber" as const,
+                    spiegazione: t("Su 100 € acquisiti (senza IVA) {n} se ne vanno in costi diretti a fine lavori: materiali, ditte, persone. Per i cantieri aperti conta il costo previsto. Calcolato su {commesse} commesse.", { n: String(Math.round(incidenzaVariabili)), commesse: String(margineAFine?.count ?? 0) }) } : undefined;
                 const aliquoteMancanti = riepilogoPeriodo?.vat.missing ?? 0;
-                const ivato = id === "venduto" ? riepilogoPeriodo?.gross.sold
-                  : id === "incassato" ? riepilogoPeriodo?.gross.collected
-                  : id === "fatturato" ? kpiFatturazione?.fatturato_ytd_ivato : undefined;
+                const euro0 = (n: number | null | undefined) => n == null ? "—" : n.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+                const avvisoAliquote = aliquoteMancanti ? " " + t("{n} commesse senza aliquota IVA: l'imponibile è da verificare.", { n: String(aliquoteMancanti) }) : "";
+                const pct1 = (n: number | null) => n == null ? "—" : `${percentualeSincera(n)}%`;
+                const info = id === "venduto"
+                  ? t("Valore dei contratti, IVA inclusa. Senza IVA: {importo}.", { importo: euro0(riepilogoPeriodo?.vat.sold) }) + avvisoAliquote
+                    + (orderPerms.canViewMargins && margineAFine?.percentage != null ? " " + t("Margine cantieri a fine lavori (primo margine): ricavi meno costi diretti, prima dei costi fissi; non è l'EBITDA. Su 100 € acquisiti (senza IVA) ne restano {m}. Per i cantieri aperti conta il costo previsto nelle lavorazioni (o il registrato, se è più alto); per quelli finiti i costi veri. Calcolato su {n} commesse.", { m: String(Math.round(margineAFine.percentage)), n: String(margineAFine.count) })
+                      + (margineAFine.senzaPrevisto ? " " + t("{n} commesse aperte senza costo previsto completo sono escluse.", { n: String(margineAFine.senzaPrevisto) }) : "")
+                      + (margineConseguito.percentage != null ? " " + t("Sulle commesse completate: {perc}.", { perc: pct1(margineConseguito.percentage) }) : "") : "")
+                  : id === "incassato"
+                    ? t("Soldi ricevuti dai clienti, IVA inclusa. Il cerchio è la parte incassata del totale acquisito. Senza IVA: incassato {incassato}, da incassare {residuo}.", { incassato: euro0(nettoIncassato), residuo: euro0(nettoResiduo) }) + avvisoAliquote
+                  : id === "costi"
+                    ? t("Costi registrati sulle commesse, senza IVA (l'IVA sui costi si recupera). Non comprendono i costi fissi dell'azienda. «Da pagare» sono fatture ancora aperte, IVA compresa se dovuta: non vanno sommate ai costi.")
+                      + (orderPerms.canViewMargins ? " " + t("Il cerchio è la parte del totale acquisito che se ne va in costi diretti a fine lavori, su {n} commesse; il resto è il margine cantieri, che trovi sul Totale acquisito. Sulle commesse completate il margine è {margine} · {percentuale}.", {
+                        n: String(margineAFine?.count ?? 0), margine: euro0(margineConseguito.margin), percentuale: pct1(margineConseguito.percentage) }) : "")
+                  : id === "fatturato"
+                    ? t("Fatture emesse da tutta l'azienda, non solo sulle commesse. Senza IVA: {importo}.", { importo: euro0(kpiFatturazione?.fatturato_ytd) })
+                  : undefined;
                 return <OrdersSummaryCard key={id} id={id} title={v.titolo} value={v.valore}
-                  note={(id === "venduto" || id === "incassato") && aliquoteMancanti ? t("Imponibile da verificare · {n} aliquote mancanti", { n: String(aliquoteMancanti ?? "") }) : v.nota}
-                  alternateValue={ivato?.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 })}
+                  // Il margine sta sul Venduto (07/12/2026): è la parte del venduto che resta, non un dato dei costi.
+                  note={id === "costi" && incidenzaVariabili != null
+                    ? t("il {n}% del totale acquisito", { n: String(Math.round(incidenzaVariabili)) })
+                    : id === "venduto" && orderPerms.canViewMargins && margineAFine?.percentage != null
+                      ? t("{testo} · margine cantieri {m}%", { testo: v.nota, m: String(Math.round(margineAFine.percentage)) })
+                      : v.nota}
                   icon={v.icona} loading={inAttesa} ring={ring}
-                  info={id === "costi" ? (incidenzaCosti != null ? t("Il totale costi è imponibile. Il totale IVA inclusa non è disponibile nella fonte aggregata: non viene stimato con un’aliquota fissa. I costi registrati sono attribuiti alle commesse: non comprendono i costi fissi aziendali non imputati. I debiti ancora da pagare includono l’IVA se dovuta e non sono costi aggiuntivi da sommare. Il cerchio confronta i costi delle commesse con il fatturato aziendale, entrambi senza IVA.") : t("Il totale costi è imponibile. Il totale IVA inclusa non è disponibile nella fonte aggregata: non viene stimato con un’aliquota fissa. I costi registrati sono attribuiti alle commesse: non comprendono i costi fissi aziendali non imputati. I debiti ancora da pagare includono l’IVA se dovuta e non sono costi aggiuntivi da sommare.")) : id === "incassato" || id === "venduto" ? t("Imponibile ricavato scorporando l’IVA registrata su ciascuna commessa, senza usare un’aliquota unica. Il cerchio degli incassi usa imponibile incassato e residuo imponibile. Le aliquote mancanti richiedono verifica.") : undefined}>
-                  {id === "incassato" && <div className="text-xs text-blue-100"><div className="flex flex-wrap justify-between gap-x-2 gap-y-1"><span>{t("Da incassare · imponibile")}</span><strong className="font-semibold tabular-nums text-white">{isEconomicStatsLoading ? "…" : nettoResiduo == null ? "—" : nettoResiduo.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 })}</strong></div><div className="mt-1 flex flex-wrap justify-between gap-1 text-[10px] text-blue-100/80"><span>{t("IVA inclusa")}</span><span className="tabular-nums">{isEconomicStatsLoading ? "…" : valoriRiepilogo.da_incassare.valore}</span></div></div>}
+                  info={info}>
+                  {id === "incassato" && <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-blue-100"><span>{t("Da incassare")}</span><strong className="font-semibold tabular-nums text-white">{isEconomicStatsLoading ? "…" : valoriRiepilogo.da_incassare.valore}</strong></div>}
                   {id === "costi" && <>
-                    <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-blue-100"><span>{t("Da pagare · IVA se dovuta")}</span><strong className="font-semibold tabular-nums text-white">{costiDaPagare.isError ? "—" : costiDaPagare.isPending ? "…" : (costiDaPagare.data ?? 0).toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 })}</strong></div>
+                    {fissiSulFatturato != null && <div className="mb-0.5 flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-blue-100" title={t("Dal Controllo di Gestione: costi fissi dell'anno (affitti, personale d'ufficio, ammortamenti…) divisi per il fatturato senza IVA.")}><span>{t("Costi fissi")}</span><strong className="font-semibold tabular-nums text-white">{t("il {n}% del fatturato", { n: String(Math.round(fissiSulFatturato)) })}</strong></div>}
+                    <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-blue-100"><span>{t("Da pagare")}</span><strong className="font-semibold tabular-nums text-white">{costiDaPagare.isError ? "—" : costiDaPagare.isPending ? "…" : (costiDaPagare.data ?? 0).toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 })}</strong></div>
                     {costiDaPagare.isError && <button type="button" onClick={() => void costiDaPagare.refetch()} className="mt-1 text-xs text-amber-200 underline">{t("Costi da pagare non disponibili · Riprova")}</button>}
                   </>}
                 </OrdersSummaryCard>;
@@ -2023,6 +2131,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                 companyId={effectiveCompany?.id}
                 isDeleting={deleteOrderMutation.isPending}
                 orderCosts={orderCostsMap}
+                costiPrevisti={costiPrevisti}
                 costsState={scopeMarginsError || errorePerimetro ? "error" : scopeMarginsPending ? "loading" : "ready"}
                 statuses={statuses}
                 onBulkStatusChange={handleBulkStatusChange}

@@ -8,7 +8,7 @@ import {LavoriMisureSubDialog} from "./LavoriMisureSubDialog";
 import {VerbaleSalSubDialog} from "./VerbaleSalSubDialog";
 import type {SALSubappaltatore} from "@/types/subappaltatori";
 import {usePermissions} from "@/hooks/usePermissions";
-import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { chiaviContratti, useContrattiSubappaltatore } from "@/hooks/useContrattiSubappaltatore";
 import { Link } from "react-router-dom";
 /**
  * I contratti di un subappaltatore, uno per ogni commessa su cui lavora: elenco,
@@ -42,6 +42,7 @@ import { caricaDatiSocietari, righeSocietarie } from "../../../supabase/function
 import { CondizioniContrattoDialog } from "./CondizioniContrattoDialog";
 import { vesteContratto } from "@/lib/subappaltatori/vesteContratto";
 import { clienteCommessa } from "@/lib/subappaltatori/clienteCommessa";
+import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 import { riepilogoContratto, type RiepilogoContratto } from "@/lib/subappaltatori/riconciliazioneContratto";
 import { chiavePiva, imponibileFattura, testoFattura, type SalCtrl } from "@/lib/subappaltatori/controlloFatturaSubappalto";
 import { fatturePerSalSub, valoriPivaSub, type FatturaContrattoSub } from "@/lib/subappaltatori/fattureSalContratto";
@@ -51,6 +52,8 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface ContrattoCompleto {
   id: string;
+  /** Creato per registrare i SAL di una ditta che lavora senza contratto scritto (10/12/2026). */
+  senza_documento?: boolean | null;
   company_id: string;
   subappaltatore_id: string;
   order_id: string;
@@ -111,38 +114,6 @@ const STATI: Record<ContrattoCompleto["stato"], { label: string; cls: string }> 
 const euro = (v: number) => (Number(v) || 0).toLocaleString(intlCampo(), { style: "currency", currency: "EUR", useGrouping: true });
 const dataIT = (d: string | null) => (d ? d.slice(0, 10).split("-").reverse().join("/") : "—");
 const oggi = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
-
-export const chiaviContratti = {
-  elenco: (subId: string | undefined) => ["contratti-sub", subId] as const,
-  salTutti: (subId: string | undefined) => ["sal-sub-tutti", subId] as const,
-};
-
-/** Tutti i contratti del subappaltatore, il più recente prima. */
-export function useContrattiSubappaltatore(subId: string | undefined) {
-  const companyId = useEffectiveCompanyId();
-  return useQuery({
-    queryKey: [...chiaviContratti.elenco(subId), companyId],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("contratti_subappalto" as never)
-        .select("*, commessa:orders!contratti_subappalto_order_id_fkey(order_code, description, work_address, client_name, client_company, customer:profiles!orders_customer_id_fkey(first_name, last_name))")
-        .eq("subappaltatore_id", subId!)
-        .eq("company_id",companyId!)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      const contratti = (data ?? []) as unknown as ContrattoCompleto[];
-      // Chi ha la scheda Subappaltatori ma non Commesse non legge gli ordini: il contratto dice
-      // comunque a quale cantiere si riferisce.
-      const senzaCommessa = [...new Set(contratti.filter((c) => !c.commessa && c.order_id).map((c) => c.order_id as string))];
-      if (!senzaCommessa.length) return contratti;
-      const { data: etichette, error: erroreEtichette } = await supabase.rpc("subappalto_etichette_commesse" as never, { p_order_ids: senzaCommessa } as never);
-      if (erroreEtichette) throw erroreEtichette;
-      const perOrdine = new Map(((etichette ?? []) as unknown as Array<{ order_id: string } & NonNullable<ContrattoCompleto["commessa"]>>).map((e) => [e.order_id, e]));
-      return contratti.map((c) => (c.commessa ? c : { ...c, commessa: perOrdine.get(c.order_id as string) ?? null }));
-    },
-    enabled: !!subId && !!companyId,
-  });
-}
 
 function useFirmeSubappalto(subId: string, ids: string[]) {
   return useQuery({
@@ -213,7 +184,7 @@ async function scaricaFirmato(richiestaId: string) {
 }
 
 export function ContrattiSubappalto({
-  companyId, sub, selezionatoId, onSeleziona, onApriContabilita, onApriAnagrafica, richiestaApertura, onAperturaGestita, invioRichiesto, onInvioGestito,
+  companyId, sub, onSeleziona, onApriContabilita, onApriAnagrafica, richiestaApertura, onAperturaGestita, invioRichiesto, onInvioGestito,
 }: {
   richiestaApertura?: string | null;
   /** Il contratto per cui aprire subito l'invio in firma (da «Affida e manda il contratto»). */
@@ -317,10 +288,9 @@ export function ContrattiSubappalto({
       const filtri = [ids.length ? `contratto_subappalto_id.in.(${ids.join(",")})` : null,
         ...valoriPivaSub(pivaSub).map(piva => `cedente_piva.ilike.${piva}`)].filter(Boolean).join(",");
       if (!filtri) return [];
-      const { data, error } = await supabase.from("fatture_ricevute")
+      const data = await loadCatalogPages((from, to) => supabase.from("fatture_ricevute")
         .select("id, company_id, cedente_piva, numero_fattura, data_fattura, imponibile_totale, totale_documento, tipo_documento, contratto_subappalto_id, sal_subappaltatore_id, subappalto_acconto, cedente_ragione_sociale, stato, righe, note")
-        .eq("company_id", companyId).or(filtri).order("data_fattura", { ascending: false }).limit(200);
-      if (error) throw error;
+        .eq("company_id", companyId).or(filtri).order("data_fattura", { ascending: false }).order("id").range(from, to));
       return (data ?? []).map(({ righe, note, ...f }) => ({ ...f, testo: testoFattura({ righe, note }) })) as FatturaContrattoSub[];
     },
     enabled: !!pivaSub || ids.length > 0,
@@ -341,7 +311,7 @@ export function ContrattiSubappalto({
     if (!nuove.length) return;
     void qc.invalidateQueries({ queryKey: chiaviContratti.elenco(sub.id) });
     toast.success(nuove.length === 1 ? t("{nome} ha firmato il contratto.", { nome: nuove[0].signer_name ?? t("La ditta") }) : t("{n} contratti firmati.", { n: nuove.length }));
-  }, [richieste, caricoFirme, erroreFirme, qc, sub.id]);
+  }, [richieste, caricoFirme, erroreFirme, qc, sub.id, t]);
 
   const { data: azienda } = useQuery({
     queryKey: ["contratto-sub-azienda", companyId],
@@ -395,12 +365,15 @@ export function ContrattiSubappalto({
     if (!invioRichiesto || caricoIva || caricoModello || erroreModello || caricoFirme) return;
     const c = contratti.find((x) => x.id === invioRichiesto);
     if (!c) return;
-    onInvioGestito?.();
-    const r = richiestaDi(c.id);
-    if (c.firmato_il || (r && ["pending", "otp_verified"].includes(r.status))) return;
-    setInvio({ c, nome: c.referente_subappaltatore || sub.responsabile || "", email: sub.pec || sub.email || "", telefono: sub.telefono || "" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [invioRichiesto, caricoIva, caricoModello, erroreModello, caricoFirme, contratti]);
+    // Consuma la richiesta di apertura solo se la scheda è ancora montata e i dati sono aggiornati.
+    const frame = requestAnimationFrame(() => {
+      onInvioGestito?.();
+      const r = richieste.find(x => x.contratto_subappalto_id === c.id);
+      if (c.firmato_il || (r && ["pending", "otp_verified"].includes(r.status))) return;
+      setInvio({ c, nome: c.referente_subappaltatore || sub.responsabile || "", email: sub.pec || sub.email || "", telefono: sub.telefono || "" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [invioRichiesto, caricoIva, caricoModello, erroreModello, caricoFirme, contratti, richieste, onInvioGestito, sub]);
 
   const riepiloghi = useMemo(() => new Map<string, RiepilogoContratto>(contratti.map((c) => [
     c.id,
@@ -855,7 +828,7 @@ export function ContrattiSubappalto({
                       <FileText aria-hidden="true" className="size-5" />
                     </div>
                     <div className="min-w-0 space-y-1">
-                      <DialogTitle className="break-words text-lg sm:text-xl">{c.numero_contratto || t("Contratto di subappalto")}</DialogTitle>
+                      <DialogTitle className="break-words text-lg sm:text-xl">{c.numero_contratto || (c.senza_documento ? t("Senza contratto scritto") : t("Contratto di subappalto"))}</DialogTitle>
                       <DialogDescription className="break-words">
                         {[c.commessa?.order_code, c.commessa?.description].filter(Boolean).join(" · ") || t("Contratto di subappalto")}
                       </DialogDescription>
@@ -1034,8 +1007,8 @@ export function ContrattiSubappalto({
 
                   <TabsContent value="fatture" className="mt-0 space-y-3">
                     {datiContabiliDisponibili && (
-                      <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-xl border bg-border">
-                        {([["SAL approvati", r.approvato], ["Fatturato", r.fatturato], ["Pagato", r.pagato]] as const).map(([label, amount]) => (
+                      <dl className="grid grid-cols-2 sm:grid-cols-3 gap-px overflow-hidden rounded-xl border bg-border">
+                        {([["SAL approvati", r.approvato], ["Fatturato", r.fatturato], ["Pagato", r.pagato], ["Maturato da fatturare", r.maturatoNonFatturato], ["Residuo su approvato", r.residuoSuApprovato]] as const).map(([label, amount]) => (
                           <div key={label} className="bg-muted px-2.5 py-2 sm:px-4 sm:py-3">
                             <dt className="text-xs text-muted-foreground">{t(label)}</dt>
                             <dd className="mt-0.5 text-sm font-semibold tabular-nums sm:text-base">{euro(amount)}</dd>
@@ -1367,7 +1340,7 @@ export function LavoriSubappaltatore({ subId, onApriCommessa, onApriContratto }:
     queryKey: [...chiaviContratti.salTutti(subId), ids.join(",")],
     queryFn: async () => {
       const { data, error } = await supabase.from("sal_subappaltatori" as never)
-        .select("id, contratto_id, numero_sal, importo_lordo, ritenuta_importo, acconto_recuperato, importo_netto, pagato_registrato, stato").in("contratto_id", ids);
+        .select("id, contratto_id, numero_sal, importo_lordo, oneri_quota, ritenuta_importo, acconto_recuperato, importo_netto, pagato_registrato, stato").in("contratto_id", ids);
       if (error) throw error;
       return (data ?? []) as unknown as Array<{ id: string; contratto_id: string; numero_sal: number; importo_lordo: number; ritenuta_importo: number; importo_netto: number; pagato_registrato?: number | null; stato: string }>;
     },
@@ -1388,7 +1361,7 @@ export function LavoriSubappaltatore({ subId, onApriCommessa, onApriContratto }:
     queryKey: ["fatture-sub-lavori", subId, ids.join(",")],
     queryFn: async () => {
       const { data, error } = await supabase.from("fatture_ricevute" as never)
-        .select("id, imponibile_totale, totale_documento, tipo_documento, contratto_subappalto_id, sal_subappaltatore_id, subappalto_acconto")
+        .select("id, stato, imponibile_totale, totale_documento, tipo_documento, contratto_subappalto_id, sal_subappaltatore_id, subappalto_acconto")
         .in("contratto_subappalto_id" as never, ids as never);
       if (error) throw error;
       return (data ?? []) as unknown as Array<{ id: string; imponibile_totale: number | null; totale_documento: number | null; tipo_documento: string | null; contratto_subappalto_id: string | null; sal_subappaltatore_id: string | null; subappalto_acconto: boolean | null }>;

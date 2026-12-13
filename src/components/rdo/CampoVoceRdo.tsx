@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { OfficeSelect } from "@/components/orders/OfficeSelect";
 import { opzioniUnita, unitaNormalizzata } from "@/lib/orders/rigaAcquisto";
@@ -53,6 +54,42 @@ function Cella({ campo, valore, disabled, onSave }: Props) {
     />;
   }
 
+  const salva = async (input: HTMLInputElement | HTMLTextAreaElement) => {
+    if (saving.current || disabled) return;
+    const raw = input.value.trim();
+    const next = numerico ? Number(raw) : raw;
+    if ((numerico && (!raw || !Number.isFinite(next) || Number(next) <= 0)) || (!numerico && !raw)) {
+      input.value = String(valore);
+      toast.error(numerico ? t("Indica una quantità maggiore di zero.") : campo === "descrizione" ? t("Inserisci la descrizione dell’articolo.") : t("Inserisci l’unità di misura."));
+      return;
+    }
+    if (String(next) === String(valore)) { input.value = String(valore); return; }
+    saving.current = true;
+    setBusy(true);
+    try {
+      await onSave(next);
+      input.value = String(next);
+    } catch {
+      input.value = String(valore);
+      toast.error(t("Voce non salvata. Ho ripristinato il valore precedente: riprova."));
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  };
+
+  if (campo === "descrizione") {
+    return <Textarea
+      aria-label={label}
+      aria-busy={busy}
+      defaultValue={valore}
+      disabled={disabled || busy}
+      rows={1}
+      className="min-h-9 min-w-0 flex-1 resize-y py-2 text-sm"
+      onBlur={async e => salva(e.currentTarget)}
+    />;
+  }
+
   return <Input
     aria-label={label}
     aria-busy={busy}
@@ -61,30 +98,7 @@ function Cella({ campo, valore, disabled, onSave }: Props) {
     step={numerico ? "any" : undefined}
     defaultValue={valore}
     disabled={disabled || busy}
-    className={numerico ? "w-20 text-right" : campo === "descrizione" ? "min-w-0 flex-1" : "w-16"}
-    onBlur={async e => {
-      if (saving.current || disabled) return;
-      const input = e.currentTarget;
-      const raw = input.value.trim();
-      const next = numerico ? Number(raw) : raw;
-      if ((numerico && (!raw || !Number.isFinite(next) || Number(next) <= 0)) || (!numerico && !raw)) {
-        input.value = String(valore);
-        toast.error(numerico ? t("Indica una quantità maggiore di zero.") : campo === "descrizione" ? t("Inserisci la descrizione dell’articolo.") : t("Inserisci l’unità di misura."));
-        return;
-      }
-      if (String(next) === String(valore)) { input.value = String(valore); return; }
-      saving.current = true;
-      setBusy(true);
-      try {
-        await onSave(next);
-        input.value = String(next);
-      } catch {
-        input.value = String(valore);
-        toast.error(t("Voce non salvata. Ho ripristinato il valore precedente: riprova."));
-      } finally {
-        saving.current = false;
-        setBusy(false);
-      }
-    }}
+    className={numerico ? "w-20 text-right" : "w-16"}
+    onBlur={async e => salva(e.currentTarget)}
   />;
 }

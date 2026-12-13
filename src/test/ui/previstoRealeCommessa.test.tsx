@@ -22,6 +22,7 @@ const confronto = confrontoPrevistoReale({
   inizioLavori: "2025-10-07", fineLavori: "2025-11-05", oggi: "2026-11-24",
 });
 
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 vi.mock("@/hooks/usePrevisioneLavoriCommessa", () => ({
   usePrevistoReale: () => ({
     salvata: { created_at: "2026-11-24T07:38:31Z", variante_nome: "Proposta A", versione: 8 },

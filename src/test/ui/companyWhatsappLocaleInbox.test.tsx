@@ -8,6 +8,13 @@ import {
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+const draftFiles = vi.hoisted(() => new Map<string, File[]>());
+vi.mock("@/lib/conversazioni/bozzaEmail", () => ({
+  leggiFileBozza: async (key: string) => draftFiles.get(key) ?? [],
+  salvaFileBozza: async (key: string, files: File[]) => { draftFiles.set(key, files); },
+}));
+const identity = vi.hoisted(() => ({ id: "qa-user" }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: identity }) }));
 const api = vi.hoisted(() => ({
   invoke: vi.fn(),
   status: { enabled: true, suspended: false, sessions: [{ id: "s", state: "connected", phone: "393339999999" }] },
@@ -50,18 +57,21 @@ function readData(action: string, params: Record<string, unknown> = {}):
   }
   return undefined;
 }
-function mount(canSend = true) {
+function mount(canSend = true, companyId = "a") {
   return render(
     <QueryClientProvider
       client={new QueryClient({
         defaultOptions: { queries: { retry: false } },
       })}
     >
-      <Inbox companyId="a" canSend={canSend} />
+      <Inbox companyId={companyId} canSend={canSend} />
     </QueryClientProvider>,
   );
 }
 beforeEach(() => {
+  identity.id = "qa-user";
+  sessionStorage.clear();
+  draftFiles.clear();
   api.status.suspended = false;
   api.invoke.mockReset();
   api.invoke.mockImplementation(async (
@@ -72,6 +82,50 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("Company WhatsApp inbox draft and permissions", () => {
+  it("restores separate text and attachments after changing chat and reopening the inbox", async () => {
+    const view = mount();
+    fireEvent.click(await screen.findByRole("button", { name: messages[0].chat_id }));
+    await waitFor(() => expect(screen.getByLabelText("Risposta WhatsApp Locale")).not.toBeDisabled());
+    fireEvent.change(screen.getByLabelText("Risposta WhatsApp Locale"), { target: { value: "Bozza A" } });
+    const file = new File(["PDF dimostrativo"], "bozza-a.pdf", { type: "application/pdf" });
+    fireEvent.change(screen.getByLabelText("Foto o PDF, massimo 8 MB"), { target: { files: [file] } });
+    fireEvent.click(screen.getByRole("button", { name: messages[1].chat_id }));
+    await waitFor(() => expect(screen.getByLabelText("Risposta WhatsApp Locale")).not.toBeDisabled());
+    expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("");
+    expect(screen.queryByText("bozza-a.pdf")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Risposta WhatsApp Locale"), { target: { value: "Bozza B" } });
+    fireEvent.click(screen.getByRole("button", { name: messages[0].chat_id }));
+    expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("Bozza A");
+    expect(await screen.findByText("Allegato: bozza-a.pdf")).toBeInTheDocument();
+    view.unmount();
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: messages[1].chat_id }));
+    expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("Bozza B");
+    fireEvent.click(screen.getByRole("button", { name: messages[0].chat_id }));
+    expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("Bozza A");
+    expect(await screen.findByText("Allegato: bozza-a.pdf")).toBeInTheDocument();
+    expect(api.invoke.mock.calls.filter(([action]) => action === "send_text" || action === "send_media")).toHaveLength(0);
+  });
+
+  it("isolates drafts across companies and signed-in users", async () => {
+    let view = mount();
+    fireEvent.click(await screen.findByRole("button", { name: messages[0].chat_id }));
+    fireEvent.change(screen.getByLabelText("Risposta WhatsApp Locale"), { target: { value: "Solo azienda A" } });
+    view.unmount();
+    view = mount(true, "b");
+    fireEvent.click(await screen.findByRole("button", { name: messages[0].chat_id }));
+    expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("");
+    view.unmount();
+    identity.id = "another-user";
+    view = mount();
+    fireEvent.click(await screen.findByRole("button", { name: messages[0].chat_id }));
+    expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("");
+    view.unmount();
+    identity.id = "qa-user";
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: messages[0].chat_id }));
+    expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("Solo azienda A");
+  });
   it("shows inbound previews, the Local provider and the receiving company number",async()=>{
     mount();
     const thread=await screen.findByRole("button",{name:messages[0].chat_id});
@@ -109,6 +163,7 @@ describe("Company WhatsApp inbox draft and permissions", () => {
     fireEvent.change(screen.getByLabelText("Risposta WhatsApp Locale"), {
       target: { value: "Draft A" },
     });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Invia con questo numero WhatsApp Locale" })).toBeEnabled());
     fireEvent.click(
       screen.getByRole("button", {
         name: "Invia con questo numero WhatsApp Locale",
@@ -124,6 +179,8 @@ describe("Company WhatsApp inbox draft and permissions", () => {
     expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue(
       "Draft B",
     );
+    fireEvent.click(screen.getByRole("button", { name: messages[0].chat_id }));
+    expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("");
   });
   it("preserves edits to the current draft made while an older version was sending", async () => {
     let finish: () => void = () => {};
@@ -143,6 +200,7 @@ describe("Company WhatsApp inbox draft and permissions", () => {
     fireEvent.change(screen.getByLabelText("Risposta WhatsApp Locale"), {
       target: { value: "Original" },
     });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Invia con questo numero WhatsApp Locale" })).toBeEnabled());
     fireEvent.click(
       screen.getByRole("button", {
         name: "Invia con questo numero WhatsApp Locale",
@@ -185,6 +243,7 @@ describe("Company WhatsApp inbox draft and permissions", () => {
     fireEvent.change(screen.getByLabelText("Risposta WhatsApp Locale"), {
       target: { value: "Original" },
     });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Invia con questo numero WhatsApp Locale" })).toBeEnabled());
     fireEvent.click(
       screen.getByRole("button", {
         name: "Invia con questo numero WhatsApp Locale",
@@ -288,5 +347,36 @@ describe("Company WhatsApp paginated history", () => {
     );
     expect(await screen.findByRole("button", { name: messages[1].chat_id }))
       .toBeInTheDocument();
+  });
+});
+
+describe("Company WhatsApp conversation refresh", () => {
+  it("filters by preview and displays readable phone numbers instead of technical chat IDs",async()=>{
+    mount();
+    const first=await screen.findByRole("button",{name:messages[0].chat_id});
+    expect(first).toHaveTextContent("+393331111111");
+    expect(first).not.toHaveTextContent("@c.us");
+    fireEvent.change(screen.getByLabelText("Cerca conversazioni"),{target:{value:"111111"}});
+    expect(screen.queryByRole("button",{name:messages[1].chat_id})).toBeNull();
+    fireEvent.change(screen.getByLabelText("Cerca conversazioni"),{target:{value:"nessuna corrispondenza"}});
+    expect(screen.getByText("Nessuna conversazione corrisponde alla ricerca.")).toBeInTheDocument();
+  });
+  it("reloads the persisted outgoing message in both the chat and the thread list after sending",async()=>{
+    let rows=messages.slice();
+    api.invoke.mockImplementation(async(action:string,_company:string,params:Record<string,unknown>)=>{
+      if(action === "threads") return {threads:[...new Map(rows.map(m=>[m.chat_id,m] as const).reverse()).values()],next_cursor:null};
+      if(action === "thread_messages") return {messages:rows.filter(m=>m.chat_id === params.chat_id),next_cursor:null};
+      if(action === "send_text") {rows=[{...messages[0],id:"sent-message",body:String(params.text),direction:"outbound",status:"sent",created_at:"2026-12-03T19:00:00Z"},...rows];return {ok:true};}
+      return {ok:true};
+    });
+    mount();
+    fireEvent.click(await screen.findByRole("button",{name:messages[0].chat_id}));
+    fireEvent.change(screen.getByLabelText("Risposta WhatsApp Locale"),{target:{value:"Conferma sopralluogo"}});
+    await waitFor(() => expect(screen.getByRole("button", { name: "Invia con questo numero WhatsApp Locale" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button",{name:"Invia con questo numero WhatsApp Locale"}));
+    await waitFor(()=>expect(screen.getByRole("log",{name:"Messaggi della conversazione"})).toHaveTextContent("Conferma sopralluogo"));
+    await waitFor(()=>expect(screen.getByRole("button",{name:messages[0].chat_id})).toHaveTextContent("In uscita: Conferma sopralluogo"));
+    expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("");
+    expect(screen.getByText(/Accettato dal provider/)).toBeInTheDocument();
   });
 });

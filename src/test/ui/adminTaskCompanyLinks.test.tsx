@@ -20,6 +20,12 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 afterEach(cleanup);
 describe("Collegamenti delle attività interne", () => {
+  it("apre dalla scheda soltanto le attività del cliente indicato nell'URL", () => {
+    render(<MemoryRouter initialEntries={["/admin/attivita?tab=tutte&company=customer"]}><AdminCSTasks /></MemoryRouter>);
+    expect(screen.getByText("Attività cliente")).toBeInTheDocument();
+    expect(screen.queryByText("Attività piattaforma")).not.toBeInTheDocument();
+    expect(screen.queryByText("Attività da verificare")).not.toBeInTheDocument();
+  });
   it("non collega l'azienda tecnica esclusa dal portafoglio e conserva il link ai clienti", () => {
     render(<MemoryRouter><AdminCSTasks /></MemoryRouter>);
     expect(screen.getByText("Attività interna")).toBeInTheDocument();

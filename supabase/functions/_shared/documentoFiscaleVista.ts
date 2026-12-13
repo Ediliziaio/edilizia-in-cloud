@@ -188,6 +188,8 @@ export interface VoceRiferimento {
  */
 export function vociRiferimenti(doc: Record<string, unknown>): VoceRiferimento[] {
   const voci: VoceRiferimento[] = [];
+  const rif = doc.fattura_riferimento as { numero?: string; data?: string } | null | undefined;
+  if (doc.tipo === "nota_credito" && rif?.numero) voci.push({ etichetta: "Fattura di riferimento", valore: `${rif.numero}${rif.data ? ` del ${rif.data.split("-").reverse().join("/")}` : ""}` });
   const snap = (doc.cliente_snapshot ?? {}) as Record<string, unknown>;
   const ufficio = snap.ufficio_pa as Record<string, unknown> | null | undefined;
   const codiceUfficio = pulito(ufficio?.codice) || (snap.tipo_cliente === "PA" ? pulito(snap.codice_sdi) : "");
@@ -240,7 +242,7 @@ export function vociRiferimenti(doc: Record<string, unknown>): VoceRiferimento[]
   }
 
   const collegata = doc.fattura_collegata as Record<string, unknown> | null | undefined;
-  if (collegata && pulito(collegata.numero)) {
+  if (!rif?.numero && collegata && pulito(collegata.numero)) {
     voci.push({
       etichetta: "Documento rettificato",
       valore: [`n. ${pulito(collegata.numero)}`, pulito(collegata.data) ? `del ${dataBreve(collegata.data)}` : null].filter(Boolean).join(" · "),
@@ -382,7 +384,8 @@ export function cssFoglio(t: TemaFattura, scalaLogo: unknown = 100, allineamento
 .fd-voci td { padding: 1.9mm 2mm; border-bottom: 1px solid #e2e8f0; color: #1e293b; }
 .fd-voci tr { break-inside: avoid; page-break-inside: avoid; }
 .fd-voci .fd-n { width: 7mm; color: #94a3b8; }
-.fd-voci .fd-descrizione { overflow-wrap: anywhere; }
+/* pre-line: l'a capo scritto nel campo «Descrizione» dell'editor (nome prodotto, poi le frasi) resta un a capo nel documento. */
+.fd-voci .fd-descrizione { overflow-wrap: anywhere; white-space: pre-line; }
 .fd-foglio .fd-d { text-align: right; white-space: nowrap; }
 .fd-foglio .fd-c { text-align: center; white-space: nowrap; }
 .fd-voci td.fd-importo { font-weight: 600; color: #0f172a; }

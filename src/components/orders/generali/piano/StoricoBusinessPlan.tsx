@@ -40,8 +40,10 @@ export function StoricoBusinessPlan({ generaleId, versioneId }: { generaleId: st
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+  // Senza importazioni la sezione era vuota, «(0)» (07/12/2026): compare dalla prima.
+  if (q.isSuccess && (q.data?.length ?? 0) === 0) return null;
   return (
-    <details className="rounded-lg border p-3 text-sm">
+    <details className="generale-freccia-apribile rounded-lg border p-3 text-sm">
       <summary className="cursor-pointer font-medium">
         {t("Originali e storico importazioni ({n})", { n: q.data?.length ?? 0 })}
       </summary>

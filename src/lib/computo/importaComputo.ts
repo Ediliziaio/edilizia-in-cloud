@@ -211,8 +211,10 @@ export function vociDaEstrazioneAi(estratte: ReadonlyArray<{
   codice_voce: string | null; codice_prezzario: string | null;
 }>): VoceEditor[] {
   return estratte.map(v => {
-    const descrizione = [v.descrizione_breve, v.descrizione_estesa].map(s => s?.trim() ?? "")
-      .filter((s, n, tutte) => !!s && tutte.indexOf(s) === n).join("\n");
+    const breve = v.descrizione_breve.trim(), estesa = v.descrizione_estesa?.trim() ?? "";
+    const normalizza = (s: string) => s.replace(/\s+/g, " ").toLocaleLowerCase("it");
+    const descrizione = estesa && normalizza(estesa).startsWith(normalizza(breve)) ? estesa
+      : [breve, estesa].filter(Boolean).join("\n");
     const unita = (v.unita_misura ?? "").trim().slice(0, 40);
     const prezzo = Number.isFinite(v._prezzoImpresa) && (v._prezzoImpresa ?? 0) > 0 ? v._prezzoImpresa! : v.prezzo_unitario_computo;
     return {

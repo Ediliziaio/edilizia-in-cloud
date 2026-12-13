@@ -25,10 +25,11 @@ import { prezzoSubappalto } from "@/lib/subappaltatori/prezzoDalComputo";
 import { FRASE_FONTI_PREZZO } from "@/lib/subappaltatori/prezziOfferta";
 import { giorniPrevisti, type AmbitoLavoro } from "@/lib/orders/previsionaleLavoro";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 import { formatCurrency } from "@/lib/formatters";
 import { parseAssignmentAmount } from "@/lib/orders/assignmentAmounts";
 import { contrattoDellaDitta, periodoFasi, schedeSicurezzaDitta, type AffidamentoPerContratto, type SchedaSicurezza, type SottofaseLavoro, type VoceLavoro } from "@/lib/orders/ditteLavori";
-import { chiaveAffidamenti, statoVoce } from "@/lib/subappaltatori/affidamentiCommessa";
+import { quoteAttivita, chiaveAttivita, descrizioneAttivita, chiaveAffidamenti, statoVoce } from "@/lib/subappaltatori/affidamentiCommessa";
 import { chiaveDescrizione, unitaPerListino } from "@/lib/subappaltatori/abbinamentoListino";
 import { useDatiAffidaContratto } from "@/hooks/useDatiAffidaContratto";
 import { useAuth } from "@/contexts/AuthContext";
@@ -40,6 +41,7 @@ import { chiaveVociPreviste, useVociPrevisteFasi } from "@/hooks/useVociPreviste
 import { refreshWorkQueries } from "@/lib/orders/refreshWorkQueries";
 import { MacrofasiSubappalto } from "@/components/subappaltatori/MacrofasiSubappalto";
 import { totaleElencoLavori, type RigaElencoLavori } from "@/lib/subappaltatori/contrattoSubappaltoHtml";
+import { AttivitaAffidamento } from "./AttivitaAffidamento";
 import { OfficeSelect } from "./OfficeSelect";
 import { ComputoSubappaltoAnteprima, type AnteprimaSubappalto } from "./ComputoSubappaltoAnteprima";
 import type { RichiestaDaLavorazioni } from "@/lib/subappaltatori/richiesteDaLavorazioni";
@@ -116,6 +118,7 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
   const computoOrigine = offerta ?? partenza?.richiesta;
   const righeOrigine = computoOrigine?.righe.filter((r) => !offerta || offerta.offerta?.prezzi[r.id] != null) ?? [];
   const righeMisurate = righeOrigine.filter((r) => r.ambito.startsWith("v:"));
+  const [attivita, setAttivita] = useState(computoOrigine?.attivita ?? "");
   const [ditta, setDitta] = useState(dittaFissa?.id ?? "");
   const [comprendeScelto, setComprende] = useState<"posa" | "fornitura_e_posa" | null>(null);
   const comprende = comprendeScelto ?? righeOrigine[0]?.comprende ?? "posa";
@@ -162,14 +165,15 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
   const [aiInCorso, setAiInCorso] = useState(0);
 
   const lista = useMemo(() => affidamenti.data ?? [], [affidamenti.data]);
+  const listaAttivita = useMemo(() => quoteAttivita(lista, attivita), [lista, attivita]);
   const residua = useMemo(() => {
     const m = new Map<string, number>();
-    for (const v of voci) m.set(v.id, statoVoce({ ...v, importo: v.importo, costo_materiali: v.costo_materiali }, lista).residua);
+    for (const v of voci) m.set(v.id, statoVoce({ ...v, importo: v.importo, costo_materiali: v.costo_materiali }, listaAttivita).residua);
     return m;
-  }, [voci, lista]);
+  }, [voci, listaAttivita]);
   // Revisione dell'11/11/2026: una quota in bozza della stessa ditta (da «Chi fa cosa» o da un tentativo non finito)
   // fa parte della riga. Prima affida_voci la sommava alla quantità scritta e il contratto riportava il doppio.
-  const proprieBozza = useMemo(() => new Map(lista.filter((a) => a.subappaltatore_id === ditta && a.stato === "bozza" && !a.contratto_id).map((a) => [a.voce_id, a])), [lista, ditta]);
+  const proprieBozza = useMemo(() => new Map(listaAttivita.filter((a) => a.subappaltatore_id === ditta && a.stato === "bozza" && !a.contratto_id).map((a) => [a.voce_id, a])), [listaAttivita, ditta]);
   const residuaRiga = (id: string) => (residua.get(id) ?? 0) + (proprieBozza.get(id)?.quantita ?? 0);
   const libere = useMemo(() => voci.filter((v) => (residua.get(v.id) ?? 0) + (proprieBozza.get(v.id)?.quantita ?? 0) > 0.0005), [voci, residua, proprieBozza]);
   const scelteAutomatiche = useMemo(() => {
@@ -209,10 +213,10 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
   const sceltiOrdinati = useMemo(() => libere.filter((v) => scelte.has(v.id)), [libere, scelte]);
   const chiavePrezzi = sceltiOrdinati.map((v) => `${v.id}:${tariffaUsata(v.id) ?? ""}`).join(",");
   const proposti = useQuery({
-    queryKey: ["affidamento-prezzi-proposti", orderId, ditta, chiavePrezzi],
+    queryKey: ["affidamento-prezzi-proposti", orderId, ditta, chiavePrezzi, chiaveAttivita(attivita)],
     // Anche per la sola richiesta: non per riempire prezzi (lì non ce ne sono), ma per dire
     // quanto vale a listino della ditta quello che le stiamo chiedendo di quotare (29/11/2026).
-    enabled: !!ditta && sceltiOrdinati.length > 0,
+    enabled: !attivita.trim() && !!ditta && sceltiOrdinati.length > 0,
     queryFn: async (): Promise<Map<string, { prezzo: number | null; origine: string }>> => {
       const { data, error } = await db.rpc("affidamento_prezzi_proposti", {
         p_order: orderId, p_subappaltatore: ditta,
@@ -225,7 +229,7 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
 
   // L'AI cerca nel listino le voci scelte che non ci sono collegate: da sola, a gruppi di 40, una volta per voce.
   useEffect(() => {
-    if (soloRichiesta) return;
+    if (soloRichiesta || attivita.trim()) return;
     const da = sceltiOrdinati.filter((v) => !v.tariffa_id && !chieste.current.has(v.id)).map((v) => v.id);
     if (!da.length) return;
     const t = setTimeout(() => {
@@ -243,7 +247,7 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
       }
     }, 700);
     return () => clearTimeout(t);
-  }, [sceltiOrdinati, orderId, soloRichiesta]);
+  }, [sceltiOrdinati, orderId, soloRichiesta, attivita]);
 
   const gruppiVisibili = faseAttiva ? gruppi.filter(({ fase }) => fase.id === faseAttiva) : gruppi;
   const fasiVisibili = revisioneVociScelte && !mostraTutteVoci
@@ -292,7 +296,7 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
   const prezziPerVoce = new Map(sceltiOrdinati.map((v) => [v.id, parametroPrezzo(v)]));
   const prezzoDi = (id: string) => prezziPerVoce.get(id)?.valore ?? null;
   const righe: RigaTabella[] = sceltiOrdinati.map((v) => ({ voceId: v.id, quantita: quantitaDi(v), prezzo: prezzoDi(v.id),
-    descrizione: testi[v.id] ?? null, comprende: comprendeDi(v.id) }));
+    attivita: attivita.trim(), descrizione: testi[v.id] ?? null, comprende: comprendeDi(v.id) }));
   /** Scrive il prezzo nelle righe scelte: solo in quelle senza prezzo, o in tutte. */
   const applicaPrezzi = (calcola: (v: VoceAffidabile) => number | null, tutte: boolean) => {
     const nuovi: Record<string, string> = {};
@@ -437,16 +441,15 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
       if (nuove.length) {
         const { error: errAff } = await db.rpc("affida_voci", {
           p_order: orderId, p_subappaltatore: ditta, p_comprende: comprende,
-          p_voci: nuove.map((r) => ({ voce_id: r.voceId, quantita: r.quantita })),
+          p_voci: nuove.map((r) => ({ voce_id: r.voceId, quantita: r.quantita, ...(attivita.trim() ? { attivita: attivita.trim() } : {}) })),
         });
         if (errAff) throw errAff;
       }
       let elenco = extraElenco;
       if (righe.length) {
-        const { data: quote, error: errQ } = await db.from("subappalto_affidamenti")
-          .select("id, voce_id, subappaltatore_id, quantita, prezzo_unitario, origine_prezzo, comprende, stato, contratto_id")
-          .eq("order_id", orderId).eq("subappaltatore_id", ditta).eq("stato", "bozza");
-        if (errQ) throw errQ;
+        const quote = await tutteLePagine<AffidamentoPerContratto>((from, to) => db.from("subappalto_affidamenti")
+          .select("id, voce_id, attivita, subappaltatore_id, quantita, prezzo_unitario, origine_prezzo, comprende, stato, contratto_id")
+          .eq("order_id", orderId).eq("subappaltatore_id", ditta).eq("stato", "bozza").order("id").range(from, to));
         const collegate = righeContratto(fasi, voci, ((quote ?? []) as AffidamentoPerContratto[]).map((a) => ({ ...a, quantita: Number(a.quantita) })), ditta, righe, sottofasi);
         const richieste = new Map(righe.map(riga => [riga.voceId, riga.quantita]));
         if (collegate.length !== righe.length || collegate.some(riga =>
@@ -458,7 +461,7 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
       // 2b. I prezzi scritti a mano entrano nel listino della ditta: la prossima volta arrivano da soli.
       // Non blocca il contratto: se non riesce lo si dice e basta.
       let imparati = 0;
-      if (ricorda && canEditSettingsPricing && comprende === "posa") {
+      if (!attivita.trim() && ricorda && canEditSettingsPricing && comprende === "posa") {
         try { imparati = await ricordaNelListino(); } catch { toast.warning(tr("Il contratto si crea, ma i prezzi non sono entrati nel listino della ditta.")); }
       }
       // 3. Il contratto: nuovo, o le righe in coda a quello in bozza. I prezzi della tabella vanno sulle quote dal database.
@@ -562,8 +565,8 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
         const nuove = righe.map((r, indice) => ({
           fase: fasi.find((f) => f.id === sceltiOrdinati[indice].phase_id)?.name ?? "Altri lavori",
           sottofase: nomiSottofasi.get(sceltiOrdinati[indice].subphase_id ?? ""),
-          descrizione: r.descrizione?.trim() || sceltiOrdinati[indice].descrizione,
-          quantita: r.quantita ?? 0, unita: sceltiOrdinati[indice].unita, comprende: r.comprende,
+          descrizione: descrizioneAttivita(r.descrizione?.trim() || sceltiOrdinati[indice].descrizione, attivita),
+          quantita: r.quantita ?? 0, unita: sceltiOrdinati[indice].unita, comprende: attivita.trim() ? undefined : r.comprende,
           prezzo: r.prezzo ?? 0, importo: Math.round((r.quantita ?? 0) * (r.prezzo ?? 0) * 100) / 100,
         }));
         const computo = elencoUnito(contrattoAttuale?.elenco_lavori, [...nuove, ...extraElenco]);
@@ -578,8 +581,8 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
           id: voce.id, ambito: `v:${voce.id}`, faseId: voce.phase_id, sottofaseId: voce.subphase_id ?? undefined,
           fase: fasi.find((fase) => fase.id === voce.phase_id)?.name ?? "Altri lavori",
           sottofase: nomiSottofasi.get(voce.subphase_id ?? ""),
-          descrizione: testi[voce.id]?.trim() || voce.descrizione, quantita: righe[indice].quantita ?? 0,
-          unita: voce.unita, comprende: righe[indice].comprende,
+          descrizione: descrizioneAttivita(testi[voce.id]?.trim() || voce.descrizione, attivita), quantita: righe[indice].quantita ?? 0,
+          unita: voce.unita, comprende: attivita.trim() ? undefined : righe[indice].comprende,
         })),
         ...extraElenco.map(({ fase, sottofase, descrizione, quantita, unita, comprende }, indice) => {
           const voce = extra[indice];
@@ -594,7 +597,7 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
         identitaRichiesta.current = { firma: firmaRichiesta, id: crypto.randomUUID() };
       }
       const dati: RichiestaDaLavorazioni = {
-        ...base, id: identitaRichiesta.current.id, dittaId: ditta, creataIl: new Date().toISOString(),
+        ...base, attivita: attivita.trim(), id: identitaRichiesta.current.id, dittaId: ditta, creataIl: new Date().toISOString(),
         luogo: ordine.work_address, scadenza: scadenza || null, istruzioni: istruzioni.trim() || null,
         destinatario: contatti ? { indirizzo: contatti.indirizzo, partitaIva: contatti.piva, email: contatti.email } : undefined,
         righe: righeRichiesta,
@@ -619,7 +622,7 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
   const occupato = crea.isPending || datiComputo.isPending || scarica.isPending || salvaRichiesta.isPending;
   const conteggio = righe.length + extra.length;
   const oneri = contrattoAttuale ? Number(contrattoAttuale.oneri_sicurezza) || 0 : sicurezza ?? 0;
-  const firmaDati = () => JSON.stringify([ditta, righe, extraElenco, contrattoAttuale, oneri, dalPrevisto, alPrevisto]);
+  const firmaDati = () => JSON.stringify([ditta, attivita, righe, extraElenco, contrattoAttuale, oneri, dalPrevisto, alPrevisto]);
   useEffect(() => { onOccupato?.(occupato); return () => onOccupato?.(false); }, [occupato, onOccupato]);
   const nonSalvabile = !periodoValido || occupato || !ditta || !conteggio || !affidamenti.isSuccess || !extraValidi
     || sicurezza == null || conto.errori.length > 0 || !!contrattoAttuale?.firmato_il;
@@ -699,7 +702,7 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
             <OfficeSelect label={tr("Ditta")} id={soloRichiesta ? idDitta : undefined} className="h-9 min-w-[12rem]" value={ditta} onValueChange={cambiaDitta}
               placeholder={ditte.isLoading ? tr("Carico le ditte…") : tr("Scegli la ditta")} options={(ditte.data ?? []).filter((d) => d.is_active !== false).map((d) => ({ value: d.id, label: d.ragione_sociale }))} />
           </div>}
-          <div>
+          {!attivita.trim() && <div>
             {soloRichiesta && <label htmlFor={idComprende} className="mb-1.5 block text-xs font-medium">{tr("Cosa deve quotare la ditta")}</label>}
             <OfficeSelect label={tr("Cosa comprende il prezzo")} id={soloRichiesta ? idComprende : undefined} className={soloRichiesta ? "h-9" : "h-9 w-44"} value={comprendeScelto ?? (partenza ? comprende : "")} placeholder={tr("Cosa comprende")} onValueChange={(c) => setComprende(c as typeof comprende)}
               options={[{ value: "posa", label: tr("Solo posa") }, { value: "fornitura_e_posa", label: tr("Fornitura e posa") }]} />
@@ -707,7 +710,7 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
             {soloRichiesta && <p className="mt-1 text-xs text-muted-foreground">{comprende === "posa"
               ? tr("I materiali li forniamo noi: la ditta quota la sola manodopera. Lo si legge accanto a ogni riga del documento.")
               : tr("I materiali li compra la ditta: nel prezzo ci sta tutto. Lo si legge accanto a ogni riga del documento.")}</p>}
-          </div>
+          </div>}
           {!revisioneVociScelte && <div className="relative min-w-[12rem] flex-1">
             <Search className="pointer-events-none absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder={tr("Cerca voce o fase")} className="h-9 pl-8" aria-label={tr("Cerca voce o fase")} />
@@ -778,7 +781,7 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
               options={[{ value: "", label: tr("Tutte le fasi del computo") }, ...fasi.map((f) => ({ value: f.id, label: f.name }))]} />}
           </div>}
         </div>}
-        {!soloRichiesta && ditta && sceltiOrdinati.length > 1 && (
+        {!soloRichiesta && !attivita.trim() && ditta && sceltiOrdinati.length > 1 && (
           <div className="flex flex-wrap items-center gap-2 rounded-md bg-muted/40 px-2 py-1.5 text-xs">
             <span className="font-medium">{tr("Prezzo per più righe:")}</span>
             <Input aria-label={tr("Prezzo uguale per le righe")} inputMode="decimal" placeholder="€" value={prezzoUnico} onChange={(e) => setPrezzoUnico(e.target.value)} className="h-7 w-20 text-right" />
@@ -802,6 +805,9 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
               onClick={() => applicaPrezzi((v) => prezzoDalVenduto(v, parseAssignmentAmount(sconto, 2) ?? -1), true)}>{tr("a tutte")}</Button></>}
           </div>
         )}
+        <AttivitaAffidamento value={attivita} onChange={v => { setAttivita(v); setQuantita({}); setPrezzi({}); setTesti({}); setScelte(null); setRicorda(false); }}
+          esistenti={lista.map(a => a.attivita)} disabled={occupato || !!computoOrigine} />
+        {attivita.trim() && <p className="text-xs text-muted-foreground">{tr("Inserisci il prezzo della singola attività. L’importo acquisito resta quello della voce originale; il margine si verifica sulla lavorazione complessiva.")}</p>}
         {affidamenti.isError && <p role="alert" className="text-sm text-destructive">{tr("Affidamenti non disponibili.")} <Button variant="link" onClick={() => void affidamenti.refetch()}>{tr("Riprova")}</Button></p>}
         <div className="min-h-0 flex-1 overflow-y-auto">
           <NavigazioneComputo attiva={faseAttiva} onSeleziona={setFaseAttiva} fasi={[
@@ -997,7 +1003,7 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
           </>}
           {soloRichiesta && suRichiesta && troppeVoci && <p role="alert" className="text-xs text-destructive">{tr("Ogni richiesta salvata può contenere fino a {n} voci.", { n: MAX_VOCI_RICHIESTA })}</p>}
           {!soloRichiesta && <>
-          {canViewOrderAmounts && conto.venduto > 0 && <span>{tr("Venduto al cliente")} <strong className="tabular-nums">{formatCurrency(conto.venduto)}</strong></span>}
+          {!attivita.trim() && canViewOrderAmounts && conto.venduto > 0 && <span>{tr("Venduto al cliente")} <strong className="tabular-nums">{formatCurrency(conto.venduto)}</strong></span>}
           {stima != null && Math.abs(stima - conto.costo - importoACorpo) >= 0.01 && <span>{tr("Stima di partenza")} <strong className="tabular-nums">{formatCurrency(stima)}</strong></span>}
           <span>{tr("Costo ditta")} <strong className="tabular-nums">{formatCurrency(conto.costo + importoACorpo)}</strong> <span className="text-xs text-muted-foreground">{tr("netto IVA")}</span></span>
           {!contrattoAttuale && <label className="flex items-center gap-2 text-xs">{tr("Oneri di sicurezza")}
@@ -1007,7 +1013,7 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
           {!contrattoAttuale && oneri > 0 && <span>{tr("Totale con oneri")} <strong>{formatCurrency(conto.costo + importoACorpo + oneri)}</strong></span>}
           {daScrivere > 0
             ? <span className="text-amber-800">{daScrivere === 1 ? tr("1 prezzo da scrivere") : tr("{n} prezzi da scrivere", { n: daScrivere })}</span>
-            : canViewOrderAmounts && canViewMargins && conto.venduto > 0 && <span className={conto.margine - importoACorpo < 0 ? "text-destructive" : "text-muted-foreground"}>{tr("Margine")} {formatCurrency(conto.margine - importoACorpo)}{conto.marginePct != null && !importoACorpo ? ` (${conto.marginePct.toLocaleString(intlCampo())}%)` : ""}</span>}
+            : !attivita.trim() && canViewOrderAmounts && canViewMargins && conto.venduto > 0 && <span className={conto.margine - importoACorpo < 0 ? "text-destructive" : "text-muted-foreground"}>{tr("Margine")} {formatCurrency(conto.margine - importoACorpo)}{conto.marginePct != null && !importoACorpo ? ` (${conto.marginePct.toLocaleString(intlCampo())}%)` : ""}</span>}
           {(() => {
             const daDire = sceltiOrdinati.filter((v) => !v.tariffa_id && ai[v.id] && !ai[v.id].confermata).map((v) => v.id);
             return daDire.length > 1 && (
@@ -1017,7 +1023,7 @@ export function AffidaContrattoDialog({ orderId, companyId, fasi, sottofasi = []
               </button>
             );
           })()}
-          {canEditSettingsPricing && ditta && comprende === "posa" && (
+          {!attivita.trim() && canEditSettingsPricing && ditta && comprende === "posa" && (
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground" title={tr("I prezzi scritti a mano entrano nel listino della ditta: la prossima volta arrivano da soli")}>
               <Checkbox checked={ricorda} onCheckedChange={(c) => setRicorda(c === true)} aria-label={tr("Ricorda i prezzi nel listino della ditta")} />
               {tr("ricorda i prezzi nel listino della ditta")}

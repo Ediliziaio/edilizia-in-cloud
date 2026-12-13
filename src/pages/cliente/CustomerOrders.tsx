@@ -125,19 +125,23 @@ export default function CustomerOrders() {
   }, [orders]);
 
   // ── Installments due within 7 days: stessa regola di «Rate» (piani storici, residuo vero) ──
-  const { data: dueSoonCount = 0 } = useQuery({
+  const { data: rateOverview, isError: rateError, isPending: ratePending, isFetching: rateFetching, isPlaceholderData: ratePlaceholder } = useQuery({
     queryKey: ["customer-installments-due", companyId, user?.id],
     queryFn: async () => {
-      if (!companyId) return 0;
+      if (!companyId) return {count:0, incerto:false};
       const oggi = format(new Date(), "yyyy-MM-dd");
       const traSette = format(addDays(new Date(), 7), "yyyy-MM-dd");
-      const rate = await leggiRateCliente();
-      return rate.filter((r) => r.company_id === companyId && !rataChiusa(r)
-        && !!r.expected_date && r.expected_date >= oggi && r.expected_date < traSette).length;
+      const risultato = await leggiRateCliente();
+      return {count: risultato.rate.filter((r) => r.company_id === companyId && !rataChiusa(r)
+        && !!r.expected_date && r.expected_date >= oggi && r.expected_date < traSette).length,
+        incerto: risultato.pianiDaVerificare.some(p => p.company_id === companyId)};
     },
     enabled: !!user?.id && !!companyId,
     staleTime: 2 * 60 * 1000,
   });
+
+  const dueSoonCount = rateOverview?.count ?? 0;
+  const rateIncerte = rateError || !!rateOverview?.incerto;
 
   // ── Next appointment (nearest expected_date in the future) ─
   const nextAppointment = useMemo(() => {
@@ -154,6 +158,8 @@ export default function CustomerOrders() {
   }, [orders]);
 
   const nextAction = useMemo(() => {
+    if (ratePending || rateFetching || ratePlaceholder) return {title:"Verifica pagamenti in corso", description:"Attendi il caricamento delle scadenze.", href:"/cliente/rate", label:"Vai ai pagamenti", icon:CreditCard};
+    if (rateIncerte) return {title:"Pagamenti da verificare", description:"Contatta l'ufficio per conoscere le scadenze.", href:"/cliente/rate", label:"Vai ai pagamenti", icon:CreditCard};
     if (dueSoonCount > 0) {
       return {
         title: "Ci sono pagamenti in scadenza",
@@ -192,7 +198,7 @@ export default function CustomerOrders() {
     }
     // Niente da segnalare: nessun banner riempitivo.
     return null;
-  }, [activeOrdersCount, dueSoonCount, nextAppointment, openTicketsCount]);
+  }, [activeOrdersCount, dueSoonCount, rateIncerte, ratePending, rateFetching, ratePlaceholder, nextAppointment, openTicketsCount]);
 
   // ── Activity feed: last 5 status changes ──────────────────
   const { data: activityFeed = [] } = useQuery({
@@ -291,7 +297,7 @@ export default function CustomerOrders() {
           </div>
           <div className="min-w-0">
             <p className="text-xs md:text-sm text-muted-foreground leading-tight">In scadenza</p>
-            <p className="text-lg md:text-xl font-bold leading-tight">{dueSoonCount}</p>
+            <p className="text-lg md:text-xl font-bold leading-tight">{rateIncerte ? 'Da verificare' : ratePending || rateFetching || ratePlaceholder ? '—' : dueSoonCount}</p>
           </div>
         </div>
 

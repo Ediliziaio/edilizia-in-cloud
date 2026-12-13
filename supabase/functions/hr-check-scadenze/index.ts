@@ -81,11 +81,12 @@ function escHtml(s: string): string {
 
 async function controllaPersonale(admin: SupabaseClient, provider: Provider): Promise<Esito> {
   // Documenti con scadenza entro la finestra di alert (o già scaduti), col nome del dipendente.
-  const today = new Date().toISOString().slice(0, 10);
-  const { data: docsRaw } = await admin
+  const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome'}).format(new Date());
+  const { data: docsRaw, error: documentiError } = await admin
     .from("hr_documenti")
     .select("id, company_id, hr_profilo_id, categoria, titolo, data_scadenza, alert_giorni_prima, hr_profili!inner(nome, cognome, user_id)")
-    .not("data_scadenza", "is", null);
+    .eq("archiviato",false).not("data_scadenza", "is", null);
+  if(documentiError)throw new Error("Documenti HR non disponibili: "+documentiError.message);
 
   type Doc = {
     id: string; company_id: string; hr_profilo_id: string; categoria: string;

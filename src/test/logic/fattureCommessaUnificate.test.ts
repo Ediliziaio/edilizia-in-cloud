@@ -12,6 +12,12 @@ describe('Unica fattura tra gestionale e storico importato',()=>{
       expect(unisciFattureCommessa([doc()],[doc({id:'i1',origine:'importata',...changes})])).toHaveLength(2);
     }
   });
+  it('distingue fiscalmente fattura e nota di debito anche con dati identici',()=>{
+    const docs=unisciFattureCommessa([doc()],[doc({id:'i1',origine:'importata',tipo:'TD05'})]);
+    expect(docs).toHaveLength(2);
+    expect(riepilogoFattureCommessa(docs).fatturato).toBe(244);
+    expect(unisciFattureCommessa([doc({tipo:'nota_debito'})],[doc({id:'i1',origine:'importata',tipo:'TD05'})])).toHaveLength(1);
+  });
   it('non duplica il fatturato quando gli incassi sulle due copie differiscono: segnala la verifica',()=>{
     const docs=unisciFattureCommessa([doc()],[doc({id:'i1',origine:'importata',importo_pagato:50})]);
     expect(docs).toHaveLength(1);expect(docs[0].copie_da_verificare).toBe(true);
@@ -37,6 +43,24 @@ describe('Unica fattura tra gestionale e storico importato',()=>{
     const d=doc({stato:'emessa',importo_pagato:50,stornato:22});
     expect(statoIncassoDocumento(d)).toBe('Parziale');
     expect(riepilogoFattureCommessa([d])).toEqual({fatturato:122,incassato:50,residuo:50});
+  });
+  it('conserva l’incasso attribuito allo scarto SDI e conta solo l’emesso della distinta importata', () => {
+    const scartata = doc({ sdi_stato: 'NS', importo_associato: 61, credito_quota: 61, incassato_quota: 20 });
+    const importata = doc({ origine: 'importata', stato: 'emessa', importo_pagato: 7 });
+    const nota = doc({ id: 'nc', tipo: 'nota_credito', stato: 'emessa', totale_documento: 22 });
+    const notaScartata = doc({ id: 'nc-sc', tipo: 'nota_credito', sdi_stato: 'NS', totale_documento: 42 });
+    const docs = unisciFattureCommessa([scartata, nota, notaScartata], [importata]);
+    expect(docs.map(d => d.origine)).toEqual(['nativa', 'nativa', 'nativa', 'importata']);
+    expect(statoIncassoDocumento(scartata)).toBe('Scartata dallo SDI');
+    expect(riepilogoFattureCommessa(docs)).toEqual({ fatturato: 100, incassato: 27, residuo: 115 });
+  });
+  it('conserva gli incassi noti senza completare i totali con importi mancanti', () => {
+    const scartata = doc({ stato: 'rifiutata', sdi_stato: ' ns ', importo_pagato: 20 });
+    const importata = doc({ origine: 'importata', stato: 'emessa', totale_documento: null, totale_da_pagare: null, importo_pagato: 7 });
+    expect(statoIncassoDocumento(importata)).toBe('Da verificare');
+    expect(riepilogoFattureCommessa([scartata, importata])).toEqual({ fatturato: null, incassato: 27, residuo: null });
+    expect(riepilogoFattureCommessa([scartata, { ...importata, totale_documento: 100, totale_da_pagare: 100, importo_pagato: null }]))
+      .toEqual({ fatturato: 100, incassato: null, residuo: null });
   });
 });
 

@@ -5,7 +5,7 @@ import { changeFormControl } from '@/test/helpers/changeFormControl';
 const m=vi.hoisted(()=>({rpc:vi.fn(),error:vi.fn(),readError:false,role:'company_staff',report:{} as Record<string,unknown>,from:vi.fn()}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{from:m.from,rpc:m.rpc}}));
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({effectiveCompany:{id:'c'},user:{id:'u'},role:m.role})}));
-vi.mock('@/hooks/useRapportiniMese',()=>({useNomiFasiCommessa:()=>({data:new Map()})}));
+vi.mock('@/hooks/useRapportiniMese',()=>({useNomiFasiCommessa:()=>({data:new Map()}),useNomiVociCommessa:()=>({data:new Map()}),usePrevistoMateriali:()=>({data:new Map()})}));
 vi.mock('@/lib/orders/refreshWorkQueries',()=>({refreshWorkQueries:vi.fn()}));
 vi.mock('sonner',()=>({toast:{success:vi.fn(),error:m.error}}));
 import { CorreggiRapportino } from '@/components/orders/CorreggiRapportino';
@@ -16,7 +16,11 @@ beforeEach(()=>{
   const chain={select:()=>chain,eq:()=>chain,is:()=>chain,maybeSingle:async()=>({data:m.readError?null:m.report,error:m.readError?new Error('Lettura fallita'):null}),order:async()=>({data:t==='employees'?[{id:'p1',first_name:'Primo',last_name:'SIM'},{id:'p2',first_name:'Secondo',last_name:'SIM'}]:[{id:'m1',nome:'Mezzo SIM'},{id:'m2',nome:'Altro mezzo SIM'}],error:null as null})};return chain;
  });
 });
-afterEach(cleanup);
+afterEach(async()=>{
+ cleanup();
+ // Radix ripristina il focus con un timer: deve terminare nello stesso DOM.
+ await new Promise(resolve=>setTimeout(resolve,0));
+});
 function apri(){const qc=new QueryClient({defaultOptions:{queries:{retry:false},mutations:{retry:false}}});render(<QueryClientProvider client={qc}><CorreggiRapportino rapportinoId="r" orderId="o"/></QueryClientProvider>);fireEvent.click(screen.getByRole('button',{name:'Modifica rapportino'}));return qc;}
 it('non carica dati e anagrafiche finché il modulo è chiuso',()=>{
  render(<QueryClientProvider client={new QueryClient()}><CorreggiRapportino rapportinoId="r" orderId="o"/></QueryClientProvider>);expect(m.from).not.toHaveBeenCalled();

@@ -4,9 +4,9 @@ import { hasRapportinoAssignment } from "@/lib/campo/rapportinoAssignment";
 import { loadCampoDayPunches } from "@/lib/campo/loadTimePunches";
 import { campoDayWindow } from "@/lib/campo/timeSummary";
 
-const mocks = vi.hoisted(() => ({ from: vi.fn() }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mocks.from } }));
-beforeEach(() => vi.clearAllMocks());
+const mocks = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mocks.from, rpc: mocks.rpc } }));
+beforeEach(() => { vi.clearAllMocks(); mocks.rpc.mockResolvedValue({ data: [], error: null }); });
 const row = (id: string, status = "in_corso", company = "c") => ({ id: `assignment-${id}`, order_id: id,
   order: { id, company_id: company, status, order_code: id, description: id, indirizzo_lavori: null as null, percentuale_avanzamento: 0, work_start_date: null as null, work_end_date: null as null } });
 function arrange(results: Record<string, { data?: unknown; error?: unknown }>) {
@@ -22,6 +22,30 @@ function arrange(results: Record<string, { data?: unknown; error?: unknown }>) {
 }
 
 describe("Unione incarichi Campo: non un fallback esclusivo", () => {
+  it("aggiunge gli incarichi continuativi senza nomina del capo o query per singolo cantiere", async () => {
+    arrange({ order_campo_assignments: { data: [row("A")] } });
+    mocks.rpc.mockResolvedValue({ data: [{ ...row("A").order, user_id: "u" }, { ...row("B").order, user_id: "u" }], error: null });
+    const resolved = await loadCampoAssignments("u", "c");
+    expect(resolved.map(x => x.id)).toEqual(["A", "B"]);
+    expect(resolved[0].sources.map(x => x.kind)).toEqual(["direct", "incarico"]);
+    expect(resolved[1].is_capocantiere).toBe(false);
+    expect(mocks.rpc).toHaveBeenCalledTimes(1);
+    expect(mocks.from).not.toHaveBeenCalledWith("orders");
+  });
+  it("il nuovo elenco controlla identità, azienda e opzione singolo cantiere anche con dati inattesi", async () => {
+    arrange({}); mocks.rpc.mockResolvedValue({ data: [{ ...row("A").order, user_id: "u" }, { ...row("B").order, user_id: "other" }, { ...row("C", "in_corso", "other").order, user_id: "u" }], error: null });
+    expect((await loadCampoAssignments("u", "c", { orderId: "A" })).map(x => x.id)).toEqual(["A"]);
+  });
+  it("migrazione non ancora applicata conserva il caricamento legacy, senza nascondere altri errori", async () => {
+    arrange({ order_campo_assignments: { data: [row("A")] } });
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: "PGRST202", message: "Endpoint non presente" } });
+    expect((await loadCampoAssignments("u", "c")).map(x => x.id)).toEqual(["A"]);
+    mocks.rpc.mockResolvedValue({ data: null, error: new Error("Permesso negato") });
+    await expect(loadCampoAssignments("u", "c")).rejects.toThrow("Permesso negato");
+    mocks.rpc.mockResolvedValue({ data: {}, error: null });
+    await expect(loadCampoAssignments("u", "c")).rejects.toThrow("Elenco incarichi non valido");
+  });
+
   it("sub: A diretto, B da contratto, C da squadra, tutti disponibili", async () => {
     arrange({ order_campo_assignments: { data: [row("A")] }, subappaltatori: { data: [{ id: "s" }] },
       subappaltatori_sicurezza: { data: [{ id: "ss" }] },

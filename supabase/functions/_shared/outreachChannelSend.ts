@@ -142,7 +142,7 @@ export async function sendOutreachWhatsApp(
   // Senza template, il testo libero è ammesso da Meta SOLO entro la finestra 24h.
   // A finestra chiusa (cold) si salta: meglio non spedire che bruciare la reputazione.
   if (!useTemplate) {
-    const win = await getWhatsAppWindowStatus(admin, PLATFORM_COMPANY, cleanTo);
+    const win = await getWhatsAppWindowStatus(admin, PLATFORM_COMPANY, cleanTo, { waNumberId: sender.waNumberId, senderPhone: sender.phoneNumberId });
     if (!win.open) {
       return {
         ok: false,

@@ -599,6 +599,7 @@ export default function BagniWizard() {
             initialDirty={statoComputo === "modifiche"}
             aiContext={{ module: "bagni", title: model?.title ?? "Bagni", project: { ...detail.progetto, ...form }, template: templatePdf, media: detail.media }}
             model={model}
+            media={detail.media}
           />
         )}
         {currentStep === "media" && id && detail && (

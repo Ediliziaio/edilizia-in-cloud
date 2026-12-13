@@ -6,3 +6,5 @@ export function catalogueCodeVariants(code: string): string[] {
   return /^LOM\d{3}\.[a-z0-9]+(?:\.[a-z0-9]+){5,9}$/i.test(literal)
     ? [literal, `${literal}.-`] : [literal];
 }
+/** Literal tariff identifiers, including dotted regional codes (B.02… / D3.06…). */
+export const isCatalogueLiteralCode=(code:string)=>/^[a-z]{2,}\d[\w.-]{6,159}$/i.test(code)||/^[a-z]\d?\.\d{2,3}(?:\.\d{2,3}){1,5}$/i.test(code);

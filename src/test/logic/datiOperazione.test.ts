@@ -9,7 +9,7 @@ const base: { clienteId: string | null; indirizzo: string | null; inizio: string
 describe("dati per tipologia", () => {
   it("ogni tipologia ha le sue sezioni", () => {
     expect(SEZIONI_PER_MODELLO.appalto.map((s) => s.id)).toEqual(["appalto"]);
-    expect(SEZIONI_PER_MODELLO.sviluppo.map((s) => s.id)).toEqual(["area", "titolo", "tecnici"]);
+    expect(SEZIONI_PER_MODELLO.sviluppo.map((s) => s.id)).toEqual(["area", "immobile", "titolo", "tecnici"]);
     expect(SEZIONI_PER_MODELLO.compravendita.map((s) => s.id)).toEqual(["immobile", "ristrutturazione", "rivendita"]);
   });
 

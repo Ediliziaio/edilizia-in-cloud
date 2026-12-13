@@ -21,7 +21,7 @@ export function useElencoPrezzi(generaleId: string, enabled = true) {
     queryFn: async (): Promise<VoceElenco[]> => {
       const { data, error } = await db
         .from("generale_elenco_prezzi")
-        .select("id, codice, descrizione, unita_misura, prezzo, soggetto_ribasso, quantita_contratto, posizione")
+        .select("id, codice, descrizione, unita_misura, prezzo, prezzo_originale, analisi, soggetto_ribasso, quantita_contratto, posizione")
         .eq("generale_id", generaleId)
         .order("posizione")
         .limit(10_000);
@@ -32,6 +32,8 @@ export function useElencoPrezzi(generaleId: string, enabled = true) {
         descrizione: r.descrizione as string,
         unitaMisura: (r.unita_misura as string) ?? "",
         prezzo: Number(r.prezzo),
+        prezzoOriginale: n(r.prezzo_originale),
+        analisi: r.analisi === "materiali" || r.analisi === "attrezzature" ? r.analisi : null,
         soggettoRibasso: r.soggetto_ribasso !== false,
         quantitaContratto: n(r.quantita_contratto),
         posizione: Number(r.posizione) || 0,
@@ -59,7 +61,9 @@ export function useSalvaVoceElenco(generaleId: string) {
     mutationFn: async (v: Omit<VoceElenco, "posizione"> & { posizione?: number }) => {
       const riga = {
         generale_id: generaleId, company_id: effectiveCompany?.id, codice: v.codice?.trim() || null,
-        descrizione: v.descrizione.trim(), unita_misura: v.unitaMisura.trim(), prezzo: v.prezzo,
+        descrizione: v.descrizione.trim(), unita_misura: v.unitaMisura.trim(),
+        // Si scrive il prezzo di elenco: il database lo porta al coefficiente del contratto.
+        prezzo: v.prezzoOriginale ?? v.prezzo, prezzo_originale: v.prezzoOriginale ?? v.prezzo,
         soggetto_ribasso: v.soggettoRibasso, quantita_contratto: v.quantitaContratto,
         ...(v.posizione !== undefined ? { posizione: v.posizione } : {}),
       };
@@ -143,7 +147,7 @@ export function useMisure(generaleId: string, enabled = true) {
     queryFn: async (): Promise<MisuraFiglia[]> => {
       const { data, error } = await db
         .from("generale_misure")
-        .select("id, figlia_id, voce_id, data, quantita, descrizione, sal_id")
+        .select("id, figlia_id, voce_id, data, quantita, descrizione, sal_id, origine")
         .eq("generale_id", generaleId)
         .order("data", { ascending: false })
         .order("created_at", { ascending: false })
@@ -152,6 +156,7 @@ export function useMisure(generaleId: string, enabled = true) {
       return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
         id: r.id as string, figliaId: r.figlia_id as string, voceId: r.voce_id as string, data: r.data as string,
         quantita: Number(r.quantita), descrizione: (r.descrizione as string | null) ?? null, salId: (r.sal_id as string | null) ?? null,
+        origine: r.origine === "rendiconto" ? "rendiconto" : "manuale",
       }));
     },
   });
@@ -180,5 +185,50 @@ export function useEliminaMisura(generaleId: string) {
       if (error) throw error;
     },
     onSuccess: () => dopo(),
+  });
+}
+
+// ── Dai rendiconti delle località alle misure (generale_misure_da_rendiconti) ──────────────────
+export interface RigaSenzaVoce {
+  rigaId: string; data: string; localita: string; descrizione: string; categoria: string | null;
+  quantita: number; unita: string; motivo: string;
+}
+export interface EsitoRendiconti {
+  applicato: boolean; al: string;
+  nuove: number; aggiornate: number; invariate: number; tolte: number; giaInSal: number;
+  importoNetto: number; coefficiente: number; ribassoPct: number; prezzoAnalisi: number;
+  senzaVoce: RigaSenzaVoce[];
+  cambiateDopoSal: { rigaId: string; data: string; descrizione: string; quantitaSal: number; quantitaOggi: number }[];
+}
+
+export function leggiEsitoRendiconti(d: unknown): EsitoRendiconti {
+  const r = (d && typeof d === "object" ? d : {}) as Record<string, unknown>;
+  const num = (v: unknown) => Number(v) || 0;
+  const lista = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
+  return {
+    applicato: r.applicato === true, al: String(r.al ?? ""),
+    nuove: num(r.nuove), aggiornate: num(r.aggiornate), invariate: num(r.invariate), tolte: num(r.tolte), giaInSal: num(r.gia_in_sal),
+    importoNetto: num(r.importo_netto), coefficiente: Number(r.coefficiente ?? 1), ribassoPct: num(r.ribasso_pct), prezzoAnalisi: num(r.prezzo_analisi),
+    senzaVoce: lista(r.senza_voce).map((x) => ({
+      rigaId: String(x.riga_id), data: String(x.data ?? ""), localita: String(x.localita ?? ""), descrizione: String(x.descrizione ?? ""),
+      categoria: (x.categoria as string | null) ?? null, quantita: num(x.quantita), unita: String(x.unita ?? ""), motivo: String(x.motivo ?? ""),
+    })),
+    cambiateDopoSal: lista(r.cambiate_dopo_sal).map((x) => ({
+      rigaId: String(x.riga_id), data: String(x.data ?? ""), descrizione: String(x.descrizione ?? ""),
+      quantitaSal: num(x.quantita_sal), quantitaOggi: num(x.quantita_oggi),
+    })),
+  };
+}
+
+/** Con `applica: false` è un'anteprima: il database non scrive niente. */
+export function useMisureDaRendiconti(generaleId: string) {
+  const dopo = useAggiornaDopo(generaleId);
+  return useMutation({
+    mutationFn: async (p: { al: string; applica: boolean }): Promise<EsitoRendiconti> => {
+      const { data, error } = await db.rpc("generale_misure_da_rendiconti", { p_generale_id: generaleId, p_al: p.al, p_applica: p.applica });
+      if (error) throw error;
+      return leggiEsitoRendiconti(data);
+    },
+    onSuccess: (esito) => { if (esito.applicato) dopo(); },
   });
 }

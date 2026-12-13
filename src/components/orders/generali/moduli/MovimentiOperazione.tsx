@@ -16,7 +16,13 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 import { formatCurrency } from "@/lib/formatters";
 import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useMovimentiOperazione, type VistaOperazione } from "@/hooks/useMovimentiOperazione";
+import { REGISTRI_ORDINABILI, useMovimentiOperazione, type CostoOperazioneRiga, type OrdinamentiRegistri, type VistaOperazione } from "@/hooks/useMovimentiOperazione";
+import { useColonneTabella } from "@/hooks/useColonneTabella";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
+import { TestaOrdinabile } from "@/components/tabelle/TestaOrdinabile";
+import type { ColonnaTabella } from "@/lib/tabelle/colonneTabella";
+import { leggiOrdinamento, ordinaPer, prossimoOrdinamento, scriviOrdinamento, type Ordinamento } from "@/lib/tabelle/ordinamento";
+import { pagamentoCosto, type StatoPagamentoCosto } from "@/lib/orders/generali/pagamentoCosto";
 import { useEdificiPriorita } from "@/hooks/useDettagliPrioritaOperazione";
 import { useConsegneFasiOperazione } from "@/hooks/useMaterialiOperazione";
 import { DDTStatusBadge, DDT_STATO_META } from "@/components/ddt/DDTStatusBadge";
@@ -40,7 +46,12 @@ const ora = (t: string | null) => (t ? new Date(t).toLocaleString(intlCampo(), {
 
 /** 31/12/9999 è la convenzione per «pagamento non noto»: non è una data da mostrare. */
 const ignoto = (d: string | null) => !!d && d.startsWith("9999");
-const dataVera = (d: string | null) => (d && !ignoto(d) ? d : null);
+/** «Fattura 202-FE - NUOVA CHIMICA SRL» con il fornitore già in colonna → «Fattura 202-FE». */
+const senzaFornitore = (nome: string | null, fornitore: string) => {
+  if (!nome || !fornitore || fornitore === "—") return nome;
+  const coda = ` - ${fornitore}`;
+  return nome.toLowerCase().endsWith(coda.toLowerCase()) ? nome.slice(0, -coda.length) : nome;
+};
 
 const parola = (s: string | null) => (s ? (s.charAt(0).toUpperCase() + s.slice(1)).replace(/_/g, " ") : "—");
 const nomePersona = (a: { first_name: string | null; last_name: string | null } | null) =>
@@ -103,8 +114,24 @@ export function MovimentiOperazione({
   const pagine: PagineRegistro = {};
   for (const id of registri ?? []) pagine[id] = paginaRegistro(parametri.get(`mov-pagina-${id}`));
   if (categoria === "fasi" || categoria === "ordini" || categoria === "ddt" || categoria === "rapportini") pagine[categoria] = paginaPriorita;
+  // Ogni elenco si ordina cliccando la testa di una colonna (07/12/2026): «?ordina-<elenco>=colonna»
+  // o «-colonna». Le colonne del database valgono su tutte le pagine; il hook accetta solo
+  // quelle ammesse, le altre (dati della fattura dei costi) si ordinano nella pagina.
+  const ordinamentoDi = (id: RegistroOperazione) => leggiOrdinamento(parametri.get(`ordina-${id}`));
+  const ordinamenti: OrdinamentiRegistri = {};
+  if (!daSeguire) for (const id of registri ?? []) {
+    const o = ordinamentoDi(id);
+    if (o && REGISTRI_ORDINABILI[id]?.includes(o.chiave)) ordinamenti[id] = { colonna: o.chiave, crescente: o.crescente };
+  }
   const { data, isLoading, isError, refetch } = useMovimentiOperazione(riepilogo, vista, commessaId, periodo, pagine, categoria,
-    attendeEdificio ? { nome: richiestoEdificio!, idCommesse: [] } : edificio);
+    attendeEdificio ? { nome: richiestoEdificio!, idCommesse: [] } : edificio, ordinamenti);
+  const ordina = (id: RegistroOperazione) => (chiave: string) => {
+    const p = new URLSearchParams(parametri);
+    const prossimo = scriviOrdinamento(prossimoOrdinamento(ordinamentoDi(id), chiave));
+    if (prossimo) p.set(`ordina-${id}`, prossimo); else p.delete(`ordina-${id}`);
+    p.delete(`mov-pagina-${id}`);
+    setParametri(p, { replace: true });
+  };
   const serveFabbisogno = !!onApriMateriali && (vista === "cronoprogramma" || (daSeguire && (categoria === "tutte" || categoria === "materiali")));
   const forniture = useConsegneFasiOperazione(g.id, commessaId, edificio?.nome, serveFabbisogno && !attendeEdificio);
   const oggi = giornoLocale(new Date().toISOString());
@@ -113,7 +140,9 @@ export function MovimentiOperazione({
   const avvisoMateriali = serveFabbisogno && forniture.isError
     ? <p role="status" className="border-t px-3 py-2 text-xs text-muted-foreground">{t("Disponibilità dei materiali non verificabile.")}{" "}
       <Button size="sm" variant="link" className="h-auto px-1" onClick={() => void forniture.refetch()}>{t("Riprova")}</Button></p>
-    : serveFabbisogno && forniture.isPending
+    // isLoading, non isPending (07/12/2026): una lettura ferma restava «pending» e la scritta
+    // «Controllo consegne e materiali…» non spariva più.
+    : serveFabbisogno && forniture.isLoading
       ? <p role="status" className="border-t px-3 py-2 text-xs text-muted-foreground">{t("Controllo consegne e materiali…")}</p> : null;
   useEffect(() => {
     const id = registroDaRaggiungere.current;
@@ -228,52 +257,56 @@ export function MovimentiOperazione({
     consegne={fasiConsegne} onApriMateriali={onApriMateriali} avvisoMateriali={avvisoMateriali} />;
 
   const fornitore = (id: string | null) => (id ? data.fornitori[id] || "—" : "—");
+  // «Esecuzione» vuota su tutte le fasi: la colonna non serve (07/12/2026).
+  const conEsecuzione = data.fasi.some((f) => f.esecuzione && ESECUZIONE_FASE[f.esecuzione]);
+  // «Completata il» solo se qualche fase lo è (07/12/2026): una colonna di trattini toglieva
+  // spazio ai nomi delle fasi, che venivano tagliati.
+  const conCompletamento = data.fasi.some((f) => !!f.completata_il);
   const quante = (n: number, una: string, tante: string) => t(n === 1 ? una : tante, { n: n.toLocaleString(intlCampo()) });
-  const colonnaEdificio = edificioPerCommessa.size > 0 && <Th className="w-28">{t("Edificio")}</Th>;
-  const cellaEdificio = (id: string) => edificioPerCommessa.size > 0 && <Td>{edificioPerCommessa.get(id) ?? "—"}</Td>;
+  // L'edificio come colonna degli elenchi, solo dove le unità hanno un edificio.
+  const colonnaEdificio = edificioPerCommessa.size > 0 && {
+    chiave: "edificio", etichetta: "Edificio", cella: (x: { order_id: string }) => edificioPerCommessa.get(x.order_id) ?? "—",
+  };
   const v = vista;
+  // La colonna «Commessa» solo se le righe arrivano da più commesse (07/12/2026): con tutto
+  // sulla generale ripeteva «O-0002 · Generale» su ogni riga.
+  const piuCommesse = new Set([
+    ...data.rapportini, ...data.giornale, ...data.timbrature, ...data.mezzi, ...(data.subappalti ?? []),
+    ...data.fasi, ...data.ordini, ...data.ddt, ...(data.costi ?? []),
+  ].map((x) => x.order_id)).size > 1;
 
   return pagina(
     <>
       {v === "rapportini" && (
-        <Riquadro
+        <RegistroAColonne
+          nome="rapportini"
+          righe={data.rapportini}
+          ordinamento={ordinamentoDi("rapportini")} onOrdina={ordina("rapportini")}
           icona={ClipboardList}
           titolo={t("Rapportini")}
           strumenti={strumenti}
           sintesi={`${quante(data.rapportini.length, "{n} rapportino", "{n} rapportini")} · ${t("{n} ore", { n: data.rapportini.reduce((s, x) => s + (x.ore_lavorate ?? 0), 0).toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) })}`}
-          vuoto={t("Nessun rapportino sull'operazione.")}
-          righe={data.rapportini.length}
+          vuoto={t("Nessun rapportino sull'operazione. Per scriverne uno scegli la commessa in «Ambito».")}
           paginazione={impagina("rapportini")} onCambiaPagina={cambiaPagina}
-        >
-          <thead>
-            <tr>
-              <Th className="w-24">{t("Data")}</Th><Th className="w-36">{t("Commessa")}</Th>{colonnaEdificio}
-              <Th>{t("Chi")}</Th><Th>{t("Lavori")}</Th><Th className="text-right">{t("Ore")}</Th><Th className="text-right">{t("Straordinari")}</Th>
-              <Th className="text-right">{t("Foto")}</Th><Th>{t("Stato")}</Th><Th>{t("Approvato il")}</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.rapportini.map((x) => (
-              <tr key={x.id} className="border-t">
-                <Td className="whitespace-nowrap">{dataBreve(x.data_lavoro)}</Td>
-                <Td><Commessa id={x.order_id} /></Td>
-                {cellaEdificio(x.order_id)}
-                <Td>{nomePersona(x.autore)}</Td>
-                <Td className="min-w-40 max-w-[22rem]">
-                  <button type="button" className="block max-w-full truncate text-left font-medium text-primary hover:underline"
-                    title={x.descrizione_lavori ?? undefined} onClick={() => onApriRapportino(x.order_id, x.id)}>
-                    {x.descrizione_lavori || t("Apri rapportino")}
-                  </button>
-                </Td>
-                <Td className="text-right tabular-nums">{(x.ore_lavorate ?? 0).toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}</Td>
-                <Td className="text-right tabular-nums">{x.ore_straordinario?.toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) ?? "—"}</Td>
-                <Td className="text-right tabular-nums">{x.foto_urls?.length ?? 0}</Td>
-                <Td><StatoRegistro tono={x.approvato ? "verde" : x.stato === "inviato" ? "arancio" : undefined}>{x.approvato ? t("Approvato") : parola(x.stato)}</StatoRegistro></Td>
-                <Td>{dataBreve(x.approvato_at)}</Td>
-              </tr>
-            ))}
-          </tbody>
-        </Riquadro>
+          colonne={[
+            { chiave: "data", etichetta: "Data", ordina: "data_lavoro", classe: "whitespace-nowrap", cella: (x) => dataBreve(x.data_lavoro) },
+            piuCommesse && { chiave: "commessa", etichetta: "Commessa", cella: (x) => <Commessa id={x.order_id} /> },
+            colonnaEdificio,
+            { chiave: "chi", etichetta: "Chi", cella: (x) => nomePersona(x.autore) },
+            { chiave: "lavori", etichetta: "Lavori", fissa: true, ordina: "descrizione_lavori", classe: "min-w-40 max-w-[22rem]", cella: (x) => (
+              <button type="button" className="block max-w-full truncate text-left font-medium text-primary hover:underline"
+                title={x.descrizione_lavori ?? undefined} onClick={() => onApriRapportino(x.order_id, x.id)}>
+                {x.descrizione_lavori || t("Apri rapportino")}
+              </button>) },
+            { chiave: "ore", etichetta: "Ore", destra: true, ordina: "ore_lavorate", cella: (x) => (x.ore_lavorate ?? 0).toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) },
+            { chiave: "straordinari", etichetta: "Straordinari", destra: true, ordina: "ore_straordinario", spentaDiSerie: !data.rapportini.some((x) => x.ore_straordinario),
+              cella: (x) => x.ore_straordinario?.toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) ?? "—" },
+            { chiave: "foto", etichetta: "Foto", destra: true, cella: (x) => x.foto_urls?.length ?? 0 },
+            { chiave: "stato", etichetta: "Stato", ordina: "stato",
+              cella: (x) => <StatoRegistro tono={x.approvato ? "verde" : x.stato === "inviato" ? "arancio" : undefined}>{x.approvato ? t("Approvato") : parola(x.stato)}</StatoRegistro> },
+            { chiave: "approvato_il", etichetta: "Approvato il", ordina: "approvato_at", classe: "whitespace-nowrap", cella: (x) => dataBreve(x.approvato_at) },
+          ]}
+        />
       )}
 
       {v === "rapportini" && (
@@ -286,13 +319,13 @@ export function MovimentiOperazione({
           paginazione={impagina("giornale")} onCambiaPagina={cambiaPagina}
         >
           <thead>
-            <tr><Th>{t("Data")}</Th><Th>{t("Commessa")}</Th><Th>{t("Lavorazioni")}</Th><Th className="text-right">{t("Persone")}</Th><Th>{t("Stato")}</Th></tr>
+            <tr><Th>{t("Data")}</Th>{piuCommesse && <Th>{t("Commessa")}</Th>}<Th>{t("Lavorazioni")}</Th><Th className="text-right">{t("Persone")}</Th><Th>{t("Stato")}</Th></tr>
           </thead>
           <tbody>
             {data.giornale.map((x) => (
               <tr key={x.id} className="border-t">
                 <Td className="whitespace-nowrap">{dataBreve(x.data_lavori)}</Td>
-                <Td><Commessa id={x.order_id} /></Td>
+                {piuCommesse && <Td><Commessa id={x.order_id} /></Td>}
                 <Td className="max-w-[26rem] truncate" title={x.lavorazioni_eseguite ?? undefined}>{x.lavorazioni_eseguite || "—"}</Td>
                 <Td className="text-right tabular-nums">{x.personale_presente ?? "—"}</Td>
                 <Td>{parola(x.stato)}</Td>
@@ -314,13 +347,13 @@ export function MovimentiOperazione({
             paginazione={impagina("timbrature")} onCambiaPagina={cambiaPagina}
           >
             <thead>
-              <tr><Th>{t("Quando")}</Th><Th>{t("Commessa")}</Th><Th>{t("Chi")}</Th><Th>{t("Tipo")}</Th></tr>
+              <tr><Th>{t("Quando")}</Th>{piuCommesse && <Th>{t("Commessa")}</Th>}<Th>{t("Chi")}</Th><Th>{t("Tipo")}</Th></tr>
             </thead>
             <tbody>
               {data.timbrature.map((x) => (
                 <tr key={x.id} className="border-t">
                   <Td className="whitespace-nowrap">{ora(x.timestamp_evento)}</Td>
-                  <Td><Commessa id={x.order_id} /></Td>
+                  {piuCommesse && <Td><Commessa id={x.order_id} /></Td>}
                   <Td>{nomePersona(x.persona)}</Td>
                   <Td>{parola(x.tipo)}</Td>
                 </tr>
@@ -336,13 +369,13 @@ export function MovimentiOperazione({
             paginazione={impagina("mezzi")} onCambiaPagina={cambiaPagina}
           >
             <thead>
-              <tr><Th>{t("Giorno")}</Th><Th>{t("Commessa")}</Th><Th>{t("Mezzo")}</Th><Th>{t("Usato")}</Th><Th className="text-right">{t("Contatore")}</Th></tr>
+              <tr><Th>{t("Giorno")}</Th>{piuCommesse && <Th>{t("Commessa")}</Th>}<Th>{t("Mezzo")}</Th><Th>{t("Usato")}</Th><Th className="text-right">{t("Contatore")}</Th></tr>
             </thead>
             <tbody>
               {data.mezzi.map((x) => (
                 <tr key={x.id} className="border-t">
                   <Td className="whitespace-nowrap">{dataBreve(x.giorno)}</Td>
-                  <Td><Commessa id={x.order_id} /></Td>
+                  {piuCommesse && <Td><Commessa id={x.order_id} /></Td>}
                   <Td>{[x.mezzo?.nome, x.mezzo?.targa].filter(Boolean).join(" · ") || "—"}</Td>
                   <Td>{x.usato === false ? t("Fermo") : t("Sì")}</Td>
                   <Td className="text-right tabular-nums">{x.contatore ?? "—"}</Td>
@@ -354,10 +387,10 @@ export function MovimentiOperazione({
             icona={Building2} titolo={t("Ditte e subappalti")}
             sintesi={quante(data.subappalti.length, "{n} contratto", "{n} contratti")}
             vuoto={t("Nessun subappalto registrato.")} righe={data.subappalti.length} paginazione={impagina("subappalti")} onCambiaPagina={cambiaPagina}>
-            <thead><tr><Th>{t("Commessa")}</Th><Th>{t("Ditta")}</Th><Th>{t("Contratto")}</Th><Th>{t("Lavori")}</Th><Th>{t("Stato")}</Th></tr></thead>
+            <thead><tr>{piuCommesse && <Th>{t("Commessa")}</Th>}<Th>{t("Ditta")}</Th><Th>{t("Contratto")}</Th><Th>{t("Lavori")}</Th><Th>{t("Stato")}</Th></tr></thead>
             <tbody>
               {data.subappalti.map(x => <tr key={x.id} className="border-t">
-                <Td><Commessa id={x.order_id} /></Td>
+                {piuCommesse && <Td><Commessa id={x.order_id} /></Td>}
                 <Td>{x.subappaltatori_sicurezza?.ragione_sociale ?? "—"}</Td>
                 <Td>{x.numero_contratto ?? "—"}</Td>
                 <Td className="max-w-xs truncate" title={x.descrizione_lavori ?? undefined}>{x.descrizione_lavori ?? "—"}</Td>
@@ -368,164 +401,327 @@ export function MovimentiOperazione({
         </>
       )}
 
-      {v === "lavorazioni" && <Riquadro
+      {v === "lavorazioni" && <RegistroAColonne
+        nome="fasi"
+        righe={data.fasi}
+        ordinamento={ordinamentoDi("fasi")} onOrdina={ordina("fasi")}
         icona={ListTree} titolo={t("Fasi e avanzamento")}
         strumenti={strumenti}
         sintesi={t("{fatte}/{totale} completate", { fatte: data.fasi.filter(faseCompletata).length, totale: data.fasi.length })}
         vuoto={t("Nessuna fase nel periodo selezionato. Apri il computo generale o un’unità per aggiungere lavorazioni.")}
-        righe={data.fasi.length} paginazione={impagina("fasi")} onCambiaPagina={cambiaPagina}>
-        <thead><tr>
-          <Th>{t("Fase")}</Th><Th>{t("Commessa")}</Th>{colonnaEdificio}<Th>{t("Esecuzione")}</Th>
-          <Th>{t("Stato")}</Th><Th>{t("Avanzamento")}</Th><Th>{t("Dal")}</Th><Th>{t("Al")}</Th><Th>{t("Completata il")}</Th><Th><span className="sr-only">{t("Apri fase")}</span></Th>
-        </tr></thead>
-        <tbody>
-          {data.fasi.map(fase => {
+        paginazione={impagina("fasi")} onCambiaPagina={cambiaPagina}
+        classeRiga={(fase) => (faseEspansa === fase.id ? "bg-muted/40" : undefined)}
+        colonne={[
+          { chiave: "fase", etichetta: "Fase", fissa: true, ordina: "name", cella: (fase) => {
+            const aperta = faseEspansa === fase.id;
+            return <button type="button" className="flex max-w-72 items-center gap-1.5 rounded text-left font-medium hover:text-primary"
+              title={fase.name} aria-expanded={aperta} aria-controls={aperta ? `fase-operazione-${fase.id}` : undefined}
+              onClick={() => setFaseEspansa(aperta ? null : fase.id)}>
+              <ChevronRight className={cn("size-3.5 shrink-0 text-primary", aperta && "rotate-90")} aria-hidden="true" />
+              <span className="min-w-0 truncate">{fase.name}</span>
+            </button>;
+          } },
+          piuCommesse && { chiave: "commessa", etichetta: "Commessa", cella: (fase) => <Commessa id={fase.order_id} /> },
+          colonnaEdificio,
+          { chiave: "esecuzione", etichetta: "Esecuzione", ordina: "esecuzione", spentaDiSerie: !conEsecuzione,
+            cella: (fase) => fase.esecuzione && ESECUZIONE_FASE[fase.esecuzione] ? t(ESECUZIONE_FASE[fase.esecuzione]) : "—" },
+          { chiave: "stato", etichetta: "Stato", ordina: "status", cella: (fase) => {
+            const completata = faseCompletata(fase);
+            return <><StatoRegistro tono={completata ? "verde" : fase.status === "in_corso" ? "blu" : undefined}>{completata ? t("Completata") : parola(fase.status)}</StatoRegistro>
+              {/* Lo stesso ritardo che segnano «Da seguire» e il cronoprogramma (07/12/2026): qui la fase diceva solo «Da iniziare». */}
+              {!completata && fase.end_date && fase.end_date < oggi
+                ? <StatoRegistro tono="rosso">{t("Fine superata")}</StatoRegistro>
+                : !completata && fase.status !== "in_corso" && fase.start_date && fase.start_date < oggi
+                  ? <StatoRegistro tono="arancio">{t("Avvio in ritardo")}</StatoRegistro> : null}</>;
+          } },
+          { chiave: "avanzamento", etichetta: "Avanzamento", ordina: "percentuale", cella: (fase) => {
             const completata = faseCompletata(fase);
             const progresso = completata ? 100 : Math.max(0, Math.min(100, Number(fase.percentuale) || 0));
-            const aperta = faseEspansa === fase.id;
-            const dettaglio = `fase-operazione-${fase.id}`;
-            return <Fragment key={fase.id}>
-              <tr className={aperta ? "bg-muted/40" : undefined}>
-                <Td><button type="button" className="flex max-w-52 items-center gap-1.5 rounded text-left font-medium hover:text-primary"
-                  title={fase.name} aria-expanded={aperta} aria-controls={aperta ? dettaglio : undefined}
-                  onClick={() => setFaseEspansa(aperta ? null : fase.id)}>
-                  <ChevronRight className={cn("size-3.5 shrink-0 text-primary", aperta && "rotate-90")} aria-hidden="true" />
-                  <span className="min-w-0 truncate">{fase.name}</span>
-                </button></Td>
-                <Td><Commessa id={fase.order_id} /></Td>
-                {cellaEdificio(fase.order_id)}
-                <Td>{fase.esecuzione && ESECUZIONE_FASE[fase.esecuzione] ? t(ESECUZIONE_FASE[fase.esecuzione]) : "—"}</Td>
-                <Td><StatoRegistro tono={completata ? "verde" : fase.status === "in_corso" ? "blu" : undefined}>{completata ? t("Completata") : parola(fase.status)}</StatoRegistro></Td>
-                <Td><div className="flex items-center gap-2">
-                  <Progress className="h-1.5 w-16 bg-muted" aria-label={t("Avanzamento {name}", { name: String(fase.name ?? "") })} value={progresso}
-                    indicatorClassName={cn("motion-reduce:transition-none", completata && "bg-emerald-600")} />
-                  <span className="tabular-nums">{progresso}%</span>
-                </div></Td>
-                <Td className="whitespace-nowrap">{dataBreve(fase.start_date)}</Td>
-                <Td className="whitespace-nowrap">{dataBreve(fase.end_date)}</Td>
-                <Td>{dataBreve(fase.completata_il)}</Td>
-                <Td><button type="button" className="inline-flex size-6 items-center justify-center rounded text-primary hover:bg-muted"
-                  title={t("Apri scheda della fase")} aria-label={t("Apri {fase} · {commessa}", { fase: fase.name, commessa: commesse.get(fase.order_id)?.codice || t("Commessa") })}
-                  onClick={() => onApri(fase.order_id, fase.id)}>
-                  <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                </button></Td>
-              </tr>
-              {aperta && <tr id={dettaglio} className="bg-muted/25">
-                <td colSpan={edificioPerCommessa.size > 0 ? 10 : 9}>
-                  <Suspense fallback={<Skeleton className="h-20 w-full" />}>
-                    <DettaglioFaseOperazione fase={fase} vedeCosti={riepilogo.permessi.costi} vedeImporti={riepilogo.permessi.importi}
-                      apri={() => onApri(fase.order_id, fase.id)} />
-                  </Suspense>
-                </td>
-              </tr>}
-            </Fragment>;
-          })}
-        </tbody>
-      </Riquadro>}
+            return <div className="flex items-center gap-2">
+              <Progress className="h-1.5 w-16 bg-muted" aria-label={t("Avanzamento {name}", { name: String(fase.name ?? "") })} value={progresso}
+                indicatorClassName={cn("motion-reduce:transition-none", completata && "bg-emerald-600")} />
+              <span className="tabular-nums">{progresso}%</span>
+            </div>;
+          } },
+          { chiave: "dal", etichetta: "Dal", ordina: "start_date", classe: "whitespace-nowrap", cella: (fase) => dataBreve(fase.start_date) },
+          { chiave: "al", etichetta: "Al", ordina: "end_date", classe: "whitespace-nowrap", cella: (fase) => dataBreve(fase.end_date) },
+          // «Completata il» spenta finché nessuna fase lo è (07/12/2026): i trattini tagliavano i nomi.
+          { chiave: "completata_il", etichetta: "Completata il", ordina: "completata_il", spentaDiSerie: !conCompletamento, classe: "whitespace-nowrap",
+            cella: (fase) => dataBreve(fase.completata_il) },
+          { chiave: "apri", etichetta: "", ancorata: "fine", cella: (fase) => (
+            <button type="button" className="inline-flex size-6 items-center justify-center rounded text-primary hover:bg-muted"
+              title={t("Apri scheda della fase")} aria-label={t("Apri {fase} · {commessa}", { fase: fase.name, commessa: commesse.get(fase.order_id)?.codice || t("Commessa") })}
+              onClick={() => onApri(fase.order_id, fase.id)}>
+              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </button>) },
+        ]}
+        dopoRiga={(fase, numeroColonne) => faseEspansa === fase.id && <tr id={`fase-operazione-${fase.id}`} className="bg-muted/25">
+          <td colSpan={numeroColonne}>
+            <Suspense fallback={<Skeleton className="h-20 w-full" />}>
+              <DettaglioFaseOperazione fase={fase} vedeCosti={riepilogo.permessi.costi} vedeImporti={riepilogo.permessi.importi}
+                apri={() => onApri(fase.order_id, fase.id)} />
+            </Suspense>
+          </td>
+        </tr>}
+      />}
 
       {v === "acquisti" && (
-          <Riquadro
+          <RegistroAColonne
+            nome="ordini"
+            righe={data.ordini}
+            ordinamento={ordinamentoDi("ordini")} onOrdina={ordina("ordini")}
             icona={PackageCheck}
             titolo={t("Ordini ai fornitori")}
             strumenti={strumenti}
             sintesi={`${quante(data.ordini.length, "{n} ordine", "{n} ordini")}`}
             vuoto={t("Nessun ordine sull'operazione.")}
-            righe={data.ordini.length}
             paginazione={impagina("ordini")} onCambiaPagina={cambiaPagina}
-          >
-            <thead>
-              <tr>
-                <Th className="w-24">{t("Data")}</Th><Th className="w-36">{t("Commessa")}</Th>{colonnaEdificio}
-                <Th>{t("Numero")}</Th><Th>{t("Fornitore")}</Th><Th>{t("Rif. fornitore")}</Th><Th>{t("Consegna prevista")}</Th><Th>{t("Arrivo effettivo")}</Th>
-                {riepilogo.permessi.importi && <Th className="text-right">{t("Totale")}</Th>}<Th>{t("Stato")}</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.ordini.map((x) => (
-                <tr key={x.id} className="border-t">
-                  <Td className="whitespace-nowrap">{dataBreve(x.issue_date)}</Td>
-                  <Td><Commessa id={x.order_id} /></Td>
-                  {cellaEdificio(x.order_id)}
-                  <Td className="font-mono text-xs"><Link className="text-primary hover:underline"
-                    to={`/azienda/ordini-acquisto/${x.id}`}>{x.oda_number ?? t("Apri ordine")}</Link></Td>
-                  <Td>{fornitore(x.supplier_id)}</Td>
-                  <Td><TestoRegistro valore={x.supplier_reference} /></Td>
-                  <Td className="whitespace-nowrap">{dataBreve(x.expected_delivery_date)}</Td>
-                  <Td>{dataBreve(x.actual_delivery_date)}</Td>
-                  {riepilogo.permessi.importi && <Td className="text-right tabular-nums">{x.total != null ? formatCurrency(x.total) : "—"}</Td>}
-                  <Td><StatoRegistro tono={x.status === "ricevuto" ? "verde" : x.status === "parziale" ? "arancio" : "blu"}>{parola(x.status)}</StatoRegistro></Td>
-                </tr>
-              ))}
-            </tbody>
-          </Riquadro>
+            colonne={[
+              { chiave: "data", etichetta: "Data", ordina: "issue_date", classe: "whitespace-nowrap", cella: (x) => dataBreve(x.issue_date) },
+              piuCommesse && { chiave: "commessa", etichetta: "Commessa", cella: (x) => <Commessa id={x.order_id} /> },
+              colonnaEdificio,
+              { chiave: "numero", etichetta: "Numero", fissa: true, ordina: "oda_number", classe: "font-mono text-xs", cella: (x) => (
+                <Link className="text-primary hover:underline" to={`/azienda/ordini-acquisto/${x.id}`}>{x.oda_number ?? t("Apri ordine")}</Link>) },
+              { chiave: "fornitore", etichetta: "Fornitore", cella: (x) => fornitore(x.supplier_id) },
+              { chiave: "rif", etichetta: "Rif. fornitore", ordina: "supplier_reference", cella: (x) => <TestoRegistro valore={x.supplier_reference} /> },
+              { chiave: "consegna", etichetta: "Consegna prevista", ordina: "expected_delivery_date", classe: "whitespace-nowrap", cella: (x) => dataBreve(x.expected_delivery_date) },
+              { chiave: "arrivo", etichetta: "Arrivo effettivo", ordina: "actual_delivery_date", classe: "whitespace-nowrap", cella: (x) => dataBreve(x.actual_delivery_date) },
+              riepilogo.permessi.importi && { chiave: "totale", etichetta: "Totale", destra: true, ordina: "total", classe: "whitespace-nowrap",
+                cella: (x) => x.total != null ? formatCurrency(x.total) : "—" },
+              { chiave: "stato", etichetta: "Stato", ordina: "status",
+                cella: (x) => <StatoRegistro tono={x.status === "ricevuto" ? "verde" : x.status === "parziale" ? "arancio" : "blu"}>{parola(x.status)}</StatoRegistro> },
+            ]}
+          />
       )}
       {v === "ddt" && (
-          <Riquadro icona={PackageCheck} titolo={t("DDT ricevuti")} strumenti={strumenti} sintesi={quante(data.ddt.length, "{n} DDT", "{n} DDT")} vuoto={t("Nessun DDT sull'operazione.")} righe={data.ddt.length} paginazione={impagina("ddt")} onCambiaPagina={cambiaPagina}>
-            <thead>
-              <tr>
-                <Th className="w-24">{t("Arrivato il")}</Th><Th className="w-36">{t("Commessa")}</Th>{colonnaEdificio}
-                <Th>{t("Numero")}</Th><Th>{t("Fornitore")}</Th><Th>{t("Ordine")}</Th>
-                <Th>{t("Destinazione")}</Th><Th>{t("Corriere")}</Th><Th>{t("Ricevuto da")}</Th><Th>{t("Stato")}</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.ddt.map((x) => (
-                <tr key={x.id} className="border-t">
-                  <Td className="whitespace-nowrap">{dataBreve(x.data_ricezione)}</Td>
-                  <Td><Commessa id={x.order_id} /></Td>
-                  {cellaEdificio(x.order_id)}
-                  <Td className="font-mono text-xs"><Link className="text-primary hover:underline"
-                    to={`/azienda/ddt/${x.id}`}>{x.numero_ddt ?? t("Apri DDT")}</Link></Td>
-                  <Td>{fornitore(x.supplier_id)}</Td>
-                  <Td>{x.purchase_order_id ? <Link className="text-primary hover:underline"
-                    to={`/azienda/ordini-acquisto/${x.purchase_order_id}`}>{x.purchase_orders?.oda_number ?? t("Apri OdA")}</Link> : t("Senza ordine")}</Td>
-                  <Td>{parola(x.destinazione ?? null)}</Td>
-                  <Td><TestoRegistro valore={x.corriere} /></Td>
-                  <Td><TestoRegistro valore={x.ricevuto_da_nome} /></Td>
-                  <Td>{x.stato && x.stato in DDT_STATO_META
-                    ? <DDTStatusBadge stato={x.stato as DDTStato} size="sm" /> : parola(x.stato)}</Td>
-                </tr>
-              ))}
-            </tbody>
-          </Riquadro>
+          <RegistroAColonne
+            nome="ddt"
+            righe={data.ddt}
+            ordinamento={ordinamentoDi("ddt")} onOrdina={ordina("ddt")}
+            icona={PackageCheck} titolo={t("DDT ricevuti")} strumenti={strumenti}
+            sintesi={quante(data.ddt.length, "{n} DDT", "{n} DDT")} vuoto={t("Nessun DDT sull'operazione.")}
+            paginazione={impagina("ddt")} onCambiaPagina={cambiaPagina}
+            colonne={[
+              { chiave: "arrivato", etichetta: "Arrivato il", ordina: "data_ricezione", classe: "whitespace-nowrap", cella: (x) => dataBreve(x.data_ricezione) },
+              piuCommesse && { chiave: "commessa", etichetta: "Commessa", cella: (x) => <Commessa id={x.order_id} /> },
+              colonnaEdificio,
+              { chiave: "numero", etichetta: "Numero", fissa: true, ordina: "numero_ddt", classe: "font-mono text-xs", cella: (x) => (
+                <Link className="text-primary hover:underline" to={`/azienda/ddt/${x.id}`}>{x.numero_ddt ?? t("Apri DDT")}</Link>) },
+              { chiave: "fornitore", etichetta: "Fornitore", cella: (x) => fornitore(x.supplier_id) },
+              { chiave: "ordine", etichetta: "Ordine", cella: (x) => x.purchase_order_id ? <Link className="text-primary hover:underline"
+                to={`/azienda/ordini-acquisto/${x.purchase_order_id}`}>{x.purchase_orders?.oda_number ?? t("Apri OdA")}</Link> : t("Senza ordine") },
+              { chiave: "destinazione", etichetta: "Destinazione", ordina: "destinazione", cella: (x) => parola(x.destinazione ?? null) },
+              { chiave: "corriere", etichetta: "Corriere", ordina: "corriere", cella: (x) => <TestoRegistro valore={x.corriere} /> },
+              { chiave: "ricevuto_da", etichetta: "Ricevuto da", ordina: "ricevuto_da_nome", cella: (x) => <TestoRegistro valore={x.ricevuto_da_nome} /> },
+              { chiave: "stato", etichetta: "Stato", ordina: "stato", cella: (x) => x.stato && x.stato in DDT_STATO_META
+                ? <DDTStatusBadge stato={x.stato as DDTStato} size="sm" /> : parola(x.stato) },
+            ]}
+          />
       )}
 
       {v === "fatture" && data.costi && (
-        <Riquadro
-          icona={ReceiptText}
-          titolo={t("Costi e fatture dei fornitori")}
+        <CostiOperazione
+          costi={data.costi}
+          fornitore={fornitore}
+          commessa={piuCommesse ? (id) => <Commessa id={id} /> : null}
           strumenti={strumenti}
-          sintesi={`${quante(data.costi.length, "{n} costo registrato", "{n} costi registrati")}`}
-          vuoto={t("Nessun costo sull'operazione.")}
-          righe={data.costi.length}
+          sintesi={[
+            quante(data.costi.length, "{n} costo registrato", "{n} costi registrati"),
+            // Il totale (07/12/2026), solo quando l'elenco è tutto in questa pagina: con altre pagine
+            // sarebbe la somma di una parte spacciata per il tutto.
+            impagina("costi").pagina === 1 && !impagina("costi").altre && data.costi.some((x) => x.amount != null)
+              ? t("totale {importo}", { importo: formatCurrency(data.costi.reduce((somma, x) => somma + (Number(x.amount) || 0), 0)) })
+              : null,
+          ].filter(Boolean).join(" · ")}
           paginazione={impagina("costi")} onCambiaPagina={cambiaPagina}
-        >
-          <thead>
-            <tr><Th>{t("Data")}</Th><Th>{t("Commessa")}</Th><Th>{t("Fornitore")}</Th><Th>{t("Descrizione")}</Th><Th className="text-right">{t("Importo")}</Th><Th>{t("Pagamento")}</Th></tr>
-          </thead>
-          <tbody>
-            {data.costi.map((x) => (
-              <tr key={x.id} className="border-t">
-                <Td className="whitespace-nowrap">{dataVera(x.documento_data) ? dataBreve(x.documento_data) : "—"}</Td>
-                <Td><Commessa id={x.order_id} /></Td>
-                <Td>{fornitore(x.supplier_id)}</Td>
-                <Td className="max-w-[20rem] truncate" title={x.name ?? undefined}>{x.name || "—"}</Td>
-                <Td className="whitespace-nowrap text-right tabular-nums">{x.amount != null ? formatCurrency(x.amount) : "—"}</Td>
-                <Td className={cn("whitespace-nowrap", !x.is_paid && "text-amber-700")}>
-                  {x.is_paid
-                    ? (dataVera(x.paid_date) ? t("Pagato il {data}", { data: dataBreve(x.paid_date) }) : t("Pagato"))
-                    : ignoto(x.due_date)
-                      ? t("Da confermare")
-                      : x.due_date
-                        ? t("Scade il {data}", { data: dataBreve(x.due_date) })
-                        : t("Da pagare")}
-                </Td>
-              </tr>
-            ))}
-          </tbody>
-        </Riquadro>
+          oggi={oggi}
+          ordinamento={ordinamentoDi("costi")}
+          onOrdina={ordina("costi")}
+        />
       )}
     </>
+  );
+}
+
+/** Una colonna di un elenco del cantiere: come si chiama, come si disegna e su cosa si ordina. */
+type ColonnaRegistro<T> = ColonnaTabella & {
+  destra?: boolean;
+  /** Colonna del database su cui si ordina (tutte le pagine) o chiave ordinata in pagina. */
+  ordina?: string;
+  cella: (x: T) => React.ReactNode;
+  classe?: string;
+};
+
+/**
+ * Un elenco del cantiere con le colonne scelte da chi guarda (07/12/2026): pulsante «Colonne»
+ * nella testa del riquadro, intestazioni che ordinano. La scelta resta per persona e azienda
+ * (`useColonneTabella`), con un nome per elenco.
+ */
+function RegistroAColonne<T extends { id: string }>({
+  nome, colonne: def, righe, ordinamento, onOrdina, dopoRiga, classeRiga,
+  icona, titolo, sintesi, strumenti, vuoto, paginazione, onCambiaPagina,
+}: {
+  nome: string;
+  colonne: (ColonnaRegistro<NoInfer<T>> | false | null | undefined)[];
+  righe: T[];
+  ordinamento: Ordinamento | null;
+  onOrdina: (chiave: string) => void;
+  /** Una riga in più sotto quella dell'elemento (il dettaglio della fase aperta). */
+  dopoRiga?: (x: T, colonne: number) => React.ReactNode;
+  classeRiga?: (x: T) => string | undefined;
+  icona: typeof ClipboardList;
+  titolo: string;
+  sintesi: string;
+  strumenti?: React.ReactNode;
+  vuoto: string;
+  paginazione: { id: RegistroOperazione; pagina: number; altre: boolean };
+  onCambiaPagina: (id: RegistroOperazione, pagina: number) => void;
+}) {
+  const t = useT();
+  const definite = def.filter((c): c is ColonnaRegistro<T> => !!c);
+  // La forma delle colonne (non le celle) decide la preferenza: si ricalcola solo se cambia.
+  const firma = definite.map((c) => `${c.chiave}:${c.fissa ? 1 : 0}${c.spentaDiSerie ? 1 : 0}${c.ancorata ?? ""}`).join("|");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const forma = useMemo<ColonnaTabella[]>(() => definite.map(({ chiave, etichetta, fissa, spentaDiSerie, ancorata }) => ({ chiave, etichetta, fissa, spentaDiSerie, ancorata })), [firma]);
+  const scelta = useColonneTabella(`cantiere_${nome}`, forma);
+  const perChiave = new Map(definite.map((c) => [c.chiave, c]));
+  const visibili = scelta.colonne.map((c) => perChiave.get(c.chiave)).filter((c): c is ColonnaRegistro<T> => !!c);
+  return (
+    <Riquadro icona={icona} titolo={titolo} sintesi={sintesi} vuoto={vuoto} righe={righe.length}
+      strumenti={righe.length > 0 ? <>{strumenti}<SceltaColonne colonne={scelta} compatto={!!strumenti} /></> : strumenti}
+      paginazione={paginazione} onCambiaPagina={onCambiaPagina}>
+      <thead>
+        <tr>
+          {visibili.map((c) => c.ancorata === "fine" && !c.etichetta
+            ? <th key={c.chiave} scope="col"><span className="sr-only">{t("Apri")}</span></th>
+            : <TestaOrdinabile key={c.chiave} chiave={c.ordina ?? c.chiave} etichetta={t(c.etichetta)} destra={c.destra}
+              ordinamento={ordinamento} onOrdina={c.ordina ? onOrdina : undefined} className="whitespace-nowrap" />)}
+        </tr>
+      </thead>
+      <tbody>
+        {righe.map((x) => (
+          <Fragment key={x.id}>
+            <tr className={cn("border-t", classeRiga?.(x))}>
+              {visibili.map((c) => (
+                <Td key={c.chiave} className={cn(c.destra && "text-right tabular-nums", c.classe)}>{c.cella(x)}</Td>
+              ))}
+            </tr>
+            {dopoRiga?.(x, visibili.length)}
+          </Fragment>
+        ))}
+      </tbody>
+    </Riquadro>
+  );
+}
+
+/** Chiavi dei costi che si ordinano nella pagina: vengono dalla fattura collegata, non dal costo. */
+const COSTI_ORDINATI_IN_PAGINA = ["data_fattura", "numero", "totale", "pagato", "residuo", "stato_pagamento", "scadenza"];
+
+const STATO_COSTO: Record<StatoPagamentoCosto, { tono: "verde" | "arancio" | "rosso" | "blu"; ordine: number }> = {
+  scaduto: { tono: "rosso", ordine: 0 }, parziale: { tono: "arancio", ordine: 1 }, da_pagare: { tono: "blu", ordine: 2 }, pagato: { tono: "verde", ordine: 3 },
+};
+
+/**
+ * I costi e le fatture dei fornitori (07/12/2026). Prima la data della fattura, poi chi, cosa,
+ * quanto, e lo stato del pagamento con pagato e residuo: data, totale con IVA e rate vengono
+ * dalla fattura ricevuta collegata (`pagamentoCosto`).
+ */
+function CostiOperazione({
+  costi, fornitore, commessa, strumenti, sintesi, paginazione, onCambiaPagina, oggi, ordinamento, onOrdina,
+}: {
+  costi: CostoOperazioneRiga[];
+  fornitore: (id: string | null) => string;
+  /** Null se le righe vengono tutte dalla stessa commessa: la colonna non serve. */
+  commessa: ((id: string) => React.ReactNode) | null;
+  strumenti: React.ReactNode;
+  sintesi: string;
+  paginazione: { id: RegistroOperazione; pagina: number; altre: boolean };
+  onCambiaPagina: (id: RegistroOperazione, pagina: number) => void;
+  oggi: string;
+  ordinamento: Ordinamento | null;
+  onOrdina: (chiave: string) => void;
+}) {
+  const t = useT();
+  const pag = new Map(costi.map((x) => [x.id, pagamentoCosto(x, oggi)]));
+  const p = (x: CostoOperazioneRiga) => pag.get(x.id)!;
+  const vuota = (f: (x: CostoOperazioneRiga) => unknown) => !costi.some((x) => { const v = f(x); return v !== null && v !== undefined && v !== ""; });
+  const numero = (x: CostoOperazioneRiga) => x.fattura?.numero_fattura || x.documento_riferimento || null;
+  // Le chiavi che vengono dalla fattura si ordinano qui, sulla pagina; le altre nel database.
+  // Senza una scelta, i più recenti per data della fattura: è la prima cosa che si cerca.
+  const inPagina = !ordinamento ? { chiave: "data_fattura", crescente: false }
+    : COSTI_ORDINATI_IN_PAGINA.includes(ordinamento.chiave) ? ordinamento : null;
+  // «Fattura 2820» con il numero già in colonna non dice niente: la descrizione parte spenta
+  // se su tutte le righe è solo quello.
+  const descrizione = (x: CostoOperazioneRiga) => senzaFornitore(x.name, fornitore(x.supplier_id)) || null;
+  const soloNumero = costi.every((x) => { const n = numero(x); const d = descrizione(x); return !d || (!!n && d.replace(/^fattura\s+/i, "") === n); });
+  const righe = ordinaPer(costi, inPagina, (x, chiave) => {
+    const v = p(x);
+    switch (chiave) {
+      case "data_fattura": return v.dataFattura;
+      case "numero": return numero(x);
+      case "totale": return v.totale;
+      case "pagato": return v.pagato;
+      case "residuo": return v.residuo;
+      case "stato_pagamento": return STATO_COSTO[v.stato].ordine;
+      case "scadenza": return v.scadenza;
+      default: return null;
+    }
+  });
+  const euroCella = (n: number | null) => (n === null ? "—" : formatCurrency(n));
+  const colonne: (ColonnaRegistro<CostoOperazioneRiga> | false)[] = [
+    { chiave: "data_fattura", etichetta: "Data fattura", ordina: "data_fattura", classe: "whitespace-nowrap", cella: (x) => dataBreve(p(x).dataFattura) },
+    { chiave: "numero", etichetta: "N. fattura", ordina: "numero", classe: "whitespace-nowrap", spentaDiSerie: vuota(numero),
+      cella: (x) => <span className="block max-w-36 truncate" title={numero(x) ?? undefined}>{numero(x) ?? "—"}</span> },
+    !!commessa && { chiave: "commessa", etichetta: "Commessa", cella: (x) => commessa(x.order_id) },
+    { chiave: "fornitore", etichetta: "Fornitore", fissa: true,
+      cella: (x) => <span className="block max-w-[16rem] truncate" title={fornitore(x.supplier_id)}>{fornitore(x.supplier_id)}</span> },
+    { chiave: "name", etichetta: "Descrizione", ordina: "name", spentaDiSerie: soloNumero, cella: (x) => {
+      const testo = descrizione(x) || "—";
+      return <span className="block max-w-[18rem] truncate" title={x.name ?? undefined}>{testo}</span>;
+    } },
+    { chiave: "category", etichetta: "Categoria", ordina: "category", spentaDiSerie: vuota((x) => x.category),
+      cella: (x) => <span className="block max-w-[12rem] truncate" title={x.category ?? undefined}>{parola(x.category ?? null)}</span> },
+    { chiave: "cost_type", etichetta: "Tipo di costo", spentaDiSerie: true, cella: (x) => parola(x.cost_type ?? null) },
+    { chiave: "amount", etichetta: "Imponibile", destra: true, ordina: "amount", classe: "whitespace-nowrap",
+      cella: (x) => x.amount != null ? formatCurrency(x.amount) : "—" },
+    { chiave: "iva", etichetta: "IVA", destra: true, spentaDiSerie: true, classe: "whitespace-nowrap",
+      cella: (x) => x.fattura?.iva_totale != null ? formatCurrency(x.fattura.iva_totale) : x.vat_rate != null ? `${x.vat_rate}%` : "—" },
+    { chiave: "totale", etichetta: "Totale fattura", destra: true, ordina: "totale", classe: "whitespace-nowrap",
+      spentaDiSerie: !costi.some((x) => x.fattura), cella: (x) => <span className="font-medium">{euroCella(p(x).totale)}</span> },
+    { chiave: "stato_pagamento", etichetta: "Stato", ordina: "stato_pagamento", classe: "whitespace-nowrap", cella: (x) => {
+      const v = p(x);
+      const testo = v.stato === "pagato"
+        ? (v.pagatoIl ? t("Pagato il {data}", { data: dataBreve(v.pagatoIl) }) : t("Pagato"))
+        : v.stato === "parziale" ? t("Pagato in parte")
+          : v.stato === "scaduto" ? t("Scaduta il {data}", { data: dataBreve(v.scadenza) })
+            // 31/12/9999 vuol dire «scadenza non nota»: non è una data.
+            : ignoto(x.due_date) && !v.scadenza ? t("Scadenza da indicare")
+              : v.scadenza ? t("Scade il {data}", { data: dataBreve(v.scadenza) }) : t("Da pagare");
+      return <StatoRegistro tono={STATO_COSTO[v.stato].tono}>{testo}</StatoRegistro>;
+    } },
+    { chiave: "pagato", etichetta: "Pagato", destra: true, ordina: "pagato", classe: "whitespace-nowrap",
+      cella: (x) => p(x).pagato > 0 ? formatCurrency(p(x).pagato) : <span className="text-muted-foreground/60">—</span> },
+    { chiave: "residuo", etichetta: "Residuo", destra: true, ordina: "residuo", classe: "whitespace-nowrap", cella: (x) => {
+      const v = p(x);
+      return v.residuo > 0.005
+        ? <span className={cn("font-medium", v.stato === "scaduto" ? "text-destructive" : "text-amber-700")}>{formatCurrency(v.residuo)}</span>
+        : <span className="text-muted-foreground/60">—</span>;
+    } },
+    { chiave: "scadenza", etichetta: "Scadenza", ordina: "scadenza", spentaDiSerie: true, classe: "whitespace-nowrap", cella: (x) => dataBreve(p(x).scadenza) },
+    { chiave: "payment_method", etichetta: "Modo di pagamento", spentaDiSerie: true, cella: (x) => parola(x.payment_method ?? null) },
+    { chiave: "mese_competenza", etichetta: "Competenza", spentaDiSerie: true,
+      cella: (x) => x.mese_competenza ? x.mese_competenza.slice(0, 7).split("-").reverse().join("/") : "—" },
+    { chiave: "notes", etichetta: "Note", spentaDiSerie: true,
+      cella: (x) => <span className="block max-w-[16rem] truncate" title={x.notes ?? undefined}>{x.notes || "—"}</span> },
+    { chiave: "allegato_nome", etichetta: "Allegato", spentaDiSerie: true,
+      cella: (x) => <span className="block max-w-[12rem] truncate" title={x.allegato_nome ?? undefined}>{x.allegato_nome || "—"}</span> },
+  ];
+  const residuoTotale = costi.reduce((s, x) => s + p(x).residuo, 0);
+  return (
+    <RegistroAColonne nome="costi" colonne={colonne} righe={righe} ordinamento={ordinamento} onOrdina={onOrdina}
+      icona={ReceiptText} titolo={t("Costi e fatture dei fornitori")}
+      sintesi={residuoTotale > 0.005 ? `${sintesi} · ${t("da pagare {importo}", { importo: formatCurrency(residuoTotale) })}` : sintesi}
+      strumenti={strumenti} vuoto={t("Nessun costo sull'operazione.")} paginazione={paginazione} onCambiaPagina={onCambiaPagina} />
   );
 }
 
@@ -637,7 +833,7 @@ function Riquadro({
   );
 }
 
-function StatoRegistro({ children, tono }: { children: React.ReactNode; tono?: "blu" | "verde" | "arancio" }) {
+function StatoRegistro({ children, tono }: { children: React.ReactNode; tono?: "blu" | "verde" | "arancio" | "rosso" }) {
   return <span className="generale-registro-stato" data-tono={tono}>{children}</span>;
 }
 

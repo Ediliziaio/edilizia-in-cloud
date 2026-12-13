@@ -3,7 +3,7 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 // Flusso di cassa mese per mese, capitale impegnato e indicatori (margine, ROI, TIR, durata,
 // valori al m²), affiancati: previsto · stima finale · scenario. Lo scenario è un «e se…»
 // (prezzi più bassi, incassi in ritardo, costi più alti) e non cambia il piano.
-import { useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import {
   Bar,
@@ -33,6 +33,11 @@ import { cn } from "@/lib/utils";
 import { asseEuro } from "@/lib/orders/generali/cassaLettura";
 import "./cassa-andamento.css";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useColonneTabella } from "@/hooks/useColonneTabella";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
+import { TestaOrdinabile } from "@/components/tabelle/TestaOrdinabile";
+import type { ColonnaTabella } from "@/lib/tabelle/colonneTabella";
+import { ordinaPer, prossimoOrdinamento, type Ordinamento } from "@/lib/tabelle/ordinamento";
 
 const PARTITE_NOMI: Record<string, string> = {
   previsto: "previsto",
@@ -110,6 +115,19 @@ export function CassaIndicatori({
   const [periodo, setPeriodo] = useState<"tutto" | "futuro" | "passato">(
     "tutto",
   );
+  // «Mese per mese» con colonne a scelta e ordinamento col clic sulla testa (07/12/2026,
+  // richiesta di Florin: «fai lo stesso anche nella previsione completa e indicatori»). Gli
+  // indicatori restano come sono: ogni riga ha la sua unità (euro, %, mesi), ordinarle non dice nulla.
+  const formaMesi = useMemo<ColonnaTabella[]>(() => [
+    { chiave: "mese", etichetta: t("Mese"), fissa: true, ancorata: "inizio" },
+    { chiave: "entrate", etichetta: t("Entrate") },
+    { chiave: "uscite", etichetta: t("Uscite") },
+    { chiave: "netto", etichetta: t("Netto") },
+    { chiave: "cumulato", etichetta: t("Cassa cumulata") },
+  ], [t]);
+  const colonneMesi = useColonneTabella("piano_cassa_mese", formaMesi);
+  const [ordineMesi, setOrdineMesi] = useState<Ordinamento | null>(null);
+  const ordinaMesi = (k: string) => setOrdineMesi((o) => prossimoOrdinamento(o, k));
   if (piano.calendarioCompleto === false)
     return (
       <div
@@ -554,23 +572,33 @@ export function CassaIndicatori({
             {t("Mese per mese")}
           </Button>
           {tabella && (
+            <span className="float-right max-sm:hidden">
+              <SceltaColonne colonne={colonneMesi} />
+            </span>
+          )}
+          {tabella && (
             <div className="mt-2 max-h-[50vh] overflow-auto rounded-md border">
               <table className="w-full text-sm">
                 <thead className="sticky top-0 bg-card">
                   <tr className="border-b text-left text-xs text-muted-foreground">
-                    <th className="px-3 py-2 font-medium">{t("Mese")}</th>
-                    <th className="px-2 py-2 text-right font-medium">
-                      {t("Entrate")}
-                    </th>
-                    <th className="px-2 py-2 text-right font-medium">{t("Uscite")}</th>
-                    <th className="px-2 py-2 text-right font-medium">{t("Netto")}</th>
-                    <th className="px-3 py-2 text-right font-medium">
-                      {t("Cassa cumulata")}
-                    </th>
+                    {colonneMesi.colonne.map((c) => (
+                      <TestaOrdinabile
+                        key={c.chiave}
+                        chiave={c.chiave}
+                        etichetta={c.etichetta}
+                        destra={c.chiave !== "mese"}
+                        ordinamento={ordineMesi}
+                        onOrdina={ordinaMesi}
+                        className={cn("py-2 font-medium", c.chiave === "mese" || c.chiave === "cumulato" ? "px-3" : "px-2")}
+                      />
+                    ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y">
-                  {serieInVista.map((m) => (
+                  {ordinaPer(serieInVista, ordineMesi, (m, k) =>
+                    k === "mese" ? m.mese : k === "entrate" ? m.entrate : k === "uscite" ? m.uscite
+                      : k === "netto" ? m.netto : k === "cumulato" ? m.cumulato : null,
+                  ).map((m) => (
                     <tr
                       key={m.mese}
                       className={cn(
@@ -580,48 +608,54 @@ export function CassaIndicatori({
                       )}
                       onClick={() => setMese(m.mese)}
                     >
-                      <td className="px-3 py-1.5">
-                        <button
-                          type="button"
-                          className="generale-legend-link"
-                          onClick={() => setMese(m.mese)}
-                          aria-label={t("Apri dettaglio cassa di {mese}", { mese: nomeMese(m.mese) })}
-                        >
-                          {nomeMese(m.mese)}
-                        </button>
-                        {m.passato && (
-                          <span className="ml-1.5 text-[11px] text-muted-foreground">
-                            {t("reale")}
-                          </span>
-                        )}
-                        {m.mese === piano.oggi && (
-                          <span className="ml-1.5 text-[11px] text-sky-700 dark:text-sky-300">
-                            {t("questo mese")}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-2 py-1.5 text-right tabular-nums">
-                        {m.entrate ? euro(m.entrate) : ""}
-                      </td>
-                      <td className="px-2 py-1.5 text-right tabular-nums">
-                        {m.uscite ? euro(m.uscite) : ""}
-                      </td>
-                      <td
-                        className={cn(
-                          "px-2 py-1.5 text-right tabular-nums",
-                          m.netto < 0 && "text-destructive",
-                        )}
-                      >
-                        {euro(m.netto)}
-                      </td>
-                      <td
-                        className={cn(
-                          "px-3 py-1.5 text-right tabular-nums font-medium",
-                          m.cumulato < 0 && "text-destructive",
-                        )}
-                      >
-                        {euro(m.cumulato)}
-                      </td>
+                      {colonneMesi.colonne.map((c) => (
+                        <Fragment key={c.chiave}>
+                          {{
+                            mese: (
+                              <td className="px-3 py-1.5">
+                                <button
+                                  type="button"
+                                  className="generale-legend-link"
+                                  onClick={() => setMese(m.mese)}
+                                  aria-label={t("Apri dettaglio cassa di {mese}", { mese: nomeMese(m.mese) })}
+                                >
+                                  {nomeMese(m.mese)}
+                                </button>
+                                {m.passato && (
+                                  <span className="ml-1.5 text-[11px] text-muted-foreground">
+                                    {t("reale")}
+                                  </span>
+                                )}
+                                {m.mese === piano.oggi && (
+                                  <span className="ml-1.5 text-[11px] text-sky-700 dark:text-sky-300">
+                                    {t("questo mese")}
+                                  </span>
+                                )}
+                              </td>
+                            ),
+                            entrate: (
+                              <td className="px-2 py-1.5 text-right tabular-nums">
+                                {m.entrate ? euro(m.entrate) : ""}
+                              </td>
+                            ),
+                            uscite: (
+                              <td className="px-2 py-1.5 text-right tabular-nums">
+                                {m.uscite ? euro(m.uscite) : ""}
+                              </td>
+                            ),
+                            netto: (
+                              <td className={cn("px-2 py-1.5 text-right tabular-nums", m.netto < 0 && "text-destructive")}>
+                                {euro(m.netto)}
+                              </td>
+                            ),
+                            cumulato: (
+                              <td className={cn("px-3 py-1.5 text-right tabular-nums font-medium", m.cumulato < 0 && "text-destructive")}>
+                                {euro(m.cumulato)}
+                              </td>
+                            ),
+                          }[c.chiave]}
+                        </Fragment>
+                      ))}
                     </tr>
                   ))}
                 </tbody>

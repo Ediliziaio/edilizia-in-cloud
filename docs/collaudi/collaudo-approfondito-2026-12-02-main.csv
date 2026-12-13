@@ -1,0 +1,179 @@
+file,test_fallito_anche_su_main,errore_avvio_suite_identico,riferimento_main
+src/test/security/creditoWhatsApp.test.ts,"0.5 · il controllo del credito è dove passano tutti i percorsi se Meta rifiuta, il credito torna indietro",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/security/esportazioniCrm.test.ts,esportazioni del CRM: «Esporta Clienti» e registro riconosce anche gli scaricamenti fatti da una funzione comune,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/security/esportazioniCrm.test.ts,esportazioni del CRM: «Esporta Clienti» e registro ogni esportazione delle aree CRM è classificata,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/security/permessiNovitaProtette.test.ts,le novità nascono con un permesso ogni pagina dell'azienda ha un permesso o è scritta tra quelle per tutti,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/security/permessiNovitaProtette.test.ts,le novità nascono con un permesso ogni tabella aziendale nuova dichiara chi la vede,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/security/permessiNovitaProtette.test.ts,le novità nascono con un permesso nessuna vista nuova salta le regole di chi la legge,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/security/queryFiltrateAzienda.test.ts,ogni elenco filtra l'azienda nessuna lettura nuova senza filtro sull'azienda,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/aiMemoriaTesti.test.tsx,Memoria dell'Assistente AI: le parole di chi legge le scritte fissate dai test del progetto restano,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/calendariLavoriPagina.test.tsx,"Calendari e gestione principale delle risorse filtra per tipo e per referente, senza cambiare i dati",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/calendariLavoriPagina.test.tsx,Squadre collegate alla gestione operai un rimando a una squadra precisa la mostra; scegliere un altro tipo rimuove il rimando e applica il filtro,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/calendariSquadreCollegamenti.test.tsx,Le squadre sono condivise tra le pagine la finestra nelle impostazioni blocca il tipo e rimanda il responsabile alla gestione operai,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/calendariVerita.test.tsx,"l'elenco dei calendari eliminare dice cosa succede davvero (orari eliminati, appuntamenti attivi bloccano)",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/calendariVerita.test.tsx,"la scheda «Orari» salva cancellando e riscrivendo le fasce del calendario scelto, nell'azienda",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/calendariVerita.test.tsx,la scheda «Orari» un orario con la fine prima dell'inizio non si salva e lo dice,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/calendariVerita.test.tsx,la finestra del calendario salva partecipanti e priorità della squadra senza perdere gli orari personali,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/calendariVerita.test.tsx,la finestra del calendario un calendario esistente senza orari non è «pronto»: il controllo sugli orari è spento,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/calendariVerita.test.tsx,la finestra del calendario un solo accesso agli orari («Imposta gli orari»); «Impostazioni avanzate» non c'è più,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/calendariVerita.test.tsx,la finestra del calendario «Imposta gli orari» con modifiche non salvate chiede conferma prima di lasciare la finestra,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/calendariVerita.test.tsx,la finestra del calendario chiudere con modifiche non salvate chiede conferma; senza modifiche chiude subito,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/calendariVerita.test.tsx,messaggi di errore un link già usato da un altro calendario si rifiuta in italiano (non «e gia usato»),,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/calendariVerita.test.tsx,messaggi di errore un calendario senza la parte finale del link dice cosa scrivere,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/completaOperazione.test.tsx,"completa l'operazione cinque passi nell'ordine del titolare, il primo da fare in evidenza",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/completaOperazione.test.tsx,completa l'operazione i passi fatti si spuntano; a lavoro finito il percorso sparisce,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/completaOperazione.test.tsx,"da dove arrivano i soldi senza fonti è il quinto passo, con l'azione verso Investitori",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/dipendentiPagina.test.tsx,"Dipendenti: titolo e costo orario il costo orario conta anche i contributi, come nelle commesse",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/dipendentiPagina.test.tsx,Dipendenti: titolo e costo orario la tariffa scritta a mano vince sul calcolo; un'aliquota propria cambia il calcolo,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/dpiEsterni.test.tsx,DPI delle imprese esterne senza fusione con il registro interno il modulo propone soltanto i verbali del titolare e manda la richiesta al registro esterno,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/dpiEsterni.test.tsx,DPI delle imprese esterne senza fusione con il registro interno cambiare operaio azzera la scelta del verbale di un omonimo,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/fatturazioneScheda.test.tsx,la pagina ha solo impostazioni che le fatture leggono scheda Aspetto: via il font e i testi predefiniti; il colore e l'anteprima restano,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/fatturazioneScheda.test.tsx,"il logo, la testata, l'indirizzo e le modifiche non salvate l'indirizzo apre la scheda giusta anche a pagina già aperta (la ricerca delle impostazioni lo fa)",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/fatturazioneScheda.test.tsx,"il logo, la testata, l'indirizzo e le modifiche non salvate cambiando scheda l'indirizzo la segue: ricaricando si resta dov'eri",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/fatturazioneScheda.test.tsx,"il logo, la testata, l'indirizzo e le modifiche non salvate l'anteprima mostra il numero vero: il prossimo che uscirà",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/fatturazioneScheda.test.tsx,le schede con più campi hanno le etichette collegate Aspetto: i pallini del colore hanno un nome,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/modelliContrattiPanel.test.tsx,Contratti nella libreria PDF rispetta i permessi del listino per testi contrattuali,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/modelliPagamentoPagina.test.tsx,Modelli: confronto e simulazione trova i modelli per momento d'incasso e filtra quelli con SAL,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/offerta2MesiGratis.test.tsx,la pagina una prenotazione confermata nel calendario è una conversione,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/offerta2MesiGratis.test.tsx,la pagina su telefono la barra «Prenota» c'è solo tra i pulsanti dell'hero e il calendario,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/orderDemoUsability.test.tsx,,Cannot read properties of undefined (reading 'bind'),c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/orderSalSeparation.test.tsx,SAL operativo separato dagli incassi mantiene il riepilogo incassi per i chiamanti esistenti,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/orderSalSeparation.test.tsx,SAL operativo separato dagli incassi nasconde soltanto il riepilogo in Cantiere e conserva le rate nel verbale,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/pipelineVerita.test.tsx,"le fasi di una pipeline la barra «Salva le fasi» compare solo con modifiche, dice «Modifiche non salvate», e sparisce a salvataggio fatto",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/pipelineVerita.test.tsx,"l'elenco delle pipeline un nome solo: «pipeline», mai «sequenza»",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/pipelineVerita.test.tsx,l'elenco delle pipeline il numero delle fasi è al singolare quando è una sola,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/pipelineVerita.test.tsx,"l'elenco delle pipeline le frecce dicono quale pipeline spostano, sono da 44 px sul telefono, e quelle senza dove andare sono spente",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/pipelineVerita.test.tsx,"l'elenco delle pipeline spostare più in basso riscrive le posizioni di quella pipeline e dell'altra, nell'azienda",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/pipelineVerita.test.tsx,"l'elenco delle pipeline «Nuova pipeline»: titolo, campo e messaggio parlano di pipeline; il nome nuovo si crea con le sue fasi",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/pipelineVerita.test.tsx,l'elenco delle pipeline il modello commerciale fotovoltaico è selezionabile senza modificare le pipeline già salvate,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/pipelineVerita.test.tsx,"l'elenco delle pipeline un nome già usato è rifiutato in italiano, senza scrivere",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/pipelineVerita.test.tsx,"l'elenco delle pipeline eliminare una pipeline con opportunità collegate spiega cosa fare, parlando di pipeline",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/pipelineVerita.test.tsx,l'elenco delle pipeline «Rinomina pipeline» ha il suo titolo e il campo col nome giusto,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/pipelineVerita.test.tsx,"l'elenco delle pipeline aprire una pipeline porta alle sue fasi, e «Torna alle pipeline» all'elenco",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/pipelineVerita.test.tsx,l'elenco delle pipeline senza pipeline: «Nessuna pipeline creata»; senza permesso nessun pulsante e la riga lo spiega,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/primaNotaQuoteDelMovimento.test.tsx,"se una quota è stata stornata lo dice, e la riga della lista porta il movimento a cui appartiene",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/prodottiSds.test.tsx,Prodotti della commessa e schede SDS propone entrambi i materiali omonimi e non seleziona una SDS automaticamente,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/prodottiSds.test.tsx,Prodotti della commessa e schede SDS cambiare impresa o fase azzera file e conferma del prodotto,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/profiloAziendaleSezioni.test.tsx,"Profilo aziendale: una sezione per argomento le sezioni hanno titolo e indirizzo, e i dati dell'azienda stanno per primi",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/profiloAziendaleSezioni.test.tsx,Profilo aziendale: una sezione per argomento il portale clienti non promette quello che non si può fare,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/profiloAziendaleSezioni.test.tsx,"Profilo aziendale: una sezione per argomento i bonus hanno le loro due righe, con il nome collegato all'interruttore",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/profiloAziendaleSezioni.test.tsx,"Profilo aziendale: indice, àncore e «Salva» in vista «Salva dati aziendali» sta nella barra che resta in vista, insieme all'indice, e salva davvero",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/profiloAziendaleSezioni.test.tsx,"Profilo aziendale: chi può cosa sola lettura: l'avviso dice cosa manca, i campi sono spenti, niente logo, portale e bonus",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/quoteDetailCommessaCollegata.test.tsx,"dettaglio preventivo accettato: una commessa sola senza commessa si offrono le due strade, e righe non copiate si dicono (non «successo»)",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/quoteDetailCommessaCollegata.test.tsx,dettaglio preventivo accettato: una commessa sola dopo «Converti in Cantiere» la pagina dice anche alla commessa collegata di rileggersi,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/rendicontoAppalto.test.tsx,mostra il confermato e tiene il margine vuoto quando il costo non si sa,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/rendicontoAppalto.test.tsx,"il margine compare solo sulle righe che hanno un costo, e dice quante restano fuori",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/schedaUtente.test.tsx,Modifiche non salvate nei permessi: un interruttore cambiato e si prova ad andare in Sicurezza → conferma,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/scriviRapportiniScegliCommessa.test.tsx,"Commesse → Rapportini: «Scrivi rapportini» con la scelta della commessa prima si sceglie la commessa, poi si apre la finestra del rapportino su quella commessa",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/scriviRapportiniScegliCommessa.test.tsx,"Commesse → Rapportini: «Scrivi rapportini» con la scelta della commessa chiusa la finestra, la volta dopo la commessa va scelta di nuovo",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/settingsFornitoriPulita.test.tsx,"Fornitori: parole le schede si chiamano Anagrafica, Ordini e pagamenti, Acquisti, Cosa è cambiato",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/sezioniPagine.test.tsx,"il menu delle pagine Serramenti e Fotovoltaico: lo stesso, sulle loro pagine",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/sezioniPagine.test.tsx,"la sezione di una pagina, negli editor edili una tavola esce da sola: un posto solo; una foto la sostituisce, e una tavola sostituisce le foto",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/tesoreriaCampiGenerati.test.tsx,non sovrascrive il saldo se la lettura dei movimenti fallisce,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/ticketCreazioneParziale.test.tsx,"riprende gli allegati senza duplicare testo, file completati o upload già riusciti",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/variationEditor.test.tsx,Lavoro extra in tre passi (06/11/2026) «Mandalo al cliente» è un clic solo: pubblica e manda la firma elettronica col codice,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/ui/variationEditor.test.tsx,"Lavoro extra in tre passi (06/11/2026) una variante già mandata si apre sul passo Manda, senza ricreare niente",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/accessiMultiAziendaAttivi.test.ts,"funzioni: cambia solo il pezzo, contato una volta '20280925010007_accessi_multi_azienda_…'",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/attivitaCollegamenti.test.ts,perché non ricapiti a nessuno nessun punto dell'app crea attività senza poterle collegare,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/automationCustomFields.test.ts,custom field contract in worker reads typed number,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/automationCustomFields.test.ts,custom field contract in worker reads typed checkbox,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/automationCustomFields.test.ts,custom field contract in worker reads typed multiselect,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/automationCustomFields.test.ts,custom field contract in worker writes number atomically without losing 0,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/automationCustomFields.test.ts,custom field contract in worker writes checkbox atomically without losing false,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/automationCustomFields.test.ts,"custom field contract in worker writes number atomically without losing ""12,50""",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/automationCustomFields.test.ts,"custom field contract in worker writes multiselect atomically without losing [""A""]",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/automationCustomFields.test.ts,custom field contract in worker requires acknowledgement and checks selected object,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/automationCustomFields.test.ts,"custom field contract in worker hydrates from current storage, not the old event, and caches per action",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/automationCustomFields.test.ts,custom field contract in worker fails explicitly when a required custom variable is absent,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/automationCustomFields.test.ts,custom field contract in worker preserves literal replacement characters and rejects a wrong prefix,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/brandPalette.test.ts,l'arancione e il blu scuro non si scrivono più come colori fissi nelle classi nessun file,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/businessPlanCorpus.test.ts,,window is not defined,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/calendarDetailsQueries.test.ts,"Dettagli calendario: permessi, account e commessa il ruolo limitato alle proprie commesse deve avere un'assegnazione prima di leggere SAL o rate",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/calendarDetailsQueries.test.ts,"Dettagli calendario: permessi, account e commessa le letture finanziarie sono circoscritte ad azienda, utente e ordine",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/campiSistemaRisoluzione.test.ts,oggetti legati a una commessa o a un ticket dall'ordine prende il giornale lavori di quell'ordine,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/commercialIndependentDeletionConcurrencyReview.test.ts,independent concurrent private child commit cannot be removed by an earlier shared-contact delete snapshot,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/computoImportatoNessunDoppione.test.tsx,computo dalle voci importate al secondo import dello stesso file riusa il computo: nessun doppione,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/computoImportatoNessunDoppione.test.tsx,computo dalle voci importate una risposta persa riprende la stessa UUID senza riarchiviare file né appendere righe,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/computoImportatoNessunDoppione.test.tsx,computo dalle voci importate storage bloccato usa il journal in memoria e riprende la stessa richiesta nella pagina,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/computoImportatoNessunDoppione.test.tsx,computo dalle voci importate file con stesso nome e dimensione ma byte diversi hanno SHA e richieste diverse,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/computoImportatoNessunDoppione.test.tsx,computo dalle voci importate quota storage esaurita con letture ancora possibili non perde il retry in memoria,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/condizioniDelPreventivoTuttiIPreventivatori.test.ts,serramenti quello che va in firma le ha sempre,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/contrattoFasiDate.test.ts,Fasi di lavoro dal contratto diventano fasi di modello con sottofasi a peso uguale,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/direzioneSync.test.ts,La sincronizzazione Google rispetta le preferenze non uccide la connessione per un intoppo passeggero di Google,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/direzioneSync.test.ts,La sincronizzazione Google rispetta le preferenze avvisa il titolare quando la connessione e' davvero finita,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/documentiInviatiConAllegato.test.ts,"Il registro degli invii dice se c'era un allegato ogni riga di registro passa da lì, anche quelle degli invii non riusciti",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/erroriObjectObjectCricchetto.test.ts,cricchetto: niente «[object Object]» negli errori al massimo 0 occorrenze di «X instanceof Error ? X.message : String(X)» in src/,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/fase4Documenti.test.ts,"Cliente per partita IVA, collegamento salvato il computo tiene il cliente dell'anagrafica nella bozza e lo passa al preventivo",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/faseCampiProtetti.test.ts,"nell'app le fasi le scrivono tre file, e il cantiere solo le sue colonne solo questi file scrivono order_work_phases",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/faseVendutoSoloConImporti.test.ts,l'app scrive il venduto solo con gli stessi due permessi il venduto compare solo nei file che già lo leggono o lo scrivono,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/flussiUfficioAudit.test.ts,export schede clienti blocca il PDF quando la pagina da 0 fallisce,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/flussiUfficioAudit.test.ts,export schede clienti blocca il PDF quando la pagina da 4 fallisce,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/flussiUfficioAudit.test.ts,il solo avanzamento del rapportino attiva bozza e avviso di uscita,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/flussiUfficioAudit.test.ts,riutilizza l'identità della voce di spesa dopo un commit con risposta persa,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/fotovoltaicoModuloAccess.test.ts,di guardia: nessuno torna a leggere le colonne vecchie in tutta l'app e in tutte le funzioni,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/funzioniDaRipubblicare.test.ts,Le funzioni da ripubblicare una libreria di poche funzioni non ne trascina mezzo mondo,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/impronteModelli.test.ts,impronte dei modelli nessun altro modello è cambiato,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/indirizziUnaRicerca.test.ts,"indirizzi: una ricerca sola nessun campo indirizzo senza ricerca, salvo le eccezioni scritte",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/ivaPredefinitaUnica.test.ts,IVA di riserva unica nessun preventivatore scrive un'aliquota di riserva a mano,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/lipeXml.test.ts,file LIPE blocca: società senza dichiarante,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/mcpConnectorSafety.test.ts,"MCP handler offline integration maps RPC business failures to MCP isError and logs 422, not 200",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/mcpConnectorSafety.test.ts,MCP handler offline integration reads stored quote probabilities without ever calling the mutating prediction RPC,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/mcpConnectorSafety.test.ts,"MCP handler offline integration replays writes once, and rejects reusing the ID with different data",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/mcpConnectorSafety.test.ts,MCP handler offline integration does not retry a write after losing its completion receipt,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/mcpConnectorSafety.test.ts,"MCP handler offline integration follow-ups enqueue only the reviewed body, not legacy placeholder text",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/mcpConnectorSafety.test.ts,"MCP handler offline integration blocks mismatched recipients, missing employees and foreign outbound IDs",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/mcpConnectorSafety.test.ts,MCP strumenti col token dell'utente con una chiave API (senza accesso dell'utente) si rifiutano senza toccare niente,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/mcpConnectorSafety.test.ts,MCP file dalla chat ChatGPT riceve il file dichiarato in openai/fileParams; indirizzi non di OpenAI rifiutati,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/mezziGiriDatabase.test.ts,salva e apre una sola volta il giro multi-cantiere e allinea registro e totali alla partenza italiana,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/modelliPagamento.test.ts,i modelli di partenza «stato commessa» non è un evento da modello,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/modelliPagamentoEventiSql.test.ts,momenti d'incasso dei modelli: codice e database dicono lo stesso il vincolo della tabella ammette tutti gli eventi tranne «stato commessa»,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/modelliPagamentoEventiSql.test.ts,momenti d'incasso dei modelli: codice e database dicono lo stesso l'elenco di salva_modello_pagamento è lo stesso,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/module68ContentAssetsAudit.test.ts,"109 clean factory templates: independent content and local asset inventory covers exactly the agreed 109 models across 14 areas, with no missing or extra registry entries",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/moduleDesignRefresh.test.ts,Edizione FV aziendale ha contenuti propri e immagini esistenti,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/moduleDesignRefresh.test.ts,Edizione FV aziendale-noleggio ha contenuti propri e immagini esistenti,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/moduleDocuments.test.ts,"documenti dei moduli per intervento copre 109 interventi di 14 aree, con 91 a perimetro esplicito (fuori tetti e serramenti)",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/moduleDocuments.test.ts,documenti dei moduli per intervento prepara contenuti e pagine validi per fotovoltaico/aziendale,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/moduleDocuments.test.ts,documenti dei moduli per intervento prepara contenuti e pagine validi per fotovoltaico/aziendale-noleggio,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/modulePhotography.test.ts,"'Fotovoltaico/aziendale' provides actual photos in editorial blocks, all files available locally",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/modulePhotography.test.ts,"'Fotovoltaico/aziendale-noleggio' provides actual photos in editorial blocks, all files available locally",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/operationsReadModels.test.ts,"operations tenant-scoped read models reads material pages beyond the server cap, while excluding other companies",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/orderAcceptance.test.ts,"Verbale di verifica e consegna endpoint usa permessi caller, versione e hash; non invia richieste firma",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/payrollBenefitsDatabase.test.ts,"keeps an append-only, tenant-scoped ledger with idempotency, explicit signs and traceable reversals",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/payrollBenefitsDatabase.test.ts,"matures only configured meals, cancels deleted days without deleting history and never rewrites settled benefits",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/payrollBenefitsDatabase.test.ts,"reconciles explicitly, calculates reimbursements on the server, and blocks read-only and closed-period writes",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/payrollBenefitsDatabase.test.ts,rejects mismatched reconciliation documents and foreign-company people,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/payrollBenefitsDatabase.test.ts,avoids fixed/receipt double settlement and does not block attendance updates after a paid receipt,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/payrollBenefitsDatabase.test.ts,"audits rights and configuration, prevents read-only settings writes and never exposes anonymous RPCs",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/payrollSafetyDatabase.test.ts,versions the indicative 2026 tax calculation without changing historical amounts,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/payrollSafetyDatabase.test.ts,preserves the original import flow without inventing zeros or reusing amounts from a superseded document,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/payrollSafetyDatabase.test.ts,"never turns missing registrations, zero hours or anomalies into a salary deduction",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/payrollSafetyDatabase.test.ts,"requires an original matching person, company and period before an emitted state can commit",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/postaViste.test.ts,"la Posta usa le regole la conversazione aperta sta nella cronologia, con un «Indietro» sempre visibile",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/protectedPhaseRequests.test.ts,"scritture su fasi e voci: il RETURNING non chiede gli importi nessuna insert/update/upsert su fasi, voci o righe di rendiconto restituisce colonne protette",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/queryLenteDatabase.test.ts,kanban delle opportunità l'impronta «nuova» della guardia è quella del corpo scritto nel file,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/quoteItemsSuperadminScope.test.ts,Quote item superadmin scope keeps RLS and the invoker RPC instead of bypassing authorization,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/quotePickerAssets.test.ts,miniature locali del popup fotovoltaico/aziendale: WebP presente e leggero,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/quotePickerAssets.test.ts,miniature locali del popup fotovoltaico/aziendale-noleggio: WebP presente e leggero,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/rapportinoFirmaFineLavori.test.ts,Fine lavori — badge in OrdineRapportiniCampo mostra i badge Fine lavori e Firmato dal cliente e le immagini firma,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/rateEventi.test.ts,catalogo eventi gli identificativi coincidono con quelli ammessi dal database,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/regoleCalcolateUnaVoltaPerQuery.test.ts,"regole calcolate una volta per query prima di cambiare, ogni regola deve avere l'impronta censita o già quella nuova",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/regoleCalcolateUnaVoltaPerQuery.test.ts,regole calcolate una volta per query il testo scritto nel file è quello verificato: la sua impronta è quella nuova della guardia,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/regoleCalcolateUnaVoltaPerQuery.test.ts,regole calcolate una volta per query il controllo finale rilegge le stesse regole e si aspetta le stesse impronte nuove,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/regoleCalcolateUnaVoltaPerQuery.test.ts,regole calcolate una volta per query: stessa regola di prima il testo censito ha proprio l'impronta censita della guardia,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/rimandiImpostazioniNomiDiOggi.test.ts,Rimandi alle Impostazioni: i nomi di oggi 'src/components/listino/TariffaProdott…' dice «Vai in <strong>Listino → modifica un prodotto»,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/rimandiImpostazioniNomiDiOggi.test.ts,Rimandi alle Impostazioni: i nomi di oggi 'src/components/listino/MacroCategorie…' dice «<strong>Listino</strong>»,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/rimandiImpostazioniNomiDiOggi.test.ts,"Rimandi alle Impostazioni: i nomi di oggi esistono nel menu «Modelli preventivi e contratti» ha la scheda Modelli, e dentro i Moduli (serramenti, fotovoltaico…)",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/rimandiImpostazioniNomiDiOggi.test.ts,Rimandi alle Impostazioni: i nomi di oggi esistono nel menu «Tipologie» è il pulsante del Listino che apre la gestione delle tipologie,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/salDocument.test.ts,"Anteprima separata dalla preparazione firma: handler reale, servizi simulati una stampa non crea token né scrive dati",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/salDocument.test.ts,"Anteprima separata dalla preparazione firma: handler reale, servizi simulati una bozza non riceve un link cliente",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/salDocument.test.ts,"Anteprima separata dalla preparazione firma: handler reale, servizi simulati il fallimento di creazione token non è successo",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/salDocument.test.ts,"Anteprima separata dalla preparazione firma: handler reale, servizi simulati una variante documentale firmata non riceve un secondo link",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/salSoloConPermesso.test.ts,"nell'app scrivono rate e SAL sei file soli solo questi file scrivono order_installments, sal_records e sal_voci",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/salesAreas.test.tsx,tassonomia area → intervento definisce 14 aree e 109 interventi senza identificatori duplicati,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/silvioCommesseGenerali.test.ts,strumenti delle commesse generali lo staff a cui le commesse sono spente non li vede; con il permesso sì,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/silvioDoveSonoMezzi.test.ts,strumenti dei mezzi lo staff a cui la pagina Mezzi è spenta non li vede; con il permesso sì,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/silvioMenoToken.test.ts,"gruppo fisso di strumenti stessi byte a ogni domanda, e meno del catalogo di un'area larga",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/silvioPermessiDelVenditore.test.ts,"Silvio col venditore di serie gli strumenti delle commesse non gli vengono offerti, quelli del CRM sì",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/temaColoriDocumenti.test.ts,"Fotovoltaico: niente marchi nei disegni segnaposto, niente «Pagina N» negli occhielli niente emoji a colori: le disegna il computer che stampa, e su un server sono quadratini",,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/timbroImpresaPreventivo.test.ts,il PDF del preventivo il logo segue Piccola/Media/Grande sulla copertina,,c555bbd947d9fe186b3e1b90f15310aa07eb663c
+src/test/logic/uniformSelectInventory.test.ts,i menu nativi restano confinati al controllo nascosto del componente condiviso,,c555bbd947d9fe186b3e1b90f15310aa07eb663c

@@ -1,3 +1,5 @@
+import { OdaScontoFinale } from "@/components/orders/OdaScontoFinale";
+import { ConversazioniDocumentoDialog } from "@/components/conversazioni/ConversazioniDocumentoDialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CLASSE_DIALOG_CONFRONTO } from "@/components/acquisti/RiepilogoConfronto";
 import { OriginaliOrdineConfronto } from "@/components/acquisti/OriginaliOrdineConfronto";
@@ -129,7 +131,7 @@ function ContenutoPurchaseOrderDetail() {
   const [tabellaSuTelefono, setTabellaSuTelefono] = useState(false);
   const [previewOpen,setPreviewOpen]=useState(false);
   const [originaleFornitoreAperto, setOriginaleFornitoreAperto] = useState(false);
-  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
+  const [conversazioniOpen, setConversazioniOpen] = useState(false);
 
   // AI Verification
   const [verifyDialogOpen, setVerifyDialogOpen] = useState(false);
@@ -281,8 +283,8 @@ function ContenutoPurchaseOrderDetail() {
   const documentoInvio: DocumentoOperativo = documentoDaOrdineAcquisto({...order,suppliers:supplier},items);
   // Chi non vede i prezzi non modifica le righe: salverebbe un prezzo vuoto al posto di quello vero.
   const senzaPrezzi = letturaSenzaPrezzi();
-  const canEdit = !senzaPrezzi && permissions.canEditOrders && ["bozza", "inviato", "confermato", "parziale"].includes(order.status);
-  const isEditable = canEdit && (order.status === "bozza" || editingOrderId === order.id);
+  const canEdit = !senzaPrezzi && permissions.canEditOrders && ["bozza", "inviato", "confermato", "parziale", "ricevuto"].includes(order.status);
+  const isEditable = canEdit && parametri.get("modifica") === "1";
   const mostraRicezione = !isEditable && order.status !== "annullato";
   const soloResidui = mostraRicezione && ordineFiltroResidui === order.id;
   const articoliVisibili = soloResidui
@@ -444,7 +446,8 @@ function ContenutoPurchaseOrderDetail() {
       </div>}
 
       <QuotePageHeader
-        azioniSottoTitolo
+        compatta
+        azioniInRiga
         stato={
           <QuoteChip variant={STATUS_CHIP_VARIANT[order.status] || "default"}>
             {t(STATUS_LABELS[order.status] || order.status)}
@@ -452,12 +455,6 @@ function ContenutoPurchaseOrderDetail() {
         }
         chips={
           <>
-            {canEdit && order.status !== "bozza" && (
-              <Button variant="outline" size="sm" disabled={righeInSalvataggio} onClick={() => setEditingOrderId(isEditable ? null : order.id)}>
-                <Pencil className="h-3.5 w-3.5 mr-1" />
-                {isEditable ? t("Termina modifica") : t("Modifica ordine")}
-              </Button>
-            )}
             {/* Sul telefono il sottotitolo «Fornitore: …» non si vede: il nome va qui. */}
             {supplier?.name && <span className="max-w-full truncate text-xs font-semibold text-slate-700 sm:hidden">{supplier.name}</span>}
             {order.orders?.order_code ? (
@@ -480,34 +477,26 @@ function ContenutoPurchaseOrderDetail() {
             </span>
           </>
         }
-        title={<NumeroOdaModificabile odaId={order.id} companyId={order.company_id} numero={order.oda_number} puoModificare={canEdit} />}
+        title={<NumeroOdaModificabile odaId={order.id} companyId={order.company_id} numero={order.oda_number} puoModificare={isEditable} />}
         subtitle={supplier?.name ? t("Fornitore: {name}", { name: String(supplier.name ?? "") }) : undefined}
         icon={<ClipboardList className="h-5 w-5" />}
         actions={
           <>
-            {!senzaPrezzi && <>
-              <Button variant="outline" size="sm" disabled={documentBusy || !effectiveCompany} onClick={() => setPreviewOpen(true)}>
-                <Eye className="mr-1.5 size-4" aria-hidden="true" /> {t("Anteprima PDF")}
-              </Button>
-              <Button variant="outline" size="sm" disabled={downloadingPdf || documentBusy || !effectiveCompany} onClick={downloadPdf}>
-                {downloadingPdf ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : <FileDown className="mr-1.5 size-4" aria-hidden="true" />}
-                {downloadingPdf ? t("Preparazione PDF…") : t("Scarica PDF")}
-              </Button>
-              <Button size="sm" variant="outline" disabled={documentBusy} onClick={() => openSend("pdf")}><Paperclip className="mr-1.5 h-4 w-4" aria-hidden="true" />{order.status === "bozza" && origine === "email" ? t("Invia ordine al fornitore") : t("Email con PDF")}</Button>
-            </>}
-            {attendeConferma && (
+            {isEditable ? <Button variant="outline" size="sm" disabled={documentBusy} onClick={()=>navigate(`/azienda/ordini-acquisto/${order.id}`)}><ArrowLeft className="mr-1.5 size-4"/>{t("Torna all’ordine")}</Button> : <Button variant="outline" size="sm" onClick={()=>setConversazioniOpen(true)}>{t("Conversazioni")}</Button>}
+            {order.status === "bozza" && origine === "email" && !senzaPrezzi && !isEditable && <QuotePrimaryButton size="sm" disabled={documentBusy} onClick={()=>openSend("pdf")}>{t("Invia ordine")}</QuotePrimaryButton>}
+            {attendeConferma && !isEditable && (
               <QuotePrimaryButton size="sm" disabled={updateStatus.isPending || documentBusy}
                 onClick={() => void registraConferma()}>
                 {STATUS_ICONS.confermato} {t("Registra conferma fornitore")}
               </QuotePrimaryButton>
             )}
-            {arrivoPossibile && (
+            {arrivoPossibile && !attendeConferma && !isEditable && (
               <Button size="sm" variant={attendeConferma ? "outline" : "default"} aria-expanded={arrivoOpen} onClick={() => setArrivoOpen((a) => !a)}>
                 <PackageCheck className="h-3.5 w-3.5 mr-1" />
                 {t("Arrivata merce")}
               </Button>
             )}
-            {order.status === "bozza" && statiPrincipali.map((ns) => (
+            {!isEditable && order.status === "bozza" && statiPrincipali.map((ns) => (
               <QuotePrimaryButton key={ns} size="sm" onClick={() => handleStatusChange(ns)} disabled={updateStatus.isPending}>
                 {STATUS_ICONS[ns]}
                 {/* Dalla bozza il pulsante parla la lingua di come si e'
@@ -522,7 +511,12 @@ function ContenutoPurchaseOrderDetail() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   {!senzaPrezzi && <>
+                    {canEdit && !isEditable && <DropdownMenuItem disabled={documentBusy} onSelect={()=>navigate(`/azienda/ordini-acquisto/${order.id}?modifica=1`)}><Pencil className="mr-2 size-4"/>{t("Modifica ordine")}</DropdownMenuItem>}
                     <DropdownMenuLabel>{t("Documenti")}</DropdownMenuLabel>
+                    <DropdownMenuItem disabled={documentBusy || !effectiveCompany} onSelect={()=>setPreviewOpen(true)}><Eye className="mr-2 size-4"/>{t("Anteprima PDF")}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={downloadingPdf || documentBusy || !effectiveCompany} onSelect={()=>void downloadPdf()}><FileDown className="mr-2 size-4"/>{t("Scarica PDF")}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={documentBusy} onSelect={()=>openSend("pdf")}><Paperclip className="mr-2 size-4"/>{t("Email con PDF")}</DropdownMenuItem>
+                    {arrivoPossibile && attendeConferma && <DropdownMenuItem onSelect={()=>setArrivoOpen(a=>!a)}><PackageCheck className="mr-2 size-4"/>{t("Arrivata merce")}</DropdownMenuItem>}
                     <DropdownMenuItem disabled={documentBusy} onSelect={() => openSend("testo")}><Mail className="h-3.5 w-3.5" aria-hidden="true" /><span className="ml-2">{t("Email con testo")}</span></DropdownMenuItem>
                     {(attendeConferma || !!order.attachment_url) && !vociMenu.some(v => v.id === "verifica") && <DropdownMenuItem onSelect={() => setVerifyDialogOpen(true)}><ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /><span className="ml-2">{t("Confronta conferma")}</span></DropdownMenuItem>}
                     {(mostraAzioneDdt || vociMenu.length > 0 || puoAnnullare) && <DropdownMenuSeparator />}
@@ -545,6 +539,7 @@ function ContenutoPurchaseOrderDetail() {
         }
       />
 
+      {isEditable && <p role="status" className="rounded-lg border bg-blue-50 px-3 py-2 text-sm text-blue-900">{t("Modifica ordine: le righe si salvano quando esci dal campo. Salva o annulla le sezioni aperte prima di tornare all’ordine.")}</p>}
       {!senzaPrezzi && (editingDetails || editingNotesId === order.id) && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{t("Salva o annulla le modifiche aperte prima di preparare il PDF o l’email.")}</p>}
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
@@ -562,7 +557,7 @@ function ContenutoPurchaseOrderDetail() {
                 onClick={() => setOrdineFiltroResidui(soloResidui ? null : order.id)}>
                 {t("Solo righe da ricevere")}
               </Button>}
-              {isEditable && (
+              {isEditable && order.status !== "ricevuto" && (
                 <Button
                   size="sm"
                   variant="outline"
@@ -588,6 +583,7 @@ function ContenutoPurchaseOrderDetail() {
                 {order.status !== "bozza" && ` ${t("Se l’ordine cambia, prepara una nuova email dalle azioni rapide.")}`}
               </p>
             )}
+            {!senzaPrezzi && <OdaScontoFinale order={order} items={items} editable={isEditable} />}
             <div className="border-t border-slate-100">
               {isItemsLoading ? (
                 <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
@@ -667,6 +663,7 @@ function ContenutoPurchaseOrderDetail() {
                           item={item}
                           residuiDestinazioni={residuiDestinazioni?.[item.id]}
                           isEditable={isEditable}
+                          quantitaBloccata={order.status === "ricevuto"}
                           inversioneContabile={!!documentoInvio.inversioneContabile}
                           showReceived={mostraRicezione}
                           onUpdate={(updates) => updateItem.mutateAsync({ id: item.id, updates })}
@@ -715,14 +712,14 @@ function ContenutoPurchaseOrderDetail() {
       )}
 
 
-          <OdaDettagliCard key={`dettagli-${order.id}`} documento={documentoInvio} orderId={order.order_id} internalNotes={order.internal_notes} condizioniFornitore={condizioniFornitore} paymentMethod={order.payment_method || supplier?.payment_method} canEdit={permissions.canEditOrders} aliquotaFornitore={supplier?.vat_rate} onImpostaIvaRighe={aliquota=>impostaIvaRighe.mutateAsync(aliquota)} onEditingChange={editing=>setEditingDetailsId(editing ? order.id : null)} onSave={patch=>update.mutateAsync({id:order.id,updates:patch})} />
+          <OdaDettagliCard key={`dettagli-${order.id}`} documento={documentoInvio} orderId={order.order_id} internalNotes={order.internal_notes} condizioniFornitore={condizioniFornitore} paymentMethod={order.payment_method || supplier?.payment_method} canEdit={isEditable} aliquotaFornitore={supplier?.vat_rate} onImpostaIvaRighe={aliquota=>impostaIvaRighe.mutateAsync(aliquota)} onEditingChange={editing=>setEditingDetailsId(editing ? order.id : null)} onSave={patch=>update.mutateAsync({id:order.id,updates:patch})} />
 
-          <OdaNoteCard key={`note-${order.id}`} onEditingChange={editing=>setEditingNotesId(editing ? order.id : null)} notes={order.notes} onSave={notes => update.mutateAsync({id:order.id,updates:{notes}})} />
+          <OdaNoteCard canEdit={isEditable} key={`note-${order.id}`} onEditingChange={editing=>setEditingNotesId(editing ? order.id : null)} notes={order.notes} onSave={notes => update.mutateAsync({id:order.id,updates:{notes}})} />
         </div>
 
         {/* Right: Preview / Info */}
         <div className="space-y-4">
-          <OdaFornitoreCard key={order.supplier_id} supplier={supplier} />
+          <OdaFornitoreCard key={order.supplier_id} supplier={supplier} canEdit={isEditable} />
 
           <QuoteCard title={t("Info ordine")} icon={<CalendarClock className="h-4 w-4" />}>
             <div className="space-y-2 text-sm">
@@ -996,6 +993,7 @@ function ContenutoPurchaseOrderDetail() {
           </div>
         </DialogContent>
       </Dialog>}
+      {conversazioniOpen && effectiveCompany && order.supplier_id && <ConversazioniDocumentoDialog open onOpenChange={setConversazioniOpen} companyId={effectiveCompany.id} persona={{tipo:"fornitore",id:order.supplier_id,nome:supplier?.name??t("Fornitore"),email:emailPerOrdini(supplier)}} documento={{tipo:"oda",id:order.id,numero:order.oda_number}} onScrivi={()=>openSend("testo")}/>}
       {previewOpen&&<DocumentoAnteprimaDialog documento={documentoInvio} onClose={()=>setPreviewOpen(false)}/>}
 
       {/* Verify Purchase Order Dialog */}

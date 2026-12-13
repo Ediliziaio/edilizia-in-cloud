@@ -24,7 +24,14 @@ const quadro: QuadroPagamenti = {
 };
 
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { rpc: mockRpc },
+  supabase: {
+    rpc: mockRpc,
+    // Le date delle fatture dei costi: qui nessuna, la colonna resta vuota.
+    from: () => ({ select: () => ({ in: async () => ({ data: [] as unknown[], error: null as unknown }) }) }),
+  },
+}));
+vi.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }),
 }));
 vi.mock("@/components/orders/ExpensePaymentDialog", () => ({ ExpensePaymentDialog: ({ costId }: { costId: string }) => <div>dialogo costo {costId}</div> }));
 vi.mock("@/components/orders/PurchasePaymentsDialog", () => ({ PurchasePaymentsDialog: ({ orderId }: { orderId: string }) => <div>dialogo ordine {orderId}</div> }));

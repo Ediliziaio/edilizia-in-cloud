@@ -3,10 +3,13 @@
 // Prima la pagina aveva solo «Importa»: per riavere i file bisognava aprirli
 // una fattura alla volta.
 
+import type { SaldoRicevuta } from "@/hooks/useSaldiRicevute";
+import { etichettaPagamento } from "./saldoDocumento";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { exportToXLSX } from "@/lib/csvExport";
 
 export interface RigaRicevuta {
+  saldo?: SaldoRicevuta | null;
   id: string;
   data_fattura: string;
   numero_fattura: string;
@@ -52,16 +55,27 @@ export function nomeFileRicevuta(r: Pick<RigaRicevuta, "data_fattura" | "cedente
 export function righeElencoRicevute(righe: RigaRicevuta[], protocollo?: (r: RigaRicevuta) => string | null) {
   const protocolli = righe.map((r) => protocollo?.(r) ?? "");
   const conProtocollo = protocolli.some((p) => !!p);
+  const conSaldi = righe.some(r => r.saldo !== undefined);
   const colonne = [
     ...(conProtocollo ? [{ key: "protocollo", label: "Prot. cantiere" }] : []),
     { key: "data", label: "Data fattura" }, { key: "numero", label: "Numero" }, { key: "fornitore", label: "Fornitore" },
     { key: "piva", label: "P.IVA fornitore" }, { key: "tipo", label: "Tipo documento" }, { key: "imponibile", label: "Imponibile" },
     { key: "iva", label: "IVA" }, { key: "totale", label: "Totale" }, { key: "stato", label: "Stato" },
+    ...(conSaldi ? [
+      { key: "pagamento", label: "Pagamento" }, { key: "dovuto", label: "Dovuto" },
+      { key: "pagato", label: "Pagato registrato" }, { key: "residuo", label: "Residuo" },
+      { key: "marcatura", label: "Data segnata" },
+    ] : []),
   ];
   const dati = righe.map((r, i) => ({
     ...(conProtocollo ? { protocollo: protocolli[i] } : {}),
     data: dataIt(r.data_fattura), numero: r.numero_fattura, fornitore: r.cedente_ragione_sociale, piva: r.cedente_piva ?? "",
     tipo: `${r.tipo_documento} ${TIPI[r.tipo_documento] ?? ""}`.trim(), imponibile: eur(r.imponibile_totale), iva: eur(r.iva_totale),
+    ...(conSaldi ? {
+      pagamento: etichettaPagamento(r.saldo), dovuto: eur(r.saldo?.dovuto),
+      pagato: eur(r.saldo?.pagato), residuo: eur(r.saldo?.residuo),
+      marcatura: r.saldo?.pagata_il ? dataIt(r.saldo.pagata_il) : "",
+    } : {}),
     totale: eur(r.totale_documento), stato: STATI[r.stato] ?? r.stato,
   }));
   return { colonne, dati };

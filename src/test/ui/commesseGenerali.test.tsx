@@ -200,6 +200,9 @@ describe("la pagina della commessa generale", () => {
     m.unita = { unita: [{ mq: 600 }, { mq: 400 }, { mq: null }] };
     disegna();
     expect(screen.getByRole("table", { name: "Previsionale e reale" })).toBeVisible();
+    expect(screen.getAllByRole("link", { name: "Unità e vendite" })[0]).toHaveAttribute("href", "/azienda/ordini/g?scheda=unita&vista-unita=tabella");
+    expect(screen.getByRole("link", { name: "Fatture e costi" })).toHaveAttribute("href", "/azienda/ordini/g?scheda=cantiere&vista-cantiere=contabilita");
+    expect(screen.getByRole("link", { name: "Piano economico" })).toHaveAttribute("href", "/azienda/ordini/g?scheda=piano&vista-piano=voci");
     // 1.000 m² da due unità; la terza non ha la superficie e lo si dice.
     expect(screen.getByText(/1000 m²/, { selector: ".quadro-prev-mq" })).toBeVisible();
     expect(screen.getByText(/2 unità, 1 senza metri quadri/)).toBeVisible();
@@ -298,7 +301,7 @@ describe("le schede dei moduli", () => {
     expect(within(numeri).getByRole("button", { name: "Dettaglio dei numeri" })).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("un'operazione che costruisce e non vende ancora: spesa in testata e «Apri il cantiere» come bottone", () => {
+  it("un'operazione che costruisce e non vende ancora: spesa nei numeri una volta sola e «Apri il cantiere» come bottone", () => {
     const base = riepilogo();
     m.riepilogo = {
       ...base,
@@ -306,7 +309,11 @@ describe("le schede dei moduli", () => {
       figlie: base.figlie.map((f) => ({ ...f, statoVendita: "libera", fatturato: 0, incassato: 0 })),
     };
     disegna();
-    expect(screen.getByText("Speso finora").closest(".generale-kpi")).toHaveTextContent(/1\.120\.000/);
+    // Un solo blocco di numeri (07/12/2026): col quadro «Previsionale e reale» aperto lo speso sta lì,
+    // e la casella «Speso finora» che lo ripeteva non c'è più.
+    const numeri = screen.getByRole("region", { name: "La commessa in numeri" });
+    expect(numeri.textContent?.match(/1\.120\.000/g)).toHaveLength(1);
+    expect(within(numeri).queryByText("Speso finora")).not.toBeInTheDocument();
     // Senza piano non c'è un budget: niente barre (prima: prezzi, fatturato e incassato a zero).
     expect(screen.queryByText("Ancora da spendere")).not.toBeInTheDocument();
     expect(screen.queryByText("Da incassare")).not.toBeInTheDocument();

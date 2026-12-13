@@ -14,7 +14,7 @@ export async function stornatoDellaFattura(fatturaId: string): Promise<number> {
     .is("deleted_at", null);
   if (error) throw error;
   const note = ((data ?? []) as unknown as { totale_da_pagare: number | null; totale_documento: number | null; sdi_stato?: string | null }[])
-    .filter((n) => String(n.sdi_stato ?? "").toUpperCase() !== "NS");
+    .filter((n) => String(n.sdi_stato ?? "").trim().toUpperCase() !== "NS");
   return note.reduce((somma, n) => somma + Math.abs(Number(n.totale_da_pagare ?? n.totale_documento ?? 0)), 0);
 }
 
@@ -113,6 +113,7 @@ export async function creaNotaCredito(
   return {
     tipo: "nota_credito",
     documento_correlato_id: fatturaOriginaleId,
+    fattura_riferimento: { fonte: "native", id: fatturaOriginaleId, numero: fattura.numero ?? "", data: fattura.data_emissione ?? "" },
     anagrafica_id: fattura.anagrafica_id,
     cliente_snapshot: fattura.cliente_snapshot,
     righe,

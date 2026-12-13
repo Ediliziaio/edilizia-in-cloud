@@ -28,6 +28,7 @@ import { FineGiornataCaposquadra } from "@/components/campo/FineGiornataCaposqua
 import { useCampoMagazzinoConfig } from "@/hooks/campo/useCampoPrelievo";
 import { InterventiCampo } from "@/components/campo/InterventiCampo";
 import { MioProgramma } from "@/components/campo/MioProgramma";
+import { MieiCantieriProgrammati } from "@/components/campo/MieiCantieriProgrammati";
 import { useMiaGiornata } from "@/hooks/campo/useCampoGiornata";
 import { CampoTimbroCard } from "@/components/campo/CampoTimbroCard";
 import { useTimbraDallApp } from "@/hooks/campo/useTimbraDallApp";
@@ -126,14 +127,11 @@ export default function CampoHome() {
     },
   });
 
-  // «Oggi» e l'elenco dei cantieri dicono la stessa cosa: sul telefono, se «Oggi» c'è, l'elenco sta in «Lavori».
-  // Stessa richiesta di CampoOggi (stessa chiave): non costa niente in più.
+  // La squadra di oggi determina le azioni di fine giornata.
   const giornata = useMiaGiornata(14);
   const dayTime = useCampoDayTime(user?.id, profile?.company_id ?? null);
   const giorni = giornata.data?.giorni ?? [];
   const isCaposquadra = giorni.some(g => g.cantieri.some(c => c.squadra?.sono_caposquadra));
-  const oggiVisibile = giornata.isLoading
-    || (!giornata.isError && !!giorni[0] && (giorni[0].cantieri.length > 0 || giorni.slice(1).some(g => g.cantieri.length > 0)));
 
   const ora = new Date().getHours();
   const saluto = t(ora < 12 ? "Buongiorno" : ora < 18 ? "Buon pomeriggio" : "Buonasera");
@@ -217,12 +215,11 @@ export default function CampoHome() {
       {/* Niente griglia «Azioni rapide»: ripeteva il menu Altro (e la sidebar da desktop).
           La Home dice solo: timbra, dove vai oggi, cosa aspetta te. */}
 
-      {/* Sul telefono bastano Oggi e Da fare: l'elenco dei cantieri è in «Lavori», il calendario
-          e l'assistente da tablet in su. Quando «Oggi» non c'è, l'elenco dei cantieri resta. */}
+      {/* Incarichi propri, anche futuri: le azioni operative restano nelle schede autorizzate. */}
       <div className="grid grid-cols-1 gap-3 md:gap-6 lg:grid-cols-2">
-        {!(isMobile && oggiVisibile) && (
+        {(isOperaio || isTecnico) && (
           <div className="space-y-3 md:space-y-6">
-            {isOperaio && <CantieriAssegnati />}
+            <MieiCantieriProgrammati fallback={isOperaio ? <CantieriAssegnati /> : null} />
           </div>
         )}
         <div className="space-y-3 md:space-y-6">

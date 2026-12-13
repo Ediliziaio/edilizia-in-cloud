@@ -65,3 +65,38 @@ export function rigaTrovata(riga: { descrizione: string; unita_misura?: string }
   if (!testo) return true;
   return `${riga.descrizione} ${riga.unita_misura ?? ""}`.toLowerCase().includes(testo);
 }
+
+/**
+ * Il nome di una voce senza maiuscole, spazi e punteggiatura: come `private.nome_voce_normale` nel
+ * database (10/12/2026): lettere e cifre restano, «²» e «½» cadono come lì. «ESCAVATORE 16 QLI - A FREDDO» e «Escavatore 16qli - a freddo» sono la stessa voce.
+ */
+export const nomeVoceNormale = (s: string | null | undefined): string =>
+  (s ?? "").toLowerCase().replace(/[^\p{L}\p{Nd}]/gu, "");
+
+/**
+ * La voce del listino generale a cui una riga del committente dà il prezzo: quella collegata, altrimenti
+ * quella con lo stesso nome (il database la trova da sé, `prezzo_voce_commessa_raw`). Senza nessuna
+ * delle due, il prezzo della riga vale solo se la si sceglie dal listino del committente: mezzi,
+ * materiali e voci presi dal listino generale non lo vedono.
+ */
+export function voceGeneraleDellaRiga<V extends { id: string; nome: string }>(
+  riga: { descrizione: string; tariffa_id?: string | null },
+  voci: V[],
+): { voce: V; per: "collegamento" | "nome" } | null {
+  if (riga.tariffa_id) {
+    const v = voci.find((x) => x.id === riga.tariffa_id);
+    return v ? { voce: v, per: "collegamento" } : null;
+  }
+  const chiave = nomeVoceNormale(riga.descrizione);
+  if (!chiave) return null;
+  const v = voci.find((x) => nomeVoceNormale(x.nome) === chiave);
+  return v ? { voce: v, per: "nome" } : null;
+}
+
+/** Le righe scritte che non danno il prezzo a nessuna voce del listino generale. */
+export function righeScollegate<R extends { descrizione: string; tariffa_id?: string | null; tolta?: boolean }>(
+  righe: R[],
+  voci: Array<{ id: string; nome: string }>,
+): R[] {
+  return righe.filter((r) => !r.tolta && r.descrizione.trim() && !r.tariffa_id && !voceGeneraleDellaRiga(r, voci));
+}

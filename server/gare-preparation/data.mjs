@@ -5,5 +5,5 @@ function stable(value){if(Array.isArray(value))return value.map(stable);if(value
 export async function localPost(ctx,area,route,body,signal){
  // Fixed loopback destination, caller's in-memory session, no URL supplied by a document.
  const r=await fetch(`http://127.0.0.1:${ctx.config.port}/api/gare-${area}/${route}`,{method:'POST',headers:{Authorization:`Bearer ${ctx.token}`,'X-Gare-Proxy-Key':ctx.config.proxySecret,'Content-Type':'application/json'},body:JSON.stringify(body),signal});
- const data=await r.json();if(!r.ok)throw Error(data.error||'Operazione locale non riuscita');return data;
+ const data=await r.json();if(!r.ok)fail(data.error||'Operazione locale non riuscita',r.status);return data;
 }

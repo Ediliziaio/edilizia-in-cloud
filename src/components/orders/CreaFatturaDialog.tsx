@@ -1,3 +1,4 @@
+import { usePianoRateVerificato } from "@/hooks/usePianoRateVerificato";
 import { ripartisciLordoIva, type QuoteIvaMista } from "@/lib/orders/ivaMista";
 import "./crea-fattura-dialog.css";
 import { ritenutaAncoraDaFatturare } from "@/lib/orders/ritenutaDaFatturare";
@@ -17,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
 import { supabase } from "@/integrations/supabase/client";
+import { isTipoVendita } from "@/lib/fatturazione/registroVendite";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/contexts/AuthContext";
@@ -330,6 +332,8 @@ export function CreaFatturaDialog({
   const isMobile = useIsMobile();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
+  const pianoRateVerifica = usePianoRateVerificato(companyId, orderId, open);
+  const pianoRateAffidabile = pianoRateVerifica.isSuccess && pianoRateVerifica.data === false && !pianoRateVerifica.isFetching && !pianoRateVerifica.isPlaceholderData;
   // 0 è un'aliquota vera (reverse charge, esente): non diventa 22.
   const defaultVat = Number.isFinite(vatRate) && vatRate >= 0 ? vatRate : 22;
   const { data: aziendaFiscale } = useAnagraficaAzienda();
@@ -507,42 +511,64 @@ export function CreaFatturaDialog({
     },
   });
   const { data: documentiCommessa = [], isLoading: documentiLoading, isError: documentiErrore } = useQuery({
-    queryKey: ["order-documenti-for-invoice", orderId],
-    enabled: open && !!orderId,
+    queryKey: ["order-documenti-for-invoice", orderId, companyId, "quote-v1"],
+    enabled: open && !!orderId && !!companyId,
     queryFn: async () => {
       const campi = "id, tipo, stato, deleted_at, righe, totale_documento";
+      const { data: attribuzioni, error: erroreQuote } = await (supabase.rpc as any)("fattura_quote_per_commessa", { p_company: companyId, p_ordine: orderId });
+      if (erroreQuote) throw erroreQuote;
+      if (!Array.isArray(attribuzioni)) throw new Error("Ripartizioni non disponibili");
+      const statiQuote = new Map<string, { stato: string; importo: number | string | null }>();
+      for (const q of attribuzioni as Array<{ fattura_id: string; stato: string; importo: number | string | null }>) {
+        if (!q.fattura_id || statiQuote.has(q.fattura_id) || !["intera", "quota", "riferimento", "da_verificare"].includes(q.stato)) throw new Error("Ripartizioni non valide");
+        statiQuote.set(q.fattura_id, q);
+      }
       const { data: legami, error: errLegami } = await (supabase as any)
         .from("fattura_ordine")
         .select("fattura_id, importo_associato")
-        .eq("ordine_id", orderId);
+        .eq("ordine_id", orderId).eq("company_id", companyId);
       if (errLegami) throw errLegami;
       const quote = new Map<string, number | null>(((legami || []) as Array<{ fattura_id: string; importo_associato: number | null }>).map((l) => [l.fattura_id, l.importo_associato]));
       const { data: diretti, error: errDiretti } = await (supabase as any)
         .from("documenti_fiscali")
         .select(campi)
-        .eq("ordine_id", orderId)
+        .eq("ordine_id", orderId).eq("company_id", companyId)
         .limit(500);
       if (errDiretti) throw errDiretti;
       const trovati = new Map<string, DocumentoPerFatturato>(((diretti || []) as Array<DocumentoPerFatturato & { id: string }>).map((d) => [d.id, d]));
-      const mancanti = [...quote.keys()].filter((id) => !trovati.has(id));
+      const mancanti = [...new Set([...quote.keys(), ...statiQuote.keys()])].filter((id) => !trovati.has(id));
       if (mancanti.length > 0) {
         const { data: collegati, error: errCollegati } = await (supabase as any)
           .from("documenti_fiscali")
           .select(campi)
-          .in("id", mancanti);
+          .in("id", mancanti).eq("company_id", companyId);
         if (errCollegati) throw errCollegati;
         for (const d of (collegati || []) as Array<DocumentoPerFatturato & { id: string }>) trovati.set(d.id, d);
+      }
+      if ((attribuzioni as Array<{ fattura_id: string; stato: string }>).some(q => q.stato !== "riferimento" && !trovati.has(q.fattura_id))) {
+        throw new Error("Documenti o ripartizioni non disponibili");
       }
       // Le fatture in archivio (importate, sincronizzate): senza, quei lavori si rifatturerebbero.
       const { data: archivio, error: errArchivio } = await supabase
         .from("invoices")
         .select("id, document_type, status, subtotal")
-        .eq("order_id", orderId)
+        .eq("order_id", orderId).eq("company_id", companyId!)
         .is("deleted_at", null)
         .limit(500);
       if (errArchivio) throw errArchivio;
+      const documenti = [...trovati.entries()].flatMap(([id, d]) => {
+        const q = statiQuote.get(id);
+        if (q?.stato === "riferimento" && isTipoVendita(d.tipo)) return [];
+        if (isTipoVendita(d.tipo) && (!q || q.stato === "da_verificare")) throw new Error("Verifica la ripartizione delle fatture tra le commesse");
+        // La quota totale non identifica quali righe/fasi siano già fatturate:
+        // non attribuire proporzionalmente fasi o imponibili con IVA mista.
+        if (q?.stato === "quota" && (q.importo == null || d.totale_documento == null || Math.round(Number(q.importo) * 100) !== Math.round(Math.abs(Number(d.totale_documento)) * 100))) {
+          throw new Error("Fattura condivisa: verifica le righe attribuite alla commessa");
+        }
+        return [{ ...d, importo_associato: q?.stato === "quota" ? Number(q.importo) : null }];
+      });
       return [
-        ...[...trovati.entries()].map(([id, d]) => ({ ...d, importo_associato: quote.get(id) ?? null })),
+        ...documenti,
         ...documentiDaArchivio((archivio || []) as FatturaArchivio[], new Set(trovati.keys())),
       ];
     },
@@ -1053,6 +1079,15 @@ export function CreaFatturaDialog({
       apriFatturaCollegata();
       return;
     }
+    if (documentiErrore || documentiLoading || !companyId) {
+      toast.error(tr("Non riesco a verificare le fatture già collegate. Apri Fatturazione e controlla le ripartizioni prima di creare una fattura."));
+      return;
+    }
+    const verificaPiano = await pianoRateVerifica.refetch();
+    if (verificaPiano.error || verificaPiano.data !== false) {
+      toast.error(tr("Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli."));
+      return;
+    }
     if (customerId && (anagraficaPending || anagraficaError)) {
       toast.error(tr("Attendi la verifica dell’anagrafica o riprova il caricamento."));
       return;
@@ -1424,10 +1459,11 @@ export function CreaFatturaDialog({
           ) : (
             <>
               {/* Fatture già fatte senza dettaglio: le quote di fasi e SAL non possono saperlo. */}
+              {!pianoRateAffidabile && !pianoRateVerifica.isPending && !pianoRateVerifica.isFetching && <p role="alert" className="text-xs text-amber-700">{tr("Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli.")}</p>}
               {documentiErrore && (
                 <p className="flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-400 leading-snug">
                   <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
-                  {tr("Non riesco a leggere le fatture già fatte su questa commessa: controlla tu il già fatturato.")}
+                  {tr("Non riesco a verificare le fatture già collegate. Apri Fatturazione e controlla le ripartizioni prima di creare una fattura.")}
                 </p>
               )}
               {riservatoInBozza > 0 && <p role="status" className="text-xs text-amber-700">{tr("{importo} IVA esclusa sono in bozza e non sono fatturato emesso. Trovi le bozze in «Fatture e Incassi».", { importo: fmt(riservatoInBozza) })}</p>}
@@ -2124,7 +2160,7 @@ export function CreaFatturaDialog({
               </Button>
             ) : <Button
               onClick={() => { void handleCreaFattura(); }}
-              disabled={(salvataggio || createMutation.isPending) || previewRighe.length === 0 || (!!customerId && (anagraficaPending || anagraficaError))}
+              disabled={(salvataggio || createMutation.isPending) || documentiErrore || documentiLoading || !companyId || !pianoRateAffidabile || previewRighe.length === 0 || (!!customerId && (anagraficaPending || anagraficaError))}
             >
               {(salvataggio || createMutation.isPending) ? (
                 <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />

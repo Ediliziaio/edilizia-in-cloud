@@ -12,7 +12,7 @@ import { DEMO_COMPANY_2_ID as company } from "@/lib/constants/demoCompany";
 const id = "e2f3c53c-14b2-4e29-b68f-5dafcbb4acbd";
 beforeAll(() => { vi.stubGlobal("Blob", NodeBlob); vi.stubGlobal("crypto", webcrypto); });
 afterAll(() => vi.unstubAllGlobals());
-beforeEach(() => { vi.clearAllMocks(); api.getUser.mockResolvedValue({data:{user:{id:"actual-actor"}},error:null});api.rpc.mockResolvedValue({data:"stage-id",error:null}); api.upload.mockResolvedValue({ error: null }); });
+beforeEach(() => { vi.clearAllMocks(); api.getUser.mockResolvedValue({data:{user:{id:"actual-actor"}},error:null});api.rpc.mockReset(); api.rpc.mockImplementation((name:string,args:{p_id:string;p_revision:number})=>Promise.resolve({data:name.startsWith("commercial_")?"stage-id":{id:args.p_id,revision:args.p_revision+1,updated_at:"2026-12-01T10:00:00Z"},error:null})); api.upload.mockResolvedValue({ error: null }); });
 function table(result: unknown) {
   const chain = { insert: vi.fn(), update: vi.fn(), select: vi.fn(), eq: vi.fn(), single: vi.fn(), maybeSingle: vi.fn() };
   for (const key of ["insert", "update", "select", "eq"] as const) chain[key].mockReturnValue(chain);
@@ -50,7 +50,8 @@ describe("computo nel gestionale per ogni azienda", () => {
     const t = table({ data: { id, revision: 1, updated_at: "2026-10-28" }, error: null });
     const bozza = { ...bozzaVuota(), ivaModalita: "applicata" as const, ivaAliquota: "10" };
     const result = await salvaComputoCloud(company, id, "scope", bozza, 0);
-    expect(result.bozza.ivaAliquota).toBe("10"); expect(t.insert).toHaveBeenCalledWith(expect.objectContaining({ company_id: company, revision: 1, payload: expect.objectContaining({ ivaAliquota: "10" }) }));
+    expect(result.bozza.ivaAliquota).toBe("10"); expect(api.rpc).toHaveBeenCalledWith("computo_preventivo_salva_progressivo",expect.objectContaining({p_company_id:company,p_revision:0,p_payload:expect.objectContaining({ivaAliquota:"10"})}));
+    expect(t.insert).not.toHaveBeenCalled();
   });
   it("la lettura per il riuso cerca la bozza per azienda e documento, senza leggere la tabella dei costi", async () => {
     const t = table({ data: { id, revision: 1, payload: bozzaVuota(), updated_at: "2026-10-28" }, error: null });
@@ -62,10 +63,20 @@ describe("computo nel gestionale per ogni azienda", () => {
   it("aggiorna solo la revisione letta, mai con upsert", async () => {
     const t = table({ data: { id, revision: 3 }, error: null });
     await salvaComputoCloud(company, id, "scope", bozzaVuota(), 2);
-    expect(t.eq).toHaveBeenCalledWith("revision", 2); expect(t.update).toHaveBeenCalledWith(expect.objectContaining({ revision: 3 }));
+    expect(api.rpc).toHaveBeenCalledWith("computo_preventivo_salva_progressivo",expect.objectContaining({p_id:id,p_revision:2}));
+    expect(t.update).not.toHaveBeenCalled();
   });
   it.each([{ data: null, error: null }, { data: null, error: { code: "23505" } }])("segnala un conflitto senza sovrascrivere", async result => {
-    table(result); await expect(salvaComputoCloud(company, id, "scope", bozzaVuota(), 1)).rejects.toBeInstanceOf(ConflittoComputoCloud);
+    table(result); api.rpc.mockResolvedValue({data:null,error:{code:"PT409"}}); await expect(salvaComputoCloud(company, id, "scope", bozzaVuota(), 1)).rejects.toBeInstanceOf(ConflittoComputoCloud);
+  });
+  it("non segnala successo e non avanza la revisione se il salvataggio atomico dei costi fallisce",async()=>{
+    const bozza=bozzaVuota();
+    api.rpc.mockResolvedValue({data:null,error:{code:'42501'}});
+    await expect(salvaComputoCloud(company,id,'scope',bozza,1)).rejects.toThrow('Bozza e costi non salvati');
+    expect(api.rpc).toHaveBeenCalledExactlyOnceWith('computo_preventivo_salva_progressivo',expect.objectContaining({p_revision:1}));
+    expect(api.from).not.toHaveBeenCalled();
+    api.rpc.mockResolvedValue({data:{id,revision:2,updated_at:'2026-12-01T10:00:00Z'},error:null});
+    expect(await salvaComputoCloud(company,id,'scope',bozza,1)).toMatchObject({revision:2});
   });
   it("carica anche gli allegati esclusi dal PDF e tollera solo duplicati immutabili", async () => {
     const scope = crypto.randomUUID(); const meta = await caricaAllegatoLocale(scope, new NodeFile(["test"], "tavola.pdf", { type: "application/pdf" }) as unknown as File, "planimetria");
@@ -102,6 +113,11 @@ describe("computo nel gestionale per ogni azienda", () => {
     api.download.mockResolvedValue({ data: null, error: { message: "offline" } });
     const fresh = crypto.randomUUID(); await expect(preparaAllegatiCloud(company, id, fresh, { ...bozzaVuota(), allegati: [meta] })).rejects.toThrow(/Recupero/);
     expect(await leggiAllegatoLocale(fresh, meta.id)).toBeNull();
+  });
+  it("l’impronta normalizza l’ordine delle proprietà e i default prima del confronto",async()=>{
+    const bozza=bozzaVuota();
+    const inversa=Object.fromEntries(Object.entries(bozza).reverse()) as BozzaComputo;
+    expect(await improntaComputo(inversa)).toBe(await improntaComputo(bozza));
   });
   it("l'impronta rileva una modifica IVA", async () => {
     expect(await improntaComputo(bozzaVuota())).not.toBe(await improntaComputo({ ...bozzaVuota(), ivaAliquota: "10" }));

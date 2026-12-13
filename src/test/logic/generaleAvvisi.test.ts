@@ -156,8 +156,9 @@ describe("fine dei lavori e penali", () => {
     }));
     expect(chiavi(oltre)).toEqual(["fine:2028-11-01:superata"]);
     expect(oltre[0].testo).toContain("9 giorni di ritardo");
-    // In italiano Intl non raggruppa le migliaia sotto 10.000.
-    expect(spazi(oltre[0].testo)).toContain("1000,00 € al giorno, fino a 10.000,00 €; finora 9000,00 €.");
+    // `formattaEuroContratto` chiede il separatore delle migliaia (`useGrouping: "always"`): it-IT da sé non
+    // raggrupperebbe i numeri di quattro cifre, e in un contratto «1000,00 €» accanto a «10.000,00 €» stonava.
+    expect(spazi(oltre[0].testo)).toContain("1.000,00 € al giorno, fino a 10.000,00 €; finora 9.000,00 €.");
 
     const alTetto = calcola(risposta({
       contratto: { importo_base: 100000, data_fine_prevista: "2028-10-01", penale_giornaliera: 1000, penale_massima_pct: 10 },

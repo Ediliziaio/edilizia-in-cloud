@@ -3,6 +3,7 @@ import {cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {CronoprogrammaCommessa} from "@/components/orders/CronoprogrammaCommessa";
 const m = vi.hoisted(() => ({mobile: false, costs: false, amounts: false, loading: false, phaseError: false, reportError: false, phases: [] as object[], reports: [] as object[], refetchPhases: vi.fn(), refetchReports: vi.fn()}));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 vi.mock("@/hooks/useCostiDirettiFasi", () => ({ useCostiDirettiFasi: () => ({ data: undefined as unknown }) }));
 vi.mock("@/hooks/use-mobile", () => ({useIsMobile: () => m.mobile}));
 vi.mock("@/hooks/usePermissions", () => ({usePermissions: () => ({canViewCosts: m.costs, canViewOrderAmounts: m.amounts})}));

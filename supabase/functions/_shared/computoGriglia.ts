@@ -1,3 +1,4 @@
+import { computoSenzaIntestazione } from './computoSenzaIntestazione.ts';
 /**
  * Il motore che legge un computo da una griglia di celle (29/11/2026): lo stesso nel browser e
  * sul server, perché un computo letto in due modi diversi dà due risultati diversi — ed è quello
@@ -273,6 +274,8 @@ interface Padre {
 export function computoDaGriglia(righe: Cella[][]): ComputoStrutturato {
   const intestazione = trovaIntestazione(righe);
   if (!intestazione) {
+    const libera = computoSenzaIntestazione(righe);
+    if (libera) return libera;
     throw new Error(`${NON_COMPUTO}: nel foglio non ho trovato una riga con le colonne (descrizione, quantità, prezzo, importo).`);
   }
   const { colonne } = intestazione;

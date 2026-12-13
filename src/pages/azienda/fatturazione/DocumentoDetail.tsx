@@ -1,3 +1,6 @@
+import { proiezioneSaldoDocumento } from "@/lib/fatturazione/saldoDocumento";
+import { FatturaDaDdtDialog } from "@/components/fatturazione/FatturaDaDdtDialog";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useParams, Link } from "react-router-dom";
 import { useDentroPopupDocumento, useIdDocumento, useNavigaDocumento } from "@/lib/orders/documentoPopup";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
@@ -91,6 +94,8 @@ export default function DocumentoDetail() {
   const emittiMutation = useEmittiDocumento();
   const deleteMutation = useDeleteDocumento();
   const [ncLoading, setNcLoading] = useState(false);
+  const permissions = usePermissions();
+  const [fatturaDdtAperta, setFatturaDdtAperta] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfMessaggio, setPdfMessaggio] = useState<string | null>(null);
   const [convertLoading, setConvertLoading] = useState(false);
@@ -123,7 +128,7 @@ export default function DocumentoDetail() {
   const residuo = residuoDaIncassare(doc);
   const credito = creditoCliente(doc);
   const dovuto = doc.totale_da_pagare - (doc.stornato ?? 0);
-  const paymentProgress = dovuto > 0 ? Math.min(100, (doc.importo_pagato / dovuto) * 100) : 0;
+  const paymentProgress = proiezioneSaldoDocumento(dovuto, doc.importo_pagato)?.progresso ?? 0;
   // Emessa ma mai uscita (16/11/2026): niente SDI, niente incassi. Per l'Agenzia non esiste
   // ancora, quindi si corregge come una scartata — numero e data restano quelli.
   const maiUscita = emessaMaiUscita(doc);
@@ -220,7 +225,7 @@ export default function DocumentoDetail() {
 
   const handleStatoPreventivo = (nuovoStato: "accettata" | "annullata") => {
     if (updateMutation.isPending) return;
-    updateMutation.mutate({ id: doc.id, stato: nuovoStato === "accettata" ? "accettata" : "annullata" });
+    updateMutation.mutate({ id: doc.id, version: doc.version, stato: nuovoStato === "accettata" ? "accettata" : "annullata" });
   };
 
   // Emessa e mai partita (26/11/2026): non c'è niente da stornare, si annulla e il numero
@@ -270,7 +275,7 @@ export default function DocumentoDetail() {
         {!isPreventivo && !isProforma || doc.stato === "bozza" ? (
           modificabile && !fatturazioneEsterna ? (
             <Button size="sm" asChild className="gap-1.5">
-              <Link to={`/azienda/documenti/${doc.id}`}><Pencil className="h-4 w-4" />{fase === "scartata" ? t("Correggi") : t("Modifica")}</Link>
+              <Link to={`/azienda/documenti/${doc.id}${inPopup ? "?modifica=1" : ""}`}><Pencil className="h-4 w-4" />{fase === "scartata" ? t("Correggi") : t("Modifica")}</Link>
             </Button>
           ) : (
             <span title={fatturazioneEsterna ? t("L'editor richiede la fatturazione nativa. Verifica la modalità nelle impostazioni di fatturazione.") : t("Questa fattura è già uscita (inviata allo SDI, incassata o con una nota collegata): non si modifica. Per correggerla emetti una nota di credito.")} className="inline-flex">
@@ -278,6 +283,10 @@ export default function DocumentoDetail() {
             </span>
           )
         ) : null}
+        {doc.tipo === "ddt" && !fatturazioneEsterna && !doc.deleted_at && permissions.canViewBilling && !permissions.solaLettura && (
+          doc.ddt_fattura_id ? <Button asChild size="sm" variant="outline"><Link to={`/azienda/documenti/${doc.ddt_fattura_id}/dettaglio`}>Apri fattura collegata</Link></Button> :
+          <Button size="sm" variant="outline" onClick={() => setFatturaDdtAperta(true)}>Genera fattura da DDT</Button>
+        )}
         {/* Emetti: la bozza fiscale prende il numero definitivo e diventa «Da inviare allo SDI». */}
         {canEmettere && (
           <AlertDialog>
@@ -308,7 +317,7 @@ export default function DocumentoDetail() {
           </AlertDialog>
         )}
         {!fatturazioneEsterna && siPuoDuplicare(doc.tipo) && <Button size="sm" variant="secondary" className="gap-1.5 max-md:hidden" onClick={handleDuplica}><Copy className="h-4 w-4" />{t("Duplica")}</Button>}
-        <Button size="sm" variant="secondary" className="gap-1.5 max-sm:hidden" disabled={pdfBusy} onClick={() => void handleApriPdf()}><FileText className="h-4 w-4" />{t("Apri PDF")}</Button>
+        <Button size="sm" variant="secondary" className="gap-1.5" disabled={pdfBusy} onClick={() => void handleApriPdf()}><FileText className="h-4 w-4" />{t("Apri PDF")}</Button>
         <Button size="sm" variant="secondary" className="gap-1.5 max-sm:hidden" disabled={pdfBusy} onClick={() => void handleStampa(true)}><Save className="h-4 w-4" />{t("Salva PDF")}</Button>
         <Button size="sm" variant="secondary" className="gap-1.5 max-sm:hidden" disabled={pdfBusy} onClick={() => void handleStampa(false)}><Printer className="h-4 w-4" />{t("Stampa")}</Button>
         {doc.stato !== "bozza" && (
@@ -572,6 +581,7 @@ export default function DocumentoDetail() {
           )}
         </div>
       </div>
+    {fatturaDdtAperta && <FatturaDaDdtDialog companyId={doc.company_id} ids={[doc.id]} onClose={() => setFatturaDdtAperta(false)} onCreated={f => {setFatturaDdtAperta(false); navigate(`/azienda/documenti/${f.id}`);}}/>}
     </div>
   );
 }

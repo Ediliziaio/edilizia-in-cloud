@@ -11,7 +11,7 @@ interface OriginaliClient {
 }
 
 /** Collegare un originale allo storico non deve introdurre una fattura diversa con lo stesso numero. */
-export function originaleCorrispondeAllaFattura(archiviata: Record<string, unknown>, letta: FatturaLetta, righe: Record<string, unknown>[]): boolean {
+export function originaleCorrispondeAllaFattura(archiviata: Record<string, unknown>, letta: FatturaLetta, righe: Record<string, unknown>[], consentiSenzaRighe = false): boolean {
   if (archiviata.invoice_number !== letta.numero || String(archiviata.issue_date).slice(0, 10) !== letta.data ||
     archiviata.document_type !== letta.documentType) return false;
   if (!ugualeNumero(archiviata.subtotal, letta.imponibile, 0.005) || !ugualeNumero(archiviata.tax_amount, letta.imposta, 0.005) || !ugualeNumero(archiviata.total, letta.totale, 0.005)) return false;
@@ -24,15 +24,28 @@ export function originaleCorrispondeAllaFattura(archiviata: Record<string, unkno
   ] as const) {
     if (testo(archiviata[campo]) && testo(archiviata[campo]) !== testo(valore)) return false;
   }
+  if (testo(archiviata.condizioni_pagamento) !== testo(letta.condizioniPagamento)) return false;
+  const rate = archiviata.piano_pagamento == null ? [] : archiviata.piano_pagamento;
+  if (!Array.isArray(rate) || rate.length !== letta.rate.length) return false;
+  if (!rate.every((r, i) => {
+    if (!r || typeof r !== "object") return false;
+    const attesa = letta.rate[i];
+    const importo = (r as Record<string, unknown>).importo;
+    return testo((r as Record<string, unknown>).scadenza) === testo(attesa.scadenza)
+      && (attesa.importo == null ? importo == null : ugualeNumero(importo, attesa.importo, 0.005))
+      && testo((r as Record<string, unknown>).modalita) === testo(attesa.modalita)
+      && testo((r as Record<string, unknown>).iban) === testo(attesa.iban);
+  })) return false;
   // Una testata senza righe non permette di provare la corrispondenza: niente collegamento automatico.
-  if (righe.length !== letta.righe.length || righe.length === 0) return false;
+  if (righe.length !== letta.righe.length || (righe.length === 0 && !consentiSenzaRighe)) return false;
   const ordinate = [...righe].sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0));
   return ordinate.every((r, i) => {
     const l = letta.righe[i];
     return testo(r.description) === testo(l.description) && testo(r.product_code) === testo(l.product_code) &&
       testo(r.unit) === testo(l.unit) && testo(r.tax_nature) === testo(l.tax_nature) &&
       ugualeNumero(r.quantity, l.quantity) && ugualeNumero(r.unit_price, l.unit_price) &&
-      ugualeNumero(r.tax_rate, l.tax_rate) && ugualeNumero(r.line_net, l.line_net, 0.005);
+      ugualeNumero(r.tax_rate, l.tax_rate) && ugualeNumero(r.discount_percent, l.discount_percent) &&
+      ugualeNumero(r.line_net, l.line_net, 0.005) && ugualeNumero(r.line_tax, l.line_tax, 0.005) && ugualeNumero(r.line_gross, l.line_gross, 0.005);
   });
 }
 

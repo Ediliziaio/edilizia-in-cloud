@@ -8,6 +8,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const stato = vi.hoisted(() => ({
@@ -19,6 +20,7 @@ const stato = vi.hoisted(() => ({
   eliminati: [] as string[],
 }));
 
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewCosts: false, solaLettura: false }) }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1" } }) }));
 vi.mock("@/lib/listino/loadCatalogPages", () => ({ loadCatalogPages: async (): Promise<unknown[]> => [] }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
@@ -35,7 +37,7 @@ vi.mock("@/integrations/supabase/client", () => {
     catena.update = (riga: Record<string, unknown>) => {
       stato.aggiornati.push(riga);
       const fine: Record<string, unknown> = {};
-      fine.eq = () => fine; fine.select = () => fine; fine.single = async () => ({ data: { id: "u1" }, error: null as unknown });
+      fine.eq = () => fine; fine.in = () => fine; fine.select = () => fine; fine.then = (r: (v: unknown) => void) => r({ data: [{ id: "u1" }], error: null }); fine.single = async () => ({ data: { id: "u1" }, error: null as unknown });
       return fine;
     };
     catena.delete = () => {
@@ -76,9 +78,9 @@ afterEach(cleanup);
 
 function apri() {
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <UsciteSenzaFattura companyId="c1" puoModificare />
-    </QueryClientProvider>,
+    </QueryClientProvider></MemoryRouter>,
   );
   fireEvent.click(screen.getByRole("button", { name: /Nuova uscita/ }));
   return screen.getByRole("dialog");
@@ -185,14 +187,33 @@ describe("Nuova uscita senza fattura", () => {
   it("il clic sulla riga mostra conto, quote delle commesse e parte generale", async () => {
     stato.uscite = [{ id: "u1", name: "Permesso lavori", category: "tasse_imposte", amount: 100.01, due_date: "2026-11-20",
       is_paid: false, allocations: [{ order_id: "o1", pct: 50 }, { order_id: "o2", pct: 25 }] }];
-    render(<QueryClientProvider client={new QueryClient()}><UsciteSenzaFattura companyId="c1" puoModificare={false} /></QueryClientProvider>);
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><UsciteSenzaFattura companyId="c1" puoModificare={false} /></QueryClientProvider></MemoryRouter>);
     fireEvent.click(await screen.findByRole("button", { name: /Uscite senza fattura · 1/ }));
     fireEvent.click(await screen.findByRole("button", { name: /Permesso lavori/ }));
     const popup = within(await screen.findByRole("dialog", { name: "Permesso lavori" }));
-    expect(popup.getByText("tasse_imposte")).toBeVisible();
+    expect(popup.getAllByText("tasse_imposte")[0]).toBeVisible();
     expect(await popup.findByRole("row", { name: /Macrocommessa · C-1 · Villa.*50%.*50,01/ })).toBeVisible();
     expect(popup.getByRole("row", { name: /Commessa · C-2 · Scuola.*25%.*25,00/ })).toBeVisible();
     expect(popup.getByRole("row", { name: /Costo generale.*25%.*25,00/ })).toBeVisible();
+  });
+
+  it("un conto di costo che non c'è si scrive qui, come nella scheda della fattura", async () => {
+    const finestra = apri();
+    fireEvent.change(within(finestra).getByLabelText("Cos'è"), { target: { value: "Canone leasing gru" } });
+    fireEvent.change(within(finestra).getByLabelText("Importo €"), { target: { value: "500" } });
+    fireEvent.click(within(finestra).getByRole("combobox", { name: "Conto di costo" }));
+    fireEvent.click(await screen.findByRole("option", { name: "+ Nuovo conto di costo…" }));
+    fireEvent.change(within(finestra).getByRole("textbox", { name: "Nome del conto di costo nuovo" }), { target: { value: "Leasing gru" } });
+    fireEvent.click(within(finestra).getByRole("button", { name: "Aggiungi" }));
+    await waitFor(() => expect(stato.inseriti.some((i) => i.tabella === "cost_categories")).toBe(true));
+    const righeConto = stato.inseriti.find((i) => i.tabella === "cost_categories")!.riga as unknown as Array<{ company_id: string; name: string }>;
+    expect(righeConto.every((r) => r.company_id === "c1")).toBe(true);
+    expect(righeConto[righeConto.length - 1].name).toBe("Leasing gru");
+    // Appena creato, si mette sull'uscita senza un secondo passaggio.
+    expect(within(finestra).getByRole("combobox", { name: "Conto di costo" })).toHaveTextContent("Leasing gru");
+    fireEvent.click(within(finestra).getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(stato.inseriti.some((i) => i.tabella === "company_costs")).toBe(true));
+    expect(stato.inseriti.find((i) => i.tabella === "company_costs")!.riga).toMatchObject({ category: "Leasing gru" });
   });
 
   it("un'uscita registrata si riapre compilata, si corregge e si elimina", async () => {
@@ -200,9 +221,9 @@ describe("Nuova uscita senza fattura", () => {
       documento_riferimento: null, mese_competenza: "2026-11-01", is_paid: true, notes: "contanti", allocations: null,
       supplier_id: null, order_id: "o1", mezzo_id: null, suppliers: null, orders: { order_code: "C-1" }, mezzi: null }];
     render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <UsciteSenzaFattura companyId="c1" puoModificare />
-      </QueryClientProvider>,
+      </QueryClientProvider></MemoryRouter>,
     );
     fireEvent.click(await screen.findByRole("button", { name: /Uscite senza fattura · 1/ }));
     fireEvent.click(await screen.findByRole("button", { name: /Bollo furgone/ }));
@@ -221,5 +242,125 @@ describe("Nuova uscita senza fattura", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Elimina" }));
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Elimina" }));
     await waitFor(() => expect(stato.eliminati).toEqual(["u1"]));
+  });
+});
+
+describe("Dettaglio di un'uscita senza fattura", () => {
+  const ID = "e4369482-b849-4099-b156-fdd0a95778a6";
+  const apriDettaglio = async () => {
+    stato.uscite = [{ id: "u1", name: "Comm. richiesta incasso", category: "altro", amount: 1.5, vat_rate: 0, documento_data: "2026-12-10", due_date: "2026-12-10",
+      is_paid: true, paid_date: "2026-12-10", notes: `[BANCA:${ID}]`, allocations: null, supplier_id: null, order_id: null, mezzo_id: null, suppliers: null, orders: null, mezzi: null }];
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><UsciteSenzaFattura companyId="c1" puoModificare /></QueryClientProvider></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: /Uscite senza fattura · 1/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Comm\. richiesta incasso/ }));
+    return within(await screen.findByRole("dialog", { name: "Comm. richiesta incasso" }));
+  };
+
+  it("mostra l'origine banca e «da classificare», senza l'uuid nelle note", async () => {
+    const popup = await apriDettaglio();
+    expect(popup.getByText("Da banca")).toBeVisible();
+    expect(popup.getByText("Da classificare")).toBeVisible();
+    expect(popup.getByLabelText("Note")).toHaveValue("");
+  });
+
+  it("il conto si cambia dal dettaglio, senza riaprire il modulo", async () => {
+    const popup = await apriDettaglio();
+    fireEvent.click(popup.getByRole("combobox", { name: "Conto di costo" }));
+    fireEvent.click(await screen.findByRole("option", { name: "spese_bancarie" }));
+    await waitFor(() => expect(stato.aggiornati).toEqual([{ category: "spese_bancarie" }]));
+  });
+
+  it("il conto già assegnato si vede in cima anche se non è tra i conti censiti", async () => {
+    // Un valore storico/libero ("spese bancarie", con spazio) diverso da ogni conto in
+    // cost_categories ("spese_bancarie", con underscore): il selettore deve comunque
+    // mostrarlo, non «Seleziona…», come già fa «Cosa comprende» che stampa il valore grezzo.
+    stato.uscite = [{ id: "u1", name: "Commissioni su bonifico", category: "spese bancarie", amount: 1.5, vat_rate: 0, documento_data: "2026-12-10", due_date: "2026-12-10",
+      is_paid: true, paid_date: "2026-12-10", notes: null, allocations: null, supplier_id: null, order_id: null, mezzo_id: null, suppliers: null, orders: null, mezzi: null }];
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><UsciteSenzaFattura companyId="c1" puoModificare /></QueryClientProvider></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: /Uscite senza fattura · 1/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Commissioni su bonifico/ }));
+    const popup = within(await screen.findByRole("dialog", { name: "Commissioni su bonifico" }));
+    expect(popup.getByRole("combobox", { name: "Conto di costo" })).toHaveTextContent("spese bancarie");
+  });
+
+  it("la commessa si assegna dal dettaglio: tutto a una sola", async () => {
+    const popup = await apriDettaglio();
+    fireEvent.click(popup.getByRole("button", { name: "Ripartisci imponibile" }));
+    fireEvent.click(popup.getByRole("combobox", { name: "Commessa 1" }));
+    fireEvent.click(await screen.findByRole("option", { name: /C-2/ }));
+    fireEvent.click(popup.getByRole("button", { name: "Salva ripartizione" }));
+    await waitFor(() => expect(stato.aggiornati).toEqual([{ order_id: "o2", allocations: null }]));
+  });
+
+  it("dal dettaglio si allega un documento all'uscita già registrata", async () => {
+    const popup = await apriDettaglio();
+    const pdf = new File(["x"], "contabile.pdf", { type: "application/pdf" });
+    fireEvent.change(popup.getByLabelText("File da allegare"), { target: { files: [pdf] } });
+    await waitFor(() => expect(stato.inseriti.some((i) => i.tabella === "fattura_allegati")).toBe(true));
+    expect(stato.caricati[0]).toMatch(/^c1\/company_cost\/u1\/.+-contabile\.pdf$/);
+    expect(stato.inseriti.find((i) => i.tabella === "fattura_allegati")!.riga).toMatchObject({ company_cost_id: "u1", file_name: "contabile.pdf" });
+  });
+
+  it("correggendo le note il segno di banca resta", async () => {
+    const popup = await apriDettaglio();
+    fireEvent.change(popup.getByLabelText("Note"), { target: { value: "commissione" } });
+    fireEvent.click(popup.getByRole("button", { name: "Salva note" }));
+    await waitFor(() => expect(stato.aggiornati).toEqual([{ notes: `[BANCA:${ID}] commissione` }]));
+  });
+});
+
+describe("Elenco delle uscite senza fattura: filtri e azioni in blocco", () => {
+  const riga = (id: string, name: string, category: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({ id, name, category, amount: 10, vat_rate: 0, documento_data: "2026-12-10", due_date: "2026-12-10", is_paid: true, notes: null, allocations: null, supplier_id: null, order_id: null, mezzo_id: null, suppliers: null, orders: null, mezzi: null, ...extra });
+  const apriElenco = async () => {
+    stato.uscite = [riga("a", "Bollo furgone", "tasse_imposte"), riga("b", "Commissioni bonifico", "altro"), riga("c", "Imposta di bollo", "altro")];
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><UsciteSenzaFattura companyId="c1" puoModificare /></QueryClientProvider></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: /Uscite senza fattura · 3/ }));
+    await screen.findByLabelText("Cerca nelle uscite");
+    return screen;
+  };
+
+  it("la ricerca e «da classificare» restringono l'elenco e il totale", async () => {
+    const popup = await apriElenco();
+    expect(await popup.findByRole("status")).toHaveTextContent("3 di 3 uscite");
+    fireEvent.change(popup.getByLabelText("Cerca nelle uscite"), { target: { value: "bollo" } });
+    expect(popup.getByRole("status")).toHaveTextContent("2 di 3 uscite");
+    fireEvent.click(popup.getByRole("button", { name: /Da classificare/ }));
+    expect(popup.getByRole("status")).toHaveTextContent("1 di 3 uscite");
+    expect(popup.queryByText("Bollo furgone")).toBeNull();
+    fireEvent.click(popup.getByRole("button", { name: "Azzera i filtri" }));
+    expect(popup.getByRole("status")).toHaveTextContent("3 di 3 uscite");
+  });
+
+  it("selezionate più uscite, il conto si assegna a tutte insieme", async () => {
+    const popup = await apriElenco();
+    fireEvent.click(await popup.findByRole("checkbox", { name: "Seleziona tutte le uscite filtrate" }));
+    expect(popup.getByText("3 selezionate")).toBeVisible();
+    fireEvent.change(popup.getByLabelText("Assegna conto di costo"), { target: { value: "spese_bancarie" } });
+    await waitFor(() => expect(stato.aggiornati).toEqual([{ category: "spese_bancarie" }]));
+  });
+
+  it("nel dettaglio si scorre da un'uscita all'altra senza chiudere", async () => {
+    const popup = await apriElenco();
+    fireEvent.click(await popup.findByRole("button", { name: /Bollo furgone/ }));
+    const dettaglio = within(await screen.findByRole("dialog", { name: "Bollo furgone" }));
+    expect(dettaglio.getByText("1/3")).toBeVisible();
+    fireEvent.click(dettaglio.getByRole("button", { name: "Uscita successiva" }));
+    expect(await screen.findByRole("dialog", { name: "Commissioni bonifico" })).toBeVisible();
+  });
+
+  it("propone il conto che le simili hanno già, nel dettaglio e in blocco", async () => {
+    const popup = await apriElenco();
+    stato.uscite = [riga("a", "Commissione SEPA · 1111", "spese_bancarie"), riga("b", "Commissione SEPA · 2222", "altro"), riga("c", "Imposta di bollo", "altro")];
+    cleanup();
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><UsciteSenzaFattura companyId="c1" puoModificare /></QueryClientProvider></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: /Uscite senza fattura · 3/ }));
+    const blocco = await screen.findByRole("button", { name: /Classifica come le simili/ });
+    expect(blocco).toHaveTextContent("1");
+    fireEvent.click(await screen.findByRole("button", { name: /Commissione SEPA · 2222/ }));
+    const dettaglio = within(await screen.findByRole("dialog", { name: "Commissione SEPA · 2222" }));
+    expect(dettaglio.getByRole("status")).toHaveTextContent("spese_bancarie");
+    fireEvent.click(dettaglio.getByRole("button", { name: /Usa «spese_bancarie»/ }));
+    await waitFor(() => expect(stato.aggiornati).toEqual([{ category: "spese_bancarie" }]));
+    expect(popup).toBeDefined();
   });
 });

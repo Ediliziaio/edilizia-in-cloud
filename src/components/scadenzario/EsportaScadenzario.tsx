@@ -1,3 +1,4 @@
+import { etichettaContoDocumento, leggiContiDocumenti } from "@/hooks/useContiDocumenti";
 import { useCallback, useMemo, useState } from "react";
 import { Download, FileSpreadsheet, FileText, Loader2, RotateCcw } from "lucide-react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -101,7 +102,14 @@ export function EsportaScadenzario({ carica, titolo = "Scadenzario", azienda, pe
     if (inCorso) return;
     setInCorso(formato);
     try {
-      const righe = costruisciRighe(await carica());
+      let fonti = await carica();
+      if (colonne.includes("conto") && fonti.length) {
+        const companyId = effectiveCompany?.id;
+        if (!companyId || fonti.some(s => s.company_id !== companyId)) throw new Error("Azienda delle scadenze non coerente");
+        const conti = await leggiContiDocumenti(companyId, { ricevute: fonti.flatMap(s => s.fattura_ricevuta_id ? [s.fattura_ricevuta_id] : []), emesse: fonti.flatMap(s => s.invoice_id ? [s.invoice_id] : []), costi: fonti.flatMap(s => s.cost_id ? [s.cost_id] : []) });
+        fonti = fonti.map(s => ({ ...s, conto_export: [...new Set(conti.filter(d => d.tipo === "emessa" ? d.id === s.invoice_id : d.id === s.fattura_ricevuta_id || (!!s.cost_id && d.costo_id === s.cost_id)).map(d => etichettaContoDocumento(d, tr)))].join("; ") }));
+      }
+      const righe = costruisciRighe(fonti);
       if (righe.length === 0) { toast.info(tr("Nessuna scadenza da esportare")); return; }
       const meta: MetaExport = { titolo, azienda, periodo, filtri: descrizioneFiltri, ordine, dataStampa: new Date() };
       if (formato === "xlsx") scaricaBuffer(await generaXlsx(righe, meta, colonne), `${nomeFile}.xlsx`, MIME_XLSX);

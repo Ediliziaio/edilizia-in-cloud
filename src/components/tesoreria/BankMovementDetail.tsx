@@ -62,6 +62,7 @@ import NewEntryDialog from "@/components/prima-nota/NewEntryDialog";
 import { prettyTxDesc } from "./txLabel";
 import { AllegatiFattura } from "@/components/fatturazione/AllegatiFattura";
 import { CategoriaMovimento } from "./CategoriaMovimento";
+import { DistintaDalMovimento } from "./DistintaDalMovimento";
 import { useVociMovimenti } from "@/lib/finance/cassaVoci";
 import { ControparteRiconosciuta, SuggerimentiAbbinamento, useSuggerimentiMovimento } from "./MovimentoSuggerimenti";
 import { AlternativeEsito, BadgeEsito, RigaEsitoMovimento, useEsitoMovimento } from "./EsitoMovimento";
@@ -366,6 +367,11 @@ function Detail({
         </dl>
       </section>
 
+      {/* La distinta, prima di tutto il resto: su un addebito Ri.Ba. le rate non si
+          cercano una per una, le ha già scelte la banca. Sugli altri movimenti
+          questo riquadro non c'è. */}
+      <DistintaDalMovimento companyId={company} movimentoId={m.id} uscita={m.transaction_type === "debit"} />
+
       {/* Un posto solo: ogni legame ha la sua riga, e quel che serve per cambiarlo si apre lì sotto. */}
       <section className="rounded-xl border p-4" aria-labelledby="collegato-a">
         <h3 id="collegato-a" className="mb-3 flex items-center gap-2 font-semibold">
@@ -430,6 +436,7 @@ function Detail({
                         ))}
                       </span>
                       <span className="shrink-0 font-semibold tabular-nums">{monetary(f.amount)}</span>
+                      {f.id && f.kind === "documento" && !f.existing_payment && <RateIncasso company={company} riconciliazione={f.id} visibility={bankVisibilityKey(perms)} />}
                       {/* Su un incasso già collegato a una fattura: l'IBAN dell'ordinante diventa la prova
                           che identifica quel cliente negli incassi futuri (tesoreria_ricorda_iban_da_quota). */}
                       {write && f.id && m.amount > 0 && (m.debtor_iban || m.counterparty_iban) && (f.kind === "documento" || f.kind === "invoice") && (
@@ -820,7 +827,7 @@ function FinancialPicker({
       });
       committed = true;
       const failed = await syncBankExternalPayments([{ id: m.id, booking_date: m.booking_date, result }]);
-      toast.success(t("Abbinamenti e pagamenti registrati"));
+      toast.success(rows.every((r) => r.tipo === "prova_fattura") ? t("Prove bancarie collegate: nessun nuovo incasso") : t("Abbinamenti e pagamenti registrati"));
       if (failed.length)
         toast.warning(
           t("Pagamenti salvati, aggiornamento esterno da riprovare: {elenco}", { elenco: failed.join(", ") }),
@@ -845,7 +852,7 @@ function FinancialPicker({
     <div className="space-y-3 border-t pt-3">
       <p className="text-sm text-muted-foreground">
         {m.transaction_type === "credit"
-          ? t("Questa conferma registra nuovi incassi. Se sono già presenti in Prima nota, usa «Collega pagamenti già registrati».")
+          ? t("Per le fatture aperte si registra il pagamento; per quelle già incassate si collega soltanto la prova bancaria. Per gli altri pagamenti presenti in Prima nota usa «Collega pagamenti già registrati».")
           : t("Questa conferma registra nuovi pagamenti. Se sono già presenti in Prima nota, usa «Collega pagamenti già registrati».")}
       </p>
       {/* L'errore sta sopra, senza smontare la ripartizione: le scadenze già spuntate e
@@ -1062,6 +1069,22 @@ function Pastiglia({ t, importo, valuta }: { t: BankTarget; importo?: number; va
       {importo != null && <span className="shrink-0 text-muted-foreground">{valuta(importo)}</span>}
     </span>
   );
+}
+
+export function RateIncasso({ company, riconciliazione, visibility = "" }: { company: string; riconciliazione: string; visibility?: string }) {
+  const t = useT();
+  const [aperto, setAperto] = useState(false);
+  const query = useQuery({
+    queryKey: ["banca-rate-incasso", company, riconciliazione, visibility],
+    enabled: aperto,
+    gcTime: 0,
+    queryFn: () => bankRpc<{ verificabile: boolean; senza_scadenza?: number; rate: { id: string; data_scadenza: string | null; importo: number }[] }>("banca_rate_incasso", { p_company: company, p_riconciliazione: riconciliazione }),
+  });
+  return <div className="w-full text-xs">
+    <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => setAperto(!aperto)} aria-expanded={aperto}>{aperto ? t("Nascondi") : t("Rate")}</Button>
+    {aperto && (query.isLoading ? <p>{t("Caricamento…")}</p> : query.isError || !query.data?.verificabile ? <p role="status">{t("Da verificare")}</p> :
+      <ul className="mt-1 space-y-1">{query.data.rate.map((rata) => <li key={rata.id}>{rata.data_scadenza ? formatDateIt(rata.data_scadenza) : "—"} · {money(Number(rata.importo))}</li>)}{Number(query.data.senza_scadenza || 0) > 0 && <li>{t("Incasso senza scadenza")} · {money(Number(query.data.senza_scadenza))}</li>}</ul>)}
+  </div>;
 }
 
 function Nessuno() {

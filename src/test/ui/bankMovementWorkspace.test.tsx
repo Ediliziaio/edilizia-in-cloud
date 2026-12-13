@@ -220,6 +220,23 @@ describe("popup e registro dei movimenti", () => {
   const cand = (k: string, r: number) => ({ key: k, tipo: "documento", id: k, titolo: `Fattura ${k.toUpperCase()}`, residuo: r });
   const cerca = (v: string) => fireEvent.change(screen.getByRole("textbox", { name: "Cerca documenti da collegare" }), { target: { value: v } });
 
+  it("blocca una quota ambigua e permette di correggerla prima della conferma", async () => {
+    const tx = nuovoTx();
+    mock.rpc.mockImplementation(async (name: string) => {
+      if (name === "bank_movimento_dettaglio") return structuredClone(tx);
+      if (name === "bank_candidati_movimento") return [cand("a", 300)];
+      return [];
+    });
+    fireEvent.click(await apriCollega(tx));
+    const quota = screen.getByLabelText("Importo per Fattura A");
+    fireEvent.change(quota, { target: { value: "1.234" } });
+    expect(screen.getByText("Scrivi un importo valido, per esempio 1.234,50.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Conferma" })).toBeDisabled();
+    expect(mock.rpc.mock.calls.some((c) => c[0] === "bank_conferma_ripartizione")).toBe(false);
+    fireEvent.change(quota, { target: { value: "250,00" } });
+    expect(screen.getByRole("button", { name: "Conferma" })).toBeEnabled();
+  });
+
   it("risposta vuota e risposta vecchia fuori ordine non toccano scelte, quote e totale", async () => {
     const tx = nuovoTx();
     let sblocca: (v: unknown[]) => void = () => {};
@@ -485,5 +502,53 @@ describe("popup e registro dei movimenti", () => {
         p_company: "company",
       }),
     );
+  });
+});
+
+describe("Esportazione movimenti", () => {
+  it("mantiene gli identificativi e distingue il nome bancario da una deduzione", async () => {
+    const rows = [movement, { ...movement, id: "tx2", debtor_name: null, description: "Bonifico *ALFA SRL SALDO FT 1" }];
+    mock.rpc.mockImplementation(async (name: string) =>
+      name === "bank_movimenti_elenco" ? { rows, count: rows.length } : []);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const url = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:test");
+    try {
+      view(<TransactionsFeed companyId="company" />);
+      const button = await screen.findByRole("button", { name: /Esporta risultati/ });
+      await waitFor(() => expect(button).toBeEnabled());
+      fireEvent.click(button);
+      await waitFor(() => expect(click).toHaveBeenCalledOnce());
+      const file = url.mock.calls[0][0] as Blob;
+      const csv = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = reject;
+        reader.readAsText(file);
+      });
+      expect(csv).toContain('"ID azienda";"ID conto";"ID movimento"');
+      expect(csv).toContain('"company";"account";"tx";"0";"banca";"No"');
+      expect(csv).toContain('"company";"account";"tx2";"0";"causale";"Sì"');
+    } finally { click.mockRestore(); url.mockRestore(); }
+  });
+
+  it("interrompe il download quando cambia il contesto durante la lettura", async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => { finish = resolve; });
+    mock.rpc.mockImplementation(async (name: string) => {
+      if (name !== "bank_movimenti_elenco") return [];
+      await pending;
+      return { rows: [movement], count: 1 };
+    });
+    const page = view(<TransactionsFeed companyId="company" />);
+    const button = await screen.findByRole("button", { name: /Esporta risultati/ });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    expect(mock.rpc).toHaveBeenCalledWith("bank_movimenti_elenco", expect.anything());
+    page.unmount();
+    mock.rpc.mockClear();
+    finish();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(mock.rpc).not.toHaveBeenCalled();
+    expect(mock.toast.success).not.toHaveBeenCalled();
   });
 });

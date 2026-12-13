@@ -1,3 +1,4 @@
+import { useContabilitaGeneraleAttiva } from "@/components/contabilita/ContabilitaInCasa";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * /azienda/impostazioni/categorie-costi
@@ -81,6 +82,7 @@ export default function SettingsCostCategories() {
   const isMobile = useIsMobile();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
+  const pianoContabile = useContabilitaGeneraleAttiva();
   const queryClient = useQueryClient();
   // La modifica segue la visibilità (migration 20280921220000, 21/09/2026):
   // chi ha «Costi» in vista e non è in sola lettura può anche scrivere qui.
@@ -715,7 +717,7 @@ export default function SettingsCostCategories() {
 
       {/* Delete confirmation — fix: passa `open` a onOpenChange per chiusura corretta */}
       {regoleAperte && companyId && <RegoleContoFornitore key={companyId} companyId={companyId} categorie={categories}
-        modifica={canWrite} onClose={() => setRegoleAperte(false)} />}
+        modifica={canWrite} pianoAttivo={pianoContabile.attiva !== false} onClose={() => setRegoleAperte(false)} />}
       <AlertDialog open={!!deleteId} onOpenChange={(open) => { if (!open) setDeleteId(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>

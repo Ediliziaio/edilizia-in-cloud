@@ -17,20 +17,17 @@ import { lazy, Suspense, useState, useEffect, useMemo, useRef } from "react";
 import type { NativeComputoAiContext } from "@/components/quotes/NativeComputoAiDialog";
 import { consentiPreventivoConversazionale } from "@/lib/preventivi/quoteRollout";
 const NativeComputoAiDialog = lazy(() => import("@/components/quotes/NativeComputoAiDialog"));
-import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { Loader2, CheckCircle2, Settings2, Info, Package, FileUp, Mic } from "lucide-react";
+import { Loader2, CheckCircle2, FileUp, Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ImportaVociDialog } from "@/components/computo/ImportaVociDialog";
 import { versoVoceLocale } from "@/lib/computo/importaVoci";
 import { VoiceComputoDialog } from "@/components/computo/VoiceComputoDialog";
 import { useSaveComputo, useEffectiveCompanyId } from "@/hooks/useBagniProgetto";
-import { useListinoVociSearch } from "@/hooks/useBagniListino";
-import type { BgnComputoVoce, BgnUnitaMisura } from "@/types/bagni";
+import type { BgnComputoVoce, BgnProgettoMedia, BgnUnitaMisura } from "@/types/bagni";
 import type { ComputoVoceLocal } from "@/types/computo";
 import ComputoEditor from "@/components/bagni/ComputoEditor/ComputoEditor";
-import { PACCHETTI_BAGNO, buildPacchettoRows, type Pacchetto } from "@/lib/bagni/pacchetti";
 import type { SalesIntervention } from "@/lib/moduli-vendita/areas";
 import { LavorazioniDelModello } from "@/components/moduli/InterventoScelto";
 import type { StatoSalvataggio } from "@/components/preventivatore";
@@ -49,12 +46,11 @@ interface Props {
   initialDirty?: boolean;
   /** L'intervento della libreria, se il preventivo nasce da un modello. */
   model?: SalesIntervention;
+  /** Foto e allegati già caricati nel progetto (StepMedia): l'AI li legge senza un nuovo upload. */
+  media?: BgnProgettoMedia[];
 }
 
-const LISTINO_SETTINGS_HREF =
-  "/azienda/bagni/listino";
-
-export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext }: Props) {
+export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext, media }: Props) {
   const t = useT();
   const companyId = useEffectiveCompanyId();
   const saveMut = useSaveComputo(progettoId);
@@ -67,24 +63,10 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
   const [voiceOpen, setVoiceOpen] = useState(false);
   const nativeAi = !!aiContext && consentiPreventivoConversazionale(companyId);
 
-  // Hint listino vuoto: una ricerca "" restituisce fino a 40 voci → se 0, vuoto.
-  const listino = useListinoVociSearch("");
-  const listinoVuoto = !listino.isLoading && (listino.data?.length ?? 0) === 0;
-
   const handleChange = (next: BgnComputoVoce[]) => {
     setComputo(next);
     setDirty(true);
     onVociChange?.(next);
-  };
-
-  // Pacchetti chiavi-in-mano: appende le voci-tipo del pacchetto al computo corrente.
-  const handleLoadPacchetto = (p: Pacchetto) => {
-    if (!companyId) return;
-    const rows = buildPacchettoRows(p, progettoId, companyId);
-    handleChange([...computo, ...rows]);
-    toast.success(t("Pacchetto \"{label}\" aggiunto", { label: String(p.label ?? "") }), {
-      description: t("{n} voci aggiunte al computo. Personalizza prezzi e quantità.", { n: rows.length }),
-    });
   };
 
   // Import AI: le voci estratte (già riviste nel modale) → BgnComputoVoce, accodate.
@@ -243,86 +225,24 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
       </div>
 
       {model && <LavorazioniDelModello intervento={model} />}
-      {/* Hint listino vuoto */}
-      {/* Telefono no: il listino si imposta da computer, e le voci libere ci sono comunque. */}
-      {listinoVuoto && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-blue-100 bg-blue-50/60 px-3 py-2.5 max-sm:hidden">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" />
-          <div className="flex-1 text-[11px] text-blue-900">
-            <p className="font-medium">{t("Il tuo listino lavorazioni è ancora vuoto.")}</p>
-            <p className="text-blue-800/80">
-              {t("Puoi comunque comporre il computo con voci libere o prodotti/manodopera. Per velocizzare, popola il listino bagni nelle impostazioni.")}
-            </p>
-            <Link
-              to={LISTINO_SETTINGS_HREF}
-              className="mt-1 inline-flex items-center gap-1 font-medium text-blue-700 underline-offset-2 hover:underline"
-            >
-              <Settings2 className="h-3 w-3" /> {t("Vai al listino bagni")}
-            </Link>
-          </div>
-        </div>
-      )}
 
-      {/* Pacchetti chiavi-in-mano: parti da un bagno tipo in 1 click */}
-      <div className="rounded-xl border border-orange-100 bg-orange-50/40 p-3">
-        <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-          <Package className="h-3.5 w-3.5 text-orange-600" />
-          <span className="text-xs font-semibold text-slate-800">{t("Pacchetti chiavi-in-mano")}</span>
-          <span className="text-[10px] text-muted-foreground">{t("— bagno tipo ~6 m², le voci si aggiungono al computo")}</span>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {PACCHETTI_BAGNO.map((p) => (
-            <Button
-              key={p.key}
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5 text-xs"
-              title={p.descrizione}
-              disabled={!companyId}
-              onClick={() => handleLoadPacchetto(p)}
-            >
-              <Package className="h-3.5 w-3.5" /> {p.label}
-            </Button>
-          ))}
-        </div>
-      </div>
-
-      {/* Import computo da PDF con AI */}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="tap-compact h-8 gap-1.5 text-xs max-sm:flex-1"
-          disabled={!companyId}
-          onClick={() => setImportOpen(true)}
-        >
-          <FileUp className="h-3.5 w-3.5 text-orange-500" /> {t("Importa voci")}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="tap-compact h-8 gap-1.5 text-xs max-sm:flex-1"
-          disabled={!companyId}
-          onClick={() => setVoiceOpen(true)}
-        >
-          <Mic className="h-3.5 w-3.5 text-violet-500" /> <span className="max-sm:hidden">{nativeAi ? t("Apri Silvio AI") : t("Descrivi a voce (AI)")}</span><span className="sm:hidden">{nativeAi ? t("Silvio AI") : t("Detta a voce")}</span>
-        </Button>
-        {/* Telefono: due bottoni affiancati, senza la frase di spiegazione. */}
-        <span className="text-[11px] text-muted-foreground max-sm:hidden">
-          {t("Da PriMus, PDF, Excel, CSV, Word o una foto: rivedi le voci prima di aggiungerle.")}
-        </span>
-      </div>
-
-      {/* Editor */}
+      {/* Editor — "Importa voci"/"Apri Silvio AI" vivono nella riga unica del Prezzario (stile Computo metrico). */}
       {companyId ? (
         <ComputoEditor
           value={computo}
           onChange={handleChange}
           progettoId={progettoId}
           companyId={companyId}
+          azioniExtra={
+            <>
+              <Button type="button" size="sm" variant="outline" className="bg-white" onClick={() => setImportOpen(true)}>
+                <FileUp className="mr-1 h-3.5 w-3.5 text-orange-500" /> {t("Importa voci")}
+              </Button>
+              <Button type="button" size="sm" className="bg-blue-950 text-white hover:bg-blue-900" onClick={() => setVoiceOpen(true)}>
+                <Mic className="mr-1 h-3.5 w-3.5 text-orange-300" /> {nativeAi ? t("Apri Silvio AI") : t("Descrivi a voce (AI)")}
+              </Button>
+            </>
+          }
         />
       ) : (
         <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed py-10 text-sm text-muted-foreground">
@@ -345,6 +265,7 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
         vociPresenti={computo.length}
         consentiAi
         onAggiungi={voci => handleImportVoci(voci.map(versoVoceLocale))}
+        mediaGalleria={media?.map(m => ({ id: m.id, url: m.url, tipo: m.tipo, caption: m.caption }))}
       />
     </div>
   );

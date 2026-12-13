@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { documentiDb } from "@/lib/ddt/documentiPersistenti";
 import { articoloCerto, type ArticoloMagazzino } from "@/lib/ddt/importBolle";
 import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
+import { rigaNonMerce } from "@/lib/ddt/propostaConferma";
 
 /** Lo stesso confronto di `public.ddt_unita`: «nr» e «pz» sono la stessa unità. */
 export function unitaDdt(v: string | null | undefined): string {
@@ -103,6 +104,7 @@ export function preparaCarico(p: {
     if (/\b(pulizia|trasporto|trasporti|manodopera|servizi[oa]|prestazion[ei]|noleggi[oa]|locazione|posa\s+in\s+opera)\b/i.test(r.descrizione)) {
       escludi(r, "servizio o noleggio da verificare"); continue;
     }
+    if (rigaNonMerce(r.descrizione) === "bancale") { escludi(r, "bancale o vuoto a rendere"); continue; }
     const q = Number(r.quantita);
     if (r.quantita == null || !Number.isFinite(q) || q <= 0) { escludi(r, "manca la quantità"); continue; }
     const unita = unitaDdt(r.unita_misura);

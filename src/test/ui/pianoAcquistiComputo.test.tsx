@@ -5,6 +5,8 @@ import { pianoAcquisti } from "@/lib/distinta/pianoAcquisti";
 import { generaDistinta } from "@/lib/distinta/generaDistinta";
 import { collegaMateriali } from "@/lib/distinta/collegaArticoli";
 
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
+
 afterEach(cleanup);
 it("il piano espone il residuo, la riserva necessaria e le date mancanti senza inventarle", () => {
   const mm = collegaMateriali(generaDistinta({ voci: [{ id: "v1", descrizione_breve: "Fornitura di cemento", unita_misura: "kg", quantita: 100 }], scomposizioni: [] }).righe,

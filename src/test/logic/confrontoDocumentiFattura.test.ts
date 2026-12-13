@@ -194,3 +194,32 @@ describe("salvataggio e ricerca", () => {
     expect(filtroRicercaMezzo(" % ")).toBeNull();
   });
 });
+
+describe("righe di fattura che non sono merce", () => {
+  const fattura = righeFatturaConfronto([
+    { numero_linea: 1, descrizione: "Cemento 32,5", quantita: 40, unita_misura: "SC", prezzo_unitario: 5, imponibile: 200, tipo_riga: "merce" },
+    { numero_linea: 2, descrizione: "Trasporto in cantiere", quantita: 1, quantita_assente: true, prezzo_unitario: 50, imponibile: 50 },
+    { numero_linea: 3, descrizione: "Spese incasso", quantita: 1, prezzo_unitario: 4, imponibile: 4 },
+  ]);
+
+  it("la quantità che l'XML non porta non diventa 1", () => {
+    expect(fattura[1].quantita).toBeNull();
+    expect(fattura[1].prezzo).toBe(50);
+    expect(fattura[0].quantita).toBe(40);
+  });
+
+  it("il tipo salvato vale; per le righe vecchie si ricava", () => {
+    expect(fattura.map((r) => r.tipo)).toEqual(["merce", "servizio", "spesa"]);
+  });
+
+  it("senza bolla né ordine: «non_merce», non «da abbinare»; la merce resta da abbinare", () => {
+    const esiti = confrontaRigheDocumenti(fattura, [], []);
+    expect(esiti.map((e) => e.stato)).toEqual(["senza_riferimento", "non_merce", "non_merce"]);
+  });
+
+  it("se qualcuno l'ha abbinata a una bolla, si confronta come sempre", () => {
+    const bolla: RigaBollaConfronto = { id: "b1", documentoId: "d1", descrizione: "Trasporto in cantiere", codice: null, um: null, quantita: 1, prezzo: 50, importo: 50, giaFatturata: 0, residuoIncerto: false };
+    const [, trasporto] = confrontaRigheDocumenti(fattura, [bolla], []);
+    expect(trasporto.stato).not.toBe("non_merce");
+  });
+});

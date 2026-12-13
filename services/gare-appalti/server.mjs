@@ -6,7 +6,7 @@ import { installGareAI } from '../../server/gare-ai/worker.mjs';
 const config = workerConfig();
 const proxyKey = Buffer.from(config.proxySecret);
 const handlers = new Map();
-installGareAI({ use(prefix, handler) { handlers.set(prefix, handler); } }, config);
+const worker = installGareAI({ use(prefix, handler) { handlers.set(prefix, handler); } }, config);
 
 function send(response, status, message) {
   response.writeHead(status, { 'Content-Type':'application/json', 'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff' });
@@ -36,6 +36,14 @@ const server = createServer((request, response) => {
 });
 
 server.listen(config.port, config.host);
+let stopping = false;
 for (const event of ['SIGTERM', 'SIGINT']) {
-  process.once(event, () => server.close(() => process.exit(0)));
+  process.once(event, () => {
+    if (stopping) return;
+    stopping = true;
+    const closed = new Promise(resolve => server.close(resolve));
+    const deadline = setTimeout(() => process.exit(0), 10_000);
+    deadline.unref();
+    void Promise.allSettled([worker.stop(), closed]).then(() => process.exit(0));
+  });
 }

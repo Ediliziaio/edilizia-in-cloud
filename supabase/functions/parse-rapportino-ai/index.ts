@@ -5,6 +5,8 @@
 // Input JSON: { audio_url, audio_path, order_id?, duration_sec }
 // Output JSON: { trascrizione, dati_estratti, rapportino_id }
 
+import { normalizeVoiceProposal, type DatiEstratti } from "../../../shared/campo/voiceProposal.ts";
+import { registerSafetyAlert } from "./safetyAlert.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { fetchWithTimeout } from "../_shared/fetchWithTimeout.ts";
 import { requireCompanyAccess } from "../_shared/auth.ts";
@@ -23,7 +25,7 @@ const MAX_RAPPORTINI_GIORNO = 20;
 const corsHeaders: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+    "authorization, x-client-info, apikey, content-type, x-azienda-scheda",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -35,27 +37,14 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 interface RequestPayload {
+  company_id?: string;
+  operation_id?: string;
+  work_day?: string;
+  audio_sha256?: string;
   audio_url?: string;
   audio_path?: string;
   order_id?: string | null;
   duration_sec?: number;
-}
-
-interface DatiEstratti {
-  ore_lavorate?: number;
-  lavorazione?: string;
-  materiali?: Array<{ nome: string; quantita: number; unita: string }>;
-  team_presenti?: string[];
-  note?: string;
-  sicurezza_alert?: {
-    rilevato: boolean;
-    tipo?: "near_miss" | "infortunio" | "dpi_mancante" | "ponteggio_non_a_norma" | "altro";
-    descrizione?: string;
-    gravita?: "bassa" | "media" | "alta";
-  };
-  incidenti_segnalati?: string[];
-  qualita_auto_valutazione?: "ottima" | "buona" | "da_rivedere";
-  lingua_originale?: string;
 }
 
 const EXTRACTION_PROMPT = `Sei un assistente che estrae dati strutturati da trascrizioni vocali
@@ -175,7 +164,7 @@ async function extractStructuredData(
       idempotencyKey,
     });
     try {
-      return JSON.parse(result.content) as DatiEstratti;
+      return normalizeVoiceProposal({ dati_estratti: JSON.parse(result.content) }).dati_estratti;
     } catch {
       console.warn("[parse-rapportino] JSON parse failed", {
         content_length: result.content?.length ?? 0,
@@ -225,11 +214,56 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return jsonResponse({ error: "Profilo non trovato" }, 403);
   }
 
-  const companyId = profile.company_id as string;
+  const userClient = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_ANON_KEY")!, {global:{headers:{Authorization:authHeader,...(req.headers.get("x-azienda-scheda")?{"x-azienda-scheda":req.headers.get("x-azienda-scheda")!}:{})}},auth:{persistSession:false,autoRefreshToken:false}});
+  const {data:effectiveCompany,error:companyError}=await userClient.rpc("get_effective_company_id");
+  if(companyError || !effectiveCompany)return jsonResponse({error:"Azienda corrente non verificabile"},403);
+  const companyId = effectiveCompany as string;
   if (!companyId) {
     return jsonResponse({ error: "Nessuna azienda associata" }, 400);
   }
   await requireCompanyAccess(supabaseAdmin, user.id, companyId, corsHeaders);
+  // ─── Parse body ──
+  let payload: RequestPayload;
+  try {
+    payload = await req.json();
+  } catch {
+    return jsonResponse({ error: "Invalid JSON body" }, 400);
+  }
+
+  if(payload.company_id && payload.company_id!==companyId)return jsonResponse({error:"Azienda non corrispondente"},403);
+  if(!payload.operation_id || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(payload.operation_id) || !payload.work_day || !/^\d{4}-\d{2}-\d{2}$/.test(payload.work_day) || !payload.audio_sha256 || !/^[a-f0-9]{64}$/.test(payload.audio_sha256))return jsonResponse({error:"Identità durevole della registrazione mancante"},400);
+  if (!payload.audio_path) {
+    return jsonResponse({ error: "audio_path mancante" }, 400);
+  }
+  if (!payload.audio_path.startsWith(`${user.id}/`)) {
+    return jsonResponse({ error: "audio_path fuori scope utente" }, 403);
+  }
+  if (!payload.duration_sec || payload.duration_sec < 3 || payload.duration_sec>180) {
+    return jsonResponse({ error: "Registrazione troppo breve" }, 400);
+  }
+
+  let verifiedOrderId: string | null = null;
+  if (payload.order_id) {
+    const { data: orderCheck, error: orderCheckError } = await supabaseAdmin
+      .from("orders")
+      .select("id")
+      .eq("id", payload.order_id)
+      .eq("company_id", companyId)
+      .maybeSingle();
+    if (orderCheckError || !orderCheck) {
+      return jsonResponse({ error: "Commessa non accessibile per questa azienda" }, 403);
+    }
+    verifiedOrderId = orderCheck.id as string;
+  }
+
+  const manifest={audio_path:payload.audio_path,audio_sha256:payload.audio_sha256,duration_sec:payload.duration_sec};
+  const {data:receipt,error:receiptError}=await userClient.rpc("campo_voce_ricevuta",{p_company:companyId,p_operation:payload.operation_id});
+  if(receiptError)return jsonResponse({error:"Ricevuta vocale non verificabile"},403);
+  if(receipt?.stato==="completed"){
+    if(receipt.order_id!==verifiedOrderId || receipt.giorno!==payload.work_day || receipt.manifest?.audio_path!==manifest.audio_path || receipt.manifest?.audio_sha256!==manifest.audio_sha256 || receipt.manifest?.duration_sec!==manifest.duration_sec)return jsonResponse({error:"Operazione già usata con dati diversi"},409);
+    return jsonResponse(receipt.result);
+  }
+  if(receipt?.stato!=="new")return jsonResponse({error:"Elaborazione già presa in carico: esito da verificare, nessun altro consumo avviato",operation_id:payload.operation_id},409);
   // 07/11/2026: carta e abbonamento PRIMA di Whisper, come le altre funzioni AI.
   // Senza, un'azienda senza carta faceva spendere OpenAI alla piattaforma.
   const pagamento = await gateAiPayment(supabaseAdmin, companyId, corsHeaders);
@@ -255,38 +289,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
     );
   }
 
-  // ─── Parse body ──
-  let payload: RequestPayload;
-  try {
-    payload = await req.json();
-  } catch {
-    return jsonResponse({ error: "Invalid JSON body" }, 400);
-  }
 
-  if (!payload.audio_path) {
-    return jsonResponse({ error: "audio_path mancante" }, 400);
-  }
-  if (!payload.audio_path.startsWith(`${user.id}/`)) {
-    return jsonResponse({ error: "audio_path fuori scope utente" }, 403);
-  }
-  if (!payload.duration_sec || payload.duration_sec < 3) {
-    return jsonResponse({ error: "Registrazione troppo breve" }, 400);
-  }
-
-  let verifiedOrderId: string | null = null;
-  if (payload.order_id) {
-    const { data: orderCheck, error: orderCheckError } = await supabaseAdmin
-      .from("orders")
-      .select("id")
-      .eq("id", payload.order_id)
-      .eq("company_id", companyId)
-      .maybeSingle();
-    if (orderCheckError || !orderCheck) {
-      return jsonResponse({ error: "Commessa non accessibile per questa azienda" }, 403);
-    }
-    verifiedOrderId = orderCheck.id as string;
-  }
-
+  const {data:claim,error:claimError}=await userClient.rpc("campo_voce_avvia",{p_company:companyId,p_operation:payload.operation_id,p_order:verifiedOrderId,p_giorno:payload.work_day,p_manifest:manifest});
+  if(claimError)return jsonResponse({error:"Registrazione non autorizzata o già modificata"},403);
+  if(claim?.stato==="completed")return jsonResponse(claim.result);
+  if(claim?.stato!=="claimed" || !claim.claim_token)return jsonResponse({error:"Registrazione già presa in carico: nessuna seconda trascrizione"},409);
   // ─── Download audio dallo storage ──
   const { data: audioBlob, error: downloadError } = await supabaseAdmin.storage
     .from("campo-audio")
@@ -302,6 +309,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const audioBytes = new Uint8Array(await audioBlob.arrayBuffer());
   const mimeType = audioBlob.type || "audio/webm";
 
+  const actualHash=[...new Uint8Array(await crypto.subtle.digest("SHA-256",audioBytes))].map(n=>n.toString(16).padStart(2,"0")).join("");
+  if(!audioBytes.length || !/^audio\//.test(mimeType) || audioBytes.length>10*1024*1024 || actualHash!==payload.audio_sha256)return jsonResponse({error:"Audio diverso dalla registrazione dichiarata"},409);
+  const {data:providerClaim,error:providerError}=await userClient.rpc("campo_voce_provider_avvia",{p_company:companyId,p_operation:payload.operation_id,p_claim:claim.claim_token});
+  if(providerError || providerClaim!==true)return jsonResponse({error:"Presa in carico non più valida: nessun consumo avviato"},409);
   // ─── Trascrizione ──
   let trascrizione = "";
   const misura: { durata: number | null } = { durata: null };
@@ -310,7 +321,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   } catch (err) {
     console.error("Trascrizione fallita", err);
     // Non bloccante: salva comunque il rapportino in bozza
-    trascrizione = "";
+    return jsonResponse({error:"Trascrizione con esito non confermato: registrazione conservata, nessun retry automatico"},502);
   }
   if (trascrizione) {
     await chargeAndLogDirect({
@@ -362,20 +373,26 @@ Deno.serve(async (req: Request): Promise<Response> => {
     )
     : {};
 
+  // ─── Salva bozza su DB ──
+  const { data: urlData } = supabaseAdmin.storage
+    .from("campo-audio")
+    .getPublicUrl(payload.audio_path);
+
+  const {data:completed,error:completeError}=await userClient.rpc("campo_voce_concludi",{p_company:companyId,p_operation:payload.operation_id,p_claim:claim.claim_token,p_result:{trascrizione,dati_estratti:datiEstratti,audio_url:urlData.publicUrl}});
+  if(completeError || !completed)return jsonResponse({error:"Salvataggio non confermato: verifica la ricevuta prima di riprovare"},409);
   // ─── Trigger sicurezza alert se rilevato ──
-  if (datiEstratti.sicurezza_alert?.rilevato) {
-    try {
-      const sa = datiEstratti.sicurezza_alert;
+  const safetyAlertStatus = await registerSafetyAlert(datiEstratti.sicurezza_alert?.rilevato === true, async () => {
+      const sa = datiEstratti.sicurezza_alert!;
       const sevMap: Record<string, "critical" | "warning" | "info"> = {
         alta: "critical", media: "warning", bassa: "info",
       };
-      await supabaseAdmin.rpc("silvio_create_alert", {
+      return await supabaseAdmin.rpc("silvio_create_alert", {
         p_company_id: companyId,
         p_alert_type: "safety_incident",
         p_severity: sevMap[sa.gravita ?? "media"] ?? "warning",
         p_title: `Sicurezza ${sa.tipo ?? "evento"}: ${profile.first_name ?? "operaio"} ${profile.last_name ?? ""}`.trim(),
         p_message: `${sa.descrizione ?? "Evento sicurezza segnalato in rapportino vocale"}.${orderContext ? " Commessa: " + orderContext.slice(0, 100) : ""}`,
-        p_dedup_key: `safety:${user.id}:${new Date().toISOString().slice(0, 10)}:${sa.tipo ?? "altro"}`,
+        p_dedup_key: `safety:${companyId}:${user.id}:${payload.operation_id}:${sa.tipo ?? "altro"}`,
         p_target_user_id: null,
         p_cta_label: "Apri rapportino",
         p_cta_action: null,
@@ -385,44 +402,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
         p_source_meta: { tipo: sa.tipo, gravita: sa.gravita },
         p_expires_at: null,
       });
-    } catch (e) {
-      console.warn("[parse-rapportino] safety alert insert failed:", e);
-    }
-  }
-
-  // ─── Salva bozza su DB ──
-  const { data: urlData } = supabaseAdmin.storage
-    .from("campo-audio")
-    .getPublicUrl(payload.audio_path);
-
-  const { data: inserted, error: insertError } = await supabaseAdmin
-    .from("rapportini_vocali")
-    .insert({
-      company_id: companyId,
-      order_id: verifiedOrderId,
-      operaio_id: user.id,
-      audio_url: urlData.publicUrl,
-      audio_duration_sec: payload.duration_sec,
-      trascrizione,
-      dati_estratti: datiEstratti,
-      ore_lavorate: datiEstratti.ore_lavorate ?? null,
-      lavorazione: datiEstratti.lavorazione ?? null,
-      materiali_usati: datiEstratti.materiali ?? [],
-      note: datiEstratti.note ?? null,
-      stato: "bozza",
-    })
-    .select("id")
-    .single();
-
-  if (insertError || !inserted) {
-    console.error("Insert error", insertError);
-    return jsonResponse({ error: "Errore salvataggio bozza" }, 500);
-  }
-
-  return jsonResponse({
-    trascrizione,
-    dati_estratti: datiEstratti,
-    rapportino_id: inserted.id,
-    safety_alert_triggered: !!datiEstratti.sicurezza_alert?.rilevato,
   });
+  if (safetyAlertStatus === "failed") console.warn("[parse-rapportino] safety alert not registered");
+
+  // Only service_role records whether the actual alert RPC returned a receipt.
+  const {data:finalResult,error:alertReceiptError}=await supabaseAdmin.rpc("campo_voce_avviso_stato",{p_company:companyId,p_user:user.id,p_operation:payload.operation_id,p_claim:claim.claim_token,p_stato:safetyAlertStatus});
+  return jsonResponse(alertReceiptError ? completed : finalResult);
+
 });

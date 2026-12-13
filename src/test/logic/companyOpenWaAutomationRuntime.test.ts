@@ -19,7 +19,7 @@ function engine(status='queued',flowExists=true,sentProof:'present'|'missing'|'e
  const calls:any[]=[];
  const response=(table:string):{data:Record<string,unknown>|null;error:{message:string}|null}=>{
   if(table==='automation_flows')return {data:flowExists?{created_by:actor,status:'published',deleted_at:null}:null,error:null};
-  if(table==='company_openwa_messages')return {data:sentProof==='present'?{created_at:sentAt}:null,error:sentProof==='error'?{message:'proof lookup unavailable'}:null};
+  if(table==='company_openwa_messages')return {data:sentProof==='present'?{id:'message-proof',created_at:sentAt}:null,error:sentProof==='error'?{message:'proof lookup unavailable'}:null};
   throw new Error(`Unexpected runtime query: ${table}`);
  };
  const rpc=vi.fn(async(name:string)=>{
@@ -37,7 +37,7 @@ describe('Actual automation runtime company queue branch',()=>{
  it('refuses revoked action access before resolving data, capturing a fence or enqueuing',async()=>{const e=engine('queued',true,'present',false);expect(await e.run()).toMatchObject({success:false,error:'Azione non autorizzata nell’ambito commerciale corrente'});expect(e.rpc).toHaveBeenCalledOnce();expect(e.calls).toEqual([]);expect(e.enqueue).not.toHaveBeenCalled();});
  it('passes the opaque attachment reference into the tenant queue',async()=>{const e=engine();await e.run(company,{allegato_locale:{id:'66666666-6666-4666-8666-666666666666'}});expect(e.enqueue).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({mediaId:'66666666-6666-4666-8666-666666666666'}));});
  it('advances only after the stable queue job is sent',async()=>{const e=engine('sent');expect(await e.run()).toMatchObject({success:true,output:{status:'sent',sent_at:sentAt}});expect(e.calls).toEqual(expect.arrayContaining([
-  ['company_openwa_messages','select','created_at'],
+  ['company_openwa_messages','select','id,created_at'],
   ['company_openwa_messages','eq','company_id',company],
   ['company_openwa_messages','eq','request_id','job'],
   ['company_openwa_messages','eq','session_id',session],

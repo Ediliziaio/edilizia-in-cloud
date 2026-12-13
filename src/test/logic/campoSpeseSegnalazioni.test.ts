@@ -54,7 +54,7 @@ describe("Fine giornata guidata del caposquadra", () => {
       { order_id: "o1", codice: "C-1", capo: true },
       { order_id: "o2", codice: "C-2", capo: false },
     ] });
-    expect(passi.map(p => p.chiave)).toEqual(["rapportino:o1", "materiale", "uscita"]);
+    expect(passi.map(p => p.chiave)).toEqual(["rapportino:o1", "materiale:o1", "uscita"]);
     expect(passi[0].link).toBe("/campo/lavoro/o1/rapportino?data=2026-11-24");
     expect(passi[1].link).toBe("/campo/ticket/nuovo/o1?tipo=materiale");
   });
@@ -62,7 +62,7 @@ describe("Fine giornata guidata del caposquadra", () => {
   it("chi non timbra dall'app non ha il passo uscita; il rapportino inviato è spuntato", () => {
     const passi = passiFineGiornata({ ...base, timbra: false, rapportiniInviati: new Set(["o1"]),
       cantieri: [{ order_id: "o1", codice: null, capo: true }] });
-    expect(passi.map(p => [p.chiave, p.fatto])).toEqual([["rapportino:o1", true], ["materiale", false]]);
+    expect(passi.map(p => [p.chiave, p.fatto])).toEqual([["rapportino:o1", true], ["materiale:o1", false]]);
   });
 
   it("già uscito: l'uscita è fatta", () => {

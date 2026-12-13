@@ -7,9 +7,8 @@
  * erano senza commessa e nessuna pagina lo diceva. Qui si vedono quelle dell'operazione, e si
  * dice quante restano da assegnare.
  */
-import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, ReceiptText } from "lucide-react";
+import { ReceiptText } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
@@ -18,6 +17,7 @@ import { allPaymentRows } from "@/hooks/useSupplierPayments";
 import { quoteDelCosto } from "@/lib/fatturazione/ripartizioneFattura";
 import { dataBreve, euro } from "../piano/formato";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { RigaDaFare } from "./RigaDaFare";
 
 // I join fra costo e fattura superano la profondità dei tipi generati.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -71,7 +71,9 @@ async function leggi(companyId: string, ids: string[]): Promise<DatiFattureOpera
       }
     }
   }
-  fatture.sort((a,b) => (b.data ?? "").localeCompare(a.data ?? "") || a.id.localeCompare(b.id));
+  // Dalla più alta (07/12/2026): in ordine di data, su Via Callimaco 28 si vedevano bollette da
+  // 19 e 26 € e le fatture che pesano finivano in «e altre 13, per 733.555 €».
+  fatture.sort((a,b) => b.imponibile - a.imponibile || (b.data ?? "").localeCompare(a.data ?? "") || a.id.localeCompare(b.id));
   return {
     fatture,
     totale: fatture.reduce((t, f) => t + f.imponibile, 0),
@@ -79,26 +81,48 @@ async function leggi(companyId: string, ids: string[]): Promise<DatiFattureOpera
   };
 }
 
-export function FattureOperazione({ riepilogo }: { riepilogo: RiepilogoGenerale }) {
-  const tr = useT();
-  const generaleId = riepilogo.generale.id;
+/** Fatture dell'operazione e costi senza commessa: una lettura sola, condivisa con «Da fare». */
+function useFattureOperazione(riepilogo: RiepilogoGenerale) {
   const companyId = useEffectiveCompanyId();
-  const ids = [generaleId, ...riepilogo.figlie.map((f) => f.id)];
-  const q = useQuery({
+  const ids = [riepilogo.generale.id, ...riepilogo.figlie.map((f) => f.id)];
+  return useQuery({
     queryKey: ["generale-fatture-fornitori", companyId, ids],
     enabled: !!companyId && riepilogo.permessi.costi,
     staleTime: 60_000,
     queryFn: () => leggi(companyId!, ids),
   });
+}
+
+/**
+ * I costi dell'azienda senza commessa, come riga di «Da fare» (07/12/2026): prima stavano in
+ * fondo alla pagina, sotto le fatture, e non si vedevano.
+ */
+export function CostiDaAttribuire({ riepilogo }: { riepilogo: RiepilogoGenerale }) {
+  const tr = useT();
+  const q = useFattureOperazione(riepilogo);
+  const senzaCommessa = q.data?.senzaCommessa;
+  if (!riepilogo.permessi.costi || !senzaCommessa || senzaCommessa.quante === 0) return null;
+  return (
+    <RigaDaFare
+      titolo={senzaCommessa.quante === 1 ? tr("1 costo aziendale da attribuire") : tr("{quante} costi aziendali da attribuire", { quante: String(senzaCommessa.quante) })}
+      testo={tr("{importo} complessivi da ripartire tra le commesse dell’azienda.", { importo: euro(senzaCommessa.totale) })}
+      azioni={[{ etichetta: tr("Apri fatture ricevute"), a: "/azienda/documenti/fatture-ricevute" }]}
+    />
+  );
+}
+
+export function FattureOperazione({ riepilogo }: { riepilogo: RiepilogoGenerale }) {
+  const tr = useT();
+  const generaleId = riepilogo.generale.id;
+  const q = useFattureOperazione(riepilogo);
 
   if (!riepilogo.permessi.costi) return null;
   // Il riquadro vive nella Panoramica: qualunque cosa torni, non deve farla cadere.
   const fatture = Array.isArray(q.data?.fatture) ? q.data!.fatture : [];
-  const senzaCommessa = q.data?.senzaCommessa ?? { quante: 0, totale: 0 };
   const totale = typeof q.data?.totale === "number" ? q.data.totale : 0;
-  // Niente fatture e niente da assegnare: non si occupa spazio per dire zero.
-  if (fatture.length === 0 && senzaCommessa.quante === 0) return null;
-  const d = { fatture, senzaCommessa, totale };
+  // Niente fatture: non si occupa spazio per dire zero. I costi da attribuire stanno in «Da fare».
+  if (fatture.length === 0) return null;
+  const d = { fatture, totale };
 
   const codici = new Map(riepilogo.figlie.map((f) => [f.id, f.codice] as const));
   const dove = (orderId: string | null) =>
@@ -111,6 +135,7 @@ export function FattureOperazione({ riepilogo }: { riepilogo: RiepilogoGenerale 
           <span className="generale-section-icon"><ReceiptText aria-hidden="true" /></span>
           {tr("Fatture dei fornitori")}
           {d.fatture.length > 0 && <span className="generale-count">{d.fatture.length}</span>}
+          {d.fatture.length > 1 && <span className="text-xs font-normal text-muted-foreground">{tr("dalla più alta")}</span>}
         </h2>
         {d.fatture.length > 0 && (
           <span className="text-sm font-semibold tabular-nums">{euro(d.totale)}</span>
@@ -139,22 +164,6 @@ export function FattureOperazione({ riepilogo }: { riepilogo: RiepilogoGenerale 
         </ul>
       )}
 
-      {d.senzaCommessa.quante > 0 && (
-        <details className="border-t bg-amber-50/60 px-4 py-2.5 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
-          <summary className="w-fit cursor-pointer font-medium">
-            {d.senzaCommessa.quante === 1 ? tr("1 costo aziendale da attribuire") : tr("{quante} costi aziendali da attribuire", { quante: String(d.senzaCommessa.quante ?? "") })}
-          </summary>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-            <p className="min-w-0 flex-1">
-              {tr("{importo} complessivi da ripartire tra le commesse dell’azienda.", { importo: euro(d.senzaCommessa.totale) })}
-              {d.fatture.length === 0 && ` ${tr("0 fatture collegate a questa operazione.")}`}
-            </p>
-            <Link to="/azienda/documenti/fatture-ricevute" className="generale-text-link shrink-0">
-              {tr("Apri fatture ricevute")} <ArrowUpRight aria-hidden="true" />
-            </Link>
-          </div>
-        </details>
-      )}
     </section>
   );
 }

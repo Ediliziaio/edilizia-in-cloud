@@ -1,0 +1,3 @@
+export const uuidVoce=(value:unknown):value is string=>typeof value==="string"&&/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+export async function improntaAudio(blob:Blob):Promise<string>{const bytes=await blob.arrayBuffer();const digest=await crypto.subtle.digest("SHA-256",bytes);return [...new Uint8Array(digest)].map(n=>n.toString(16).padStart(2,"0")).join("");}
+export function percorsoVoce(user:string,day:string,operation:string,mime:string){if(!uuidVoce(operation))throw new Error("Identità audio non valida");const ext=mime.includes("mp4")?"m4a":mime.includes("ogg")?"ogg":mime.includes("wav")?"wav":"webm";return `${user}/${day}/${operation}.${ext}`;}

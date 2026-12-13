@@ -7,12 +7,14 @@ import { QuoteVoiceDialog, type QuoteAudioTranscriber } from './QuoteVoiceDialog
 import type { QuoteDossierPage } from '@/lib/preventivi/quoteDossier';
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export type QuoteComposerAction = 'formulas' | 'quantity' | 'estimate' | 'review' | 'models' | 'budget' | 'vision' | 'example' | 'project' | 'tax' | 'schedule' | 'planning';
-export function QuoteChatComposer({ value, onValueChange, onSubmit, onStop, onAttachPlan, onAction, busy, disabled, real, hasPlan, hasLines, transcribe, onEvidence, planningEnabled, strumentiAI = false }: {
-  value: string; onValueChange: (text: string) => void; onSubmit: () => void; onStop: () => void; onAttachPlan: () => void; onAction: (action: QuoteComposerAction) => void;
+export type QuoteComposerAction = 'formulas' | 'quantity' | 'estimate' | 'review' | 'models' | 'budget' | 'vision' | 'example' | 'project' | 'tax' | 'schedule' | 'planning' | 'missing' | 'history';
+export function QuoteChatComposer({ value, onValueChange, onSubmit, onStop, onAttachPlan, onAttachPhotos, onAction, busy, disabled, real, hasPlan, hasLines, transcribe, onEvidence, planningEnabled, embeddedContext = false, strumentiAI = false }: {
+  value: string; onValueChange: (text: string) => void; onSubmit: () => void; onStop: () => void; onAttachPlan: () => void; onAttachPhotos?: () => void; onAction: (action: QuoteComposerAction) => void;
   busy: boolean; disabled?: boolean; real: boolean; hasPlan: boolean; hasLines: boolean; transcribe?: QuoteAudioTranscriber;
   onEvidence?: (page: QuoteDossierPage) => boolean;
   planningEnabled?: boolean;
+  /** Le impostazioni del documento sono gestite nell’editor aperto. */
+  embeddedContext?: boolean;
   /** Modello e costi AI: solo nel laboratorio di sviluppo. */
   strumentiAI?: boolean;
 }) {
@@ -25,9 +27,10 @@ export function QuoteChatComposer({ value, onValueChange, onSubmit, onStop, onAt
     <ThinkingPromptInput compact inline value={value} onValueChange={onValueChange} onSubmit={onSubmit} onStop={onStop} busy={busy} disabled={disabled || panel !== null} placeholder={t("Descrivi il lavoro a Silvio…")}
       trailingTools={<>
         <DropdownMenu>
-          <DropdownMenuTrigger asChild><button type="button" className="quote-composer-icon" aria-label={t("Allega file")} title={t("Allega planimetria o materiali")} disabled={locked}><Paperclip size={18} aria-hidden="true" /></button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><button type="button" className="quote-composer-icon" aria-label={t("Allega file")} title={t("Aggiungi foto, disegni o documenti")} disabled={locked}><Paperclip size={18} aria-hidden="true" /></button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="quote-composer-menu">
             <DropdownMenuLabel>{t("Aggiungi al progetto")}</DropdownMenuLabel>
+            <DropdownMenuItem disabled={locked} onSelect={onAttachPhotos ?? onAttachPlan}><Image size={16} aria-hidden="true" />{t("Foto e idee del progetto")}</DropdownMenuItem>
             <DropdownMenuItem disabled={locked} onSelect={onAttachPlan}><Image size={16} aria-hidden="true" />{t("Allega planimetria")}</DropdownMenuItem>
             <DropdownMenuItem disabled={locked || !import.meta.env.DEV && import.meta.env.VITE_QUOTE_CAD_ENABLED !== 'true'} onSelect={onAttachPlan}><FileText size={16} aria-hidden="true" />{t("Allega disegno DWG")} · {import.meta.env.DEV ? t("lettura locale") : import.meta.env.VITE_QUOTE_CAD_ENABLED === 'true' ? t("convertitore server") : t("convertitore da attivare")}</DropdownMenuItem>
             <DropdownMenuItem disabled={locked} onSelect={() => setPanel('materials')}><FileText size={16} aria-hidden="true" />{t("Materiali e documenti")}</DropdownMenuItem>
@@ -41,8 +44,10 @@ export function QuoteChatComposer({ value, onValueChange, onSubmit, onStop, onAt
         <DropdownMenuTrigger asChild><button type="button" className="quote-composer-tool-trigger" aria-label={t("Strumenti preventivo")} disabled={locked}><SlidersHorizontal size={14} aria-hidden="true" /><span>{t("Strumenti")}</span><ChevronDown size={12} aria-hidden="true" /></button></DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="quote-composer-menu">
           <DropdownMenuLabel>{t("Lavora sul preventivo")}</DropdownMenuLabel>
-          {item(t("Budget, costi, misure e versioni"), 'project', SlidersHorizontal)}
-          {item(t("Prezzi e IVA"), 'tax', Calculator)}
+          {item(t("Da un vecchio preventivo"), 'history', FileText)}
+          {hasLines && item(t("Completa dati mancanti"), 'missing', CheckCheck)}
+          {!embeddedContext && <>{item(t("Budget, costi, misure e versioni"), 'project', SlidersHorizontal)}
+          {item(t("Prezzi e IVA"), 'tax', Calculator)}</>}
           {planningEnabled && item(t("Trasferte, risorse e scadenze · scenari locali"), 'planning', CheckCheck)}
           {real && item(t("Cronoprogramma preliminare con AI"), 'schedule', CheckCheck)}
           {hasLines && <>{real && item(t("Proponi formule con AI"), 'formulas', WandSparkles)}{item(t("Calcola quantità"), 'quantity', Calculator)}{item(t("Stime indicative"), 'estimate', Wallet)}{item(t("Verifica computo"), 'review', CheckCheck)}<DropdownMenuSeparator /></>}

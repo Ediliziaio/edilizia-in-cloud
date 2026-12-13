@@ -1,3 +1,8 @@
+import { useContiDocumenti } from "@/hooks/useContiDocumenti";
+import { ContoDocumentoCella } from "@/components/fatturazione/ContoDocumentoCella";
+import { StatoSaldoDocumento } from "@/components/fatturazione/StatoSaldoDocumento";
+import { importataSaldoDaVerificare } from "@/lib/fatturazione/saldoDocumento";
+import { FatturaDaDdtDialog } from "@/components/fatturazione/FatturaDaDdtDialog";
 import { BOTTONE_SECONDARIO, BOTTONE_NUOVO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { SoloDaTabletOComputer } from "@/components/shared/SoloDaTabletOComputer";
 import { useContabilitaGeneraleAttiva } from "@/components/contabilita/ContabilitaInCasa";
@@ -22,6 +27,7 @@ import { useShipmentDDTPDF } from "@/hooks/useShipmentDDTPDF";
 import { scaricaXmlFattura } from "@/lib/fatturazione/scaricaXml";
 import { siPuoRipristinare } from "@/lib/fatturazione/cestino";
 import { creaNotaCredito } from "@/lib/fatturazione/noteCredito";
+import { creaNotaCreditoDaImportata } from "@/lib/fatturazione/notaCreditoImportata";
 import { useFiltriUrl } from "@/hooks/useFiltriUrl";
 import { useRicercaUrl } from "@/hooks/useRicercaUrl";
 import { documentoEliminabile, emessaMaiUscita } from "@/lib/fatturazione/correggibile";
@@ -30,7 +36,6 @@ import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import { MonthlyTimeline } from "@/components/fatturazione/MonthlyTimeline";
 import { RiepilogoFatture } from "@/components/fatturazione/RiepilogoFatture";
 import { CompletezzaFatture } from "@/components/fatturazione/CompletezzaFatture";
-import { StatoBadge } from "@/components/fatturazione/StatoBadge";
 import { useEmesseSenzaIncasso } from "@/components/fatturazione/EmesseSenzaIncasso";
 import { FaseSdiBadge } from "@/components/fatturazione/FaseSdiBadge";
 import { SegnaPagataDialog } from "@/components/fatturazione/SegnaPagataDialog";
@@ -77,7 +82,7 @@ import RegistroIncassi from "./RegistroIncassi";
 import CassettoSDI from "./CassettoSDI";
 import FiscalWorkspace from "@/components/fatturazione/FiscalWorkspace";
 import { useBillingMode } from "@/contexts/BillingModeContext";
-import { GestionaleEsternoAzioni, ImportInCorsoBanner, SegnaIncassateImportateDialog, SegnaPagataImportataDialog, importataPagabile } from "@/components/fatturazione/GestionaleEsterno";
+import { GestionaleEsternoAzioni, ImportInCorsoBanner, SegnaIncassateImportateDialog, SegnaPagataImportataDialog, importataPagabile, ncImportataDisponibile } from "@/components/fatturazione/GestionaleEsterno";
 import { RiportaDaIncassareDialog, siRiportaDaIncassare } from "@/components/fatturazione/RiportaDaIncassare";
 import { CassettoSdiEsterno, RegistroIncassiImportate } from "@/components/fatturazione/HubEsterno";
 
@@ -298,6 +303,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
   // Chi fattura con un altro programma: vede anche le importate, non crea documenti.
   const esterna = useBillingMode({ facoltativo: true })?.isExternal ?? false;
   const puoCreare = !esterna && !isCommercialistaMode;
+  const puoFatturareDdt = puoCreare && permissions.canViewBilling && !permissions.solaLettura;
   const elencoEmesse = activeTab === "fattura";
   const isTrash = activeTab === "annullate";
   const statiFiltro = elencoEmesse
@@ -361,6 +367,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkPayOpen, setBulkPayOpen] = useState(false);
+  const [ddtDaFatturare, setDdtDaFatturare] = useState<string[] | null>(null);
   // Mobile: tipo di documento e stato in un pannello dal basso.
   const [filtriMobileAperti, setFiltriMobileAperti] = useState(false);
 
@@ -382,14 +389,9 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
   };
 
   const handleTabChange = (tabId: string) => {
-    const params = new URLSearchParams(searchParams);
-    params.delete("stato");
-    params.delete("cerca");
-    params.delete("pagina");
-    if (tabId === "fattura") params.delete("tipo");
-    else params.set("tipo", tabId);
-    setSearchParams(params, { replace: true });
-    azzeraFiltriElenco();
+    // Tipo e azzeramento devono arrivare insieme: una seconda navigazione
+    // ripartirebbe dall'indirizzo precedente e annullerebbe il cambio scheda.
+    azzeraFiltriElenco({ stato: "", tipo: tabId === "fattura" ? "" : tabId });
   };
 
   const toggleSelect = useCallback((id: string) => {
@@ -477,6 +479,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
   }, [isLoading, loadingKey]);
 
   const docs = useMemo(() => data?.documenti ?? [], [data?.documenti]);
+  const contiDocumenti = useContiDocumenti(effectiveCompany?.id, { emesse: docs.map(d => d.id) }, elencoEmesse && sceltaColonne.colonne.includes("conto"));
   const total = data?.total ?? 0;
   const totalPages = Math.ceil(total / PER_PAGE);
 
@@ -600,8 +603,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
   const nFiltriEmesse = elencoEmesse ? (Object.keys(filtriEmesse) as (keyof FiltriEmesse)[]).filter(k => filtriEmesse[k] !== FILTRI_EMESSE_VUOTI[k]).length : 0;
   const hasFilters = statoFilter !== "all" || searchRaw || selectedMonth || nFiltriEmesse > 0;
   const clearFilters = () => {
-    setStatoFilter("all", true);
-    azzeraFiltriElenco();
+    azzeraFiltriElenco({ stato: "" });
   };
 
   const cambiaFiltriEmesse = (patch: Partial<FiltriEmesse>) => {
@@ -686,6 +688,14 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
           toast.error(tr(getErrorMessage(e)));
         }
         break;
+      case "nc_importata":
+        try {
+          const prefilled = await creaNotaCreditoDaImportata(doc.id, "totale");
+          navigate("/azienda/documenti/nuovo?tipo=nota_credito", { state: { prefilled } });
+        } catch (e: unknown) {
+          toast.error(tr(getErrorMessage(e)));
+        }
+        break;
       case "pagata":
         // Metodo di pagamento e storni non sono nella riga dell'elenco.
         try {
@@ -710,7 +720,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
         ripristina.mutate(doc.id);
         break;
       case "fattura_ddt":
-        navigate(`/azienda/documenti/nuovo?tipo=fattura&from_ddt=${doc.id}`);
+        setDdtDaFatturare([doc.id]);
         break;
     }
   };
@@ -811,6 +821,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                         documento_crea, la numerazione, documento_segno e una prova
                         del suo XML. */}
                     <DropdownMenuItem onClick={() => navigate("/azienda/documenti/nuovo?tipo=fattura")}>{tr("Fattura (TD01)")}</DropdownMenuItem>
+                    {puoFatturareDdt && <DropdownMenuItem onClick={() => handleTabChange("ddt")}>Fattura da DDT · seleziona consegne</DropdownMenuItem>}
                     <DropdownMenuItem onClick={() => navigate("/azienda/documenti/nuovo?tipo=fattura_pa")}>{tr("Fattura PA")}</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => navigate("/azienda/documenti/nuovo?tipo=nota_credito")}>{tr("Nota di Credito")}</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => navigate("/azienda/documenti/nuovo?tipo=nota_debito")}>{tr("Nota di Debito")}</DropdownMenuItem>
@@ -994,9 +1005,10 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
       {/* ── Bulk Actions Bar ───────────────────────────── */}
       {/* Mobile no: niente selezione multipla. */}
       {someSelected && (
-        <div className={cn("flex flex-wrap items-center gap-3 rounded-lg border bg-muted/50 px-4 py-2.5", soloTabella)}>
+        <div className={cn("flex flex-wrap items-center gap-3 rounded-lg border bg-muted/50 px-4 py-2.5", activeTab === "ddt" ? "" : soloTabella)}>
           <span className="text-sm font-medium">{tr(selectedDocs.length === 1 ? "{n} selezionato" : "{n} selezionati", { n: selectedDocs.length })}</span>
 
+          {activeTab === "ddt" && puoFatturareDdt && !isTrash && <Button size="sm" onClick={() => setDdtDaFatturare(selectedDocs.map(d => d.id))}>Genera fattura dai DDT</Button>}
           {/* Niente export su telefono. */}
           {!isMobile && (
             <>
@@ -1096,8 +1108,9 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
             const scadenza = getScadenzaInfo(doc);
             const isDdt = doc.tipo === "ddt";
             return (
+              <div key={doc.id} className="flex items-center">
+                {isDdt && puoFatturareDdt && !isTrash && <Checkbox className="ml-3 h-5 w-5 shrink-0" aria-label={`Seleziona ${doc.numero}`} checked={selectedIds.has(doc.id)} onCheckedChange={() => toggleSelect(doc.id)}/>}
               <button
-                key={doc.id}
                 type="button"
                 onClick={() => apriDocumento(doc)}
                 className="flex min-h-[52px] w-full items-center gap-2.5 px-3 py-2.5 text-left active:bg-muted"
@@ -1117,14 +1130,15 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                   <div className="mt-0.5 flex justify-end">
                     {isDdt && !isTrash ? (
                       <span className={cn("text-[11px]", doc.ddt_fatturato ? "text-emerald-600" : "text-amber-600")}>
-                        {doc.ddt_fatturato ? tr("Fatturato") : tr("Da fatturare")}
+                        {doc.ddt_fatturato ? tr("Fatturato") : doc.ddt_fattura_id ? tr("Bozza collegata") : tr("Da fatturare")}
                       </span>
                     ) : (
-                      <StatoBadge stato={doc.stato} className="px-1.5 py-0 text-[10px] [&>svg]:hidden" />
+                      <StatoSaldoDocumento documento={doc} className="px-1.5 py-0 text-[10px] [&>svg]:hidden" />
                     )}
                   </div>
                 </div>
               </button>
+              </div>
             );
           })}
         </div>
@@ -1178,7 +1192,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                         />
                       </TableCell>
 
-                      {elencoEmesse ? <CelleEmesse doc={doc} colonne={sceltaColonne.colonne} apri={() => apriDocumento(doc)}
+                      {elencoEmesse ? <CelleEmesse doc={doc} colonne={sceltaColonne.colonne} apri={() => apriDocumento(doc)} conto={<ContoDocumentoCella documenti={(contiDocumenti.data ?? []).filter(d => d.tipo === "emessa" && d.id === doc.id)} loading={contiDocumenti.isFetching} error={contiDocumenti.isError} retry={() => void contiDocumenti.refetch()} />}
                       incassa={permissions.canManagePayments && (isDocumentoPagabile(doc)||importataPagabile(doc)) ? ()=>{if(doc.origine==="importata")setIncassoImportata(doc);else setPayTarget(doc);} : undefined}
                       collega={permissions.canViewBilling && !["bozza","annullata","stornata"].includes(doc.stato) && doc.totale_da_pagare>0 ? ()=>setCollegaTarget(doc):undefined} /> : <>
                       {/* Tipo (solo cestino) */}
@@ -1223,21 +1237,22 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                       {/* Stato */}
                       <TableCell>
                         {isDdt && !isTrash ? (
+                          <div className="flex flex-wrap items-center gap-1"><StatoSaldoDocumento documento={doc} className="text-[10px]"/>
                           <Badge className={cn("text-[10px]", ddtFatturato ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200" : "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200")}>
-                            {ddtFatturato ? tr("✓ Fatturato") : tr("⏳ Da fatturare")}
-                          </Badge>
+                            {ddtFatturato ? tr("✓ Fatturato") : doc.ddt_fattura_id ? tr("Bozza collegata") : tr("⏳ Da fatturare")}
+                          </Badge></div>
                         ) : doc.origine !== "importata" && faseSdi(doc) ? (
                           // Fattura elettronica: la fase SDI, e accanto l'incasso
                           // quando c'è (una fattura può essere pagata e mai inviata).
                           <div className="flex flex-wrap items-center gap-1">
                             {["pagata", "parzialmente_pagata", "scaduta", "stornata"].includes(doc.stato) && (
-                              <StatoBadge stato={doc.stato} />
+                              <StatoSaldoDocumento documento={doc} />
                             )}
                             <FaseSdiBadge doc={doc} />
                           </div>
                         ) : (
                           <div className="flex flex-wrap items-center gap-1">
-                            <StatoBadge stato={doc.stato} />
+                            <StatoSaldoDocumento documento={doc} />
                             {doc.origine === "importata" && senzaIncasso?.has(doc.id) && (
                               <span className="whitespace-nowrap text-[10px] font-medium text-amber-700 dark:text-amber-400" title={tr("Segnata incassata senza un incasso registrato, una scadenza incassata o un bonifico abbinato")}>{tr("senza incasso")}</span>
                             )}
@@ -1296,7 +1311,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                                 <><Clock className="h-3 w-3" /> {tr("Scade in {giorni} gg", { giorni: String(scadenza.giorni ?? "") })}</>
                               )}
                             </span>
-                          ) : doc.stato === "pagata" ? (
+                          ) : importataSaldoDaVerificare(doc) ? <span className="text-xs text-amber-700">{tr("Da verificare")}</span> : doc.stato === "pagata" ? (
                             <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400">
                               <CheckCircle2 className="h-3 w-3" /> {tr("Pagata")}
                             </span>
@@ -1369,6 +1384,14 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                                     <RotateCcw className="h-4 w-4 mr-2" /> {tr("Riporta da incassare")}
                                   </DropdownMenuItem>
                                 )}
+                                {puoCreare && ncImportataDisponibile(doc) && (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem onClick={() => handleAction("nc_importata", doc)}>
+                                      <FileWarning className="h-4 w-4 mr-2" /> {tr("Crea nota di credito")}
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
                               </>
                             ) : isTrash && esterna ? (
                               <DropdownMenuItem disabled>{tr("Nel cestino")}</DropdownMenuItem>
@@ -1431,7 +1454,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                                 )}
 
                                 {/* DDT: fattura da DDT */}
-                                {puoCreare && doc.tipo === "ddt" && !doc.ddt_fatturato && (
+                                {puoFatturareDdt && doc.tipo === "ddt" && !doc.ddt_fatturato && (
                                   <>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem className="text-emerald-600" onClick={() => handleAction("fattura_ddt", doc)}>
@@ -1633,6 +1656,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
       {effectiveCompany?.id && (
         <SegnaPagataImportataDialog fattura={incassoImportata} companyId={effectiveCompany.id} onClose={() => setIncassoImportata(null)} />
       )}
+      {ddtDaFatturare && effectiveCompany?.id && <FatturaDaDdtDialog companyId={effectiveCompany.id} ids={ddtDaFatturare} onClose={() => setDdtDaFatturare(null)} onCreated={doc => {setDdtDaFatturare(null); clearSelection(); navigate(`/azienda/documenti/${doc.id}`);}}/>}
       {daRiaprire && (
         <RiportaDaIncassareDialog fattura={daRiaprire} onClose={() => setDaRiaprire(null)} />
       )}

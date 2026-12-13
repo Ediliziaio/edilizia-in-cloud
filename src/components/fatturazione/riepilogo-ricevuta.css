@@ -1,4 +1,4 @@
-[role="dialog"].dialog-readable.ricevuta-riepilogo { width: min(1100px, calc(100vw - 48px)); }
+[role="dialog"].dialog-readable.ricevuta-riepilogo { width: min(1440px, calc(100vw - 48px)); }
 .ricevuta-riepilogo .ricevuta-testata { flex: 0 0 auto; border-bottom: 1px solid hsl(var(--border)); padding-bottom: 12px; }
 .ricevuta-testata-riga { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-right: 18px; }
 .ricevuta-identita { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 18px; min-width: 0; }

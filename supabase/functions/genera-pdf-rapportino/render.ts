@@ -8,7 +8,7 @@ import { PDFDocument, rgb, setCharacterSpacing, StandardFonts, type PDFFont, typ
 import { fontPiedeBase64, misurePiede, personalizzazioneDocumento, testoRigaPiede } from "../_shared/personalizzazioneDocumenti.ts";
 // Lo stile unico dei documenti (10/11/2026): colori, testata, sezioni, tabelle, riquadri e piè vengono da lì.
 import { accentoDocumento, colore as C, pagina as PG, riquadro as RQ, rgb01, sezione as SZ, tabella as TB, testata as TS } from "../_shared/stileDocumenti.ts";
-import { compilatoDa, bloccoFasi, dayLabel, number, oraBreve, oreBrevi, record, reportSummary, rigaViaggio, rows, text, timestamp, type FaseBlocco, type PdfContext } from "./model.ts";
+import { compilatoDa, bloccoFasi, dayLabel, number, oraBreve, oreBrevi, record, reportSummary, rigaViaggio, rows, text, timestamp, type FaseBlocco, type MaterialeBlocco, type PdfContext } from "./model.ts";
 
 /** Keep paragraph breaks; replace unsupported glyphs explicitly instead of crashing. */
 export function printable(value: string): string {
@@ -80,6 +80,14 @@ export async function renderRapportino(ctx: PdfContext, loadImage: (reference: s
   const codiceCommessa = text(order.order_code);
   // Un rapportino di fine lavori o firmato è un documento per il cliente: i valori interni restano nell'app.
   const documentoPer = fineLavori || !!text(r.firma_cliente_url) ? "cliente" as const : "interno" as const;
+  /**
+   * Il nome del materiale con i campi propri della sua riga, secondo il loro `stampa` (08/12/2026):
+   * «Guaina bituminosa · Lotto: A12 · Scarto: 3 %». Un campo `mai` non esce, uno `interno` non va al cliente.
+   */
+  const nomeMateriale = (m: MaterialeBlocco) => [m.nome, ...valoriDaStampare(m.campi, documentoPer)
+    .map(v => `${v.etichetta}: ${valoreInTesto(v)}`)].join(" \u00b7 ");
+  /** «20 di 300» dove il computo prevede una quantità: lo stesso confronto che si legge sul verbale SAL. */
+  const quantitaMateriale = (m: MaterialeBlocco) => m.su ? `${m.quantita} ${m.su}` : m.quantita;
 
   const T = (value: string, x: number, yy: number, size = 9, font: PDFFont = regular, color: Rgb = ink, opacity = 1) =>
     page.drawText(printable(value), { x, y: yy, size, font, color, ...(opacity < 1 ? { opacity } : {}) });
@@ -133,7 +141,7 @@ export async function renderRapportino(ctx: PdfContext, loadImage: (reference: s
   };
 
   const nomiFasi = new Map(ctx.phases.map(p => [text(p.id), text(p.name)]));
-  const blocchi = bloccoFasi(r, nomiFasi, ctx.subphases);
+  const blocchi = bloccoFasi(r, nomiFasi, ctx.subphases, ctx.materiali);
   const ordineFoto = [...blocchi.fasi.flatMap(f => f.foto), ...blocchi.altreFoto];
   const numeroFoto = new Map(ordineFoto.map((u, i) => [u, i + 1]));
   for (let i = 0; i < ordineFoto.length; i += 4) await Promise.all(ordineFoto.slice(i, i + 4).map(u => scarica(u, "photo")));
@@ -449,7 +457,7 @@ export async function renderRapportino(ctx: PdfContext, loadImage: (reference: s
   const misureScheda = (f: FaseBlocco) => {
     const nomeRighe = wrap(f.nome, bold, 10.5, CW - padFase * 2 - 160).slice(0, 2);
     const testaH = padFase * 2 + nomeRighe.length * 14 - 3 + (f.percentuale !== null ? 11 : 0) + (f.ore !== null ? 12 : 0);
-    const righeMateriali = f.materiali.map(m => Math.max(1, wrap(m.nome, regular, TB.corpo, interno - 70 - 56 - TB.paddingOrizzontale * 2).length));
+    const righeMateriali = f.materiali.map(m => Math.max(1, wrap(nomeMateriale(m), regular, TB.corpo, interno - 70 - 56 - TB.paddingOrizzontale * 2).length));
     const sottofasiH = f.sottofasi.length ? 20 + 18 + f.sottofasi.length * TB.altezzaRigaMin + 8 : 0;
     const materialiH = f.materiali.length ? 20 + 18 + righeMateriali.reduce((a, n) => a + Math.max(TB.altezzaRigaMin, n * 12 + 6), 0) + 8 : 0;
     const foto = impaginaFoto(f.foto.length);
@@ -491,7 +499,7 @@ export async function renderRapportino(ctx: PdfContext, loadImage: (reference: s
       ensure(18 + 30);
       etichetta("Materiali usati", M, y - 14);
       y -= 20;
-      tabella(["Materiale", "Quantità", "Unità"], [interno - 70 - 56, 70, 56], f.materiali.map(m => [m.nome, m.quantita, m.unita]), ["l", "r", "l"], M);
+      tabella(["Materiale", "Quantità", "Unità"], [interno - 96 - 56, 96, 56], f.materiali.map(m => [nomeMateriale(m), quantitaMateriale(m), m.unita]), ["l", "r", "l"], M);
     }
     // foto della fase
     if (f.foto.length) {
@@ -510,7 +518,7 @@ export async function renderRapportino(ctx: PdfContext, loadImage: (reference: s
   // ═════════ Materiali non legati a una fase ═════════
   if (blocchi.altriMateriali.length) {
     sezione(blocchi.fasi.length ? "Altri materiali" : "Materiali utilizzati", 100);
-    tabella(["Materiale", "Quantità", "Unità", "Registrazione"], [CW - 70 - 56 - 110, 70, 56, 110], blocchi.altriMateriali.map(m => [m.nome, m.quantita, m.unita, m.origine]), ["l", "r", "l", "l"]);
+    tabella(["Materiale", "Quantità", "Unità", "Registrazione"], [CW - 96 - 56 - 110, 96, 56, 110], blocchi.altriMateriali.map(m => [nomeMateriale(m), quantitaMateriale(m), m.unita, m.origine]), ["l", "r", "l", "l"]);
   }
 
   // ═════════ Squadra ═════════

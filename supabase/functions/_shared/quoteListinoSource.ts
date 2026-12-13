@@ -46,7 +46,7 @@ function toReference(row: Row, sourceId: string): QuoteChatReference | null {
   return {
     id: row.id, sourceId, code: (row.codice?.trim() || `LIS-${row.id.slice(0, 8)}`).slice(0, 160), description,
     unit: (row.unita_misura ?? "").slice(0, 40), price: Number.isFinite(price) && price > 0 && price <= 1_000_000 ? price : null,
-    sourceName: listinoSourceName(sourceId),
+    sourceName: listinoSourceName(sourceId), edition: null, acquiredAt: new Date().toISOString(),
   };
 }
 

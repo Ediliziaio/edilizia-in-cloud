@@ -24,6 +24,11 @@ export function vuolePreventivoInChat(testo: string): boolean {
     || /\b(?:mandalo|mandala|invialo|inviala|invia|manda)\b.{0,30}\b(?:qui|a me|su questa chat)\b/.test(t);
 }
 
+/** «Senza PDF», «non mandarmi il pdf»: il PDF automatico del preventivo resta fuori. */
+export function rifiutaPdf(testo: string): boolean {
+  return /\b(?:non|senza|niente)\b.{0,35}\b(?:mand|invi|pdf)/i.test(testo);
+}
+
 export function nuovaRichiestaPreventivo(testo: string) {
   const t = testo.trim().replace(/^(?:(?:ciao|buongiorno|ok|per favore)[\s,.!]+)+/i, "");
   return /^(?:(?:prepara|preparami|crea|creami|genera|fammi|fai|mi fai|mi prepari|vorrei|mi serve)\s+(?:(?:un|il|una|la)\s+)?(?:bozza\s+(?:di|del)\s+)?preventivo\b|(?:bozza\s+di\s+)?preventivo\s+(?:per|da|dal|di)\b)/i.test(t) &&

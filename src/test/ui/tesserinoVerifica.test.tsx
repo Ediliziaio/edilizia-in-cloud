@@ -31,7 +31,7 @@ it("lavoratore in regola: verde, con le scadenze di formazione e idoneità", asy
     { voce: "personali", stato: "mancante", scadenza: null },
   ] }));
   render(<VerificaTesserino />);
-  expect(await screen.findByText("In regola")).toBeInTheDocument();
+  expect(await screen.findByText("Documenti nei termini")).toBeInTheDocument();
   expect(screen.getByText("Marco Verdi")).toBeInTheDocument();
   expect(screen.getByText("Edil Rossi Srl")).toBeInTheDocument();
   expect(screen.getByText(/^Valida fino al 10\/0?1\/2028$/)).toBeInTheDocument();

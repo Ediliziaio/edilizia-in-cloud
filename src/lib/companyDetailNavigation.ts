@@ -10,35 +10,6 @@ export const COMPANY_AREAS = [
     ],
   },
   {
-    id: "azienda",
-    label: "Azienda e team",
-    description: "Anagrafica, sedi e persone",
-    sections: [
-      { id: "dettagli", label: "Dati aziendali" },
-      { id: "team", label: "Persone e accessi" },
-    ],
-  },
-  {
-    id: "piano",
-    label: "Piano e funzionalità",
-    description: "Abbonamento, accessi e personalizzazione",
-    sections: [
-      { id: "abbonamento", label: "Abbonamento" },
-      { id: "saas", label: "Funzionalità e limiti" },
-      { id: "whitelabel", label: "Marchio e dominio" },
-    ],
-  },
-  {
-    id: "consumi",
-    label: "Economia e consumi",
-    description: "Costi della piattaforma, margine e crediti del cliente",
-    sections: [
-      { id: "economia", label: "Costi e margine" },
-      { id: "billing", label: "Crediti e tariffe" },
-      { id: "email", label: "Quote email" },
-    ],
-  },
-  {
     id: "relazione",
     label: "Relazione cliente",
     description: "Assistenza, comunicazioni e avvio del cliente",
@@ -50,8 +21,37 @@ export const COMPANY_AREAS = [
     ],
   },
   {
+    id: "azienda",
+    label: "Dati e persone",
+    description: "Anagrafica, sedi e persone",
+    sections: [
+      { id: "dettagli", label: "Dati aziendali" },
+      { id: "team", label: "Persone e accessi" },
+    ],
+  },
+  {
+    id: "piano",
+    label: "Abbonamento",
+    description: "Abbonamento, accessi e personalizzazione",
+    sections: [
+      { id: "abbonamento", label: "Abbonamento" },
+      { id: "saas", label: "Funzionalità e limiti" },
+      { id: "whitelabel", label: "Marchio e dominio" },
+    ],
+  },
+  {
+    id: "consumi",
+    label: "Consumi",
+    description: "Costi della piattaforma, margine e crediti del cliente",
+    sections: [
+      { id: "economia", label: "Costi e margine" },
+      { id: "billing", label: "Crediti e tariffe" },
+      { id: "email", label: "Quote email" },
+    ],
+  },
+  {
     id: "registro",
-    label: "Registro operazioni",
+    label: "Registro",
     description: "Eventi, modifiche e copie di sicurezza",
     sections: [
       { id: "attivita", label: "Tutti gli eventi" },

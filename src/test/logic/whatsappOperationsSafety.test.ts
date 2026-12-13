@@ -54,7 +54,7 @@ describe("Recovery batch scheduling", () => {
 describe("Worker site access", () => {
   const setup = (fail = false) => {
     const tables: string[] = [];
-    const db = { from: (table: string) => {
+    const db = { rpc: vi.fn(async () => ({ data: [], error: null })), from: (table: string) => {
       tables.push(table);
       const result = { data: table === "order_campo_assignments" ? [
         { order_id: "assigned", data_inizio: "2026-01-01", data_fine_prevista: null as string | null },

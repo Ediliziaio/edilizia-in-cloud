@@ -114,7 +114,7 @@ describe("unità dalle vendite del piano", () => {
     expect(screen.queryByRole("button", { name: /Crea dalle vendite del piano/ })).not.toBeInTheDocument();
   });
 
-  it("cerca oltre la prima pagina e apre la stessa unità tramite un link", () => {
+  it("il tabellone non va a pagine; la ricerca trova l'unità e la apre tramite un link", () => {
     m.elenco = leggiElencoUnita({
       modello: "sviluppo", costi_comuni: 0, permessi: vuoto().permessi,
       figlie: Array.from({ length: 48 }, (_, i) => {
@@ -126,7 +126,8 @@ describe("unità dalle vendite del piano", () => {
       }),
     });
     const prima = disegna("/?scheda=unita");
-    expect(screen.queryByRole("button", { name: /^U48, / })).not.toBeInTheDocument();
+    // 48 caselle stanno in una schermata: niente pagina 2 (07/12/2026).
+    expect(screen.getByRole("button", { name: /^U48, / })).toBeInTheDocument();
     fireEvent.change(screen.getByRole("searchbox", { name: "Cerca unità" }), { target: { value: "palazzina b u48" } });
     expect(screen.getByText("1 di 48 unità")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^U48, / })).toBeInTheDocument();

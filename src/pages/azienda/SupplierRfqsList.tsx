@@ -15,6 +15,8 @@ import {
 import { OperationalHelp } from "@/components/orders/OperationalHelp";
 import { OperationalArchive } from "@/components/orders/OperationalArchive";
 import { OperationalTable } from "@/components/orders/OperationalTable";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { usePipelineTransition } from "@/hooks/usePipelineTransition";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -274,8 +276,21 @@ export default function SupplierRfqsList() {
       if (overdue(a) !== overdue(b)) return overdue(a) ? -1 : 1;
       return b.created_at.localeCompare(a.created_at);
     });
+  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026): senza un ordine scelto
+  // resta quello di sempre (prima le scadute, poi le più recenti).
+  const tab = useTabellaAScelta<SupplierRfq>("richieste_offerta", [
+    { chiave: "numero", titolo: t("N° richiesta"), prima: true, valore: (r) => r.rfq_number },
+    { chiave: "oggetto", titolo: t("Oggetto"), valore: (r) => r.titolo },
+    { chiave: "commessa", titolo: t("Commessa"), valore: (r) => r.orders?.order_code ?? null },
+    { chiave: "risposta_entro", titolo: t("Risposta entro"), valore: (r) => r.scadenza_offerte },
+    { chiave: "serve_entro", titolo: t("Serve entro"), valore: (r) => r.data_fabbisogno },
+    { chiave: "risposte", titolo: t("Risposte"), valore: (r) => contatori[r.id]?.risposte ?? 0 },
+    ...(perm.canViewCosts ? [{ chiave: "migliore", titolo: t("Migliore offerta"), destra: true, valore: (r: SupplierRfq) => contatori[r.id]?.migliore ?? null }] : []),
+    { chiave: "stato", titolo: t("Stato"), valore: (r) => t(RDO_STATUS_LABELS[r.status] ?? r.status) },
+  ]);
+  const ordinate = tab.ordina(filtered);
   const page = operationalPage(params.get("rdo_pagina"), filtered.length);
-  const visible = filtered.slice((page - 1) * 25, page * 25);
+  const visible = ordinate.slice((page - 1) * 25, page * 25);
   const selection = useOperationalDeletion("rfq", visible.map(r => ({
     id: r.id, label: r.rfq_number, href: `/azienda/richieste-offerta/${r.id}`,
     phase: { id: r.id, label: r.rfq_number, href: `/azienda/richieste-offerta/${r.id}`, status: r.status, stage: r.status, responses: contatori[r.id]?.risposte ?? 0 },
@@ -627,33 +642,22 @@ export default function SupplierRfqsList() {
         <>
           {selection.toolbar}
           {selection.confirmation}
+          <div className="flex justify-end">
+            <SceltaColonne colonne={tab.scelta} compatto />
+          </div>
           <OperationalTable label={t("Elenco richieste d’offerta")}>
             <thead className="border-b bg-muted/50 text-left">
               <tr>
                 {selection.enabled && <th scope="col">{selection.header}</th>}
-                {[
-                  "N° richiesta",
-                  "Oggetto",
-                  "Commessa",
-                  "Risposta entro",
-                  "Serve entro",
-                  "Risposte",
-                  ...(perm.canViewCosts ? ["Migliore offerta"] : []),
-                  "Stato",
-                ].map((v) => (
-                  <th
-                    key={v}
-                    className="whitespace-nowrap p-3 text-xs font-medium"
-                  >
-                    {t(v)}
-                  </th>
-                ))}
+                {tab.teste()}
               </tr>
             </thead>
             <tbody>
               {visible.map((r) => (
                 <tr key={r.id} className="border-b hover:bg-muted/30">
                   {selection.enabled && <td>{selection.checkbox(r.id, r.rfq_number)}</td>}
+                  {tab.celle({
+                    numero: (
                   <td className="p-3">
                     <Link
                       to={`/azienda/richieste-offerta/${r.id}`}
@@ -662,6 +666,8 @@ export default function SupplierRfqsList() {
                       {r.rfq_number}
                     </Link>
                   </td>
+                    ),
+                    oggetto: (
                   <td>
                     <Link
                       to={`/azienda/richieste-offerta/${r.id}`}
@@ -671,6 +677,8 @@ export default function SupplierRfqsList() {
                       {r.titolo}
                     </Link>
                   </td>
+                    ),
+                    commessa: (
                   <td className="whitespace-nowrap p-3 text-muted-foreground">
                     {r.order_id ? (
                       <Link
@@ -683,6 +691,8 @@ export default function SupplierRfqsList() {
                       "—"
                     )}
                   </td>
+                    ),
+                    risposta_entro: (
                   <td
                     className={cn(
                       "p-3 whitespace-nowrap",
@@ -692,17 +702,23 @@ export default function SupplierRfqsList() {
                     {dataIt(r.scadenza_offerte)}
                     {overdue(r) && <p className="text-xs">{t("Scaduta")}</p>}
                   </td>
+                    ),
+                    serve_entro: (
                   <td className="whitespace-nowrap p-3 text-muted-foreground">
                     {dataIt(r.data_fabbisogno)}
                   </td>
+                    ),
+                    risposte: (
                   <td className="p-3">{response(r)}</td>
-                  {perm.canViewCosts && (
+                    ),
+                    migliore: (
                     <td className="whitespace-nowrap p-3 text-right tabular-nums">
                       {contatori[r.id]?.migliore != null
                         ? formatCurrency(contatori[r.id].migliore!)
                         : "—"}
                     </td>
-                  )}
+                    ),
+                    stato: (
                   <td className="p-3">
                     <Badge
                       className={cn(
@@ -713,6 +729,8 @@ export default function SupplierRfqsList() {
                       {t(RDO_STATUS_LABELS[r.status] ?? r.status)}
                     </Badge>
                   </td>
+                    ),
+                  })}
                 </tr>
               ))}
             </tbody>

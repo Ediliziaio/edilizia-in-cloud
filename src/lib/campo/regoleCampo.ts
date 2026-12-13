@@ -20,6 +20,10 @@
 export type ChiCompila = "ognuno" | "capo" | "ore_proprie";
 /** Da dove arrivano le ore di ogni persona nel rapportino di squadra. */
 export type OreDalle = "capo" | "timbrature";
+/** Chi lavora su un cantiere dove non è in squadra (07/12/2026): solo l'ufficio assegna, oppure si aggiunge da sé. */
+export type CantieriNonAssegnati = "solo_ufficio" | "si_aggiunge";
+/** Con «si_aggiunge»: solo i capisquadra/capocantiere, o tutti. */
+export type AutoassegnazioneChi = "capi" | "tutti";
 
 export interface RegoleCampo {
   chiCompila: ChiCompila;
@@ -28,6 +32,9 @@ export interface RegoleCampo {
   avvisoScostamentoMinuti: number | null;
   /** Quanti giorni indietro si può mandare un rapportino o chiedere una correzione: 1 = oggi e ieri. */
   giorniIndietro?: number;
+  /** Cantieri dove la persona non è in squadra: «solo_ufficio» = come oggi. */
+  cantieriNonAssegnati?: CantieriNonAssegnati;
+  autoassegnazioneChi?: AutoassegnazioneChi;
 }
 
 export const REGOLE_COME_OGGI: RegoleCampo = {
@@ -35,6 +42,8 @@ export const REGOLE_COME_OGGI: RegoleCampo = {
   oreDalle: "capo",
   avvisoScostamentoMinuti: null,
   giorniIndietro: 1,
+  cantieriNonAssegnati: "solo_ufficio",
+  autoassegnazioneChi: "capi",
 };
 
 /** Scelte proposte nella pagina delle impostazioni (il database accetta da 0 a 7). */
@@ -54,6 +63,8 @@ export function leggiRegole(raw: unknown): RegoleCampo {
     oreDalle: r.ore_dalle === "timbrature" ? "timbrature" : "capo",
     avvisoScostamentoMinuti: Number.isFinite(minuti) && minuti >= 5 && minuti <= 480 ? Math.round(minuti) : null,
     giorniIndietro: Number.isInteger(giorni) && giorni >= 0 && giorni <= 7 ? giorni : 1,
+    cantieriNonAssegnati: r.cantieri_non_assegnati === "si_aggiunge" ? "si_aggiunge" : "solo_ufficio",
+    autoassegnazioneChi: r.autoassegnazione_chi === "tutti" ? "tutti" : "capi",
   };
 }
 

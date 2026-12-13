@@ -68,6 +68,22 @@ describe("Rapportino a blocchi: scheda estesa", () => {
     expect(screen.getByText("Foto (2)")).toBeInTheDocument();
   });
 
+  // Il numero dichiarato dal cantiere, da solo, non dice se si è a metà o se si è già sforato.
+  // Accanto ci vuole il previsto del computo, nella stessa lingua del verbale SAL.
+  it("il materiale si legge «20 di 300», col previsto del computo accanto", () => {
+    render(<RapportinoBlocchi
+      report={{ materiali_usati: [{ order_item_id: "v1", nome: "Pannello", quantita: 20, unita: "pz" }] }}
+      previstiMateriali={new Map([["voce:v1", { nome: "Pannello", quantita: 300, unita: "pz" }]])} />);
+    expect(screen.getByText("20")).toBeInTheDocument();
+    expect(screen.getByText("di 300")).toBeInTheDocument();
+  });
+
+  it("senza previsto — materiale libero — la quantità resta nuda com'era", () => {
+    render(<RapportinoBlocchi report={{ materiali_usati: [{ nome: "Cemento", quantita: 3, unita: "sacchi" }] }} />);
+    expect(screen.getByText("3")).toBeInTheDocument();
+    expect(screen.queryByText(/^di /)).toBeNull();
+  });
+
   it("con una fase sola il titolo è al singolare", () => {
     render(<RapportinoBlocchi report={{ fasi_lavorate: [{ phase_id: "p", percentuale: 10, nome: "Posa" }] }} />);
     expect(screen.getByText("Lavorazione")).toBeInTheDocument();
@@ -128,5 +144,41 @@ describe("Rapportino a blocchi: rapportini scritti prima che il nome entrasse ne
     render(<RapportinoBlocchi report={vecchio} nomiFasi={new Map([["p1", "Posa serramenti"]])} />);
     expect(screen.getByRole("heading", { name: "Posa serramenti" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Lavorazione non identificata" })).toBeInTheDocument();
+  });
+});
+
+/**
+ * Il campo proprio sulla riga di materiale si scriveva e non si rileggeva (08/12/2026).
+ * Il PDF lo stampava, l'export lo metteva nel foglio «Materiali», la scheda a schermo no:
+ * chi aveva scritto il lotto non poteva più controllarlo. Qui si tiene fermo.
+ */
+describe("Rapportino a blocchi: i campi della riga di materiale", () => {
+  const conCampi = {
+    materiali_usati: [
+      { nome: "Guaina bituminosa", quantita: 8, unita: "mq", campi: [
+        { chiave: "lotto_partita", etichetta: "Lotto / partita", tipo: "text", stampa: "interno", valore: "L-2026-77" },
+        { chiave: "scarto", etichetta: "Scarto", tipo: "number", unita: "%", stampa: "cliente", valore: 3 },
+      ] },
+      { nome: "Viti", quantita: 150, unita: "pz", campi: [
+        { chiave: "segreto", etichetta: "Nota riservata", tipo: "text", stampa: "mai", valore: "non deve uscire" },
+      ] },
+    ],
+  };
+
+  it("mostra etichetta e valore accanto al materiale", () => {
+    render(<RapportinoBlocchi report={conCampi} />);
+    expect(screen.getByText(/Lotto \/ partita: L-2026-77/)).toBeInTheDocument();
+    expect(screen.getByText(/Scarto: 3/)).toBeInTheDocument();
+  });
+
+  it("un campo «mai» non compare nemmeno qui", () => {
+    render(<RapportinoBlocchi report={conCampi} />);
+    expect(screen.queryByText(/non deve uscire/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nota riservata/)).not.toBeInTheDocument();
+  });
+
+  it("un materiale senza campi resta com'era", () => {
+    render(<RapportinoBlocchi report={{ materiali_usati: [{ nome: "Viti", quantita: 150, unita: "pz" }] }} />);
+    expect(screen.getByText("Viti")).toBeInTheDocument();
   });
 });

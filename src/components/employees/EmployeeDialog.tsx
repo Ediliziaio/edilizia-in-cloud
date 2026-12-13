@@ -1,4 +1,4 @@
-import { CompanyWhatsappAction } from "@/components/whatsapp-locale/CompanyWhatsappAction";
+import { CompanyWhatsappContactAction } from "@/components/whatsapp-locale/CompanyWhatsappContactAction";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
@@ -187,7 +187,7 @@ export function EmployeeDialog({
               : (isStaffInterno ? t("Inserisci i dati del nuovo staff") : t("Inserisci i dati del nuovo operaio"))}
           </DialogDescription>
         </DialogHeader>
-        {employee?.id && employee.is_active && !isStaffInterno && <CompanyWhatsappAction companyId={effectiveCompany?.id} context={{type:"employee",id:employee.id}} recipientLabel={[employee.first_name,employee.last_name].filter(Boolean).join(" ")} recipientPhone={employee.phone_whatsapp || employee.phone} compact />}
+        {employee?.id && employee.is_active && !isStaffInterno && <CompanyWhatsappContactAction companyId={effectiveCompany?.id} context={{type:"employee",id:employee.id}} recipientLabel={[employee.first_name,employee.last_name].filter(Boolean).join(" ")} recipientPhone={employee.phone_whatsapp || employee.phone} compact />}
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">

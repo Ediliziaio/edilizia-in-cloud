@@ -4,6 +4,8 @@ import { EconomiaFaseRiga } from "@/components/orders/EconomiaFaseRiga";
 import { RiepilogoEconomicoFasi } from "@/components/orders/RiepilogoEconomicoFasi";
 import { economiaFasi } from "@/lib/orders/economiaFasi";
 
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
+
 /**
  * Venduto, costo previsto e costo consuntivo nella fase e nel riepilogo delle
  * lavorazioni (06/10/2026), ognuno col suo permesso.
@@ -137,6 +139,16 @@ describe("economia delle lavorazioni (la tabella in cima)", () => {
     expect(screen.getByText("Venduto", { selector: "summary span" }).querySelector("b")).toHaveTextContent("—");
     expect(riga("Totale fasi")).toHaveTextContent("—100,00 €0,00 €—");
     expect(screen.getByText("85.000,00 € del contratto da ripartire")).toBeInTheDocument();
+  });
+
+  it("colonne a scelta e ordinamento col clic sulla testa; il totale resta in fondo", () => {
+    localStorage.clear();
+    render(<RiepilogoEconomicoFasi economia={conti} fasi={fasiTabella} vedeVenduto vedeCosti vedeMargini />);
+    expect(screen.getByRole("button", { name: "Colonne" })).toBeInTheDocument();
+    const fasiInOrdine = () => screen.getAllByRole("rowheader").map((th) => th.textContent);
+    expect(fasiInOrdine()).toEqual(["Demolizioni", "Massetti", "Totale fasi", "Fuori dalle fasi"]);
+    fireEvent.click(screen.getByRole("button", { name: "Costo previsto" }));
+    expect(fasiInOrdine()).toEqual(["Massetti", "Demolizioni", "Totale fasi", "Fuori dalle fasi"]);
   });
 
   it("chi può scrive il venduto di ogni fase dalla tabella", () => {

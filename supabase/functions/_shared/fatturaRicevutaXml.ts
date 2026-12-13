@@ -16,6 +16,7 @@
  *     di tutte, e ne usciva una fattura che non esiste.
  */
 import type { DocumentoXml, ElementoXml, LettoreXml } from "./fatturapaReader.ts";
+import { tipoRigaFattura } from "./tipoRigaFattura.ts";
 
 export interface FatturaRicevutaLetta {
   cedente_piva: string;
@@ -68,6 +69,14 @@ function numero(el: Nodo | null | undefined, tag: string): number {
   const v = testo(el, tag).replace(",", ".");
   const n = v ? parseFloat(v) : 0;
   return Number.isFinite(n) ? n : 0;
+}
+
+// Uno zero dichiarato è diverso da un campo assente.
+function totaleDichiarato(testo: string): number | null {
+  const valore = testo.trim().replace(",", ".");
+  if (!/^[+-]?\d+(?:\.\d+)?$/.test(valore)) return null;
+  const n = Number(valore);
+  return Number.isFinite(n) ? n : null;
 }
 
 const due = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -144,22 +153,41 @@ export function leggiFatturaRicevuta(xml: string, parser: LettoreXml, indiceCorp
   // Righe e riepiloghi del PRIMO corpo soltanto.
   const righe: Array<Record<string, unknown>> = [];
   let sommaRighe = 0;
+  // Una fattura che cita le bolle (DatiDDT) è una fattura di merce consegnata: le sue righe con
+  // quantità e unità sono materiale anche senza codice articolo.
+  const citaDdt = body.getElementsByTagName("DatiDDT").length > 0;
   Array.from(body.getElementsByTagName("DettaglioLinee")).forEach((r, i) => {
     const prezzoTotale = numero(r, "PrezzoTotale");
     const codici = Array.from(r.getElementsByTagName("CodiceArticolo"))
       .map(c => ({ tipo: testo(c, "CodiceTipo"), valore: testo(c, "CodiceValore") }))
       .filter(c => c.valore);
     sommaRighe += prezzoTotale;
+    // La quantità è facoltativa nell'XML (un servizio a corpo spesso non l'ha). «quantita» resta 1
+    // per chi la usa nei conti, ma «quantita_assente» dice che quell'1 non viene dal fornitore:
+    // non va confrontato con una bolla né caricato in giacenza.
+    const quantitaScritta = testo(r, "Quantita") ? numero(r, "Quantita") : null;
+    const unita = testo(r, "UnitaMisura");
+    const tipoCessione = testo(r, "TipoCessionePrestazione");
+    const descrizione = testo(r, "Descrizione");
+    const prezzoUnitario = numero(r, "PrezzoUnitario");
+    const tipo = tipoRigaFattura({
+      descrizione, quantita: quantitaScritta, unita_misura: unita, prezzo_unitario: prezzoUnitario,
+      imponibile: prezzoTotale, codice_articolo: codici[0]?.valore ?? null, tipo_cessione: tipoCessione,
+    }, citaDdt);
     righe.push({
       numero_linea: i + 1,
-      descrizione: testo(r, "Descrizione"),
-      quantita: numero(r, "Quantita") || 1,
-      prezzo_unitario: numero(r, "PrezzoUnitario"),
+      descrizione,
+      quantita: quantitaScritta || 1,
+      ...(quantitaScritta ? {} : { quantita_assente: true }),
+      prezzo_unitario: prezzoUnitario,
       imponibile: prezzoTotale,
       aliquota_iva: String(numero(r, "AliquotaIVA")),
       natura_iva: testo(r, "Natura") || null,
-      ...(testo(r, "UnitaMisura") ? { unita_misura: testo(r, "UnitaMisura") } : {}),
+      ...(unita ? { unita_misura: unita } : {}),
       ...(codici.length ? { codice_articolo: codici[0].valore, codici_articolo: codici } : {}),
+      ...(tipoCessione ? { tipo_cessione: tipoCessione } : {}),
+      tipo_riga: tipo.tipo,
+      tipo_riga_motivo: tipo.motivo,
     });
   });
 
@@ -199,7 +227,7 @@ export function leggiFatturaRicevuta(xml: string, parser: LettoreXml, indiceCorp
     data_fattura: testo(dgd, "Data"),
     imponibile_totale: imponibileTotale,
     iva_totale: ivaTotale,
-    totale_documento: numero(dgd, "ImportoTotaleDocumento") || due(imponibileTotale + ivaTotale),
+    totale_documento: totaleDichiarato(testo(dgd, "ImportoTotaleDocumento")) ?? due(imponibileTotale + ivaTotale),
     righe,
     riepilogo_iva: riepilogo,
     sdi_id_trasmissione: testo(doc, "IdentificativoSdI"),
@@ -263,10 +291,12 @@ export function lettaDiRiserva(
   const dataValida = /^\d{4}-\d{2}-\d{2}$/.test(data)
     ? data
     : (contesto.ricevutaIl && /^\d{4}-\d{2}-\d{2}/.test(contesto.ricevutaIl) ? contesto.ricevutaIl.slice(0, 10) : new Date().toISOString().slice(0, 10));
-  const riepilogo = blocco("DatiRiepilogo");
-  const imponibile = importo("ImponibileImporto", riepilogo);
-  const imposta = importo("Imposta", riepilogo);
-  const totale = importo("ImportoTotaleDocumento", generali) || due(imponibile + imposta);
+  // Non sommare i riepiloghi di corpi diversi in una fattura di riserva.
+  const primoCorpo = blocco("FatturaElettronicaBody") || t.split(/<FatturaElettronicaBody[\s>]/)[1] || t;
+  const riepiloghi = Array.from(primoCorpo.matchAll(/<DatiRiepilogo(?:\s[^>]*)?>([\s\S]*?)<\/DatiRiepilogo>/g));
+  const imponibile = due(riepiloghi.reduce((acc, r) => acc + importo("ImponibileImporto", r[1]), 0));
+  const imposta = due(riepiloghi.reduce((acc, r) => acc + importo("Imposta", r[1]), 0));
+  const totale = totaleDichiarato(campo("ImportoTotaleDocumento", generali)) ?? due(imponibile + imposta);
 
   return {
     cedente_piva: campo("IdCodice", idIva),

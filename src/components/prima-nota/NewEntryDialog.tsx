@@ -142,11 +142,11 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
   // Movimento diviso (23/11/2026): un bonifico su più fatture, commesse o voci. Solo nuove registrazioni.
   const [diviso, setDiviso] = useState(false);
   const [quote, setQuote] = useState<Quota[]>([]);
-  const registraDivisa = useRegistraDivisa(companyId);
+  const attore = user?.id ?? "";
+  const registraDivisa = useRegistraDivisa(companyId, attore, movimentoBanca?.id);
   const [controllo, setControllo] = useState<{ sessione: SessioneControllo; righe: PossibileDuplicato[]; impronta?: string; accettate: boolean; errore?: boolean } | null>(null);
   const [controlloInCorso, setControlloInCorso] = useState<SessioneControllo | null>(null);
   const [inviato, setInviato] = useState(false);
-  const attore = user?.id ?? "";
   const scope = JSON.stringify([attore, companyId]);
   const [recuperi, setRecuperi] = useState<Record<string, RecuperoManuale>>({});
   const [deposito, setDeposito] = useState<{ scope: string; errore: boolean } | null>(null);
@@ -366,6 +366,7 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
   const verificaInCorso = controlloInCorso === sessione;
   const depositoNonDisponibile = !entry && !diviso && (deposito?.scope !== scope || deposito.errore || !attore);
   const inCorso = isPending || isUploading || registraDivisa.isPending || verificaInCorso || inviato || (!entry && !!recupero);
+  const movimentoDivisoDaVerificare = !entry && !diviso && registraDivisa.pendente;
   const dimenticaRecupero = (scopeRichiesta: string, id: string) => setRecuperi(current => {
     if (current[scopeRichiesta]?.richiesta.id !== id) return current;
     const next = { ...current }; delete next[scopeRichiesta]; return next;
@@ -420,7 +421,7 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
     }
   };
   const handleConfirm = async () => {
-    if (!isValid || inCorso || depositoNonDisponibile || sessioneOccupata.current === sessione || sessioneAttiva.current !== sessione || consegnato.current) return;
+    if (!isValid || inCorso || movimentoDivisoDaVerificare || depositoNonDisponibile || sessioneOccupata.current === sessione || sessioneAttiva.current !== sessione || consegnato.current) return;
     if (!companyId) { toast.error(t("Azienda non disponibile: riapri la registrazione prima di caricare l’allegato.")); return; }
     sessioneOccupata.current = sessione;
     try {
@@ -443,8 +444,9 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
         richiesta = { ...richiesta, impronta: verifica.impronta, conferma: !!giaAccettati };
         setControllo(null);
       }
-      let attachmentUrl = !entry && !diviso && preparata.current?.sessione === sessione ? preparata.current.allegato?.url : undefined;
-      let attachmentName = !entry && !diviso && preparata.current?.sessione === sessione ? preparata.current.allegato?.nome : undefined;
+      if (diviso && attachmentFile && preparata.current?.sessione !== sessione) preparata.current = { sessione, id: crypto.randomUUID() };
+      let attachmentUrl = !entry && preparata.current?.sessione === sessione ? preparata.current.allegato?.url : undefined;
+      let attachmentName = !entry && preparata.current?.sessione === sessione ? preparata.current.allegato?.nome : undefined;
       if (attachmentFile && companyId && !attachmentUrl) {
         setUploadSessione(sessione);
         try {
@@ -462,13 +464,14 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
       }
       if (sessioneAttiva.current !== sessione) return;
       if (diviso) {
+        consegnato.current = true; setInviato(true);
         registraDivisa.mutate({ testata: {
           direction, data: entryDate, importo: Number(amount), descrizione: description.trim(), metodo: method.trim() || undefined,
           riferimento: reference || undefined, account_label: contoScelto?.account_label ?? accountLabel,
           bank_account_id: contoScelto?.bank_account_id ?? null,
           conto_liquidita_id: contoScelto?.bank_account_id && contoPiano ? contoPiano : contoScelto?.conto_liquidita_id ?? null,
           note: notes || undefined, attachment_url: attachmentUrl, attachment_name: attachmentName,
-        }, quote, transazione: movimentoBanca?.id }, { onSuccess: () => { if (sessioneAttiva.current === sessione) cambiaApertura(false); } }); return;
+        }, quote }, { onSuccess: () => { if (sessioneAttiva.current === sessione) cambiaApertura(false); } }); return;
       }
       const dati = { ...datiModulo(), ...(attachmentUrl ? { attachment_url: attachmentUrl, attachment_name: attachmentName } : {}) };
       consegnato.current = true; setInviato(true);
@@ -774,6 +777,12 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
         </fieldset>
 
         {depositoNonDisponibile && <p role="alert" className="text-sm text-destructive">{t("Non posso conservare la richiesta in questa scheda. Riabilita lo spazio di sessione prima di registrare.")}</p>}
+        {!entry && registraDivisa.pendente && <section role="status" className="space-y-2 rounded-md border p-3 text-sm">
+          <p>{t("L’esito del movimento diviso precedente è ancora da verificare.")}</p>
+          <Button type="button" variant="outline" disabled={registraDivisa.isPending} onClick={() => registraDivisa.mutate({ recupera: true }, {
+            onSuccess: risultato => { if (risultato.recupero === "registrato" && sessioneAttiva.current === sessione) cambiaApertura(false); },
+          })}>{t("Verifica il movimento precedente")}</Button>
+        </section>}
         {!!recupero && !entry && <section role="alert" className="space-y-2 rounded-md border p-3 text-sm">
           <p>{t("Questa richiesta resta conservata in questa scheda per evitare registrazioni doppie. Non crearne un’altra finché l’esito non è verificato.")}</p>
           <p>{recupero.richiesta.dati.description}{" · "}{euro(recupero.richiesta.dati.amount)}{" · "}{dataIt(recupero.richiesta.dati.entry_date)}</p>
@@ -814,7 +823,7 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
         <DialogFooter>
           <Button variant="outline" onClick={() => cambiaApertura(false)} className="max-sm:hidden">{t("Annulla")}</Button>
           <Button
-            disabled={inCorso || !isValid || depositoNonDisponibile}
+            disabled={inCorso || !isValid || depositoNonDisponibile || movimentoDivisoDaVerificare}
             onClick={handleConfirm}
           >
             {inCorso ? t("Salvataggio...") : entry ? t("Salva modifiche") : diviso && quote.length > 1 ? t("Registra {n} quote", { n: quote.length }) : t("Registra")}

@@ -48,22 +48,29 @@ export function quoteCurrentStateEvidence(doc: ChatDocument) {
   let evidence = `STATO CORRENTE CALCOLATO DAL SOFTWARE · revisione ${doc.revision}. ${rows.length} voci attive. I messaggi precedenti possono riportare valori superati: per quantità, unità e inclusione fanno fede lines e includedLineIds di QUESTO turno, non la prosa della cronologia. I prezzi qui riportati sono valori della bozza, non tariffe certificate.\n`;
   let count = 0;
   for (const row of rows) {
-    const line = `${row.id}: ${row.quantity ?? 'ignota'} ${row.unit}; prezzo ${row.price ?? 'da definire'} EUR/unità; ${row.included ? 'inclusa' : 'non inclusa'}${row.manual ? '; manuale protetta' : ''}.\n`;
+    const line = `${row.id}: ${row.quantity ?? 'ignota'} ${row.unit}; prezzo ${row.price ?? 'da definire'} EUR/unità; ${row.included ? 'inclusa' : 'non inclusa'}${row.manual ? '; manuale protetta' : ''}${row.nativeChapter ? `; capitolo ${row.nativeChapter}` : ''}.\n`;
     if ((evidence + line).length > 2750) break;
     evidence += line; count++;
   }
-  if (count < rows.length) evidence += `Estratto: ${count}/${rows.length} voci. Per le altre leggere lines; nessuna quantità mancante vale zero.`;
+  if (count < rows.length) evidence += `Estratto: ${count}/${rows.length} valori ripetuti in questo riepilogo, NON voci estratte dal file. Tutte le ${rows.length} voci sono già nel documento e nel contesto strutturato. Non richiedere di estrarre le altre. Nessuna quantità mancante vale zero.`;
   return evidence;
 }
 
 /** Deterministic human summary: no model-generated quantities, prices or totals. */
 export function quoteCurrentValues(doc: ChatDocument, vat: number | null, discounts: Record<string, number> = {}) {
   const rows = doc.lines.filter(row => !row.supersededBy?.length);
-  return `**Dati correnti della bozza · revisione ${doc.revision}**\n\n${rows.length ? rows.slice(0, 6).map(row => `- **${row.title.slice(0, 120)}**: ${row.quantity == null ? 'quantità da definire' : `${row.quantity} ${row.unit}`} · ${row.price == null ? 'prezzo da definire' : `${formatCurrency(row.price)} / ${row.unit}`} · ${row.included ? 'inclusa nel parziale' : 'non inclusa'} · sconto ${discounts[row.id] ?? 0}%.`).join('\n') : 'Nessuna lavorazione composta.'}${rows.length > 6 ? `\n\nPrime 6 voci su ${rows.length}; le altre restano nell’editor.` : ''}\n\nIVA: ${vat == null ? 'da definire' : `${vat}% inserita nell’editor`}. Valori della bozza, non prezzi regionali certificati.`.slice(0, 2300);
+  const amount = (row: typeof rows[number]) => row.quantity != null && row.price != null && Number.isFinite(row.quantity) && Number.isFinite(row.price) ? Math.round((row.quantity * row.price * (1 - (discounts[row.id] ?? 0) / 100) + Number.EPSILON) * 100) / 100 : null;
+  const included = rows.filter(row => row.included);
+  const net = included.reduce((sum, row) => sum + (amount(row) ?? 0), 0);
+  const partial = included.some(row => amount(row) == null);
+  return `**Dati correnti della bozza · revisione ${doc.revision}**\n\n${rows.length ? rows.slice(0, 6).map(row => `- **${row.title.slice(0, 120)}**: ${row.quantity == null ? 'quantità da definire' : `${row.quantity} ${row.unit}`} · ${row.price == null ? 'prezzo da definire' : `${formatCurrency(row.price)} / ${row.unit}`} · ${row.included ? 'inclusa nel parziale' : 'non inclusa'} · sconto ${discounts[row.id] ?? 0}% · importo netto ${amount(row) == null ? 'da definire' : formatCurrency(amount(row)!)}.`).join('\n') : 'Nessuna lavorazione composta.'}${rows.length > 6 ? `\n\nPrime 6 voci su ${rows.length}; le altre restano nell’editor.` : ''}\n\nParziale netto delle voci incluse: ${included.length ? formatCurrency(Math.round((net + Number.EPSILON) * 100) / 100) : 'nessuna voce inclusa'}${partial ? ' · importi mancanti, non definitivo' : ''}.\n\nIVA: ${vat == null ? 'da definire' : `${vat}% inserita nell’editor`}. Valori della bozza, non prezzi regionali certificati.`.slice(0, 2300);
 }
 
 export function asksQuoteCurrentValues(text: string) {
   const normalized = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const changes = ['compose', 'revise', 'budget'].includes(assessQuoteRequest(text).intent) || /\b(?:aggiungi|modifica|cambia|rimuovi|sostituisci|inserisci|crea|genera|applica|simula|ipotizza|budget|stima|se)\b|\bcon\s+(?:uno?\s+)?sconto\b/i.test(normalized);
+  if (changes) return false;
+  if (/\b(?:spieg\w*|verific\w*|calcol\w*|mostr\w*|qual e)\b[^\n]{0,80}\b(?:totale|importo)\b/i.test(normalized)) return true;
   return /\b(?:riepilog\w*|mostr\w*|quali sono|qual e)\b/i.test(normalized)
     && /\b(?:valori attuali|dati attuali|dati correnti|voce corrente|voci correnti|quantita attuale|prezzo manuale|prezzo attuale)\b/i.test(normalized);
 }

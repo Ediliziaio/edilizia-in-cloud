@@ -57,11 +57,13 @@ export interface AvanzamentoCantiere {
   percento: number | null;
   /** Quante fasi lo dicono (0 = nessuna fase di cantiere). */
   fasi: number;
+  /** Fasi avviate (in corso o finite): zero vuol dire che il cantiere non è ancora partito. */
+  avviate: number;
 }
 
 /** L'avanzamento dei lavori di un'operazione, dalle fasi di cantiere. */
 export function useAvanzamentoCantiere(generaleId: string | undefined, figlieIds: readonly string[], abilitato = true): AvanzamentoCantiere {
   const q = useFasiCantiere(generaleId, figlieIds, abilitato);
   const elenco = Array.isArray(q.data) ? q.data : [];
-  return { percento: avanzamentoDalleFasi(elenco), fasi: elenco.length };
+  return { percento: avanzamentoDalleFasi(elenco), fasi: elenco.length, avviate: elenco.filter((f) => faseFinita(f) || faseInCorso(f)).length };
 }

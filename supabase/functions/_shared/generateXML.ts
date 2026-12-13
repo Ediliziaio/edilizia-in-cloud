@@ -1,3 +1,4 @@
+import { erroriFatturaRiferimento } from "./fatturaRiferimento.ts";
 // supabase/functions/_shared/generateXML.ts
 // Generatore XML FatturaPA 1.2.2 — uno solo per tutta l'app: lo usano l'invio
 // allo SDI (invia-sdi) e il pulsante «Scarica XML» (src/lib/fatturazione/
@@ -12,6 +13,7 @@
 
 import { naturaCassa, ivaRivalsa } from "./controlliFatturaSdi.ts";
 import { iscrizioneRea } from "./datiSocietari.ts";
+import { eAddebitoSulCliente, mostraCoordinateBeneficiario } from "./addebitoCliente.ts";
 import { riferimentiPaDelDocumento, xmlRiferimentiPa } from "./riferimentiPaFattura.ts";
 import { normaAllaData, riferimentoNormativoXml } from "../../../shared/fiscale/riferimentiNormativiIva.ts";
 
@@ -498,7 +500,11 @@ export function generateXML(
     : (doc.cig || doc.cup || codiceConvenzione) ? `<DatiOrdineAcquisto><IdDocumento>0</IdDocumento>${convenzioneXml("0")}${cigCup}</DatiOrdineAcquisto>` : "";
 
   // Nota di credito o di debito: la fattura che rettifica (art. 26 DPR 633/72).
-  const collegata: Dati | null = (tipoDoc === "TD04" || tipoDoc === "TD05" || TIPI_INVERSIONE.includes(tipoDoc)) && doc.fattura_collegata?.numero ? doc.fattura_collegata : null;
+  const collegata: Dati | null = (tipoDoc === "TD04" || tipoDoc === "TD05" || TIPI_INVERSIONE.includes(tipoDoc)) && (doc.fattura_riferimento?.numero || doc.fattura_collegata?.numero) ? (doc.fattura_riferimento?.numero ? doc.fattura_riferimento : doc.fattura_collegata) : null;
+  if (tipoDoc === "TD04" && doc.fattura_riferimento) {
+    const errori = erroriFatturaRiferimento(collegata, doc.data_emissione);
+    if (errori.length) throw new Error(errori.join(". "));
+  }
   const dataCollegata = collegata ? fmtDate(String(collegata.data ?? "")) : "";
   const collegataXml = collegata
     ? `<DatiFattureCollegate><IdDocumento>${xa(collegata.numero, 20)}</IdDocumento>${/^\d{4}-\d{2}-\d{2}$/.test(dataCollegata) ? `<Data>${dataCollegata}</Data>` : ""}</DatiFattureCollegate>`
@@ -507,9 +513,12 @@ export function generateXML(
   // Fattura differita: numero e data di ogni DDT (art. 21 c.4 DPR 633/72).
   // Stessi nomi dell'editor (NumeroDDT / DataDDT).
   const ddtXml = ((doc.riferimenti_ddt ?? []) as Dati[])
-    .map((d) => ({ numero: d?.NumeroDDT ?? d?.numero, data: fmtDate(String(d?.DataDDT ?? d?.data ?? "")) }))
+    .map((d) => ({ numero: d?.NumeroDDT ?? d?.numero, data: fmtDate(String(d?.DataDDT ?? d?.data ?? "")),
+      // Si ricalcolano gli indici dopo riordino/esclusione delle righe, senza usare quelli iniziali.
+      linee: d?.id_ddt ? righe.flatMap((r, i) => r.origine_ddt_id === d.id_ddt ? [i + 1] : []) : [],
+    }))
     .filter((d) => d.numero && /^\d{4}-\d{2}-\d{2}$/.test(d.data))
-    .map((d) => `<DatiDDT><NumeroDDT>${xa(d.numero, 20)}</NumeroDDT><DataDDT>${d.data}</DataDDT></DatiDDT>`)
+    .map((d) => `<DatiDDT><NumeroDDT>${xa(d.numero, 20)}</NumeroDDT><DataDDT>${d.data}</DataDDT>${d.linee.map(n => `<RiferimentoNumeroLinea>${n}</RiferimentoNumeroLinea>`).join("")}</DatiDDT>`)
     .join("\n      ");
 
   // Fattura accompagnatoria: dati del trasporto, solo quelli nel formato giusto.
@@ -574,20 +583,25 @@ ${riepilogo.map((r: Dati) => {
       return IBAN.test(iban) ? `<IBAN>${iban}</IBAN>` : "";
     };
     const istitutoXml = (v: unknown) => (v ? `<IstitutoFinanziario>${x(v, 80)}</IstitutoFinanziario>` : "");
-    const dettagli = scadenze.length > 0
-      ? scadenze.map((sc: Dati) => `<DettaglioPagamento>
-        <ModalitaPagamento>${modalita(sc.metodo_pagamento || doc.metodo_pagamento_codice)}</ModalitaPagamento>
+    const metodoDocumento = modalita(doc.metodo_pagamento_codice);
+    const dettagli = (scadenze.length ? scadenze : [{ importo: doc.totale_da_pagare }])
+      .map((sc: Dati) => {
+        const metodo = modalita(sc.metodo_pagamento || metodoDocumento);
+        // Con RiBa, RID o SDD non si trasmette nessun conto: l'IBAN del tracciato è quello del
+        // beneficiario (2.4.2.13, facoltativo) e il nostro al cliente non serve, è la sua banca
+        // a essere addebitata. Stessa regola della stampa (03/12/2026).
+        const conBeneficiario = mostraCoordinateBeneficiario(metodo, doc.origine as string | undefined);
+        // Una rata con un metodo di natura diversa da quello del documento non eredita il conto:
+        // il bonifico dentro una RiBa porta il proprio IBAN o nessuno.
+        const ereditaConto = conBeneficiario && !eAddebitoSulCliente(metodoDocumento);
+        return `<DettaglioPagamento>
+        <ModalitaPagamento>${metodo}</ModalitaPagamento>
         ${sc.data_scadenza ? `<DataScadenzaPagamento>${fmtDate(sc.data_scadenza)}</DataScadenzaPagamento>` : ""}
         <ImportoPagamento>${fmtNum(sc.importo)}</ImportoPagamento>
-        ${istitutoXml(sc.istituto_finanziario || doc.nome_banca)}
-        ${ibanXml(sc.iban || doc.iban_pagamento)}
-      </DettaglioPagamento>`).join("\n      ")
-      : `<DettaglioPagamento>
-        <ModalitaPagamento>${modalita(doc.metodo_pagamento_codice)}</ModalitaPagamento>
-        <ImportoPagamento>${fmtNum(doc.totale_da_pagare)}</ImportoPagamento>
-        ${istitutoXml(doc.nome_banca)}
-        ${ibanXml(doc.iban_pagamento)}
+        ${conBeneficiario ? istitutoXml(sc.istituto_finanziario || (ereditaConto && !sc.iban ? doc.nome_banca : null)) : ""}
+        ${conBeneficiario ? ibanXml(sc.iban || (ereditaConto ? doc.iban_pagamento : null)) : ""}
       </DettaglioPagamento>`;
+      }).join("\n      ");
     xml += `
     <DatiPagamento>
       <CondizioniPagamento>${scadenze.length > 1 ? "TP01" : "TP02"}</CondizioniPagamento>

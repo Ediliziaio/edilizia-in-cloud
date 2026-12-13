@@ -5,13 +5,15 @@
 import { createContext, useCallback, useContext } from "react";
 import { useNavigate, useSearchParams, type NavigateOptions, type To } from "react-router-dom";
 
-export type DocumentoPopup = { tipo: "ddt" | "oda" | "rdo" | "documento"; id: string; percorso: string; ricerca?: string };
+export type DocumentoPopup = { tipo: "ddt" | "oda" | "rdo" | "documento" | "importata"; id: string; percorso: string; ricerca?: string; modifica?: boolean };
 
 /** Il documento di un indirizzo, se è uno di quelli che si aprono in popup. */
 export function documentoDaPercorso(percorso: string): DocumentoPopup | null {
   // Un documento emesso, per esempio il DDT al cliente: solo con un id vero, «documenti/fatture-ricevute» è una pagina.
-  const emesso = /^\/azienda\/documenti\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?(?:[?#].*)?$/i.exec(percorso);
-  if (emesso) return { tipo: "documento", id: emesso[1], percorso: `/azienda/documenti/${emesso[1]}/dettaglio` };
+  const importata = /^\/azienda\/documenti\/importata\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?(?:[?#].*)?$/i.exec(percorso);
+  if (importata) return { tipo: "importata", id: importata[1], percorso: `/azienda/documenti/importata/${importata[1]}` };
+  const emesso = /^\/azienda\/documenti\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/dettaglio)?\/?(?:[?#].*)?$/i.exec(percorso);
+  if (emesso) return { tipo: "documento", id: emesso[1], percorso: `/azienda/documenti/${emesso[1]}/dettaglio`, ...(new URLSearchParams(percorso.split("?")[1]?.split("#")[0]).get("modifica") === "1" ? { modifica: true } : {}) };
   const m = /^\/azienda\/(ddt|ordini-acquisto|richieste-offerta)\/([^/?#]+)\/?(?:[?#].*)?$/.exec(percorso);
   if (!m) return null;
   const tipo = ({ ddt: "ddt", "ordini-acquisto": "oda", "richieste-offerta": "rdo" } as const)[m[1] as "ddt" | "ordini-acquisto" | "richieste-offerta"];
@@ -21,6 +23,7 @@ export function documentoDaPercorso(percorso: string): DocumentoPopup | null {
 
 /** Le liste generali e la commessa stessa: dal popup vuol dire «chiudi», non «esci». */
 export function chiudeIlPopup(percorso: string, orderId: string): boolean {
+  if (orderId === "scadenzario" && percorso.split(/[?#]/)[0] === "/azienda/documenti") return true;
   return percorso.startsWith("/azienda/ordini?") || percorso === "/azienda/ordini" || percorso.split(/[?#]/)[0] === `/azienda/ordini/${orderId}`;
 }
 

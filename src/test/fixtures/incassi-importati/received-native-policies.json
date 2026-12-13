@@ -1,0 +1,192 @@
+[
+  {
+    "relname": "company_costs",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "polname": "Company admins can manage their costs",
+    "polcmd": "*",
+    "polpermissive": true,
+    "roles": null,
+    "qual": "(( SELECT has_role(( SELECT auth.uid() AS uid), 'company_admin'::app_role) AS has_role) AND (company_id = ( SELECT get_user_company_id(( SELECT auth.uid() AS uid)) AS get_user_company_id)))",
+    "with_check": null
+  },
+  {
+    "relname": "company_costs",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "polname": "Permesso costi: legge",
+    "polcmd": "r",
+    "polpermissive": true,
+    "roles": [
+      "authenticated"
+    ],
+    "qual": "(company_id IN ( SELECT unnest((aziende_con_permesso('can_view_costs'::text) || aziende_con_permesso('can_manage_purchasing'::text))) AS unnest))",
+    "with_check": null
+  },
+  {
+    "relname": "company_costs",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "polname": "Staff can view costs if permitted",
+    "polcmd": "r",
+    "polpermissive": true,
+    "roles": null,
+    "qual": "(( SELECT has_permission(( SELECT auth.uid() AS uid), 'can_view_forecast'::text) AS has_permission) AND (company_id = ( SELECT get_user_company_id(( SELECT auth.uid() AS uid)) AS get_user_company_id)))",
+    "with_check": null
+  },
+  {
+    "relname": "company_costs",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "polname": "Super admins can manage all costs",
+    "polcmd": "*",
+    "polpermissive": true,
+    "roles": null,
+    "qual": "( SELECT has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role) AS has_role)",
+    "with_check": null
+  },
+  {
+    "relname": "company_costs",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "polname": "blocco_utente_bloccato",
+    "polcmd": "*",
+    "polpermissive": false,
+    "roles": [
+      "authenticated"
+    ],
+    "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+    "with_check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))"
+  },
+  {
+    "relname": "company_costs",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "polname": "commercial_ancestor_select",
+    "polcmd": "r",
+    "polpermissive": false,
+    "roles": [
+      "authenticated"
+    ],
+    "qual": "commercial_ancestor_access(company_id, to_jsonb(company_costs.*))",
+    "with_check": null
+  },
+  {
+    "relname": "company_costs",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "polname": "company_costs_accountant_select",
+    "polcmd": "r",
+    "polpermissive": true,
+    "roles": [
+      "authenticated"
+    ],
+    "qual": "user_can_read_accountant_company(company_id)",
+    "with_check": null
+  },
+  {
+    "relname": "fatture_ricevute",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "polname": "blocco_utente_bloccato",
+    "polcmd": "*",
+    "polpermissive": false,
+    "roles": [
+      "authenticated"
+    ],
+    "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+    "with_check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))"
+  },
+  {
+    "relname": "fatture_ricevute",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "polname": "fatture_ricevute_accountant_select",
+    "polcmd": "r",
+    "polpermissive": true,
+    "roles": [
+      "authenticated"
+    ],
+    "qual": "user_can_read_accountant_company(company_id)",
+    "with_check": null
+  },
+  {
+    "relname": "fatture_ricevute",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "polname": "fatture_ricevute_lettura",
+    "polcmd": "r",
+    "polpermissive": true,
+    "roles": [
+      "authenticated"
+    ],
+    "qual": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND ( SELECT puo_vedere_documenti_fornitore() AS puo_vedere_documenti_fornitore))",
+    "with_check": null
+  },
+  {
+    "relname": "fatture_ricevute",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "polname": "fatture_ricevute_scrittura",
+    "polcmd": "*",
+    "polpermissive": true,
+    "roles": [
+      "authenticated"
+    ],
+    "qual": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND ( SELECT puo_vedere_documenti_fornitore() AS puo_vedere_documenti_fornitore))",
+    "with_check": "((company_id = ( SELECT get_my_company_id() AS get_my_company_id)) AND ( SELECT puo_vedere_documenti_fornitore() AS puo_vedere_documenti_fornitore))"
+  },
+  {
+    "relname": "fatture_ricevute",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "polname": "scheda_subappaltatori_leggi",
+    "polcmd": "r",
+    "polpermissive": true,
+    "roles": [
+      "authenticated"
+    ],
+    "qual": "((company_id = ANY (( SELECT aziende_con_permesso('can_view_subappaltatori'::text) AS aziende_con_permesso)::uuid[])) AND (NOT ( SELECT e_solo_campo() AS e_solo_campo)) AND ((contratto_subappalto_id IS NOT NULL) OR (sal_subappaltatore_id IS NOT NULL)))",
+    "with_check": null
+  },
+  {
+    "relname": "rate_fornitori",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "polname": "blocco_utente_bloccato",
+    "polcmd": "*",
+    "polpermissive": false,
+    "roles": [
+      "authenticated"
+    ],
+    "qual": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))",
+    "with_check": "(NOT ( SELECT utente_bloccato() AS utente_bloccato))"
+  },
+  {
+    "relname": "rate_fornitori",
+    "relrowsecurity": true,
+    "relforcerowsecurity": false,
+    "owner": "postgres",
+    "polname": "rate_fornitori_lettura",
+    "polcmd": "r",
+    "polpermissive": true,
+    "roles": [
+      "authenticated"
+    ],
+    "qual": "(EXISTS ( SELECT 1\n   FROM company_costs c\n  WHERE (c.id = rate_fornitori.company_cost_id)))",
+    "with_check": null
+  }
+]

@@ -57,7 +57,7 @@ describe("La commessa in numeri: previsto e reale", () => {
     expect(cella("Contratto")).toHaveTextContent("Imponibile 1.000,00");
     expect(cella("Costo previsto")).toHaveTextContent("300,00");
     expect(cella("Margine previsto")).toHaveTextContent("700,00");
-    expect(cella("Margine previsto")).toHaveTextContent("70%");
+    expect(cella("Margine previsto")).toHaveTextContent("70,0%");
   });
 
   it("reale: costi sostenuti col da pagare, margine reale con lo scarto sul previsto, incassato", () => {
@@ -65,7 +65,7 @@ describe("La commessa in numeri: previsto e reale", () => {
     expect(cella("Costi sostenuti")).toHaveTextContent("400,00");
     expect(cella("Costi sostenuti")).toHaveTextContent("Da pagare 150,00");
     expect(cella("Margine reale")).toHaveTextContent("600,00");
-    expect(cella("Margine reale")).toHaveTextContent("60%");
+    expect(cella("Margine reale")).toHaveTextContent("60,0%");
     expect(cella("Costi sostenuti")).toHaveTextContent("Oltre il previsto di 100,00");
     expect(cella("Margine reale")).toHaveTextContent("A fine lavori ≈ 600,00");
     expect(cella("Incassato")).toHaveTextContent("200,00");
@@ -115,7 +115,7 @@ describe("La commessa in numeri: previsto e reale", () => {
     expect(cella("Costi sostenuti")).toHaveTextContent("Speso il 40% del previsto · restano 180,00");
     expect(screen.getByRole("progressbar", { name: "Previsto già speso" })).toHaveAttribute("aria-valuenow", "40");
     expect(cella("Margine reale")).toHaveTextContent("880,00");
-    expect(cella("Margine reale")).toHaveTextContent("A fine lavori ≈ 700,00 € · 70%");
+    expect(cella("Margine reale")).toHaveTextContent("A fine lavori ≈ 700,00 € · 70,0%");
   });
 
   it("di cosa sono fatti i costi sostenuti", () => {

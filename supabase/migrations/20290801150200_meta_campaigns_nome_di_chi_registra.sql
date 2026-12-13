@@ -1,3 +1,13 @@
+-- Creare una campagna Meta falliva sempre: «column "full_name" does not exist» (42703).
+--
+-- `log_meta_campaign_action`, il trigger AFTER INSERT che scrive in ad_audit_log, cerca il
+-- nome di chi agisce con `SELECT full_name FROM public.profiles`: su profiles quella colonna
+-- non è mai esistita — ci sono first_name e last_name. Il corpo plpgsql non viene
+-- controllato alla creazione della funzione, quindi l'errore è saltato fuori solo al primo
+-- INSERT vero. Trovato il 02/12/2026 provando la creazione tabella per tabella.
+--
+-- Stesso nome composto usato altrove (silvio_tool_identify_dormant_customers).
+
 CREATE OR REPLACE FUNCTION public.log_meta_campaign_action()
  RETURNS trigger
  LANGUAGE plpgsql

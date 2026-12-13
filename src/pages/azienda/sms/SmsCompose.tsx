@@ -1,7 +1,6 @@
 /**
  * @file SmsCompose.tsx
  * @description Form composizione e invio SMS manuale transazionale.
- * @author Claude Code — AEDIX S.r.l.
  * @date 2026-04-07
  */
 

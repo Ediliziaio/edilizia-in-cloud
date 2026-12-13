@@ -76,13 +76,16 @@ export async function propostaDestinazioneBolla(
   }
   if (pagina) return elencoDestinazioniBolla(domanda, righe, "cantieri", pagina.pagina);
   const [primo, secondo] = ordinati;
-  if (secondo) {
-    const suggerito = primo.punteggio > secondo.punteggio
-      ? `\nCantiere suggerito · ${[primo.titolo, primo.dettaglio].filter(Boolean).join(" · ")}` : "";
-    return elencoDestinazioniBolla(domanda, righe, "cantieri", 0, primaDomanda + suggerito);
+  const suggerito = secondo && primo.punteggio > secondo.punteggio
+    ? `\nCantiere suggerito · ${[primo.titolo, primo.dettaglio].filter(Boolean).join(" · ")}` : "";
+  const introduzione = domanda.elenco ? domanda.domandaDestinazione : primaDomanda + suggerito;
+  // Ogni volta l'elenco numerato completo (07/12/2026, Florin: «mettimi 1, 2, 3, così ho tutte le
+  // scelte»): cantieri e magazzini insieme, se ci stanno; altrimenti i cantieri e la voce Magazzino.
+  const magazzini = await magazziniPerBolla(ctx).catch((): { id: string; name: string }[] => []);
+  const depositi = magazzini.map(m => ({ id: `${prefisso}:magazzino:${domanda.fotoId}:${m.id}`, title: m.name,
+    ...(/magazzin|deposit/i.test(m.name) ? {} : { description: "Magazzino" }) }));
+  if (righe.length + depositi.length <= 10) {
+    return buildInteractivePayload(introduzione, [...righe, ...depositi], "Scegli destinazione", true);
   }
-  return buildInteractivePayload(`${salvata} La merce è arrivata qui?\n${[primo.titolo, primo.dettaglio].filter(Boolean).join(" · ")}`, [
-    { id: righe[0].id, title: "Assegna qui" },
-    { id: `${prefisso}:depositi:${domanda.fotoId}:0`, title: "Magazzino" },
-  ]);
+  return elencoDestinazioniBolla(domanda, righe, "cantieri", 0, introduzione);
 }

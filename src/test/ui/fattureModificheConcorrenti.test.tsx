@@ -11,6 +11,7 @@ const db = vi.hoisted(() => ({
 }));
 
 vi.mock("sonner", () => ({ toast: { success: db.success, error: db.error } }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "utente-prova" } }) }));
 vi.mock("@/lib/orders/financialRefresh", () => ({ refreshFinancialQueries: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -22,12 +23,13 @@ vi.mock("@/integrations/supabase/client", () => ({
         eq: (campo: string, valore: string) => { filtri.set(campo, valore); return q; },
         is: (campo: string, valore: null) => { filtri.set(campo, valore); return q; },
         select: () => q,
-        maybeSingle: async (): Promise<{ data: { id: string | null | undefined } | null; error: null }> => {
+        maybeSingle: async (): Promise<{ data: { id: string | null | undefined; note_interne?: string | null } | null; error: null }> => {
           if (filtri.get("company_id") !== "a1") return { data: null, error: null };
           if (tabella === "rate_fornitori") {
             if (filtri.get("updated_at") !== db.versioneRata) return { data: null, error: null };
             db.rataPagata(dati.pagata_il);
           } else {
+            if (!("note_interne" in dati)) return { data: { id: filtri.get("id"), note_interne: db.nota }, error: null };
             if (filtri.get("note_interne") !== db.nota) return { data: null, error: null };
             db.nota = dati.note_interne ?? null;
           }
@@ -40,6 +42,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 beforeEach(() => {
+  sessionStorage.clear();
   db.nota = null;
   db.versioneRata = "2026-11-20T09:00:00Z";
   db.success.mockClear();
@@ -64,18 +67,17 @@ describe("Modifiche concorrenti su note e rate", () => {
     const campo = screen.getByLabelText("Note interne");
     fireEvent.change(campo, { target: { value: "Bozza di questa scheda" } });
     db.nota = "Nota scritta altrove";
-    fireEvent.click(screen.getByRole("button", { name: "Salva la nota" }));
-    await waitFor(() => expect(db.error).toHaveBeenCalledOnce());
+    fireEvent.blur(campo);
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("La nota è cambiata"));
     expect(db.nota).toBe("Nota scritta altrove");
     expect(db.success).not.toHaveBeenCalled();
     rerender(vista(db.nota));
     expect(campo).toHaveValue("Bozza di questa scheda");
-    expect(screen.getByRole("status")).toHaveTextContent("Nota scritta altrove");
+    expect(screen.getByText("Nota scritta altrove")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Salva la nota" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Tieni la mia bozza" }));
-    fireEvent.click(screen.getByRole("button", { name: "Salva la nota" }));
     await waitFor(() => expect(db.nota).toBe("Bozza di questa scheda"));
-    await waitFor(() => expect(db.success).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Salvato"));
     expect(campo).toHaveValue("Bozza di questa scheda");
   });
 

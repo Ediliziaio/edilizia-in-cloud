@@ -135,8 +135,8 @@ export function DettaglioVoceMeseSheet({
             <section>
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Movimenti ({n})", { n: q.data.righe.length })}</h3>
               <ul className="divide-y rounded-xl border">
-                {q.data.righe.map((r) => (
-                  <li key={`${r.source_table}-${r.id}`} className="p-3">
+                {q.data.righe.map((r, indice) => (
+                  <li key={`${r.source_table}-${r.id}-${indice}`} className="p-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">

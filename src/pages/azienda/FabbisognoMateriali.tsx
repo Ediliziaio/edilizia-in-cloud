@@ -21,6 +21,7 @@ import { useFabbisognoMateriali, useImpostaDataFabbisogno, useOrdinaDalFabbisogn
 import { EccezioniOperative } from "@/components/operazioni/EccezioniOperative";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ODA_STATI_EMESSI } from "@/lib/odaStatus";
+import { prezzoNetto } from "@/lib/procurement/spendAnalysis";
 import { ETICHETTA_LIVELLO, proponiFornitori, type AnagraficaFornitore, type FornitoreProposto, type ProvaAcquisto, type ProvaListino } from "@/lib/acquisti/fornitoriSuggeriti";
 import { gruppiDaOrdinare, ordinabile } from "@/lib/acquisti/ordinaDalFabbisogno";
 import { apertaFabbisogno, avanzamentoFasi, differenze, nomeBreve, ETICHETTA_URGENZA, linkMateriali, raggruppaPerFase, raggruppaPerUrgenza, selezionabile, testoLimite, urgenza, type RigaFabbisogno, type Urgenza } from "@/lib/acquisti/fabbisogno";
@@ -103,7 +104,7 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
         db.from("listino_fornitore_voci").select(`codice, descrizione, unita, ${canViewCosts ? "prezzo, sconto_pct, " : ""}listini_fornitore!inner(supplier_id, attivo, valido_dal, valido_al)`)
           .eq("company_id", effectiveCompany!.id).eq("listini_fornitore.attivo", true).limit(3000),
         // Gli ordini emessi: la prova più forte, col prezzo pagato davvero.
-        db.from("purchase_order_items").select("description, sku, unit_of_measure, unit_price, discount_percent, article_template_id, created_at, purchase_orders!inner(supplier_id, status, sent_at)")
+        db.from("purchase_order_items").select("description, sku, unit_of_measure, quantity, unit_price, discount_percent, line_total, price_pending, article_template_id, created_at, purchase_orders!inner(supplier_id, status, sent_at)")
           .eq("company_id", effectiveCompany!.id).in("purchase_orders.status", ODA_STATI_EMESSI).order("created_at", { ascending: false }).limit(1500),
       ]);
       // Una lettura fallita non deve passare per «nessun fornitore da proporre».
@@ -115,8 +116,8 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
       const listini: ProvaListino[] = ((lis.data ?? []) as { codice: string | null; descrizione: string; unita: string | null; prezzo: number | null; sconto_pct: number | null; listini_fornitore: { supplier_id: string; attivo: boolean; valido_dal: string | null; valido_al: string | null } }[])
         .map((v) => ({ supplier_id: v.listini_fornitore.supplier_id, descrizione: v.descrizione, codice: v.codice, unita: v.unita, prezzo: prezzo(v.prezzo), sconto_pct: v.sconto_pct,
           valido_dal: v.listini_fornitore.valido_dal, valido_al: v.listini_fornitore.valido_al, attivo: v.listini_fornitore.attivo }));
-      for (const r of (oda.data ?? []) as { description: string; sku: string | null; unit_of_measure: string | null; unit_price: number | null; discount_percent: number | null; article_template_id: string | null; created_at: string; purchase_orders: { supplier_id: string; sent_at: string | null } }[]) {
-        const netto = r.unit_price != null ? Number(r.unit_price) * (1 - (Number(r.discount_percent) || 0) / 100) : null;
+      for (const r of (oda.data ?? []) as { description: string; sku: string | null; unit_of_measure: string | null; quantity: number | null; unit_price: number | null; discount_percent: number | null; line_total?: number | null; price_pending?: boolean; article_template_id: string | null; created_at: string; purchase_orders: { supplier_id: string; sent_at: string | null } }[]) {
+        const netto = r.price_pending || (r.line_total == null && r.unit_price == null) ? null : prezzoNetto(r);
         acquisti.push({ origine: "ordine", supplier_id: r.purchase_orders.supplier_id, descrizione: r.description, codice: r.sku, unita: r.unit_of_measure,
           prezzo: prezzo(netto), data: r.purchase_orders.sent_at ?? r.created_at, article_template_id: r.article_template_id });
       }

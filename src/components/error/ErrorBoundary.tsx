@@ -1,4 +1,5 @@
 import React from "react";
+import { chunkRecoveryState, MAX_CHUNK_RELOADS, reserveChunkRecovery, navigateChunkRecovery, isChunkRecoveryCurrent, releaseChunkRecovery, resetChunkRecovery, type ChunkRecoveryAttempt } from "@/lib/chunkRecovery";
 import { AlertTriangle, RefreshCw, Home, LifeBuoy, CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -43,6 +44,10 @@ interface State {
  */
 export class ErrorBoundary extends React.Component<Props, State> {
   private chunkReloadScheduled = false;
+  private chunkReloadTimer: number | undefined;
+  private chunkCleanupTimer: number | undefined;
+  private chunkRecoveryGeneration = 0;
+  private chunkReservation: ChunkRecoveryAttempt | null = null;
 
   constructor(props: Props) {
     super(props);
@@ -85,6 +90,9 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
     // Salva componentStack in state per inclusion nel ticket
     this.setState({ componentStack: errorInfo.componentStack?.slice(0, 1500) ?? null });
+
+    // componentDidCatch avviene dopo il commit: render() può essere scartato.
+    if (!this.props.fallback && this.isChunkError(error)) this.scheduleChunkReload();
 
     // Report to system_health_metrics for centralized observability
     this.reportError(error, errorInfo).catch(() => {
@@ -158,7 +166,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
   }
 
   handleReset = () => {
-    this.chunkReloadScheduled = false;
+    this.cancelChunkReload();
     this.setState({
       hasError: false,
       error: null,
@@ -169,6 +177,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
   };
 
   handleGoHome = () => {
+    this.cancelChunkReload();
     this.setState({
       hasError: false,
       error: null,
@@ -178,6 +187,64 @@ export class ErrorBoundary extends React.Component<Props, State> {
     });
     window.location.href = "/";
   };
+
+  componentWillUnmount() {
+    this.cancelChunkReload();
+  }
+
+  private cancelChunkReload() {
+    this.chunkRecoveryGeneration++;
+    if (this.chunkReloadTimer !== undefined) window.clearTimeout(this.chunkReloadTimer);
+    if (this.chunkCleanupTimer !== undefined) window.clearTimeout(this.chunkCleanupTimer);
+    this.chunkReloadTimer = undefined;
+    this.chunkCleanupTimer = undefined;
+    this.chunkReloadScheduled = false;
+    if (this.chunkReservation) releaseChunkRecovery(this.chunkReservation);
+    this.chunkReservation = null;
+  }
+
+  private scheduleChunkReload() {
+    const state = chunkRecoveryState();
+    if (this.chunkReloadScheduled || state.count >= MAX_CHUNK_RELOADS) return;
+    this.chunkReloadScheduled = true;
+    const generation = this.chunkRecoveryGeneration;
+    this.chunkReloadTimer = window.setTimeout(() => {
+      this.chunkReloadTimer = undefined;
+      if (generation === this.chunkRecoveryGeneration) this.triggerChunkReload();
+    }, [1500, 5000, 12000][Math.min(state.count, 2)]);
+  }
+
+  private triggerChunkReload() {
+    const reservation = reserveChunkRecovery();
+    if (!reservation) return;
+    this.chunkReservation = reservation;
+    const generation = this.chunkRecoveryGeneration;
+    const current = () => generation === this.chunkRecoveryGeneration && this.chunkReservation === reservation && isChunkRecoveryCurrent(reservation);
+    let reloadStarted = false;
+    const doReload = () => {
+      if (!current() || reloadStarted) return;
+      reloadStarted = true;
+      if (this.chunkCleanupTimer !== undefined) window.clearTimeout(this.chunkCleanupTimer);
+      this.chunkCleanupTimer = undefined;
+      navigateChunkRecovery(reservation, "_cb");
+    };
+    // La pulizia SW/cache è best effort: non può impedire il recupero.
+    this.chunkCleanupTimer = window.setTimeout(doReload, 1500);
+    Promise.resolve().then(async () => {
+      if (!current()) return;
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        if (!current()) return;
+        await Promise.all(regs.map(r => r.unregister()));
+        if (!current()) return;
+        if (typeof caches !== 'undefined') {
+          const keys = await caches.keys();
+          if (!current()) return;
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+      }
+    }).then(doReload, doReload);
+  }
 
   private isChunkError(error: Error | null): boolean {
     if (!error) return false;
@@ -202,62 +269,15 @@ export class ErrorBoundary extends React.Component<Props, State> {
       // vecchi) → deadlock infinito su "Aggiornamento in corso…".
       // Ora: counter con TTL 5min + bottone manuale dopo 3 tentativi falliti.
       if (this.isChunkError(this.state.error)) {
-        const reloadKey = '_chunk_err_reload_v2';
-        let attemptInfo: { count: number; firstAt: number } = { count: 0, firstAt: Date.now() };
-        try {
-          const raw = sessionStorage.getItem(reloadKey);
-          if (raw) {
-            const parsed = JSON.parse(raw) as { count: number; firstAt: number };
-            // TTL 5min: reset se l'errore è "vecchio"
-            if (Date.now() - parsed.firstAt < 5 * 60 * 1000) {
-              attemptInfo = parsed;
-            }
-          }
-        } catch { /* parse error → reset */ }
-
-        const MAX_AUTO_ATTEMPTS = 3;
+        const attemptInfo = chunkRecoveryState();
+        const MAX_AUTO_ATTEMPTS = MAX_CHUNK_RELOADS;
         const tooManyAttempts = attemptInfo.count >= MAX_AUTO_ATTEMPTS;
-
-        const triggerReload = () => {
-          try {
-            const next = { count: attemptInfo.count + 1, firstAt: attemptInfo.firstAt };
-            sessionStorage.setItem(reloadKey, JSON.stringify(next));
-          } catch { /* ignore */ }
-          const doReload = () => {
-            // Cache-bust via query param per forzare Cloudflare a non riusare cache
-            const url = new URL(window.location.href);
-            url.searchParams.set('_cb', Date.now().toString());
-            window.location.replace(url.toString());
-          };
-          if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.getRegistrations()
-              .then(regs => Promise.all(regs.map(r => r.unregister())))
-              .then(async () => {
-                if (typeof caches !== 'undefined') {
-                  const keys = await caches.keys();
-                  await Promise.all(keys.map(k => caches.delete(k)));
-                }
-              })
-              .then(doReload)
-              .catch(doReload);
-          } else {
-            setTimeout(doReload, 50);
-          }
-        };
 
         // Auto-reload SOLO se sotto la soglia, con backoff crescente: i chunk
         // mancano tipicamente per la finestra di propagazione del deploy
         // (secondi); reload immediati bruciano i 3 tentativi dentro la
         // finestra e portano al blocco manuale senza motivo.
-        const RELOAD_BACKOFF_MS = [1500, 5000, 12000];
         if (!tooManyAttempts) {
-          if (!this.chunkReloadScheduled) {
-            this.chunkReloadScheduled = true;
-            window.setTimeout(
-              triggerReload,
-              RELOAD_BACKOFF_MS[Math.min(attemptInfo.count, RELOAD_BACKOFF_MS.length - 1)],
-            );
-          }
           return (
             <ConLingua>{(t) => (
             <div className="flex flex-col items-center justify-center min-h-[400px] p-8 text-center">
@@ -287,8 +307,8 @@ export class ErrorBoundary extends React.Component<Props, State> {
             <button
               type="button"
               onClick={() => {
-                try { sessionStorage.removeItem(reloadKey); } catch { /* ignore */ }
-                triggerReload();
+                this.cancelChunkReload();
+                if (resetChunkRecovery()) this.triggerChunkReload();
               }}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-medium"
             >

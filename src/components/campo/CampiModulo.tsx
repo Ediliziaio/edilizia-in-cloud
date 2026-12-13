@@ -1,11 +1,16 @@
 /**
  * I campi propri dell'azienda da compilare: nell'app di cantiere e nella finestra dell'ufficio. Usa lo stesso
  * FieldRenderer dei sopralluoghi; i valori restano a chi lo usa e si salvano con il documento.
+ *
+ * Etichetta, aiuto e opzioni si leggono nella lingua di chi compila (`CampoModulo.etichette`, `aiuti`,
+ * `opzioni_lingue`), con l'italiano dove la traduzione manca. Il VALORE salvato resta con l'etichetta italiana:
+ * è la prova di cosa c'era nel modello, e non si ritraduce mai (vedi CampiModuloLettura).
  */
 import { useMemo } from "react";
 import { FieldRenderer } from "@/components/surveys/engine/FieldRenderer";
 import type { FieldDefinition } from "@/types/surveys";
-import { chiaveValore, type CampoModulo } from "../../../supabase/functions/_shared/moduliCantiere";
+import { useLinguaCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { campoInLingua, chiaveValore, type CampoModulo } from "../../../supabase/functions/_shared/moduliCantiere";
 
 interface Props {
   campi: CampoModulo[];
@@ -14,23 +19,32 @@ interface Props {
   mostraErrori?: boolean;
   /** I campi di una fase: ogni valore ha la sua chiave per quella fase. */
   phaseId?: string;
+  /** Per vedere il modulo in una lingua senza cambiare la propria (anteprima delle impostazioni). */
+  lingua?: string;
 }
 
-export function comeDefinizione(c: CampoModulo, chiave: string): FieldDefinition {
+export function comeDefinizione(c: CampoModulo, chiave: string, lingua?: string): FieldDefinition {
+  const l = campoInLingua(c, lingua);
   return {
     key: chiave,
-    label: c.etichetta,
-    type: c.tipo,
-    required: c.obbligatorio,
-    ...(c.aiuto ? { help: c.aiuto } : {}),
-    ...(c.opzioni ? { options: c.opzioni.map(o => ({ value: o, label: o })) } : {}),
+    label: l.etichetta,
+    type: l.tipo,
+    required: l.obbligatorio,
+    ...(l.aiuto ? { help: l.aiuto } : {}),
+    // Il valore salvato è sempre l'opzione italiana: si traduce solo quello che si legge.
+    ...(c.opzioni ? { options: c.opzioni.map((o, i) => ({ value: o, label: l.opzioni?.[i] ?? o })) } : {}),
     ...(c.tipo === "number" ? { step: 0.01 } : {}),
     ...(c.unita ? { placeholder: c.unita } : {}),
   };
 }
 
-export function CampiModulo({ campi, valori, onChange, mostraErrori, phaseId }: Props) {
-  const definizioni = useMemo(() => campi.map(c => comeDefinizione(c, chiaveValore(c.chiave, phaseId))), [campi, phaseId]);
+export function CampiModulo({ campi, valori, onChange, mostraErrori, phaseId, lingua }: Props) {
+  const { lingua: linguaAttiva } = useLinguaCampo();
+  const codice = lingua ?? linguaAttiva.codice;
+  const definizioni = useMemo(
+    () => campi.map(c => comeDefinizione(c, chiaveValore(c.chiave, phaseId), codice)),
+    [campi, phaseId, codice],
+  );
   if (campi.length === 0) return null;
   return (
     <div className="grid grid-cols-12 gap-3">

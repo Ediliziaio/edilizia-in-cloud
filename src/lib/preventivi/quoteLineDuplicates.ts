@@ -2,6 +2,7 @@ import type { ChatDocument, ChatLine } from "./quoteChatDocument";
 import { quoteMentionedRooms } from "../../../supabase/functions/_shared/quoteRoomMemory";
 import { catalogueUnit } from "../../../supabase/functions/_shared/quoteCatalogue";
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const sameNativeScope=(a:ChatLine,b:ChatLine)=>!a.nativeChapter?.trim()||!b.nativeChapter?.trim()||norm(a.nativeChapter)===norm(b.nativeChapter);
 export function sameQuoteLineIdentity(a: Pick<ChatLine, "title" | "unit" | "description" | "quantity" | "quantityBasis">, b: Pick<ChatLine, "title" | "unit" | "description" | "quantity" | "quantityBasis">) {
   return norm(a.title) === norm(b.title) && catalogueUnit(a.unit) === catalogueUnit(b.unit) && norm(a.description) === norm(b.description) && a.quantity === b.quantity && norm(a.quantityBasis) === norm(b.quantityBasis);
 }
@@ -13,7 +14,14 @@ export function quoteLineOverlaps(doc: ChatDocument): QuoteOverlap[] {
   const groups: QuoteOverlap[] = [];
   const titles = new Map<string, ChatLine[]>();
   for (const l of active) { const key = `${norm(l.title)}:${catalogueUnit(l.unit)}`; titles.set(key, [...(titles.get(key) ?? []), l]); }
-  for (const same of titles.values()) if (same.length > 1) groups.push({ parentId: same[0].id, childIds: same.slice(1).map(l => l.id), reason: "Stesso titolo e unità su più righe. Se sono opere distinte, rinominale; altrimenti scegli la sostituzione, senza sommarle automaticamente." });
+  for (const same of titles.values()) {
+    // Unknown scope remains a conservative warning. Distinct known native
+    // chapters (e.g. floors/rooms in an imported bill) are separate work.
+    const scopes=new Map<string,ChatLine[]>();
+    const unknown=same.some(l=>!l.nativeChapter?.trim());
+    for(const line of same){const key=unknown?'':norm(line.nativeChapter!);scopes.set(key,[...(scopes.get(key)??[]),line]);}
+    for(const scoped of scopes.values())if(scoped.length>1)groups.push({ parentId: scoped[0].id, childIds: scoped.slice(1).map(l => l.id), reason: "Stesso titolo e unità nello stesso ambito o senza un capitolo distinto. Verifica le righe prima di sommarle o sostituirle." });
+  }
   // Composite headings and newly generated details can carry different IDs.
   // Offer an explicit replacement, never sum or silently delete the parent.
   for (const parent of active) {
@@ -22,7 +30,7 @@ export function quoteLineOverlaps(doc: ChatDocument): QuoteOverlap[] {
       : /^(?:elettrico nuovo bagno|impianto elettrico(?: bagno)?)$/.test(title) ? [/prese|punt.*presa/, /punt.*luce/, /punt.*comando|comando (?:elettric|luce)|interruttor/]
       : /preparazione.*support.*(?:e|formazione).*letto/.test(title) ? [/preparazione.*support/, /letto.*posa/] : null;
     if (!families) continue;
-    const children = active.filter(l => l.id !== parent.id && !families.every(f => f.test(norm(l.title))) && families.some(f => f.test(norm(l.title))) && !/rimozione|demolizione/.test(norm(l.title)));
+    const children = active.filter(l => l.id !== parent.id && sameNativeScope(parent,l) && !families.every(f => f.test(norm(l.title))) && families.some(f => f.test(norm(l.title))) && !/rimozione|demolizione/.test(norm(l.title)));
     const named = [...new Set(children.flatMap(l => quoteMentionedRooms(l.title)))];
     const compatible = children.filter(l => { const r = quoteMentionedRooms(l.title); return !rooms.length ? named.length <= 1 : !r.length || r.length === 1 && r[0] === rooms[0]; });
     if (families.every(f => compatible.some(l => f.test(norm(l.title))))) groups.push({ parentId: parent.id, childIds: compatible.map(l => l.id), reason: 'Voce composita e dettagli delle sue componenti: sostituisci la generica solo dopo aver verificato che il perimetro sia coperto, senza sommare entrambi.' });
@@ -31,7 +39,7 @@ export function quoteLineOverlaps(doc: ChatDocument): QuoteOverlap[] {
     const title = norm(parent.title);
     if (!/\bsanitari\b/.test(title) || /\b(?:rimozione|demolizione|trasporto|smaltimento|sigillature|sigillatura|raccordi|silicone|collaudo|prove|wc|bidet|lavabo|doccia)\b/.test(title)) continue;
     const rooms = quoteMentionedRooms(parent.title);
-    const children = active.filter(l => l.id !== parent.id && /\b(?:wc|bidet|lavabo|doccia)\b/.test(norm(l.title)) && !/rimozione|demolizione|smaltimento/.test(norm(l.title)));
+    const children = active.filter(l => l.id !== parent.id && sameNativeScope(parent,l) && /\b(?:wc|bidet|lavabo|doccia)\b/.test(norm(l.title)) && !/rimozione|demolizione|smaltimento/.test(norm(l.title)));
     const childRooms = [...new Set(children.flatMap(l => quoteMentionedRooms(l.title)))];
     if (!rooms.length && childRooms.length > 1) continue;
     const compatible = children.filter(l => { const r = quoteMentionedRooms(l.title); return !rooms.length ? !r.length || childRooms.length <= 1 : r.length === 1 && r[0] === rooms[0]; });

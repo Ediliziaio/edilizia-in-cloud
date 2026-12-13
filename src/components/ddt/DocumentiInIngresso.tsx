@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -230,6 +230,12 @@ export function nomeDocumentoInIngresso(j: Pick<DocumentoPersistente, "files" | 
   return `Bolla ${fonte} del ${data}`;
 }
 
+export const COLONNE_DDT = ["numero", "stato", "data", "fornitore", "oda", "commessa", "corriere", "magazzino", "allegati", "quantita", "azioni"] as const;
+
+function inOrdine(chiavi: readonly string[], celle: Record<string, ReactNode>) {
+  return chiavi.map((k) => <Fragment key={k}>{celle[k]}</Fragment>);
+}
+
 export function RigaDocumentoInIngresso({
   documento: j,
   apri,
@@ -237,8 +243,11 @@ export function RigaDocumentoInIngresso({
   riprovando,
   colonnaSelezione = false,
   duplicato,
+  colonne = COLONNE_DDT,
 }: {
   colonnaSelezione?: boolean;
+  /** Colonne scelte nell'elenco DDT, nello stesso ordine della testata. */
+  colonne?: readonly string[];
   documento: DocumentoPersistente;
   apri: (j: DocumentoPersistente) => void;
   riprova: (j: DocumentoPersistente) => Promise<void>;
@@ -284,6 +293,8 @@ export function RigaDocumentoInIngresso({
       }}
     >
       {colonnaSelezione && <td title={t("Il documento deve essere registrato prima della gestione del DDT")}>—</td>}
+      {inOrdine(colonne, {
+      numero: (
       <td className="p-3">
         {/* Una riga sola, alta come quella dei DDT registrati (25/11/2026): nome, da dove arriva e,
             se serve, l'etichetta «Possibile duplicato» che apre il confronto. Prima erano tre righe. */}
@@ -311,14 +322,24 @@ export function RigaDocumentoInIngresso({
           </div>
         )}
       </td>
+      ),
+      stato: (
       <td className="p-3">
         <StatoDocumentoInIngresso piccolo stato={j.status} />
       </td>
+      ),
+      data: (
       <td className="p-3 text-xs text-muted-foreground">
         {new Date(j.created_at).toLocaleDateString(intlCampo())}
       </td>
+      ),
+      fornitore: (
       <td className="p-3 text-xs text-muted-foreground">{t("Da riconoscere")}</td>
+      ),
+      oda: (
       <td className="p-3 text-muted-foreground">—</td>
+      ),
+      commessa: (
       <td className="p-3 text-xs">
         {destinazioneDocumento(j) === "magazzino" && !j.order_id ? (
           <span className="text-muted-foreground">{t("In magazzino")}</span>
@@ -333,12 +354,22 @@ export function RigaDocumentoInIngresso({
           <span className="text-muted-foreground">{t("Da associare")}</span>
         )}
       </td>
+      ),
+      corriere: (
       <td className="p-3 text-muted-foreground">—</td>
+      ),
+      magazzino: (
       <td className="p-3 text-xs text-muted-foreground">{t("Da confermare")}</td>
+      ),
+      allegati: (
       <td className="p-3 text-center text-xs">{j.files.length}</td>
+      ),
+      quantita: (
       <td className="p-3 text-right text-xs text-muted-foreground">
         {t("Da confermare")}
       </td>
+      ),
+      azioni: (
       <td className="p-3">
         {inLettura ? (
           <ProgressiveFluxLoader className="min-w-28" label={t("Analisi in corso…")} ariaLabel={t("Avanzamento analisi DDT")} />
@@ -379,6 +410,8 @@ export function RigaDocumentoInIngresso({
           </div>
         )}
       </td>
+      ),
+      })}
     </tr>
   );
 }

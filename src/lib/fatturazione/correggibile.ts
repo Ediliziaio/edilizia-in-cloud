@@ -8,9 +8,10 @@
  *
  * Questa è la stessa regola che il database applica nel trigger `documenti_fiscali_proteggi_emessi`
  * (migrazione 20290418100000). Qui serve a decidere se mostrare i campi aperti; l'ultima parola
- * resta al database, che controlla anche due cose che il documento da solo non dice: se è partita
- * un'email al cliente e se esiste una nota di credito che la cita. Nei casi rari in cui quelle
- * scattano, il salvataggio viene rifiutato con il motivo scritto.
+ * resta al database, che controlla anche le note di credito collegate. Una email al cliente
+ * non equivale a una trasmissione allo SDI e non blocca le correzioni del contenuto.
+ * La cancellazione e il riutilizzo del numero mantengono invece la regola più restrittiva
+ * «mai uscita»: l'email continua a impedirli. Numero e data di emissione restano protetti.
  */
 
 /**

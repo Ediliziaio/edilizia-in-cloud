@@ -937,7 +937,7 @@ export function BankReconciliationWorkspace({
           {invalid.length > 0 && (
             <p role="status" className="mb-3 flex gap-2 text-xs text-amber-800">
               <AlertTriangle className="h-4 w-4 shrink-0" />
-              {tr("{n} movimenti da completare: {problema}", { n: invalid.length, problema: String(invalid[0].problem ?? "") })}
+              {tr("{n} movimenti da completare: {problema}", { n: invalid.length, problema: tr(String(invalid[0].problem ?? "")) })}
             </p>
           )}
           <div className="flex flex-wrap items-center justify-between gap-3">

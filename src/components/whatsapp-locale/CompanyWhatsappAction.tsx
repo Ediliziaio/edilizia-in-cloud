@@ -1,9 +1,10 @@
+import { refreshCompanyWhatsappConversations } from "@/lib/companyWhatsappRefresh";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { CompanyWhatsappContextHistory } from "./CompanyWhatsappContextHistory";
-import { MessageCircle, Paperclip } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import { toast } from "sonner";
-import { usePermissions } from "@/hooks/usePermissions";
+import { useCompanyWhatsappContextPermission } from "@/hooks/useCompanyWhatsappContextPermission";
 import {
   companyWaInvoke,
   useCompanyWhatsappLocale,
@@ -17,9 +18,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CompanyWhatsappEditor } from "./CompanyWhatsappEditor";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+
 
 export type CompanyWhatsappContextType =
   | "customer"
@@ -34,7 +36,7 @@ export interface CompanyWhatsappContext {
   type: CompanyWhatsappContextType;
   id: string;
 }
-interface Props {
+export interface CompanyWhatsappActionProps {
   companyId: string | null | undefined;
   context: CompanyWhatsappContext;
   recipientLabel?: string;
@@ -42,26 +44,16 @@ interface Props {
   initialText?: string;
   canSend?: boolean;
   compact?: boolean;
+  embedded?: boolean;
+  onSent?: () => void;
   document?: { name: string; generate: () => Promise<Blob> };
 }
 
 /** The context id is the authority. The server resolves both ownership and
  * destination afresh; a phone shown by a page is never used as a send override. */
-export function CompanyWhatsappAction(props: Props) {
-  const p = usePermissions();
-  const permission: Record<CompanyWhatsappContextType, boolean> = {
-    customer: p.canEditCustomers,
-    opportunity: p.canEditMarketingOpportunities,
-    appointment: !p.solaLettura &&
-      (p.canEditOrders || p.canEditMarketingOpportunities),
-    quote: p.canEditPreventivi,
-    order: p.canEditOrders,
-    supplier: p.canManageSuppliers,
-    employee: p.canEditOperai || p.canEditPersone,
-    team: p.canEditSettingsOrders,
-  };
-  const allowed = !p.isLoading && !p.solaLettura &&
-    permission[props.context.type];
+
+export function CompanyWhatsappAction(props: CompanyWhatsappActionProps) {
+  const allowed = useCompanyWhatsappContextPermission(props.context.type);
   if (!props.companyId || !allowed) return null;
   return (
     <CompanyWhatsappActionInner
@@ -80,9 +72,11 @@ function CompanyWhatsappActionInner(
     recipientPhone,
     initialText = "",
     compact,
+    embedded = false,
+    onSent,
     document,
     canSend = true,
-  }: Props & { companyId: string },
+  }: CompanyWhatsappActionProps & { companyId: string },
 ) {
   const status = useCompanyWhatsappLocale(companyId);
   const queryClient = useQueryClient();
@@ -176,21 +170,16 @@ function CompanyWhatsappActionInner(
         }
       }
       await companyWaInvoke("send_context", companyId, payload);
+      // A closed dialog must still refresh the company that actually sent it.
+      void refreshCompanyWhatsappConversations(queryClient, companyId);
       if (!mounted.current) return;
       request.current = null;
-      void queryClient.invalidateQueries({
-        queryKey: [
-          "company-openwa-context-history",
-          companyId,
-          context.type,
-          context.id,
-        ],
-      });
       setText("");
       setFile(null);
       generatedRecipient.current = null;
       setOpen(false);
       toast.success("Messaggio accettato da WhatsApp Locale");
+      onSent?.();
     } catch (e) {
       if (mounted.current) toast.error((e as Error).message);
     } finally {
@@ -199,145 +188,42 @@ function CompanyWhatsappActionInner(
     }
   };
   if (!canSendNow && !status.data?.history_allowed) return null;
-  return (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        size={compact ? "sm" : "default"}
-        onClick={() => setOpen(true)}
-      >
-        <MessageCircle className="mr-2 h-4 w-4" />{canSendNow ? "WhatsApp Locale" : "Storico WhatsApp Locale"}
-      </Button>
-      <Dialog
-        open={open}
-        onOpenChange={(v) => {
-          if (!busy) setOpen(v);
-        }}
-      >
-        <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{canSendNow ? "Scrivi con WhatsApp Locale" : "Storico WhatsApp Locale"}</DialogTitle>
-            <DialogDescription>
-              {canSendNow ? "Invio dal numero aziendale collegato. Il destinatario viene verificato sulla scheda salvata." : "Gli invii sono disabilitati. Puoi consultare lo storico di questa scheda."}
-            </DialogDescription>
-          </DialogHeader>
-          {canSendNow && <div className="space-y-4">
-            <p className="break-words text-sm">
-              Destinatario:{" "}
-              <strong>{recipientLabel || "Recapito della scheda"}</strong>
-              {recipientPhone ? ` · ${recipientPhone}` : ""}
-            </p>
-            <div className="space-y-1">
-              <Label htmlFor={`wa-sender-${context.id}`}>Numero mittente</Label>
-              <select
-                id={`wa-sender-${context.id}`}
-                className="w-full rounded border bg-background p-2"
-                value={sessionId}
-                disabled={busy}
-                onChange={(e) => {
-                  setSelected(e.target.value);
-                  changeDraft();
-                }}
-              >
-                <option value="">Seleziona un numero collegato</option>
-                {sessions.map((s) => (
-                  <option
-                    key={s.id}
-                    value={s.id}
-                    disabled={s.state !== "connected"}
-                  >
-                    {s.phone ? `+${s.phone}` : "Numero da verificare"}
-                    {s.state !== "connected" ? " · non connesso" : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {!ready && (
-              <p role="status" className="text-sm text-muted-foreground">
-                Collega un numero dalle Integrazioni oppure seleziona una
-                sessione connessa.
-              </p>
-            )}
-            <div className="space-y-1">
-              <Label htmlFor={`wa-text-${context.id}`}>Messaggio</Label>
-              <Textarea
-                id={`wa-text-${context.id}`}
-                value={text}
-                disabled={busy}
-                maxLength={file ? 1024 : 4096}
-                onChange={(e) => {
-                  setText(e.target.value);
-                  changeDraft();
-                }}
-              />
-            </div>
-            {document && (
-              <div className="space-y-1">
-                <Button type="button" variant="outline" disabled={busy}
-                  onClick={() => void prepareDocument()}>
-                  Prepara PDF della scheda
-                </Button>
-                <p className="text-xs text-muted-foreground">
-                  Il PDF viene preparato solo su richiesta. Controlla l’allegato prima di inviarlo.
-                </p>
-              </div>
-            )}
-            {file && <div className="flex items-center justify-between gap-2 text-sm">
-              <span className="break-all">Allegato: {file.name}</span>
-              <Button type="button" variant="ghost" size="sm" disabled={busy}
-                onClick={() => { setFile(null); generatedRecipient.current = null; changeDraft(); }}>Rimuovi allegato</Button>
-            </div>}
-            <div className="space-y-1">
-              <Label
-                htmlFor={`wa-file-${context.id}`}
-                className="flex items-center gap-1"
-              >
-                <Paperclip className="h-3 w-3" />Foto o PDF, massimo 8 MB
-              </Label>
-              <Input
-                key={file?.name ?? "empty"}
-                id={`wa-file-${context.id}`}
-                type="file"
-                accept="image/jpeg,image/png,image/webp,application/pdf"
-                disabled={busy}
-                onChange={(e) => {
-                  generatedRecipient.current = null;
-                  setFile(e.target.files?.[0] ?? null);
-                  changeDraft();
-                }}
-              />
-            </div>
-            <p className="text-xs text-muted-foreground">
-              L’eventuale documento va allegato esplicitamente. Un esito incerto
-              non viene reinviato automaticamente; controlla la conversazione
-              prima di creare un nuovo invio.
-            </p>
-          </div>}
-          <CompanyWhatsappContextHistory
-            companyId={companyId}
-            context={context}
-            open={open}
-          />
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={() => setOpen(false)}
-            >
-              Annulla
-            </Button>
-            {canSendNow && <Button
-              type="button"
-              disabled={busy || !ready || (!text.trim() && !file)}
-              onClick={() => void send()}
-            >
-              {busy ? "Invio in corso…" : "Invia con WhatsApp Locale"}
-            </Button>}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
+  const content = <div className="space-y-4">
+    {canSendNow && <>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/20 p-3">
+        <div className="min-w-0 text-sm"><p className="text-xs text-muted-foreground">Destinatario</p><strong>{recipientLabel || "Recapito della scheda"}</strong><p className="text-xs text-muted-foreground">{recipientPhone || "Numero verificato sulla scheda salvata"}</p></div>
+        <div className="min-w-[220px] space-y-1">
+          <Label htmlFor={`wa-sender-${context.id}`} className="text-xs text-muted-foreground">Numero mittente</Label>
+          <Select value={sessionId} disabled={busy} onValueChange={value => { setSelected(value); changeDraft(); }}>
+            <SelectTrigger id={`wa-sender-${context.id}`}><SelectValue placeholder="Seleziona un numero collegato" /></SelectTrigger>
+            <SelectContent>{sessions.map(s => <SelectItem key={s.id} value={s.id} disabled={s.state !== "connected"}>{s.phone ? `+${s.phone}` : "Numero da verificare"}{s.state !== "connected" ? " · non connesso" : ""}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+      </div>
+      {!ready && <p role="status" className="rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">Collega un numero dalle Integrazioni oppure seleziona una sessione connessa.</p>}
+      <CompanyWhatsappEditor text={text} onTextChange={value => { setText(value); changeDraft(); }} file={file}
+        onFileChange={value => { generatedRecipient.current = null; setFile(value); changeDraft(); }}
+        busy={busy} disabled={!ready} onSend={() => void send()}
+        documentAction={document && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => void prepareDocument()}>Prepara PDF della scheda</Button>} />
+    </>}
+    <details className="rounded-xl border p-3"><summary className="cursor-pointer text-sm font-medium">Conversazione della scheda</summary>
+      <CompanyWhatsappContextHistory companyId={companyId} context={context} open={embedded || open} />
+    </details>
+    <p className="text-[11px] text-muted-foreground">Un esito incerto non viene reinviato automaticamente. Controlla la conversazione prima di creare un nuovo invio.</p>
+  </div>;
+  if (embedded) return content;
+  return <>
+    <Button type="button" variant="outline" size={compact ? "sm" : "default"} onClick={() => setOpen(true)}>
+      <MessageCircle className="mr-2 h-4 w-4" />{canSendNow ? "WhatsApp Locale" : "Storico WhatsApp Locale"}
+    </Button>
+    <Dialog open={open} onOpenChange={v => { if (!busy) setOpen(v); }}>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader><DialogTitle>{canSendNow ? "Scrivi con WhatsApp Locale" : "Storico WhatsApp Locale"}</DialogTitle>
+          <DialogDescription>Invio dal numero aziendale collegato. Il destinatario viene verificato sulla scheda salvata.</DialogDescription>
+        </DialogHeader>
+        {content}
+        <DialogFooter><Button type="button" variant="outline" disabled={busy} onClick={() => setOpen(false)}>Chiudi</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  </>;
 }

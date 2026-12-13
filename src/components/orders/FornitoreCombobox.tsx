@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Popover,
   PopoverTrigger,
@@ -8,7 +8,6 @@ import {
   Command,
   CommandInput,
   CommandList,
-  CommandEmpty,
   CommandGroup,
   CommandItem,
 } from "@/components/ui/command";
@@ -17,20 +16,43 @@ import { Check, ChevronsUpDown } from "lucide-react";
 import { emailPerOrdini } from "@/lib/suppliers/anagraficaFornitore";
 import type { FornitoreDocumento } from "@/lib/documentiOperativi/fornitore";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { filtroRicercaComando } from "@/lib/search/commandFilter";
 export function FornitoreCombobox({
   fornitori,
   value,
   onChange,
+  isLoading = false,
+  isError = false,
+  onRetry,
 }: {
   fornitori: FornitoreDocumento[];
   value: string;
   onChange: (id: string) => void;
+  isLoading?: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const [ricerca, setRicerca] = useState("");
   const scelto = fornitori.find((s) => s.id === value);
+  // Testo, righe ed esito vuoto dipendono dallo stesso stato React, anche quando
+  // l'anagrafica arriva dopo che la persona ha già cominciato a scrivere.
+  const risultati = useMemo(() => fornitori
+    .filter((s) => s.is_active !== false)
+    .map((s) => {
+      const email = emailPerOrdini({ ...s, email: s.email ?? null });
+      const testo = [s.name, email, s.email, s.vat_number].filter(Boolean).join(" ");
+      return { s, email, score: filtroRicercaComando(testo, ricerca) };
+    })
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score), [fornitori, ricerca]);
+  const chiudi = () => { setOpen(false); setRicerca(""); };
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={(aperto) => {
+      setOpen(aperto);
+      if (!aperto) setRicerca("");
+    }}>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -50,40 +72,48 @@ export function FornitoreCombobox({
         className="w-[--radix-popover-trigger-width] p-0"
         align="start"
       >
-        <Command>
-          <CommandInput placeholder={t("Cerca nome, email o partita IVA…")} />
-          <CommandList>
-            <CommandEmpty>{t("Nessun fornitore trovato.")}</CommandEmpty>
-            <CommandGroup>
-              {fornitori
-                .filter((s) => s.is_active !== false)
-                .map((s) => {
-                  const email = emailPerOrdini({
-                    ...s,
-                    email: s.email ?? null,
-                  });
-                  return (
-                    <CommandItem
-                      key={s.id}
-                      value={[s.id, s.name, email, s.vat_number]
-                        .filter(Boolean)
-                        .join(" ")}
-                      onSelect={() => {
-                        onChange(s.id);
-                        setOpen(false);
-                      }}
-                    >
-                      <span className="min-w-0">
-                        <span className="block truncate">{s.name}</span>
-                        <span className="block truncate text-xs text-slate-500">
-                          {email || t("Email non registrata")}
-                        </span>
+        <Command shouldFilter={false}>
+          <CommandInput
+            value={ricerca}
+            onValueChange={setRicerca}
+            aria-label={t("Cerca nome, email o partita IVA…")}
+            placeholder={t("Cerca nome, email o partita IVA…")}
+          />
+          <CommandList aria-busy={isLoading}>
+            {isLoading ? (
+              <p role="status" className="py-6 text-center text-sm">{t("Caricamento fornitori…")}</p>
+            ) : isError ? (
+              <div role="alert" className="p-3 text-sm">
+                {t("Elenco fornitori non disponibile.")}
+                {onRetry && <Button type="button" variant="link" size="sm" onClick={onRetry} onKeyDown={(event) => {
+                  // Invio deve attivare il bottone, non la selezione delle voci di cmdk.
+                  if (event.key === "Enter") event.stopPropagation();
+                }}>{t("Riprova fornitori")}</Button>}
+              </div>
+            ) : risultati.length === 0 ? (
+              <p role="status" className="py-6 text-center text-sm">{t("Nessun fornitore trovato.")}</p>
+            ) : (
+              <CommandGroup>
+                {risultati.map(({ s, email }) => (
+                  <CommandItem
+                    key={s.id}
+                    value={s.id}
+                    onSelect={() => {
+                      onChange(s.id);
+                      chiudi();
+                    }}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate">{s.name}</span>
+                      <span className="block truncate text-xs text-slate-500">
+                        {email || t("Email non registrata")}
                       </span>
-                      {s.id === value && <Check className="ml-auto h-4 w-4" />}
-                    </CommandItem>
-                  );
-                })}
-            </CommandGroup>
+                    </span>
+                    {s.id === value && <Check className="ml-auto h-4 w-4" />}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
           </CommandList>
         </Command>
       </PopoverContent>

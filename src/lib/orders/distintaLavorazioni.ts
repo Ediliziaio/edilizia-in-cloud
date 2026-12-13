@@ -29,6 +29,23 @@ export interface EconomiaDistinta {
   vociSenzaCosto?: number;
 }
 
+/**
+ * Il margine di una fase nella tabella delle lavorazioni (07/12/2026, al posto del riepilogo
+ * «Economia delle fasi»), con la stessa regola: sul consuntivo a fase chiusa o già oltre il
+ * previsto, altrimenti sul previsto. Senza venduto, o senza il costo su cui si calcola, non
+ * c'è: un 100% sarebbe un margine apparente. Con un previsto incompleto, quello previsto non c'è.
+ */
+export function margineFase(e: EconomiaDistinta | undefined, completata: boolean): { pct: number; su: "consuntivo" | "previsto" } | null {
+  if (!e || !(e.venduto > 0)) return null;
+  if (!completata && e.costoPrevisto === 0 && e.costoConsuntivo === 0) return null;
+  const sulConsuntivo = completata || (e.costoPrevisto > 0 && e.costoConsuntivo > e.costoPrevisto);
+  if (!sulConsuntivo && e.costoIncompleto) return null;
+  const costo = sulConsuntivo ? e.costoConsuntivo : e.costoPrevisto;
+  // Una fase chiusa senza un costo registrato non ha reso il 100%: mancano i costi.
+  if (costo === 0) return null;
+  return { pct: Math.round(((e.venduto - costo) / e.venduto) * 1000) / 10, su: sulConsuntivo ? "consuntivo" : "previsto" };
+}
+
 export interface VoceDistinta {
   id: string;
   phase_id: string;

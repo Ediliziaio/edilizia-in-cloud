@@ -1,3 +1,4 @@
+import { ConversazioniDocumentoDialog } from "@/components/conversazioni/ConversazioniDocumentoDialog";
 import { letturaSenzaPrezzi } from "@/lib/acquisti/letturaSenzaPrezzi";
 import { CampoVoceRdo } from "@/components/rdo/CampoVoceRdo";
 import { DocumentoAnteprimaDialog } from "@/components/acquisti/DocumentoAnteprimaDialog";
@@ -99,7 +100,7 @@ export default function SupplierRfqDetail() {
       return data ?? [];
     },
   });
-  const { suppliers } = useOperationalSuppliers();
+  const { suppliers, isLoading: suppliersLoading, isError: suppliersError, refetch: refetchSuppliers } = useOperationalSuppliers();
 
   const supplierIds=fornitori.map(f=>f.supplier_id);
   const {data:anagrafiche=[],isFetching:loadingAnagrafiche,isError:erroreAnagrafiche,refetch:ricaricaAnagrafiche}=useQuery({
@@ -120,6 +121,7 @@ export default function SupplierRfqDetail() {
   // Un fornitore aperto alla volta; con un solo fornitore è aperto da subito.
   // undefined = nessuna scelta fatta ancora.
   const [fornitoreAperto, setFornitoreAperto] = useState<string | null | undefined>(undefined);
+  const [conversazioneCon,setConversazioneCon]=useState<RfqSupplier|null>(null);
   const [inviaA, setInviaA] = useState<RfqSupplier | null>(null);
   const [aggiudicaA, setAggiudicaA] = useState<RfqSupplier | null>(null);
   const [estraiDa, setEstraiDa] = useState<RfqSupplier | null>(null);
@@ -387,8 +389,8 @@ export default function SupplierRfqDetail() {
             ) : (
               <div className="divide-y rounded-md border">
                 {items.map((it, n) => (
-                  <div key={it.id} className="flex items-center gap-2 px-2 py-1.5">
-                    <span className="w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{n + 1}</span>
+                  <div key={it.id} className="flex items-start gap-2 px-2 py-1.5">
+                    <span className="mt-2 w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{n + 1}</span>
                     <CampoVoceRdo campo="descrizione" valore={it.descrizione} disabled={!modificabile} onSave={value=>updateItem.mutateAsync({id:it.id,updates:{descrizione:value}})} />
                     <CampoVoceRdo campo="quantita" valore={Number(it.quantita)} disabled={!modificabile} onSave={value=>updateItem.mutateAsync({id:it.id,updates:{quantita:value}})} />
                     <CampoVoceRdo campo="unita_misura" valore={it.unita_misura ?? "pz"} disabled={!modificabile} onSave={value=>updateItem.mutateAsync({id:it.id,updates:{unita_misura:value}})} />
@@ -448,7 +450,7 @@ export default function SupplierRfqDetail() {
                   <tbody>
                     {items.map((it) => (
                       <tr key={it.id} className="border-b">
-                        <td className="p-2 pl-3">{it.descrizione}{it.misure_testo && <span className="mt-0.5 block whitespace-pre-line text-xs text-muted-foreground">{it.misure_testo}</span>}</td>
+                        <td className="p-2 pl-3"><span className="block whitespace-pre-wrap">{it.descrizione}</span>{it.misure_testo && <span className="mt-0.5 block whitespace-pre-line text-xs text-muted-foreground">{it.misure_testo}</span>}</td>
                         <td className="p-2 text-right text-slate-500">
                           {Number(it.quantita).toLocaleString(intlCampo())} {it.unita_misura ?? tTesto("pz")}
                         </td>
@@ -644,6 +646,7 @@ export default function SupplierRfqDetail() {
                         </span>
                       </span>
                     </button>
+                    <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={()=>setConversazioneCon(f)}>{tTesto("Conversazioni")}</Button>
                     {!chiusa && f.status === "risposta" && (
                       <Button
                         size="sm"
@@ -882,7 +885,7 @@ export default function SupplierRfqDetail() {
 
               {!chiusa && (
                 <div className="flex gap-2 pt-1">
-                  <FornitoreCombobox value={nuovoFornitore} onChange={setNuovoFornitore} fornitori={suppliers.filter(s=>s.is_active && !fornitori.some(f=>f.supplier_id===s.id))}/>
+                  <FornitoreCombobox value={nuovoFornitore} onChange={setNuovoFornitore} fornitori={suppliers.filter(s=>s.is_active && !fornitori.some(f=>f.supplier_id===s.id))} isLoading={suppliersLoading} isError={suppliersError} onRetry={() => void refetchSuppliers()}/>
 
                   <Button
                     size="sm"
@@ -905,6 +908,7 @@ export default function SupplierRfqDetail() {
 
       {/* Invio al singolo fornitore: stesso compositore del resto dell'app. */}
       <StoricoAcquistiCard tipo="rdo" id={rfq.id} rigaSeVuoto revisionKey={JSON.stringify([rfq,items,fornitori,quotes])}/>
+      {conversazioneCon && effectiveCompany && <ConversazioniDocumentoDialog open onOpenChange={open=>{if(!open)setConversazioneCon(null);}} companyId={effectiveCompany.id} persona={{tipo:"fornitore",id:conversazioneCon.supplier_id,nome:conversazioneCon.suppliers?.name??tTesto("Fornitore"),email:conversazioneCon.suppliers?.email??null}} documento={{tipo:"rdo",id:rfq.id,numero:rfq.rfq_number}} onScrivi={()=>{setSendMode("testo");setInviaA(conversazioneCon);}}/>}
       {previewFor&&<DocumentoAnteprimaDialog documento={documentoInvio(previewFor)} onClose={()=>setPreviewFor(null)}/>}
       {inviaA && (
         <DocumentoEmailDialog

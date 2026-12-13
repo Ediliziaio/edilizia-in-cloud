@@ -602,6 +602,7 @@ export default function TermoidraulicoWizard() {
             initialDirty={statoComputo === "modifiche"}
             aiContext={{ module: "termoidraulico", title: model?.title ?? "Termoidraulico", project: { ...detail.progetto, ...form }, template: templatePdf, media: detail.media }}
             model={model}
+            media={detail.media}
           />
         )}
         {currentStep === "media" && id && detail && (

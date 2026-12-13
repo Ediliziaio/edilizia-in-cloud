@@ -413,7 +413,8 @@ export default function MarketingCalendarsConfig() {
       const { data: creato, error } = await supabase.from("marketing_calendars").insert({
         company_id: effectiveCompanyId,
         created_by: user.id,
-        ...(wizardCreate?{booking_settings:{...DEFAULT_BOOKING_SETTINGS,published:false}}:{}),
+        ...(data.save_as_draft ? { is_active: false } : {}),
+        ...((wizardCreate || data.save_as_draft) ? { booking_settings: { ...DEFAULT_BOOKING_SETTINGS, published: false } } : {}),
         name,
         description: data.description || null,
         color: data.color || null,
@@ -472,7 +473,7 @@ export default function MarketingCalendarsConfig() {
           day_of_week: giorno,
           start_time: "09:00",
           end_time: "18:00",
-          is_enabled: giorno >= 1 && giorno <= 5,
+          is_enabled: !data.save_as_draft && giorno >= 1 && giorno <= 5,
           specific_date: null as string | null,
         }));
         const { error: errFasce } = await supabase.from("marketing_calendar_availability").insert(fasce);
@@ -494,7 +495,9 @@ export default function MarketingCalendarsConfig() {
       const vaiAgliOrari = esito?.id
         ? { label: t("Cambia gli orari"), onClick: () => { setSelectedCalendarId(esito.id!); handleTabChange("availability"); } }
         : undefined;
-      if (esito?.orariCreati === false) {
+      if (data.save_as_draft) {
+        toast.success(t("Bozza calendario salvata"), { description: t("Il calendario è inattivo e non pubblico. Configura gli orari prima di attivarlo."), action: vaiAgliOrari });
+      } else if (esito?.orariCreati === false) {
         toast.warning(t("Calendario creato, orari non salvati"), { description: t("Imposta gli orari dalla scheda «Orari», altrimenti nessuno potrà prenotare."), action: vaiAgliOrari });
       } else {
         toast.success(t("Calendario creato"), { description: t("Orari di partenza: lunedì-venerdì 9-18. Puoi cambiarli dalla scheda «Orari»."), action: vaiAgliOrari });

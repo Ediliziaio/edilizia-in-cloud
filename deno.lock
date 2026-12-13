@@ -121,7 +121,6 @@
     "npm:react-hook-form@^7.76.1": "7.77.0_react@19.2.7",
     "npm:react-is@^19.2.6": "19.2.7",
     "npm:react-leaflet@5": "5.0.0_leaflet@1.9.4_react@19.2.7_react-dom@19.2.7__react@19.2.7",
-    "npm:react-router-dom@^7.18.4": "7.18.4_react@18.3.1_react-dom@18.3.1__react@18.3.1",
     "npm:react@18.3.1": "18.3.1",
     "npm:recharts@^3.8.1": "3.8.1_react@19.2.7_react-dom@19.2.7__react@19.2.7_react-is@19.2.7_@types+react@19.2.16_redux@5.0.1",
     "npm:sonner@^2.0.7": "2.0.7_react@19.2.7_react-dom@19.2.7__react@19.2.7",
@@ -9807,8 +9806,9 @@
         "npm:clsx@^2.1.1",
         "npm:cmdk@^1.1.1",
         "npm:date-fns@^4.3.0",
-        "npm:dompurify@3.4.17",
+        "npm:dompurify@3.5.0",
         "npm:embla-carousel-react@^8.6.0",
+        "npm:es-module-lexer@2.1.0",
         "npm:esbuild@0.25.12",
         "npm:eslint-plugin-react-hooks@^7.1.1",
         "npm:eslint-plugin-react-refresh@~0.5.2",
@@ -9833,6 +9833,7 @@
         "npm:leaflet.heat@0.2",
         "npm:leaflet@^1.9.4",
         "npm:lucide-react@0.462",
+        "npm:magic-string@0.30.21",
         "npm:maplibre-gl@6.19.0",
         "npm:next-themes@~0.4.6",
         "npm:papaparse@^5.5.3",
@@ -9852,7 +9853,7 @@
         "npm:react-image-crop@11.0.10",
         "npm:react-is@^19.2.6",
         "npm:react-leaflet@5",
-        "npm:react-router-dom@^7.18.4",
+        "npm:react-router-dom@^7.18.5",
         "npm:react@18.3.1",
         "npm:recharts@^3.8.1",
         "npm:sharp@0.35.5",
@@ -9875,7 +9876,7 @@
       "overrides": {
         "serialize-javascript": "7.1.3",
         "@radix-ui/react-compose-refs": "1.1.3",
-        "dompurify": "3.4.17",
+        "dompurify": "3.5.0",
         "tar": "7.5.21",
         "@babel/plugin-transform-modules-systemjs": "7.29.4",
         "@xmldom/xmldom": "0.8.15",
@@ -9913,7 +9914,8 @@
         "uuid@^7": "11.1.1",
         "esbuild@^0.27.0 || ^0.28.0": "0.28.2",
         "glob@^13": "14.0.6",
-        "uuid@^8": "11.1.1"
+        "uuid@^8": "11.1.1",
+        "cross-spawn": "7.1.0"
       }
     }
   }

@@ -5,7 +5,6 @@
  *              /azienda/sms (compose+storico+automazioni). I termini "Marketing"
  *              vs "Transazionale" creavano confusione per gli imprenditori edili.
  *              Tutto qui dentro, 7 tab logiche.
- * @author Claude Code — AEDIX S.r.l.
  * @date 2026-05-25
  */
 

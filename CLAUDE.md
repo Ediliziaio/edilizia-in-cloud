@@ -123,6 +123,11 @@ più piccola.
   (`node scripts/bgn-render/build.mjs`, pochi secondi) e committarlo insieme.
   Il 07/10/2026 era fermo al 28/09 e mandava ancora «Firma del contratto» e la
   testata di allora, senza che nessun controllo lo dicesse.
+- Stessa cosa per il **computo metrico** che il bot WhatsApp crea e stampa
+  (`computo-whatsapp`, dal 07/12/2026): usa `supabase/functions/computo-whatsapp/_render.mjs`,
+  costruito da `node scripts/computo-render/build.mjs`. Toccare il documento del computo
+  (`src/lib/computo/esportaComputo.ts`, `preventivoComputoPdf.ts`, `documentoComputo.ts`,
+  `modelloComputo.ts`, `editorNativo.ts`…) vuol dire rigenerarlo e committarlo insieme.
 
 ## Segreti
 
@@ -209,6 +214,122 @@ Per vedere chi tiene ferma la coda: `execution_time_ms` per funzione in
 `email-ai-*`, `outreach-imap-poll`, `meta-leads-backfill`,
 `google-calendar-sync`, `outreach-dispatch`) e un tetto di 150 secondi a tutte
 le altre. Lì c'è anche l'elenco di chi resta da convertire.
+
+## La riga appena creata non esiste ancora
+
+Il client scrive con `insert(...).select(...)`, cioè **INSERT … RETURNING**, e la RETURNING
+passa dalle **regole di SELECT** (il `WITH CHECK` di una regola `FOR ALL` vale anche
+sull'INSERT puro). Se la regola passa l'`id` della riga a una funzione `STABLE SECURITY
+DEFINER` che **rilegge la riga per id**, quella rilettura torna vuota — la riga inserita
+dallo stesso comando non è nello snapshot della funzione — e la creazione viene rifiutata
+con `42501` **per tutti**, titolari e super admin compresi.
+
+Il difetto è successo tre volte in un giorno (02/12/2026):
+- le **opportunità** (`20290801124000`), «Non hai i permessi per questa operazione»;
+- gli **undici preventivatori** e le bozze di computo (`20290801150000`), «Preventivo non
+  creato — Creazione progetto serramenti fallita» su renova solution srl;
+- le **automazioni** (`20290801150100`), rifiutate anche senza RETURNING, perché
+  `commercial_decision` comincia con `commercial_resource_exists`, che rilegge la risorsa.
+
+Lo stesso INSERT **senza** RETURNING passa: per questo le prove SQL scritte a mano non lo
+vedono, e nessun controllo se n'era accorto.
+
+**Come si prova una regola nuova.** Mai con una `select` sulla riga: con un insert vero, in
+una transazione annullata, impersonando un utente dell'azienda — e con la RETURNING.
+
+```sql
+begin;
+set local request.jwt.claims = '{"sub":"<utente>","role":"authenticated"}';
+set local role authenticated;
+insert into <tabella>(company_id, …) values ('<azienda>', …) returning id;  -- deve passare
+rollback;
+```
+
+**Come si scrive il controllo.** Quell'`id` serve a impedire che si passi l'id di una riga
+di un'ALTRA azienda, non a pretendere che la riga sia già visibile. Quindi: riga mia → via
+libera; riga che **esiste e** appartiene a un'altra azienda → vietata; riga che non si vede
+da nessuna parte (in corso di inserimento, o id inesistente, che non dà accesso a niente) →
+si prosegue coi controlli veri. Alla radice di `private.commercial_resource_exists` e di
+`private.commercial_actor_scope_allowed` è scritto così; dove la funzione deve restare
+severa (`private.commercial_storage_source`, che vale anche per gli oggetti su storage, dove
+un id inventato NON deve passare) la scappatoia sta nella regola, con
+`private.commercial_source_riga_non_nello_snapshot`.
+
+**I due guardiani.**
+- `v_regole_che_pretendono_la_riga` **deve restare vuota**: elenca ogni regola di SELECT (o
+  `FOR ALL`) che passa l'`id` della propria riga a una funzione e non è classificata. Una
+  riga lì è una regola nuova da provare col blocco qui sopra e poi correggere, oppure da
+  classificare in `regole_riga_appena_creata_consentite` **col motivo scritto** (14 righe al
+  02/12/2026).
+- `src/test/security/rigaAppenaCreata.test.ts` (in `test:critical`) tiene ferme le tre
+  correzioni sull'ultima definizione nelle migrazioni: una `CREATE OR REPLACE` successiva
+  che riporta il corpo vecchio rimette il difetto in silenzio.
+
+**Cugino dello stesso difetto:** il corpo di una funzione plpgsql non viene controllato alla
+creazione. `log_meta_campaign_action`, il trigger che registra le campagne Meta, cercava
+`full_name` su `profiles` — colonna mai esistita — e faceva fallire con `42703` ogni
+creazione di campagna, da quando è stato scritto (`20290801150200`). Trovato provando la
+creazione tabella per tabella, non leggendo il codice.
+
+## Viste: `security_invoker` non si mette «per sicurezza»
+
+Il 10/11/2026 `v_cg_costi_classificati` PERSE `security_invoker` e mostrò i costi di dieci
+aziende: da lì la guardia `vistePermessiDiChiLegge`. Il 02/12/2026 è successo il verso
+opposto, e nessuno lo vedeva: `security_invoker=true` messo su **cinque viste nate per
+girare da proprietario** le ha rese illeggibili a chiunque — 42501, non «zero righe».
+
+Una vista da proprietario si riconosce così: **filtra le righe da sé**, nella sua `WHERE`,
+e **legge tabelle o colonne su cui chi chiama non ha nessun GRANT**. Con `security_invoker`
+quel GRANT torna richiesto a chi chiama, e la vista smette di funzionare per tutti.
+
+- `campo_rapportini_visibili` legge `costo_manodopera` e `presenze_registrate` apposta, per
+  mascherarle secondo i diritti; su `campo_rapportini` `authenticated` ha il GRANT per
+  colonna (42 su 46). Da invoker falliva perfino un `select id`, e i rapportini sono stati
+  illeggibili dal browser per tutte le aziende dalle 12:31 alle 15:45 del 02/12.
+- `public_appointment_slots`, `public_booking_calendars`, `public_calendar_busy_slots`,
+  `public_calendar_owner_prefs` sono la pagina pubblica di prenotazione, letta da `anon`,
+  che non ha SELECT su `marketing_calendars` né su `user_calendar_preferences`.
+
+**Come si controlla** (vale per ogni vista, in un colpo solo): leggerle tutte come un utente
+vero, in transazione annullata, e guardare chi risponde `42501` invece che zero righe.
+
+```sql
+begin;
+set local request.jwt.claims = '{"sub":"<utente>","role":"authenticated"}';
+set local role authenticated;  -- oppure: set local role anon;
+do $p$ declare v record; e text; begin
+  for v in select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace
+            where n.nspname='public' and c.relkind='v'
+              and has_table_privilege(current_user, c.oid,'SELECT') loop
+    e := null;
+    begin execute format('select 1 from public.%I limit 0', v.relname);
+    exception when insufficient_privilege then e := sqlerrm; when others then null; end;
+    if e is not null then raise notice '% → %', v.relname, e; end if;
+  end loop;
+end $p$;
+rollback;
+```
+
+Il 02/12 restano note due righe: `v_cg_costi_classificati` (deve restare invoker, ma legge
+una colonna di `bank_transactions` che `authenticated` non ha: guasto latente, la usano solo
+i test) e `public_calendar_busy_slots` per `anon`, che si ferma sulla vista d'appoggio
+`impegni_interni_persona` — condivisa con `unified_calendar_busy_slots`, dove l'invoker è la
+protezione giusta: serve una vista d'appoggio separata per il pubblico.
+
+## I file di piattaforma sono di tutti, non della prima azienda che li usa
+
+`private.commercial_storage_register` rivendica ogni file citato da una riga e poi rifiuta
+chi lo cita «di un'altra azienda». La grafica di repertorio dei modelli — `pdf-stock/…` e
+`module-art/…`, cartelle **senza** uuid di azienda nel percorso — è condivisa di proposito:
+`pdf-stock/comune/consegna-documenti.jpg` è citato da nove aziende. Dal 02/12
+(`20290801150300`) quei percorsi non si rivendicano e non si contendono
+(`private.commercial_storage_grafica_condivisa`), e si vieta solo il riferimento che
+appartiene davvero a un'altra azienda. Il controllo sul prefisso
+(`Storage path company mismatch`, file sotto l'uuid di un'altra azienda) resta identico.
+
+Attenzione anche al verso opposto del difetto della riga appena creata: **il file si carica
+prima della riga che lo cita**. `office_attachment_file_read` pretendeva l'allegato già
+esistente e rifiutava il caricamento (`20290801150500`).
 
 ## Funzioni esposte ad anon
 

@@ -118,8 +118,8 @@ function isQualityFilter(value: string): value is ContactQualityFilter {
 }
 
 // Applica il filtro qualità/contattabilità alla query PostgREST.
-// Unica fonte di verità per lista, export e conteggi globali: la logica
-// deve restare identica nei tre punti. NB: due .or() concatenati vengono
+// Lista ed export: mantenere gli stessi predicati della RPC
+// marketing_contatti_contattabilita. NB: due .or() concatenati vengono
 // ANDati da PostgREST (parametri or= ripetuti), è il modo per esprimere
 // "manca email E manca telefono".
 function applyQualityToQuery(query: any, quality: ContactQualityFilter) {
@@ -1009,41 +1009,21 @@ export default function MarketingContacts() {
   // un indirizzo con ?tab=lists mostra la prima.
   const senzaListeMobile = isMobile && listCount === 0;
 
-  // Contattabilità sull'INTERO database azienda: count esatti head-only in
-  // parallelo (mai fetch-e-conta). Su decine di migliaia di contatti i KPI
-  // calcolati sulla pagina corrente erano fuorvianti: qui i numeri dicono
-  // davvero quanti contatti hanno un recapito utilizzabile per le campagne.
+  // Un unico aggregato sulle righe visibili dell'azienda, senza scaricarle:
+  // evita cinque scansioni e cinque valutazioni delle stesse RLS.
   const { data: reachStats } = useQuery({
     queryKey: queryKeys.marketingContacts.reachability(companyId, permissions.onlyAssigned ? idAgente : null),
     staleTime: 5 * 60 * 1000,
     enabled: !!companyId,
     queryFn: async () => {
-      const base = () => {
-        let q = supabase
-          .from("marketing_contacts")
-          .select("id", { count: "exact", head: true })
-          .eq("company_id", companyId!)
-          .is("deleted_at", null);
-        if (permissions.onlyAssigned && idAgente) q = q.or(filtroSoloMiei(idAgente));
-        return q;
-      };
-      const results = await Promise.all([
-        base(),
-        applyQualityToQuery(base(), "has_email"),
-        applyQualityToQuery(base(), "has_phone"),
-        applyQualityToQuery(base(), "contactable"),
-        applyQualityToQuery(base(), "no_contact"),
-      ]);
-      const failed = results.find((r) => r.error);
-      if (failed?.error) throw failed.error;
-      const [totalRes, emailRes, phoneRes, reachableRes, unreachableRes] = results;
-      return {
-        total: totalRes.count || 0,
-        withEmail: emailRes.count || 0,
-        withPhone: phoneRes.count || 0,
-        reachable: reachableRes.count || 0,
-        unreachable: unreachableRes.count || 0,
-      };
+      const { data, error } = await supabase
+        .rpc("marketing_contatti_contattabilita", {
+          p_company_id: companyId!,
+          p_assigned_user_id: permissions.onlyAssigned && idAgente ? idAgente : undefined,
+        })
+        .single();
+      if (error) throw error;
+      return data;
     },
   });
 

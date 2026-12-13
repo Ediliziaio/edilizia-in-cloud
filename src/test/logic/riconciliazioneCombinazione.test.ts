@@ -6,6 +6,11 @@ describe("leggiImporto", () => {
     expect(leggiImporto("1.234,50")).toBe(1234.5);
     expect(leggiImporto("1234.5")).toBe(1234.5);
     expect(leggiImporto("1234,5 €")).toBe(1234.5);
+    expect(leggiImporto("1.234.567")).toBe(1234567);
+    expect(leggiImporto("1.234")).toBeNull();
+    expect(leggiImporto("1,234")).toBeNull();
+    expect(leggiImporto("1.2,34")).toBeNull();
+    expect(leggiImporto("1.234,00")).toBe(1234);
   });
   it("rifiuta ciò che non è un importo", () => {
     expect(leggiImporto("")).toBeNull();

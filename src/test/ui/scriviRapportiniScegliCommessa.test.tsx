@@ -1,6 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
+import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { ScriviRapportiniScegliCommessa } from "@/components/orders/ScriviRapportiniScegliCommessa";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1" } }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditOrders: true, canViewCosts: true }) }));
+vi.mock("@/hooks/useCompanyCustomers", () => ({ useCompanyCustomers: () => ({ data: [] as never[] }) }));
+vi.mock("@/hooks/useSubscriptionLimits", () => ({ useSubscriptionLimits: () => ({ canCreateOrder: true, isLoading: false }) }));
+const apri = () => render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><ScriviRapportiniScegliCommessa /></QueryClientProvider></MemoryRouter>);
 
 vi.mock("@/components/orders/CommessaCombobox", () => ({
   CommessaCombobox: ({ onChange }: { onChange: (id: string | null) => void }) => (
@@ -13,22 +22,23 @@ vi.mock("@/components/orders/RapportiniUfficio", () => ({
 }));
 
 describe("Commesse → Rapportini: «Scrivi rapportini» con la scelta della commessa", () => {
-  it("prima si sceglie la commessa, poi si apre la finestra del rapportino su quella commessa", () => {
-    render(<ScriviRapportiniScegliCommessa />);
+  it("prima si sceglie la commessa, poi si apre la finestra del rapportino su quella commessa", async () => {
+    apri();
     fireEvent.click(screen.getByRole("button", { name: "Scrivi rapportini" }));
     const continua = screen.getByRole("button", { name: "Continua" });
     expect(continua).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Scegli COM-7" }));
     fireEvent.click(continua);
-    expect(screen.getByRole("dialog", { name: "Finestra rapportini" })).toHaveTextContent("Rapportini su commessa-7");
+    expect(await screen.findByRole("dialog", { name: "Finestra rapportini" })).toHaveTextContent("Rapportini su commessa-7");
   });
 
-  it("chiusa la finestra, la volta dopo la commessa va scelta di nuovo", () => {
-    render(<ScriviRapportiniScegliCommessa />);
+  it("chiusa la finestra, la volta dopo la commessa va scelta di nuovo", async () => {
+    apri();
     fireEvent.click(screen.getByRole("button", { name: "Scrivi rapportini" }));
     fireEvent.click(screen.getByRole("button", { name: "Scegli COM-7" }));
     fireEvent.click(screen.getByRole("button", { name: "Continua" }));
-    fireEvent.click(screen.getByRole("button", { name: "Chiudi" }));
+    await screen.findByRole("dialog", { name: "Finestra rapportini" });
+    fireEvent.click(screen.getByRole("dialog", { name: "Finestra rapportini" }).querySelector("button")!);
     expect(screen.queryByRole("dialog", { name: "Finestra rapportini" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Scrivi rapportini" }));
     expect(screen.getByRole("button", { name: "Continua" })).toBeDisabled();

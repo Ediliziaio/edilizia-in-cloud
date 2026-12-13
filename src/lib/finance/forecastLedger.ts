@@ -1,3 +1,4 @@
+import { verificaPianoRicevuta } from "../fatturazione/verificaPianoRicevuta.ts";
 /** Cash amounts are integer cents. Dates are local calendar days, never UTC durations. */
 export type Money = number | string | null;
 export type ForecastCategory =
@@ -83,6 +84,8 @@ export interface InstallmentRow {
   order?: OrderRow | null;
 }
 export interface InvoiceRow {
+  /** Canonical deadline source cannot prove a complete net payment plan. */
+  payment_plan_review_required?: boolean;
   id: string;
   total: Money;
   paid_amount: Money;
@@ -140,6 +143,7 @@ export interface CostWithholdingRow {
  * quattro RiBa sono quattro uscite in quattro mesi, non una sola alla prima.
  */
 export interface SupplierInstallmentRow {
+  residuo?: Money;
   id: string;
   company_cost_id: string;
   numero: number;
@@ -150,6 +154,13 @@ export interface SupplierInstallmentRow {
   stato: string;
 }
 export interface DeadlineRow {
+  /** Set exclusively by the canonical-source adapter after exact net quadrature. */
+  credit_note_applied?: boolean;
+  piano_nc_da_verificare?: boolean;
+  financial_review_required?: boolean;
+  /** Minimal authorized values from scadenze_saldi_operativi, not invoice raw access. */
+  fattura_netto_canonico?: Money;
+  fattura_incassato_canonico?: Money;
   id: string;
   description: string;
   amount: Money;
@@ -208,6 +219,8 @@ export interface PayrollRow {
   ritenute_irpef?: Money;
   contributi_dipendente?: Money;
   contributi_datore?: Money;
+  /** La scadenza dello stipendio nello Scadenzario: se è aperta, l'uscita c'è già lì. */
+  scadenza_id?: string | null;
 }
 /** Un mutuo o finanziamento (cg_loans). */
 export interface MutuoCG {
@@ -321,7 +334,11 @@ export interface ReceivedInvoiceRow {
   netto_a_pagare: Money | null;
   totale_documento: Money | null;
   ritenuta_importo: Money | null;
+  trattenuta_garanzia?: Money;
+  riepilogo_iva?: unknown;
   ritenuta_aliquota?: Money | null;
+  ritenuta_tipo?: string | null;
+  ritenuta_causale?: string | null;
   cedente_piva?: string | null;
 }
 const NOTE_CREDITO_RICEVUTE = ["TD04", "TD08", "passive_credit_note"];
@@ -457,6 +474,8 @@ export interface ForecastSources {
   taxes: TaxRow[];
   /** F24 1001, 1040 e DM10 registrati in qualunque stato: il loro mese non si stima. */
   f24Ritenute?: {
+    id?: string;
+    importo?: Money;
     anno: number | null;
     mese: number | null;
     tributo_code: string | null;
@@ -710,6 +729,20 @@ export function resolveOpeningBalance(
   return { cents: null, source: "nessuna", updatedAt: null };
 }
 
+// Ripartisce solo la differenza, comprese le quote già chiuse nel piano.
+// L'ordine di ingresso determina a quali rate assegnare i centesimi residui.
+function completaImporti(rate: readonly { importo?: Money }[], totale: number, warnings: Set<string>) {
+  const importi = rate.map(r => r.importo == null || String(r.importo).trim() === "" ? null : toCents(r.importo));
+  const mancanti = importi.filter(x => x == null).length;
+  const residuo = totale - importi.reduce<number>((sum, x) => sum + (x ?? 0), 0);
+  if (residuo < 0 || (!mancanti && residuo > 0) || importi.some(x => x != null && x < 0))
+    warnings.add("Alcuni piani di pagamento differiscono dal totale di riferimento. Verifica gli importi indicati, le ritenute e gli storni.");
+  if (!mancanti) return importi.map(x => x ?? 0);
+  const base = Math.floor(Math.max(0, residuo) / mancanti);
+  let extra = Math.max(0, residuo) % mancanti;
+  return importi.map(x => x ?? (base + (extra-- > 0 ? 1 : 0)));
+}
+
 /** Exact links identify duplicates. Sharing a job is never enough to discard a payment. */
 export function buildForecastLedger(
   s: ForecastSources,
@@ -772,7 +805,7 @@ export function buildForecastLedger(
   const invoiceDeadlines = new Set(
     s.deadlines
       .filter(
-        (d) => d.invoice_id && (!closed(d.status) || d.rata_numero != null),
+        (d) => d.invoice_id && !d.financial_review_required && (!closed(d.status) || d.rata_numero != null),
       )
       .map((d) => d.invoice_id),
   );
@@ -783,7 +816,7 @@ export function buildForecastLedger(
   for (const d of [...s.deadlines].sort((a, b) =>
     (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"),
   )) {
-    if (closed(d.status) || !d.invoice_id) continue;
+    if (closed(d.status) || !d.invoice_id || d.credit_note_applied || d.financial_review_required) continue;
     const quota = Math.min(
       notaResidua.get(d.invoice_id) ?? 0,
       Math.max(0, toCents(d.amount) - toCents(d.paid_amount)),
@@ -887,7 +920,7 @@ export function buildForecastLedger(
     linked: boolean,
   ): boolean => !!orderId && !linked && ordersWithOpenRate.has(orderId);
   for (const d of s.deadlines) {
-    if (closed(d.status)) continue;
+    if (closed(d.status) || d.financial_review_required) continue;
     // The actual invoice state takes precedence over a stale automatic deadline.
     const invoice = d.invoice_id ? invoices.get(d.invoice_id) : undefined;
     if (invoice && (closed(invoice.status) || invoice.deleted_at)) continue;
@@ -901,7 +934,7 @@ export function buildForecastLedger(
       continue;
     // Il dovuto della fattura è al netto delle note di credito collegate.
     const noteFattura =
-      invoice && !creditNote(invoice.document_type)
+      invoice && !creditNote(invoice.document_type) && !d.credit_note_applied
         ? (notaSuScadenza.get(d.id) ?? 0)
         : 0;
     const amount = Math.max(
@@ -941,9 +974,28 @@ export function buildForecastLedger(
       ...(duplicate ? { possibleDuplicate: true, note: duplicateNote } : {}),
     });
   }
+  // Scadenzario-only readers may legitimately have no InvoiceRow at all.
+  // The finite authorized DTO supplies the two financial facts, without a
+  // fabricated invoice, gross amount or date. Canonical facts take precedence
+  // even when an invoice header is readable without its related credit note.
+  const reviewedBalances = new Map<string, DeadlineRow[]>();
+  const canonicalReviewHandled = new Set<string>();
+  for (const d of s.deadlines) if (d.financial_review_required && d.invoice_id) reviewedBalances.set(d.invoice_id, [...(reviewedBalances.get(d.invoice_id) ?? []), d]);
+  for (const [invoiceId, group] of reviewedBalances) {
+    const valid = (value: Money | undefined): value is number | string => value != null && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0;
+    const first = group[0];
+    const reliable = group.every(d => valid(d.fattura_netto_canonico) && valid(d.fattura_incassato_canonico) && toCents(d.fattura_netto_canonico) === toCents(first.fattura_netto_canonico ?? null) && toCents(d.fattura_incassato_canonico) === toCents(first.fattura_incassato_canonico ?? null));
+    warnings.add("Piano rate con nota di credito da verificare: residuo della fattura conservato senza assegnare date non dimostrate.");
+    if (!reliable) { if (!invoices.has(invoiceId)) warnings.add("Saldo della fattura non disponibile: verifica il documento prima di usare questa previsione."); continue; }
+    canonicalReviewHandled.add(invoiceId);
+    const header = invoices.get(invoiceId);
+    const label = header?.invoice_number ? `Fattura ${header.invoice_number}` : first.description;
+    add({ id: `scadenza-fonte:${invoiceId}`, description: `${label} – piano scadenze da verificare`, counterparty: header?.client_company_name ?? '', category: 'clienti', direction: 'in', cents: Math.max(0, toCents(first.fattura_netto_canonico ?? null) - toCents(first.fattura_incassato_canonico ?? null)), date: null, source: 'Scadenzario', href: '/azienda/scadenzario', estimated: false, note: 'Piano rate con nota di credito da verificare.' });
+  }
   for (const i of s.invoices) {
-    if (i.deleted_at || ["cancelled", "draft"].includes(i.status)) continue;
+    if (canonicalReviewHandled.has(i.id) || i.deleted_at || ["cancelled", "draft"].includes(i.status)) continue;
     const isCredit = creditNote(i.document_type);
+    if (i.payment_plan_review_required) warnings.add("Piano rate con nota di credito da verificare: residuo della fattura conservato senza assegnare date non dimostrate.");
     // Nota di credito collegata a una fattura: pesa come riduzione del credito
     // (tolta dalla fattura), non come documento a sé — né in uscita né altro.
     if (isCredit && i.credited_invoice_id) continue;
@@ -961,7 +1013,8 @@ export function buildForecastLedger(
         ...(isCredit
           ? { cents: Math.max(0, toCents(i.total) - toCents(i.paid_amount)) }
           : incomeCash(residuoCents, i.order_id)),
-        date: i.due_date,
+        date: i.payment_plan_review_required ? null : i.due_date,
+        ...(i.payment_plan_review_required ? { note: "Piano rate con nota di credito da verificare." } : {}),
         source: "Fattura",
         href: `/azienda/documenti/importata/${i.id}`,
         orderId: i.order_id,
@@ -1073,11 +1126,9 @@ export function buildForecastLedger(
         (r) => r.stato !== "pagata" && r.stato !== "stornata",
       );
       const vat = c.vat_rate ?? c.supplier?.vat_rate;
-      // Una rata senza importo: la sua parte del lordo del costo, alla pari con
-      // le altre. Capita quando l'XML non lo dice; di solito lo dice.
-      const quotaSenzaImporto = Math.round(
-        grossCents(c.amount, vat) / rate.length,
-      );
+      const ordinate = [...rate].sort((a,b) => a.numero - b.numero || a.id.localeCompare(b.id));
+      const quote = completaImporti(ordinate, grossCents(c.amount, vat), warnings);
+      const importi = new Map(ordinate.map((r,i) => [r.id, quote[i]]));
       // Le rate chiuse assorbono già una parte dei pagamenti. Il resto degli
       // acconti sulla spesa riduce le prime rate aperte, senza sottrarlo due volte.
       let acconti = Math.max(
@@ -1088,7 +1139,7 @@ export function buildForecastLedger(
             .reduce(
               (tot, r) =>
                 tot +
-                (r.importo != null ? toCents(r.importo) : quotaSenzaImporto),
+                importi.get(r.id)!,
               0,
             ),
       );
@@ -1098,9 +1149,10 @@ export function buildForecastLedger(
           a.numero - b.numero,
       )) {
         const lordoRata =
-          r.importo != null ? toCents(r.importo) : quotaSenzaImporto;
-        const compensato = Math.min(acconti, lordoRata);
-        acconti -= compensato;
+          importi.get(r.id)!;
+        // Il residuo dello scadenzario incorpora già banca, anticipi e prima nota.
+        const compensato = r.residuo != null ? Math.max(0, lordoRata - toCents(r.residuo)) : Math.min(acconti, lordoRata);
+        acconti = Math.max(0, acconti - compensato);
         const riba = r.metodo === "riba";
         const nota =
           r.stato === "avvisata"
@@ -1323,12 +1375,23 @@ export function buildForecastLedger(
     // Anche quando è già pagata, la fattura sostituisce la stima dell'ordine:
     // altrimenti il previsionale ripropone un'uscita già sostenuta.
     if (f.pagata_il) continue;
+    const controllo = verificaPianoRicevuta(f);
+    if (controllo) {
+      const motivo = controllo.motivo === "zero" ? "piano a zero con importo positivo"
+        : controllo.motivo === "negativo" ? "totale negativo da verificare"
+        : controllo.motivo === "differenza" ? "piano diverso dal totale al netto delle trattenute"
+        : "importi incompleti";
+      warnings.add(`Fattura ${f.numero_fattura || f.id} · ${f.cedente_ragione_sociale || "Fornitore"} · ${motivo}. Verifica il documento prima di usare la previsione.`);
+    }
+    if (controllo?.motivo === "negativo") continue;
     const netto = toCents(f.netto_a_pagare ?? f.totale_documento ?? 0);
     const piano =
       Array.isArray(f.piano_pagamento) && f.piano_pagamento.length
-        ? f.piano_pagamento
+        ? f.piano_pagamento.map(r => r ?? { scadenza: null, importo: null })
         : [{ scadenza: null, importo: null }];
-    const quota = Math.round(netto / piano.length);
+    const quote = completaImporti(piano, netto, warnings);
+    if (piano.some(r => !r.pagata_il && !validDay(r.scadenza)))
+      warnings.add("Alcune fatture da registrare hanno rate senza scadenza certa. Verifica le uscite senza data.");
     const fornitore = f.cedente_ragione_sociale || "Fornitore";
     const dittaInCommessa = pivaDitteDaPagare.has(soloCifre(f.cedente_piva));
     const ordineConCosto =
@@ -1343,7 +1406,7 @@ export function buildForecastLedger(
         counterparty: fornitore,
         category: "fornitori",
         direction: "out",
-        cents: r.importo != null ? toCents(r.importo) : quota,
+        cents: quote[i],
         date: validDay(r.scadenza),
         source: riba
           ? "RiBa da fattura da registrare"
@@ -1359,46 +1422,74 @@ export function buildForecastLedger(
       });
     });
   }
-  // Ritenuta d'acconto dei professionisti: F24 codice 1040 il 16 del mese dopo il pagamento. Stimata
-  // dalla prima scadenza della fattura, finché non c'è l'F24 registrato di quel mese.
   const f24Registrati = (codice: string) =>
     new Set(
       [...s.taxes, ...(s.f24Ritenute ?? [])]
         .filter((t) => t.tributo_code === codice && t.anno && t.mese)
         .map((t) => `${t.anno}-${t.mese}`),
     );
-  const f24Ritenute = f24Registrati("1040");
-  for (const f of s.receivedInvoices ?? []) {
+  // L'elenco fiscale comprende anche gli F24 ancora da pagare già presenti in taxes.
+  // Una registrazione copre solo i propri centesimi, una volta per identificativo.
+  const coperto1040 = new Map<string, number>();
+  const visti1040 = new Set<string>();
+  for (const t of [...s.taxes, ...(s.f24Ritenute ?? [])]) {
+    if (t.tributo_code !== "1040" || !t.anno || !t.mese || ("stato" in t && t.stato === "annullato")) continue;
+    if (t.id && visti1040.has(t.id)) continue;
+    if (t.id) visti1040.add(t.id);
+    const mese = t.anno + "-" + String(t.mese).padStart(2, "0");
+    // Con le vecchie letture senza importo conserviamo la soppressione prudenziale.
+    const cent = t.importo == null ? Infinity : Math.max(0, toCents(t.importo));
+    coperto1040.set(mese, (coperto1040.get(mese) ?? 0) + cent);
+  }
+  for (const f of [...(s.receivedInvoices ?? [])].sort((a,b) => a.id.localeCompare(b.id))) {
     if (!(Number(f.ritenuta_importo) > 0) || f.storico_esterno) continue;
-    if (["rifiutata", "annullata", "scartata"].includes(f.stato ?? ""))
-      continue;
-    if (NOTE_CREDITO_RICEVUTE.includes(f.tipo_documento ?? "")) continue;
-    const piano = Array.isArray(f.piano_pagamento) ? f.piano_pagamento : [];
-    const pagata =
-      f.pagata_il ??
-      piano.map((r) => ("pagata_il" in r ? r.pagata_il : null)).find(Boolean) ??
-      null;
-    const base = validDay(pagata ?? piano[0]?.scadenza ?? f.data_fattura);
-    if (!base) continue;
-    const date = sediciDelMeseDopo(base);
-    // Una scadenza passata non si stima: o l'F24 è stato pagato fuori dal gestionale, o va registrato.
-    if (date < today) continue;
-    // Nell'F24 il mese delle ritenute è quello in cui sono state trattenute (il pagamento), non la scadenza.
-    const [y, m] = base.split("-").map(Number);
-    if (f24Ritenute.has(`${y}-${m}`)) continue;
-    add({
-      id: `f24-1040:${f.id}`,
-      description: `F24 1040 · ritenuta d'acconto ${f.cedente_ragione_sociale ?? ""} (fattura ${f.numero_fattura ?? ""})`,
-      counterparty: "Erario",
-      category: "fisco",
-      direction: "out",
-      cents: toCents(f.ritenuta_importo),
-      date,
-      source: "Ritenuta d'acconto da versare",
-      href: "/azienda/contabilita-fiscale",
-      estimated: true,
-      note: "La ritenuta trattenuta al professionista si versa con F24 il 16 del mese dopo il pagamento.",
-    });
+    if (["rifiutata", "annullata", "scartata", "eliminata"].includes(f.stato ?? "")) continue;
+    if (NOTE_CREDITO_RICEVUTE.includes(f.tipo_documento ?? "") || AUTOFATTURE_RICEVUTE.includes(f.tipo_documento ?? "")) continue;
+    // Non assimilare i contributi previdenziali a ritenute di lavoro autonomo.
+    if (f.ritenuta_tipo && !["RT01","RT02"].includes(f.ritenuta_tipo)) continue;
+    const piano = Array.isArray(f.piano_pagamento) ? f.piano_pagamento.map(r => r ?? { scadenza: null, importo: null }) : [];
+    const totale = toCents(f.ritenuta_importo);
+    const pesi = piano.map(r => toCents(r.importo));
+    const somma = pesi.reduce((a,b) => a+b,0);
+    const ripartibile = piano.length > 1 && pesi.every(x => x > 0)
+      && (f.netto_a_pagare == null || somma === toCents(f.netto_a_pagare))
+      && piano.every(r => validDay(r.pagata_il) || validDay(r.scadenza));
+    const quote = new Map<string, number>();
+    if (ripartibile) {
+      // Stima pro rata sul netto, con arrotondamento cumulativo. Il saldo
+      // di testata non sostituisce le date di pagamento delle singole rate.
+      let cumulato = 0, assegnato = 0;
+      piano.forEach((r,i) => {
+        cumulato += pesi[i];
+        const target = Math.round(totale * cumulato / somma);
+        const periodo = (validDay(r.pagata_il) || validDay(r.scadenza))!.slice(0,7);
+        quote.set(periodo,(quote.get(periodo) ?? 0) + target - assegnato);
+        assegnato = target;
+      });
+    } else {
+      if (piano.length > 1)
+        warnings.add("Ritenuta con piano rate incompleto o incoerente. Verifica il mese e la quota prima di usare la stima F24.");
+      const base = validDay(f.pagata_il) || validDay(piano[0]?.pagata_il) ||
+        validDay(piano[0]?.scadenza) || validDay(f.data_fattura);
+      if (base) quote.set(base.slice(0,7),totale);
+    }
+    for (const [mese, quota] of quote) {
+      const date = sediciDelMeseDopo(mese + "-01");
+      if (date < today) continue;
+      const coperto = coperto1040.get(mese) ?? 0;
+      coperto1040.set(mese,Math.max(0,coperto-quota));
+      if (quota <= coperto) continue;
+      add({
+        id: "f24-1040:" + f.id + (quote.size > 1 ? ":" + mese : ""),
+        description: `F24 1040 · ritenuta d'acconto ${f.cedente_ragione_sociale ?? ""} (fattura ${f.numero_fattura ?? ""})`,
+        counterparty: "Erario", category: "fisco", direction: "out",
+        cents: quota - coperto, date, source: "Ritenuta d'acconto da versare",
+        href: "/azienda/contabilita-fiscale", estimated: true,
+        note: ripartibile
+          ? "Stima proporzionale alle rate nette. Verifica base imponibile, causale e data di ogni pagamento."
+          : "Stima da verificare con il piano di pagamento e il tributo effettivo.",
+      });
+    }
   }
 
   // Ritenute di garanzia (01/11/2026): soldi trattenuti oggi che tornano allo svincolo. Attiva = il
@@ -1780,6 +1871,8 @@ export function buildForecastLedger(
   const employeesById = new Map(s.employees.map((e) => [e.id, e]));
   for (const p of s.payroll) {
     if (p.stato === "bozza" || p.stato === "pagato") continue;
+    // Lo stipendio ha la sua scadenza aperta nello Scadenzario: contarlo due volte raddoppierebbe l'uscita.
+    if (p.scadenza_id && s.deadlines.some((d) => d.id === p.scadenza_id && !closed(d.status))) continue;
     const date = validDay(p.data_pagamento);
     const employee = employeesById.get(p.employee_id);
     const residual = payrollResidual(

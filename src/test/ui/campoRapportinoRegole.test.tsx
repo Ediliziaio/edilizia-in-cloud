@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import type { RapportoInCoda } from "@/lib/campo/rapportoInCoda";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CampoRapportino from "@/pages/campo/CampoRapportino";
 import { summarizeCampoTime } from "@/lib/campo/timeSummary";
@@ -501,9 +501,9 @@ describe("Giornaliero e conferma del cliente sono percorsi diversi", () => {
   it("non sostituisce il giornaliero già inviato con un fine lavori", () => {
     state.gia = { id: "giornaliero", stato: "inviato", lavoro_completato: false };
     render(<CampoRapportino tipo="client" />);
-    expect(screen.getByText(/non sostituiamo quello già inviato/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Avanti" })).toBeDisabled();
-    expect(state.insert).not.toHaveBeenCalled();
+    expect(screen.queryByText(/non sostituiamo quello già inviato/)).toBeNull();
+    expect(screen.getByLabelText("Lavori da confermare con il cliente")).toBeEnabled();
+    expect(state.update).not.toHaveBeenCalled();
   });
 
   it("sospende l'invio se non riesce a controllare i doppioni", () => {
@@ -559,14 +559,14 @@ describe("Il rapportino respinto si corregge e si rimanda", () => {
     expect(state.insert).not.toHaveBeenCalled();
   });
 
-  it("un rapportino già inviato o approvato resta bloccato: si corregge dall'ufficio", () => {
-    state.gia = { ...respinto, stato: "inviato" };
+  it.each(["inviato", "approvato"])("dopo un rapportino %s permette un altro invio nella stessa giornata", stato => {
+    state.gia = { ...respinto, stato };
     render(<CampoRapportino />);
-    expect(screen.getByText(/Esiste già un rapportino per questa giornata/)).toBeInTheDocument();
+    expect(screen.queryByText(/Esiste già un rapportino per questa giornata/)).toBeNull();
     expect(screen.queryByText("L’ufficio ha respinto questo rapportino")).toBeNull();
-    expect(screen.getByRole("button", { name: "Avanti" })).toBeDisabled();
-    // Collaudo 23/11: il modulo vuoto restava scrivibile e l'operaio lo riempiva per niente.
-    expect(screen.getByLabelText("Lavori svolti nella giornata")).toBeDisabled();
+    expect(screen.getByLabelText("Lavori svolti nella giornata")).toBeEnabled();
+    expect(screen.getByLabelText("Lavori svolti nella giornata")).toHaveValue("");
+    expect(state.update).not.toHaveBeenCalled();
   });
 });
 
@@ -587,9 +587,11 @@ describe("Le sottofasi nel rapportino del capocantiere", () => {
     expect(screen.queryByRole("slider")).toBeNull();
     expect(screen.getByText("Già fatta")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Tracce: finita" })).toBeNull();
-    expect(screen.getByText("33%")).toBeInTheDocument();
+    // Il 33% compare due volte: nella colonna delle fasi e sopra le sottofasi. Qui conta quello delle sottofasi.
+    const sottofasi = within(screen.getByRole("list", { name: "Sottofasi di Impianto elettrico" }).parentElement!);
+    expect(sottofasi.getByText("33%")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cavi: finita" }));
-    expect(screen.getByText("67%")).toBeInTheDocument();
+    expect(sottofasi.getByText("67%")).toBeInTheDocument();
   });
 
   it("il rapportino porta le spunte, dentro la voce della fase, e l'avanzamento che ne deriva", async () => {

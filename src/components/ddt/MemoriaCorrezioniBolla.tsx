@@ -8,9 +8,9 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const NOMI = { codice_articolo: "Codice", descrizione: "Descrizione", unita_misura: "Unità" };
 const NESSUNA_REGOLA: RegolaCorrezione[] = [];
-export function MemoriaCorrezioniBolla({ companyId, supplierId, righe, onRigheChange, disabled = false }: {
+export function MemoriaCorrezioniBolla({ companyId, supplierId, righe, onRigheChange, disabled = false, documento = "bolla" }: {
   companyId?: string | null; supplierId?: string | null; righe: DDTRigaNuova[];
-  onRigheChange: (righe: DDTRigaNuova[]) => void; disabled?: boolean;
+  onRigheChange: (righe: DDTRigaNuova[]) => void; disabled?: boolean; documento?: "bolla" | "ordine";
 }) {
   const t = useT();
   const qc = useQueryClient();
@@ -43,7 +43,7 @@ export function MemoriaCorrezioniBolla({ companyId, supplierId, righe, onRigheCh
     <summary className="cursor-pointer font-medium">{t("Correzioni ricordate per questo fornitore")}{proposte.length ? ` · ${proposte.length} ${t("proposte")}` : ""}</summary>
     <p className="mt-2 text-xs text-muted-foreground">{t("Ricorda solo codici, descrizioni e unità che hai corretto. Quantità e prezzi restano quelli del documento. Ogni proposta si applica con un clic.")}</p>
     {memoria.isPending && <p role="status" className="mt-2 text-xs">{t("Carico le regole…")}</p>}
-    {memoria.isError && <div className="mt-2 text-xs"><p role="alert">{t("Memoria non disponibile: puoi continuare a verificare la bolla.")}</p><Button type="button" variant="outline" size="sm" onClick={() => void memoria.refetch()}>{t("Riprova")}</Button></div>}
+    {memoria.isError && <div className="mt-2 text-xs"><p role="alert">{t(documento === "ordine" ? "Memoria non disponibile: puoi continuare a verificare l’ordine." : "Memoria non disponibile: puoi continuare a verificare la bolla.")}</p><Button type="button" variant="outline" size="sm" onClick={() => void memoria.refetch()}>{t("Riprova")}</Button></div>}
     <ul className="mt-2 space-y-2">
       {proposte.map(p => <li key={`${p.indice}:${p.regola.id}`} className="flex flex-wrap items-center gap-2 rounded border p-2 text-xs">
         <span>{t("Riga")} {p.indice + 1} · {t(NOMI[p.regola.campo])}: {p.regola.originale} → <strong>{p.regola.corretto}</strong></span>

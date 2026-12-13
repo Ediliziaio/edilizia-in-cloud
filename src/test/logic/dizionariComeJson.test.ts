@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-// @ts-expect-error modulo .mjs degli script di build, senza tipi
 import { dizionarioDaSorgente } from "../../../scripts/dizionarioInJson.mjs";
 
 /**

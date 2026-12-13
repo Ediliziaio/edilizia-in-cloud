@@ -18,6 +18,14 @@ describe("documenti in popup", () => {
       tipo: "oda", id: "b2", percorso: "/azienda/ordini-acquisto/b2", ricerca: "?arrivo=1&commessa-generale=g",
     });
   });
+  it("apre fatture native, importate e modifica senza lasciare lo Scadenzario", () => {
+    const id = "95746f5d-4dd6-465c-a5ec-2a8a8e80109f";
+    expect(documentoDaPercorso(`/azienda/documenti/${id}/dettaglio`)).toMatchObject({ tipo: "documento", id });
+    expect(documentoDaPercorso(`/azienda/documenti/importata/${id}`)).toMatchObject({ tipo: "importata", id });
+    expect(documentoDaPercorso(`/azienda/documenti/${id}?modifica=1`)).toMatchObject({ tipo: "documento", id, modifica: true });
+    expect(chiudeIlPopup("/azienda/documenti", "scadenzario")).toBe(true);
+    expect(documentoDaPercorso("/azienda/documenti/importata/------------------------------------")).toBeNull();
+  });
   it("il resto non si apre in popup", () => {
     for (const p of ["/azienda/ordini/x", "/azienda/ordini-acquisto", "/azienda/ddt/a/b", "https://x.it/azienda/ddt/a", "/azienda/magazzino"]) expect(documentoDaPercorso(p)).toBeNull();
   });

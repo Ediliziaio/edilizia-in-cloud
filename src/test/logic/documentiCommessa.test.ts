@@ -68,7 +68,7 @@ describe("bolle: stato di verifica e materiali", () => {
   });
   it("legge le righe scritte da chi le ha scritte, e salta quelle senza nome", () => {
     expect(materialiDaRighe([{ descrizione: "Cavo", quantita: 3, unita: "m" }, { name: "Vite", quantity: "2" }, { quantita: 1 }, null])).toEqual([
-      { nome: "Cavo", quantita: 3, unita: "m" }, { nome: "Vite", quantita: 2, unita: null },
+      { nome: "Cavo", quantita: 3, unita: "m", valore: null }, { nome: "Vite", quantita: 2, unita: null, valore: null },
     ]);
     expect(materialiDaRighe(null)).toEqual([]);
   });
@@ -85,4 +85,14 @@ describe("le letture dei materiali", () => {
     expect(fonte).toContain("order_items!goods_receipts_order_item_id_fkey(");
     expect(fonte).not.toMatch(/quantity_received, order_items\(/);
   });
+});
+
+// Da quando la bolla nasce col prezzo, il valore va mostrato: prima la colonna non c'era
+// e una consegna da 89 € si leggeva come «collante · 10 sacchi», senza un numero.
+it("legge il valore della riga: l'importo se c'è, altrimenti quantità per prezzo", () => {
+  expect(materialiDaRighe([{ descrizione: "collante", quantita: 10, prezzo_unitario: 8.9 }])[0].valore).toBe(89);
+  expect(materialiDaRighe([{ descrizione: "collante", quantita: 10, prezzo_unitario: 8.9, importo: 85 }])[0].valore).toBe(85);
+  expect(materialiDaRighe([{ descrizione: "collante", quantita: 10 }])[0].valore).toBeNull();
+  // Senza quantità non si moltiplica niente: meglio nessun valore che uno inventato.
+  expect(materialiDaRighe([{ descrizione: "collante", prezzo_unitario: 8.9 }])[0].valore).toBeNull();
 });

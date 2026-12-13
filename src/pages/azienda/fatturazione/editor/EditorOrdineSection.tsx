@@ -17,6 +17,7 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { formatCurrency } from "@/lib/formatters";
 import type { EditorState } from "./useEditorState";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { isTipoVendita } from "@/lib/fatturazione/registroVendite";
 
 interface Props {
   state: EditorState;
@@ -30,25 +31,44 @@ export function EditorOrdineSection({ state, disabled }: Props) {
   const fatturaId = state.id;
   const [searchParams] = useSearchParams();
   const autoLinkRef = useRef(false);
-  const { data: linkedOrdini = [], isLoading } = useOrdiniByFattura(fatturaId);
+  const linkInCorsoRef = useRef<string | null>(null);
+  const [linkInCorso, setLinkInCorso] = useState(false);
+  const { data: linkedOrdini = [], isLoading, isError } = useOrdiniByFattura(fatturaId);
   const linkMutation = useLinkFatturaOrdine();
   const unlinkMutation = useUnlinkFatturaOrdine();
 
   const [search, setSearch] = useState("");
   const [popoverOpen, setPopoverOpen] = useState(false);
   const { data: searchResults = [] } = useSearchOrders(companyId, search);
+  const ordiniCollegati = new Set(linkedOrdini.map((link: { ordine_id: string }) => link.ordine_id));
+  if (state.ordine_id) ordiniCollegati.add(state.ordine_id);
+  // Qui non esiste un editor delle quote: associare l'intero documento a più
+  // commesse attribuirebbe l'intero importo a ciascuna di esse.
+  const vendita = isTipoVendita(state.tipo);
+  const quotaAmbigua = vendita && ordiniCollegati.size > 1 && (
+    linkedOrdini.some((link: { importo_associato?: number | null }) => link.importo_associato == null || !Number.isFinite(Number(link.importo_associato)) || Number(link.importo_associato) <= 0) ||
+    (!!state.ordine_id && !linkedOrdini.some((link: { ordine_id: string }) => link.ordine_id === state.ordine_id))
+  );
+  useEffect(() => {
+    if (linkInCorsoRef.current && linkedOrdini.some((link: { ordine_id: string }) => link.ordine_id === linkInCorsoRef.current)) {
+      linkInCorsoRef.current = null;
+      setLinkInCorso(false);
+    }
+  }, [linkedOrdini]);
 
   // Auto-link order when created from order CTA
   const ordineLinkParam = searchParams.get("ordine_link");
   useEffect(() => {
-    if (ordineLinkParam && fatturaId && companyId && !autoLinkRef.current && !isLoading) {
+    if (ordineLinkParam && fatturaId && companyId && !autoLinkRef.current && !isLoading && !isError) {
       const alreadyLinked = state.ordine_id === ordineLinkParam || linkedOrdini.some((l: any) => l.ordine_id === ordineLinkParam);
-      if (!alreadyLinked) {
+      if (!alreadyLinked && !linkInCorsoRef.current && !(vendita && ordiniCollegati.size > 0)) {
         autoLinkRef.current = true;
-        linkMutation.mutate({ fatturaId, ordineId: ordineLinkParam, companyId });
+        linkInCorsoRef.current = ordineLinkParam;
+        setLinkInCorso(true);
+        linkMutation.mutate({ fatturaId, ordineId: ordineLinkParam, companyId }, { onError: () => { linkInCorsoRef.current = null; setLinkInCorso(false); } });
       }
     }
-  }, [ordineLinkParam, fatturaId, companyId, isLoading, linkedOrdini, state.ordine_id]);
+  }, [ordineLinkParam, fatturaId, companyId, isLoading, isError, linkedOrdini, state.ordine_id, vendita]);
 
   // Filter out already linked
   const linkedIds = new Set(linkedOrdini.map((l: any) => l.ordine_id));
@@ -57,8 +77,10 @@ export function EditorOrdineSection({ state, disabled }: Props) {
   const filteredResults = searchResults.filter((o) => !linkedIds.has(o.id));
 
   const handleLink = (ordineId: string) => {
-    if (!fatturaId || !companyId) return;
-    linkMutation.mutate({ fatturaId, ordineId, companyId });
+    if (!fatturaId || !companyId || isLoading || isError || linkInCorsoRef.current || (vendita && ordiniCollegati.size > 0)) return;
+    linkInCorsoRef.current = ordineId;
+    setLinkInCorso(true);
+    linkMutation.mutate({ fatturaId, ordineId, companyId }, { onError: () => { linkInCorsoRef.current = null; setLinkInCorso(false); } });
     setPopoverOpen(false);
     setSearch("");
   };
@@ -79,6 +101,12 @@ export function EditorOrdineSection({ state, disabled }: Props) {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
+        {isError && <p role="alert" className="text-sm text-destructive">{t("Non è stato possibile verificare le commesse collegate. Ricarica la pagina prima di aggiungerne una.")}</p>}
+        {quotaAmbigua && (
+          <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+            {t("Questa fattura è collegata a più commesse senza una ripartizione completa. Verifica le quote: i totali delle commesse potrebbero essere duplicati.")}
+          </p>
+        )}
         {directOnly && (
           <div className="rounded-md border bg-muted/30 p-2 text-sm">
             <Link className="inline-flex items-center gap-2 underline" to={`/azienda/ordini/${state.ordine_id}`}>
@@ -135,10 +163,10 @@ export function EditorOrdineSection({ state, disabled }: Props) {
         )}
 
         {/* Add order button */}
-        {!disabled && (
+        {!disabled && !(vendita && ordiniCollegati.size > 0) && (
           <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
             <PopoverTrigger asChild>
-              <Button variant="outline" size="sm" className="w-full text-xs">
+              <Button variant="outline" size="sm" className="w-full text-xs" disabled={isLoading || isError || linkInCorso}>
                 <Search className="h-3.5 w-3.5 mr-1.5" />
                 {linkedOrdini.length === 0 && !directOnly
                   ? t("Collega un ordine")
@@ -186,6 +214,10 @@ export function EditorOrdineSection({ state, disabled }: Props) {
               </div>
             </PopoverContent>
           </Popover>
+        )}
+
+        {!disabled && vendita && ordiniCollegati.size > 0 && !quotaAmbigua && (
+          <p className="text-xs text-muted-foreground">{t("Per attribuire questa fattura a più commesse serve una ripartizione degli importi; qui puoi collegare una sola commessa.")}</p>
         )}
 
         {isLoading && linkedOrdini.length === 0 && (

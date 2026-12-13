@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { caricaRegistroVendite } from "@/lib/fatturazione/caricaRegistroVendite";
-import { tutteLePagine, documentoNelRegistro, isNotaCredito } from "@/lib/fatturazione/registroVendite";
+import { tutteLePagine, documentoNelRegistro, isNotaCredito, isTipoVendita, statoConIncassiRilevabili } from "@/lib/fatturazione/registroVendite";
 import { classificaClienti, conteggiPreparazione, fatturatoPeriodo } from "@/lib/fatturazione/statisticheVendite";
 import { addDays, format } from "date-fns";
 
@@ -59,12 +59,14 @@ export function useDashboardBillingKPI(companyId: string | null, enabled = true)
       const fatturato_ytd_ivato = Math.round(docRes.filter(d => documentoNelRegistro(d) && d.data_emissione >= yearStart && d.data_emissione < finoAOggi).reduce((sum, d) => sum + Math.round(d.totale_documento * 100), 0)) / 100;
       const { bozze: fatture_in_bozza, proforma: proforma_aperti } = conteggiPreparazione(docRes);
 
-      // Incassi
-      const emesseNative = new Map(docRes.filter(d => d.origine === "nativa" && documentoNelRegistro(d) && !isNotaCredito(d.tipo)).map(d => [d.id,d]));
+      // I movimenti di incasso restano registrati anche dopo uno scarto SDI.
+      const fattureNative = docRes.filter(d => d.origine === "nativa" && isTipoVendita(d.tipo) && !isNotaCredito(d.tipo));
+      const conIncassi = new Set(fattureNative.filter(d => statoConIncassiRilevabili(d.stato, d.sdi_stato)).map(d => d.id));
       const incassi = incassiRes as unknown as { documento_id: string; importo: number; importo_netto_banca?: number | null }[];
-      const incassato_mese = incassi.filter(r => emesseNative.has(r.documento_id)).reduce((s,r) => s + Number(r.importo_netto_banca ?? r.importo ?? 0),0);
+      const incassato_mese = incassi.filter(r => conIncassi.has(r.documento_id)).reduce((s,r) => s + Number(r.importo_netto_banca ?? r.importo ?? 0),0);
 
       // Outstanding
+      const emesseNative = new Map(fattureNative.filter(documentoNelRegistro).map(d => [d.id,d]));
       const pagSt = pagStRes as unknown as { fattura_id: string; importo_residuo: number; stato_pagamento: string }[];
       let da_incassare_totale = 0;
       let scaduto = 0;

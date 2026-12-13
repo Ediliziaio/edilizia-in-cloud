@@ -11,6 +11,7 @@ import { Route, Navigate, useLocation, useParams, useSearchParams } from "react-
 import { COMPANY_ROLES, withCompanyPermission } from "./company/_shared";
 import { AcquistiDaFareRedirect } from "./company/AcquistiDaFareRedirect";
 import { LegacyPlanimetrieRedirect } from "./company/LegacyPlanimetrieRedirect";
+import { ModificaPreventivoStorico, NuovoPreventivoUnificato } from "./company/PreventiviStorici";
 import { CommessaClienteGuard } from "./company/CommessaClienteGuard";
 import { SopralluoghiListRedirect } from "./company/SopralluoghiListRedirect";
 import type { Permissions } from "@/hooks/usePermissions";
@@ -204,6 +205,7 @@ const SettingsModelliPagamento = lazy(() => import("@/pages/azienda/settings/Set
 const SettingsCommesseGenerali = lazy(() => import("@/pages/azienda/settings/SettingsCommesseGenerali"));
 const SettingsAcquistiMateriali = lazy(() => import("@/pages/azienda/settings/SettingsAcquistiMateriali"));
 const SettingsIntegrations = lazy(() => import("@/pages/azienda/settings/SettingsIntegrations"));
+const SettingsDaApprovare = lazy(() => import("@/pages/azienda/settings/SettingsDaApprovare"));
 const SettingsWhatsAppBot = lazy(() => import("@/pages/azienda/settings/SettingsWhatsAppBot"));
 const SettingsCostCategories = lazy(() => import("@/pages/azienda/settings/SettingsCostCategories"));
 const SettingsFinanceAutomation = lazy(() => import("@/pages/azienda/settings/SettingsFinanceAutomation"));
@@ -512,7 +514,7 @@ const FacebookFormsPage = lazy(() => import("@/pages/azienda/marketing/FacebookF
 const AdsManagerBeta = lazy(() => import("@/pages/azienda/marketing/AdsManagerBeta"));
 const SocialManagerBeta = lazy(() => import("@/pages/azienda/marketing/SocialManagerBeta"));
 const Preventivi = lazy(() => import("@/pages/azienda/marketing/Preventivi"));
-const QuoteBuilder = lazy(() => import("@/pages/azienda/marketing/QuoteBuilder"));
+
 const ComputoPreventivo = lazy(() => import("@/pages/azienda/marketing/ComputoPreventivo"));
 const QuoteAiSimulationPage = import.meta.env.DEV ? lazy(() => import("@/pages/azienda/marketing/QuoteAiSimulationPage")) : null;
 const QuoteDetail = lazy(() => import("@/pages/azienda/marketing/QuoteDetail"));
@@ -922,8 +924,9 @@ export default function CompanyRoutesContainer() {
         {/* Unified Agenti AI page (2 tabs: custom, platform) — gated: ai_agents */}
         <Route path="agenti-ai" element={withCompanyPermission("canViewMarketingAiAgent", <FeatureRoute featureKey="ai_agents"><AgentiAIPage /></FeatureRoute>)} />
         {LocalLeadTrialPage && <Route path="centralino/collaudo-lead" element={withCompanyPermission("canViewMarketingAiAgent", <LocalLeadTrialPage />)} />}
-        {LocalAssistanceLabPage && <Route path="centralino/collaudo-locale" element={<LocalAssistanceLabPage />} />}
-        {LocalPhoneTrialPage && <Route path="centralino/collaudo-telefonia" element={<LocalPhoneTrialPage />} />}
+        {/* Solo in sviluppo; stesso permesso del collaudo dei lead qui sopra (07/12/2026). */}
+        {LocalAssistanceLabPage && <Route path="centralino/collaudo-locale" element={withCompanyPermission("canViewMarketingAiAgent", <LocalAssistanceLabPage />)} />}
+        {LocalPhoneTrialPage && <Route path="centralino/collaudo-telefonia" element={withCompanyPermission("canViewMarketingAiAgent", <LocalPhoneTrialPage />)} />}
         <Route path="centralino" element={<CentralinoRouter />} />
         <Route path="agenti-ai/:agentId" element={withCompanyPermission("canViewMarketingAiAgent", <FeatureRoute featureKey="ai_agents"><AgentDetailPage /></FeatureRoute>)} />
 
@@ -1327,12 +1330,11 @@ export default function CompanyRoutesContainer() {
         <Route path="marketing/preventivi" element={withCompanyPermission("canViewPreventivi", <FeatureRoute featureKey="preventivi_crm"><Preventivi /></FeatureRoute>)} />
         <Route path="marketing/preventivi/approvazioni" element={<Navigate to="/azienda/marketing/preventivi?tab=approvazioni" replace />} />
         <Route path="marketing/preventivi/nuovo" element={withCompanyPermission("canEditPreventivi", <FeatureRoute featureKey="preventivi_crm"><ComputoPreventivo /></FeatureRoute>)} />
-        {/* Compatibilità per le bozze del precedente editor: il nuovo ingresso apre il computo nativo. */}
-        <Route path="marketing/preventivi/classico/nuovo" element={withCompanyPermission("canEditPreventivi", <FeatureRoute featureKey="preventivi_crm"><QuoteBuilder /></FeatureRoute>)} />
+        <Route path="marketing/preventivi/classico/nuovo" element={<NuovoPreventivoUnificato />} />
         {ComputoPreventivo && <Route path="marketing/preventivi/computo" element={withCompanyPermission("canEditPreventivi", <FeatureRoute featureKey="preventivi_crm"><ComputoPreventivo /></FeatureRoute>)} />}
         {QuoteAiSimulationPage && <Route path="marketing/preventivi/simulazione-ai" element={withCompanyPermission("canEditPreventivi", <QuoteAiSimulationPage />)} />}
         <Route path="marketing/preventivi/:id" element={withCompanyPermission("canViewPreventivi", <FeatureRoute featureKey="preventivi_crm"><QuoteDetail /></FeatureRoute>)} />
-        <Route path="marketing/preventivi/:id/modifica" element={withCompanyPermission("canEditPreventivi", <FeatureRoute featureKey="preventivi_crm"><QuoteBuilder /></FeatureRoute>)} />
+        <Route path="marketing/preventivi/:id/modifica" element={withCompanyPermission("canEditPreventivi", <FeatureRoute featureKey="preventivi_crm"><ModificaPreventivoStorico /></FeatureRoute>)} />
         {/* Il Simulatore contratti è stato tolto il 25/11/2026 (9 simulazioni in tutto, tutte bozze, nessuna trasformata in
             preventivo): i vecchi link portano alle Opportunità. */}
         <Route path="marketing/simulatore/*" element={<Navigate to="/azienda/marketing/opportunita" replace />} />
@@ -1454,6 +1456,8 @@ export default function CompanyRoutesContainer() {
               alle Impostazioni. Le pagine di ritorno OAuth (integrazioni/*-callback)
               sono rotte a parte e restano aperte. */}
           <Route path="integrazioni" element={withCompanyPermission("canViewSettingsIntegrations", <SoloTabletDesktop avviso="Le integrazioni si gestiscono da tablet o computer."><SettingsIntegrations /></SoloTabletDesktop>)} />
+          {/* Decide chi ha agente_azione_decidi (solo admin dell'azienda): niente permesso coi soli diritti "Integrazioni". */}
+          <Route path="da-approvare" element={withCompanyPermission("canViewSettingsIntegrations", <SettingsDaApprovare />, (permissions) => permissions.isAdmin)} />
           <Route path="whatsapp-bot" element={withCompanyPermission("canViewSettingsIntegrations", <SettingsWhatsAppBot />)} />
           <Route path="lead-forms" element={withCompanyPermission("canViewSettingsIntegrations", <FacebookFormsPage />)} />
           {/* Vecchi link e ritorni Stripe: tutti alla scheda Crediti del Piano.

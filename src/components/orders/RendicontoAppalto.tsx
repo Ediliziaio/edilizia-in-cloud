@@ -19,6 +19,8 @@
  * Fasi 3 e 4 del Modulo Appaltatori (28/10/2026) — vedi docs/piano-commessa-appalto.md.
  */
 import { useMemo, useState } from "react";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Plus, Pencil, Trash2, Loader2, CheckCircle2, Circle, AlertTriangle,
@@ -52,7 +54,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+  Table, TableBody, TableCell, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { QuoteCard } from "@/components/marketing/preventivi/ui/builderUI";
 import { SalAppalto } from "@/components/orders/SalAppalto";
@@ -357,6 +359,17 @@ export function RendicontoAppalto({
 
   /* ── Render ── */
 
+  // Colonne a scelta e ordinamento col clic sulla testa, dentro ogni giornata (07/12/2026).
+  const tab = useTabellaAScelta<Riga>("rendiconto_appalto", [
+    { chiave: "data", titolo: tr("Data"), prima: true, classe: "w-20" },
+    { chiave: "voce", titolo: tr("Voce"), valore: (r) => r.descrizione },
+    { chiave: "qta", titolo: tr("Q.tà"), valore: (r) => r.quantita, destra: true },
+    { chiave: "prezzo", titolo: tr("Prezzo"), valore: (r) => r.prezzo_unitario, destra: true },
+    { chiave: "importo", titolo: tr("Importo"), valore: (r) => r.importo, destra: true },
+    { chiave: "margine", titolo: tr("Margine"), valore: (r) => (vedeMargini ? r.margine : null), destra: true },
+    { chiave: "azioni", titolo: tr("Azioni"), ultima: true, nascosta: true, classe: "w-28" },
+  ]);
+
   if (!vedeImporti) {
     return (
       <QuoteCard title={tr("Rendiconto")} icon={<Euro className="h-4 w-4" />}>
@@ -483,16 +496,11 @@ export function RendicontoAppalto({
             </p>
           ) : (
             <div className="overflow-x-auto">
+              <div className="flex justify-end pb-2"><SceltaColonne colonne={tab.scelta} compatto /></div>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-20">{tr("Data")}</TableHead>
-                    <TableHead>{tr("Voce")}</TableHead>
-                    <TableHead className="text-right">{tr("Q.tà")}</TableHead>
-                    <TableHead className="text-right">{tr("Prezzo")}</TableHead>
-                    <TableHead className="text-right">{tr("Importo")}</TableHead>
-                    <TableHead className="text-right">{tr("Margine")}</TableHead>
-                    <TableHead className="w-28" />
+                    {tab.teste("h-12 px-4 align-middle font-medium text-muted-foreground")}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -501,7 +509,7 @@ export function RendicontoAppalto({
                       cerca quando chiama il committente — non c'era. */}
                   {righePerGiorno(righe.data ?? []).flatMap((g) => [
                     <TableRow key={`giorno-${g.giorno}`} className="border-b-0 bg-slate-50/70 hover:bg-slate-50/70">
-                      <TableCell colSpan={5} className="py-1.5 text-xs font-semibold text-slate-700">
+                      <TableCell colSpan={Math.max(1, tab.quante - 2)} className="py-1.5 text-xs font-semibold text-slate-700">
                         {giornoIT(g.giorno)}
                         <span className="ml-2 font-normal text-slate-500">
                           {tr(g.quante === 1 ? "{n} voce" : "{n} voci", { n: g.quante })}
@@ -511,10 +519,14 @@ export function RendicontoAppalto({
                         {euro(g.totale, true)}
                       </TableCell>
                     </TableRow>,
-                    ...g.righe.map((r) => (
+                    ...tab.ordina(g.righe).map((r) => (
                     <TableRow key={r.id} className={cn(r.stato === "bozza" && "bg-amber-50/40")}>
                       {/* La data è già nell'intestazione del giorno: qui resta lo spazio alla voce. */}
+                      {tab.celle({
+                        data: (
                       <TableCell />
+                        ),
+                        voce: (
                       <TableCell>
                         <span className="font-medium">{r.descrizione}</span>
                         {/* Sotto il nome solo quello che aggiunge qualcosa: il nome dell'operaio
@@ -531,17 +543,27 @@ export function RendicontoAppalto({
                         })()}
                         {r.extra_contratto && <Badge variant="outline" className="mt-1 text-[10px]">{tr("fuori contratto")}</Badge>}
                       </TableCell>
+                        ),
+                        qta: (
                       <TableCell className="text-right tabular-nums">
                         {formatDecimalIT(r.quantita, { minDecimals: 0, maxDecimals: 2 })}
                         <span className="ml-1 text-xs text-slate-500">{tr(etichettaUnita(r.unita_misura))}</span>
                       </TableCell>
+                        ),
+                        prezzo: (
                       <TableCell className="text-right tabular-nums">{euro(r.prezzo_unitario, true)}</TableCell>
+                        ),
+                        importo: (
                       <TableCell className="text-right font-semibold tabular-nums">{euro(r.importo, true)}</TableCell>
+                        ),
+                        margine: (
                       <TableCell className="text-right tabular-nums text-slate-600">
                         {!vedeMargini
                           ? <span className="text-slate-400">{tr("riservato")}</span>
                           : r.margine === null ? <span className="text-slate-400">—</span> : euro(r.margine, true)}
                       </TableCell>
+                        ),
+                        azioni: (
                       <TableCell>
                         <div className="flex items-center justify-end gap-1">
                           {puoModificare && r.stato !== "in_sal" && !r.rendiconto_giornaliero_id ? (
@@ -586,6 +608,8 @@ export function RendicontoAppalto({
                           )}
                         </div>
                       </TableCell>
+                        ),
+                      })}
                     </TableRow>
                     )),
                   ])}

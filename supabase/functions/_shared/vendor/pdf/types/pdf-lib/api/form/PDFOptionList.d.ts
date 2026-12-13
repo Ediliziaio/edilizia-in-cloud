@@ -1,0 +1,32 @@
+import PDFDocument from "../PDFDocument.d.ts";
+import PDFPage from "../PDFPage.d.ts";
+import PDFFont from "../PDFFont.d.ts";
+import PDFField, { FieldAppearanceOptions } from "./PDFField.d.ts";
+import { AppearanceProviderFor } from "./appearances.d.ts";
+import { PDFRef, PDFAcroListBox } from "../../core/index.d.ts";
+export default class PDFOptionList extends PDFField {
+    static of: (acroListBox: PDFAcroListBox, ref: PDFRef, doc: PDFDocument) => PDFOptionList;
+    readonly acroField: PDFAcroListBox;
+    private constructor();
+    getOptions(): string[];
+    getSelected(): string[];
+    setOptions(options: string[]): void;
+    addOptions(options: string | string[]): void;
+    select(options: string | string[], merge?: boolean): void;
+    clear(): void;
+    setFontSize(fontSize: number): void;
+    isSorted(): boolean;
+    enableSorting(): void;
+    disableSorting(): void;
+    isMultiselect(): boolean;
+    enableMultiselect(): void;
+    disableMultiselect(): void;
+    isSelectOnClick(): boolean;
+    enableSelectOnClick(): void;
+    disableSelectOnClick(): void;
+    addToPage(page: PDFPage, options?: FieldAppearanceOptions): void;
+    needsAppearancesUpdate(): boolean;
+    defaultUpdateAppearances(font: PDFFont): void;
+    updateAppearances(font: PDFFont, provider?: AppearanceProviderFor<PDFOptionList>): void;
+    private updateWidgetAppearance;
+}

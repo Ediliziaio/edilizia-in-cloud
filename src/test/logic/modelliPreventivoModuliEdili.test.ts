@@ -125,7 +125,8 @@ describe.each(MODULI_CON_MODELLI)("%s: il modello dell'intervento", (modulo) => 
     const progetto = leggi(`src/hooks/use${H}Progetto.ts`);
     expect(progetto).toContain("delete campi.modello_snapshot;");
     expect(progetto).toContain(`leggiModelloPreventivo("${modulo}", patch.modello_snapshot, companyId);`);
-    expect(progetto).toContain(`modello_snapshot: leggiModelloPreventivo("${modulo}", src.modello_snapshot, companyId)`);
+    // The atomic RPC preserves the frozen source snapshot; native PostgreSQL acceptance checks its exact contents.
+    expect(progetto).toContain(`copiaPreventivoAtomica({companyId,tipo:"${modulo}",sourceId,`);
     expect(leggi(`src/hooks/use${H}PDF.ts`)).toContain(`templateDelPreventivo("${modulo}", progetto, opts.template, get`);
     expect(leggi(`src/pages/azienda/${dir}/${H}Wizard/StepImmobile.tsx`)).toContain("{model ? <InterventoScelto intervento={model} /> : <Select");
     expect(leggi(`src/pages/azienda/${dir}/${H}Wizard/StepComputo.tsx`)).toContain("{model && <LavorazioniDelModello intervento={model} />}");

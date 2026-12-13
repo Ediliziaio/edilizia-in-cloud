@@ -79,11 +79,11 @@ export function datiCopiaDocumento(
     copia.documento_correlato_id = doc.documento_correlato_id;
   }
 
-  copia.righe = (doc.righe ?? []).map((riga: RigaDocumento, i) => ({
-    ...riga,
-    id: crypto.randomUUID(),
-    numero_linea: i + 1,
-  }));
+  copia.righe = (doc.righe ?? []).map((riga: RigaDocumento, i) => {
+    // La copia è un nuovo documento commerciale: non prenota di nuovo le stesse consegne.
+    const {origine_ddt_id: _ddt, origine_ddt_riga: _riga, origine_ddt_quantita: _quantita, origine_ordine_id: _ordine, ...valori} = riga;
+    return {...valori, id: crypto.randomUUID(), numero_linea: i + 1};
+  });
   // Riferimenti PA di alcune righe: seguono le righe copiate (stesse posizioni, id nuovi).
   if (Array.isArray(doc.riferimenti_pa)) {
     const nuove = copia.righe as RigaDocumento[];

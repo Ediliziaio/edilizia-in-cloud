@@ -61,13 +61,16 @@ export function AdminHubTabs<TId extends string>({
   ariaLabel,
   className,
 }: AdminHubTabsProps<TId>) {
+  const entryTab = tabs.find(tab => tab.id === activeTab && !tab.disabled)?.id ?? tabs.find(tab => !tab.disabled)?.id;
   return (
     <div className={cn("rounded-xl border border-slate-200 bg-white p-1 shadow-sm", className)}>
       <nav
         className="flex min-h-0 items-center gap-1 overflow-x-auto scroll-smooth px-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         role="tablist"
         aria-label={ariaLabel}
+        aria-orientation="horizontal"
         onKeyDown={(event) => {
+          if (event.altKey || event.ctrlKey || event.metaKey) return;
           if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
           const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]:not(:disabled)'));
           const index = buttons.indexOf(event.target as HTMLButtonElement);
@@ -91,8 +94,8 @@ export function AdminHubTabs<TId extends string>({
               aria-selected={isActive}
               aria-controls={`hub-panel-${tab.id}`}
               id={`hub-tab-${tab.id}`}
-              tabIndex={isActive ? 0 : -1}
-              onClick={() => !tab.disabled && onChange(tab.id)}
+              tabIndex={!tab.disabled && entryTab === tab.id ? 0 : -1}
+              onClick={() => !tab.disabled && !isActive && onChange(tab.id)}
               disabled={tab.disabled}
               title={tab.description}
               className={cn(

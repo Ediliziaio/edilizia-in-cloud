@@ -589,6 +589,7 @@ export default function ClimatizzazioneWizard() {
             initialDirty={statoComputo === "modifiche"}
             aiContext={{ module: "climatizzazione", title: model?.title ?? "Climatizzazione", project: { ...detail.progetto, ...form }, template: templatePdf, media: detail.media }}
             model={model}
+            media={detail.media}
           />
         )}
         {currentStep === "media" && id && detail && (

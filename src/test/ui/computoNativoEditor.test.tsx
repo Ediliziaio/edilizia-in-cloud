@@ -1,3 +1,4 @@
+import {progressioneIniziale} from "@/lib/preventivi/progressioneVoce";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
 import { fireEvent, render as renderRtl, screen, waitFor, within } from "@testing-library/react";
@@ -30,6 +31,20 @@ it("precompila solo i nuovi computi e conserva i dati delle bozze salvate", () =
 });
 
 describe("editor computo integrato", () => {
+  it("non presenta importi definitivi in testata quando lo sconto è invalido", () => {
+    const key = "sconto-invalido-testata";
+    localStorage.setItem(key, JSON.stringify({ ...bozzaVuota(), ivaModalita: "applicata", ivaAliquota: "10",
+      voci: [{ ...voceVuota(), descrizione: "Bagno demo", quantita: "1", prezzo: "6890" }],
+      sconto: { tipo: "importo", valore: "10000", descrizione: "" } }));
+    render(<ComputoNativoEditor initialFase={3} storageKey={key} />);
+    const testata = within(screen.getByLabelText("Importi del documento"));
+    expect(testata.getAllByText("—")).toHaveLength(3);
+    expect(testata.queryByText("7.579,00 €")).not.toBeInTheDocument();
+    const riepilogo = within(screen.getByRole("region", { name: "Importi del preventivo" }));
+    expect(riepilogo.getAllByText("—")).toHaveLength(3);
+    expect(riepilogo.getByRole("status")).toHaveTextContent("Lo sconto supera");
+    expect(screen.getByRole("button", { name: "Scarica preventivo" })).toBeDisabled();
+  });
   it("apre i dettagli sotto la riga e inserisce la nuova voce nella tabella", async () => {
     const key = "ui-computo-inline";
     localStorage.setItem(key, JSON.stringify({ ...bozzaVuota(), voci: [{ ...voceVuota(), descrizione: "Riga iniziale", capitolo: "Finiture", quantita: "2", prezzo: "10" }] }));
@@ -75,9 +90,10 @@ describe("editor computo integrato", () => {
   it("salva il trattamento IVA e blocca un'aliquota non valida prima del download", async () => {
     localStorage.setItem("ui-iva", JSON.stringify({ ...bozzaVuota(), voci: [{ ...voceVuota(), descrizione: "Scavo", quantita: "2", prezzo: "133" }] }));
     render(<ComputoNativoEditor initialFase={3} storageKey="ui-iva" />);
+    expect(screen.getByRole("region", { name: "Sconto e IVA" })).toBeVisible();
     fireEvent.click(screen.getByRole("combobox", { name: "Trattamento IVA" }));
     fireEvent.click(await screen.findByRole("option", { name: "Applica IVA" }));
-    expect(within(screen.getByRole("region", { name: "IVA del preventivo" })).getByText("324,52 €")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Importi del preventivo" })).getByText("324,52 €")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("combobox", { name: "Aliquota IVA" }));
     fireEvent.click(await screen.findByRole("option", { name: "Personalizzata" }));
     fireEvent.change(screen.getByLabelText("Aliquota IVA personalizzata"), { target: { value: "101" } });
@@ -167,6 +183,7 @@ describe("editor computo integrato", () => {
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi lavorazione" }));
     change("Descrizione voce 1", "Intonaco"); change("Quantità voce 1", "10"); change("Prezzo voce 1", "12");
     fireEvent.click(screen.getByRole("button", { name: "Avanti" }));
+    fireEvent.click(screen.getByText("Riepilogo per capitolo", { selector: "summary" }));
     expect(screen.getByRole("region", { name: "Riepilogo per capitolo" })).toHaveTextContent("120,00");
     fireEvent.click(screen.getByRole("button", { name: "Avanti" }));
     await scegliFormato("Computo senza prezzi");
@@ -206,7 +223,10 @@ describe("editor computo integrato", () => {
     expect(screen.getByRole("button", { name: "Scarica preventivo" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi lavorazione" }));
     change("Descrizione voce 1", "Posa pavimento"); change("Quantità voce 1", "12,5");
-    expect(screen.getByRole("button", { name: "Scarica preventivo" })).toBeDisabled();
+    // Una bozza progressiva può essere esportata con subtotale e prezzo aperto espliciti.
+    expect(screen.getByRole("button", { name: "Scarica preventivo" })).toBeEnabled();
+    expect(screen.getByLabelText("Importi del documento")).toHaveTextContent("—");
+    expect(screen.getAllByText("Parziale").length).toBeGreaterThan(0);
     change("Prezzo voce 1", "0");
     expect(screen.getByRole("button", { name: "Scarica preventivo" })).toBeEnabled();
     change("Prezzo voce 1", "20");
@@ -268,7 +288,7 @@ describe("editor computo integrato", () => {
     render(<ComputoNativoEditor initialFase={2} storageKey="ui-test" />);
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi lavorazione" }));
     change("Descrizione voce 1", "Demolizione"); change("Quantità voce 1", "12");
-    expect(screen.getByRole("button", { name: "Scarica preventivo" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Scarica preventivo" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Avanti" })); fireEvent.click(screen.getByRole("button", { name: "Avanti" }));
     await scegliFormato("Computo senza prezzi");
     expect(screen.getByRole("button", { name: "Scarica preventivo" })).toBeEnabled();
@@ -294,7 +314,7 @@ describe("editor computo integrato", () => {
     ] }));
     render(<ComputoNativoEditor initialFase={2} storageKey="ui-da-quantificare" />);
     expect(screen.getByRole("button", { name: "Scarica preventivo" })).toBeEnabled();
-    expect(screen.getByLabelText("Importi del documento")).toHaveTextContent("1.000,00 €");
+    expect(screen.getByLabelText("Importi del documento")).toHaveTextContent("—");
     fireEvent.click(screen.getByRole("button", { name: "Scarica preventivo" }));
     await waitFor(() => expect(esporta).toHaveBeenCalledOnce());
     const voci = esporta.mock.calls[0][0] as Array<{ importo_computo: number | null; da_quantificare?: boolean }>;
@@ -308,6 +328,42 @@ describe("editor computo integrato", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("sostituisce la rata che hai scritto");
     expect(screen.getByLabelText("Nome della rata 1")).toHaveValue("Come d'accordo");
     fireEvent.click(screen.getByRole("button", { name: "Sostituisci" }));
-    await waitFor(() => expect(screen.getByLabelText("Nome della rata 1")).toHaveValue("Acconto"));
+    await waitFor(() => expect(screen.getByRole("combobox", {name:"Tipo di rata 1"})).toHaveTextContent("Acconto"));
   });
+});
+
+it('separa il subtotale conosciuto dai totali finali quando una voce progressiva ha il prezzo aperto',()=>{
+ const completa={...voceVuota(),descrizione:'Posa confermata',quantita:'6',prezzo:'40',progressione_dati:progressioneIniziale({quantita:6,vendita:40})};
+ const aperta={...voceVuota(),descrizione:'Rivestimento da valorizzare',quantita:'19,32',prezzo:'',progressione_dati:progressioneIniziale({quantita:19.32,vendita:null})};
+ localStorage.setItem('ui-subtotale-progressivo',JSON.stringify({...bozzaVuota(),voci:[completa,aperta]}));
+ render(<ComputoNativoEditor initialFase={2} storageKey="ui-subtotale-progressivo"/>);
+ const importi=screen.getByLabelText('Importi del documento');
+ expect(importi).not.toHaveTextContent('240,00');expect(importi).not.toHaveTextContent('292,80');
+ expect(importi).toHaveTextContent('—');
+ expect(screen.getAllByText('Parziale').length).toBeGreaterThan(0);
+ expect(screen.queryByText(/^Subtotale valorizzato:/)).toBeNull();
+ const azione=screen.getByRole('button',{name:/Da completare/});
+ expect(screen.getByRole('heading',{name:'Lavorazioni'}).parentElement).toContainElement(azione);
+ fireEvent.click(screen.getByRole('button',{name:/Economia/}));
+ const riepilogoEconomia = within(screen.getByRole('region',{name:'Importi del preventivo'}));
+ expect(riepilogoEconomia.getByText('Imponibile parziale')).toBeInTheDocument();
+ expect(riepilogoEconomia.getByText('240,00 €')).toBeInTheDocument();
+ expect(riepilogoEconomia.getByText(/Importo da completare/)).toBeInTheDocument();
+});
+
+
+it('Da completare punta il campo reale della voce dopo aver chiuso il pannello',async()=>{
+ const voce={...voceVuota(),descrizione:'Finitura da completare',quantita:'',prezzo:'',progressione_dati:progressioneIniziale({quantita:null,vendita:null,materiale:''})};
+ localStorage.setItem('ui-focus-progressivo',JSON.stringify({...bozzaVuota(),voci:[voce]}));
+ render(<ComputoNativoEditor initialFase={2} storageKey="ui-focus-progressivo"/>);
+ for(const [campo,label] of [['vendita','Prezzo voce 1'],['quantita','Quantità voce 1'],['materiale','Materiale o soluzione · Stato']] as const){
+  fireEvent.click(screen.getByRole('button',{name:/Da completare/}));
+  const pannello=await screen.findByRole('dialog',{name:'Da completare'});
+  fireEvent.change(within(pannello).getByRole('combobox',{name:'Campo'}),{target:{value:campo}});
+  fireEvent.click(within(pannello).getByRole('button',{name:'Completa il dato'}));
+  await waitFor(()=>expect(screen.queryByRole('dialog',{name:'Da completare'})).toBeNull());
+  await waitFor(()=>expect(screen.getByLabelText(label,{exact:true})).toHaveFocus());
+ }
+ expect(screen.getByLabelText('Prezzo voce 1',{exact:true})).toHaveValue('');
+ expect(screen.getByLabelText('Quantità voce 1',{exact:true})).toHaveValue('');
 });

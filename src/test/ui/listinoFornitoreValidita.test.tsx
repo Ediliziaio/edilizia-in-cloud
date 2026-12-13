@@ -7,6 +7,7 @@
  * per scadere, mentre i prezzi venivano suggeriti comunque.
  */
 import "@testing-library/jest-dom/vitest";
+import { toast } from "sonner";
 import { render, screen, cleanup, waitFor, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -33,24 +34,36 @@ vi.mock("@/integrations/supabase/client", () => {
   const costruisci = (tabella: string) => {
     let listinoId = "";
     let soloAttivi = false;
+    const dateAttese: Record<string, unknown> = {};
+    const filtro = (campo: string, valore: unknown) => {
+      if (campo === "valido_dal" || campo === "valido_al") dateAttese[campo] = valore;
+    };
+    let modifica: Record<string, unknown> | undefined;
     let attesa: Promise<void> | null = null;
     const q: Record<string, unknown> = {
       select: () => q,
       update: (patch: Record<string, unknown>) => {
+        modifica = patch;
         m.aggiornamenti.push(patch);
         if (m.trattieni) attesa = new Promise<void>((ok) => m.sblocca.push(ok));
         return q;
       },
+      is: (campo: string, valore: unknown) => { filtro(campo, valore); return q; },
       eq: (campo: string, valore: unknown) => {
+        filtro(campo, valore);
         if (campo === "listino_id") listinoId = String(valore);
         if (campo === "attivo" && valore === true) soloAttivi = true;
         return q;
       },
       order: () => q,
       then: (ok: (r: { data: unknown; error: null }) => unknown) => {
-        const dati = tabella === "listini_fornitore"
+        let dati = tabella === "listini_fornitore"
           ? (soloAttivi ? m.listini.filter((l) => l.attivo !== false) : m.listini)
           : (m.voci[listinoId] ?? []);
+        if (modifica) {
+          dati = m.listini.filter(l => Object.entries(dateAttese).every(([k,v]) => l[k] === v));
+          for (const l of dati) Object.assign(l, modifica);
+        }
         const pronta = attesa ?? Promise.resolve();
         const esito: { data: unknown; error: null } = { data: dati, error: null };
         return pronta.then(() => esito).then(ok);
@@ -238,6 +251,20 @@ describe("scheda Listino del fornitore", () => {
     expect(m.aggiornamenti).toEqual([]);
   });
 
+  it("non conferma né sovrascrive una scadenza modificata da un altro operatore", async () => {
+    m.listini = [{ id: "l", nome: "Listino", sconto_default_pct: 0, valido_dal: "2026-01-01", valido_al: null, attivo: true }];
+    apri();
+    const al = await screen.findByLabelText("fino al");
+    m.listini[0].valido_al = "2027-03-01";
+    vi.mocked(toast.error).mockClear();
+    vi.mocked(toast.success).mockClear();
+    fireEvent.change(al, {target:{value:"2027-09-10"}});
+    fireEvent.blur(al);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Date non salvate", expect.anything()));
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(m.listini[0].valido_al).toBe("2027-03-01");
+  });
+
   it("lasciare il campo senza averlo cambiato non scrive niente nel database", async () => {
     m.listini = [{ id: "l", nome: "Listino", sconto_default_pct: 0, valido_dal: "2026-01-01", valido_al: "2026-12-31", attivo: true }];
     m.voci = { l: [] };
@@ -321,6 +348,15 @@ describe("Salvataggio delle voci", () => {
     apri();
     return screen.findByRole("spinbutton", { name: "Prezzo voce X" });
   }
+
+  it("svuotare il prezzo non registra uno zero", async () => {
+    const prezzo = await prepara();
+    fireEvent.change(prezzo, { target: { value: "" } });
+    expect(prezzo).toHaveValue(null);
+    fireEvent.click(screen.getByRole("button", { name: "Salva listino" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Salvataggio non riuscito", { description: "Prezzo non valido" }));
+    expect(m.salva).not.toHaveBeenCalled();
+  });
 
   it("mantiene le modifiche fatte dopo il clic e usa la nuova revisione per salvarle", async () => {
     let conferma!: (esito: { data: { id: string; revisione: number; totale: number }; error: null }) => void;

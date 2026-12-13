@@ -586,6 +586,7 @@ export default function RistrutturazioneWizard() {
             initialDirty={statoComputo === "modifiche"}
             aiContext={{ module: "ristrutturazione", title: model?.title ?? "Ristrutturazione", project: { ...detail.progetto, ...form }, template: templatePdf, media: detail.media }}
             model={model}
+            media={detail.media}
           />
         )}
         {currentStep === "media" && id && detail && (

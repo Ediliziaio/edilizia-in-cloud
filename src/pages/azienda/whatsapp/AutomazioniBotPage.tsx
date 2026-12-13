@@ -22,7 +22,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
-import { useWhatsAppNumbersByPurpose } from "@/hooks/whatsapp/useWhatsAppNumbers";
+import { useWhatsAppNumbersByPurpose, type CanaleWhatsApp } from "@/hooks/whatsapp/useWhatsAppNumbers";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import {
   useBotRoutine,
@@ -127,14 +127,15 @@ function riassuntoChi(r: BotRoutine, nomePersona: (id: string) => string, t: Tra
   return t("a una persona");
 }
 
-export default function AutomazioniBotPage() {
+/** canale «openwa»: la stessa schermata sul numero WhatsApp Locale operativo (07/12/2026). */
+export default function AutomazioniBotPage({ canale = "meta" }: { canale?: CanaleWhatsApp } = {}) {
   const t = useT();
   const [scopoPrima, scopoDopo = ""] = t("Le automazioni partono dal numero WhatsApp con scopo {scopo}. Collegane uno nella scheda Numeri e torna qui.").split("{scopo}");
   const [vuotoPrima, vuotoDopo = ""] = t("Non hai ancora nessuna automazione. Premi {nuova} per farne partire una.").split("{nuova}");
   const companyId = useEffectiveCompanyId();
   const { user } = useAuth();
   const userId = user?.id ?? null;
-  const numbers = useWhatsAppNumbersByPurpose();
+  const numbers = useWhatsAppNumbersByPurpose(canale);
   const operativo = (numbers.byPurpose.bot_operativo ?? [])[0];
   const { data: routines, isLoading, isError, error } = useBotRoutine(companyId);
   // I modelli Meta approvati: fuori dalle 24 ore il bot può scrivere solo con quelli.
@@ -186,7 +187,8 @@ export default function AutomazioniBotPage() {
     );
   }
 
-  const lista = routines ?? [];
+  // Sul WhatsApp Locale solo le automazioni del suo numero (07/12/2026).
+  const lista = (routines ?? []).filter((r) => canale !== "openwa" || r.wa_number_id === operativo.id);
 
   return (
     <div className="space-y-6 p-4 md:p-0">
@@ -223,7 +225,7 @@ export default function AutomazioniBotPage() {
                         <p className="text-xs text-foreground mt-2">
                           {riassuntoChi(r, nomePersona, t)} · {riassuntoQuando(r, t)}
                         </p>
-                        {modelliLetti && r.template_nome && !(modelli ?? []).some((m) => m.template_name === r.template_nome) && (
+                        {canale !== "openwa" && modelliLetti && r.template_nome && !(modelli ?? []).some((m) => m.template_name === r.template_nome) && (
                           <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">{t("Manca il modello Meta «{template_nome}» approvato: arriva solo a chi ha scritto al bot nelle ultime 24 ore.", { template_nome: r.template_nome })}</p>
                         )}
                       </div>

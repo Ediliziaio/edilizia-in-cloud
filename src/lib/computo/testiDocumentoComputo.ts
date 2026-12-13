@@ -11,6 +11,9 @@ export function compilaTestiComputo(i: IntestazioneComputo, voci: VoceComputo[])
   const sconto = calcolaSconto(lordo, i.sconto, oneriSicurezza(voci));
   const fiscale = calcolaIvaComputo(voci.some(v => v.importo_computo != null) ? lordo - sconto.importo : null, i);
   const visibili = !i.senzaPrezzi && i.mostraImporti !== false;
+  // Economic completeness is independent of validation errors: an intentional
+  // pending/indicative row may be exported, but is never a final contract sum.
+  const parziale=!!i.parziale||voci.some(v=>v.importo_computo==null||v.progressione_dati?.vendita.stato==='indicativo'||v.progressione_dati?.basePrezzo!=='corpo'&&v.progressione_dati?.quantita.stato==='indicativo');
   const dati = i.nascondiCliente ? {} : i.datiCliente;
   const ctx = buildMergeContext({
     quote: {
@@ -24,15 +27,19 @@ export function compilaTestiComputo(i: IntestazioneComputo, voci: VoceComputo[])
     company: { name: i.azienda, vat_number: i.datiAzienda?.partitaIva, address: i.datiAzienda?.indirizzo, email: i.datiAzienda?.email, phone: i.datiAzienda?.telefono },
     cantiere: { indirizzo: i.nascondiCliente ? "" : i.indirizzoIntervento },
   });
-  const piano = [testoPianoPagamenti(i.ratePagamento, i.ivaModalita === "applicata", visibili, i.ritenutaPagamenti), i.pagamenti].filter(Boolean).join("\n");
-  ctx.preventivo = { ...ctx.preventivo, data: i.dataDocumento ?? "", totale: visibili && fiscale.totale == null ? "da definire (IVA non ancora determinata)" : ctx.preventivo?.totale,
-    iva: visibili ? fiscale.iva == null ? "da definire" : ctx.preventivo?.iva : "",
+  const piano = [testoPianoPagamenti(i.ratePagamento, i.ivaModalita === "applicata", visibili&&!parziale, i.ritenutaPagamenti), i.pagamenti].filter(Boolean).join("\n");
+  ctx.preventivo = { ...ctx.preventivo, data: i.dataDocumento ?? "", totale: visibili&&parziale ? "da definire" : visibili && fiscale.totale == null ? "da definire (IVA non ancora determinata)" : ctx.preventivo?.totale,
+    imponibile:visibili&&parziale?"da definire":ctx.preventivo?.imponibile,
+    iva: visibili ? parziale||fiscale.iva == null ? "da definire" : ctx.preventivo?.iva : "",
     piano_pagamenti: piano && !piano.includes("{{") ? piano : "come da condizioni di pagamento concordate" };
   ctx.preventivo.frase_pagamenti = piano && !piano.includes("{{") ? `Il pagamento avviene secondo il piano concordato: ${piano}` : "Il pagamento avviene secondo le modalità concordate.";
   // Lo stesso sostitutore della libreria accetta il gruppo aggiuntivo senza valutare codice o HTML.
   const personalizzato = Object.fromEntries((i.veste?.campiPersonalizzati ?? []).map(c => [c.chiave, c.valore]));
   const completo = { ...ctx, custom: personalizzato };
-  const sub = (s: string | null | undefined) => substituteMergeTags(s, completo);
+  const sub = (s: string | null | undefined) => substituteMergeTags(
+    // These local shorthand tags mean the same thing as the shared qualified
+    // tags. Literal amounts entered by the user are deliberately untouched.
+    s?.replace(/\{\{\s*(totale|iva|imponibile|subtotale)\s*\}\}/g,'{{preventivo.$1}}'),completo);
   return {
     ...i, titolo: sub(i.titolo), oggetto: sub(i.oggetto), riferimentoPrezzi: sub(i.riferimentoPrezzi), condizioni: sub(i.condizioni), inclusioni: sub(i.inclusioni), esclusioni: sub(i.esclusioni), tempi: sub(i.tempi), pagamenti: sub(i.pagamenti),
     condizioniContrattuali: sub(i.condizioniContrattuali),

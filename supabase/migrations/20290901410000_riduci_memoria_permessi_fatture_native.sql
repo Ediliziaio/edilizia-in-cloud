@@ -1,0 +1,19 @@
+BEGIN;SET LOCAL lock_timeout='1s';SET LOCAL statement_timeout='5s';SET LOCAL search_path='';
+DO $precondition$ BEGIN
+IF NOT EXISTS(SELECT 1 FROM pg_catalog.pg_policy WHERE polrelid='public.documenti_fiscali'::regclass AND polname='documenti_fiscali_lettura' AND polcmd='r' AND polpermissive AND polroles=ARRAY[(SELECT oid FROM pg_catalog.pg_roles WHERE rolname='authenticated')] AND md5(pg_catalog.pg_get_expr(polqual,polrelid,true)) IN ('325ebf070db4beb4152c7644a6e397af','1ea1d553530e43506fea7cbb2672d178')) THEN RAISE EXCEPTION 'Native invoice SELECT policy changed; abort for review'; END IF;
+IF NOT (SELECT relrowsecurity FROM pg_catalog.pg_class WHERE oid='public.documenti_fiscali'::regclass) THEN RAISE EXCEPTION 'Native invoice RLS unexpectedly disabled'; END IF;
+IF to_regprocedure('private.fattura_emessa_commessa_visibile(uuid,uuid)') IS NOT NULL AND NOT EXISTS(SELECT 1 FROM pg_catalog.pg_proc WHERE oid=to_regprocedure('private.fattura_emessa_commessa_visibile(uuid,uuid)') AND md5(prosrc)='79770ef1be85e9a14162596aaec5ba6e' AND NOT prosecdef AND provolatile='s' AND proconfig=ARRAY['search_path=""'] AND prorettype='boolean'::regtype AND NOT proretset AND NOT proisstrict AND NOT proleakproof AND prolang=(SELECT oid FROM pg_catalog.pg_language WHERE lanname='plpgsql')) THEN RAISE EXCEPTION 'Native invoice visibility helper already exists with different definition'; END IF;
+END $precondition$;
+CREATE OR REPLACE FUNCTION private.fattura_emessa_commessa_visibile(p_ordine uuid,p_documento uuid) RETURNS boolean LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $body$
+BEGIN
+ IF p_ordine IS NOT NULL AND EXISTS(SELECT 1 FROM public.orders_visibili o WHERE o.id=p_ordine) THEN RETURN true; END IF;
+ RETURN EXISTS(SELECT 1 FROM public.fattura_ordine fo JOIN public.orders_visibili o ON o.id=fo.ordine_id WHERE fo.fattura_id=p_documento);
+END $body$;
+REVOKE ALL ON FUNCTION private.fattura_emessa_commessa_visibile(uuid,uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION private.fattura_emessa_commessa_visibile(uuid,uuid) TO authenticated,service_role;
+ALTER POLICY "documenti_fiscali_lettura" ON public.documenti_fiscali USING (company_id = (( SELECT public.get_my_company_id() AS get_my_company_id)) AND NOT ( SELECT public.utente_e_cliente_esterno() AS utente_e_cliente_esterno) AND (( SELECT public.has_role(auth.uid(), 'super_admin'::public.app_role) AS has_role) OR (company_id IN ( SELECT unnest(public.aziende_con_uno_dei_permessi(ARRAY['can_view_billing'::text, 'can_view_tesoreria'::text, 'can_view_scadenzario'::text, 'can_view_prima_nota'::text, 'can_view_cruscotto'::text, 'can_view_controllo_gestione'::text, 'can_view_financial_reports'::text])) AS unnest)) OR tipo = 'ddt'::text AND (company_id IN ( SELECT unnest(public.aziende_con_uno_dei_permessi(ARRAY['can_view_warehouse'::text, 'can_view_orders'::text])) AS unnest)) OR (company_id IN ( SELECT unnest(public.aziende_con_permesso('can_view_order_amounts'::text)) AS unnest)) AND (private.fattura_emessa_commessa_visibile(documenti_fiscali.ordine_id,documenti_fiscali.id))));
+DO $postcondition$ BEGIN
+IF (SELECT md5(pg_catalog.pg_get_expr(polqual,polrelid,true)) FROM pg_catalog.pg_policy WHERE polrelid='public.documenti_fiscali'::regclass AND polname='documenti_fiscali_lettura') IS DISTINCT FROM '1ea1d553530e43506fea7cbb2672d178' THEN RAISE EXCEPTION 'Unexpected native invoice policy fingerprint'; END IF;
+IF NOT EXISTS(SELECT 1 FROM pg_catalog.pg_proc WHERE oid='private.fattura_emessa_commessa_visibile(uuid,uuid)'::regprocedure AND md5(prosrc)='79770ef1be85e9a14162596aaec5ba6e' AND NOT prosecdef AND provolatile='s' AND proconfig=ARRAY['search_path=""'] AND has_function_privilege('authenticated',oid,'EXECUTE') AND NOT has_function_privilege('anon',oid,'EXECUTE')) THEN RAISE EXCEPTION 'Native invoice visibility helper verification failed'; END IF;
+END $postcondition$;
+COMMIT;

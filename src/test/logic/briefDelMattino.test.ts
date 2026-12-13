@@ -226,3 +226,27 @@ describe("la funzione segue il piano", () => {
     expect(funzione).toContain("requireCompanyAccess(supabase, body.user_id, body.company_id, cors)");
   });
 });
+
+describe("A6: bolle e fatture fornitori nel brief (07/12/2026)", () => {
+  const nomi = (ruoli: string[], permessi: Record<string, unknown> | null) =>
+    pianoDelBrief(ruoli, permessi).strumenti.map((s) => s.nome);
+
+  it("il titolare li riceve", () => {
+    expect(nomi(["company_admin"], null)).toContain("controlli_bolle_fatture");
+  });
+
+  it("l'impiegato solo con «Costi» o «Acquisti», non col solo magazzino", () => {
+    expect(nomi(["company_staff"], { can_view_warehouse: true })).not.toContain("controlli_bolle_fatture");
+    expect(nomi(["company_staff"], { can_view_costs: true })).toContain("controlli_bolle_fatture");
+    expect(nomi(["company_staff"], { can_manage_purchasing: true })).toContain("controlli_bolle_fatture");
+  });
+
+  it("l'executor rifiuta chi non ha i permessi, anche in chat", async () => {
+    const tool = SILVIO_TOOLS.controlli_bolle_fatture;
+    const esito = await tool.executor({}, {
+      supabase: {} as never, companyId: "c", userId: "u", primaryRole: "company_staff",
+      staffPermissions: { can_view_warehouse: true },
+    } as never);
+    expect(esito).toEqual({ error: "Servono i permessi Costi o Acquisti" });
+  });
+});

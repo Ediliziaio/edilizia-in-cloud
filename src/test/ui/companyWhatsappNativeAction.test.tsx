@@ -50,6 +50,7 @@ vi.mock("@/hooks/usePermissions", () => ({
 }));
 import { CompanyWhatsappAction } from "@/components/whatsapp-locale/CompanyWhatsappAction";
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
   api.status = {
     enabled: true,
     sessions: [{ id: "session-a", state: "connected", phone: "393331111111" }],
@@ -230,7 +231,7 @@ describe("Native business context WhatsApp action", () => {
       ).toHaveLength(1)
     );
   });
-  it("requires a sender choice when multiple company sessions are connected", () => {
+  it("requires a sender choice when multiple company sessions are connected", async () => {
     api.status.sessions.push({
       id: "session-b",
       state: "connected",
@@ -243,9 +244,8 @@ describe("Native business context WhatsApp action", () => {
     });
     expect(screen.getByRole("button", { name: "Invia con WhatsApp Locale" }))
       .toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Numero mittente"), {
-      target: { value: "session-b" },
-    });
+    fireEvent.click(screen.getByRole("combobox", {name: "Numero mittente"}));
+    fireEvent.click(await screen.findByRole("option", {name: "+393333333333"}));
     expect(screen.getByRole("button", { name: "Invia con WhatsApp Locale" }))
       .toBeEnabled();
   });

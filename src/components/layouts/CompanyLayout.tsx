@@ -1,3 +1,4 @@
+import {RelatedTasks} from "@/components/attivita/TaskDocuments";
 import { CommercialAccessBoundary } from "@/components/commercial/CommercialAccessBoundary";
 import { useLoadingTimeout } from "@/hooks/useLoadingTimeout";
 import { useSidebarOpenArea } from "@/hooks/useSidebarOpenArea";
@@ -94,6 +95,7 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/h
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useGarePilot } from "@/modules/gare-appalti/useGarePilot";
+import { currentGareSection, sectionHref } from "@/modules/gare-appalti/navigation";
 import { macroAreas, type NavItem, type MacroArea } from "@/lib/sidebarConfig";
 import { voceSidebarAttiva } from "@/lib/sidebarAttiva";
 import { getSmartCruscottoPath } from "@/lib/dashboardRouting";
@@ -454,10 +456,14 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
   const collapsed = state === "collapsed" && !sidebarAPannello;
   const searchCorrente = useLocation().search;
 
-  const isActive = (url: string) => voceSidebarAttiva(url, pathname, searchCorrente, ALL_NAV_URLS);
+  const isActive = (url: string) => {
+    if ((pathname === "/azienda/gare" || pathname.startsWith("/azienda/gare/")) && (url === "/azienda/gare" || url.startsWith("/azienda/gare/"))) return url === sectionHref(currentGareSection(pathname));
+    return voceSidebarAttiva(url, pathname, searchCorrente, ALL_NAV_URLS);
+  };
 
   const hasActiveChild = visibleItems.some(item => isActive(item.url));
   const AreaIcon = area.icon;
+  const MenuLink = area.id === "area_pratiche" ? Link : NavLink;
 
   // ── Single-link mode: macroArea con 1 solo item senza groupLabel ────────
   // Renderizza come voce diretta (no collapse, no doppione visivo).
@@ -474,8 +480,9 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton asChild>
-                <NavLink
+                <MenuLink
                   to={toHref(item.url)}
+                  aria-current={active ? "page" : undefined}
                   className={cn(
                     "flex items-center justify-center transition-colors",
                     active ? "bg-sidebar-primary/10 text-sidebar-primary" : "text-sidebar-foreground/60 hover:text-sidebar-foreground/90",
@@ -483,7 +490,7 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                   title={t(item.title)}
                 >
                   <ItemIcon className="h-4 w-4" />
-                </NavLink>
+                </MenuLink>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
@@ -496,8 +503,9 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild className={VOCE_MENU_COMPATTA}>
-              <NavLink
+              <MenuLink
                 to={toHref(item.url)}
+                aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex items-center gap-2.5 rounded-lg mx-1.5 px-3 py-1.5 text-[11.5px] transition-colors",
                   active
@@ -512,7 +520,7 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                     BETA
                   </Badge>
                 )}
-              </NavLink>
+              </MenuLink>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -565,9 +573,10 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                       const active = isActive(item.url);
                       const isDemo = isDemoItem(item);
                       return (
-                        <NavLink
+                        <MenuLink
                           key={item.url}
                           to={toHref(item.url)}
+                          aria-current={active ? "page" : undefined}
                           className={cn(
                             "flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[11.5px] text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                             active && "bg-sidebar-primary/10 text-sidebar-primary font-semibold border-l-sidebar-primary",
@@ -581,7 +590,7 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                           ) : item.isBeta && (
                             <Badge variant="outline" className="ml-auto h-4 text-[9px] px-1 bg-accent text-accent-foreground border-border">BETA</Badge>
                           )}
-                        </NavLink>
+                        </MenuLink>
                       );
                     });
 
@@ -655,8 +664,9 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                   return (
                     <SidebarMenuItem key={item.url}>
                       <SidebarMenuButton asChild className={VOCE_MENU_COMPATTA}>
-                        <NavLink
+                        <MenuLink
                           to={toHref(item.url)}
+                          aria-current={active ? "page" : undefined}
                           className={cn(
                             "flex items-center gap-2.5 rounded-md px-3 py-1.5 text-[11.5px] text-sidebar-foreground/75 transition-all duration-150 hover:bg-muted hover:text-sidebar-foreground border-l-2 border-l-transparent",
                             active && "bg-sidebar-primary/10 text-sidebar-primary font-semibold border-l-sidebar-primary",
@@ -673,7 +683,7 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                           ) : item.isBeta && (
                             <Badge variant="outline" className="ml-auto h-4 text-[9px] px-1 bg-accent text-accent-foreground border-border">BETA</Badge>
                           )}
-                        </NavLink>
+                        </MenuLink>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   );
@@ -1771,7 +1781,8 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
             {/* ViewAsDropdown — visibile SOLO durante impersonazione super_admin */}
             <ViewAsDropdown />
             {/* Timbra: entrata/uscita/pausa da ovunque, con le ore di oggi e i
-                link a timbrature e ferie. Solo chi ha un profilo HR lo vede. */}
+                menu personale. Le azioni richiedono un profilo HR attivo. */}
+            {effectiveCompany?.id&&<RelatedTasks company={effectiveCompany.id} path={location.pathname}/>}
             <TimbraHeaderButton />
             {/* v8.6.72 — Search Command Palette nascosta su mobile: spazio header limitato,
                 la ricerca dentro l'App grid + le ricerche per-pagina coprono i casi mobile. */}

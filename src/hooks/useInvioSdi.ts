@@ -103,7 +103,9 @@ export function useAggiornaStatoSdi(aggiorna?: (doc: DocumentoFiscale) => void) 
       queryClient.invalidateQueries({ queryKey: queryKeys.documentiFiscali.all });
       aggiorna?.(doc);
       const f = faseSdi(doc);
-      if (f?.fase === "in_elaborazione") {
+      if (f?.fase === "invio_in_corso") {
+        toast.info("Verifica dell'invio ancora aperta", { description: "Non è disponibile una conferma univoca. La fattura non viene reinviata; il controllo automatico riproverà." });
+      } else if (f?.fase === "in_elaborazione") {
         toast.info("Ancora in elaborazione", { description: "Lo SDI non ha ancora risposto. Lo stato si aggiorna anche da solo." });
       } else if (f) {
         toast.success(`Stato SDI: ${f.etichetta}`, { description: f.spiegazione });

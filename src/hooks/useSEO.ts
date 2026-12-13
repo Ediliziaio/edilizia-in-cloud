@@ -63,7 +63,7 @@ export function ogImageForPath(pathname: string): string {
 
 // Elemento Wikidata del prodotto "Edilizia in Cloud" (Q140698655).
 // Va dichiarato come sameAs sui nodi SoftwareApplication/Product/Brand — NON
-// su Organization, che rappresenta Domus Group S.r.l. e non il software.
+// su Organization, che rappresenta Andriciuc Florin Ovidiu come impresa e non il software.
 // Serve ai motori generativi per riconciliare il brand come entità nota.
 export const WIKIDATA_ENTITY = "https://www.wikidata.org/wiki/Q140698655";
 

@@ -48,6 +48,15 @@ describe("prezzo netto", () => {
   it("senza totale riga applica lo sconto al prezzo", () => {
     expect(prezzoNetto({ quantity: 10, unit_price: 20, discount_percent: 25, line_total: null })).toBe(15);
   });
+  it("il netto canonico include sconto fisso e complessivo, anche quando azzera il prezzo", () => {
+    expect(prezzoNetto({ quantity: 2, unit_price: 100, discount_percent: 10, line_total: 150 })).toBe(75);
+    expect(prezzoNetto({ quantity: 2, unit_price: 100, discount_percent: 10, line_total: 0 })).toBe(0);
+  });
+  it("prezzo pendente o netto invalido non diventano il vecchio prezzo lordo", () => {
+    expect(prezzoNetto({ quantity: 2, unit_price: 100, line_total: 150, price_pending: true })).toBe(0);
+    expect(prezzoNetto({ quantity: 0, unit_price: 100, line_total: 150 })).toBe(0);
+    expect(prezzoNetto({ quantity: 2, unit_price: 100, line_total: "NaN" })).toBe(0);
+  });
 });
 
 describe("confronto prezzi dello stesso articolo", () => {

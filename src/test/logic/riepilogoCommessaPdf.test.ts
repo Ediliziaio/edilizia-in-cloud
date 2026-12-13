@@ -3,7 +3,7 @@ import { isValidElement } from "react";
 import { createOrdinePDFDocument } from "@/components/orders/OrdinePDF";
 import {
   asseTempo, cassaPerMese, orePerSettimana, periodoFase, righeAzienda, tempoTrascorso,
-  avanzamentoSal, caricaDatiRiepilogo, fattureDiCommessa, giornateMezzi, oreDaRapportini, totaliFatture, type DatiRiepilogo,
+  avanzamentoSal, caricaDatiRiepilogo, fattureDiCommessa, fattureProtettePerRiepilogo, giornateMezzi, oreDaRapportini, totaliFatture, type DatiRiepilogo, type FatturaRiepilogo,
 } from "@/lib/orders/riepilogoCommessaDati";
 
 function testo(v: unknown): string {
@@ -24,6 +24,7 @@ function dbFinto(tabelle: Record<string, unknown[]>, rotte: string[] = []) {
   const lette: string[] = [];
   return {
     lette,
+    rpc: async (nome: string): Promise<Risposta> => { lette.push(nome); return rotte.includes(nome) ? { data: null, error: new Error("rotta") } : { data: { native: [], importate: [], attribuzioni: [], incassi: [] }, error: null }; },
     from: (t: string) => {
       lette.push(t);
       const q: Record<string, unknown> = {};
@@ -139,7 +140,7 @@ describe("Riepilogo commessa: cronoprogramma e grafici", () => {
 describe("Riepilogo commessa: lettura", () => {
   it("una lettura fallita è dichiarata, le altre arrivano lo stesso", async () => {
     const db = dbFinto({ order_work_phases: [{ id: "f1", name: "Scavi" }] }, ["tasks"]);
-    const d = await caricaDatiRiepilogo(db, "o", tutti);
+    const d = await caricaDatiRiepilogo(db, "o", tutti, { companyId: "c" });
     expect(d.fasi).toHaveLength(1);
     expect(d.nonLette).toEqual(["Attività"]);
   });
@@ -153,7 +154,7 @@ describe("Riepilogo commessa: lettura", () => {
   it("per il cliente si leggono solo azienda, fasi, fatture e foto", async () => {
     const db = dbFinto({ order_work_phases: [{ id: "f1" }], order_work_subphases: [{ phase_id: "f1", name: "Sotto" }] });
     const d = await caricaDatiRiepilogo(db, "o", tutti, { perCliente: true, companyId: "c" });
-    expect([...new Set(db.lette)].sort()).toEqual(["companies", "documenti_fiscali", "foto_cantiere", "invoices", "order_work_phases", "order_work_subphases"]);
+    expect([...new Set(db.lette)].sort()).toEqual(["companies", "fattura_documenti_commessa_protetti", "foto_cantiere", "order_work_phases", "order_work_subphases"]);
     expect(d.fasi[0].sottofasi).toHaveLength(1);
   });
 });
@@ -244,4 +245,88 @@ describe("Riepilogo commessa: il documento", () => {
     const t = leggi(createOrdinePDFDocument({ ...base, showCosts: false, showMargins: false }));
     for (const v of ["Costo Acq.", "Margine", "ODA-9", "Provvigioni"]) expect(t).not.toContain(v);
   });
+});
+
+describe("Riepilogo fatture verificato", () => {
+ it("nel PDF cliente rende esplicito il controllo mancante senza mostrare totali", () => {
+  const t = leggi(createOrdinePDFDocument({ ...base, perCliente: true, dati: { ...dati, fatture: [], nonLette: ["Fatture"] } }));
+  expect(t).toContain("Fatture non disponibili o da verificare. Totali non calcolati.");
+  expect(t).not.toContain("FT-77");
+ });
+ it("mantiene distinti i due documenti e usa quota, incasso e date della commessa", () => {
+  const d = fattureProtettePerRiepilogo({ native: [{ id: 'a', numero: '1', tipo: 'fattura', stato: 'emessa', totale_documento: 200, data_scadenza: '2026-03-01', pagato_at: '2026-02-01' }], importate: [{ id: 'b', numero: '1', tipo: 'fattura', stato: 'emessa', totale_documento: 200, importo_pagato: 0 }], attribuzioni: [{ fattura_id: 'a', stato: 'quota', importo: 80 }], incassi: [{ fattura_id: 'a', credito_quota: 80, incassato_quota: 20 }] });
+  expect(d.fatture).toHaveLength(2); expect(d.fatture[0]).toMatchObject({ totale: 80, pagato: 20, scadenza: '2026-03-01', pagataIl: '2026-02-01' });
+ });
+ it("mostra lo scarto SDI anche a UUID coincidente e conta il suo incasso senza sottrarlo dal residuo dell'importata", () => {
+  const documento = { id: 'stesso-uuid', numero: 'FT-NS', tipo: 'fattura', totale_documento: 200 };
+  const d = fattureProtettePerRiepilogo({
+   native: [
+    { ...documento, stato: 'pagata', sdi_stato: 'NS', importo_pagato: 200 },
+    { ...documento, id: 'rifiutata', numero: 'FT-RIFIUTATA', stato: 'rifiutata', sdi_stato: 'NS', importo_pagato: 0 },
+   ],
+   importate: [{ ...documento, stato: 'emessa', importo_pagato: 7 }],
+   attribuzioni: [{ fattura_id: documento.id, stato: 'quota', importo: 80 }, { fattura_id: 'rifiutata', stato: 'intera', importo: null }],
+   incassi: [{ fattura_id: documento.id, credito_quota: 80, incassato_quota: 20 }],
+  });
+  expect(d.fatture.map(f => f.pagato)).toEqual([20, 0, 7]);
+  expect(totaliFatture(d.fatture)).toEqual({ emesso: 200, incassato: 27, residuo: 193 });
+  const testoPdf = leggi(createOrdinePDFDocument({ ...base, dati: { ...dati, fatture: d.fatture, fattureAnnullate: d.annullate } }));
+  expect(testoPdf).toContain("FT-RIFIUTATA");
+  expect(testoPdf).toContain("Scartata dallo SDI");
+ });
+ it("per un accesso limitato al gestionale mostra i documenti senza incassi e senza totali", () => {
+  const d = fattureProtettePerRiepilogo({
+   ambito: 'native', native: [{ id: 'n', numero: 'FT-NATIVA', tipo: 'fattura', stato: 'pagata', totale_documento: 100, importo_pagato: 20 }],
+   importate: [], attribuzioni: [{ fattura_id: 'n', stato: 'intera', importo: null }], incassi: [],
+  });
+  expect(d.soloNative).toBe(true);
+  expect(d.fatture[0]).toMatchObject({ numero: "FT-NATIVA", pagato: null });
+  const testoPdf = leggi(createOrdinePDFDocument({ ...base, dati: { ...dati, fatture: d.fatture, fattureSoloNative: d.soloNative } }));
+  expect(testoPdf).toContain("FT-NATIVA");
+  expect(testoPdf).toContain("Sono visibili solo i documenti del gestionale.");
+  expect(testoPdf).not.toContain("Totale emesso");
+ });
+ it("non espone un importo se la quota non è verificata", () => {
+  expect(() => fattureProtettePerRiepilogo({ native: [{ id: 'a', numero: '1' }], importate: [], attribuzioni: [{ fattura_id: 'a', stato: 'da_verificare' }], incassi: [] })).toThrow();
+ });
+ it("non converte importi mancanti o date non valide in dati attendibili", () => {
+  const documento = { id: 'b', numero: '1', tipo: 'fattura', stato: 'emessa', totale_documento: 200, importo_pagato: 0 };
+  for (const patch of [{ totale_documento: '' }, { importo_pagato: '' }, { data_scadenza: '' }]) {
+   expect(() => fattureProtettePerRiepilogo({ native: [], importate: [{ ...documento, ...patch }], attribuzioni: [], incassi: [] })).toThrow();
+  }
+ });
+ it("mostra l'incasso dello scarto e omette i soli totali incompleti del PDF", () => {
+  const d = fattureProtettePerRiepilogo({
+   native: [{ id: 'ns', numero: 'FT-SCARTATA', tipo: 'fattura', stato: 'rifiutata', sdi_stato: ' ns ', totale_documento: 100, importo_pagato: 30 }],
+   importate: [{ id: 'imp', numero: 'FT-INCERTA', tipo: 'fattura', stato: 'emessa', totale_documento: null, importo_pagato: 7 }],
+   attribuzioni: [{ fattura_id: 'ns', stato: 'intera', importo: null }], incassi: [],
+  });
+  expect(d.fatture.map(f => ({ numero: f.numero, totale: f.totale, pagato: f.pagato }))).toEqual([
+   { numero: 'FT-SCARTATA', totale: 100, pagato: 30 },
+   { numero: 'FT-INCERTA', totale: null, pagato: 7 },
+  ]);
+  expect(totaliFatture(d.fatture)).toEqual({ emesso: null, incassato: 37, residuo: null });
+  const t = leggi(createOrdinePDFDocument({ ...base, dati: { ...dati, fatture: d.fatture, fattureAnnullate: d.annullate } }));
+  expect(t).toContain("FT-INCERTA");
+  expect(t).toContain("Importi da verificare");
+  expect(t).toMatch(/37,00/);
+ });
+ it("esclude stati non emessi e sottrae una TD08 anche con importo negativo", () => {
+  const documento: Omit<FatturaRiepilogo, "numero" | "totale"> = { tipo: 'fattura', stato: 'emessa', data: null, scadenza: null, pagataIl: null, pagato: 0 };
+  expect(totaliFatture([
+   { ...documento, numero: '1', totale: 100 },
+   { ...documento, numero: '2', tipo: 'nota_credito', totale: -20 },
+   ...['draft', 'bozza', 'canceled', 'void', 'deleted', 'rifiutata', 'in_invio', 'errore'].map(stato => ({ ...documento, numero: stato, stato, totale: 999 })),
+  ]).emesso).toBe(80);
+  const { fatture, annullate } = fattureProtettePerRiepilogo({ native: [], attribuzioni: [], incassi: [], importate: [
+   { id: 'a', numero: 'C', tipo: 'TD08', stato: 'emessa', totale_documento: -20, importo_pagato: 0 },
+   ...['canceled', 'void', 'deleted'].map((stato, i) => ({ id: `x${i}`, numero: `X${i}`, tipo: 'fattura', stato, totale_documento: 100, importo_pagato: 0 }))
+  ] });
+  expect(fatture[0].tipo).toBe('nota_credito'); expect(annullate).toBe(3); expect(totaliFatture(fatture).emesso).toBe(-20);
+ });
+ it("dichiara la sezione non letta se la verifica rileva una collisione", async () => {
+  const db = dbFinto({}, ['fattura_documenti_commessa_protetti']);
+  const d = await caricaDatiRiepilogo(db, 'o', tutti, { companyId: 'c' });
+  expect(d.nonLette).toContain('Fatture'); expect(d.fatture).toEqual([]);
+ });
 });

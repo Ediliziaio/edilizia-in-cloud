@@ -33,7 +33,7 @@ concurrency:
 
 jobs:
   controlla:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4

@@ -4,9 +4,9 @@
  * le voci già piene non si scelgono.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { AffidaVociDialog } from "@/components/orders/AffidaVociDialog";
+import { AffidaVociDialog, useAffidamentiCommessa } from "@/components/orders/AffidaVociDialog";
 
 const finto = vi.hoisted(() => {
   const affidamenti: Array<Record<string, unknown>> = [
@@ -20,8 +20,10 @@ const finto = vi.hoisted(() => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const c: any = {};
     for (const m of ["select", "eq", "order", "limit"]) c[m] = () => c;
+    let from = 0, to = Infinity;
+    c.range = (inizio: number, fine: number) => { from = inizio; to = fine; return c; };
     const righe = tabella === "subappalto_affidamenti" ? affidamenti : tabella === "subappaltatori" ? ditte : [];
-    c.then = (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) => Promise.resolve({ data: righe, error: null as null }).then(ok, ko);
+    c.then = (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) => Promise.resolve({ data: righe.slice(from, to + 1), error: null as null }).then(ok, ko);
     return c;
   };
   const rpc = vi.fn(async () => ({ data: { affidate: 2, gia_piene: 0 }, error: null as null }));
@@ -61,6 +63,35 @@ function apri() {
 }
 
 describe("Affida le voci alle ditte", () => {
+  it("legge tutte le attività oltre la prima pagina del server", async () => {
+    const iniziali = finto.affidamenti.length;
+    finto.affidamenti.push(...Array.from({ length: 1005 }, (_, i) => ({ ...finto.affidamenti[0], id: `extra-${i}`, attivita: `Attività ${i}` })));
+    try {
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const { result } = renderHook(() => useAffidamentiCommessa("o1"), { wrapper: ({ children }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider> });
+      await waitFor(() => expect(result.current.data).toHaveLength(1005 + iniziali));
+      expect(result.current.data?.at(-1)?.id).toBe("extra-1004");
+    } finally { finto.affidamenti.splice(iniziali); }
+  });
+  it("affida un’altra attività su una voce già completa e mantiene il limite della stessa attività", async () => {
+    finto.affidamenti.push({ id: "montaggio", voce_id: "v1", subappaltatore_id: "rossi", attivita: "Montaggio", quantita: 420, prezzo_unitario: 4, origine_prezzo: "manuale", comprende: "posa", stato: "bozza" });
+    try {
+      apri();
+      const attivita = await screen.findByLabelText("Attività da affidare");
+      fireEvent.change(attivita, { target: { value: "MONTAGGIO" } });
+      expect(screen.getByRole("checkbox", { name: "Scegli Intonaco civile" })).toBeDisabled();
+      fireEvent.change(attivita, { target: { value: "Noleggio" } });
+      fireEvent.click(screen.getByRole("checkbox", { name: "Scegli Intonaco civile" }));
+      fireEvent.change(screen.getByRole("combobox", { name: "Ditta" }), { target: { value: "bianchi" } });
+      fireEvent.click(screen.getByRole("button", { name: "Affida" }));
+      await waitFor(() => expect(finto.rpc).toHaveBeenCalledWith("affida_voci", expect.objectContaining({ p_subappaltatore: "bianchi", p_voci: [{ voce_id: "v1", attivita: "Noleggio" }] })));
+      // Anche se il filtro è Noleggio, la quota di Montaggio visibile resta modificabile.
+      fireEvent.click(screen.getByRole("button", { name: "Quota di Rossi srl su Intonaco civile · Montaggio" }));
+      fireEvent.change(screen.getByLabelText("Prezzo"), { target: { value: "5,50" } });
+      fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+      await waitFor(() => expect(finto.rpc).toHaveBeenCalledWith("affidamento_modifica", expect.objectContaining({ p_id: "montaggio", p_prezzo: 5.5 })));
+    } finally { finto.affidamenti.pop(); }
+  });
   it("assegna le nuove voci alla ditta del contratto e prosegue alla variante dopo la conferma del server", async () => {
     const prosegui = vi.fn();
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

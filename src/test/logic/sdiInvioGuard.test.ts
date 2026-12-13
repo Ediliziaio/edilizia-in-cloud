@@ -3,14 +3,26 @@ import {
   valutaPreInvio,
   claimDocumentoPerInvio,
   rilasciaClaimInvio,
-  aggiornaStatoDaNotifica,
   STATO_IN_INVIO,
   STATI_INVIABILI,
   invioManuale,
   firmaPaACaricoNostro,
   statoDopoEsito,
   statoDopoInvio,
+  contenutoInvariatoDopoClaim,
 } from "../../../supabase/functions/_shared/sdiInvioGuard";
+
+describe("contenuto protetto dopo il claim", () => {
+  const prima = { id: "f1", stato: "emessa", version: 3, updated_at: "prima", righe: [{ prezzo: 10, descrizione: "A" }], scadenze_pagamento: [{ data_scadenza: "2027-01-10" }] };
+  it("ignora solo i metadati tecnici del claim e l'ordine delle chiavi JSON", () => {
+    expect(contenutoInvariatoDopoClaim(prima, { ...prima, stato: "in_invio", version: 4, updated_at: "dopo", righe: [{ descrizione: "A", prezzo: 10 }] })).toBe(true);
+  });
+  it("rifiuta modifiche a righe, scadenze e un claim non più attivo", () => {
+    expect(contenutoInvariatoDopoClaim(prima, { ...prima, stato: "in_invio", righe: [{ prezzo: 11, descrizione: "A" }] })).toBe(false);
+    expect(contenutoInvariatoDopoClaim(prima, { ...prima, stato: "in_invio", scadenze_pagamento: [{ data_scadenza: "2027-02-10" }] })).toBe(false);
+    expect(contenutoInvariatoDopoClaim(prima, prima)).toBe(false);
+  });
+});
 
 /**
  * Test della guardia di invio a SDI (modulo condiviso tra la Edge Function
@@ -171,62 +183,6 @@ describe("claimDocumentoPerInvio", () => {
     const db = makeFakeDb("emessa");
     db.setRpcError({ message: "deadlock detected" });
     await expect(claimDocumentoPerInvio(db, "doc-1")).rejects.toThrow();
-  });
-});
-
-// ─── aggiornaStatoDaNotifica: webhook SDI, guardia atomica anti-TOCTOU ────────
-
-describe("aggiornaStatoDaNotifica", () => {
-  // Fake che modella .update(patch).eq("id",...).neq("stato","in_invio") come
-  // compare-and-set: applica il patch solo se TUTTE le condizioni matchano.
-  function makeNotificaDb(initialStato: string) {
-    const row = { id: "doc-1", stato: initialStato };
-    return {
-      row,
-      from(_table: string) {
-        let patch: Record<string, unknown> | null = null;
-        const eqConds: Array<[string, unknown]> = [];
-        const neqConds: Array<[string, unknown]> = [];
-        const builder = {
-          update(p: Record<string, unknown>) { patch = p; return builder; },
-          eq(col: string, val: unknown) { eqConds.push([col, val]); return builder; },
-          neq(col: string, val: unknown) { neqConds.push([col, val]); return builder; },
-          then<TResult1 = { data: unknown; error: unknown }, TResult2 = never>(
-            resolve?: ((v: { data: unknown; error: unknown }) => TResult1 | PromiseLike<TResult1>) | null,
-            reject?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null,
-          ): PromiseLike<TResult1 | TResult2> {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const match = eqConds.every(([c, v]) => (row as any)[c] === v)
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              && neqConds.every(([c, v]) => (row as any)[c] !== v);
-            if (match && patch) Object.assign(row, patch);
-            return Promise.resolve({ data: null, error: null }).then(resolve, reject);
-          },
-        };
-        return builder;
-      },
-    };
-  }
-
-  it("applica lo stato della notifica quando il documento NON è in invio", async () => {
-    const db = makeNotificaDb("inviata_sdi");
-    await aggiornaStatoDaNotifica(db, "doc-1", "consegnata");
-    expect(db.row.stato).toBe("consegnata");
-  });
-
-  it("NON sovrascrive 'in_invio' anche se la lettura del webhook era stantia (TOCTOU)", async () => {
-    // Scenario: il webhook ha letto stato='rifiutata', ma PRIMA del suo update
-    // invia-sdi ha fatto il claim → 'in_invio'. La guardia atomica .neq() deve
-    // impedire la sovrascrittura: l'esito lo deciderà invia-sdi.
-    const db = makeNotificaDb(STATO_IN_INVIO);
-    await aggiornaStatoDaNotifica(db, "doc-1", "rifiutata");
-    expect(db.row.stato).toBe(STATO_IN_INVIO);
-  });
-
-  it("non tocca documenti con id diverso", async () => {
-    const db = makeNotificaDb("inviata_sdi");
-    await aggiornaStatoDaNotifica(db, "altro-doc", "consegnata");
-    expect(db.row.stato).toBe("inviata_sdi");
   });
 });
 

@@ -85,11 +85,37 @@ export function daRigheRpc(righe: ReadonlyArray<RigaRpc>): RataCliente[] {
 }
 
 /** Le rate delle commesse del cliente collegato; con `orderId` solo quella commessa. */
-export async function leggiRateCliente(orderId?: string): Promise<RataCliente[]> {
+export interface PianoClienteDaVerificare { order_id: string; company_id: string }
+export interface RateClienteVerificate { rate: RataCliente[]; pianiDaVerificare: PianoClienteDaVerificare[] }
+export function interpretaRateCliente(data: unknown, orderId?: string): RateClienteVerificate {
+  if (!data || typeof data !== 'object') throw new Error('Pagamenti non verificabili');
+  const value = data as { rate?: unknown; piani?: unknown };
+  if (!Array.isArray(value.rate) || !Array.isArray(value.piani)) throw new Error('Pagamenti non verificabili');
+  const stati = new Map<string, { company_id: string; da_verificare: boolean }>();
+  for (const piano of value.piani) {
+    if (!piano || typeof piano.order_id !== 'string' || typeof piano.company_id !== 'string' || typeof piano.da_verificare !== 'boolean' || stati.has(piano.order_id)) throw new Error('Pagamenti non verificabili');
+    stati.set(piano.order_id, { company_id: piano.company_id, da_verificare: piano.da_verificare });
+  }
+  if (orderId && !stati.has(orderId)) throw new Error('Pagamenti non verificabili');
+  const rows = value.rate as RigaRpc[];
+  const numeroValido = (x: unknown) => (typeof x === 'number' || typeof x === 'string' && x.trim() !== '') && Number.isFinite(Number(x));
+  for (const r of rows) {
+    if (!r || typeof r.order_id !== 'string' || typeof r.company_id !== 'string' ||
+      !numeroValido(r.importo) || !numeroValido(r.residuo) || !numeroValido(r.totale_commessa) || !numeroValido(r.incassato_commessa) ||
+      typeof r.is_paid !== 'boolean' || typeof r.finanziamento !== 'boolean') throw new Error('Pagamenti non verificabili');
+    const piano = stati.get(r.order_id);
+    if (!piano || piano.company_id !== r.company_id) throw new Error('Pagamenti non verificabili');
+  }
+  return {
+    rate: daRigheRpc(rows.filter(r => !stati.get(r.order_id)!.da_verificare)),
+    pianiDaVerificare: [...stati.entries()].filter(([, p]) => p.da_verificare).map(([order_id, p]) => ({order_id, company_id:p.company_id})),
+  };
+}
+export async function leggiRateCliente(orderId?: string): Promise<RateClienteVerificate> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase as any).rpc("cliente_rate_commesse", { p_order_id: orderId ?? null });
+  const { data, error } = await (supabase as any).rpc("cliente_rate_con_verifica", { p_order_id: orderId ?? null });
   if (error) throw error;
-  return daRigheRpc((data ?? []) as RigaRpc[]);
+  return interpretaRateCliente(data, orderId);
 }
 
 /** Una rata è chiusa quando è segnata pagata o quando non resta più niente da pagare. */

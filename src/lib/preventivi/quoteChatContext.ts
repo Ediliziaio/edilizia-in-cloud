@@ -44,8 +44,21 @@ export function quoteChatHistory(history: Array<QuoteChatMessage & { diagnostic?
  * turns may be removed to meet the already-deployed endpoint's limits. */
 export function quoteEvidenceMessages(history: QuoteChatMessage[], evidence: string[]): QuoteChatMessage[] {
   const latest = history.at(-1);
-  if (!latest || latest.role !== 'user' || evidence.some(t => t.length > 3000)) throw new Error('Contesto locale non valido.');
-  const current: QuoteChatMessage[] = [...evidence.filter(Boolean).map(text => ({ role: 'assistant' as const, text })), latest];
+  if (!latest || latest.role !== 'user' || latest.text.length > 3000) throw new Error('Contesto locale non valido.');
+  // Il riepilogo di un computo importato può superare il limite del singolo
+  // messaggio. Lo suddividiamo senza perdere righe, dati o decisioni.
+  const fragments = evidence.filter(Boolean).flatMap(text => {
+    const chunks: string[] = [];
+    while (text.length > 3000) {
+      const newline = text.lastIndexOf('\n', 2999);
+      let end = newline > 0 ? newline + 1 : 3000;
+      if (/^[\uDC00-\uDFFF]$/.test(text[end])) end--;
+      chunks.push(text.slice(0,end)); text = text.slice(end);
+    }
+    if (text) chunks.push(text);
+    return chunks;
+  });
+  const current: QuoteChatMessage[] = [...fragments.map(text => ({ role: 'assistant' as const, text })), latest];
   const length = (rows: QuoteChatMessage[]) => rows.reduce((n, m) => n + m.text.length, 0);
   if (current.length > 20 || length(current) > 24000) throw new Error('Memoria corrente troppo ampia: suddividi il progetto. Nessuna decisione viene troncata.');
   const older = history.slice(0, -1);

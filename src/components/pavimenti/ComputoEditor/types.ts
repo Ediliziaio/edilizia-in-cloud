@@ -1,3 +1,5 @@
+import { progressioneIniziale, type ProgressioneVoce } from "@/lib/preventivi/progressioneVoce";
+import type { ProvenienzaPrezzo } from "@/lib/preventivi/provenienzaPrezzo";
 /**
  * Tipi condivisi del Computo Editor (Fase 3 — il cuore del verticale).
  *
@@ -13,6 +15,8 @@ import type { PavComputoVoce, PavUnitaMisura } from "@/types/pavimenti";
  * essere materializzata in una `PavComputoVoce` dal contenitore.
  */
 export interface PickedVoce {
+  progressione_dati?:ProgressioneVoce|null;
+  provenienza_prezzo?:ProvenienzaPrezzo|null;
   descrizione: string;
   unita_misura: PavUnitaMisura;
   prezzo_unitario: number;
@@ -31,7 +35,7 @@ export interface PickedVoce {
   /** Descrizione del prodotto, copiata dal listino alla scelta. Assente = niente descrizione. */
   descrizione_estesa?: string | null;
   /** Quantità scritta nel selettore (la superficie di un prodotto al mq). Assente = 1. */
-  quantita?: number;
+  quantita?: number|null;
 }
 
 /** Sorgente di una voce nel picker (per badge + raggruppamento). */
@@ -47,7 +51,11 @@ export function pickedToComputoVoce(
   picked: PickedVoce,
   opts: { progetto_id: string; company_id: string; capitolo_nome: string; ordine: number },
 ): PavComputoVoce {
+  const quantita=picked.quantita===undefined?1:picked.quantita;
+  const costo=(picked.costo_materiali??0)+(picked.costo_manodopera??0);
+  const progressione=picked.progressione_dati??progressioneIniziale({quantita,vendita:picked.prezzo_unitario>0?picked.prezzo_unitario:null,costo:costo>0?costo:null});
   return {
+    progressione_dati:progressione,provenienza_prezzo:picked.provenienza_prezzo??null,
     id: typeof crypto !== "undefined" && "randomUUID" in crypto
       ? crypto.randomUUID()
       : `draft-${opts.ordine}-${Math.round(performance.now())}`,
@@ -56,10 +64,10 @@ export function pickedToComputoVoce(
     capitolo_nome: opts.capitolo_nome,
     descrizione: picked.descrizione,
     unita_misura: picked.unita_misura,
-    quantita: picked.quantita ?? 1,
-    prezzo_unitario: picked.prezzo_unitario,
-    costo_materiali: picked.costo_materiali,
-    costo_manodopera: picked.costo_manodopera,
+    quantita,
+    prezzo_unitario: progressione.vendita.stato==='da_definire'?null:picked.prezzo_unitario,
+    costo_materiali: progressione.costo?.stato==='da_definire'?null:picked.costo_materiali,
+    costo_manodopera: progressione.costo?.stato==='da_definire'?null:picked.costo_manodopera,
     sconto_pct: 0,
     importo: 0,
     margine_eur: 0,

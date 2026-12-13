@@ -10,12 +10,14 @@ import { Suspense } from "react";
 import { BookOpenCheck } from "lucide-react";
 import { ContabilitaInCasa, useContabilitaGeneraleAttiva } from "@/components/contabilita/ContabilitaInCasa";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { FiscalQueryState } from "@/components/fatturazione/FiscalQueryState";
 
 const ContabilitaGenerale = lazy(() => import("@/components/contabilita/ContabilitaGenerale"));
 
 export default function ContabilitaGeneralePagina() {
   const t = useT();
-  const { attiva } = useContabilitaGeneraleAttiva();
+  const { attiva, isError, refetch } = useContabilitaGeneraleAttiva();
+  if (isError) return <FiscalQueryState loading={false} error onRetry={() => void refetch()} />;
   if (attiva === undefined) return <p role="status" className="p-6 text-sm text-muted-foreground">{t("Caricamento…")}</p>;
   if (!attiva) {
     return (

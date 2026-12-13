@@ -39,7 +39,7 @@ export function AIActivity({
   <header className="ga-ai-heading">
    <span className="ga-ai-header-icon" aria-hidden="true"><Icon size={17}/></span>
    <div><h3>{title}</h3><p aria-live="polite" aria-atomic="true">{message}</p></div>
-   {active && value !== undefined && <strong className="ga-ai-percent">{Math.round(value)}%</strong>}
+   {(active || !finished && !!value) && value !== undefined && <strong className="ga-ai-percent">{Math.round(value)}%</strong>}
   </header>
   <ol className="ga-ai-pipeline" aria-label="Fasi dell’elaborazione">
    {labels.map((label, index) => {

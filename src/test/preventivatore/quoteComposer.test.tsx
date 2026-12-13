@@ -24,6 +24,14 @@ describe('Composer compatto: strumenti reali, nessun invio implicito', () => {
     expect(p.onSubmit).not.toHaveBeenCalled(); expect(p.onAction).not.toHaveBeenCalled();
     expect(screen.queryByRole('menuitem', { name: 'Budget preliminare con AI' })).not.toBeInTheDocument();
   });
+  it('nel preventivo mostra soltanto strumenti utilizzabili qui, senza scorciatoie che rimandano al wizard', async () => {
+    const p = props(); render(<QuoteChatComposer {...p} embeddedContext />);
+    menu('Strumenti preventivo');
+    expect(await screen.findByRole('menuitem', { name: 'Calcola quantità' })).toBeVisible();
+    expect(screen.queryByRole('menuitem', { name: 'Prezzi e IVA' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Budget, costi, misure e versioni' })).not.toBeInTheDocument();
+    expect(p.onAction).not.toHaveBeenCalled(); expect(p.onSubmit).not.toHaveBeenCalled();
+  });
   it('le scorciatoie sono nel menu e non inviano il messaggio per errore', async () => {
     const p = props(); render(<QuoteChatComposer {...p} value="Bozza da non perdere" />);
     menu('Strumenti preventivo'); fireEvent.click(await screen.findByRole('menuitem', { name: 'Calcola quantità' }));

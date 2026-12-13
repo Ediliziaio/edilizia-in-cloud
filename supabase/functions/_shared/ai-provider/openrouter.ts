@@ -1,6 +1,7 @@
 // MP05 — Chiamata diretta a OpenRouter con retry + timeout.
 // Il wrapper chiamante (index.ts) gestisce la fallback chain.
 
+import { cachePromptAnthropic } from "../promptCacheAnthropic.ts";
 import { makeAIError, type AIProviderError } from "./types.ts";
 import { segnalaErroreAI } from "../allarmeAI.ts";
 import { AiTurnLimitError, type AiTurnControl } from "../aiTurnControl.ts";
@@ -102,6 +103,19 @@ async function chiamaOpenRouter(
   let lastError: AIProviderError | null = null;
 
   const { maxRetries = DEFAULT_RETRIES, ...payload } = params;
+  // Prompt caching sui modelli Anthropic (07/12/2026): istruzioni e strumenti
+  // (~30k token, uguali a ogni messaggio del bot) si rileggono a 0,1× invece di
+  // pagarli pieni. Stesso meccanismo e stessi kill-switch del router
+  // (AI_PROMPT_CACHE_DISABLED, AI_PROMPT_CACHE_TAIL_DISABLED). Altri modelli: invariato.
+  const conCache = (() => {
+    if (!String(payload.model ?? "").startsWith("anthropic/")) return payload;
+    const { messages, cacheCoda } = cachePromptAnthropic(
+      String(payload.model),
+      payload.messages as Array<{ role: string; content: unknown }>,
+      { ttl: "5m", coda: true },
+    );
+    return { ...payload, messages, ...(cacheCoda ? { cache_control: { type: "ephemeral" } } : {}) };
+  })();
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     const attemptId = metadata.turnControl?.beginAttempt(JSON.stringify([params.messages, params.tools ?? []]).length, params.max_tokens ?? 1500);
     const chiesto = params.timeoutMs && params.timeoutMs > 0 ? params.timeoutMs : DEFAULT_TIMEOUT_MS;
@@ -125,7 +139,7 @@ async function chiamaOpenRouter(
         },
         // `usage: { include: true }`: senza, OpenRouter non manda il costo vero
         // (`usage.cost`) e si ricade nella stima fissa 1,5/6 $ per milione di token.
-        body: JSON.stringify({ ...payload, usage: { include: true } }),
+        body: JSON.stringify({ ...conCache, usage: { include: true } }),
         signal: controller.signal,
       });
       if (resp.status === 429) {

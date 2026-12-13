@@ -10,10 +10,12 @@ import { format, parseISO } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { ImgRiservata } from "@/components/common/ImgRiservata";
 import { RapportinoBlocchi } from "@/components/campo/RapportinoBlocchi";
+import { AvanzamentoDelGiorno } from "@/components/orders/AvanzamentoDelGiorno";
+import { usePermissions } from "@/hooks/usePermissions";
 import { PulsantePdfRapportino } from "@/components/orders/PulsantePdfRapportino";
 import { StoricoRapportino } from "@/components/orders/CorreggiRapportino";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { useNomiFasiCommessa } from "@/hooks/useRapportiniMese";
+import { useNomiFasiCommessa, useNomiVociCommessa, usePrevistoMateriali } from "@/hooks/useRapportiniMese";
 import { linkFileRiservato } from "@/lib/storage/fileRiservati";
 import { METEO } from "@/lib/campo/rapportiniUfficio";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -21,11 +23,9 @@ import { compilatoDa } from "../../../supabase/functions/genera-pdf-rapportino/m
 
 const ETICHETTA = "text-[11px] font-semibold uppercase tracking-wide text-slate-500";
 
-export function DettagliRapportino({ companyId, orderId, reportId, onRimosso }: { companyId: string; orderId: string; reportId: string; onRimosso?: () => void }) {
-  const t = useT();
-  const { data: nomiFasi } = useNomiFasiCommessa(orderId);
-  const [foto, setFoto] = useState<string | null>(null);
-  const { data: r } = useQuery({
+/** La riga del rapportino dentro il popup di approvazione. Stessa chiave per tutti: si legge una volta sola. */
+export function useRapportinoDettagli(companyId: string, orderId: string, reportId: string) {
+  return useQuery({
     queryKey: ["campo-rapportino-dettagli", reportId],
     queryFn: async () => {
       const { data, error } = await supabase.from("campo_rapportini").select(COLONNE_RAPPORTINO)
@@ -36,6 +36,16 @@ export function DettagliRapportino({ companyId, orderId, reportId, onRimosso }: 
     staleTime: 0,
     retry: false,
   });
+}
+
+export function DettagliRapportino({ companyId, orderId, reportId, onRimosso }: { companyId: string; orderId: string; reportId: string; onRimosso?: () => void }) {
+  const t = useT();
+  const { canEditOrders: puoModificare } = usePermissions();
+  const { data: nomiFasi } = useNomiFasiCommessa(orderId);
+  const { data: nomiVoci } = useNomiVociCommessa(orderId);
+  const { data: previstiMateriali } = usePrevistoMateriali(orderId);
+  const [foto, setFoto] = useState<string | null>(null);
+  const { data: r } = useRapportinoDettagli(companyId, orderId, reportId);
   if (!r) return null;
   const riga = r as typeof r & { mezzi_usati?: unknown };
   const mezzi = Array.isArray(riga.mezzi_usati)
@@ -65,7 +75,20 @@ export function DettagliRapportino({ companyId, orderId, reportId, onRimosso }: 
           <p className="mt-1 text-slate-800">{mezzi.map((m) => (m.ore ? `${m.nome} (${m.ore} h)` : m.nome)).join(", ")}</p>
         </section>
       )}
-      <RapportinoBlocchi report={r} nomiFasi={nomiFasi} onFoto={(url) => { void linkFileRiservato(url).then((u) => setFoto(u)); }} />
+      <RapportinoBlocchi report={r} nomiFasi={nomiFasi} nomiSottofasi={nomiVoci} previstiMateriali={previstiMateriali} onFoto={(url) => { void linkFileRiservato(url).then((u) => setFoto(u)); }} />
+      {/* La stessa griglia del verbale SAL, qui sul rapportino: le voci del computo con l'obiettivo, quanto è fatto a
+          oggi, il residuo e gli importi. Il registro dei movimenti è quello del rendiconto (`origine = 'rapportino'`,
+          il documento è questo rapportino), così il cantiere e il committente contano sulla stessa riga. La griglia
+          dice da sé se la commessa non ha lavorazioni; chi non può modificare le commesse legge e basta. */}
+      {r.data_lavoro && (
+        <section>
+          <p className={ETICHETTA}>{t("Avanzamento del giorno")}</p>
+          <div className="mt-1">
+            <AvanzamentoDelGiorno orderId={orderId} documentoId={reportId} data={r.data_lavoro}
+              origine="rapportino" puoModificare={puoModificare} chiuso={!!(r as { annullato_at?: string | null }).annullato_at} />
+          </div>
+        </section>
+      )}
       {(meteo || r.note?.trim()) && (
         <dl className="space-y-1 text-slate-700">
           {meteo && <div className="flex gap-2"><dt className="text-slate-500">{t("Meteo")}</dt><dd>{meteo}</dd></div>}

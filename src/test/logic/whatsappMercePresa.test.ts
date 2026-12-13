@@ -40,6 +40,12 @@ beforeEach(() => {
 });
 
 const chiamata = () => db.rpcChiamate.find((c) => c.nome === "campo_acquisto_registra_whatsapp")!.args;
+// La verifica degli incarichi è una lettura: l'elenco completo resta censito
+// e qualunque RPC ulteriore, anche se non riconosciuta, fa fallire questi casi.
+const letturaIncarichiAttesa = (): { nome: string; args: Record<string, unknown> } => ({ nome: "programmazione_cantieri_operatore", args: {
+  p_company_id: "company", p_user_id: null, p_employee_id: "emp",
+  p_giorno: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+} });
 
 describe("la bolla dell'operaio", () => {
   it("conserva il DDT nella coda comune sul cantiere, senza costi, rimborsi o magazzino", async () => {
@@ -47,7 +53,7 @@ describe("la bolla dell'operaio", () => {
     expect(esito.ok).toBe(true);
     expect(db.tabelle.ddt_document_jobs).toHaveLength(1);
     expect(db.tabelle.ddt_document_jobs[0]).toMatchObject({company_id:"company",created_by:null,employee_id:"emp",order_id:"ordine",status:"queued",source:"whatsapp",files:[{bucket:"ddt-documenti",path:expect.stringMatching(/^company\/null\/[^/]+\/1-originale\.jpg$/)}]});
-    expect(db.rpcChiamate).toHaveLength(0); expect(caricati).toHaveLength(1);
+    expect(db.rpcChiamate).toEqual([letturaIncarichiAttesa()]); expect(caricati).toHaveLength(1);
     expect(caricati[0]).toBe(`ddt-documenti:${(db.tabelle.ddt_document_jobs[0].files as Array<{ path: string }>)[0].path}`);
     expect(esito.user_message).toContain("Documenti in ingresso");
     expect(db.scritture.every(w=>w.tabella==="ddt_document_jobs")).toBe(true);
@@ -63,7 +69,8 @@ describe("la bolla dell'operaio", () => {
     const args={numero_ddt:"123",fornitore:"Fornitore Demo",order_id:"ordine"};
     const a=await caricaDDT(ctx,args),b=await caricaDDT(ctx,args);
     expect(a.ok).toBe(true);expect(b.ok).toBe(true);expect(db.tabelle.ddt_document_jobs).toHaveLength(1);
-    expect(db.rpcChiamate).toHaveLength(0);
+    expect(db.rpcChiamate).toEqual([letturaIncarichiAttesa(), letturaIncarichiAttesa()]);
+    expect(db.scritture.every(w=>w.tabella==="ddt_document_jobs")).toBe(true);
   });
   it("rifiuta il cantiere di un altro operaio e un allegato fuori azienda",async()=>{
     expect((await caricaDDT(ctx,{numero_ddt:"123",fornitore:"Demo",order_id:"altro"})).ok).toBe(false);

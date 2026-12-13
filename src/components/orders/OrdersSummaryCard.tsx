@@ -6,7 +6,8 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 export function OrdersSummaryCard({ id, title, value, note, icon: Icon, loading, ring, info, alternateValue, children, compatto = false }: {
   id: string; title: string; value: string; note: string; icon: LucideIcon; loading: boolean;
-  ring?: { value: number; label: string; color: "green" | "amber" };
+  /** didascalia: una parola sotto il cerchio («incassato», «margine»), così si capisce senza la «i». */
+  ring?: { value: number; label: string; color: "green" | "amber"; didascalia?: string; spiegazione?: string };
   info?: string;
   alternateValue?: string;
   children?: ReactNode;
@@ -54,12 +55,18 @@ export function OrdersSummaryCard({ id, title, value, note, icon: Icon, loading,
         <div className="flex flex-wrap gap-x-2 text-[11px] leading-4 max-sm:hidden"><p className="text-blue-100/80">{note}</p>
         {!loading && alternateValue && <p className="text-blue-100/90">{t("IVA inclusa")} <span className="ml-1 font-medium tabular-nums text-white">{alternateValue}</span></p>}</div>
       </div>
-      {!loading && ring && Number.isFinite(ring.value) && <div role="img" aria-label={`${ring.label}: ${ring.value.toLocaleString(intlCampo(), {maximumFractionDigits:1})}%`} className="relative h-10 w-10 shrink-0">
-        <svg viewBox="0 0 56 56" aria-hidden="true" className="h-full w-full -rotate-90">
-          <circle cx="28" cy="28" r="23" fill="none" stroke="currentColor" strokeWidth="4" className="text-white/10" />
-          <circle cx="28" cy="28" r="23" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeDasharray={`${circle * Math.min(100, Math.max(0, ring.value)) / 100} ${circle}`} className={ring.color === "green" ? "text-emerald-400" : "text-amber-300"} />
-        </svg>
-        <span className="absolute inset-0 flex items-center justify-center text-[10px] font-semibold tabular-nums text-white">{ring.value.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%</span>
+      {!loading && ring && Number.isFinite(ring.value) && <div className="shrink-0 cursor-help" title={ring.spiegazione}>
+        {/* La parola che dice cosa misura sta DENTRO il cerchio: sotto allungava il riquadro, accanto si
+            sovrapponeva alla cifra sugli schermi stretti. La frase intera è nel title. */}
+        <div role="img" aria-label={`${ring.label}: ${ring.value.toLocaleString(intlCampo(), {maximumFractionDigits:1})}%`} className="relative h-14 w-14">
+          <svg viewBox="0 0 56 56" aria-hidden="true" className="h-full w-full -rotate-90">
+            <circle cx="28" cy="28" r="23" fill="none" stroke="currentColor" strokeWidth="5" className="text-white/10" />
+            <circle cx="28" cy="28" r="23" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeDasharray={`${circle * Math.min(100, Math.max(0, ring.value)) / 100} ${circle}`} className={ring.color === "green" ? "text-emerald-400" : "text-amber-300"} />
+          </svg>
+          <span className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+            <span className="text-sm font-semibold tabular-nums text-white">{Math.round(ring.value)}%</span>
+          </span>
+        </div>
       </div>}
     </div>
     {details.length > 0 && <div className="mt-1 border-t border-white/15 pt-1">{details}</div>}

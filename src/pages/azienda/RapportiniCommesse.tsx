@@ -11,6 +11,8 @@ import { OperationalSummary, OperationalSummaryMetric } from "@/components/share
  * Rendiconti, e questo elenco torna a essere una cosa sola: i rapportini.
  */
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
@@ -27,7 +29,7 @@ import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { TabellaDocumentiCantiere } from "@/components/orders/TabellaDocumentiCantiere";
 import { documentiCantiere } from "@/lib/orders/documentiCantiere";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useNomiFasiCommessa, useRapportiniMese, type RapportinoCompleto } from "@/hooks/useRapportiniMese";
+import { useNomiFasiCommessa, useNomiVociCommessa, useRapportiniMese, type RapportinoCompleto } from "@/hooks/useRapportiniMese";
 import { OfficeSelect } from "@/components/orders/OfficeSelect";
 import { RapportinoBlocchi } from "@/components/campo/RapportinoBlocchi";
 import { Badge } from "@/components/ui/badge";
@@ -59,6 +61,7 @@ import type { StatoRapportino } from "@/lib/campo/rapportinoStato";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const RendicontiAzienda = lazy(() => import("@/components/orders/RendicontiAzienda"));
+const DiarioAssistenzeAzienda = lazy(() => import("@/components/orders/DiarioAssistenzeAzienda").then((m) => ({ default: m.DiarioAssistenzeAzienda })));
 /* Il giornale dei lavori era una pagina a sé nel menu: le tre cose dello stesso cantiere
    (documenti, rendiconti, giornale) stanno ora nella stessa scheda, una pillola per una. */
 const GiornaleLavoriContenuto = lazy(() => import("@/pages/azienda/GiornaleLavori").then((m) => ({ default: m.GiornaleLavoriContenuto })));
@@ -120,7 +123,7 @@ type Sezione = "rapportini" | "rendiconti" | "giornale";
 export default function RapportiniCommesse() {
   const { effectiveCompany } = useAuth();
   const t = useT();
-  const { canViewOrderAmounts, canViewGiornaleLavori } = usePermissions();
+  const { canViewOrderAmounts, canViewGiornaleLavori, canViewTickets, canViewCosts, canViewManutenzione } = usePermissions();
   const [params, setParams] = useSearchParams();
   const accessoGiornale = useFeatureAccess("cantieri_avanzati");
   const { isScopriPlan } = useSubscriptionLimits();
@@ -134,7 +137,7 @@ export default function RapportiniCommesse() {
     "rapportini",
     [
       "rap_sezione", "rap_vista", "rap_periodo", "rap_mese", "rap_da", "rap_a",
-      "rap_giorno", "rap_cantiere", "rap_persona", "rap_stato", "rap_q", "rap_arretrato",
+      "rap_giorno", "rap_cantiere", "rap_persona", "rap_stato", "rap_q", "rap_arretrato", "rap_origine",
     ],
     { nonRipristinare: { rap_arretrato: ["1"] } },
   );
@@ -163,10 +166,17 @@ export default function RapportiniCommesse() {
   ) : null;
   // Cambiando azienda non resta niente della precedente.
   const chiave = effectiveCompany?.id ?? "nessuna-azienda";
+  const puoAssistenze = canViewTickets && sezione !== "giornale" && (sezione !== "rendiconti" || canViewCosts);
+  const origine = puoAssistenze && params.get("rap_origine") === "assistenze" ? "assistenze"
+    : puoAssistenze && canViewManutenzione && params.get("rap_origine") === "manutenzioni" ? "manutenzioni" : "commesse";
   return (
     <div className="space-y-3">
       {selettore}
-      {sezione === "rendiconti" ? (
+      {puoAssistenze && <div role="group" aria-label={t("Origine dei documenti")} className={cn(RIGA_PILLOLE, "flex-wrap overflow-x-visible")}>
+        {([["commesse", t("Commesse")], ["assistenze", t("Assistenze")], ["manutenzioni", t("Manutenzioni")]] as const).filter(([v]) => v !== "manutenzioni" || canViewManutenzione).map(([v, label]) => <button key={v} type="button" aria-pressed={origine === v} className={cn(PILLOLA, origine === v ? PILLOLA_ATTIVA : PILLOLA_SPENTA)} onClick={() => setParams((prev) => { const next = new URLSearchParams(prev); if (v !== "commesse") next.set("rap_origine", v); else next.delete("rap_origine"); return next; }, { replace: true })}>{label}</button>)}
+      </div>}
+      {origine !== "commesse" ? <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><DiarioAssistenzeAzienda key={`${chiave}:${sezione}:${origine}`} rendiconti={sezione === "rendiconti"} manutenzioni={origine === "manutenzioni"} /></Suspense>
+      : sezione === "rendiconti" ? (
         <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><RendicontiAzienda key={chiave} /></Suspense>
       ) : sezione === "giornale" ? (
         <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><GiornaleLavoriContenuto key={chiave} incorporata /></Suspense>
@@ -181,6 +191,7 @@ function Pagina({ companyId }: { companyId?: string }) {
   const t = useT();
   const { canViewCosts, canEditOrders } = usePermissions();
   const [personaAperta, setPersonaAperta] = useState<string | null>(null);
+  const [statisticheAperte, setStatisticheAperte] = useState(false);
   const [segna, setSegna] = useState<{ employeeId?: string } | null>(null);
   const isMobile = useIsMobile();
   const pdf = useScaricaPdf();
@@ -377,7 +388,7 @@ function Pagina({ companyId }: { companyId?: string }) {
                 {numeri.filter(n => !n.soloScrivania).map(n => <OperationalSummaryMetric key={n.label} label={n.label} value={n.valore} hint={n.nota} tone={n.evidenza ? "amber" : undefined} onClick={n.onClick} active={n.attivo ?? (!!n.onClick && stato === "inviato")} />)}
               </OperationalSummary>
 
-              <details className="group border-t border-slate-200">
+              <details className="group border-t border-slate-200" onToggle={(e) => setStatisticheAperte(e.currentTarget.open)}>
                 <summary className="cursor-pointer px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">{periodo === "mese" ? t("Statistiche del mese") : t("Statistiche del periodo")}</summary>
                 <div className="grid grid-cols-2 gap-3 px-4 pb-3 sm:grid-cols-4">
                   {numeri.filter((n) => n.soloScrivania).map((n) => <div key={n.label}>
@@ -387,15 +398,15 @@ function Pagina({ companyId }: { companyId?: string }) {
                   </div>)}
                 </div>
               {/* Le statistiche: l'andamento del mese e dove sono andate le ore */}
-              {!isMobile && periodo === "mese" && (
+              {statisticheAperte && !isMobile && periodo === "mese" && (
                 <aside className="grid min-w-0 gap-3 border-t border-slate-200 p-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:border-l xl:border-t-0">
                   <div aria-label={t("Ore per giorno")} className="min-w-0">
                     <div className="mb-1 flex items-baseline justify-between gap-2">
                       <h2 className="text-sm font-semibold text-slate-900">{t("Ore per giorno")}</h2>
                       <span className="truncate text-xs text-slate-400">{t("Clicca un giorno")}</span>
                     </div>
-                    <div className="h-36">
-                      <ResponsiveContainer width="100%" height="100%">
+                    <div className="h-36 min-w-0">
+                      <ResponsiveContainer width="100%" height={144} minWidth={0}>
                         <BarChart data={andamento} margin={{ top: 4, right: 0, bottom: 0, left: -22 }}>
                           <CartesianGrid vertical={false} stroke="#e2e8f0" strokeDasharray="3 3" />
                           <XAxis dataKey="giorno" tickLine={false} axisLine={false} interval={1} tick={{ fontSize: 10, fill: "#64748b" }} />
@@ -600,37 +611,47 @@ function RigaRapportino({ r, onApri }: { r: RapportinoRiga; onApri: () => void }
   );
 }
 
-const TH = "px-3 py-2 text-left text-xs font-medium text-slate-500";
+const TESTA = "px-3 py-2 text-xs font-medium text-slate-500";
 const TD = "px-3 py-2 tabular-nums text-sm text-slate-700";
 
 function TabellaCantieri({ righe, conCosti, onScegli }: { righe: ReturnType<typeof perCantiere>; conCosti: boolean; onScegli: (orderId: string) => void }) {
   const t = useT();
-  const massimo = righe[0]?.ore ?? 0;
+  const massimo = righe.reduce((m, c) => Math.max(m, c.ore), 0);
+  type Riga = ReturnType<typeof perCantiere>[number];
+  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026).
+  const tab = useTabellaAScelta<Riga>("rapportini_per_cantiere", [
+    { chiave: "cantiere", titolo: t("Cantiere"), valore: (c) => c.nome, prima: true },
+    { chiave: "ore", titolo: t("Ore"), valore: (c) => c.ore, classe: "w-56" },
+    { chiave: "rapportini", titolo: t("Rapportini"), valore: (c) => c.rapportini, destra: true },
+    { chiave: "giorni", titolo: t("Giorni"), valore: (c) => c.giorni, destra: true },
+    { chiave: "persone", titolo: t("Persone"), valore: (c) => c.persone, destra: true },
+    ...(conCosti ? [{ chiave: "costo", titolo: t("Costo"), valore: (c: Riga) => c.costo ?? 0, destra: true }] : []),
+    { chiave: "daApprovare", titolo: t("Da approvare"), valore: (c) => c.daApprovare, destra: true },
+    { chiave: "ultimo", titolo: t("Ultimo"), valore: (c) => c.ultimo, destra: true },
+    { chiave: "apri", titolo: t("Apri commessa"), ultima: true, nascosta: true, classe: "w-9" },
+  ]);
   return (
     <div className="overflow-x-auto">
+      <div className="flex justify-end px-3 pt-2"><SceltaColonne colonne={tab.scelta} compatto /></div>
       <table className="w-full min-w-[46rem]">
         <thead className="border-b border-slate-100 bg-slate-50/70">
           <tr>
-            <th scope="col" className={TH}>{t("Cantiere")}</th>
-            <th scope="col" className={cn(TH, "w-56")}>{t("Ore")}</th>
-            <th scope="col" className={cn(TH, "text-right")}>{t("Rapportini")}</th>
-            <th scope="col" className={cn(TH, "text-right")}>{t("Giorni")}</th>
-            <th scope="col" className={cn(TH, "text-right")}>{t("Persone")}</th>
-            {conCosti && <th scope="col" className={cn(TH, "text-right")}>{t("Costo")}</th>}
-            <th scope="col" className={cn(TH, "text-right")}>{t("Da approvare")}</th>
-            <th scope="col" className={cn(TH, "text-right")}>{t("Ultimo")}</th>
-            <th scope="col" className="w-9"><span className="sr-only">{t("Apri commessa")}</span></th>
+            {tab.teste(TESTA)}
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {righe.map((c) => (
+          {tab.ordina(righe).map((c) => (
             <tr key={c.orderId} className="transition-colors hover:bg-slate-50">
+              {tab.celle({
+                cantiere: (
               <td className="max-w-[18rem] px-3 py-2">
                 <button type="button" className="block w-full text-left" onClick={() => onScegli(c.orderId)}>
                   <span className="block truncate text-sm font-semibold text-slate-900 hover:underline">{c.nome}</span>
                   {c.codice && <span className="block truncate text-xs text-slate-400">{c.codice}</span>}
                 </button>
               </td>
+                ),
+                ore: (
               <td className={TD}>
                 <span className="flex items-center gap-2">
                   <span className="w-14 shrink-0 font-semibold text-slate-900">{ore(c.ore)}</span>
@@ -639,17 +660,33 @@ function TabellaCantieri({ righe, conCosti, onScegli }: { righe: ReturnType<type
                   </span>
                 </span>
               </td>
+                ),
+                rapportini: (
               <td className={cn(TD, "text-right")}>{c.rapportini}</td>
+                ),
+                giorni: (
               <td className={cn(TD, "text-right")}>{c.giorni}</td>
+                ),
+                persone: (
               <td className={cn(TD, "text-right")}>{c.persone}</td>
-              {conCosti && <td className={cn(TD, "whitespace-nowrap text-right")}>{c.costo ? formatCurrency(c.costo) : "—"}</td>}
+                ),
+                costo: (
+              <td className={cn(TD, "whitespace-nowrap text-right")}>{c.costo ? formatCurrency(c.costo) : "—"}</td>
+                ),
+                daApprovare: (
               <td className={cn(TD, "text-right", c.daApprovare > 0 && "font-semibold text-amber-600")}>{c.daApprovare || "—"}</td>
+                ),
+                ultimo: (
               <td className={cn(TD, "whitespace-nowrap text-right")}>{c.ultimo ? giornoBreve(c.ultimo) : "—"}</td>
+                ),
+                apri: (
               <td className="pr-2 text-right">
                 <Link to={`/azienda/ordini/${c.orderId}`} aria-label={t("Apri la commessa {nome}", { nome: String(c.nome ?? "") })} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700">
                   <ArrowUpRight className="h-4 w-4" />
                 </Link>
               </td>
+                ),
+              })}
             </tr>
           ))}
         </tbody>
@@ -660,29 +697,39 @@ function TabellaCantieri({ righe, conCosti, onScegli }: { righe: ReturnType<type
 
 function TabellaPersone({ righe, onScegli }: { righe: ReturnType<typeof perPersona>; onScegli: (chiave: string) => void }) {
   const t = useT();
-  const massimo = righe[0]?.ore ?? 0;
+  const massimo = righe.reduce((m, p) => Math.max(m, p.ore), 0);
+  type Riga = ReturnType<typeof perPersona>[number];
+  const mediaDi = (p: Riga) => (!p.giorni || p.ore === 0 ? 0 : p.ore / p.giorni);
+  const tab = useTabellaAScelta<Riga>("rapportini_per_persona", [
+    { chiave: "persona", titolo: t("Persona"), valore: (p) => p.nome, prima: true },
+    { chiave: "ore", titolo: t("Ore"), valore: (p) => p.ore, classe: "w-56" },
+    { chiave: "giorni", titolo: t("Giorni"), valore: (p) => p.giorni, destra: true },
+    { chiave: "cantieri", titolo: t("Cantieri"), valore: (p) => p.cantieri, destra: true },
+    { chiave: "media", titolo: t("Ore per giorno"), valore: mediaDi, destra: true },
+    { chiave: "ultimo", titolo: t("Ultimo"), valore: (p) => p.ultimo, destra: true },
+  ]);
   return (
     <div className="overflow-x-auto">
+      <div className="flex justify-end px-3 pt-2"><SceltaColonne colonne={tab.scelta} compatto /></div>
       <table className="w-full min-w-[36rem]">
         <thead className="border-b border-slate-100 bg-slate-50/70">
           <tr>
-            <th scope="col" className={TH}>{t("Persona")}</th>
-            <th scope="col" className={cn(TH, "w-56")}>{t("Ore")}</th>
-            <th scope="col" className={cn(TH, "text-right")}>{t("Giorni")}</th>
-            <th scope="col" className={cn(TH, "text-right")}>{t("Cantieri")}</th>
-            <th scope="col" className={cn(TH, "text-right")}>{t("Ore per giorno")}</th>
-            <th scope="col" className={cn(TH, "text-right")}>{t("Ultimo")}</th>
+            {tab.teste(TESTA)}
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {righe.map((p) => (
+          {tab.ordina(righe).map((p) => (
             <tr key={p.chiave} className="transition-colors hover:bg-slate-50">
+              {tab.celle({
+                persona: (
               <td className="max-w-[18rem] px-3 py-2">
                 <button type="button" className="flex w-full items-center gap-2 text-left" onClick={() => onScegli(p.chiave)}>
                   <span className="truncate text-sm font-semibold text-slate-900 hover:underline">{p.nome}</span>
                   {p.ditta && <Badge variant="outline" className="py-0 text-[10px] text-slate-500">{t("Ditta")}</Badge>}
                 </button>
               </td>
+                ),
+                ore: (
               <td className={TD}>
                 {/* Anche le ditte hanno le loro ore (29/11/2026): prima qui c'era «Solo presenza». */}
                 {p.ore === 0 && p.ditta ? <span className="text-xs text-slate-400">{t("Solo presenza")}</span> : (
@@ -694,10 +741,20 @@ function TabellaPersone({ righe, onScegli }: { righe: ReturnType<typeof perPerso
                   </span>
                 )}
               </td>
+                ),
+                giorni: (
               <td className={cn(TD, "text-right")}>{p.giorni}</td>
+                ),
+                cantieri: (
               <td className={cn(TD, "text-right")}>{p.cantieri}</td>
+                ),
+                media: (
               <td className={cn(TD, "text-right")}>{!p.giorni || p.ore === 0 ? "—" : (p.ore / p.giorni).toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}</td>
+                ),
+                ultimo: (
               <td className={cn(TD, "whitespace-nowrap text-right")}>{p.ultimo ? giornoBreve(p.ultimo) : "—"}</td>
+                ),
+              })}
             </tr>
           ))}
         </tbody>
@@ -768,6 +825,7 @@ function MappaDelMese({ righe, mese, oggi, onCella }: { righe: RapportinoRiga[];
 function DettaglioRapportino({ r, conCosti, navigazione, onChiudi, onDeciso }: { navigazione?: ReactNode; r: RapportinoCompleto | null; conCosti: boolean; onChiudi: () => void; onDeciso: () => void }) {
   const t = useT();
   const { data: nomiFasi } = useNomiFasiCommessa(r?.order_id);
+  const { data: nomiVoci } = useNomiVociCommessa(r?.order_id);
   const [foto, setFoto] = useState<string | null>(null);
   const stato = r ? statoDi(r) : null;
   const mezzi = r && Array.isArray(r.mezzi_usati) ? (r.mezzi_usati as Array<{ nome?: string; ore?: number }>).filter((m) => m?.nome) : [];
@@ -823,7 +881,7 @@ function DettaglioRapportino({ r, conCosti, navigazione, onChiudi, onDeciso }: {
                     <p className="text-slate-800">{mezzi.map((m) => (m.ore ? `${m.nome} (${ore(m.ore)})` : m.nome)).join(", ")}</p>
                   </section>
                 )}
-                <RapportinoBlocchi report={r} nomiFasi={nomiFasi} onFoto={(url) => { void linkFileRiservato(url).then((u) => setFoto(u)); }} />
+                <RapportinoBlocchi report={r} nomiFasi={nomiFasi} nomiSottofasi={nomiVoci} onFoto={(url) => { void linkFileRiservato(url).then((u) => setFoto(u)); }} />
                 {(meteo || r.note?.trim() || (conCosti && r.costo_manodopera != null)) && (
                   <dl className="space-y-1 text-slate-700">
                     {meteo && <div className="flex gap-2"><dt className="text-slate-500">{t("Meteo")}</dt><dd>{t(meteo)}</dd></div>}

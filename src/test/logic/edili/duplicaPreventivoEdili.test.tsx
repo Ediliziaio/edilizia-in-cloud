@@ -19,7 +19,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.setConfig({ testTimeout: 30_000 });
 
-const { scritture, origine } = vi.hoisted(() => ({
+const { scritture, origine, accesso, rpcCalls } = vi.hoisted(() => ({
+  accesso:{costi:true,feature:true},rpcCalls:[] as {nome:string,args:Record<string,unknown>}[],
   scritture: [] as Array<{ tabella: string; righe: Array<Record<string, unknown>> }>,
   origine: {
     id: "origine", company_id: "c1", code: "X-2026-001", stato: "accettato",
@@ -34,6 +35,8 @@ const { scritture, origine } = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({canViewCosts:accesso.costi,canViewMargins:accesso.costi,isLoading:false,loadError:null as string|null})}));
+vi.mock("@/hooks/useFeatureFlags",()=>({useFeatureFlags:()=>({isLoading:false,isFeatureEnabled:()=>accesso.feature})}));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "c1" }));
 vi.mock("@/integrations/supabase/client", () => {
   const catena = (tabella: string): unknown => {
@@ -47,7 +50,7 @@ vi.mock("@/integrations/supabase/client", () => {
             let data: unknown;
             if (inserimento) data = unaRiga ? { id: "nuovo", ...inserimento[0] } : null;
             else if (tabella.endsWith("_computo_voci")) data = [{ id: "v1", capitolo_nome: "Opere", descrizione: "Posa", unita_misura: "mq", quantita: 12.5, prezzo_unitario: 33.33, costo_materiali: 10, costo_manodopera: 5, sconto_pct: 0, importo: 416.63, margine_eur: 0, margine_pct: 0, ordine: 0 }];
-            else data = unaRiga ? origine : [];
+            else data = unaRiga ? scritture.find(s=>s.tabella===tabella)?.righe[0]??origine : [];
             return Promise.resolve({ data, error: null as null, count: 3 }).then(ok);
           };
         }
@@ -64,7 +67,20 @@ vi.mock("@/integrations/supabase/client", () => {
     });
     return p;
   };
-  return { supabase: { from: (t: string) => catena(t), rpc: (nome: string) => Promise.resolve({ data: (nome === "genera_codice_progetto" ? "X-2026-004" : null) as string | null, error: null as null }) } };
+  return { supabase: { auth:{getUser:async()=>({data:{user:{id:'utente'}},error:null as null})},from: (t: string) => catena(t), rpc: async(nome:string,args:Record<string,unknown>)=>{
+    rpcCalls.push({nome,args});
+    if(nome==='duplica_preventivo_atomic'){
+      // The server transaction is exercised by native SQL tests. This fixture
+      // supplies its response and checks that every hook uses that contract.
+      const prefixes:Record<string,string>={bagni:'bgn',tetti:'tet',climatizzazione:'clm',elettrico:'ele',termoidraulico:'idr',pavimenti:'pav',piscine:'pis',ristrutturazione:'rst'};
+      const prefix=prefixes[String(args.p_tipo)];
+      const cliente=new Set(['cliente_nome','cliente_cognome','cliente_email','cliente_telefono','cliente_id','opportunita_id','cantiere_indirizzo','cantiere_citta','immobile_tipo','immobile_superficie_mq']);
+      const copia={...Object.fromEntries(Object.entries(origine).filter(([key])=>!cliente.has(key))),id:'nuovo',code:'X-2026-004',stato:'bozza'};
+      scritture.push({tabella:prefix+'_progetti',righe:[copia]},{tabella:prefix+'_computo_voci',righe:[{progetto_id:'nuovo',quantita:12.5,prezzo_unitario:33.33,importo:416.63}]});
+      return {data:{id:'nuovo',numero:'X-2026-004',righe:1,nonAllegate:[] as string[],riusata:false},error:null as null};
+    }
+    return {data:null,error:null as null};
+  } } };
 });
 
 const MODULI: Array<{ sigla: string; hook: () => Promise<Record<string, unknown>> }> = [
@@ -82,7 +98,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>{children}</QueryClientProvider>
 );
 
-beforeEach(() => { scritture.length = 0; });
+beforeEach(() => { scritture.length = 0;rpcCalls.length=0;accesso.costi=true;accesso.feature=true; });
 
 describe.each(MODULI)("duplica il preventivo $sigla", ({ sigla, hook }) => {
   it("la copia tiene le condizioni, compreso il tetto della detrazione, e non porta il cliente", async () => {
@@ -109,6 +125,14 @@ describe.each(MODULI)("duplica il preventivo $sigla", ({ sigla, hook }) => {
     expect(voci[0]).toMatchObject({ progetto_id: "nuovo", quantita: 12.5, prezzo_unitario: 33.33, importo: 416.63 });
   });
 
+  it("senza permesso dei costi richiede solo una copia commerciale",async()=>{
+    accesso.costi=false;
+    const modulo=await hook();
+    const {result}=renderHook(()=>(modulo.useClonaProgetto as ()=>{mutateAsync:(id:string)=>Promise<unknown>})(),{wrapper});
+    await result.current.mutateAsync('origine');
+    expect(rpcCalls).toHaveLength(1);
+    expect(rpcCalls[0]).toMatchObject({nome:'duplica_preventivo_atomic',args:{p_company_id:'c1',p_source_id:'origine',p_opzioni:{conAnalisiCosti:false,mantieniCliente:false}}});
+  });
   it("senza tetto sull'originale la copia resta senza tetto (null, non zero)", async () => {
     const modulo = await hook();
     const prima = origine.massimale_detrazione;

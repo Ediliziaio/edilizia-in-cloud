@@ -5,11 +5,15 @@ import type {
   RigaDocumento,
   ClienteSnapshot,
   ScadenzaPagamento,
+  CoordinateAddebitoCliente,
 } from "@/types/fatturazione";
+import { eAddebitoSulCliente } from "@/lib/fatturazione/addebitoCliente";
 import { useUpdateDocumento } from "@/hooks/useDocumentiFiscali";
+import { ConflittoDocumento, eConflittoDocumento } from "@/lib/fatturazione/salvataggioVersionato";
 import { calcolaRiga, calcolaTotaliDocumento } from "@/lib/fatturazione/calcoli";
 import { emessaMaiUscita } from "@/lib/fatturazione/correggibile";
 import { faseSdi } from "@/lib/fatturazione/sdiCassetto";
+import { primaScadenzaPiano, riallineaScadenzeAlTotale } from "@/lib/fatturazione/scadenzeFattura";
 import type { UfficioPaFattura } from "@/types/fatturazione";
 import {
   allineaRighe, cigValido, colonneCompatibili, cupValido, normalizzaRiferimenti, proponiDallaCommessa,
@@ -20,10 +24,13 @@ import {
 
 export type EditorState = Partial<DocumentoFiscale> & {
   _initialized?: boolean;
+  _precompilaCoordinateAddebito?: boolean;
 };
 
 export type Action =
   | { type: "INIT"; payload: DocumentoFiscale }
+  | { type: "VERSIONE_SALVATA"; version: number }
+  | { type: "SET_FATTURA_RIFERIMENTO"; riferimento: DocumentoFiscale["fattura_riferimento"] }
   | { type: "SET_FIELD"; field: string; value: unknown }
   | { type: "SET_CLIENTE"; anagrafica_id: string; snapshot: ClienteSnapshot }
   | { type: "CLEAR_CLIENTE" }
@@ -33,6 +40,12 @@ export type Action =
   | { type: "DUPLICATE_RIGA"; index: number }
   | { type: "REORDER_RIGHE"; righe: RigaDocumento[] }
   | { type: "SET_PAGAMENTO"; fields: Record<string, unknown> }
+  | {
+    type: "SET_METODO_PAGAMENTO";
+    metodo: ScadenzaPagamento["metodo_pagamento"];
+    conto?: Pick<EditorState, "iban_pagamento" | "bic_pagamento" | "nome_banca" | "intestatario_conto">;
+  }
+  | { type: "SET_COORDINATE_ADDEBITO"; clienteId?: string; coordinate: CoordinateAddebitoCliente; automatico?: boolean }
   | { type: "ADD_SCADENZA"; scadenza: ScadenzaPagamento }
   | { type: "UPDATE_SCADENZA"; index: number; scadenza: Partial<ScadenzaPagamento> }
   | { type: "REMOVE_SCADENZA"; index: number }
@@ -58,6 +71,8 @@ const TRACKED_FIELDS = [
   "anagrafica_id",
   "note_documento",
   "note_interne",
+  "documento_correlato_id",
+  "fattura_riferimento",
   "data_emissione",
   "data_scadenza",
   "metodo_pagamento_codice",
@@ -138,7 +153,7 @@ const VUOTO_E_NULL = [
   "anagrafica_id", "data_scadenza", "data_validita", "ddt_data_ora_consegna", "ddt_numero_colli", "probabilita_chiusura",
   "sconto_globale_percentuale", "sconto_globale_valore", "bollo_importo", "ritenuta_aliquota", "cassa_aliquota", "cassa_imponibile",
   "rivalsa_aliquota", "altra_ritenuta_aliquota", "arrotondamento", "ddt_porto",
-  "ufficio_pa_id", "ordine_id",
+  "ufficio_pa_id", "ordine_id", "documento_correlato_id",
 ] as const;
 
 /** I totali derivati sono NOT NULL: un NaN (campo numerico svuotato) diventa 0, non null. */
@@ -205,9 +220,20 @@ function recalculate(state: EditorState): EditorState {
     splitPayment: splitPayment,
   });
 
+  // Le scadenze erano scelte su un totale che può essere cambiato dopo (un articolo
+  // aggiunto o modificato dopo aver premuto un preset, o scelto prima che ci fosse un
+  // totale): si riallineano da sole, a meno che l'utente non le abbia già scostate a mano.
+  const scadenze_pagamento = riallineaScadenzeAlTotale(
+    state.scadenze_pagamento ?? [],
+    state.totale_da_pagare ?? 0,
+    totali.totale_da_pagare,
+  );
+
   return {
     ...state,
     righe,
+    scadenze_pagamento,
+    data_scadenza: scadenze_pagamento.length ? primaScadenzaPiano(scadenze_pagamento) : state.data_scadenza,
     subtotale: totali.subtotale,
     sconto_globale_valore: totali.scontoGlobaleValore,
     imponibile_totale: totali.imponibile_totale,
@@ -220,6 +246,11 @@ function recalculate(state: EditorState): EditorState {
     altra_ritenuta_importo: totali.altra_ritenuta_importo,
     totale_da_pagare: totali.totale_da_pagare,
   };
+}
+
+/** Il piano rate e la data mostrata in testata devono descrivere lo stesso pagamento. */
+function conScadenze(state: EditorState, scadenze: ScadenzaPagamento[]): EditorState {
+  return { ...state, scadenze_pagamento: scadenze, data_scadenza: primaScadenzaPiano(scadenze) };
 }
 
 // ─── Cambio cliente ──────────────────────────────────────────
@@ -251,6 +282,23 @@ function eAltroCliente(state: EditorState, anagraficaId: string | undefined): bo
   // «Inserisci a mano» sgancia l'anagrafica ma tiene il cliente: non è un cambio.
   if (!anagraficaId) return false;
   return !!state.anagrafica_id && state.anagrafica_id !== anagraficaId;
+}
+
+/** Una coordinata bancaria resta legata agli identificativi fiscali già scelti. */
+function eCambiataIdentitaFiscale(prima: ClienteSnapshot | undefined, dopo: ClienteSnapshot): boolean {
+  const codice = (v?: string) => String(v ?? "").replace(/\s/g, "").toUpperCase();
+  const identificativi = ["partita_iva", "codice_fiscale"] as const;
+  if (identificativi.some((chiave) => {
+    const precedente = codice(prima?.[chiave]);
+    return !!precedente && precedente !== codice(dopo[chiave]);
+  })) return true;
+  if (!prima || identificativi.some((chiave) => !!codice(prima[chiave]))) return false;
+  // Senza identificativi fiscali, il nominativo è l'unico legame con il conto.
+  const primaNormalizzata = normalizzaCliente(prima);
+  const dopoNormalizzata = normalizzaCliente(dopo);
+  const nome = (v?: string) => String(v ?? "").trim().replace(/\s+/g, " ").toUpperCase();
+  return (["ragione_sociale", "nome", "cognome"] as const)
+    .some((chiave) => nome(primaNormalizzata[chiave]) !== nome(dopoNormalizzata[chiave]));
 }
 
 /**
@@ -297,9 +345,25 @@ function conRiferimentiAnagrafica(state: EditorState, anagraficaId: string | und
 export function editorReducer(state: EditorState, action: Action): EditorState {
   switch (action.type) {
     case "INIT":
-      return recalculate({ ...action.payload, _initialized: true });
+      // Un documento emesso conserva i valori salvati. Aprire il calendario
+      // non deve ricalcolare importi storici o cambiare i campi fiscali.
+      return action.payload.stato === "bozza"
+        ? recalculate({ ...action.payload, _initialized: true })
+        : { ...action.payload, _initialized: true };
+    case "VERSIONE_SALVATA":
+      return { ...state, version: action.version };
 
+    case "SET_FATTURA_RIFERIMENTO":
+      return { ...state, fattura_riferimento: action.riferimento,
+        documento_correlato_id: action.riferimento?.fonte === "native" ? action.riferimento.id : undefined };
     case "SET_FIELD":
+      if (action.field === "data_scadenza") {
+        const data = typeof action.value === "string" ? action.value : "";
+        const rate = state.scadenze_pagamento ?? [];
+        return rate.length === 1
+          ? conScadenze(state, [{ ...rate[0], data_scadenza: data }])
+          : { ...state, data_scadenza: data };
+      }
       return recalculate({
         ...state,
         // Split tolto: la sua dicitura in causale non è più vera.
@@ -315,12 +379,18 @@ export function editorReducer(state: EditorState, action: Action): EditorState {
     case "SET_CLIENTE": {
       const altro = eAltroCliente(state, action.anagrafica_id || undefined);
       const nuovo = altro || (!state.anagrafica_id && !!action.anagrafica_id);
-      const base = altro ? senzaRiferimentiCliente(state) : state;
+      const base = altro ? { ...senzaRiferimentiCliente(state), documento_correlato_id: undefined, fattura_riferimento: null } : state;
       // Lo stesso cliente corretto a mano tiene l'ufficio scelto sulla fattura.
       const ufficio = !altro ? state.cliente_snapshot?.ufficio_pa : undefined;
-      const snap = normalizzaCliente(action.snapshot);
+      const { coordinate_addebito: _coordinate, ...datiCliente } = normalizzaCliente(action.snapshot);
+      const cambiaIdentita = eCambiataIdentitaFiscale(state.cliente_snapshot, datiCliente);
+      const coordinate = nuovo || cambiaIdentita ? undefined : state.cliente_snapshot?.coordinate_addebito;
+      const snap = coordinate ? { ...datiCliente, coordinate_addebito: coordinate } : datiCliente;
       return recalculate({
         ...(nuovo ? conRiferimentiAnagrafica(base, action.anagrafica_id || undefined, snap) : base),
+        ...(nuovo || cambiaIdentita
+          ? { _precompilaCoordinateAddebito: nuovo && eAddebitoSulCliente(state.metodo_pagamento_codice) }
+          : {}),
         // Cliente nuovo (non ancora in anagrafica): nessun id, mai una stringa vuota.
         anagrafica_id: action.anagrafica_id || undefined,
         // Per un privato la ragione sociale è «Nome Cognome»: sempre allineata.
@@ -351,8 +421,10 @@ export function editorReducer(state: EditorState, action: Action): EditorState {
     case "CLEAR_CLIENTE":
       return recalculate({
         ...senzaRiferimentiCliente(state),
+        documento_correlato_id: undefined, fattura_riferimento: null,
         anagrafica_id: undefined,
         cliente_snapshot: undefined as unknown as ClienteSnapshot,
+        _precompilaCoordinateAddebito: false,
       });
 
     case "ADD_RIGA": {
@@ -392,24 +464,56 @@ export function editorReducer(state: EditorState, action: Action): EditorState {
       // (es. esigibilità/split payment) — prima i totali restavano stantii.
       return recalculate({ ...state, ...action.fields });
 
+    case "SET_METODO_PAGAMENTO": {
+      const precedente = state.metodo_pagamento_codice ?? "MP05";
+      if (precedente === action.metodo) return state;
+      const addebito = eAddebitoSulCliente(action.metodo);
+      return recalculate({
+        ...state,
+        ...action.conto,
+        metodo_pagamento_codice: action.metodo,
+        _precompilaCoordinateAddebito: addebito && (state._precompilaCoordinateAddebito || !eAddebitoSulCliente(precedente)),
+        scadenze_pagamento: state.scadenze_pagamento?.map((rata) =>
+          !rata.metodo_pagamento || rata.metodo_pagamento === precedente
+            ? { ...rata, metodo_pagamento: action.metodo }
+            : rata),
+      });
+    }
+
+    case "SET_COORDINATE_ADDEBITO": {
+      const snap = state.cliente_snapshot;
+      if (!snap || (action.clienteId ?? null) !== (state.anagrafica_id ?? null)
+        || !eAddebitoSulCliente(state.metodo_pagamento_codice)
+        || (action.automatico && !state._precompilaCoordinateAddebito)) return state;
+      return {
+        ...state,
+        _precompilaCoordinateAddebito: false,
+        cliente_snapshot: {
+          ...snap,
+          coordinate_addebito: { ...snap.coordinate_addebito, ...action.coordinate },
+        },
+      };
+    }
+
     case "ADD_SCADENZA": {
       const scadenze = [...(state.scadenze_pagamento ?? []), action.scadenza];
-      return { ...state, scadenze_pagamento: scadenze };
+      return conScadenze(state, scadenze);
     }
 
     case "UPDATE_SCADENZA": {
       const scadenze = [...(state.scadenze_pagamento ?? [])];
       scadenze[action.index] = { ...scadenze[action.index], ...action.scadenza };
-      return { ...state, scadenze_pagamento: scadenze };
+      return conScadenze(state, scadenze);
     }
 
     case "REMOVE_SCADENZA": {
-      const scadenze = (state.scadenze_pagamento ?? []).filter((_, i) => i !== action.index);
-      return { ...state, scadenze_pagamento: scadenze };
+      const scadenze = (state.scadenze_pagamento ?? []).filter((_, i) => i !== action.index)
+        .map((r, i) => ({ ...r, numero_rata: i + 1 }));
+      return conScadenze(state, scadenze);
     }
 
     case "SET_SCADENZE":
-      return { ...state, scadenze_pagamento: action.scadenze };
+      return conScadenze(state, action.scadenze);
 
     default:
       return state;
@@ -424,6 +528,11 @@ export function useEditorState(initialDoc: DocumentoFiscale | undefined) {
   const [confermato, setConfermato] = useState<{ contenuto: string; data: Date | null } | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initializedRef = useRef(false);
+  const versioneRef = useRef<number | undefined>(undefined);
+  const persistitoRef = useRef<ReturnType<typeof buildSavePayload> | null>(null);
+  const originaleRef = useRef<DocumentoFiscale | undefined>(undefined);
+  const conflittoRef = useRef(false);
+  const [conflitto, setConflitto] = useState(false);
   const letturaRef = useRef(0);
   const codaRef = useRef<{ contenuto: string; lettura: number; esito: Promise<void> } | null>(null);
 
@@ -437,6 +546,11 @@ export function useEditorState(initialDoc: DocumentoFiscale | undefined) {
   const dispatch = useCallback((azione: Action) => {
     if (azione.type === "INIT") {
       annullaAutosave();
+      versioneRef.current = azione.payload.version;
+      persistitoRef.current = buildSavePayload(azione.payload);
+      originaleRef.current = azione.payload;
+      conflittoRef.current = false;
+      setConflitto(false);
       letturaRef.current += 1;
       setConfermato({ contenuto: JSON.stringify(pickTracked(editorReducer({}, azione))), data: null });
     }
@@ -459,8 +573,31 @@ export function useEditorState(initialDoc: DocumentoFiscale | undefined) {
     const esito = (async () => {
       if (precedente) await precedente.esito.catch((): void => {});
       if (lettura !== letturaRef.current) throw new Error("Il documento è stato ricaricato. Riprova a salvare.");
-      await mutateAsync(buildSavePayload(documento));
-      if (lettura === letturaRef.current) setConfermato({ contenuto, data: new Date() });
+      if (conflittoRef.current) throw new ConflittoDocumento();
+      try {
+        const completo = buildSavePayload(documento);
+        // UPDATE OF attiva i trigger anche se il valore inviato è identico.
+        // Per una scadenza non reinviamo totali/serie/righe non modificati.
+        const prima = persistitoRef.current;
+        const modifiche = Object.fromEntries(Object.entries(completo).filter(([campo, valore]) =>
+          campo === "id" || !prima || JSON.stringify(valore) !== JSON.stringify(prima[campo as keyof typeof prima])));
+        const salvato = await mutateAsync({ ...modifiche, id: documento.id!, version: versioneRef.current, originale: originaleRef.current });
+        if (lettura === letturaRef.current) {
+          persistitoRef.current = completo;
+          if (salvato?.id) originaleRef.current = salvato;
+          if (salvato?.version != null) {
+            versioneRef.current = salvato.version;
+            aggiorna({ type: "VERSIONE_SALVATA", version: salvato.version });
+          }
+          setConfermato({ contenuto, data: new Date() });
+        }
+      } catch (errore) {
+        if (eConflittoDocumento(errore) && lettura === letturaRef.current) {
+          conflittoRef.current = true;
+          setConflitto(true);
+        }
+        throw errore;
+      }
     })();
     const operazione = { contenuto, lettura, esito };
     codaRef.current = operazione;
@@ -475,20 +612,20 @@ export function useEditorState(initialDoc: DocumentoFiscale | undefined) {
   const isDirty = confermato !== null && contenuto !== confermato.contenuto;
   const puoSalvare = !!state.id && inCorrezione(state);
   useEffect(() => {
-    if (!isDirty || !puoSalvare) return;
+    if (!isDirty || !puoSalvare || conflitto) return;
     saveTimerRef.current = setTimeout(() => {
       saveTimerRef.current = null;
       void salva(state, contenuto).catch(() => { /* La mutation mostra l'errore. */ });
     }, 2000);
     return annullaAutosave;
-  }, [annullaAutosave, contenuto, isDirty, puoSalvare, salva, state]);
+  }, [annullaAutosave, contenuto, isDirty, puoSalvare, conflitto, salva, state]);
 
   const saveNow = useCallback(async () => {
     annullaAutosave();
     if (puoSalvare) await salva(state, contenuto);
   }, [annullaAutosave, contenuto, puoSalvare, salva, state]);
 
-  return { state, dispatch, isSaving, lastSaved: confermato?.data ?? null, isDirty, puoSalvare, saveNow };
+  return { state, dispatch, isSaving, lastSaved: confermato?.data ?? null, isDirty, puoSalvare, conflitto, saveNow };
 }
 
 export function createEmptyRiga(numero_linea: number): RigaDocumento {

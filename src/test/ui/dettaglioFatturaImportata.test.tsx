@@ -7,7 +7,7 @@ import { oraSincronizzazione } from "@/components/fatturazione/GestionaleEsterno
 
 // Il dettaglio di una importata: impaginazione del dettaglio nativo, niente azioni che creano.
 const riga = {
-  id: "inv-1", company_id: "c1", origine: "importata", tipo: "fattura", numero: "FPR 12/26",
+  id: "inv-1", company_id: "c1", origine: "importata", incasso_esterno_da_verificare: false, tipo: "fattura", numero: "FPR 12/26",
   data_emissione: "2026-09-01", data_scadenza: "2026-09-30", stato: "parzialmente_pagata",
   cliente_snapshot: { ragione_sociale: "Rossi Costruzioni", partita_iva: "01234567890" },
   imponibile_totale: 1000, iva_totale: 220, totale_documento: 1220, totale_da_pagare: 1220, importo_pagato: 200,
@@ -80,4 +80,20 @@ describe("Ora dell'ultima sincronizzazione", () => {
     expect(oraSincronizzazione(new Date(2026, 9, 29, 9, 5).toISOString(), adesso)).toBe("ieri alle 9:05");
     expect(oraSincronizzazione(new Date(2026, 9, 20, 18, 0).toISOString(), adesso)).toBe("il 20/10 alle 18:00");
   });
+});
+
+it('una importata dichiarata pagata con residuo mostra verifica senza riaprire un insoluto',async()=>{
+ const precedente=riga.stato;riga.stato='pagata';
+ try{
+ render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/azienda/documenti/importata/inv-1']}><Routes><Route path="/azienda/documenti/importata/:id"element={<DettaglioFatturaImportata/>}/></Routes></MemoryRouter></QueryClientProvider>);
+ expect(await screen.findByText('Da verificare')).toBeVisible();expect(screen.getByRole('status')).toHaveTextContent('registrazioni storiche');
+ expect(screen.queryByRole('button',{name:'Registra incasso'})).toBeNull();expect(riga.stato).toBe('pagata');expect(riga.importo_pagato).toBe(200);
+ }finally{riga.stato=precedente;}
+});
+
+it('incasso locale FIC rimane visibile come parziale con verifica esterna separata',async()=>{
+ riga.incasso_esterno_da_verificare=true;
+ try{render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/azienda/documenti/importata/inv-1']}><Routes><Route path="/azienda/documenti/importata/:id"element={<DettaglioFatturaImportata/>}/></Routes></MemoryRouter></QueryClientProvider>);
+ expect(await screen.findByText('Storico incassi (parziale)')).toBeVisible();expect(screen.getByRole('status')).toHaveTextContent('Da verificare · Fatture in Cloud');expect(screen.getByText('200,00 €')).toBeVisible();
+ }finally{riga.incasso_esterno_da_verificare=false;}
 });

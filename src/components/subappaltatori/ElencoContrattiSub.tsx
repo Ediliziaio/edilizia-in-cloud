@@ -1,5 +1,7 @@
 import { UniformSelect } from "@/components/ui/uniform-select";
-import { useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
+import { useColonneTabella } from "@/hooks/useColonneTabella";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { LayoutGrid, Columns3, List, Search, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -165,6 +167,19 @@ export function ElencoContrattiSub({
           )
         : b.contratto.created_at.localeCompare(a.contratto.created_at),
   );
+  // Colonne a scelta (07/12/2026): l'ordine resta quello del menu «Ordina».
+  const colonne = useColonneTabella(`contratti_sub_${contesto}`, [
+    { chiave: "contratto", etichetta: t("Contratto / commessa"), fissa: true, ancorata: "inizio" },
+    { chiave: "stato", etichetta: t("Stato lavori") },
+    { chiave: "firma", etichetta: t("Firma") },
+    { chiave: "valore", etichetta: t("Valore con oneri") },
+    { chiave: "avanzamento", etichetta: t("Avanzamento SAL") },
+    { chiave: "netto", etichetta: t("Netto SAL non pagati") },
+    { chiave: "fine", etichetta: t("Fine prevista") },
+    ...(onCommessa ? [{ chiave: "commessa", etichetta: t("Commessa"), fissa: true, ancorata: "fine" as const }] : []),
+  ]);
+  const chiavi = colonne.colonne.map((c) => c.chiave);
+  const celle = (c: Record<string, ReactNode>) => chiavi.map((k) => <Fragment key={k}>{c[k]}</Fragment>);
   const ultima = Math.max(0, Math.ceil(filtrate.length / 20) - 1);
   const corrente = Math.min(pagina, ultima);
   const visibili = filtrate.slice(corrente * 20, (corrente + 1) * 20);
@@ -368,22 +383,21 @@ export function ElencoContrattiSub({
         </div>
       ) : (
         <>
+          <div className="hidden justify-end md:flex"><SceltaColonne colonne={colonne} compatto /></div>
           <div className="hidden overflow-x-auto rounded-xl border bg-background md:block">
             <table className="w-full min-w-[1050px] text-sm">
               <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
                 <tr>
-                  <th className="p-3 font-medium">{t("Contratto / commessa")}</th>
-                  <th className="p-3 font-medium">{t("Stato lavori")}</th>
-                  <th className="p-3 font-medium">{t("Firma")}</th>
-                  <th className="p-3 text-right font-medium">
-                    {t("Valore con oneri")}
-                  </th>
-                  <th className="p-3 font-medium">{t("Avanzamento SAL")}</th>
-                  <th className="p-3 text-right font-medium">
-                    {t("Netto SAL non pagati")}
-                  </th>
-                  <th className="p-3 font-medium">{t("Fine prevista")}</th>
-                  {onCommessa && <th className="p-3 font-medium">{t("Commessa")}</th>}
+                  {celle({
+                    contratto: <th className="p-3 font-medium">{t("Contratto / commessa")}</th>,
+                    stato: <th className="p-3 font-medium">{t("Stato lavori")}</th>,
+                    firma: <th className="p-3 font-medium">{t("Firma")}</th>,
+                    valore: <th className="p-3 text-right font-medium">{t("Valore con oneri")}</th>,
+                    avanzamento: <th className="p-3 font-medium">{t("Avanzamento SAL")}</th>,
+                    netto: <th className="p-3 text-right font-medium">{t("Netto SAL non pagati")}</th>,
+                    fine: <th className="p-3 font-medium">{t("Fine prevista")}</th>,
+                    commessa: onCommessa && <th className="p-3 font-medium">{t("Commessa")}</th>,
+                  })}
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -393,6 +407,8 @@ export function ElencoContrattiSub({
                     className="cursor-pointer hover:bg-muted/30"
                     onClick={() => onApri(c.id)}
                   >
+                    {celle({
+                      contratto: (
                     <td className="max-w-xs p-3">
                       <button
                         className="text-left font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -411,23 +427,36 @@ export function ElencoContrattiSub({
                         <p className="mt-1 text-xs text-amber-800">{t("{n} verifiche contabili", { n: r.avvisi.length })}</p>
                       )}
                     </td>
+                      ),
+                      stato: (
                     <td className="p-3">
                       <Stato stato={c.stato} />
                     </td>
+                      ),
+                      firma: (
                     <td className="p-3 text-xs">{t(FIRME[f])}</td>
+                      ),
+                      valore: (
                     <td className="whitespace-nowrap p-3 text-right tabular-nums">
                       {euroSub(r.valore)}
                     </td>
+                      ),
+                      avanzamento: (
                     <td className="p-3">
                       <Avanzamento r={r} />
                     </td>
+                      ),
+                      netto: (
                     <td className="whitespace-nowrap p-3 text-right tabular-nums">
                       {euroSub(r.daPagare)}
                     </td>
+                      ),
+                      fine: (
                     <td className="whitespace-nowrap p-3 text-xs">
                       {data(c.data_fine_prevista)}
                     </td>
-                    {onCommessa && (
+                      ),
+                      commessa: onCommessa && (
                       <td className="p-3"><div className="flex flex-wrap gap-1.5">
                         {azioneLavorazioni(c)}
                         <Button
@@ -441,7 +470,8 @@ export function ElencoContrattiSub({
                           {t("Apri commessa")}
                         </Button>
                       </div></td>
-                    )}
+                      ),
+                    })}
                   </tr>
                 ))}
               </tbody>

@@ -1,6 +1,7 @@
 /** Pure, bounded catalogue retrieval/ranking and conservative technical checks.
  * A ranking score is never a price, a certification or an automatic inclusion. */
 import type { QuoteChatProposal, QuoteChatReference } from "./quoteConversation.ts";
+import {isCatalogueLiteralCode} from './quoteCatalogueCodes.ts';
 
 export const CATALOGUE_LIMITS = { queries: 6, rowsPerQuery: 48, candidates: 24, existing: 30 } as const;
 const normalized = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/²/g, "2").replace(/³/g, "3");
@@ -26,15 +27,43 @@ function kind(s: string): Kind {
   if (/paviment|piastrell|\bgres\b/.test(n)) return "floor";
   return "other";
 }
-const catalogueObject = (description: string) => description.split(/—|\blavoro:|\bincluso:|\bescluso:|;\s*(?:funzione|impiego|geometria|specifiche tecniche):/i)[0];
+const catalogueObject = (description: string) => description.split(/—|\blavoro:|\bincluso:|\b(?:sono\s+)?esclus[aoie](?:\s+|:)|;\s*(?:funzione|impiego|geometria|specifiche tecniche):/i)[0];
+/** L'oggetto elettrico deve essere esplicito, non citato tra accessori di un'altra opera. */
+function electricalObject(s: string): string | null {
+  const n = normalized(s);
+  // An appliance is not its thermostat, control panel or electrical accessories.
+  if (/^(?:fornitura e posa(?: in opera)? (?:di )?)?(?:deumidificator|refrigerator|condizionator|compressor|evaporator|ventilconvettor|caldai|bollitor|scaldacqua|serbatoi)/.test(n)) return null;
+  if (/^(?:esecuzione (?:di )?|apertura (?:di )?|formazione (?:di )?)?tracc[ie]\b/.test(n)) return 'chase';
+  if (/^(?:fornitura e posa(?: in opera)? (?:di )?)?(?:cav[oi]\b|line[ae] elettric)/.test(n)) return 'cable';
+  if (/corrugat/.test(n)&&/fognari|fognatur|scaric/.test(n)) return null;
+  if (/tapparell|avvolgibil/.test(n) && /punt[oi]|comand|pulsant|automatism|motorizz/.test(n)) return 'shutter';
+  if (/punt[oi].{0,30}luce\b|comando luce\b/.test(n)) return 'light';
+  if (/punt[oi].{0,25}pres[ae]|presa.{0,25}(?:corrente|elettric)|pres[ae].{0,20}(?:bipolar|schuko)/.test(n)) return 'socket';
+  if (/termostat/.test(n) && n.indexOf('termostat') < (n.search(/bollitor|caldaia|scaldacqua|serbatoio|ventilconvettor/) < 0 ? Infinity : n.search(/bollitor|caldaia|scaldacqua|serbatoio|ventilconvettor/))) return 'thermostat';
+  if (/citofon/.test(n)) return 'intercom';
+  if (/^punto di comando|^punto comando/.test(n)) return 'control';
+  if (/(?:cassett[ae]|scatol[ae]).{0,25}(?:derivazion|elettric)/.test(n)) return 'junction';
+  if (/(?:cassett[ae]|quadri|quadro).{0,30}(?:q\.?e\.?|elettric|modul|distribuzion)/.test(n)) return 'panel';
+  if (/corrugat|cavidott/.test(n) || /tub[oi] (?:protettiv[oi] )?flessibil/.test(n) && /\bpvc\b|polivinil|impianti elettric/.test(n)) return 'conduit';
+  if (/tracc[ie].{0,25}muratur|apertura.{0,15}tracc[ie]/.test(n)) return 'chase';
+  return null;
+}
 const isRemoval = (s: string) => /rimozion|demolizion|demolir|rimuov|disfaciment/.test(normalized(s));
 const number = (s: string) => Number(s.replace(",", "."));
 function pipeDiameter(s: string): number | null {
   const n = normalized(s);
+  const cm=/diam(?:etro)?\.?(?:\s+esterno)?\s*(?:di\s*)?(\d+(?:[.,]\d+)?)\s*cm\b/.exec(n);if(cm)return number(cm[1])*10;
   const match = /\b(?:de|dn)\s*(\d+(?:[.,]\d+)?)/.exec(n)
     ?? /diametro(?:\s+esterno)?\s*(?:\(ø\)\s*)?(?:\[mm\]\s*=\s*)?(\d+(?:[.,]\d+)?)/.exec(n)
+    ?? /diam(?:etro)?\.?(?:\s+esterno)?\s*(?:di\s*)?(?:mm\s*)?(\d+(?:[.,]\d+)?)/.exec(n)
     ?? /(\d+(?:[.,]\d+)?)\s*[x×]\s*\d+(?:[.,]\d+)?\s*mm\b/.exec(n);
   return match ? number(match[1]) : null;
+}
+function equipmentSize(s:string):number[]|null{
+ const match=/(\d+(?:[.,]\d+)?)\s*[x×]\s*(\d+(?:[.,]\d+)?)(?:\s*[x×]\s*(\d+(?:[.,]\d+)?))?\s*(mm|cm)\b/.exec(s);
+ if(match)return [match[1],match[2],match[3]].filter(Boolean).map(v=>number(v)*(match[4]==='cm'?10:1));
+ const prefix=/\b(mm|cm)\s+(\d+)\s*[x×]\s*(\d+)(?:\s*[x×]\s*(\d+))?/.exec(s);
+ return prefix?[prefix[2],prefix[3],prefix[4]].filter(Boolean).map(v=>number(v)*(prefix[1]==='cm'?10:1)):null;
 }
 function tileSize(s: string): number[] | null {
   const n = normalized(s);
@@ -56,6 +85,42 @@ export function assessCatalogueMatch(p: QuoteChatProposal, ref: QuoteChatReferen
   const requested = normalized(`${p.title} ${p.description}`), description = normalized(ref.description);
   const a = kind(p.title), b = kind(catalogueObject(ref.description));
   const targetTitle = normalized(p.title), object = normalized(catalogueObject(ref.description));
+  const electrical = electricalObject(p.title);
+  const actualElectrical=electricalObject(catalogueObject(ref.description));
+  if (electrical && actualElectrical !== electrical && !(electrical==='shutter'&&actualElectrical==='control')) issues.push('oggetto elettrico diverso dalla lavorazione richiesta');
+  if (electrical==='shutter'&&actualElectrical==='control') issues.push('impiego per tapparella e interblocco salita/discesa non documentati: comando generico da verificare');
+  if (electrical==='intercom'&&/punt[oi]|punton/.test(targetTitle)&&!/^punt[oi]/.test(object)) issues.push('il riferimento è un apparecchio o kit: collegamenti e dotazioni del punto citofono da chiarire');
+  if (electrical==='thermostat'&&/^punt[oi]/.test(targetTitle)&&!/^punt[oi]/.test(object)) issues.push('il riferimento non documenta collegamenti e dotazioni del punto termostato completo');
+  if (electrical==='chase'&&/esclus[aoie]?\s+(?:la\s+)?chiusura|senza\s+chiusura/.test(requested)&&/compres[aoe]?\s+(?:la\s+)?chiusura/.test(description)) issues.push('la richiesta esclude la chiusura delle tracce, la tariffa la comprende');
+  if(electrical==='chase'){
+    if(/mattoni forati/.test(requested)&&! /mattoni forati/.test(description))issues.push('muratura in mattoni forati non documentata nella tariffa');
+    if(/mattoni pieni/.test(requested)&&! /mattoni pieni/.test(description))issues.push('muratura in mattoni pieni non documentata nella tariffa');
+    if(/\btufo\b/.test(requested)&&! /\btufo\b/.test(description))issues.push('muratura in tufo non documentata nella tariffa');
+  }
+  if (electrical==='conduit') {
+    if (/sotto\s*traccia/.test(requested)&&/scavo|interrat/.test(object)) issues.push('posa sottotraccia diversa dal cavidotto interrato');
+    if (/\bpvc\b/.test(requested)&&! /\bpvc\b/.test(object)) issues.push('materiale PVC non documentato per la canalizzazione');
+    const diameter=pipeDiameter(requested)??(/\b(\d+(?:[.,]\d+)?)\s*mm\b/.exec(requested)?.[1]);
+    if(diameter!=null&&Number(diameter)!==pipeDiameter(description))issues.push('diametro della canalizzazione non documentato o differente');
+  }
+  if(electrical==='junction'){
+    for(const material of ['resina','alluminio','pvc'])if(requested.includes(material)&&!description.includes(material))issues.push(`materiale ${material} della cassetta non documentato`);
+    const size=equipmentSize(requested),actual=equipmentSize(description);
+    if(size&&(!actual||size.some((n,i)=>n!==actual[i])))issues.push('dimensioni della cassetta non documentate o differenti');
+    const ip=/\bip\s*(\d{2})\b/.exec(requested);if(ip&&!new RegExp(`\\bip\\s*${ip[1]}\\b`).test(description))issues.push('grado IP della cassetta non documentato o differente');
+  }
+  if (/^(?:sol[ao]\s+)?posa\b/.test(targetTitle)&&! /fornitura/.test(targetTitle)&&/fornitura|fornit[aoie]\b/.test(object)&&/posa|post[aoie]\s+in\s+opera|installazion/.test(object)&&! /^(?:sola|solo) posa/.test(object)) issues.push('La voce richiede posa: il riferimento comprende anche la fornitura. Separare o confermare il perimetro prima di abbinare.');
+  if (electrical === 'panel') {
+    const modules = /\b(\d+)\s*mod(?:uli|\.)?/.exec(requested);
+    if (modules && !new RegExp(`\\b${modules[1]}\\s*mod(?:uli|\\.)?`).test(description)) issues.push('numero di moduli del quadro non documentato o differente');
+    const size = tileSize(requested), actual = tileSize(description);
+    if (size && (!actual || size.some((v,i)=>Math.abs(v-actual[i])>.01))) issues.push('dimensioni del quadro non documentate o differenti');
+    if (!size && /\d+\s*[x×]\s*\d+/.test(targetTitle)) issues.push('unità delle dimensioni del quadro da confermare');
+    const ip=/\bip\s*(\d{2})\b/.exec(requested);if(ip&&!new RegExp(`\\bip\\s*${ip[1]}\\b`).test(description))issues.push('grado IP del quadro non documentato o differente');
+    if(/incasso/.test(requested)&&! /incasso/.test(object))issues.push('posa a incasso del quadro non documentata');
+    if(/a vista/.test(requested)&&! /a vista/.test(object))issues.push('posa a vista del quadro non documentata');
+  }
+  if (electrical === 'shutter' && /punt[oi]|comand|pulsant/.test(targetTitle) && /automazione universale|motore|rivelatore|trasmettitore|ricevente/.test(object) && !/automazione universale|motore|rivelatore|trasmettitore|ricevente/.test(targetTitle)) issues.push('comando elettrico diverso da motorizzazione, sensore o telecomando');
   const positive = description.split(/\bescluso:/)[0];
   if (a === 'tap' || a === 'cistern' || a === 'pipe') {
     if (a !== b) issues.push('componente impiantistico richiesto non documentato nell’oggetto');
@@ -168,10 +233,17 @@ export function assessCatalogueMatch(p: QuoteChatProposal, ref: QuoteChatReferen
     const t = thickness(requested), ct = thickness(description);
     if (t && (!ct || t[0] < ct[0] - .01 || t[1] > ct[1] + .01)) issues.push("spessore richiesto non documentato o differente");
     if (/fornitura.{0,40}(?:posa|montaggio|installazion)/.test(requested)) {
-      if (/\.rm\.|\.lp\./.test(normalized(ref.code)) || /sola posa|solo posa|esclus[ao] (?:la )?fornitura/.test(description) || !/\.oc\./.test(normalized(ref.code)) && !/posa|posat/.test(description)) issues.push("fornitura e posa non entrambe documentate nella voce");
+      if (/\.rm\.|\.lp\./.test(normalized(ref.code)) || /sola posa|solo posa|esclus[ao] (?:la )?fornitura/.test(description) || !/\.oc\./.test(normalized(ref.code)) && !/posa|posat|post[aoie]\s+in\s+opera/.test(description)) issues.push("fornitura e posa non entrambe documentate nella voce");
     }
   }
   return [...new Set(issues)];
+}
+/** Feedback must describe a relevant work item before an unrelated item that
+ * happens to have fewer missing specifications. This does not authorize a match. */
+export function assessCatalogueTargets<T extends QuoteChatProposal>(targets: readonly T[], ref: QuoteChatReference) {
+  const foreignObject = (issues: string[]) => Number(issues.some(issue => /oggetto|componente impiantistico/.test(issue)));
+  return targets.map(row => ({ row, issues: assessCatalogueMatch(row, ref) }))
+    .sort((a, b) => foreignObject(a.issues) - foreignObject(b.issues) || a.issues.length - b.issues.length);
 }
 /** Do not let the model erase a pre-existing specification to fit a candidate.
  * A narrow, explicit format confirmation can change that constraint; other
@@ -200,7 +272,7 @@ export type CatalogueQuery = { kind: "text" | "code"; text: string };
 /** Extract literal codes, never manufacture one from prose or a model's memory. */
 export function explicitCatalogueCodes(message: string): string[] {
   if (message.length > 3000) return [];
-  return [...new Set([...message.matchAll(/\b[A-Z]{2,}\d[A-Z0-9_.-]{6,159}/gi)].flatMap(m => {
+  return [...new Set([...message.matchAll(/\b(?:[A-Z]{2,}\d[A-Z0-9_.-]{6,159}|[A-Z]\d?\.\d{2,3}(?:\.\d{2,3}){1,5})/gi)].flatMap(m => {
     const code = m[0].replace(/[.,]+$/, '');
     // Typos such as "massimo3domande" or "acqua16mm" are not codes.
     const labelled = /\bcodice\s*[:#]?\s*$/i.test(message.slice(Math.max(0, m.index - 20), m.index));
@@ -212,9 +284,23 @@ export function catalogueQueries(terms: string[], targets: QuoteChatProposal[]):
   const add = (q: CatalogueQuery) => { if (queries.length < CATALOGUE_LIMITS.queries && !queries.some(v => v.kind === q.kind && v.text === q.text)) queries.push(q); };
   for (const raw of terms.slice(0, 3)) {
     const term = raw.trim().slice(0, 100);
-    if (/^[a-z]{2,}\d[\w.-]{6,}$/i.test(term)) { add({ kind: "code", text: term }); continue; }
+    if (isCatalogueLiteralCode(term)) { add({ kind: "code", text: term }); continue; }
     const keys = tokens(term).slice(0, 4); if (!keys.length && !/\bwc\b/i.test(term)) continue;
     let query = keys.join(" ");
+    const electrical = electricalObject(term);
+    const electricalQueries: Record<string, string[]> = {
+      shutter: ['comando tapparelle', 'punto avvolgibili', 'pulsante tapparelle','punto comando pulsante'],
+      light: ['punto luce', 'comando luce'], socket: ['punto presa', 'presa corrente'],
+      thermostat: ['punto termostato', '"termostato ambiente"','termostato ambiente'], intercom: ['citofono', 'punto citofonico', 'impianto citofonico'],
+      junction: ['"cassetta di derivazione"','"scatola di derivazione"','cassetta derivazione'], panel: ['quadro elettrico', 'cassetta quadro'],
+      conduit: ['tubi flessibili impianti elettrici','tubi flessibili PVC','tubo corrugato', 'cavidotto'], chase: ['apertura tracce', 'tracce muratura'],
+      control:['punto comando pulsante'],cable:['cavo elettrico','linea elettrica'],
+    };
+    if (electrical) {
+      const modules = electrical === 'panel' ? /\b(\d+)\s*mod(?:uli|\.)?/.exec(normalized(term)) : null;
+      if (modules) add({kind:'text',text:`quadro elettrico ${modules[1]}`});
+      for (const text of electricalQueries[electrical]) add({kind:'text',text}); continue;
+    }
     const k = kind(term);
     if (k === 'tap') {
       const use = /bidet/.test(normalized(term)) ? 'bidet' : /doccia/.test(normalized(term)) ? 'doccia' : /lavabo/.test(normalized(term)) ? 'lavabo' : '';
@@ -289,12 +375,16 @@ export function catalogueQueries(terms: string[], targets: QuoteChatProposal[]):
 export function rankCatalogueReferences(refs: QuoteChatReference[], targets: QuoteChatProposal[], existingIds: string[] = []): QuoteChatReference[] {
   const byId = new Map(refs.map(r => [r.id, r]));
   const kept = existingIds.slice(0, CATALOGUE_LIMITS.existing).map(id => byId.get(id)).filter((r): r is QuoteChatReference => !!r);
-  const score = (r: QuoteChatReference, p: QuoteChatProposal) => {
+  const semantic = (r: QuoteChatReference, p: QuoteChatProposal) => {
     const d = tokens(r.description), t = tokens(`${p.title} ${p.description}`);
     const overlap = t.reduce((n, w) => n + (d.some(v => v.startsWith(w.slice(0, Math.max(4, w.length - 2)))) ? 1 : 0), 0);
-    return overlap * 3 + (kind(p.title) !== "other" && kind(p.title) === kind(r.description.split(/—/)[0]) ? 12 : 0) - assessCatalogueMatch(p, r).length * 30;
+    return overlap * 3 + (kind(p.title) !== "other" && kind(p.title) === kind(r.description.split(/—/)[0]) ? 12 : 0);
   };
-  const pool = [...byId.values()].filter(r => !kept.some(k => k.id === r.id));
+  const score = (r: QuoteChatReference, p: QuoteChatProposal) => semantic(r,p) - assessCatalogueMatch(p,r).length * 30;
+  // Keep near technical alternatives for an explicit, blocked review. Never fill
+  // the list with unrelated objects merely because there are free result slots.
+  const pool = [...byId.values()].filter(r => !kept.some(k => k.id === r.id) && targets.slice(0,30).some(p =>
+    semantic(r,p)>0 && !assessCatalogueMatch(p,r).some(issue=>/oggetto|componente impiantistico/.test(issue))));
   const limitedTargets = targets.slice(0, 30);
   const scores = new Map(pool.map(r => [r.id, limitedTargets.map(p => score(r, p))]));
   const chosen = new Map<string, QuoteChatReference>();

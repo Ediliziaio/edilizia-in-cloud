@@ -12,6 +12,9 @@ const labels: Record<string, string> = {
   rappresentante: 'Legale rappresentante', cf_rappresentante: 'Codice fiscale del rappresentante',
   potere_firma: 'Poteri di firma', telefono: 'Telefono', email: 'Email', paese: 'Paese', country: 'Paese',
   rea: 'Numero REA', camera_commercio: 'Camera di commercio', cig: 'CIG', cup: 'CUP',
+  'identity.name': 'Denominazione operatore', 'identity.tax_id': 'Identificativo fiscale',
+  'identity.signer': 'Dichiarante', 'identity.country': 'Paese',
+  'identity.company_size': 'Dimensione aziendale', 'scope.lot_ids': 'Lotti della Response',
 };
 const fieldName = (key: string, label?: string) => labels[(label || key).toLocaleLowerCase('it')] || label || labels[key.toLocaleLowerCase('it')] || key.replace(/_/g, ' ');
 const display = (value: unknown) => value === undefined || value === null || value === '' ? 'Vuoto' : typeof value === 'object' ? JSON.stringify(value) : String(value);
@@ -27,7 +30,7 @@ export function ReviewProvenance({ document: doc }: { document: GareDocument }) 
   const assets = snapshot.reusable_assets as { id: string; title: string; revision: number }[] | undefined;
   const original = data?.documents.find(d => d.id === snapshot.source_id);
   if (!original && !bindings?.length && !facts?.length && !assets?.length && !previous) return null;
-  return <details className="ga-review-provenance"><summary>Fonti, dati e modifiche{previous ? ` · ${changes.length} valori cambiati` : ''}</summary>
+  return <details className="ga-review-provenance"><summary>Fonti, dati e modifiche{previous ? ` · ${changes.length} ${changes.length === 1 ? 'valore cambiato' : 'valori cambiati'}` : ''}</summary>
     {original && <button className="ga-origin-source" aria-label={`Apri originale ${original.name}`} onClick={() => setSource({ doc: original })}><FileText aria-hidden="true" /><span><strong>Modello originale</strong><small>{original.name} · v{original.version}</small></span></button>}
     {!!bindings?.length && <section className="ga-origin-group" aria-label="Valori dalle fonti della gara"><h4>Dalla gara</h4><dl className="ga-origin-values">{bindings.map((binding, i) => {
       const doc = data.documents.find(d => d.id === binding.citation?.document_id && d.sha256 === binding.citation.sha256);

@@ -6,53 +6,23 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 
-const WINDOW_MS = 24 * 60 * 60 * 1000;
-
-function digits(phone: string | null | undefined): string {
-  return (phone ?? "").replace(/[^0-9]/g, "");
-}
-
-// Confronto robusto tra numeri: uguaglianza esatta o stesse ultime 9 cifre
-// (gestisce prefisso internazionale con/senza). NON usare endsWith su lunghezze
-// arbitrarie: matcherebbe numeri diversi e aprirebbe la finestra sul contatto
-// sbagliato.
-function sameNumber(a: string, b: string): boolean {
-  if (!a || !b) return false;
-  if (a === b) return true;
-  if (a.length >= 9 && b.length >= 9) return a.slice(-9) === b.slice(-9);
-  return false;
-}
-
-export interface WhatsAppWindowStatus {
-  open: boolean;
-  lastInboundAt: string | null;
-  hoursLeft: number | null;
-}
-
-/** Stato finestra 24h per un numero di telefono destinatario. */
-export function useWhatsAppWindow(phone: string | null | undefined) {
+export interface WhatsAppWindowStatus { open: boolean; lastInboundAt: string | null; hoursLeft: number | null; }
+/** The selected Meta sender is part of both authorization and cache identity. */
+export function useWhatsAppWindow(phone: string | null | undefined, waNumberId?: string | null) {
   const companyId = useEffectiveCompanyId();
-  const clean = digits(phone);
+  const clean = (phone ?? "").replace(/[^0-9]/g, "");
   return useQuery<WhatsAppWindowStatus>({
-    queryKey: ["whatsapp", "window", companyId, clean],
-    enabled: !!companyId && clean.length >= 6,
+    queryKey: ["whatsapp", "window", companyId, clean, waNumberId ?? null],
+    enabled: !!companyId && !!waNumberId && clean.length >= 8,
     staleTime: 60_000,
     queryFn: async () => {
-      const sinceIso = new Date(Date.now() - WINDOW_MS).toISOString();
-      const { data, error } = await supabase
-        .from("whatsapp_messages")
-        .select("from_phone, created_at")
-        .eq("company_id", companyId!)
-        .eq("direction", "inbound")
-        .gte("created_at", sinceIso)
-        .order("created_at", { ascending: false })
-        .limit(50);
+      const { data, error } = await (supabase as any).rpc("whatsapp_window_status", {
+        p_company_id: companyId, p_phone: clean, p_wa_number_id: waNumberId, p_sender_phone: null,
+      });
       if (error) throw error;
-      const match = (data ?? []).find((m) => sameNumber(digits(m.from_phone), clean));
-      if (!match) return { open: false, lastInboundAt: null, hoursLeft: null };
-      const elapsed = Date.now() - new Date(match.created_at).getTime();
-      const hoursLeft = Math.max(0, Math.round((WINDOW_MS - elapsed) / 3_600_000));
-      return { open: elapsed < WINDOW_MS, lastInboundAt: match.created_at, hoursLeft };
+      const at = typeof data?.lastInboundAt === "string" ? data.lastInboundAt : null;
+      return { open: data?.open === true, lastInboundAt: at,
+        hoursLeft: at ? Math.max(0, Math.round((86400000 - Date.now() + Date.parse(at)) / 3600000)) : null };
     },
   });
 }

@@ -1,6 +1,6 @@
 import {describe,it,expect,vi,beforeEach} from 'vitest';
 import {COMMERCIAL_ACTIONS,normalizeCommercialCapabilities,isCommercialQuery,commercialValueVisible} from '@/lib/commercial/access';
-import {bookingAttribution,bookingRequestKey,calendarCivilInstant,validateBookingCustomFields} from '@/lib/commercial/booking';
+import {bookingAttribution,bookingRequestKey,forgetBookingRequestKey,calendarCivilInstant,validateBookingCustomFields} from '@/lib/commercial/booking';
 import {rigaOpportunita} from '@/lib/opportunita/esportaOpportunita';
 const mock=vi.hoisted(()=>({rpc:vi.fn()}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:mock.rpc}}));
@@ -18,6 +18,7 @@ describe('Commercial capabilities fail closed',()=>{
 });
 describe('Public booking consent, retries and civil time',()=>{
  it('reuses the request UUID after reload and separates slots',()=>{const entries=new Map<string,string>();const storage={getItem:(k:string)=>entries.get(k)??null,setItem:(k:string,v:string)=>{entries.set(k,v);}};const key=bookingRequestKey('s','2026-12-02','10:00',storage);expect(bookingRequestKey('s','2026-12-02','10:00',storage)).toBe(key);expect(bookingRequestKey('s','2026-12-02','11:00',storage)).not.toBe(key);});
+ it('starts a new operation after an explicit inactive response while retaining other slot keys',()=>{const entries=new Map<string,string>();const storage={getItem:(k:string)=>entries.get(k)??null,setItem:(k:string,v:string)=>{entries.set(k,v);},removeItem:(k:string)=>{entries.delete(k);}};const original=bookingRequestKey('s','2026-12-02','10:00',storage),other=bookingRequestKey('s','2026-12-02','11:00',storage);forgetBookingRequestKey('s','2026-12-02','10:00',storage);expect(bookingRequestKey('s','2026-12-02','10:00',storage)).not.toBe(original);expect(bookingRequestKey('s','2026-12-02','11:00',storage)).toBe(other);});
  it('keeps attribution absent until consent and excludes unknown/query PII',()=>{const params=new URLSearchParams('utm_source=ads&email=private@example.test');expect(bookingAttribution(params,false,'https://e.test/?email=private','')).toEqual({});expect(bookingAttribution(params,true,'https://e.test/page?email=private','https://r.test/?token=secret')).toEqual({consent:true,utm_source:'ads',landing_url:'https://e.test/page',referrer:'https://r.test/'});});
  it('requires custom fields and prevents values outside the declared options',()=>{const fields=[{key:'interest',label:'Interest',type:'select' as const,required:true,options:['A','B']}];expect(validateBookingCustomFields(fields,{})).toBe(false);expect(validateBookingCustomFields(fields,{interest:'C'})).toBe(false);expect(validateBookingCustomFields(fields,{interest:'A'})).toBe(true);});
  it('converts company civil time independently of visitor zone and rejects DST gaps',()=>{expect(calendarCivilInstant('2026-12-02','10:00','Europe/Rome')?.toISOString()).toBe('2026-12-02T09:00:00.000Z');expect(calendarCivilInstant('2026-03-29','02:30','Europe/Rome')).toBeNull();expect(calendarCivilInstant('2026-12-02','10:00','Invalid/Timezone')).toBeNull();});

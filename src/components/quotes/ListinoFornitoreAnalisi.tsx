@@ -30,7 +30,7 @@ export default function ListinoFornitoreAnalisi({ companyId, onAggiungi }: {
       return risposta.data;
     },
   });
-  const { voci, isLoading } = useVociListinoFornitore(fornitore?.id);
+  const { voci, isLoading, error: erroreListino, refetch: riprovaListino } = useVociListinoFornitore(fornitore?.id);
   const [articolo, cercaArticolo] = useState("");
   const valida = (r: typeof voci[number]) => !r.listinoScadutoIl && !!r.unita?.trim() && Number.isFinite(r.prezzo)
     && r.prezzo >= 0 && r.sconto_pct >= 0 && r.sconto_pct <= 100;
@@ -59,7 +59,8 @@ export default function ListinoFornitoreAnalisi({ companyId, onAggiungi }: {
       <Input value={articolo} onChange={e => cercaArticolo(e.target.value)} placeholder={t("Codice o descrizione")} />
     </label>}
     {fornitore && isLoading && <p role="status" className="text-xs text-muted-foreground">{t("Apro il listino…")}</p>}
-    {fornitore && !isLoading && !visibili.length && <p className="text-xs text-muted-foreground">{t("Nessuna voce utilizzabile in un listino in vigore.")}</p>}
+    {fornitore && erroreListino && <div role="alert" className="text-xs text-amber-800"><p>{t("Listino non disponibile. Riprova prima di scegliere un prodotto.")}</p><Button type="button" variant="outline" size="sm" onClick={() => void riprovaListino()}>{t("Riprova")}</Button></div>}
+    {fornitore && !erroreListino && !isLoading && !visibili.length && <p className="text-xs text-muted-foreground">{t("Nessuna voce utilizzabile in un listino in vigore.")}</p>}
     {!!visibili.length && <ul className="max-h-56 divide-y overflow-auto rounded-md border">
       {visibili.slice(0, 25).map(r => <li key={r.id} className="p-1.5">
         <Button type="button" variant="ghost" size="sm" className="h-auto w-full justify-between gap-2 whitespace-normal px-1.5 py-2 text-left"

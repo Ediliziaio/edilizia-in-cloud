@@ -2,7 +2,7 @@
 
 > **Progetto ID Supabase:** `rsbrguhkodgnqfomrevo`
 > **Stack:** React 18 · TypeScript · Vite · Supabase (PostgreSQL + Edge Functions + Auth + Storage) · Tailwind CSS · shadcn/ui
-> **Aggiornato:** 2026-04-01
+> **Aggiornato:** 2026-12-07
 
 ---
 
@@ -70,7 +70,9 @@ src/integrations/supabase/client.ts
 
 ## 4. Edge Functions Map
 
-> 140 funzioni totali · Tutte in Deno · Path: `supabase/functions/<nome>/index.ts`
+> 533 funzioni totali (conteggio del 07/12/2026) · Tutte in Deno · Path: `supabase/functions/<nome>/index.ts`
+> L'elenco per categoria qui sotto copre le principali, non tutte: il conteggio vero si fa con
+> `ls -d supabase/functions/*/ | while read d; do [ -f "$d/index.ts" ] && echo x; done | wc -l`
 
 ### 4.1 Auth helpers condivisi
 
@@ -500,15 +502,15 @@ npm run build
 | Giornale Lavori | `src/pages/azienda/GiornaleLavori.tsx` | `generate-giornale-pdf` |
 | Sicurezza 81/08 | `src/pages/azienda/SicurezzaCantiere.tsx` | `genera-pos`, `genera-duvri` |
 | OdA + DDT | `src/pages/azienda/PurchaseOrderDetail.tsx` | — |
-| Magazzino Lotti | `src/pages/azienda/Warehouse.tsx` + `StockAlertBanner` | — |
+| Magazzino Lotti | `src/pages/azienda/Warehouse.tsx` + `src/components/warehouse/LottiScadenzaAlert.tsx` | — |
 | Scadenzario | `src/pages/azienda/billing/Scadenzario.tsx` | `check-scadenze-alerts` |
 | Fatturazione SDI | `src/pages/azienda/fatturazione/` | `invia-sdi`, `ricevi-sdi` |
 | Export Contabile | `src/pages/azienda/fatturazione/ImpostazioniFatturazione.tsx` | `export-contabile` |
-| WhatsApp Broadcast | `src/components/marketing/whatsapp/WhatsAppBroadcastTab.tsx` | `whatsapp-broadcast` |
-| Banca | `src/pages/azienda/BancaRiconciliazione.tsx` | `bank-*` |
+| WhatsApp Broadcast | `src/pages/azienda/whatsapp/BroadcastCreatePage.tsx`, `BroadcastListPage.tsx`, hook `src/hooks/whatsapp/useWABroadcasts.ts` | `whatsapp-ai-processor`, `whatsapp-canale-controllo` |
+| Banca e tesoreria | `src/pages/azienda/Tesoreria.tsx` | `bank-*` |
 | Google Ads | `src/components/reporting/google-ads/GoogleAdsReport.tsx` | — (tabella `google_ads_stats`) |
 | Meta Leads | `src/components/integrations/MetaIntegrationWizard.tsx` | `meta-*` |
-| AI Lucia | `src/components/ai/LuciaChat.tsx` | `lucia-chat` |
-| Onboarding | `src/pages/azienda/OnboardingPage.tsx` | — |
+| Assistente AI (Silvio) | `src/components/silvio/ChiediASilvio.tsx` | `silvio-chat`, `silvio-agent-orchestrator`, `silvio-action-runner` |
+| Onboarding | `src/pages/azienda/onboarding/OnboardingVertical.tsx` | — |
 | Marginalità | `src/pages/azienda/MarginalitaCantieri.tsx` | — (VIEW `v_ordine_marginalita`) |
 | Cedolini | `src/pages/azienda/personale/` | `generate-cedolino-pdf` |

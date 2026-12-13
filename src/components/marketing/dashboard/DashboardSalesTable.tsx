@@ -1,4 +1,6 @@
-import { memo } from "react";
+import { Fragment, memo, type ReactNode } from "react";
+import { useColonneTabella } from "@/hooks/useColonneTabella";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -72,6 +74,24 @@ export const DashboardSalesTable = memo(function DashboardSalesTable({ sales, is
     enabled: !!companyId,
     staleTime: 60_000,
   });
+
+  // Colonne a scelta (07/12/2026).
+  const colonne = useColonneTabella("cruscotto_commerciali", [
+    { chiave: "rank", etichetta: "#", fissa: true, ancorata: "inizio" },
+    { chiave: "commerciale", etichetta: tr("Commerciale"), fissa: true, ancorata: "inizio" },
+    { chiave: "fissati", etichetta: tr("App. Fissati") },
+    { chiave: "svolti", etichetta: tr("App. Svolti") },
+    { chiave: "show", etichetta: tr("Show Rate") },
+    { chiave: "vinti", etichetta: tr("Vinti") },
+    { chiave: "fatturato", etichetta: tr("Fatturato") },
+    { chiave: "chiusura", etichetta: tr("Chiusura %") },
+    { chiave: "vsMedia", etichetta: tr("vs Media") },
+    { chiave: "primoContatto", etichetta: tr("1° contatto") },
+    { chiave: "leadVendita", etichetta: tr("Lead → vendita") },
+    { chiave: "obiettivo", etichetta: tr("Obiettivo mese") },
+  ]);
+  const chiavi = colonne.colonne.map((c) => c.chiave);
+  const celle = (c: Record<string, ReactNode>) => chiavi.map((k) => <Fragment key={k}>{c[k]}</Fragment>);
 
   if (isLoading) {
     return (
@@ -149,21 +169,24 @@ export const DashboardSalesTable = memo(function DashboardSalesTable({ sales, is
           <p className="text-sm text-muted-foreground text-center py-8">{tr("Nessun dato")}</p>
         ) : (
           <div className="overflow-x-auto">
+            <div className="flex justify-end pb-2"><SceltaColonne colonne={colonne} compatto /></div>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="text-xs">#</TableHead>
-                  <TableHead className="text-xs">{tr("Commerciale")}</TableHead>
-                  <TableHead className="text-xs text-right">{tr("App. Fissati")}</TableHead>
-                  <TableHead className="text-xs text-right">{tr("App. Svolti")}</TableHead>
-                  <TableHead className="text-xs text-right">{tr("Show Rate")}</TableHead>
-                  <TableHead className="text-xs text-right">{tr("Vinti")}</TableHead>
-                  <TableHead className="text-xs text-right">{tr("Fatturato")}</TableHead>
-                  <TableHead className="text-xs text-right">{tr("Chiusura %")}</TableHead>
-                  <TableHead className="text-xs text-right">{tr("vs Media")}</TableHead>
-                  {percorso && <TableHead className="text-xs text-right whitespace-nowrap">{tr("1° contatto")}</TableHead>}
-                  {percorso && <TableHead className="text-xs text-right whitespace-nowrap">{tr("Lead → vendita")}</TableHead>}
-                  {hasTargets && mostraObiettivo && <TableHead className="text-xs text-center">{tr("Obiettivo mese")}</TableHead>}
+                  {celle({
+                    rank: <TableHead className="text-xs">#</TableHead>,
+                    commerciale: <TableHead className="text-xs">{tr("Commerciale")}</TableHead>,
+                    fissati: <TableHead className="text-xs text-right">{tr("App. Fissati")}</TableHead>,
+                    svolti: <TableHead className="text-xs text-right">{tr("App. Svolti")}</TableHead>,
+                    show: <TableHead className="text-xs text-right">{tr("Show Rate")}</TableHead>,
+                    vinti: <TableHead className="text-xs text-right">{tr("Vinti")}</TableHead>,
+                    fatturato: <TableHead className="text-xs text-right">{tr("Fatturato")}</TableHead>,
+                    chiusura: <TableHead className="text-xs text-right">{tr("Chiusura %")}</TableHead>,
+                    vsMedia: <TableHead className="text-xs text-right">{tr("vs Media")}</TableHead>,
+                    primoContatto: percorso && <TableHead className="text-xs text-right whitespace-nowrap">{tr("1° contatto")}</TableHead>,
+                    leadVendita: percorso && <TableHead className="text-xs text-right whitespace-nowrap">{tr("Lead → vendita")}</TableHead>,
+                    obiettivo: hasTargets && mostraObiettivo && <TableHead className="text-xs text-center">{tr("Obiettivo mese")}</TableHead>,
+                  })}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -173,24 +196,44 @@ export const DashboardSalesTable = memo(function DashboardSalesTable({ sales, is
                   const isAboveAvg = vsAvg > 10;
                   const isBelowAvg = vsAvg < -10;
                   const target = r.user_id ? targetMap.get(r.user_id) : undefined;
+                  const p = percorso && r.user_id ? percorso.get(r.user_id) : undefined;
+                  const ore = p?.ore ?? null;
 
                   return (
                     <TableRow key={r.user_id ?? "non-assegnati"} className={cn(
                       i === 0 && rows.length > 1 && "bg-amber-50/50 dark:bg-amber-950/20",
                       isBelowAvg && "bg-red-50/30 dark:bg-red-950/10"
                     )}>
+                      {celle({
+                        rank: (
                       <TableCell className="text-xs font-medium text-muted-foreground">
                         {i === 0 && rows.length > 1 ? <Trophy className="h-3.5 w-3.5 text-amber-500" /> : i + 1}
                       </TableCell>
+                        ),
+                        commerciale: (
                       <TableCell className="whitespace-nowrap text-sm font-medium">{r.name}</TableCell>
+                        ),
+                        fissati: (
                       <TableCell className="text-sm text-right">{fmt(r.appointments_set)}</TableCell>
+                        ),
+                        svolti: (
                       <TableCell className="text-sm text-right">{fmt(r.appointments_done)}</TableCell>
+                        ),
+                        show: (
                       <TableCell className={cn("text-sm text-right", r.show_rate < avgShowRate * 0.8 && "text-red-600 dark:text-red-400")}>
                         {r.show_rate}%
                       </TableCell>
+                        ),
+                        vinti: (
                       <TableCell className="text-sm text-right font-semibold">{fmt(r.contracts_won)}</TableCell>
+                        ),
+                        fatturato: (
                       <TableCell className="text-sm text-right font-semibold">{fmtCur(r.revenue)}</TableCell>
+                        ),
+                        chiusura: (
                       <TableCell className="text-sm text-right">{closeRate}%</TableCell>
+                        ),
+                        vsMedia: (
                       <TableCell className="text-sm text-right">
                         <span className={cn("inline-flex items-center gap-0.5 text-xs font-semibold",
                           isAboveAvg && "text-emerald-600 dark:text-emerald-400",
@@ -202,26 +245,24 @@ export const DashboardSalesTable = memo(function DashboardSalesTable({ sales, is
                           {vsAvg > 0 ? "+" : ""}{vsAvg}%
                         </span>
                       </TableCell>
-                      {percorso && (() => {
-                        const p = r.user_id ? percorso.get(r.user_id) : undefined;
-                        const ore = p?.ore ?? null;
-                        return (
-                          <>
+                        ),
+                        primoContatto: percorso && (
                             <TableCell className="whitespace-nowrap text-sm text-right tabular-nums">
                               {ore === null ? "—" : ore < 1 ? tr("{valore} min", { valore: Math.max(1, Math.round(ore * 60)) }) : ore < 48 ? `${Math.round(ore)} h` : tr("{n} gg", { n: (ore / 24).toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) })}
                             </TableCell>
+                        ),
+                        leadVendita: percorso && (
                             <TableCell className="whitespace-nowrap text-sm text-right tabular-nums">
                               {p && p.arrivati > 0 ? `${Math.round((p.vinti / p.arrivati) * 100)}%` : "—"}
                               {p && p.arrivati > 0 && <span className="ml-1 text-xs text-muted-foreground">{tr("di {n}", { n: fmt(p.arrivati) })}</span>}
                             </TableCell>
-                          </>
-                        );
-                      })()}
-                      {hasTargets && mostraObiettivo && (
+                        ),
+                        obiettivo: hasTargets && mostraObiettivo && (
                         <TableCell>
                           <TargetProgress value={r.revenue} target={target?.target_revenue || 0} />
                         </TableCell>
-                      )}
+                        ),
+                      })}
                     </TableRow>
                   );
                 })}

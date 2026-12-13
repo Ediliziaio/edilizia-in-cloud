@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import type { FiscalRow } from "@/lib/fatturazione/fiscalWorkspace";
-import { chiaveProtocolloIva, type useRegistriIva } from "@/hooks/useRegistriIva";
+import { chiaveDocumentoFiscale, type FiscalRow } from "@/lib/fatturazione/fiscalWorkspace";
+import { protocolloPerRiga, type useRegistriIva } from "@/hooks/useRegistriIva";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,13 +46,15 @@ export function AssegnaProtocolliIva({ righe, registri, lato, singolo = false }:
   const [sezionale, setSezionale] = useState("");
   const [data, setData] = useState("");
   const [numero, setNumero] = useState("");
-  const documenti = [...new Map(righe.filter(r => !r.synthetic && r.side === lato).map(r => [r.documentId, r])).values()]
+  const documenti = [...new Map(righe.filter(r => !r.synthetic && r.side === lato).map(r => [chiaveDocumentoFiscale(r), r])).values()]
     .sort((a, b) => a.periodDate.localeCompare(b.periodDate) || a.number.localeCompare(b.number, "it", { numeric: true }) || a.documentId.localeCompare(b.documentId));
-  const presenti = documenti.map(r => registri.perDocumento.get(chiaveProtocolloIva(r.side, r.documentId))).filter(p => !!p);
-  const mancanti = documenti.filter(r => !registri.perDocumento.has(chiaveProtocolloIva(r.side, r.documentId)));
+  const presenti = documenti.map(r => protocolloPerRiga(registri.perDocumento, r)).filter(p => !!p);
+  const mancanti = documenti.filter(r => !protocolloPerRiga(registri.perDocumento, r));
+  const ambigui = documenti.some(r => r.protocolAmbiguous);
   const sezionali = (registri.sezionali.data ?? []).filter(s => s.lato === lato);
   const assegna = useMutation({
     mutationFn: async () => {
+      if (ambigui) throw new Error(t("Protocollo da verificare: la fonte del documento non è univoca."));
       let fatti = 0;
       for (const r of mancanti) {
         const { error } = await supabase.rpc("iva_assegna_protocollo" as never, {
@@ -77,6 +79,7 @@ export function AssegnaProtocolliIva({ righe, registri, lato, singolo = false }:
     onError: e => toast.error(t("Protocollo non annullato"), { description: errore(e) }),
   });
   if (!documenti.length) return null;
+  if (singolo && ambigui) return <span className="text-xs text-amber-700">{t("Protocollo da verificare: la fonte del documento non è univoca.")}</span>;
   const p = singolo ? presenti[0] : undefined;
   const s = p ? registri.perSezionale.get(p.sezionale_id) : undefined;
   if (singolo && !p && !registri.puoScrivere) return <span className="text-xs text-muted-foreground">{t("Non assegnato")}</span>;
@@ -90,7 +93,8 @@ export function AssegnaProtocolliIva({ righe, registri, lato, singolo = false }:
         {!singolo && <p className="text-xs text-muted-foreground">{t("Senza una data comune si usa la data di periodo di ogni documento, in ordine cronologico.")}</p>}
         <Label htmlFor="protocollo-numero">{singolo ? t("Numero (facoltativo)") : t("Primo numero (facoltativo)")}</Label><Input id="protocollo-numero" type="number" min="1" step="1" placeholder={t("Automatico: prossimo numero libero")} value={numero} onChange={e => setNumero(e.target.value)} />
         <p className="text-xs text-muted-foreground">{t("Per proseguire un registro già iniziato indica il numero verificato con lo studio. I documenti già protocollati mantengono il loro numero.")}</p>
-        <DialogFooter><Button disabled={!sezionale || (!!numero && (!Number.isInteger(Number(numero)) || Number(numero) <= 0))} onClick={() => assegna.mutate()}>{assegna.isPending ? t("Protocollazione…") : t("Assegna protocolli")}</Button></DialogFooter>
+        {ambigui && <p role="alert" className="text-sm text-amber-700">{t("Protocollo da verificare: la fonte del documento non è univoca.")}</p>}
+        <DialogFooter><Button disabled={ambigui || !sezionale || (!!numero && (!Number.isInteger(Number(numero)) || Number(numero) <= 0))} onClick={() => assegna.mutate()}>{assegna.isPending ? t("Protocollazione…") : t("Assegna protocolli")}</Button></DialogFooter>
       </fieldset> : <p>{t("Tutti i documenti filtrati hanno già un protocollo.")}</p>)}
     </DialogContent></Dialog>
   </>;

@@ -1,0 +1,38 @@
+import PDFDocument from "../PDFDocument.d.ts";
+import PDFPage from "../PDFPage.d.ts";
+import PDFFont from "../PDFFont.d.ts";
+import PDFField, { FieldAppearanceOptions } from "./PDFField.d.ts";
+import { AppearanceProviderFor } from "./appearances.d.ts";
+import { PDFRef, PDFAcroComboBox } from "../../core/index.d.ts";
+export default class PDFDropdown extends PDFField {
+    static of: (acroComboBox: PDFAcroComboBox, ref: PDFRef, doc: PDFDocument) => PDFDropdown;
+    readonly acroField: PDFAcroComboBox;
+    private constructor();
+    getOptions(): string[];
+    getSelected(): string[];
+    setOptions(options: string[]): void;
+    addOptions(options: string | string[]): void;
+    select(options: string | string[], merge?: boolean): void;
+    clear(): void;
+    setFontSize(fontSize: number): void;
+    isEditable(): boolean;
+    enableEditing(): void;
+    disableEditing(): void;
+    isSorted(): boolean;
+    enableSorting(): void;
+    disableSorting(): void;
+    isMultiselect(): boolean;
+    enableMultiselect(): void;
+    disableMultiselect(): void;
+    isSpellChecked(): boolean;
+    enableSpellChecking(): void;
+    disableSpellChecking(): void;
+    isSelectOnClick(): boolean;
+    enableSelectOnClick(): void;
+    disableSelectOnClick(): void;
+    addToPage(page: PDFPage, options?: FieldAppearanceOptions): void;
+    needsAppearancesUpdate(): boolean;
+    defaultUpdateAppearances(font: PDFFont): void;
+    updateAppearances(font: PDFFont, provider?: AppearanceProviderFor<PDFDropdown>): void;
+    private updateWidgetAppearance;
+}

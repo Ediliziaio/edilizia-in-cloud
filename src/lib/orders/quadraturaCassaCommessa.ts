@@ -36,20 +36,24 @@ export function riepilogoBonificiCommessa(
   documenti: FatturaCommessa[],
   bonifici: ImportiBonificoCommessa[],
 ) {
-  const perId = new Map(documenti.map(documento => [documento.id, documento]));
+  const perId = new Map(documenti.filter(d => d.origine !== "importata").map(documento => [documento.id, documento]));
   let lordo = 0;
   let ritenuta = 0;
   let commissioni = 0;
   for (const bonifico of bonifici) {
     const documento = perId.get(bonifico.documento_id);
     if (!documento || bonifico.stato === "stornata") continue;
-    const totaleFattura = centesimi(documento.totale_da_pagare);
-    const quota = documento.importo_associato == null ? 1 : totaleFattura > 0
-      ? Math.min(1, Math.max(0, centesimi(documento.importo_associato) / totaleFattura))
-      : 0;
-    lordo += Math.round(centesimi(bonifico.lordo) * quota);
-    ritenuta += Math.round(centesimi(bonifico.ritenuta) * quota);
-    commissioni += Math.round(centesimi(bonifico.commissioni) * quota);
+    const totaleFattura = Math.abs(centesimi(documento.totale_documento ?? documento.totale_da_pagare));
+    // La quota della fattura non dimostra la destinazione del singolo bonifico.
+    // Il lettore attuale ha solo importi del documento, senza le imputazioni
+    // bancarie per movimento: non presentare una proporzione come accredito.
+    if (documento.quota_da_verificare || (documento.importo_associato != null &&
+      (totaleFattura <= 0 || centesimi(documento.importo_associato) !== totaleFattura))) {
+      return { da_verificare: true, lordo: null, ritenuta: null, commissioni: null, netto: null };
+    }
+    lordo += centesimi(bonifico.lordo);
+    ritenuta += centesimi(bonifico.ritenuta);
+    commissioni += centesimi(bonifico.commissioni);
   }
-  return { lordo: lordo / 100, ritenuta: ritenuta / 100, commissioni: commissioni / 100, netto: (lordo - ritenuta - commissioni) / 100 };
+  return { da_verificare: false, lordo: lordo / 100, ritenuta: ritenuta / 100, commissioni: commissioni / 100, netto: (lordo - ritenuta - commissioni) / 100 };
 }

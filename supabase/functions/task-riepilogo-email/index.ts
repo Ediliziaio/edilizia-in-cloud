@@ -17,6 +17,7 @@
  * preferenze valgono i default della tabella (assegnazione e scadenza: no;
  * scadute: sì), perché è l'avviso che serve davvero.
  */
+import { sezioniRiepilogo } from "./sezioni.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, jsonResponse, errorResponse } from "../_shared/headers.ts";
 import { cronSecretValido } from "../_shared/cronAuth.ts";
@@ -127,13 +128,17 @@ Deno.serve(async (req: Request) => {
     }
     const utenti = Array.from(perUtente.keys());
 
-    const [{ data: profili }, { data: preferenze }] = await Promise.all([
+    const [{ data: profili, error: erroreProfili }, { data: preferenze, error: errorePreferenze }] = await Promise.all([
       supabase.from("profiles").select("id, email, first_name, company_id").in("id", utenti),
       supabase
         .from("user_notification_preferences")
         .select("user_id, task_assigned_email, task_due_soon_email, task_overdue_email")
         .in("user_id", utenti),
     ]);
+
+    if (erroreProfili || errorePreferenze) {
+      throw new Error("Impossibile verificare destinatari e preferenze. Invio sospeso.");
+    }
 
     const prefPerUtente = new Map<string, Preferenze>();
     for (const p of (preferenze ?? []) as Preferenze[]) prefPerUtente.set(p.user_id, p);
@@ -153,15 +158,7 @@ Deno.serve(async (req: Request) => {
 
       const pref = { ...DEFAULT_PREF, ...(prefPerUtente.get(profilo.id) ?? {}) };
 
-      const scadute = pref.task_overdue_email
-        ? mie.filter((t) => t.due_date && t.due_date < oggi)
-        : [];
-      const oggiInScadenza = pref.task_due_soon_email
-        ? mie.filter((t) => t.due_date === oggi)
-        : [];
-      const nuove = pref.task_assigned_email
-        ? mie.filter((t) => t.created_at >= ieri)
-        : [];
+      const { scadute, oggiInScadenza, nuove } = sezioniRiepilogo(mie, profilo, pref, oggi, ieri);
 
       if (scadute.length === 0 && oggiInScadenza.length === 0 && nuove.length === 0) { esito.saltate++; continue; }
       esito.destinatari++;
@@ -175,7 +172,7 @@ Deno.serve(async (req: Request) => {
 
       // Una sola email al giorno per destinatario, anche se la funzione viene
       // richiamata a mano: il log degli invii è la memoria.
-      const { data: giaInviata } = await supabase
+      const { data: giaInviata, error: erroreRegistro } = await supabase
         .from("email_delivery_log")
         .select("id")
         .eq("recipient", profilo.email)
@@ -183,6 +180,11 @@ Deno.serve(async (req: Request) => {
         .gte("created_at", `${oggi}T00:00:00Z`)
         .limit(1)
         .maybeSingle();
+      if (erroreRegistro) {
+        esito.errori.push("Registro invii non disponibile. Riepilogo saltato.");
+        esito.saltate++;
+        continue;
+      }
       if (giaInviata) { esito.saltate++; continue; }
 
       if (!brandingCache.has(profilo.company_id)) {

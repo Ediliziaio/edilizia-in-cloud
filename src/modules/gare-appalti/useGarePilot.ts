@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 
 export const gareClient = supabase as unknown as SupabaseClient;
+export const gareLocalOnly = false;
 const pilotCompanyId = 'd2000000-0000-4000-a000-000000000002';
 
 export function useGarePilot() {

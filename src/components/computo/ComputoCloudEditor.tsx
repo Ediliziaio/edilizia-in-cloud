@@ -16,7 +16,7 @@ type Props = Omit<ComponentProps<typeof ComputoNativoEditor>, "cloud"> & {
   configurazioneInCaricamento?: boolean;
   children?: ReactNode;
 };
-type Stato = { pronto: boolean; errore: string; conflitto: boolean; epoch: number; serverJson: string | null };
+type Stato = { pronto: boolean; errore: string; conflitto: boolean; epoch: number; serverJson: string | null; ripresaNonInviata?: boolean };
 type Salvataggio = { stato: "fermo" | "in-corso" | "errore"; alle?: Date; errore?: string };
 
 /** Dopo l'ultima modifica si aspetta un attimo: chi scrive una descrizione non salva a ogni lettera. */
@@ -54,8 +54,12 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
   const aperta = useRef<string | null>(null);
   const markerKey = `${storageKey}:supabase`;
   const onChange = useCallback((bozza: BozzaComputo) => {
-    if (aperta.current === null) aperta.current = JSON.stringify(bozza);
-    setCorrente(bozza);
+    // The editor can append metadata in a different property order. Compare
+    // the same validated/defaulted representation returned by persistence.
+    let canonica=bozza;
+    try {canonica=leggiBozzaComputo(JSON.stringify(bozza));} catch {/* Keep an incomplete invalid relationship editable; save shows its validation error. */}
+    if (aperta.current === null) aperta.current = JSON.stringify(canonica);
+    setCorrente(canonica);
   }, []);
   const marca = useCallback(async (bozza: BozzaComputo, rev: number) => {
     const digest = await improntaComputo(bozza);
@@ -104,7 +108,7 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
       if (!attivo()) return;
       revision.current = remoto?.revision ?? 0;
       aperta.current = null;
-      setStato(s => ({ pronto: true, errore: "", conflitto: false, serverJson, epoch: s.epoch + 1 }));
+      setStato(s => ({ pronto: true, errore: "", conflitto: false, serverJson, epoch: s.epoch + 1, ripresaNonInviata: !remoto && !!locale?.voci.length }));
     } catch (e) {
       if (attivo()) setStato(s => ({ ...s, errore: e instanceof Error ? e.message : "Il gestionale non risponde.", conflitto: false }));
     } finally { if (attivo()) setCaricando(false); }
@@ -138,7 +142,9 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
   }, [companyId, draftId, storageKey, marca]);
 
   const json = corrente ? JSON.stringify(corrente) : null;
-  const nuovoIntatto = stato.serverJson === null && (json === null || json === aperta.current);
+  // Una bozza locale già compilata può essere stata chiusa prima del debounce:
+  // riprendi il primo invio senza richiedere una modifica fittizia.
+  const nuovoIntatto = !stato.ripresaNonInviata && stato.serverJson === null && (json === null || json === aperta.current);
   const sporca = !nuovoIntatto && json !== null && json !== stato.serverJson;
   const progettoPronto = !sporca && !stato.conflitto && !!revision.current && salvataggio.stato === "fermo";
 
@@ -197,7 +203,7 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
               : salvataggio.alle ? `Salvato alle ${ora(salvataggio.alle)}` : "Salvato";
   const pronto = stato.pronto && !configurazioneInCaricamento;
 
-  return <div className="space-y-3">
+  return <div className="space-y-3 md:flex md:flex-1 md:flex-col">
     {pronto && children}
     {stato.errore && <div role="alert" className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
       <p>{stato.errore}</p>
@@ -208,7 +214,7 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
       }}><CloudDownload className="mr-1 h-4 w-4" />{stato.conflitto ? tr("Scarica la mia copia e riapri quella salvata") : tr("Riprova")}</Button>
       {!soloEsistente && !stato.pronto && <Button variant="ghost" size="sm" disabled={caricando} onClick={() => setStato(s => ({ ...s, pronto: true }))}>{tr("Continua con la copia su questo computer")}</Button>}
     </div>}
-    {pronto ? <fieldset disabled={caricando} className="min-w-0"><ComputoNativoEditor key={stato.epoch} {...props} companyId={companyId}
+    {pronto ? <fieldset disabled={caricando} className="min-w-0 md:flex md:h-full md:flex-1 md:flex-col"><ComputoNativoEditor key={stato.epoch} {...props} companyId={companyId}
       cloud={{ onChange, status: testoStato, salvaProgetto, progettoPronto }} /></fieldset>
       : (!stato.errore || caricando) && <p role="status" className="flex items-center gap-2 py-6 text-sm"><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />{tr("Apro il computo…")}</p>}
   </div>;

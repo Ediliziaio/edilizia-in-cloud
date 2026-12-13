@@ -1,0 +1,13 @@
+[
+  {
+    "signature": "mark_scadenza_paid(uuid,numeric,text,date,text,text)",
+    "prosrc": "\n select public.mark_scadenza_paid_con_richiesta(p_scadenza_id,p_amount,p_payment_method,p_payment_date,p_notes,p_account_label,gen_random_uuid())\n",
+    "prosecdef": false,
+    "proconfig": [
+      "search_path=\"\""
+    ],
+    "proacl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "owner": "postgres",
+    "body_md5": "d6bdfd93185798ddfcc1f14a2e8f5916"
+  }
+]

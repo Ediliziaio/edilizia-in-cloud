@@ -147,6 +147,7 @@ export async function bankRpc<T>(
   const read = [
     "bank_movimenti_elenco",
     "bank_movimento_dettaglio",
+    "banca_rate_incasso",
     "bank_context_choices",
     "bank_candidati_movimento",
     "bank_proposte_movimento",

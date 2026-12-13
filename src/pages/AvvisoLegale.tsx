@@ -4,8 +4,8 @@ export default function AvvisoLegale() {
   return (
     <LegalLayout
       title="Avviso Legale"
-      metaDescription="Avviso legale Edilizia in Cloud — informazioni societarie, responsabilità e diritti d'autore. Domus Group S.r.l."
-      lastUpdate="30 ottobre 2026"
+      metaDescription="Avviso legale Edilizia in Cloud — dati del titolare, responsabilità e diritti d'autore. Andriciuc Florin Ovidiu"
+      lastUpdate="8 dicembre 2026"
       downloadHref="/legal/Edilizia-in-Cloud_Avviso-Legale.pdf"
       currentPath="/avviso-legale"
     >
@@ -16,7 +16,7 @@ export default function AvvisoLegale() {
       </p>
 
       <p>
-        <strong>Ultimo aggiornamento:</strong> 30 ottobre 2026 · <strong>Versione:</strong> 1.1
+        <strong>Ultimo aggiornamento:</strong> 8 dicembre 2026 · <strong>Versione:</strong> 1.2
       </p>
 
       <h2>Indice</h2>
@@ -49,53 +49,30 @@ export default function AvvisoLegale() {
         </thead>
         <tbody>
           <tr>
-            <td><strong>Ragione sociale</strong></td>
-            <td>Domus Group S.r.l.</td>
+            <td><strong>Titolare</strong></td>
+            <td>Andriciuc Florin Ovidiu</td>
           </tr>
           <tr>
-            <td><strong>Sede legale</strong></td>
-            <td>Via Aurelio Saffi 29, 20123 Milano (MI)</td>
+            <td><strong>Sede dell&apos;attività</strong></td>
+            <td>Via 1° Maggio 7F, 20097 San Donato Milanese (MI)</td>
           </tr>
           <tr>
-            <td><strong>Codice Fiscale e Partita IVA</strong></td>
-            <td>13132010961</td>
+            <td><strong>Partita IVA</strong></td>
+            <td>02010390439</td>
           </tr>
           <tr>
-            <td><strong>Iscrizione al Registro delle Imprese</strong></td>
-            <td>
-              Registro delle Imprese di Milano Monza Brianza Lodi n. 13132010961 — REA n. [DA
-              COMPLETARE: numero REA]
-            </td>
-          </tr>
-          <tr>
-            <td><strong>Capitale sociale</strong></td>
-            <td>€ 20.000,00 i.v.</td>
-          </tr>
-          <tr>
-            <td><strong>Socio unico / liquidazione</strong></td>
-            <td>[DA COMPLETARE: indicare se la società ha socio unico (art. 2250 c.c.)]</td>
-          </tr>
-          <tr>
-            <td><strong>Telefono</strong></td>
-            <td><a href="tel:+393501780908">+39 350 178 0908</a></td>
+            <td><strong>Codice Fiscale</strong></td>
+            <td>NDRFRN97D10Z129M</td>
           </tr>
           <tr>
             <td><strong>Email</strong></td>
             <td><a href="mailto:info@ediliziaincloud.com">info@ediliziaincloud.com</a></td>
           </tr>
-          <tr>
-            <td><strong>PEC</strong></td>
-            <td><a href="mailto:domusgroupsrl@legalmail.it">domusgroupsrl@legalmail.it</a></td>
-          </tr>
-          <tr>
-            <td><strong>Codice Destinatario SDI</strong></td>
-            <td>USAL8PV</td>
-          </tr>
         </tbody>
       </table>
 
       <p>
-        L&apos;attività della Società consiste nello sviluppo, commercializzazione ed erogazione
+        L&apos;attività del Titolare consiste nello sviluppo, commercializzazione ed erogazione
         di servizi software-as-a-service rivolti a imprese del settore edile e delle costruzioni,
         con marchio commerciale &quot;Edilizia in Cloud&quot;.
       </p>
@@ -103,7 +80,7 @@ export default function AvvisoLegale() {
       <h2>2. Responsabile dei contenuti</h2>
       <p>
         Il responsabile dei contenuti del Sito è <strong>Florin Andriciuc</strong>, in qualità di
-        Amministratore e Legale Rappresentante della Società. Il Sito non è una testata
+        Amministratore e Legale Rappresentante del Titolare. Il Sito non è una testata
         giornalistica registrata ai sensi della Legge 47/1948 e non è aggiornato con periodicità
         regolare.
       </p>
@@ -136,10 +113,10 @@ export default function AvvisoLegale() {
       <p>
         &quot;Edilizia in Cloud&quot;, &quot;EiC&quot;, &quot;AEDIX&quot;, &quot;Marketing
         Edile&quot; e i relativi loghi, simboli grafici, denominazioni di prodotto e payoff
-        utilizzati sul Sito sono marchi d&apos;uso di esclusiva titolarità della Società o di
-        società del medesimo gruppo. Ogni utilizzo, riproduzione, imitazione o sfruttamento
+        utilizzati sul Sito sono marchi d&apos;uso di esclusiva titolarità del Titolare. Ogni
+        utilizzo, riproduzione, imitazione o sfruttamento
         commerciale, totale o parziale, di tali marchi è espressamente vietato senza il previo
-        consenso scritto della Società.
+        consenso scritto del Titolare.
       </p>
       <p>
         Eventuali altri marchi, denominazioni commerciali o segni distintivi citati sul Sito (ad
@@ -154,13 +131,13 @@ export default function AvvisoLegale() {
         HTML/CSS/JavaScript, struttura e organizzazione del Sito, elementi di interfaccia) sono
         protetti dalla normativa sul diritto d&apos;autore (Legge 22 aprile 1941, n. 633 e
         successive modifiche) e sulla proprietà industriale (D.Lgs. 30/2005), e sono di esclusiva
-        titolarità della Società o utilizzati su licenza dei rispettivi aventi diritto.
+        titolarità del Titolare o utilizzati su licenza dei rispettivi aventi diritto.
       </p>
       <p>
         È espressamente vietata la riproduzione, la distribuzione, la trasmissione, la
         pubblicazione, l&apos;adattamento, la modifica, la traduzione e qualsiasi altra forma di
         sfruttamento, totale o parziale, dei contenuti del Sito, con qualsiasi mezzo (cartaceo,
-        digitale, audiovisivo, ecc.) senza la preventiva autorizzazione scritta della Società,
+        digitale, audiovisivo, ecc.) senza la preventiva autorizzazione scritta del Titolare,
         fatti salvi i casi di libera utilizzazione previsti dalla legge (ad esempio per finalità di
         critica, recensione, rassegna stampa o citazione, nei limiti di cui agli artt. 65 e ss.
         L. 633/1941).
@@ -175,7 +152,7 @@ export default function AvvisoLegale() {
       <h2>6. Limitazione di responsabilità sui contenuti</h2>
       <p>
         I contenuti del Sito hanno finalità informativa e divulgativa relativamente al Servizio
-        &quot;Edilizia in Cloud&quot; e al settore delle costruzioni. La Società pone la massima
+        &quot;Edilizia in Cloud&quot; e al settore delle costruzioni. Il Titolare pone la massima
         cura nella redazione e nell&apos;aggiornamento di tali contenuti, ma{" "}
         <strong>
           non rilascia alcuna garanzia, espressa o implicita, in merito alla loro accuratezza,
@@ -194,15 +171,15 @@ export default function AvvisoLegale() {
       <p>
         L&apos;utente che intenda utilizzare le informazioni del Sito per assumere decisioni di
         rilevanza giuridica, fiscale o tecnica è invitato a verificare l&apos;attualità delle
-        informazioni e a consultare un professionista di fiducia. La Società non assume alcuna
+        informazioni e a consultare un professionista di fiducia. Il Titolare non assume alcuna
         responsabilità per danni, diretti o indiretti, derivanti dall&apos;utilizzo o
         dall&apos;affidamento sui contenuti del Sito, ivi inclusi lucro cessante, perdita di dati,
         perdita di opportunità o danni reputazionali. Nei limiti massimi consentiti dalla legge, e
-        salvo i casi di dolo o colpa grave, è esclusa ogni responsabilità della Società connessa
+        salvo i casi di dolo o colpa grave, è esclusa ogni responsabilità del Titolare connessa
         all&apos;accesso e all&apos;utilizzo del Sito.
       </p>
       <p>
-        La Società non garantisce che il Sito sia ininterrottamente disponibile, esente da errori
+        Il Titolare non garantisce che il Sito sia ininterrottamente disponibile, esente da errori
         o privo di virus, e si riserva il diritto di sospenderne, modificarne o interromperne il
         funzionamento, in tutto o in parte, in qualsiasi momento e senza preavviso, per ragioni
         tecniche, manutentive, evolutive o di sicurezza.
@@ -211,20 +188,20 @@ export default function AvvisoLegale() {
       <h2>7. Link a siti di terzi</h2>
       <p>
         Il Sito può contenere collegamenti ipertestuali (link) verso siti di terzi che non sono
-        gestiti né controllati dalla Società. Tali link sono forniti come servizio agli utenti,
+        gestiti né controllati dal Titolare. Tali link sono forniti come servizio agli utenti,
         per agevolare la consultazione di risorse esterne ritenute pertinenti.
       </p>
       <p>
-        La Società <strong>non si assume alcuna responsabilità</strong> per i contenuti, la
+        Il Titolare <strong>non si assume alcuna responsabilità</strong> per i contenuti, la
         disponibilità, le politiche sulla privacy, le pratiche commerciali o l&apos;accuratezza
         delle informazioni dei siti di terzi raggiungibili tramite tali link. La presenza di un
-        link non implica alcun rapporto societario, commerciale o di endorsement tra la Società e
+        link non implica alcun rapporto societario, commerciale o di endorsement tra il Titolare e
         il sito collegato.
       </p>
       <p>
         L&apos;utente accede ai siti di terzi sotto la propria esclusiva responsabilità ed è
         invitato a consultare le rispettive condizioni di utilizzo e informative privacy. Qualora
-        venga rilevata la presenza di un link verso contenuti illeciti o lesivi, la Società, una
+        venga rilevata la presenza di un link verso contenuti illeciti o lesivi, il Titolare, una
         volta venutane a conoscenza, provvederà alla rimozione tempestiva del relativo
         collegamento.
       </p>
@@ -232,7 +209,7 @@ export default function AvvisoLegale() {
         I link verso il Sito da parte di siti terzi sono in linea di massima consentiti, purché
         non producano confusione sull&apos;origine dei contenuti, non presentino il Sito in modo
         distorto, lesivo o ingannevole e non utilizzino tecniche di framing o deep linking non
-        autorizzato. La Società si riserva il diritto di richiederne la rimozione in qualsiasi
+        autorizzato. Il Titolare si riserva il diritto di richiederne la rimozione in qualsiasi
         momento.
       </p>
 
@@ -272,15 +249,15 @@ export default function AvvisoLegale() {
         </li>
       </ul>
       <p>
-        La Società valuterà la segnalazione con la massima sollecitudine e, in caso di evidente
-        fondatezza, provvederà alla rimozione o all&apos;oscuramento del contenuto. La Società si
+        Il Titolare valuterà la segnalazione con la massima sollecitudine e, in caso di evidente
+        fondatezza, provvederà alla rimozione o all&apos;oscuramento del contenuto. Il Titolare si
         riserva di richiedere ulteriori chiarimenti o di trasmettere la segnalazione alle autorità
         competenti.
       </p>
 
       <h2>10. Modifiche all&apos;Avviso Legale</h2>
       <p>
-        La Società si riserva il diritto di modificare in qualsiasi momento il presente Avviso
+        Il Titolare si riserva il diritto di modificare in qualsiasi momento il presente Avviso
         Legale, ad esempio per riflettere modifiche normative, organizzative o societarie. Le
         versioni aggiornate saranno pubblicate su questa pagina con indicazione della data di
         ultimo aggiornamento. Si invita pertanto l&apos;utente a consultare periodicamente il
@@ -289,7 +266,7 @@ export default function AvvisoLegale() {
 
       <h2>11. Legge applicabile e foro competente</h2>
       <p>
-        Il presente Avviso Legale e i rapporti tra la Società e gli utenti del Sito sono regolati
+        Il presente Avviso Legale e i rapporti tra il Titolare e gli utenti del Sito sono regolati
         dalla <strong>legge italiana</strong>. Per qualsiasi controversia derivante o connessa al
         Sito o al presente Avviso Legale sarà competente in via esclusiva il{" "}
         <strong>Foro di Milano</strong>, fatte salve le inderogabili disposizioni di legge in
@@ -297,7 +274,7 @@ export default function AvvisoLegale() {
       </p>
 
       <p>
-        <em>© 2026 Domus Group S.r.l. — Tutti i diritti riservati. P.IVA 13132010961</em>
+        <em>© 2026 Andriciuc Florin Ovidiu — Tutti i diritti riservati. P.IVA 02010390439</em>
       </p>
     </LegalLayout>
   );

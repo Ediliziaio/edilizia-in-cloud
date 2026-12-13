@@ -1,3 +1,4 @@
+import { bookingEditQueuesOutbox } from '@/lib/commercial/booking';
 import { commercialRpc, enrichCommercialOpportunities } from "@/lib/commercial/api";
 import type { PropostaAppuntamentoMappa } from "@/components/calendar/mappa/servizio";
 import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from "react";
@@ -761,16 +762,19 @@ export default function MarketingAppointmentDialog({
 
       if (isEditing && appointment?.id) {
         const patch = appointmentEditPatch(appointment, payload);
+        let outboxManaged=false;
         if (Object.keys(patch).length) {
           const { data: updated, error } = await supabase.from("appointments").update(patch).eq("id", appointment.id).eq("company_id", companyId!)
-            .select("id").single();
+            .select("id,booking_outbox_managed").single();
           if (error) throw error;
-          if (!updated?.id) throw new Error(t("Appuntamento non aggiornato: verifica i permessi e riprova. Le modifiche restano aperte."));
+          const saved=updated as unknown as {id?:string;booking_outbox_managed?:boolean}|null;
+          outboxManaged=saved?.booking_outbox_managed===true&&bookingEditQueuesOutbox(appointment as unknown as Record<string,unknown>,patch as Record<string,unknown>);
+          if (!saved?.id) throw new Error(t("Appuntamento non aggiornato: verifica i permessi e riprova. Le modifiche restano aperte."));
         }
         savedAppointmentId = appointment.id;
-        if (!isBlocked && status === "annullato") {
+        if (!outboxManaged && Object.keys(patch).length && !isBlocked && status === "annullato") {
           void syncDeletedAppointment(appointment.id);
-        } else {
+        } else if(!outboxManaged && Object.keys(patch).length) {
           void syncSavedAppointment(appointment.id, "update");
         }
       } else {
@@ -864,13 +868,9 @@ export default function MarketingAppointmentDialog({
     savingRef.current = true;
     setSaving(true);
     try {
-      const { data: cancelled, error } = await supabase
-        .from("appointments")
-        .update({ status: "annullato", cancelled_at: new Date().toISOString(), cancelled_by: user?.id ?? null })
-        .eq("id", appointment.id).eq("company_id", companyId).select("id").single();
-      if (error) throw error;
+      const cancelled=await commercialRpc<{id:string;outbox_managed:boolean}>('commercial_cancel_booking',{p_appointment:appointment.id,p_company_id:companyId});
       if (!cancelled?.id) throw new Error(t("Appuntamento non annullato: riprova. Il calendario esterno resta invariato."));
-      await syncDeletedAppointment(appointment.id);
+      if(!cancelled.outbox_managed)await syncDeletedAppointment(appointment.id);
       toast({ title: t("Appuntamento annullato"), description: t("Resta nello storico, segnato come annullato.") });
       onSaved();
       onOpenChange(false);

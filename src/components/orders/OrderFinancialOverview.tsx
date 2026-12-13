@@ -2,7 +2,7 @@ import { type ModalitaCostoFinanziaria } from "@/lib/finanziamenti/costoFinanzia
 import { ArrowUpRight, LayoutDashboard } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { dateFnsCampo, intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
-import { formatCurrency } from "@/lib/formatters";
+import { formatCurrency, percentualeSincera } from "@/lib/formatters";
 import { calculateGrossFromNet } from "@/lib/vatUtils";
 import { useOrderEconomicsBase } from "@/hooks/useOrderEconomicsBase";
 import { useImpegniAcquisti } from "@/hooks/useImpegniAcquisti";
@@ -38,7 +38,7 @@ interface Props {
   onOpenPayments: () => void;
 }
 
-const pctTesto = (n: number | null) => (n == null ? "" : `${n.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`);
+const pctTesto = (n: number | null) => (n == null ? "" : `${percentualeSincera(n)}%`);
 
 /**
  * La commessa in numeri, in due righe allineate per colonna (31/10/2026):

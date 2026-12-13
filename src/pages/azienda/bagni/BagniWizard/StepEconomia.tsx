@@ -8,7 +8,7 @@
  * I totali si ricalcolano con `useMemo` (nessun setState-in-effect, nessun
  * `Date.now()`/`Math.random()` in render).
  */
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -23,12 +23,17 @@ import { FinanziamentoQuoteToggle } from "@/components/moduli/FinanziamentoQuote
 import { PianoPagamentoCard } from "@/components/moduli/PianoPagamentoCard";
 import { ObiettivoETempiCard } from "@/components/moduli/ObiettivoETempiCard";
 import { RiepilogoAmbienti } from "@/components/computo/RiepilogoAmbienti";
+import { MargineComputo } from "@/components/computo/MargineComputo";
+import { IvaMistaPrezzoManuale } from "@/components/computo/IvaMistaPrezzoManuale";
 import { CronoprogrammaCard } from "@/components/moduli/CronoprogrammaCard";
 import { ScontoGlobaleField } from "@/components/preventivi/ScontoGlobaleField";
 import { PrezzoPreventivoAMano } from "@/components/preventivi/PrezzoPreventivoAMano";
 import { useBgnTemplatePdf } from "@/hooks/useBagniProgetto";
 import { IVA_PREDEFINITA_PCT } from "@/lib/preventivi/ivaPredefinita";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useBonusFiscaliFlags } from "@/hooks/useBonusFiscaliFlags";
+import { BonusLinesCard } from "@/components/orders/BonusLinesCard";
+import { parseBonusLines, serializeBonusLines } from "@/lib/orders/bonusFiscali";
 
 interface Props {
   form: Partial<BgnProgetto>;
@@ -51,8 +56,10 @@ export default function StepEconomia({ form, onChange, computo, onVaiAlPasso }: 
   const t = useT();
   // Template del modulo (cached): serve a mostrare la rata solo se la promo è attiva.
   const { data: template } = useBgnTemplatePdf();
+  const { bonusMultipli } = useBonusFiscaliFlags();
   const scontoPct = Number(form.sconto_pct ?? 0);
   const ivaPct = Number(form.iva_pct ?? IVA_PREDEFINITA_PCT);
+  const bonusLines = useMemo(() => parseBonusLines(form.bonus_lines), [form.bonus_lines]);
 
   // Totali ricalcolati live (puro, memoizzato): single source of truth dei numeri.
   const totali = useMemo(
@@ -68,9 +75,9 @@ export default function StepEconomia({ form, onChange, computo, onVaiAlPasso }: 
           opzionale: v.opzionale,
         })),
         // Il prezzo scritto a mano prende il posto della somma delle righe.
-        { sconto_pct: scontoPct, iva_pct: ivaPct, prezzo_manuale: form.prezzo_manuale ?? null },
+        { sconto_pct: scontoPct, iva_pct: ivaPct, prezzo_manuale: form.prezzo_manuale ?? null, prezzo_manuale_iva_mista: form.prezzo_manuale_iva_mista ?? null },
       ),
-    [computo, scontoPct, ivaPct, form.prezzo_manuale],
+    [computo, scontoPct, ivaPct, form.prezzo_manuale, form.prezzo_manuale_iva_mista],
   );
 
   // Prezzo pieno prima dello sconto globale: la somma delle righe o il prezzo scritto.
@@ -128,6 +135,12 @@ export default function StepEconomia({ form, onChange, computo, onVaiAlPasso }: 
               sommaVoci={totali.sommaVoci}
               onCommit={(v) => onChange("prezzo_manuale", v)}
             />
+            {!!form.prezzo_manuale && (
+              <IvaMistaPrezzoManuale
+                value={form.prezzo_manuale_iva_mista}
+                onChange={(v) => onChange("prezzo_manuale_iva_mista", v)}
+              />
+            )}
             {/* Prezzo: sconto (con i tasti veloci) e IVA, le due leve che cambiano il totale. */}
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))] items-start gap-3">
               <ScontoGlobaleField
@@ -206,7 +219,7 @@ export default function StepEconomia({ form, onChange, computo, onVaiAlPasso }: 
                       <button
                         key={inc.key}
                         type="button"
-                        title={inc.hint}
+                        title={t(inc.hint)}
                         onClick={() => {
                           onChange("detrazione_pct", inc.pct);
                           onChange("massimale_detrazione", inc.massimale);
@@ -218,7 +231,7 @@ export default function StepEconomia({ form, onChange, computo, onVaiAlPasso }: 
                             : "border-slate-200 bg-white text-slate-600 hover:border-emerald-200 hover:bg-emerald-50/50",
                         )}
                       >
-                        {inc.label}
+                        {t(inc.label)}
                       </button>
                     );
                   })}
@@ -227,6 +240,16 @@ export default function StepEconomia({ form, onChange, computo, onVaiAlPasso }: 
             </div>
           </CardContent>
         </Card>
+        <MargineComputo totali={totali} />
+        {bonusMultipli && (
+          <BonusLinesCard
+            lines={bonusLines}
+            onChange={(lines) => onChange("bonus_lines", lines.length ? serializeBonusLines(lines) : null)}
+            totaleCommessa={totali.imponibile}
+            vatRate={ivaPct}
+            datiCausale={{ cfBeneficiario: form.cliente_codice_fiscale ?? null }}
+          />
+        )}
         <RiepilogoAmbienti righe={computo} />
         <ObiettivoETempiCard righe={computo} base={totali} />
       </div>
@@ -245,6 +268,11 @@ interface PctFieldProps {
 }
 
 function PctField({ id, label, value, onCommit, hint, icon: Icon }: PctFieldProps) {
+  // Mentre si scrive si mostra il testo digitato così com'è: il valore arrotondato
+  // rientra solo quando si esce dal campo. Senza, scrivere "10,5" un carattere alla
+  // volta cancellava la virgola appena battuta e il "5" si attaccava al "10" (→ 105%).
+  const [bozza, setBozza] = useState<string | null>(null);
+  const mostrato = bozza ?? (Number.isFinite(value) ? String(value) : "0");
   return (
     <div className="space-y-1">
       <Label htmlFor={id} className="flex items-center gap-1 text-xs">
@@ -254,13 +282,17 @@ function PctField({ id, label, value, onCommit, hint, icon: Icon }: PctFieldProp
       <div className="relative">
         <Input
           id={id}
-          type="number"
+          // Testo, non number: un <input type="number"> cancella da solo un valore
+          // a metà come "10." (non è un numero valido per il browser) prima ancora
+          // che il nostro codice lo veda — la cifra dopo il punto si perdeva sempre.
+          type="text"
           inputMode="decimal"
-          min={0}
-          max={100}
-          step="0.5"
-          value={Number.isFinite(value) ? String(value) : "0"}
-          onChange={(e) => onCommit(toPct(e.target.value))}
+          value={mostrato}
+          onChange={(e) => {
+            setBozza(e.target.value);
+            onCommit(toPct(e.target.value));
+          }}
+          onBlur={() => setBozza(null)}
           className="h-9 pr-7 text-sm tabular-nums"
         />
         <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">

@@ -5,6 +5,8 @@ export type ComandoCostoSilvio = { nome: string; codice?: string; prezzo: number
 export type RichiestaCostoSilvio = { id: number; comandi: ComandoCostoSilvio[] };
 export type RiscontroCostoSilvio = { errore?: string };
 export type ControlliCostiSilvio = {
+  preparaDomanda?: (testo: string) => void;
+  generaComposizione?: import("./composizioneCostiSilvio").GeneratoreComposizioneCosti;
   richiesta: RichiestaCostoSilvio | null;
   onRiscontro: (id: number, riscontro: RiscontroCostoSilvio) => void;
 };

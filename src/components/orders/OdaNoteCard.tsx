@@ -7,10 +7,12 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export function OdaNoteCard({
   notes,
+  canEdit = true,
   onSave,
   onEditingChange,
 }: {
   notes: string | null;
+  canEdit?: boolean;
   onSave: (notes: string) => Promise<unknown>;
   onEditingChange?: (editing: boolean) => void;
 }) {
@@ -38,7 +40,7 @@ export function OdaNoteCard({
       title={t("Note")}
       icon={<StickyNote className="h-4 w-4" />}
       action={
-        !editing ? (
+        !canEdit ? null : !editing ? (
           <button
             type="button"
             className="text-xs text-orange-600 font-semibold hover:text-orange-700"

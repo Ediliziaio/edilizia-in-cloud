@@ -212,7 +212,7 @@ preventivi già fatti).
   cronoprogramma → condizioni → contatti.
 - **Rendering**: `rst-genera-pdf` (edge) e/o client `useRistrutturazionePDF` (`@react-pdf/renderer`),
   coerente col verticale Serramenti. Merge tags coerenti con `quote_templates`.
-- Footer legale Domus Group; **nessun claim su localizzazione server**; brand pagine = EdiliziaInCloud.
+- Footer legale del titolare; **nessun claim su localizzazione server**; brand pagine = EdiliziaInCloud.
 
 ---
 

@@ -250,7 +250,7 @@ export function useCreateRichiesta() {
       if (!profilo) throw new Error("Profilo HR non valido per questa azienda");
 
       let workDays: number | undefined;
-      if (["ferie","permesso","rol"].includes(tipo)) {
+      if (tipo === "rol") {
         const { data: holidays, error: calendarError } = await supabase.from("hr_festivita")
           .select("data,descrizione,ricorrente").eq("company_id", companyId);
         if (calendarError) throw calendarError;
@@ -259,7 +259,9 @@ export function useCreateRichiesta() {
         if (!profilo.ore_giornaliere || profilo.ore_giornaliere <= 0) throw new Error("Ore giornaliere da configurare");
         if (data.ore_richieste != null && data.ore_richieste > workDays * profilo.ore_giornaliere) throw new Error("Le ore richieste superano quelle previste nel periodo");
       }
-      assertBalanceAvailable({ ...data, tipo }, profilo as BalanceProfilo, workDays);
+      // Ferie/permessi: la RPC di approvazione sceglie il registro in ore o il saldo precedente.
+      // Bloccare qui sul vecchio saldo impedirebbe richieste con un saldo in ore valido.
+      if (tipo === "rol") assertBalanceAvailable({ ...data, tipo }, profilo as BalanceProfilo, workDays);
       await assertNoOverlappingRequest({
         companyId,
         profiloId: data.profilo_id!,
@@ -285,6 +287,7 @@ export function useCreateRichiesta() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["hr-richieste"] });
+      qc.invalidateQueries({ queryKey: ["hr-registro-personale"] });
       toast.success("Richiesta creata con successo");
     },
     onError: (error: unknown) => toast.error("Errore: " + getErrorMessage(error)),
@@ -306,6 +309,7 @@ export function useUpdateRichiestaStato() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["hr-richieste"] });
+      qc.invalidateQueries({ queryKey: ["hr-registro-personale"] });
       qc.invalidateQueries({ queryKey: ["hr-giornate"] });
       qc.invalidateQueries({ queryKey: ["hr-profili-all"] });
       toast.success("Stato richiesta aggiornato");

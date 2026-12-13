@@ -721,16 +721,12 @@ export function UsersConfig() {
         throw new Error(tr("Scrivi un indirizzo email valido"));
       }
 
-      const { data: existingProfile, error: existingError } = await supabase
-        .from("profiles")
-        .select("id")
-        .eq("company_id", effectiveCompanyId)
-        .ilike("email", normalizedEmail)
-        .maybeSingle();
-      if (existingError) throw existingError;
-      if (existingProfile) {
-        throw new Error("Esiste già una persona con questa email in azienda");
-      }
+      // Il controllo del doppione non lo facciamo più qui: un profilo con
+      // questa email in azienda può essere un CLIENTE senza alcun ruolo staff
+      // (es. accesso al portale clienti), e non un doppione da bloccare. La
+      // edge function, con il service role, vede tutto (profilo + ruoli, anche
+      // su un'altra azienda) e decide con certezza se creare, promuovere o
+      // rifiutare.
 
       const response = await supabase.functions.invoke("create-company-staff", {
         body: {

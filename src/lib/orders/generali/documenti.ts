@@ -507,7 +507,8 @@ export function testoCasella(c: CasellaDocumento): string {
     case "non_serve":
       return c.nonServe?.motivo === "nessun_incasso" ? "Non serve: nessun acconto incassato" : "Non serve";
     case "mancante":
-      return c.obbligatoria ? "Manca" : "Non caricato";
+      // «Facoltativo», non «Non caricato» (07/12/2026): due parole diverse per «non c'è» confondevano.
+      return c.obbligatoria ? "Manca" : "Facoltativo";
     case "scaduto":
       return `Scaduto il ${formattaData(c.scadenza!)}`;
     case "in_scadenza":

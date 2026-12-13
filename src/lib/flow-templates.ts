@@ -1055,6 +1055,92 @@ const T46: FlowTemplate = {
   ],
 };
 
+
+// ── 07/12/2026 · Construction: four standard templates on events with a real, verified producer ──
+// (order_installation_date_set: fire_order_automation; hr_document_expiring: hr-check-scadenze;
+//  cost_due and cron_weekly: check-scheduled-triggers). Every task has a due date of its own: none of
+//  these flows starts from overdue tasks, so they can't create chains.
+const T47: FlowTemplate = {
+  id: 't47-data-posa-preparazione',
+  nome: 'Data di posa fissata → Prepara materiali e squadra',
+  categoria: 'cantieri',
+  descrizione: 'Quando una commessa riceve la data di installazione: due attività, controllare i materiali e confermare la squadra prima del giorno.',
+  icona: '📅',
+  difficolta: 'base',
+  triggerTipo: 'commessa_data_installazione',
+  nodes: [
+    { id: 'trigger-1', nodeType: 'trigger', posX: 250, posY: 50, configJson: { trigger_type: 'commessa_data_installazione', item_id: 'commessa_data_installazione' }, label: 'Data di posa fissata' },
+    { id: 'action-1', nodeType: 'action', posX: 100, posY: 220, configJson: { action_type: 'crea_task', item_id: 'crea_task', titolo: 'Controllare i materiali per la posa {{order_code}} del {{expected_date}}', priorita: 'alta', scadenza_giorni: 2 }, label: 'Controllo materiali' },
+    { id: 'action-2', nodeType: 'action', posX: 400, posY: 220, configJson: { action_type: 'crea_task', item_id: 'crea_task', titolo: 'Confermare squadra e mezzi per la posa {{order_code}} del {{expected_date}}', priorita: 'alta', scadenza_giorni: 2 }, label: 'Conferma squadra' },
+  ],
+  connections: [
+    { fromId: 'trigger-1', toId: 'action-1' },
+    { fromId: 'trigger-1', toId: 'action-2' },
+  ],
+};
+
+const T48: FlowTemplate = {
+  id: 't48-documento-personale-scadenza',
+  nome: 'Documento del personale in scadenza → Rinnovo',
+  categoria: 'hr',
+  descrizione: 'Formazione, visita medica o altro documento di una persona in scadenza: un’attività all’ufficio per rinnovarlo in tempo.',
+  icona: '🪪',
+  difficolta: 'base',
+  triggerTipo: 'documento_hr_in_scadenza',
+  nodes: [
+    { id: 'trigger-1', nodeType: 'trigger', posX: 250, posY: 50, configJson: { trigger_type: 'documento_hr_in_scadenza', item_id: 'documento_hr_in_scadenza' }, label: 'Documento in scadenza' },
+    { id: 'action-1', nodeType: 'action', posX: 250, posY: 220, configJson: { action_type: 'crea_task', item_id: 'crea_task', titolo: 'Rinnovare {{documento.titolo}} di {{dipendente.nome}} (scade il {{documento.scadenza}})', priorita: 'alta', scadenza_giorni: 5 }, label: 'Attività di rinnovo' },
+  ],
+  connections: [{ fromId: 'trigger-1', toId: 'action-1' }],
+};
+
+const T49: FlowTemplate = {
+  id: 't49-spesa-in-scadenza',
+  nome: 'Spesa da pagare in scadenza → Promemoria amministrazione',
+  categoria: 'fatturazione',
+  descrizione: 'Una spesa non pagata scade entro 7 giorni: un promemoria all’amministrazione con nome, importo e data.',
+  icona: '💶',
+  difficolta: 'base',
+  triggerTipo: 'costo_in_scadenza',
+  nodes: [
+    { id: 'trigger-1', nodeType: 'trigger', posX: 250, posY: 50, configJson: { trigger_type: 'costo_in_scadenza', item_id: 'costo_in_scadenza', days_before: 7 }, label: 'Spesa in scadenza' },
+    { id: 'action-1', nodeType: 'action', posX: 250, posY: 220, configJson: { action_type: 'crea_task', item_id: 'crea_task', titolo: 'Pagare {{name}} · {{amount}} € entro il {{due_date}}', priorita: 'alta', scadenza_giorni: 3 }, label: 'Promemoria pagamento' },
+  ],
+  connections: [{ fromId: 'trigger-1', toId: 'action-1' }],
+};
+
+const T50: FlowTemplate = {
+  id: 't50-giro-settimanale-cantieri',
+  nome: 'Giro settimanale dei cantieri',
+  categoria: 'cantieri',
+  descrizione: 'Ogni settimana un’attività per rivedere cantieri in ritardo, materiali mancanti e rapportini aperti, prima di programmare.',
+  icona: '🗓️',
+  difficolta: 'base',
+  triggerTipo: 'cron_settimanale',
+  nodes: [
+    { id: 'trigger-1', nodeType: 'trigger', posX: 250, posY: 50, configJson: { trigger_type: 'cron_settimanale', item_id: 'cron_settimanale', giorno: 'lunedi' }, label: 'Ogni lunedì mattina' },
+    { id: 'action-1', nodeType: 'action', posX: 250, posY: 220, configJson: { action_type: 'crea_task', item_id: 'crea_task', titolo: 'Giro settimanale: cantieri in ritardo, materiali mancanti, rapportini aperti', priorita: 'media', scadenza_giorni: 1 }, label: 'Attività del lunedì' },
+  ],
+  connections: [{ fromId: 'trigger-1', toId: 'action-1' }],
+};
+
+
+// 07/12/2026 · Goods received (carico_magazzino): fixed producer (automation-carico-magazzino.sql)
+const T51: FlowTemplate = {
+  id: 't51-merce-arrivata',
+  nome: 'Merce arrivata → Controllo e sistemazione',
+  categoria: 'magazzino',
+  descrizione: 'Ogni carico in magazzino (non i rientri dal cantiere): un’attività per controllare la merce e portarla dove serve.',
+  icona: '📦',
+  difficolta: 'base',
+  triggerTipo: 'carico_magazzino',
+  nodes: [
+    { id: 'trigger-1', nodeType: 'trigger', posX: 250, posY: 50, configJson: { trigger_type: 'carico_magazzino', item_id: 'carico_magazzino' }, label: 'Merce caricata' },
+    { id: 'action-1', nodeType: 'action', posX: 250, posY: 220, configJson: { action_type: 'crea_task', item_id: 'crea_task', titolo: 'Merce arrivata: {{quantity}} {{unita}} di {{prodotto}} per {{destinazione}} · controllare e sistemare', priorita: 'media', scadenza_giorni: 1 }, label: 'Controllo merce' },
+  ],
+  connections: [{ fromId: 'trigger-1', toId: 'action-1' }],
+};
+
 export const FLOW_TEMPLATES: FlowTemplate[] = [
   T46,
   T01, T02, T03, T04, T05, T06, T07,
@@ -1071,6 +1157,8 @@ export const FLOW_TEMPLATES: FlowTemplate[] = [
   // Sprint 4A — Template verticali edilizia
   T36, T37, T38, T39, T40,
   T41, T42, T43, T44, T45,
+  // 07/12/2026 — Construction: standard on real events
+  T47, T48, T49, T50, T51,
 ];
 
 // ── Helper maps ──

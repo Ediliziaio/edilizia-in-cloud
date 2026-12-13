@@ -1,0 +1,17 @@
+[
+  {
+    "polname": "Company admins can manage their costs",
+    "qual": "(has_role(( SELECT auth.uid() AS uid), 'company_admin'::app_role) AND (company_id = get_user_company_id(( SELECT auth.uid() AS uid))))",
+    "hash": "aa901c4c3abdf56a924e34002ecd68ed"
+  },
+  {
+    "polname": "Staff can view costs if permitted",
+    "qual": "(has_permission(( SELECT auth.uid() AS uid), 'can_view_forecast'::text) AND (company_id = get_user_company_id(( SELECT auth.uid() AS uid))))",
+    "hash": "79eabc63949d1b4500f09b6adf46e646"
+  },
+  {
+    "polname": "Super admins can manage all costs",
+    "qual": "has_role(( SELECT auth.uid() AS uid), 'super_admin'::app_role)",
+    "hash": "c7fef2f6380c74f13a038e028f46cf0a"
+  }
+]

@@ -1,3 +1,4 @@
+import { statoCostoProgressivoSchema, type StatoCostoProgressivo } from "@/lib/preventivi/progressioneVoce";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
@@ -5,7 +6,7 @@ import type { Database, Json } from "@/integrations/supabase/types";
 import { analisiCostiSchema, analisiVuota, risorsaVuota, type AnalisiCosti, type RisorsaCosto } from "@/lib/preventivi/analisiCosti";
 import { unitaCompatibili } from "@/lib/prezzario/confronto";
 
-type Ambito = { companyId: string; tipo: "computo" | "preventivo"; id: string };
+type Ambito = { companyId: string; tipo: "computo" | "preventivo" | "ristrutturazione" | "bagni" | "tetti" | "climatizzazione" | "elettrico" | "termoidraulico" | "pavimenti" | "piscine"; id: string };
 type Riga = { company_id: string; tipo: string; documento_id: string; revisione: string; versione: number; dati: Json; fotografia: Json | null };
 type Schema = Omit<Database, "public"> & {
   public: Database["public"] & { Tables: Database["public"]["Tables"] & {
@@ -116,4 +117,13 @@ export async function risorseDaTariffaAnalisi(companyId: string, riferimento: ({
   const costo = [data.costo_interno, data.prezzo_costo, data.costo_default].find(n => n != null && Number(n) > 0);
   if (costo == null) throw new Error("La tariffa è priva di un costo utilizzabile.");
   return [{ ...risorsaVuota("altro"), nome: data.nome, prezzo: String(costo), base: "unitaria", fonte: "Listino aziendale" }];
+}
+
+/** RLS filters this private map; never merge it into public commercial snapshots. */
+export async function leggiStatiCostiProgressivi(companyId:string,tipo:Ambito["tipo"],documentoId:string):Promise<Record<string,StatoCostoProgressivo>> {
+  const {data,error}=await db.from("preventivo_analisi_costi").select("dati").eq("company_id",companyId).eq("tipo",tipo).eq("documento_id",documentoId).eq("revisione","").maybeSingle();
+  if(error)throw new Error("Stati dei costi non disponibili. Riprova.");
+  const raw=data?.dati&&typeof data.dati==="object"&&!Array.isArray(data.dati)?data.dati as Record<string,unknown>:{};
+  const states=raw.progressioneCosti&&typeof raw.progressioneCosti==="object"?raw.progressioneCosti as Record<string,unknown>:{};
+  return Object.fromEntries(Object.entries(states).flatMap(([id,value])=>{const parsed=statoCostoProgressivoSchema.safeParse(value);return parsed.success?[[id,parsed.data]]:[];}));
 }

@@ -6,11 +6,12 @@ import { calcolaIvaComputo, type ImpostazioniIvaComputo } from "@/lib/computo/iv
 import { formatEuro } from "@/lib/computo/computoStrutturato";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export default function ComputoIva({ value, imponibile, onChange, righePrima = [], compatto = false }: {
+export default function ComputoIva({ value, imponibile, onChange, righePrima = [], compatto = false, mostraTotali = true }: {
   value: ImpostazioniIvaComputo; imponibile: number; onChange: (patch: ImpostazioniIvaComputo) => void;
   /** Righe sopra l'imponibile, nel riquadro dei totali: il totale dei lavori e lo sconto. */
   righePrima?: [string, string][];
   compatto?: boolean;
+  mostraTotali?: boolean;
 }) {
   const t = useT();
   const fiscale = calcolaIvaComputo(imponibile, value);
@@ -40,11 +41,11 @@ export default function ComputoIva({ value, imponibile, onChange, righePrima = [
     {value.ivaModalita !== "da-definire" && <div className="space-y-2"><Label htmlFor="computo-iva-nota">{t("Nota IVA")}</Label><Input id="computo-iva-nota" maxLength={1000} value={value.ivaNota ?? ""} onChange={e => onChange({ ivaNota: e.target.value })} /></div>}
     {fiscale.errore && <p role="alert" className="text-sm text-amber-800">{fiscale.errore}</p>}
     </div>
-    <dl className="space-y-2 self-end rounded-md bg-slate-50 p-3 text-sm tabular-nums">
+    {mostraTotali && <dl className="space-y-2 self-end rounded-md bg-slate-50 p-3 text-sm tabular-nums">
       {righePrima.map(([etichetta, valore]) => <div key={etichetta} className="flex justify-between gap-4 text-muted-foreground"><dt>{etichetta}</dt><dd>{valore}</dd></div>)}
       <div className={`flex justify-between gap-4 ${righePrima.length ? "font-medium" : ""}`}><dt>{t("Imponibile")}</dt><dd>{formatEuro(imponibile)} €</dd></div>
       <div className="flex justify-between gap-4"><dt>IVA</dt><dd>{fiscale.iva == null ? t("Da definire") : `${formatEuro(fiscale.iva)} €`}</dd></div>
       <div className="flex justify-between gap-4 border-t pt-2 font-semibold"><dt>{t("Totale")}{fiscale.modalita === "applicata" ? ` ${t("IVA inclusa")}` : ""}</dt><dd>{fiscale.totale == null ? t("Da definire") : `${formatEuro(fiscale.totale)} €`}</dd></div>
-    </dl>
+    </dl>}
   </section>;
 }

@@ -264,7 +264,7 @@ export async function leggiRendiconto(id: string): Promise<DettaglioRendiconto> 
   };
 }
 
-export interface BozzaRendiconto { id?: string | null; order_id: string; data: string; descrizione_lavori: string; note: string; righe: RigaRendiconto[] }
+export interface BozzaRendiconto { id?: string | null; richiesta_id?: string; order_id: string; data: string; descrizione_lavori: string; note: string; righe: RigaRendiconto[] }
 
 /**
  * Il payload di `rendiconto_giornaliero_salva`. Una riga col listino e senza prezzo a mano NON manda il
@@ -273,6 +273,7 @@ export interface BozzaRendiconto { id?: string | null; order_id: string; data: s
 export function payloadSalva(b: BozzaRendiconto) {
   return {
     ...(b.id ? { id: b.id } : {}),
+    ...(b.richiesta_id ? { richiesta_id: b.richiesta_id } : {}),
     order_id: b.order_id,
     data: b.data,
     descrizione_lavori: b.descrizione_lavori,
@@ -283,7 +284,7 @@ export function payloadSalva(b: BozzaRendiconto) {
       unita: r.unita,
       quantita: r.quantita,
       // Il prezzo si manda solo se scritto a mano o se non c'è nessuna voce (generale o del committente).
-      ...(r.prezzo_a_mano || (!r.listino_voce_id && !r.appalto_tariffa_id && !r.subappaltatore_id) ? { prezzo_unitario: r.prezzo_unitario ?? 0 } : {}),
+      ...(r.prezzo_a_mano || (!r.listino_voce_id && !r.appalto_tariffa_id && !r.subappaltatore_id) ? { prezzo_unitario: r.prezzo_unitario } : {}),
       prezzo_a_mano: r.prezzo_a_mano,
       ...(r.listino_voce_id ? { listino_voce_id: r.listino_voce_id } : {}),
       // Con il prezzo a mano la voce del committente non si manda: il prezzo lo ha scritto l'utente.
@@ -308,16 +309,16 @@ export const riapriRendiconto = (id: string) => chiama<unknown>("rendiconto_gior
 export const annullaRendiconto = (id: string) => chiama<unknown>("rendiconto_giornaliero_annulla", { p_id: id });
 /** Il rendiconto del giorno del rapportino: lo stesso per tutti i rapportini di quel giorno. */
 export const rendicontoDaRapportino = (rapportinoId: string) => chiama<string>("rendiconto_giornaliero_da_rapportino", { p_rapportino_id: rapportinoId });
-export const rendicontoDelGiorno = (orderId: string, data: string) =>
-  chiama<EsitoDelGiorno>("rendiconto_giornaliero_del_giorno", { p_order_id: orderId, p_data: data });
+export const rendicontoDelGiorno = (orderId: string, data: string, rendicontoId?: string) =>
+  chiama<EsitoDelGiorno>("rendiconto_giornaliero_del_giorno", { p_order_id: orderId, p_data: data, ...(rendicontoId ? { p_rendiconto_id: rendicontoId } : {}) });
 export const rendicontiDaRapportini = (orderId: string, prova: boolean, dal: string | null = null, al: string | null = null) =>
   chiama<EsitoDaRapportini>("rendiconti_giornalieri_da_rapportini", { p_order_id: orderId, p_dal: dal, p_al: al, p_prova: prova });
 
 export const importoRiga = (r: Pick<RigaRendiconto, "quantita" | "prezzo_unitario"> & { maggiorazione_pct?: number | null }) =>
   Math.round((r.quantita || 0) * (r.prezzo_unitario ?? 0) * (1 + (r.maggiorazione_pct ?? 0) / 100) * 100) / 100;
 
-export const rendicontoCopia = (origine: string, data: string) =>
-  chiama<{ id: string; numero: number; stato: StatoRendiconto; copiate: number }>("rendiconto_giornaliero_copia", { p_origine: origine, p_data: data });
+export const rendicontoCopia = (origine: string, data: string, destinazione?: string) =>
+  chiama<{ id: string; numero: number; stato: StatoRendiconto; copiate: number }>("rendiconto_giornaliero_copia", { p_origine: origine, p_data: data, ...(destinazione ? { p_destinazione: destinazione } : {}) });
 
 export const listinoCommittente = (orderId: string, data: string, testo: string) =>
   chiama<VoceListinoCommittente[]>("rendiconto_listino_committente", { p_order_id: orderId, p_data: data, p_testo: testo, p_limite: 20 });

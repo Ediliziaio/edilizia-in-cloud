@@ -1,3 +1,5 @@
+import {progressioneIniziale} from "@/lib/preventivi/progressioneVoce";
+import {compilaTestiComputo} from "@/lib/computo/testiDocumentoComputo";
 import { describe, expect, it } from "vitest";
 import { bozzaDalModello, leggiModelloComputo, modelloComputoDiSerie, vesteDalModello } from "@/lib/computo/modelloComputo";
 import { bozzaVuota, voceVuota, vociDaBozza } from "@/lib/computo/editorNativo";
@@ -60,6 +62,21 @@ describe("builder aziendale, sezioni reali del PDF", () => {
     const b = bozza(); const doc = await generaComputoPdf(vociDaBozza(b), { titolo: b.titolo, impaginazione: "editoriale", committente: "CLIENTE_RISERVATO", nascondiCliente: true, datiCliente: { email: "email-riservata@example.test" }, ivaModalita: "da-definire",
       condizioniContrattuali: "Cliente {{cliente.nome_completo}} {{cliente.email}}. Totale {{preventivo.totale}}, IVA {{preventivo.iva}}" });
     expect(doc.output()).toContain("da definire"); expect(doc.output()).not.toContain("CLIENTE_RISERVATO"); expect(doc.output()).not.toContain("email-riservata"); expect(doc.output()).not.toContain("{{");
+  });
+  it.each(['mancante','indicativo'] as const)("non promette un totale contrattuale definitivo con prezzo %s",async stato=>{
+    const b=bozza();
+    const progressione=progressioneIniziale({quantita:19.32,vendita:stato==='mancante'?null:40,costo:20});
+    if(stato==='indicativo')progressione.vendita.stato='indicativo';
+    progressione.costo={stato:'attesa_fornitore',motivo:'COSTO_PRIVATO_QA'};
+    b.voci.push({...voceVuota(),descrizione:'Seconda lavorazione',quantita:'19,32',prezzo:stato==='mancante'?'':'40',progressione_dati:progressione});
+    const voci=vociDaBozza(b);
+    const i={titolo:b.titolo,impaginazione:'editoriale' as const,ivaModalita:'applicata' as const,ivaAliquota:'22',condizioniContrattuali:'Importo complessivo {{preventivo.totale}} (IVA {{preventivo.iva}}). Alias {{totale}} / {{iva}}; imponibile {{preventivo.imponibile}}. Clausola manuale 0,00 EUR immutata.'};
+    const compilata=compilaTestiComputo(i,voci);
+    expect(compilata.condizioniContrattuali).toBe('Importo complessivo da definire (IVA da definire). Alias da definire / da definire; imponibile da definire. Clausola manuale 0,00 EUR immutata.');
+    const doc=await generaComputoPdf(voci,i),testo=doc.output();
+    expect(testo).toContain('Importo complessivo da definire');
+    expect(testo).not.toContain('COSTO_PRIVATO_QA');expect(testo).not.toContain('{{');
+    expect(testo).toContain('PARZIALE');
   });
   it("mantiene anagrafica, descrizioni e ultime righe nei documenti multipagina", async () => {
     const m = modelloComputoDiSerie(); m.copertina = "editoriale"; m.fontFamiglia = "times";

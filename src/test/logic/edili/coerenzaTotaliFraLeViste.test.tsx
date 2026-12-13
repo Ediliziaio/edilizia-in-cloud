@@ -29,6 +29,8 @@ const { scritture, db } = vi.hoisted(() => ({
   db: { progetto: {} as Record<string, unknown>, voci: [] as Array<Record<string, unknown>> },
 }));
 
+vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({canViewCosts:false,canViewMargins:false,isLoading:false,loadError:null as null})}));
+vi.mock("@/hooks/useFeatureFlags",()=>({useFeatureFlags:()=>({isLoading:false,isFeatureEnabled:()=>false})}));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "c1" }));
 vi.mock("@/integrations/supabase/client", () => {
   const catena = (tabella: string): unknown => {

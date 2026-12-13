@@ -38,6 +38,27 @@ import { istruzioniRilettura, leggiDocumentoVerificato, LetturaDocumentoIncomple
 import { pagineDegliOriginali, partiPerRilettura } from "../_shared/partiRiletturaDocumento.ts";
 import { MODELLO_OCR as MODELLO_LETTURA_ACCURATA } from "../_shared/modelloOcr.ts";
 
+/** La fattura senza P.IVA già registrata (stesso fornitore, numero normalizzato, data), se c'è. */
+async function fatturaSenzaPivaGiaRegistrata(
+  // deno-lint-ignore no-explicit-any
+  admin: any, companyId: string, ragioneSociale: unknown, numero: unknown, data: unknown,
+): Promise<{ id: string; stato: string | null } | null> {
+  const { data: righe, error } = await admin.rpc("fattura_ricevuta_doppione_senza_piva", {
+    p_company: companyId,
+    p_escludi: null,
+    p_fornitore: null,
+    p_ragione: typeof ragioneSociale === "string" ? ragioneSociale : null,
+    p_numero: String(numero),
+    p_data: String(data),
+  });
+  if (error) {
+    console.error("[ai-fattura-ocr] controllo doppione senza P.IVA:", error.message);
+    return null;
+  }
+  const r = Array.isArray(righe) ? righe[0] : null;
+  return r ? { id: r.id as string, stato: (r.stato as string | null) ?? null } : null;
+}
+
 const SYSTEM_PROMPT = `Estrai da una fattura fornitore, italiana o estera, i seguenti campi in JSON.
 
 Output SCHEMA (no commenti, no markdown):
@@ -231,6 +252,12 @@ Deno.serve(async (req: Request) => {
         .maybeSingle();
       if (gia) giaRegistrata = { id: gia.id as string, stato: (gia.stato as string | null) ?? null };
     }
+    // Senza P.IVA (fornitore estero, P.IVA non letta) l'indice univoco non vale: il 24/11/2026 la stessa
+    // fattura è entrata tre volte. Si cerca per ragione sociale e numero normalizzati e data, come fa il
+    // trigger trg_fattura_ricevuta_doppione_senza_piva (migrazione 20290816110000).
+    if (!pivaLetta && parsed.numero_fattura && parsed.data_fattura) {
+      giaRegistrata = await fatturaSenzaPivaGiaRegistrata(supabaseAdmin, companyId, cedente.ragione_sociale, parsed.numero_fattura, parsed.data_fattura);
+    }
     const controlli = conAvvisi(
       controllaDocumento("fattura", parsed),
       giaRegistrata
@@ -284,7 +311,9 @@ Deno.serve(async (req: Request) => {
         // (company_id, cedente_piva, numero_fattura, data_fattura). Le upsert via PostgREST
         // non possono inferire un indice parziale (manca il predicato) → 42P10. Come
         // ricevi-sdi: insert semplice + recupero dell'id esistente se già registrata.
-        if ((insErr as { code?: string }).code === "23505") {
+        if ((insErr as { code?: string }).code === "23505" && !pivaLetta) {
+          createdId = (await fatturaSenzaPivaGiaRegistrata(supabaseAdmin, companyId, cedente.ragione_sociale, parsed.numero_fattura, parsed.data_fattura))?.id ?? null;
+        } else if ((insErr as { code?: string }).code === "23505") {
           const { data: existing } = await supabaseAdmin
             .from("fatture_ricevute")
             .select("id")

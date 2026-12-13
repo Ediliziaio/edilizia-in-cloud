@@ -131,6 +131,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
 
   const [form, setForm] = useState<{ dal: string; al: string; soloQuesta: boolean; note: string } | null>(null);
   const [daAnnullare, setDaAnnullare] = useState<Sal | null>(null);
+  const [daMandare, setDaMandare] = useState<Sal | null>(null);
   const [daAccettare, setDaAccettare] = useState<Sal | null>(null);
   const [daFirmare, setDaFirmare] = useState<Sal | null>(null);
   const [daCollegare, setDaCollegare] = useState<Sal | null>(null);
@@ -560,7 +561,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
 
                   {puoModificare && s.stato === "bozza" && (
                     <>
-                      <Button size="sm" variant="outline" onClick={() => cambiaStato.mutate({ id: s.id, stato: "inviato" })}>
+                      <Button size="sm" variant="outline" onClick={() => setDaMandare(s)}>
                         <Send className="mr-1.5 h-3.5 w-3.5" /> {t("Mandato al committente")}
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => setDaAnnullare(s)}>
@@ -707,6 +708,32 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* ─── Segnare mandato al committente ───
+          Prima bastava un clic: le righe si congelavano e non c'era modo di
+          tornare indietro. E il nome del pulsante faceva pensare a un invio,
+          che non c'è: lo stato cambia e basta. */}
+      <AlertDialog open={!!daMandare} onOpenChange={(o) => !o && setDaMandare(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("Segnare il rendiconto n. {numero} come mandato al committente?", { numero: daMandare?.numero ?? "" })}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("Le {righe} righe restano legate a questo rendiconto e non si potranno più modificare né annullare. Non parte nessuna email: il documento lo mandi tu, da «Stampa». Dopo potrai segnarlo accettato o mandarlo da firmare.", { righe: daMandare?.righe_contate ?? "" })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("Lascia stare")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (daMandare) cambiaStato.mutate({ id: daMandare.id, stato: "inviato" });
+                setDaMandare(null);
+              }}
+            >
+              {t("Segna mandato")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* ─── Annullare una bozza ─── */}
       <AlertDialog open={!!daAnnullare} onOpenChange={(o) => !o && setDaAnnullare(null)}>

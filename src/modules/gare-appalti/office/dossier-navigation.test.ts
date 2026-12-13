@@ -15,7 +15,7 @@ it('torna alla Request, al caso e alla domanda DGUE con il solo percorso interno
  const params = new URLSearchParams({ request: 'request', caso: 'case', domanda: 'q2', redirect: 'https://example.org' });
  const url = new URL(dossierHref('gara', 'dgue', params, 'partner'), 'http://localhost');
  const target = dossierReturn(url.searchParams, new Set(['gara']));
- expect(target?.href).toBe('/azienda/gare/partecipazioni/gara?tab=documenti&documenti_vista=dgue&request=request&caso=case&domanda=q2');
+ expect(target?.href).toBe('/azienda/gare/partecipazioni/gara?tab=panoramica&fase_lavoro=prepara&prepara_vista=dgue&request=request&caso=case&domanda=q2');
  url.searchParams.set('riprendi', 'https://example.org');
  expect(dossierReturn(url.searchParams, new Set(['gara']))).toBeNull();
 });

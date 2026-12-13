@@ -11,10 +11,13 @@
  *   - Sotto scorta: disponibile sotto il minimo (come il riordino)
  *   - In arrivo: dagli ordini fornitore aperti
  *   - Senza costo: articoli a stock che falsano il valore
+ *   - Arrivata, non fatturata e Bolla e fattura non tornano (L8, 07/12/2026): i due
+ *     controlli di L5 (`ddt_arrivate_non_fatturate`, `ddt_discordanze`), di tutta l'azienda,
+ *     con il valore in euro. Si aprono sull'elenco dei DDT già filtrato.
  */
 
 import { cn } from "@/lib/utils";
-import { AlertTriangle, Euro, Package, Truck, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Euro, FileWarning, Package, Scale, Truck, type LucideIcon } from "lucide-react";
 import { OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { formatCurrency } from "@/lib/formatters";
 import type { MagazzinoRiepilogo } from "@/hooks/useMagazzinoRiepilogo";
@@ -25,7 +28,16 @@ export type WarehouseInventoryMetricKey =
   | "stock_items"
   | "low_stock"
   | "incoming_7d"
-  | "missing_cost";
+  | "missing_cost"
+  | "non_fatturate"
+  | "non_tornano";
+
+/** I due controlli fra bolle e fatture: `null` = chi guarda non ha il permesso di vederli. */
+export interface ControlliBolleRiepilogo {
+  nonFatturate: { bolle: number; valore: number } | null;
+  nonTornano: { righe: number; euro: number } | null;
+  isLoading?: boolean;
+}
 
 interface Props {
   riepilogo?: MagazzinoRiepilogo;
@@ -36,10 +48,11 @@ interface Props {
   onCardClick?: (key: WarehouseInventoryMetricKey) => void;
   /** Card attualmente attiva (evidenziata). */
   activeKey?: WarehouseInventoryMetricKey | null;
+  controlli?: ControlliBolleRiepilogo;
 }
 
 
-export default function WarehouseInventoryStats({ riepilogo, visibleCards, onCardClick, activeKey, isLoading = false, canViewCosts = true }: Props) {
+export default function WarehouseInventoryStats({ riepilogo, visibleCards, onCardClick, activeKey, controlli, isLoading = false, canViewCosts = true }: Props) {
   const t = useT();
   const articoli = (n: number) => (n === 1 ? t("{n} articolo", { n }) : t("{n} articoli", { n }));
   const a = riepilogo?.articoli;
@@ -49,7 +62,11 @@ export default function WarehouseInventoryStats({ riepilogo, visibleCards, onCar
   const sottoScorta = a?.sotto_scorta ?? 0;
   const inArrivo = arrivo?.articoli ?? 0;
 
-  const cards = [
+  const bolle = (n: number) => (n === 1 ? t("{n} bolla", { n }) : t("{n} bolle", { n }));
+  const nf = controlli?.nonFatturate ?? null;
+  const nt = controlli?.nonTornano ?? null;
+
+  const cards: Array<{ key: WarehouseInventoryMetricKey; label: string; value: string; hint: string; icon: LucideIcon; accent: keyof typeof accentMap; loading?: boolean }> = [
     {
       key: "inventory_value" as const,
       label: t("Valore inventario"),
@@ -91,23 +108,43 @@ export default function WarehouseInventoryStats({ riepilogo, visibleCards, onCar
       icon: Euro,
       accent: senzaCosto > 0 ? ("red" as const) : ("emerald" as const),
     },
+    ...(nf ? [{
+      key: "non_fatturate" as const,
+      label: t("Arrivata, non fatturata"),
+      value: nf.valore > 0 ? formatCurrency(nf.valore) : nf.bolle > 0 ? bolle(nf.bolle) : "0",
+      hint: nf.bolle > 0 ? t("{bolle} senza fattura oltre i termini", { bolle: bolle(nf.bolle) }) : t("tutto fatturato"),
+      icon: FileWarning,
+      accent: nf.bolle > 0 ? ("amber" as const) : ("emerald" as const),
+      loading: controlli?.isLoading,
+    }] : []),
+    ...(nt ? [{
+      key: "non_tornano" as const,
+      label: t("Bolla e fattura non tornano"),
+      value: nt.righe > 0 ? formatCurrency(nt.euro) : "0",
+      hint: nt.righe > 0 ? (nt.righe === 1 ? t("1 riga da decidere") : t("{n} righe da decidere", { n: nt.righe })) : t("tutto torna"),
+      icon: Scale,
+      accent: nt.righe > 0 ? ("red" as const) : ("emerald" as const),
+      loading: controlli?.isLoading,
+    }] : []),
   ];
 
   const visible = new Set<WarehouseInventoryMetricKey>(
-    visibleCards ?? ["inventory_value", "stock_items", "low_stock", "incoming_7d"],
+    visibleCards ?? ["inventory_value", "stock_items", "low_stock", "incoming_7d", "non_fatturate", "non_tornano"],
   );
 
   const mostrate = cards.filter((card) => visible.has(card.key) && (canViewCosts || !["inventory_value", "missing_cost"].includes(card.key)));
 
-  // Sul telefono: tre riquadri su una riga, quattro in due righe da due. Con tre colonne
-  // fisse il quarto restava da solo su una riga.
+  // Sul telefono: tre riquadri su una riga, gli altri casi a due per riga. Con tre colonne
+  // fisse il quarto restava da solo su una riga; con sei, cifre ed etichette si sovrapponevano.
   return (
-    <div className={cn("grid gap-2 sm:grid-cols-4 sm:gap-3", mostrate.length % 3 === 0 ? "grid-cols-3" : "grid-cols-2")}>
-      {mostrate.map(({ key, ...card }) => (
+    <div className={cn("grid gap-2", mostrate.length === 3 ? "grid-cols-3" : "grid-cols-2",
+      // oltre quattro riquadri la griglia fissa schiacciava cifre ed etichette una sull'altra
+      mostrate.length > 4 ? "sm:flex sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-2" : "sm:grid-cols-4 sm:gap-3")}>
+      {mostrate.map(({ key, loading, ...card }) => (
         <KpiCard
           key={key}
           {...card}
-          isLoading={isLoading || !riepilogo}
+          isLoading={loading ?? (isLoading || !riepilogo)}
           onClick={onCardClick ? () => onCardClick(key) : undefined}
           active={activeKey === key}
         />

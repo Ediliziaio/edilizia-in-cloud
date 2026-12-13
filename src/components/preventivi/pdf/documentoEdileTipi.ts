@@ -15,13 +15,14 @@ import type { ChiaveBlocco, ContenutoBlocco } from "../../../../supabase/functio
 import type { VotoOnline } from "../../../../supabase/functions/_shared/recensioniOnline";
 import type { PaginaConTestata, TestataPagina } from "../../../../supabase/functions/_shared/testatePagine";
 export interface DocEdileVoce {
+  progressione_dati?: import("@/lib/preventivi/progressioneVoce").ProgressionePubblica | null;
   id: string;
   descrizione: string;
   unitaMisura: string | null;
-  quantita: number;
-  prezzoUnitario: number;
+  quantita: number | null;
+  prezzoUnitario: number | null;
   scontoPct?: number;
-  importo: number;
+  importo: number | null;
   /** Citazione della fonte del prezzo (base d'asta): discreta, solo se c'è. */
   fonte?: string | null;
   /** La foto del prodotto del listino, già incorporata (data URL): miniatura a sinistra della riga. Senza: niente. */
@@ -41,6 +42,7 @@ export interface DocEdileCapitolo {
 }
 
 export interface DocEdileTotali {
+  progressivo?: {totaleCompleto:boolean;subtotaleValorizzato:number;vociEconomicheAperte:number;indicativeIncluse:number};
   mostraSconti?: boolean;
   mostraScontiRiga?: boolean;
   imponibileLordo: number;

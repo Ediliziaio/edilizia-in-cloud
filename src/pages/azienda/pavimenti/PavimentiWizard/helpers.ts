@@ -25,8 +25,8 @@ export interface PavWizardStepDef {
 export const PAV_WIZARD_STEPS: readonly PavWizardStepDef[] = [
   { key: "cliente", label: "Cliente" },
   { key: "immobile", label: "Dati intervento" },
-  { key: "computo", label: "Computo" },
   { key: "media", label: "Foto" },
+  { key: "computo", label: "Computo" },
   { key: "economia", label: "Economia" },
   { key: "pdf", label: "PDF" },
 ];

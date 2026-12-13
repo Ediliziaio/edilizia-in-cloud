@@ -2,8 +2,15 @@ import "@testing-library/jest-dom";
 import { beforeEach } from "vitest";
 import { svuotaTutteLeMemorie } from "@/lib/memorieDaSvuotare";
 
-import.meta.env.VITE_SUPABASE_URL ??= "http://127.0.0.1:54321";
-import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ??= "test-publishable-key";
+// Il client dell'app nei test non parla MAI col database vero. Prima era `??=`: in CI (senza .env) andava
+// su 127.0.0.1, ma sul Mac Vite carica il .env e ogni componente non simulato interrogava la produzione
+// con id finti («c1», «operazione-globale», «r1»): centinaia di 400/401 al giorno nei registri (08/12/2026).
+// Le sonde dal vivo volute (superficieAnon, ivaCodici, attoreStorico…) leggono process.env e restano come sono.
+// Per puntare il client dell'app al database vero, apposta: EIC_TEST_DB_VERO=1.
+if (process.env.EIC_TEST_DB_VERO !== "1") {
+  import.meta.env.VITE_SUPABASE_URL = "http://127.0.0.1:54321";
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY = "test-publishable-key";
+}
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -33,7 +40,7 @@ Object.defineProperty(globalThis, "localStorage", {
   value: testStorage,
 });
 
-Object.defineProperty(window, "matchMedia", {
+if (typeof window !== "undefined") Object.defineProperty(window, "matchMedia", {
   writable: true,
   value: (query: string) => ({
     matches: false,

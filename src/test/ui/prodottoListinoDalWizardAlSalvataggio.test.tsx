@@ -136,7 +136,7 @@ describe.each(MODULI)("$slug: dal selettore al salvataggio", ({ slug, p, wizard 
     const nav = await screen.findByRole("navigation", { name: /Fasi del preventivo/ }, { timeout: 10_000 });
     fireEvent.click(within(nav).getByRole("button", { name: /^Computo/ }));
 
-    fireEvent.click(await screen.findByRole("button", { name: /Cerca voce/ }, { timeout: 10_000 }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Cerca nei listini$/ }, { timeout: 10_000 }));
     const dialogo = await screen.findByRole("dialog");
     const riga = (await within(dialogo).findByText("Piatto doccia in resina 120x80 cm", undefined, { timeout: 10_000 })).closest("li") as HTMLElement;
     // Nel selettore ha la sua foto.

@@ -13,7 +13,7 @@ function estrai(file: string, inizio: string, fine: string) {
 
 function esegui(codice: string, ambiente: Record<string, unknown>) {
   const js = ts.transpileModule(codice, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-  return runInNewContext(js, ambiente);
+  return runInNewContext(js, {t:(text:string)=>text,...ambiente});
 }
 
 describe("export schede clienti", () => {
@@ -57,7 +57,7 @@ describe("export schede clienti", () => {
 it("il solo avanzamento del rapportino attiva bozza e avviso di uscita", () => {
   const file = "src/pages/campo/CampoRapportino.tsx";
   const salva = estrai(file, "    if (bozzaAttivata.current ||", "\n  }, [bozzaCorrente");
-  const guardia = estrai(file, "  const datiInseriti =", "  const goBack");
+  const guardia = estrai(file, "  const datiInseriti =", "  const conferma = useConfirm");
   const modifica = estrai(file, "                    avanzamentoModificato.current = true;", "                  }}");
   const aggiornaBozza = vi.fn();
   const setPercentuale = vi.fn();
@@ -78,15 +78,14 @@ it("il solo avanzamento del rapportino attiva bozza e avviso di uscita", () => {
 
 it("la selezione di massa usa gli ID del filtro corrente anche a parità di conteggio", () => {
   const file = "src/pages/azienda/UnifiedTasks.tsx";
-  const codice = estrai(file, "  const selezioneVisibile", "  // Senza ordinamento per colonna") +
-    estrai(file, "  const toggleSelectAll", "\n  };") + "\n  };\ntoggleSelectAll();\n[...selezioneVisibile]";
-  const setSelectedIds = vi.fn((_ids: Set<string>) => {});
-  const visibili = esegui(codice, {
-    filteredTasks: [{ id: "c" }, { id: "d" }], selectedIds: new Set(["a", "b"]),
-    useMemo: (fn: () => unknown) => fn(), setSelectedIds,
-  });
-  expect(visibili).toEqual([]);
-  expect([...(setSelectedIds.mock.calls[0][0] as Set<string>)]).toEqual(["c", "d"]);
+  const codice=estrai(file,"  const selezioneVisibile","  const toggleSort") + "\nselectPage(); [...selezioneVisibile]";
+  const tasks=[{id:"c"},{id:"d"}];
+  const selectedIds=new Set(["a","b"]);
+  let next=new Set<string>();
+  const run=(ids:Set<string>)=>esegui(codice,{tasks,pageTasks:tasks,selectedIds:ids,setSelectedIds:(fn:(ids:Set<string>)=>Set<string>)=>{next=fn(ids)}});
+  expect(run(selectedIds)).toEqual([]);
+  expect(run(next)).toEqual(["c","d"]);
+  expect(run(next)).toEqual([]);
   expect(readFileSync(file, "utf8")).toContain("selectedIds={selezioneVisibile}");
 });
 
@@ -201,7 +200,7 @@ it.each([
 });
 
 it("il timeout nel leggere un nodo rinvia l'automazione e l'azione parte una sola volta", async () => {
-  const codice = estrai("supabase/functions/process-automation/index.ts", "      // Ripete solo la lettura.", "      // Execute the node");
+  const codice = estrai("supabase/functions/process-automation/index.ts", "      // Ripete solo la lettura.", "      // Resolve policy before reservations");
   const lettura = vi.fn().mockResolvedValueOnce({ error: { message: "timeout" } })
     .mockResolvedValueOnce({ data: { id: "nodo-a" } }).mockResolvedValueOnce({ data: null });
   const update = vi.fn(() => query);

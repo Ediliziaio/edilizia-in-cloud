@@ -1,6 +1,6 @@
 /**
- * Cantiere → Rapportini → Rendiconti al committente: il foglio per il committente, un rendiconto PER
- * GIORNO, coi prezzi. Nasce prendendo le voci di tutti i rapportini di quel giorno, o si scrive a mano;
+ * Cantiere → Rapportini → Rendiconti al committente: il foglio per il committente, più rendiconti anche nello stesso
+ * giorno, coi prezzi. Nasce prendendo le voci di tutti i rapportini di quel giorno, o si scrive a mano;
  * i confermati entrano nel rendiconto del periodo (Finanza → Rendiconto).
  *
  * 28/11/2026: stessa veste dell'elenco dei rapportini — tessera del giorno, colpo d'occhio in testa,
@@ -21,9 +21,11 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { formatCurrency } from "@/lib/formatters";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { cn } from "@/lib/utils";
 import {
-  elencoRendiconti, rendicontiDaRapportini, rendicontoDelGiorno, riassuntoTestata,
+  elencoRendiconti, salvaRendiconto, rendicontiDaRapportini, riassuntoTestata,
   type EsitoDaRapportini, type RendicontoGiornaliero, type StatoRendiconto,
 } from "@/lib/rendiconti/rendicontiGiornalieri";
 import {
@@ -55,8 +57,8 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
   const { canViewOrderAmounts, canEditOrders } = usePermissions();
   const [aperto, setAperto] = useState<{ id: string | null; trasporti?: boolean } | null>(null);
   const [prova, setProva] = useState<EsitoDaRapportini | null>(null);
-  // «Nuovo rendiconto» chiede prima il giorno: lo stesso giorno apre sempre lo stesso rendiconto.
-  const [scegliGiorno, setScegliGiorno] = useState<{ data: string; trasporti: boolean } | null>(null);
+  // «Nuovo rendiconto» chiede prima il giorno: ogni apertura crea un documento distinto, anche nello stesso giorno.
+  const [scegliGiorno, setScegliGiorno] = useState<{ data: string; trasporti: boolean; richiestaId: string } | null>(null);
   const [filtri, setFiltri] = useState<FiltriRendiconti>(FILTRI_RENDICONTI_VUOTI);
   const [quanti, setQuanti] = useState(10);
   const cambiaFiltri = (patch: Partial<FiltriRendiconti>) => { setFiltri((f) => ({ ...f, ...patch })); setQuanti(10); };
@@ -81,7 +83,7 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
     onError: (e) => toast.error(messaggioErrore(e, tr("Controllo non riuscito"))),
   });
   const apriGiorno = useMutation({
-    mutationFn: (s: { data: string; trasporti: boolean }) => rendicontoDelGiorno(orderId, s.data).then((r) => ({ r, trasporti: s.trasporti })),
+    mutationFn: (s: { data: string; trasporti: boolean; richiestaId: string }) => salvaRendiconto({ order_id: orderId, data: s.data, descrizione_lavori: "", note: "", righe: [], richiesta_id: s.richiestaId }).then((id) => ({ r: { id, aggiunti: 0, rapportini: 0 }, trasporti: s.trasporti })),
     onSuccess: ({ r, trasporti }) => {
       setScegliGiorno(null);
       if (r.aggiunti > 0) toast.success(tr("Prese le voci di {n} rapportini", { n: r.rapportini }));
@@ -140,6 +142,19 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
     return out;
   }, [filtrati, quanti]);
 
+  // Ordinando col clic sulla testa i giorni si riordinano dentro il loro mese: i titoli dei mesi restano.
+  const ORDINE_STATO: Record<StatoRendiconto, number> = { bozza: 0, confermato: 1, annullato: 2 };
+  const tab = useTabellaAScelta<RendicontoGiornaliero>("commessa_rendiconti_giornalieri", [
+    { chiave: "giorno", titolo: tr("Giorno"), prima: true, classe: "w-28 px-3", valore: (r) => r.data },
+    { chiave: "numero", titolo: tr("N."), destra: true, classe: "w-12", valore: (r) => r.numero },
+    { chiave: "lavori", titolo: tr("Lavori"), valore: (r) => r.descrizione_lavori?.trim() || null },
+    { chiave: "contenuto", titolo: tr("Contenuto"), classe: "w-40 max-md:hidden", valore: (r) => r.righe },
+    { chiave: "origine", titolo: tr("Origine"), classe: "w-44 max-lg:hidden", valore: (r) => r.rapportini },
+    { chiave: "totale", titolo: tr("Totale"), destra: true, classe: "w-28", valore: (r) => r.totale },
+    { chiave: "stato", titolo: tr("Stato"), classe: "w-24", valore: (r) => ORDINE_STATO[r.stato] },
+    { chiave: "pdf", titolo: tr("PDF"), ultima: true, destra: true, classe: "w-16" },
+  ]);
+
   if (!canViewOrderAmounts) {
     return (
       <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
@@ -165,10 +180,10 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
         <div className="flex flex-wrap items-center gap-2">
           {canEditOrders && (
             <>
-              <Button size="sm" className="h-9" onClick={() => setScegliGiorno({ data: oggi(), trasporti: false })}>
+              <Button size="sm" className="h-9" onClick={() => setScegliGiorno({ richiestaId: crypto.randomUUID(), data: oggi(), trasporti: false })}>
                 <Plus className="mr-1.5 h-4 w-4" />{tr("Rendiconto lavori")}
               </Button>
-              <Button size="sm" variant="outline" className="h-9" onClick={() => setScegliGiorno({ data: oggi(), trasporti: true })}>
+              <Button size="sm" variant="outline" className="h-9" onClick={() => setScegliGiorno({ richiestaId: crypto.randomUUID(), data: oggi(), trasporti: true })}>
                 <Truck className="mr-1.5 h-4 w-4" />{tr("Rendiconto trasporti")}
               </Button>
               <Button type="button" variant="outline" size="sm" className="h-9 gap-1.5" disabled={calcola.isPending} onClick={() => calcola.mutate()}>
@@ -277,45 +292,39 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
                  I mesi sono righe di separazione dentro la stessa tabella, così le colonne non si
                  spostano passando da un mese all'altro. Sul telefono restano le colonne che contano. */
               <div className="overflow-x-auto rounded-lg border bg-card">
+                <div className="flex justify-end border-b px-2 py-1"><SceltaColonne colonne={tab.scelta} compatto /></div>
                 <table className="w-full table-fixed border-collapse text-sm">
                   <caption className="sr-only">{tr("Rendiconti al committente")}</caption>
                   <thead>
-                    <tr className="border-b bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
-                      <th scope="col" className="w-28 px-3 py-1.5 text-left font-medium">{tr("Giorno")}</th>
-                      <th scope="col" className="w-12 px-2 py-1.5 text-right font-medium">{tr("N.")}</th>
-                      <th scope="col" className="px-2 py-1.5 text-left font-medium">{tr("Lavori")}</th>
-                      <th scope="col" className="w-40 px-2 py-1.5 text-left font-medium max-md:hidden">{tr("Contenuto")}</th>
-                      <th scope="col" className="w-44 px-2 py-1.5 text-left font-medium max-lg:hidden">{tr("Origine")}</th>
-                      <th scope="col" className="w-28 px-2 py-1.5 text-right font-medium">{tr("Totale")}</th>
-                      <th scope="col" className="w-24 px-2 py-1.5 text-left font-medium">{tr("Stato")}</th>
-                      <th scope="col" className="w-16 px-2 py-1.5 text-right font-medium">{tr("PDF")}</th>
-                    </tr>
+                    <tr className="border-b bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">{tab.teste("px-2 py-1.5 font-medium")}</tr>
                   </thead>
                   {gruppi.map((gruppo) => (
                     <tbody key={gruppo.mese}>
                       <tr className="border-y bg-slate-50/70">
-                        <th scope="colgroup" colSpan={5} className="px-3 py-1 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                          {gruppo.etichetta}
+                        <th scope="colgroup" colSpan={tab.quante} className="px-3 py-1 text-left">
+                          <span className="flex items-center justify-between gap-3">
+                            <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">{gruppo.etichetta}</span>
+                            <span className="text-xs font-normal text-slate-500">
+                              <span className="tabular-nums">{formatCurrency(gruppo.euro)}</span>
+                              <span className="ml-3">{tr(gruppo.totale === 1 ? "{n} rendiconto" : "{n} rendiconti", { n: gruppo.totale })}</span>
+                            </span>
+                          </span>
                         </th>
-                        <td className="px-2 py-1 text-right text-xs tabular-nums text-slate-500">{formatCurrency(gruppo.euro)}</td>
-                        <td colSpan={2} className="px-2 py-1 text-right text-xs text-slate-500">
-                          {tr(gruppo.totale === 1 ? "{n} rendiconto" : "{n} rendiconti", { n: gruppo.totale })}
-                        </td>
                       </tr>
-                      {gruppo.righe.map((r) => (
+                      {tab.ordina(gruppo.righe).map((r) => (
                         <tr key={r.id}
                           className={cn("cursor-pointer border-b last:border-b-0 align-middle hover:bg-slate-50 focus-within:bg-slate-50",
-                            r.stato === "annullato" && "opacity-60")}>
-                          <td className="whitespace-nowrap px-3 py-1.5">
+                            r.stato === "annullato" && "opacity-60")}>{tab.celle({
+                          giorno: <td className="whitespace-nowrap px-3 py-1.5">
                             <button type="button" onClick={() => setAperto({ id: r.id })}
                               className="text-left tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
                               <span className={cn("inline-block rounded px-1.5 py-0.5 font-medium ring-1", TESSERA_STATO[r.stato])}>
                                 {fmtSafeDate(r.data, "dd/MM/yyyy")}
                               </span>
                             </button>
-                          </td>
-                          <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono text-xs text-muted-foreground">{r.numero}</td>
-                          <td className="overflow-hidden px-2 py-1.5">
+                          </td>,
+                          numero: <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono text-xs text-muted-foreground">{r.numero}</td>,
+                          lavori: <td className="overflow-hidden px-2 py-1.5">
                             <button type="button" onClick={() => setAperto({ id: r.id })}
                               className="flex w-full min-w-0 items-center gap-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
                               <span dir="auto" className="truncate font-medium">{r.descrizione_lavori?.trim() || riassuntoTestata(r, tr)}</span>
@@ -327,14 +336,14 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
                                 </span>
                               )}
                             </button>
-                          </td>
-                          <td className="truncate whitespace-nowrap px-2 py-1.5 text-xs text-slate-600 max-md:hidden">
+                          </td>,
+                          contenuto: <td className="truncate whitespace-nowrap px-2 py-1.5 text-xs text-slate-600 max-md:hidden">
                             <span>{riassuntoTestata(r, tr)}</span>
                             <span className="ml-2 text-muted-foreground">{r.righe === 1 ? tr("1 riga") : tr("{n} righe", { n: r.righe })}</span>
-                          </td>
-                          {/* Gli avvisi su una riga sola, corti: per esteso nel titolo, così la colonna
-                              dei lavori non si stringe per far posto a una frase. */}
-                          <td className="truncate whitespace-nowrap px-2 py-1.5 text-xs text-slate-600 max-lg:hidden">
+                          </td>,
+                          // Gli avvisi su una riga sola, corti: per esteso nel titolo, così la colonna
+                          // dei lavori non si stringe per far posto a una frase.
+                          origine: <td className="truncate whitespace-nowrap px-2 py-1.5 text-xs text-slate-600 max-lg:hidden">
                             {r.rapportini > 0 && <span className="mr-2">{r.rapportini === 1 ? tr("da 1 rapp.") : tr("da {n} rapp.", { n: r.rapportini })}</span>}
                             {r.rapportini_nuovi > 0 && (
                               <span className="mr-2 font-medium text-amber-700" title={tr("Rapportini di questo giorno non ancora dentro: aprilo e prendi le loro voci")}>
@@ -348,15 +357,15 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
                             )}
                             {r.senza_prezzo > 0 && <span className="mr-2 font-medium text-amber-700">{tr("{n} senza prezzo", { n: r.senza_prezzo })}</span>}
                             {r.sal_id && <span className="text-blue-800" title={tr("Il giorno è dentro il rendiconto del periodo: non si modifica più")}>{tr("nel periodo")}</span>}
-                          </td>
-                          <td className="whitespace-nowrap px-2 py-1.5 text-right font-semibold tabular-nums">{formatCurrency(r.totale)}</td>
-                          <td className="whitespace-nowrap px-2 py-1.5">
+                          </td>,
+                          totale: <td className="whitespace-nowrap px-2 py-1.5 text-right font-semibold tabular-nums">{formatCurrency(r.totale)}</td>,
+                          stato: <td className="whitespace-nowrap px-2 py-1.5">
                             <span className={cn("rounded border px-1.5 text-[10px]", colore[r.stato])}>{nomeStato[r.stato]}</span>
-                          </td>
-                          <td className="whitespace-nowrap px-2 py-1.5 text-right">
+                          </td>,
+                          pdf: <td className="whitespace-nowrap px-2 py-1.5 text-right">
                             {r.stato !== "annullato" && <PulsantePdfRendiconto rendicontoId={r.id} className="h-7 px-2 text-xs" />}
-                          </td>
-                        </tr>
+                          </td>,
+                        })}</tr>
                       ))}
                     </tbody>
                   ))}

@@ -42,6 +42,16 @@ describe("Stato della commessa", () => {
     expect(change).toHaveBeenCalledExactlyOnceWith("c");
   });
 
+  it("mostra la pipeline e la sua fase separatamente dallo stato generale, senza modifiche all'apertura", () => {
+    const change = draw({ pipelineName: "Ristrutturazioni", pipelinePhase: "Sopralluogo" });
+    expect(screen.getByText("Pipeline: Ristrutturazioni · Sopralluogo")).toBeVisible();
+    apriMenu();
+    expect(screen.getByText("Pipeline di riferimento")).toBeVisible();
+    expect(screen.getByText("Fase: Sopralluogo")).toBeVisible();
+    expect(screen.getByRole("menuitem", { name: /In corso \(attuale\)/ })).toHaveAttribute("data-disabled");
+    expect(change).not.toHaveBeenCalled();
+  });
+
   it("la spunta viene dallo storico, non dall'ordine degli stati", () => {
     draw({ currentStatusId: "c", statusHistory: [storico[1]] });
     apriMenu();

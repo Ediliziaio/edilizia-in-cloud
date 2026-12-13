@@ -32,6 +32,7 @@ import { SupplierSelect } from "@/components/orders/SupplierSelect";
 import { OrderSelectCombobox } from "@/components/warehouse/OrderSelectCombobox";
 import { WarehouseSelect } from "@/components/warehouse/WarehouseSelect";
 import { PrezziDaFatturaCard } from "@/components/ddt/PrezziDaFatturaCard";
+import { DiscordanzeBolla } from "@/components/ddt/DiscordanzeBolla";
 import { supabase } from "@/integrations/supabase/client";
 import { useConsegneDDT } from "@/hooks/useConsegneDDT";
 import { useQuoteRicezioniDDT } from "@/hooks/useQuoteRicezioniDDT";
@@ -92,16 +93,22 @@ export function CollegamentiDDTCard({
   const altreCommesse = [
     ...new Set((consegne.data ?? []).map((c) => c.order_id).filter((id): id is string => !!id && id !== commessaPrincipaleId)),
   ].sort();
+  // I codici arrivano già con le consegne (orders(order_code)); la lettura a parte resta solo per
+  // quelli che mancano, così la scheda non mostra «Commessa» senza codice mentre aspetta.
+  const codiciConsegne = new Map(
+    (consegne.data ?? []).flatMap((c) => (c.order_id && c.orders?.order_code ? [[c.order_id, c.orders.order_code] as [string, string]] : [])),
+  );
+  const codiciMancanti = altreCommesse.filter((id) => !codiciConsegne.has(id));
   const codici = useQuery({
-    queryKey: ["ddt-commesse-consegne", ddt.company_id, altreCommesse],
-    enabled: altreCommesse.length > 0,
+    queryKey: ["ddt-commesse-consegne", ddt.company_id, codiciMancanti],
+    enabled: codiciMancanti.length > 0,
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("orders")
         .select("id,order_code")
         .eq("company_id", ddt.company_id)
-        .in("id", altreCommesse);
+        .in("id", codiciMancanti);
       if (error) throw error;
       return new Map((data ?? []).map((o) => [o.id, o.order_code ?? ""]));
     },
@@ -109,7 +116,7 @@ export function CollegamentiDDTCard({
   const commesse = commesseDellaBolla(
     commessaPrincipaleId ? { id: commessaPrincipaleId, codice: commessaPrincipaleCodice } : null,
     consegne.data ?? [],
-    codici.data ?? new Map(),
+    new Map([...codiciConsegne, ...(codici.data ?? new Map<string, string>())]),
   );
 
   const fatture = useQuery<FatturaCollegata[]>({
@@ -290,6 +297,11 @@ export function CollegamentiDDTCard({
                       <Link to={`/azienda/ordini/${c.id}`} className="font-medium text-primary hover:underline">
                         {c.codice || t("Commessa")}
                       </Link>
+                      {c.principale && ddt.orders?.deleted_at && (
+                        <Badge variant="outline" className="border-amber-300 bg-amber-50 text-[10px] text-amber-800">
+                          {t("nel cestino")}
+                        </Badge>
+                      )}
                       {commesse.length > 1 && (
                         <span className="text-xs text-muted-foreground">
                           {c.principale ? t("della bolla") : ""}
@@ -382,6 +394,7 @@ export function CollegamentiDDTCard({
               {collegaFattura && ddt.supplier_id && (
                 <ScegliFattura ddt={ddt} onChiudi={() => setCollegaFattura(false)} />
               )}
+              <DiscordanzeBolla ddtId={ddt.id} />
             </Voce>
           </dl>
         )}

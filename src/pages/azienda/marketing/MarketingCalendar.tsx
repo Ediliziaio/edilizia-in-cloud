@@ -49,6 +49,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { cn } from "@/lib/utils";
 import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { supabase } from "@/integrations/supabase/client";
+import { commercialRpc } from "@/lib/commercial/api";
 import { loadArchivedOrderIds, excludeArchivedOrders } from "@/lib/orders/archivedOrderScope";
 import { useAuth } from "@/contexts/AuthContext";
 import { queryKeys } from "@/lib/queryKeys";
@@ -231,9 +232,21 @@ export default function MarketingCalendar() {
     [currentDate]
   );
 
+  // Le condivisioni esplicite del calendario si aggiungono ai propri appuntamenti.
+  // La RPC controlla sia il permesso sia il modulo dei calendari riservati.
+  const { data: sharedCalendarIds = [] } = useQuery({
+    queryKey: ["marketing-shared-calendar-ids", companyId, user?.id],
+    queryFn: async () => {
+      if (!companyId) return [] as string[];
+      return await commercialRpc<string[]>("marketing_shared_calendar_ids", { p_company_id: companyId });
+    },
+    enabled: !!companyId && !!user?.id && permissions.onlyAssigned,
+    staleTime: 60 * 1000,
+  });
+
   // Fetch calendars
   const { data: calendars = [], error: calendarsError, refetch: refetchCalendars } = useQuery({
-    queryKey: ["marketing-calendars", companyId, permissions.onlyAssigned, user?.id],
+    queryKey: ["marketing-calendars", companyId, permissions.onlyAssigned, user?.id, sharedCalendarIds],
     queryFn: async () => {
       if (!companyId) return [];
       let q = supabase
@@ -244,7 +257,11 @@ export default function MarketingCalendar() {
       // Ruolo ristretto (only_assigned): nel filtro vede solo i calendari di cui
       // è owner. (I suoi appuntamenti restano comunque visibili: per i ristretti
       // il sotto-filtro calendario è bypassato — vedi filteredAppointments.)
-      if (permissions.onlyAssigned && user?.id) q = q.eq("owner_id", user.id);
+      if (permissions.onlyAssigned && user?.id) {
+        q = sharedCalendarIds.length
+          ? q.or(`owner_id.eq.${user.id},id.in.(${sharedCalendarIds.join(",")})`)
+          : q.eq("owner_id", user.id);
+      }
       const { data, error } = await q.order("name");
       if (error) throw error;
       return data || [];
@@ -426,7 +443,7 @@ export default function MarketingCalendar() {
 
   // Fetch appointments with date range filter
   const { data: rawAppointments = [], isLoading: appuntamentiInCaricamento, error: appointmentsError, refetch: refetchAppointments } = useQuery({
-    queryKey: ["marketing-appointments", companyId, dateRange.start, dateRange.end, permissions.onlyAssigned, user?.id, showOperativi, activeTab === "map"],
+    queryKey: ["marketing-appointments", companyId, dateRange.start, dateRange.end, permissions.onlyAssigned, user?.id, showOperativi, activeTab === "map", sharedCalendarIds],
     queryFn: async () => {
       if (!companyId) return [];
       const archivedIds = await loadArchivedOrderIds(companyId);
@@ -446,7 +463,9 @@ export default function MarketingCalendar() {
       }
       // Permission enforcement: restrict to assigned appointments only
       if (permissions.onlyAssigned && user?.id) {
-        query = query.eq("assigned_to", user.id);
+        query = sharedCalendarIds.length
+          ? query.or(`assigned_to.eq.${user.id},calendar_id.in.(${sharedCalendarIds.join(",")})`)
+          : query.eq("assigned_to", user.id);
       }
       query = excludeArchivedOrders(query, archivedIds, "order_id");
       const { data, error } = await query;
@@ -457,8 +476,9 @@ export default function MarketingCalendar() {
     // La query leggera del giorno si aggiorna in parallelo.
     placeholderData: (precedenti, queryPrecedente) => {
       if (activeTab !== "map" || !precedenti || !queryPrecedente) return undefined;
-      const [, azienda, da, a, assegnati, utente, operativi] = queryPrecedente.queryKey;
+      const [, azienda, da, a, assegnati, utente, operativi, , precedentiCondivisi] = queryPrecedente.queryKey;
       if (azienda !== companyId || utente !== user?.id || assegnati !== permissions.onlyAssigned || operativi !== showOperativi ||
+          JSON.stringify(precedentiCondivisi) !== JSON.stringify(sharedCalendarIds) ||
           typeof da !== "string" || typeof a !== "string" || da > dateRange.start || a < dateRange.end) return undefined;
       return precedenti.filter(r => r.appointment_date >= dateRange.start && r.appointment_date <= dateRange.end);
     },
@@ -984,7 +1004,7 @@ export default function MarketingCalendar() {
     // 2026-05-27 (audit fix): queryKey deve includere showOperativi, altrimenti
     // l'optimistic update scrive su una key che nessuna view sta osservando
     // → l'item rimbalza alla vecchia posizione fino al refetch.
-    const queryKey = ["marketing-appointments", companyId, dateRange.start, dateRange.end, permissions.onlyAssigned, user?.id, showOperativi, false];
+    const queryKey = ["marketing-appointments", companyId, dateRange.start, dateRange.end, permissions.onlyAssigned, user?.id, showOperativi, false, sharedCalendarIds];
     const previousData = queryClient.getQueryData<any[]>(queryKey);
     queryClient.setQueryData<any[]>(queryKey, (old) => {
       if (!old) return old;
@@ -1061,7 +1081,7 @@ export default function MarketingCalendar() {
     // showOperativi nei deps: la queryKey dell'optimistic update lo contiene —
     // senza, dopo un toggle il drop scriveva sulla cache key VECCHIA e l'item
     // "rimbalzava" alla posizione precedente fino al refetch.
-  }, [appointments, refetchAppointments, queryClient, companyId, dateRange.start, dateRange.end, permissions.onlyAssigned, user?.id, showOperativi, syncExternalCalendarsForAppointment]);
+  }, [appointments, refetchAppointments, queryClient, companyId, dateRange.start, dateRange.end, permissions.onlyAssigned, user?.id, showOperativi, sharedCalendarIds, syncExternalCalendarsForAppointment]);
 
   // ── Resize handler ── (stesso pattern optimistic update)
   const handleResizeAppointment = useCallback(async (appointmentId: string, newEndTime: string) => {
@@ -1071,7 +1091,7 @@ export default function MarketingCalendar() {
     // 2026-05-27 (audit fix): queryKey deve includere showOperativi, altrimenti
     // l'optimistic update scrive su una key che nessuna view sta osservando
     // → l'item rimbalza alla vecchia posizione fino al refetch.
-    const queryKey = ["marketing-appointments", companyId, dateRange.start, dateRange.end, permissions.onlyAssigned, user?.id, showOperativi, false];
+    const queryKey = ["marketing-appointments", companyId, dateRange.start, dateRange.end, permissions.onlyAssigned, user?.id, showOperativi, false, sharedCalendarIds];
     const previousData = queryClient.getQueryData<any[]>(queryKey);
     // Guard: il drag-resize bypassa la validazione del dialog → evita di salvare
     // un orario di fine ≤ inizio (range non valido).
@@ -1109,7 +1129,7 @@ export default function MarketingCalendar() {
     queryClient.invalidateQueries({ queryKey: ["contact_future_appointment"] });
     queryClient.invalidateQueries({ queryKey: ["appointments_for_slot"] });
     // showOperativi nei deps per lo stesso motivo del drop (queryKey optimistic).
-  }, [refetchAppointments, queryClient, companyId, dateRange.start, dateRange.end, permissions.onlyAssigned, user?.id, showOperativi, syncExternalCalendarsForAppointment]);
+  }, [refetchAppointments, queryClient, companyId, dateRange.start, dateRange.end, permissions.onlyAssigned, user?.id, showOperativi, sharedCalendarIds, syncExternalCalendarsForAppointment]);
 
   // 2026-05-26: il sync resta INLINE — niente più navigate. Se non c'è
   // connessione mostriamo solo toast con CTA "Apri impostazioni" che apre

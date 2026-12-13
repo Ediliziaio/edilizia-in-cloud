@@ -121,14 +121,14 @@ export function GuscioEdile({
 
       {/* Testata: codice, stato, cliente, salvataggio. Non è fissa: la barra delle fasi sotto sì. */}
       <div className="border-b bg-white">
-        <div className="flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
+        <div className="flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3 lg:py-2">
           {/* Spenta mentre si salva: la freccia aspetta il salvataggio, e ogni clic in più ne metteva un altro in coda. */}
           <Button
             variant="ghost"
             size="icon"
             onClick={testata.onEsci}
             disabled={statoSalvataggio === "salvando"}
-            className="size-11 shrink-0"
+            className="size-11 shrink-0 lg:size-9"
             aria-label={t("Esci dal preventivo")}
           >
             <ArrowLeft className="h-4 w-4" />
@@ -175,6 +175,7 @@ export function GuscioEdile({
 
       {/* Fissa in alto, col totale sempre in vista. Da telefono: pillole col nome corto. */}
       <BarraFasi
+        compatta
         className={cn("sticky z-30", STICKY_ALTO)}
         passi={passi}
         corrente={corrente}

@@ -16,6 +16,7 @@ export interface ConsegnaDdt {
   unita_misura: string;
   created_at: string;
   warehouses?: { name: string } | null;
+  orders?: { order_code: string | null } | null;
 }
 export function useConsegneDDT(companyId: string, ddtId: string) {
   return useQuery<ConsegnaDdt[]>({
@@ -24,7 +25,7 @@ export function useConsegneDDT(companyId: string, ddtId: string) {
     queryFn: async () => {
       const { data, error } = await documentiDb
         .from("ddt_consegne")
-        .select("*,warehouses(name)")
+        .select("*,warehouses(name),orders(order_code)")
         .eq("company_id", companyId)
         .eq("ddt_id", ddtId)
         .order("created_at")

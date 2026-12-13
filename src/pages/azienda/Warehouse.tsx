@@ -90,7 +90,8 @@ import type { InventoryFilter } from "@/lib/magazzino/filtriInventario";
 import { OperationalSummary } from "@/components/shared/OperationalSummary";
 import WarehouseStats, { type WarehouseOrderMetricKey } from "@/components/warehouse/WarehouseStats";
 import { useMagazzinoRiepilogo } from "@/hooks/useMagazzinoRiepilogo";
-import WarehouseInventoryStats, { type WarehouseInventoryMetricKey } from "@/components/warehouse/WarehouseInventoryStats";
+import { useBolleNonFatturate, useDiscordanzeBolle, usePuoVedereControlliBolle } from "@/hooks/useControlliBolle";
+import WarehouseInventoryStats, { type ControlliBolleRiepilogo, type WarehouseInventoryMetricKey } from "@/components/warehouse/WarehouseInventoryStats";
 import WarehouseKanbanView from "@/components/warehouse/WarehouseKanbanView";
 import WarehouseCalendarView from "@/components/warehouse/WarehouseCalendarView";
 import WarehouseListView from "@/components/warehouse/WarehouseListView";
@@ -170,6 +171,8 @@ type MetricPreferences = {
   order: WarehouseOrderMetricKey[];
   inventory: WarehouseInventoryMetricKey[];
   materialCards: MaterialMetricCard[];
+  /** L8: i riquadri dei controlli bolla/fattura sono già stati proposti a questa scelta. */
+  controlliBolle?: boolean;
 };
 
 const DEFAULT_ORDER_METRICS: WarehouseOrderMetricKey[] = [
@@ -184,7 +187,13 @@ const DEFAULT_INVENTORY_METRICS: WarehouseInventoryMetricKey[] = [
   "stock_items",
   "low_stock",
   "incoming_7d",
+  "non_fatturate",
+  "non_tornano",
 ];
+
+// L8 (07/12/2026): i due controlli bolla/fattura entrano anche nelle scelte già salvate,
+// una volta sola; chi poi li toglie non se li ritrova.
+const CONTROLLI_BOLLE_METRICS: WarehouseInventoryMetricKey[] = ["non_fatturate", "non_tornano"];
 
 // «Quantità totale», «Materiali critici» e «In esaurimento» tolti il 22/10:
 // la prima sommava pezzi, metri e chili; le altre due ripetevano «sotto
@@ -198,6 +207,7 @@ const DEFAULT_METRIC_PREFERENCES: MetricPreferences = {
   order: DEFAULT_ORDER_METRICS,
   inventory: DEFAULT_INVENTORY_METRICS,
   materialCards: [],
+  controlliBolle: true,
 };
 
 const ORDER_METRIC_LABELS: Record<WarehouseOrderMetricKey, string> = {
@@ -213,6 +223,8 @@ const INVENTORY_METRIC_LABELS: Record<WarehouseInventoryMetricKey, string> = {
   low_stock: "Sotto scorta",
   incoming_7d: "In arrivo",
   missing_cost: "Senza costo",
+  non_fatturate: "Arrivata, non fatturata",
+  non_tornano: "Bolla e fattura non tornano",
 };
 
 const LocalWarehouseShell = import.meta.env.DEV ? lazy(() => import("../../../dev/magazzino-local/LocalWarehouseShell")) : null;
@@ -290,6 +302,20 @@ function WarehousePage() {
     effectiveCompany,
   } = useWarehouseData();
   // i riquadri si contano nel database su tutti i dati, non sulla pagina mostrata
+  // L8: arrivata e non fatturata, bolla e fattura che non tornano (di tutta l'azienda).
+  const puoControlliBolle = usePuoVedereControlliBolle();
+  const bolleNonFatturate = useBolleNonFatturate();
+  const discordanzeBolle = useDiscordanzeBolle();
+  const controlliBolle = useMemo<ControlliBolleRiepilogo | undefined>(() => {
+    if (!puoControlliBolle) return undefined;
+    const nf = bolleNonFatturate.data ? [...bolleNonFatturate.data.values()] : [];
+    const nt = discordanzeBolle.data ?? [];
+    return {
+      nonFatturate: bolleNonFatturate.isError ? null : { bolle: nf.length, valore: nf.reduce((s, b) => s + Number(b.valore ?? 0), 0) },
+      nonTornano: discordanzeBolle.isError ? null : { righe: nt.length, euro: nt.reduce((s, r) => s + Math.abs(Number(r.differenza_euro ?? 0)), 0) },
+      isLoading: bolleNonFatturate.isLoading || discordanzeBolle.isLoading,
+    };
+  }, [puoControlliBolle, bolleNonFatturate.data, bolleNonFatturate.isError, bolleNonFatturate.isLoading, discordanzeBolle.data, discordanzeBolle.isError, discordanzeBolle.isLoading]);
   const { data: riepilogo, isLoading: riepilogoLoading, isError: riepilogoError, isFetching: riepilogoFetching, refetch: refetchRiepilogo } = useMagazzinoRiepilogo(warehouseFilter ?? null);
   // Mobile: lista, da comprare, inventario e movimenti.
   const isMobile = useIsMobile();
@@ -350,9 +376,11 @@ function WarehousePage() {
             ALL_INVENTORY_METRICS.includes(key as WarehouseInventoryMetricKey),
           );
           // chi aveva scelto solo riquadri tolti non deve ritrovarsi senza numeri
-          return scelti && scelti.length > 0 ? scelti : DEFAULT_INVENTORY_METRICS;
+          if (!scelti || scelti.length === 0) return DEFAULT_INVENTORY_METRICS;
+          return parsed.controlliBolle ? scelti : [...scelti, ...CONTROLLI_BOLLE_METRICS.filter((k) => !scelti.includes(k))];
         })(),
         materialCards: Array.isArray(parsed.materialCards) ? parsed.materialCards : [],
+        controlliBolle: true,
       };
   });
 
@@ -515,6 +543,11 @@ function WarehousePage() {
 
   // Ogni numero apre l'elenco corrispondente; il riordino resta un'azione esplicita.
   const handleInventoryCardClick = (key: WarehouseInventoryMetricKey) => {
+    // i controlli bolla/fattura si guardano sull'elenco dei DDT, già filtrato
+    if (key === "non_fatturate" || key === "non_tornano") {
+      navigate(`/azienda/ordini?tab=ddt&ddt_focus=${key}`);
+      return;
+    }
     setStockMetricFilter(viewMode === "stock" && stockMetricFilter === key ? "all" : key);
     setViewMode("stock");
   };
@@ -870,7 +903,7 @@ function WarehousePage() {
           {gruppoAttivo === "preparare" ? (
             <WarehouseStats riepilogo={riepilogo?.righe} activeFilter={activeStatsFilter} onCardClick={handleStatsCardClick} isLoading={riepilogoLoading} canViewCosts={canViewCosts} visibleCards={metricPreferences.order} />
           ) : (
-            <WarehouseInventoryStats riepilogo={riepilogo} visibleCards={metricPreferences.inventory} onCardClick={handleInventoryCardClick} activeKey={viewMode === "stock" && stockMetricFilter !== "all" ? stockMetricFilter : null} isLoading={riepilogoLoading} canViewCosts={canViewCosts} />
+            <WarehouseInventoryStats riepilogo={riepilogo} visibleCards={metricPreferences.inventory} onCardClick={handleInventoryCardClick} activeKey={viewMode === "stock" && stockMetricFilter !== "all" ? stockMetricFilter : null} isLoading={riepilogoLoading} canViewCosts={canViewCosts} controlli={controlliBolle} />
           )}
           {!isStockLoading && !isStockError && materialMetricCards.length > 0 && (
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

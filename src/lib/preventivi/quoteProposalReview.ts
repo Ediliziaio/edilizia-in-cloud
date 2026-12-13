@@ -13,6 +13,7 @@ export function readQuotePriceProvenance(raw: unknown): QuotePriceProvenance {
 }
 export function quotePriceLabel(line: ChatLine): string {
   if (line.price == null) return 'Prezzo da completare';
+  if (line.pricing?.origin === 'company' && line.pricing.basis.startsWith('Storico preventivo')) return 'Prezzo storico · da verificare';
   if (line.pricing) return ({ manual: 'Prezzo manuale', company: 'Prezzo aziendale dichiarato', supplier: 'Offerta fornitore dichiarata', 'ai-estimate': 'Stima AI indicativa', demo: 'Esempio dimostrativo' })[line.pricing.origin];
   if (line.original.quantityBasis.startsWith('ESEMPIO A BUDGET')) return 'Esempio dimostrativo';
   if (line.reference && line.price === line.reference.price) return 'Riferimento di prezzario · corrispondenza da verificare';

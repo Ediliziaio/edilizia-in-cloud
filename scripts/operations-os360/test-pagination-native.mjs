@@ -1,0 +1,33 @@
+import {readFileSync}from'node:fs';import{resolve}from'node:path';import{pathToFileURL}from'node:url';import assert from'node:assert/strict';
+import{paginationFixtureSql,demoCompany as C,demoUser as U}from'./pagination-fixture.mjs';
+const{default:pg}=await import(pathToFileURL(resolve('work/commercial-access/postgres-tool/node_modules/pg/lib/index.js')).href);
+const opts={host:'127.0.0.1',port:6547,user:'postgres',password:'isolated-os360-only'};
+const admin=new pg.Client({...opts,database:'postgres'});await admin.connect();const name='os360_page_'+Date.now();await admin.query('create database '+name);const db=new pg.Client({...opts,database:name});await db.connect();let passed=0;
+try{await db.query(paginationFixtureSql(50000));await db.query(readFileSync('docs/operations-os360/2026-12-03/sql-candidates/attivita-elenco-pagina.sql','utf8'));
+await db.query(`insert into company_task_statuses values('${C}','custom_fatta','done',50),('${C}','custom_verifica','review',30);update tasks set status='custom_fatta',completed_at='2026-12-03'where sort_order=1;update tasks set status='custom_verifica'where sort_order=2;`);
+await db.query(`set role authenticated;set "test.user"='${U}';set test.company='${C}';set test.admin='yes';`);
+const page=async(filters={},offset=0,limit=50,team=true)=>{const r=await db.query('select public.attivita_elenco_pagina($1,$2,$3,$4,$5,$6)as v',[C,filters,offset,limit,team,'2026-12-04']);return r.rows[0].v};
+async function test(label,fn){await fn();passed++;console.log('PASS '+label)}
+await test('50k rows: bounded 50 IDs, global counts',async()=>{const p=await page({status:'all'});assert.equal(p.ids.length,50);assert.equal(p.total,50000);assert.equal(p.filtered_total,50000);assert.equal(p.stats.active,49999);});
+await test('page 2 stable and disjoint',async()=>{const a=await page({status:'all'}),b=await page({status:'all'},50);assert.equal(b.ids.length,50);assert(!b.ids.some(id=>a.ids.includes(id)));});
+await test('custom review semantic filter and counter',async()=>{const p=await page({status:'review-stage'});assert.equal(p.filtered_total,1);assert.equal(p.stats.inReview,1)});
+await test('custom done week semantic filter',async()=>{assert.equal((await page({status:'completed-week'})).filtered_total,1)});
+await test('search finds beyond first page with global totals',async()=>{assert.equal((await page({status:'all',search:'Attività locale 50000'})).filtered_total,1)});
+await test('literal wildcard search not SQL pattern',async()=>{assert.equal((await page({status:'all',search:'%'})).filtered_total,0)});
+await test('assignee metadata and statuses cover all authorized rows',async()=>{const p=await page({status:'all'});assert(p.statuses.includes('custom_fatta'));assert.equal(p.assignees[0].id,U)});
+await test('default filters mean active, not empty',async()=>{assert.equal((await page()).filtered_total,49999)});
+await db.query('reset role');
+await db.query(`insert into orders values('d5000000-0000-4000-a000-000000000001','${C}','Cantiere archiviato','ARC',now());update tasks set order_id='d5000000-0000-4000-a000-000000000001'where sort_order=4;update tasks set priority='bassa'where sort_order=5;update tasks set priority='urgente'where sort_order=6;`);
+await db.query(`set role authenticated`);
+await test('archived linked order removed from totals and IDs',async()=>{const p=await page({status:'all'});assert.equal(p.total,49999);assert(!p.ids.includes('d3000000-0000-4000-a000-000000000004'))});
+await test('priority ascending preserves existing bassa-first semantics',async()=>{const p=await page({status:'all',sort:'priority',direction:'asc'});assert.equal(p.ids[0],'d3000000-0000-4000-a000-000000000005')});
+await test('priority descending urgente first',async()=>{const p=await page({status:'all',sort:'priority',direction:'desc'});assert.equal(p.ids[0],'d3000000-0000-4000-a000-000000000006')});
+await db.query('reset role');await db.query(`insert into tasks(id,company_id,title,status,assigned_to)values('d4000000-0000-4000-a000-000000000001','d2000000-0000-4000-a000-000000000003','SECRET','da_fare','${U}');update tasks set assigned_to=null where sort_order=3`);await db.query(`set role authenticated;set test.admin='no'`);
+await test('forged team flag cannot widen personal scope',async()=>{assert.equal((await page({status:'all'})).total,49998)});
+await test('different tenant not present in totals or search',async()=>{assert.equal((await page({status:'all',search:'SECRET'})).filtered_total,0)});
+await test('bounded invalid limit rejected',async()=>{await assert.rejects(page({},0,101),e=>e.code==='22023')});
+await db.query(`set test.company='d2000000-0000-4000-a000-000000000003'`);
+await test('explicit foreign company argument rejected',async()=>{await assert.rejects(page(),e=>e.code==='42501')});
+await db.query('reset role');await db.query('set role anon');await test('anonymous execution denied',async()=>{await assert.rejects(page(),e=>e.code==='42501')});
+console.log(JSON.stringify({passed,fixture:'native PostgreSQL17 synthetic RLS; production policies not replayed'}));
+}finally{await db.end();await admin.query('drop database '+name+' with(force)');await admin.end()}

@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { withHeavyDatabaseRead } from "@/lib/limitHeavyReads";
 import { assessCatalogueMatch, catalogueQueries, catalogueUnit, rankCatalogueReferences } from "../../../supabase/functions/_shared/quoteCatalogue";
-import { catalogueCodeVariants } from '../../../supabase/functions/_shared/quoteCatalogueCodes';
+import { catalogueCodeVariants,isCatalogueLiteralCode } from '../../../supabase/functions/_shared/quoteCatalogueCodes';
 import { readIndicativeEstimate, type QuoteIndicativeEstimate } from './quoteCalculations';
 import type { QuoteChatProposal, QuoteChatReference } from "../../../supabase/functions/_shared/quoteConversation";
 
@@ -17,7 +17,7 @@ export function catalogueIndicativeEstimate(row: QuoteChatProposal, references: 
 }
 /** Normal signed-in read-only RLS client. No service key, adoption, write or wildcard scan. */
 export async function readLocalQuoteCatalogue(sourceId: string, codes: string[], targets: QuoteChatProposal[], signal: AbortSignal): Promise<LocalCatalogueRead> {
-  if (!/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(sourceId) || codes.length > 3 || codes.some(c => !/^[a-z]{2,}\d[\w.-]{6,159}$/i.test(c))) throw new Error("Fonte o codice non valido.");
+  if (!/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(sourceId) || codes.length > 3 || codes.some(c => !isCatalogueLiteralCode(c))) throw new Error("Fonte o codice non valido.");
   const terms = targets.slice(0, 3).map(p => {
     if (/rimozion|demolizion/i.test(p.title) && /serrament|finestr|infiss/i.test(p.title)) return "rimozione serramenti";
     if (/serrament|finestr|infiss/i.test(p.title)) return /pvc/i.test(p.title) ? "serramenti pvc" : "serramenti";
@@ -34,7 +34,7 @@ export async function readLocalQuoteCatalogue(sourceId: string, codes: string[],
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const client = supabase as any;
       const { data, error } = await withHeavyDatabaseRead(async deadline => {
-        let read = client.from("prezzario_voce").select("id,fonte_id,codice,descrizione,unita_misura,prezzo,fonte:prezzario_fonte!inner(stato,nome)").eq("fonte_id", sourceId).eq("fonte.stato", "pubblicato");
+        let read = client.from("prezzario_voce").select("id,fonte_id,codice,descrizione,unita_misura,prezzo,fonte:prezzario_fonte!inner(stato,nome,anno)").eq("fonte_id", sourceId).eq("fonte.stato", "pubblicato");
         // Filter before the bounded page: unrelated units must not crowd out
         // matching work. Exact-code reads still expose missing-unit defects.
         // Rows WITHOUT a unit stay in (05/11/2026): 16 of 19 regional price lists
@@ -54,7 +54,7 @@ export async function readLocalQuoteCatalogue(sourceId: string, codes: string[],
       for (const r of data ?? []) {
         if (typeof r.descrizione !== "string" || r.descrizione.length > 6000 || typeof r.codice !== "string" || r.fonte_id !== sourceId) continue;
         const amount = r.prezzo == null ? null : Number(r.prezzo);
-        refs.set(r.id, { id: r.id, sourceId, code: r.codice, description: r.descrizione, unit: r.unita_misura ?? "", price: amount != null && Number.isFinite(amount) && amount > 0 && amount <= 1e6 ? amount : null, sourceName: r.fonte?.nome ?? "Fonte selezionata" });
+        refs.set(r.id, { id: r.id, sourceId, code: r.codice, description: r.descrizione, unit: r.unita_misura ?? "", price: amount != null && Number.isFinite(amount) && amount > 0 && amount <= 1e6 ? amount : null, sourceName: r.fonte?.nome ?? "Fonte selezionata", edition: r.fonte?.anno == null ? null : String(r.fonte.anno), acquiredAt: new Date().toISOString() });
       }
     }));
   }

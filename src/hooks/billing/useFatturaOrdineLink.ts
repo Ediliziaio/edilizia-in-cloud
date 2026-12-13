@@ -1,8 +1,10 @@
-import { unisciFattureCommessa, type FatturaCommessa } from "@/lib/orders/fattureCommessa";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { documentoConIncassi, type FatturaCommessa } from "@/lib/orders/fattureCommessa";
+import { useQuery, useMutation, useQueryClient, type RefetchOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { importoDocumentoValido } from "@/lib/fatturazione/incassoQuotaCommessa";
+import { isDocumentoScartatoSdi, isTipoVendita } from "@/lib/fatturazione/registroVendite";
 
 // ─── Types ────────────────────────────────────────────────────
 
@@ -25,7 +27,16 @@ interface OrderJoined {
 }
 
 export type FatturaJoined = FatturaCommessa;
-const CAMPI_FATTURA_COMMESSA = "id, numero, data_emissione, stato, tipo, totale_da_pagare, totale_documento, importo_pagato, cliente_snapshot, imponibile_totale, iva_totale, scadenze_pagamento";
+
+function importiDocumento(f: FatturaJoined) {
+  return {
+    totale_documento: importoDocumentoValido(f.totale_documento),
+    totale_da_pagare: importoDocumentoValido(f.totale_da_pagare),
+    importo_pagato: importoDocumentoValido(f.importo_pagato),
+    imponibile_totale: importoDocumentoValido(f.imponibile_totale),
+    iva_totale: importoDocumentoValido(f.iva_totale),
+  };
+}
 
 // ─── Ordini collegati a una fattura ───────────────────────────
 
@@ -75,79 +86,84 @@ export function useOrdiniByFattura(fatturaId: string | undefined) {
 export function useFattureByOrdine(ordineId: string | undefined) {
   // v8.6.101 — tenant isolation per impersonation
   const companyId = useEffectiveCompanyId();
-  return useQuery({
-    queryKey: ["ordine-fatture", ordineId, companyId, "incassi-completi-v2"],
+  const query = useQuery({
+    queryKey: ["ordine-fatture", ordineId, companyId, "ambito-v1"],
+    // Anche modifiche effettuate da un'altra sessione devono riesaminare le
+    // collisioni; gli eventi realtime non sono garantiti per tutte le fonti.
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
-      // From junction table
-      const junctionQuery = supabase
-        .from("fattura_ordine" as never)
-        .select("id, importo_associato, fattura_id, company_id")
-        .eq("ordine_id", ordineId!);
-      const { data: junctionData, error: jErr } = companyId
-        ? await junctionQuery.eq("company_id" as never, companyId as never)
-        : await junctionQuery;
-      if (jErr) throw jErr;
-
-      // From direct ordine_id shortcut
-      const directQuery = supabase
-        .from("documenti_fiscali" as never)
-        .select(CAMPI_FATTURA_COMMESSA)
-        .eq("ordine_id", ordineId!)
-        .is("deleted_at", null);
-      const { data: directData, error: dErr } = companyId
-        ? await directQuery.eq("company_id" as never, companyId as never)
-        : await directQuery;
-      if (dErr) throw dErr;
-
-      // Fetch fatture from junction
-      const junctionFatturaIds = ((junctionData as any[]) ?? []).map((j: any) => j.fattura_id);
-      let junctionFatture: any[] = [];
-      if (junctionFatturaIds.length > 0) {
-        const fattureQuery = supabase
-          .from("documenti_fiscali" as never)
-          .select(CAMPI_FATTURA_COMMESSA)
-          .in("id", junctionFatturaIds)
-          .is("deleted_at", null);
-        const { data: fData, error: fErr } = companyId
-          ? await fattureQuery.eq("company_id" as never, companyId as never)
-          : await fattureQuery;
-        if (fErr) throw fErr;
-        junctionFatture = (fData as any[]) ?? [];
+      const { data, error } = await supabase.rpc("fattura_documenti_commessa_protetti" as never, {
+        p_company: companyId, p_order: ordineId,
+      } as never) as unknown as { data: {
+        ambito?: "native" | "completo";
+        attribuzioni?: Array<{ fattura_id: string; stato: string; importo: number | string | null }>;
+        native?: FatturaJoined[]; importate?: FatturaJoined[];
+        incassi?: Array<{ fattura_id: string; credito_quota: number | string; incassato_quota: number | string }>;
+      } | null; error: Error | null };
+      if (error) throw error;
+      if (!data || !Array.isArray(data.attribuzioni) || !Array.isArray(data.native) || !Array.isArray(data.importate) || !Array.isArray(data.incassi)) {
+        throw new Error("Documenti o ripartizioni non disponibili");
       }
-
-      // Merge and dedup. La quota assegnata a questa commessa (importo_associato) resta
-      // attaccata alla fattura anche quando la fattura arriva pure dal collegamento diretto.
-      const quotaPerFattura = new Map<string, number | null>();
-      for (const j of (junctionData as any[]) ?? []) {
-        if (j.importo_associato != null) quotaPerFattura.set(j.fattura_id, Number(j.importo_associato));
+      const ambito = data.ambito ?? "completo";
+      if (ambito !== "native" && ambito !== "completo") throw new Error("Documenti o ripartizioni non disponibili");
+      const statiQuote = new Map<string, { stato: string; importo: number | null }>();
+      for (const q of data.attribuzioni) {
+        const importo = q.importo == null ? null : Number(q.importo);
+        if (!q.fattura_id || statiQuote.has(q.fattura_id) || !["intera", "quota", "riferimento", "da_verificare"].includes(q.stato) ||
+          (q.stato === "quota" && (importo == null || !Number.isFinite(importo) || importo <= 0)) || (q.stato !== "quota" && importo != null)) {
+          throw new Error("Ripartizione fatture non valida");
+        }
+        statiQuote.set(q.fattura_id, { stato: q.stato, importo });
       }
-      const allFatture = new Map<string, FatturaJoined>();
-      const conQuota = (f: any): FatturaJoined => ({ ...f, importo_associato: quotaPerFattura.get(f.id) ?? null });
-      for (const f of junctionFatture) allFatture.set(f.id, conQuota(f));
-      for (const f of (directData as any[]) ?? []) allFatture.set(f.id, conQuota(f));
-
-      // Anche le note di credito collegate riducono il residuo delle native.
-      // La proiezione canonica legge gli stessi storni del dettaglio fattura.
-      if (allFatture.size > 0) {
-        const { data: saldi, error: saldiError } = await supabase.from("documenti_fiscali_elenco_operativo" as never)
-          .select("id,stornato").eq("company_id", companyId!).eq("origine", "nativa").in("id", [...allFatture.keys()]);
-        if (saldiError) throw saldiError;
-        for (const r of (saldi ?? []) as Array<{ id: string; stornato: number }>) {
-          const f = allFatture.get(r.id);
-          if (f) allFatture.set(r.id, { ...f, stornato: Number(r.stornato) || 0 });
+      const native = data.native.map((f): FatturaJoined => {
+        if (!f.id || !statiQuote.has(f.id)) throw new Error("Documenti o ripartizioni non disponibili");
+        const q = statiQuote.get(f.id)!;
+        const importi = importiDocumento(f);
+        const lordo = importi.totale_documento == null ? null : Math.abs(importi.totale_documento);
+        const notaIncerta = Number(f.stornato) > 0 && q.stato === "quota" &&
+          (lordo == null || (q.importo ?? 0) < lordo - 0.005);
+        return { ...f, ...importi, origine: "nativa", importo_associato: q.stato === "quota" ? q.importo : null,
+          quota_da_verificare: q.stato === "da_verificare" || notaIncerta,
+          solo_riferimento: q.stato === "riferimento" && isTipoVendita(f.tipo) };
+      });
+      const documentiVisibili = new Set(native.map((f) => f.id));
+      if (data.attribuzioni.some((q) => q.stato !== "riferimento" && !documentiVisibili.has(q.fattura_id))) {
+        throw new Error("Documenti o ripartizioni non disponibili");
+      }
+      const valoriIncerti = native.some((f) => f.quota_da_verificare);
+      if (ambito === "completo" && !valoriIncerti) {
+        const proiezioni = new Map<string, { credito: number; incassato: number }>();
+        for (const p of data.incassi) {
+          const credito = Number(p.credito_quota), incassato = Number(p.incassato_quota);
+          if (!p.fattura_id || p.credito_quota == null || p.incassato_quota == null || proiezioni.has(p.fattura_id) || !Number.isFinite(credito) || !Number.isFinite(incassato) || credito < 0 || incassato < 0 || incassato > credito + 0.001) throw new Error("Incassi delle fatture non disponibili");
+          proiezioni.set(p.fattura_id, { credito, incassato });
+        }
+        for (const f of native) {
+          if (f.solo_riferimento || f.quota_da_verificare || !documentoConIncassi(f)) continue;
+          const p = proiezioni.get(f.id);
+          if (!p && isDocumentoScartatoSdi(f.sdi_stato)) continue;
+          if (!p) throw new Error("Incassi delle fatture non disponibili");
+          f.credito_quota = p.credito; f.incassato_quota = p.incassato;
         }
       }
-
-      // Same canonical projection as the issued-invoices list: imported invoices
-      // become visible in the job immediately after the existing reconciliation RPC.
-      const {data:importate,error:importateError}=await supabase.from("documenti_fiscali_elenco_operativo" as never)
-        .select("id,numero,data_emissione,stato,tipo,totale_da_pagare,totale_documento,importo_pagato,stornato,origine,cliente_snapshot,imponibile_totale,iva_totale")
-        .eq("company_id",companyId!).eq("origine","importata").eq("ordine_id",ordineId!).is("deleted_at",null);
-      if(importateError)throw importateError;
-      return unisciFattureCommessa(Array.from(allFatture.values()), ((importate ?? []) as FatturaJoined[]).map((f): FatturaJoined => ({ ...f, importo_associato: null })));
+      // La RPC blocca le possibili collisioni: solo dopo una decisione esplicita
+      // possono comparire due documenti distinti con dati fiscali coincidenti.
+      const documenti = native.filter((f) => !f.solo_riferimento);
+      if (ambito === "completo") documenti.push(...data.importate.map((f): FatturaJoined => ({ ...f, ...importiDocumento(f), origine: "importata", importo_associato: null })));
+      return { documenti, ambito };
     },
     enabled: !!ordineId && !!companyId,
   });
+  return {
+    ...query,
+    data: query.data?.documenti,
+    ambito: query.data?.ambito,
+    refetch: async (options?: RefetchOptions) => {
+      const result = await query.refetch(options);
+      return { ...result, data: result.data?.documenti, ambito: result.data?.ambito };
+    },
+  };
 }
 
 // ─── Link fattura ↔ ordine ────────────────────────────────────

@@ -132,7 +132,7 @@ export function useComunicazioniScheda(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any)
         .from("call_logs")
-        .select("id, outcome, notes, started_at, duration_seconds")
+        .select("id, outcome, notes, started_at, duration_seconds:duration_sec")
         .eq("contact_id", contattoId!)
         .order("started_at", { ascending: false })
         .limit(30);

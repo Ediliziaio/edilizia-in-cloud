@@ -1,14 +1,40 @@
 /* Local Gare shell and its dialogs only. No global or Orders selectors. */
 .gare-app {
-  --primary: 25 95% 53%; --primary-foreground: 216 44% 16%;
-  --secondary: 215 47% 26%; --accent: 215 45% 95%; --accent-foreground: 215 47% 26%;
-  --muted: 215 28% 96%; --muted-foreground: 215 17% 43%; --border: 216 25% 86%;
-  --ring: 214 55% 40%; --radius: .7rem;
-  color: #1f2d47; background: #f4f5fa;
+  --primary: 25 95% 53%; --primary-foreground: 0 0% 100%;
+  --secondary: 220 18% 22%; --accent: 27 100% 95%; --accent-foreground: 23 75% 30%;
+  --muted: 35 20% 96%; --muted-foreground: 220 9% 43%; --border: 30 16% 88%;
+  --ring: 25 95% 53%; --radius: .7rem;
+  --ga-action-fill: linear-gradient(to right, #f97316, #f59e0b);
+  --ga-action-hover: linear-gradient(to right, #ea580c, #f59e0b);
+  --ga-action-shadow: 0 1px 2px #f9731633;
+  color: #30343d; background: #faf9f7;
   font-variant-numeric: tabular-nums;
 }
-.gare-app :where(button,a,input,select,textarea,summary):focus-visible { outline: 2px solid #315b91; outline-offset: 3px; }
+.gare-app :where(button,a,input,select,textarea,summary):focus-visible { outline: 2px solid #e96a16; outline-offset: 3px; }
 .gare-app :where(button,a) { -webkit-tap-highlight-color: transparent; }
+.gare-app [data-ui=button] { border-radius: 6px; }
+/* Match the EiC page action shown by “Nuova Commessa”, scoped to Gare only. */
+.gare-app [data-ui=button]:is([data-variant=default],[data-variant=brand]) {
+  color: #fff;
+  background-color: #f97316;
+  background-image: var(--ga-action-fill);
+  border-color: transparent;
+  border-radius: 6px;
+  font-weight: 600;
+  box-shadow: var(--ga-action-shadow);
+}
+.gare-app [data-ui=button]:is([data-variant=default],[data-variant=brand]):hover:not(:disabled):not([aria-disabled=true]) {
+  color: #fff;
+  background-image: var(--ga-action-hover);
+  box-shadow: 0 4px 6px -1px #f9731640;
+}
+.gare-app [data-ui=button]:is([data-variant=default],[data-variant=brand]):is(:disabled,[aria-disabled=true]) {
+  color: #66758a;
+  background: #e9edf2;
+  border-color: #dce2ea;
+  box-shadow: none;
+  opacity: 1;
+}
 .gare-app :where(input,select,textarea) { border-color: #d6dce7; }
 .gare-app :where(button,a,input,select,textarea) { scroll-margin-top: 65px; }
 .gare-app .ga-sidebar { border-color: #dde2eb; }
@@ -28,13 +54,12 @@
 .gare-app .ga-tender-meta dl { color: #e0eaf7; }
 .gare-app .ga-tender-actions :is(a,button) { background: #fff; color: #193d68; border-color: #d6e2f1; }
 .gare-app .ga-tender-actions :is(a,button):hover { background: #edf3fb; }
-.gare-app .ga-tender-actions .bg-primary { background: #ff8820; color: #132d4e; border-color: #ff8820; }
 .gare-app .ga-tender-header :where(button,a,summary):focus-visible { outline-color: #ffd38d; }
 .gare-app .ga-tender-tabs { border-radius: 10px; box-shadow: 0 2px 5px #253f6410; }
-.gare-app .ga-tender-tabs [aria-selected=true] { color: #243f6d; background: #f2f5fb; border-bottom-color: #f58220; }
+.gare-app .ga-tender-tabs [aria-selected=true] { color: #85451f; background: #fff5e9; border-bottom-color: #f97316; }
 .gare-app .ga-workflow { box-shadow: none; border-color: #e1e5ee; }
-.gare-app .ga-workflow [aria-current=step] { background: #eef2fa; border-color: #c5d2e8; }
-.gare-app .ga-workflow [aria-current=step] > span:first-child { background: #314e86; }
+.gare-app .ga-workflow [aria-current=step] { background: #fff5e9; border-color: #efcaa9; }
+.gare-app .ga-workflow [aria-current=step] > span:first-child { background: #a65020; }
 .gare-app .ga-panel { overflow: hidden; border: 1px solid #d6dce7; border-radius: 13px; background: #fff; box-shadow: 0 2px 3px #253f6407; }
 .gare-app .ga-panel-heading { padding: 15px 17px 12px; border-color: #edf0f5; align-items: flex-start; }
 .gare-app .ga-panel-heading h2 { color: #243550; font-size: 14px; font-weight: 650; letter-spacing: -.02em; }

@@ -130,6 +130,13 @@ describe("Materiali per fase nella commessa", () => {
     expect(stato.cambia).toHaveBeenCalledWith({ phaseId: "fase-el", azione: "invia_validazione" });
     expect(within(fase).getByRole("columnheader", { name: /Impianto elettrico/ })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Materiale" })).toBeInTheDocument();
+    // Colonne a scelta e ordinamento col clic sulla testa, dentro la fase.
+    expect(screen.getByRole("button", { name: "Colonne" })).toBeInTheDocument();
+    const stati = () => within(fase).getAllByRole("row").filter((r) => r.querySelector("td")).map((r) => r.textContent?.includes("Ordinato") ? "ordinato" : "da ordinare");
+    const statoTesta = screen.getByRole("button", { name: "Stato" });
+    fireEvent.click(statoTesta);
+    fireEvent.click(statoTesta);
+    expect(stati()[0]).toBe("ordinato");
   });
 
   it("dal tecnico: valida o rimanda con nota; chi prepara non ha pulsanti e non ordina", async () => {

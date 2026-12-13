@@ -1,3 +1,4 @@
+import { descrizioneAttivita } from "@/lib/subappaltatori/affidamentiCommessa";
 /**
  * Ditte, listino e contratti di una commessa (31/10/2026, Dimora Torino).
  *
@@ -109,6 +110,7 @@ export function elencoLavoriDitta(
 
 /** Un affidamento di una voce a una ditta (subappalto_affidamenti), quanto serve al contratto. */
 export interface AffidamentoPerContratto {
+  attivita?: string;
   id: string;
   voce_id: string;
   subappaltatore_id: string;
@@ -147,7 +149,7 @@ export function elencoDaAffidamenti(
       const prezzo = centesimi(Number(a.prezzo_unitario) || 0);
       return {
         fase: f?.name ?? "Altri lavori",
-        descrizione: v.descrizione,
+        descrizione: descrizioneAttivita(v.descrizione, a.attivita),
         unita: v.unita,
         quantita: Number(a.quantita) || 0,
         prezzo,
@@ -157,7 +159,7 @@ export function elencoDaAffidamenti(
         sottofase_id: v.subphase_id ?? null,
         voce_id: v.id,
         affidamento_id: a.id,
-        comprende: a.comprende,
+        comprende: a.attivita?.trim() ? undefined : a.comprende,
         origine: a.origine_prezzo,
       };
     });

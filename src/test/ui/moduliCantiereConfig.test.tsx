@@ -3,10 +3,13 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ModuliCantiereConfig } from "@/components/settings/ModuliCantiereConfig";
 import { SCHEMA_COME_OGGI, type CampoModulo, type ModuloSchema } from "../../../supabase/functions/_shared/moduliCantiere";
+import type { CampoRegistro } from "@/lib/custom-fields/registroCampi";
 
 const stato = vi.hoisted(() => ({
   salva: vi.fn(async (_m: unknown) => "id"),
   rapportino: [] as unknown[], verbale: [] as unknown[], uso: {} as Record<string, number>,
+  assegnazioni: [] as unknown[],
+  assegna: vi.fn(), togliAssegnazione: vi.fn(), predefinito: vi.fn(), clienti: [] as unknown[],
   puoModificare: true, mobile: false, guard: vi.fn(),
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1" }, role: "company_staff" }) }));
@@ -14,23 +17,50 @@ vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isLoading: f
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => stato.mobile }));
 vi.mock("@/hooks/useSettingsDraftGuard", () => ({ useSettingsDraftGuard: (d: boolean) => { stato.guard(d); return { confermaUscita: () => true }; } }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+// Le lingue dell'azienda si leggono da profiles con react-query: qui niente provider, e il pannello delle
+// traduzioni ha solo bisogno di sapere quali lingue offrire.
+vi.mock("@/lib/campo/lingua/useLingueAzienda", () => ({
+  LINGUE_TRADUCIBILI: [{ codice: "ro", nome: "Română", nomeItaliano: "Rumeno", locale: "ro-RO" }],
+  useLingueAzienda: () => ({ data: [{ codice: "ro", nome: "Română", nomeItaliano: "Rumeno", locale: "ro-RO" }], isLoading: false }),
+}));
+// Il rimando al registro unico legge la vista: qui non serve, e senza il mock servirebbe un QueryClient.
+vi.mock("@/hooks/useRegistroCampi", () => ({ useRegistroCampi: () => ({ data: [] as CampoRegistro[] }) }));
+// La libreria di settore e il parametro ?modello= (lotto 7): qui bastano i modelli della copia di scorta.
+vi.mock("@/hooks/useLibreriaModuli", async () => {
+  const { PRESET_RAPPORTINO, PRESET_VERBALE } = await import("@/lib/campo/moduliPreset");
+  return {
+    useLibreriaModuli: (tipo: "rapportino" | "verbale") => ({
+      data: (tipo === "rapportino" ? PRESET_RAPPORTINO : PRESET_VERBALE)
+        .map((p, i) => ({ ...p, tipo, ordine: (i + 1) * 10, attivo: true, diSistema: true })),
+    }),
+  };
+});
+vi.mock("react-router-dom", () => ({ useSearchParams: () => [new URLSearchParams(), vi.fn()] }));
 vi.mock("@/hooks/useModuliCantiere", () => ({
   useModuliAzienda: (_c: string, tipo: "rapportino" | "verbale") => ({ data: tipo === "rapportino" ? stato.rapportino : stato.verbale, isLoading: false, isError: false, refetch: vi.fn() }),
   useUsoModulo: () => ({ data: stato.uso }),
+  useAssegnazioniModuli: () => ({ data: stato.assegnazioni }),
   useSalvaModulo: () => ({ isPending: false, mutateAsync: stato.salva }),
+  useImpostaPredefinito: () => ({ isPending: false, mutate: stato.predefinito }),
+  useAssegnaModulo: () => ({ isPending: false, mutate: stato.assegna }),
+  useTogliAssegnazione: () => ({ isPending: false, mutate: stato.togliAssegnazione }),
+  CRITERI_ASSEGNAZIONE: ["committente", "lavorazione", "tipo_commessa"],
 }));
+vi.mock("@/hooks/useCompanyCustomers", () => ({ useCompanyCustomers: () => ({ data: stato.clienti }) }));
 
 const campo = (p: Partial<CampoModulo> = {}): CampoModulo => ({
   chiave: "pezzi", etichetta: "Pezzi posati", tipo: "number", obbligatorio: false,
   chi: "tutti", ditte: "tutti", quando: "sempre", livello: "rapportino", stampa: "interno", ...p,
 });
-const conModello = (schema: Partial<ModuloSchema>) => { stato.rapportino = [{ id: "m1", tipo: "rapportino", nome: "Rapportino", attivo: true, schema: { ...SCHEMA_COME_OGGI, ...schema } }]; };
+const conModello = (schema: Partial<ModuloSchema>) => { stato.rapportino = [{ id: "m1", tipo: "rapportino", nome: "Rapportino", attivo: true, predefinito: true, schema: { ...SCHEMA_COME_OGGI, ...schema } }]; };
+const modulo = (p: Record<string, unknown>) => ({ id: "x", tipo: "rapportino", nome: "Altro", attivo: true, predefinito: false, schema: SCHEMA_COME_OGGI, ...p });
 const salvato = () => stato.salva.mock.calls[0][0] as { id?: string | null; tipo: string; nome: string; schema: ModuloSchema; attivo?: boolean };
 const salva = () => fireEvent.click(screen.getByRole("button", { name: "Salva" }));
 
 beforeEach(() => {
   vi.clearAllMocks();
-  stato.rapportino = []; stato.verbale = []; stato.uso = {}; stato.puoModificare = true; stato.mobile = false;
+  stato.rapportino = []; stato.verbale = []; stato.uso = {}; stato.assegnazioni = []; stato.clienti = [];
+  stato.puoModificare = true; stato.mobile = false;
 });
 afterEach(cleanup);
 
@@ -39,7 +69,7 @@ describe("con la barra della pagina", () => {
     let stato: { modificato: boolean; salva: () => Promise<boolean> } | undefined;
     render(<ModuliCantiereConfig tipo="rapportino" onStato={s => { stato = s; }} />);
     expect(stato?.modificato).toBe(false);
-    fireEvent.click(await screen.findByRole("button", { name: "Parti dal modello Serramenti" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Parti dal modello Serramenti e infissi" }));
     await waitFor(() => expect(stato?.modificato).toBe(true));
     expect(screen.queryByRole("button", { name: "Salva" })).toBeNull();
     await expect(stato!.salva()).resolves.toBe(true);
@@ -108,6 +138,7 @@ describe("Campi propri", () => {
     conModello({ campi: [campo()] }); stato.uso = { pezzi: 3 };
     render(<ModuliCantiereConfig tipo="rapportino" />);
     expect(screen.getByLabelText("Tipo del campo 1")).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Altre scelte del campo 1" }));
     expect(screen.getByLabelText("Dove, campo 1")).toBeDisabled();
     expect(screen.getByText("Il tipo non si cambia: 3 documenti contengono già questo campo.")).toBeInTheDocument();
   });
@@ -136,9 +167,19 @@ describe("Campi propri", () => {
     await waitFor(() => expect(stato.salva).toHaveBeenCalled());
     expect(salvato().schema.campi).toEqual([]);
   });
+  it("le altre scelte stanno dietro un pulsante, riassunte in una riga", () => {
+    conModello({ campi: [campo({ chi: "capo", quando: "fine_lavori", stampa: "cliente" })] });
+    render(<ModuliCantiereConfig tipo="rapportino" />);
+    // Chiuse si leggono lo stesso: il riassunto dice cosa è stato scelto senza aprire niente.
+    expect(screen.getByText(/solo il capo/)).toBeInTheDocument();
+    expect(screen.getByText(/a fine lavori/)).toBeInTheDocument();
+    expect(screen.getByText(/anche per il cliente/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Chi lo compila, campo 1")).toBeNull();
+  });
   it("mostra le scelte di ogni campo e l'unità solo per i numeri", () => {
     conModello({ campi: [campo()] });
     render(<ModuliCantiereConfig tipo="rapportino" />);
+    fireEvent.click(screen.getByRole("button", { name: "Altre scelte del campo 1" }));
     for (const n of ["Chi lo compila, campo 1", "Quali ditte, campo 1", "Quando, campo 1", "Dove, campo 1", "Nel PDF, campo 1"]) expect(screen.getByLabelText(n)).toBeInTheDocument();
     expect(screen.getByLabelText("Unità del campo 1")).toBeInTheDocument();
     changeFormControl(screen.getByLabelText("Tipo del campo 1"), { target: { value: "text" } });
@@ -155,7 +196,7 @@ describe("Campi propri", () => {
 describe("Modelli pronti", () => {
   it("riempie la bozza senza salvare", () => {
     render(<ModuliCantiereConfig tipo="rapportino" />);
-    fireEvent.click(screen.getByRole("button", { name: "Parti dal modello Serramenti" }));
+    fireEvent.click(screen.getByRole("button", { name: "Parti dal modello Serramenti e infissi" }));
     expect(screen.getByLabelText("Nome del campo 1")).toHaveValue("Pezzi posati");
     expect(stato.salva).not.toHaveBeenCalled();
   });
@@ -163,10 +204,10 @@ describe("Modelli pronti", () => {
     conModello({ campi: [campo({ chiave: "vecchio", etichetta: "Vecchio", tipo: "text" })] }); stato.uso = { vecchio: 2 };
     const conferma = vi.spyOn(window, "confirm").mockReturnValue(false);
     render(<ModuliCantiereConfig tipo="rapportino" />);
-    fireEvent.click(screen.getByRole("button", { name: "Parti dal modello Edile" }));
+    fireEvent.click(screen.getByRole("button", { name: "Parti dal modello Edile e ristrutturazioni" }));
     expect(screen.getByLabelText("Nome del campo 1")).toHaveValue("Vecchio");
     conferma.mockReturnValue(true);
-    fireEvent.click(screen.getByRole("button", { name: "Parti dal modello Edile" }));
+    fireEvent.click(screen.getByRole("button", { name: "Parti dal modello Edile e ristrutturazioni" }));
     expect(screen.getByLabelText("Nome del campo 1")).toHaveValue("Sicurezza verificata");
     salva();
     await waitFor(() => expect(stato.salva).toHaveBeenCalled());
@@ -209,16 +250,16 @@ describe("Permessi e telefono", () => {
 });
 
 describe("Verbali", () => {
-  const verbale = (p = {}) => ({ id: "v1", tipo: "verbale", nome: "Serramenti", attivo: true, schema: { ...SCHEMA_COME_OGGI, voci: ["Vetri integri"], campi: [] as CampoModulo[], dal_cantiere: false }, ...p });
+  const verbale = (p = {}) => ({ id: "v1", tipo: "verbale", nome: "Serramenti", attivo: true, predefinito: true, schema: { ...SCHEMA_COME_OGGI, voci: ["Vetri integri"], campi: [] as CampoModulo[], dal_cantiere: false }, ...p });
   it("crea un modello da uno pronto, senza salvarlo finché non si conferma", async () => {
     render(<ModuliCantiereConfig tipo="verbale" />);
-    fireEvent.click(screen.getByRole("button", { name: "Nuovo verbale da Fotovoltaico" }));
-    expect(screen.getByLabelText("Nome del modello")).toHaveValue("Fotovoltaico");
+    fireEvent.click(screen.getByRole("button", { name: "Nuovo verbale da Collaudo fotovoltaico" }));
+    expect(screen.getByLabelText("Nome del modello")).toHaveValue("Collaudo fotovoltaico");
     expect(screen.getByLabelText("Voce 1")).toHaveValue("Moduli e fissaggi");
     expect(stato.salva).not.toHaveBeenCalled();
     salva();
     await waitFor(() => expect(stato.salva).toHaveBeenCalled());
-    expect(salvato()).toMatchObject({ id: null, tipo: "verbale", nome: "Fotovoltaico" });
+    expect(salvato()).toMatchObject({ id: null, tipo: "verbale", nome: "Collaudo fotovoltaico" });
     expect(salvato().schema.dal_cantiere).toBe(true);
   });
   it("modifica voci e permesso dal cantiere di un modello esistente", async () => {
@@ -251,5 +292,107 @@ describe("Verbali", () => {
     expect(screen.queryByLabelText("Chi lo compila, campo 1")).toBeNull();
     expect(screen.queryByLabelText("Dove, campo 1")).toBeNull();
     expect(screen.getByLabelText("Nel PDF, campo 1")).toHaveValue("cliente");
+  });
+});
+
+describe("Più moduli per azienda", () => {
+  it("con un modulo solo la pagina è quella di prima, e lo dice", () => {
+    conModello({});
+    render(<ModuliCantiereConfig tipo="rapportino" />);
+    expect(screen.getByRole("list", { name: "Moduli del rapportino" })).toBeInTheDocument();
+    expect(screen.getByText("Con un modulo solo vale sempre quello. Aggiungine un altro se lavori su settori diversi, poi dì a cosa serve.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Nome del modulo")).toHaveValue("Rapportino");
+    expect(screen.getByText("Predefinito")).toBeInTheDocument();
+  });
+  it("senza nessun modulo l'elenco non c'è: si parte da una bozza", () => {
+    render(<ModuliCantiereConfig tipo="rapportino" />);
+    expect(screen.queryByRole("list", { name: "Moduli del rapportino" })).toBeNull();
+    expect(screen.getByLabelText("Nome del modulo")).toHaveValue("Rapportino");
+  });
+  it("un modulo nuovo da un modello pronto nasce accanto a quelli che ci sono", async () => {
+    conModello({});
+    render(<ModuliCantiereConfig tipo="rapportino" />);
+    fireEvent.click(screen.getByRole("button", { name: "Nuovo modulo da Serramenti e infissi" }));
+    expect(screen.getByLabelText("Nome del modulo")).toHaveValue("Serramenti e infissi");
+    expect(screen.getByText("Modulo nuovo, non ancora salvato.")).toBeInTheDocument();
+    salva();
+    await waitFor(() => expect(stato.salva).toHaveBeenCalled());
+    // id null: è un modulo in più, non la modifica di quello che c'era.
+    expect(salvato()).toMatchObject({ id: null, tipo: "rapportino", nome: "Serramenti e infissi" });
+  });
+  it("duplicare un modulo copia lo schema e lascia il nome riconoscibile", async () => {
+    conModello({ campi: [campo()] });
+    render(<ModuliCantiereConfig tipo="rapportino" />);
+    fireEvent.click(screen.getByRole("button", { name: "Duplica Rapportino" }));
+    expect(screen.getByLabelText("Nome del modulo")).toHaveValue("Rapportino (copia)");
+    salva();
+    await waitFor(() => expect(stato.salva).toHaveBeenCalled());
+    expect(salvato().id).toBeNull();
+    expect(salvato().schema.campi[0]).toMatchObject({ chiave: "pezzi" });
+  });
+  it("si apre il modulo che si vuole, e il predefinito si sposta con un clic", () => {
+    stato.rapportino = [modulo({ id: "m1", nome: "Edile", predefinito: true }), modulo({ id: "m2", nome: "Serramenti" })];
+    render(<ModuliCantiereConfig tipo="rapportino" />);
+    expect(screen.getByLabelText("Nome del modulo")).toHaveValue("Edile");
+    expect(screen.queryByRole("button", { name: "Rendi predefinito Edile" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Apri il modello Serramenti" }));
+    expect(screen.getByLabelText("Nome del modulo")).toHaveValue("Serramenti");
+    fireEvent.click(screen.getByRole("button", { name: "Rendi predefinito Serramenti" }));
+    expect(stato.predefinito).toHaveBeenCalledWith("m2", expect.anything());
+  });
+  it("un modulo non assegnato e non predefinito lo dice", () => {
+    stato.rapportino = [modulo({ id: "m1", nome: "Edile", predefinito: true }), modulo({ id: "m2", nome: "Serramenti" })];
+    render(<ModuliCantiereConfig tipo="rapportino" />);
+    expect(screen.getByText("non assegnato: non si usa da nessuna parte")).toBeInTheDocument();
+  });
+  it("senza permesso non si crea, non si duplica e non si sposta il predefinito", () => {
+    stato.puoModificare = false;
+    stato.rapportino = [modulo({ id: "m1", nome: "Edile", predefinito: true }), modulo({ id: "m2", nome: "Serramenti" })];
+    render(<ModuliCantiereConfig tipo="rapportino" />);
+    expect(screen.queryByRole("button", { name: /Nuovo modulo da/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Duplica/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Rendi predefinito/ })).toBeNull();
+  });
+});
+
+describe("Quando si usa questo modulo", () => {
+  const apri = () => {
+    stato.rapportino = [modulo({ id: "m1", nome: "Edile", predefinito: true }), modulo({ id: "m2", nome: "Serramenti" })];
+    render(<ModuliCantiereConfig tipo="rapportino" />);
+    fireEvent.click(screen.getByRole("button", { name: "Apri il modello Serramenti" }));
+    return screen.getByRole("region", { name: "Quando si usa questo modulo" });
+  };
+  it("assegna per tipo di commessa", () => {
+    const r = apri();
+    changeFormControl(within(r).getByLabelText("Assegna per"), { target: { value: "tipo_commessa" } });
+    changeFormControl(within(r).getByLabelText("Quale tipo di commessa"), { target: { value: "appaltatore_lavoro" } });
+    fireEvent.click(within(r).getByRole("button", { name: "Assegna" }));
+    expect(stato.assegna).toHaveBeenCalledWith({ moduloId: "m2", criterio: "tipo_commessa", valore: "appaltatore_lavoro" }, expect.anything());
+  });
+  it("assegna per lavorazione, e senza valore non chiama il server", async () => {
+    const { toast } = await import("sonner");
+    const r = apri();
+    changeFormControl(within(r).getByLabelText("Assegna per"), { target: { value: "lavorazione" } });
+    fireEvent.click(within(r).getByRole("button", { name: "Assegna" }));
+    expect(stato.assegna).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalled();
+    changeFormControl(within(r).getByLabelText("Quale lavorazione"), { target: { value: " serramenti " } });
+    fireEvent.click(within(r).getByRole("button", { name: "Assegna" }));
+    expect(stato.assegna).toHaveBeenCalledWith({ moduloId: "m2", criterio: "lavorazione", valore: "serramenti" }, expect.anything());
+  });
+  it("mostra le assegnazioni del modulo aperto col nome del committente, e le toglie", () => {
+    stato.clienti = [{ id: "c9", business_name: "Techbau", first_name: null, last_name: null }];
+    stato.assegnazioni = [
+      { id: "a1", modulo_id: "m2", tipo: "rapportino", criterio: "committente", valore: "c9" },
+      { id: "a2", modulo_id: "m1", tipo: "rapportino", criterio: "lavorazione", valore: "facciata" },
+    ];
+    const r = apri();
+    expect(within(r).getByText("Committente: Techbau")).toBeInTheDocument();
+    expect(within(r).queryByText("Lavorazione: facciata")).toBeNull();
+    fireEvent.click(within(r).getByRole("button", { name: "Togli l’assegnazione Committente: Techbau" }));
+    expect(stato.togliAssegnazione).toHaveBeenCalledWith("a1", expect.anything());
+  });
+  it("dice quale regola vince", () => {
+    expect(within(apri()).getByText(/Vince la regola più precisa/)).toBeInTheDocument();
   });
 });

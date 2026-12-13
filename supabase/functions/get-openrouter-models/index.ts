@@ -3,7 +3,7 @@
  *
  * Perché esiste:
  *   La fetch browser-side a `https://openrouter.ai/api/v1/models` falliva
- *   silenziosa in alcune deploy (CORS preflight bloccato da Lovable preview
+ *   silenziosa in alcune deploy (CORS preflight bloccato dall'ambiente di anteprima
  *   o ad-blocker). Risultato: il selettore modelli AI Test Lab cadeva nel
  *   fallback DB `ai_model_catalog` che ha solo 12 modelli WHITELIST,
  *   mostrandone solo 6 effettivi.

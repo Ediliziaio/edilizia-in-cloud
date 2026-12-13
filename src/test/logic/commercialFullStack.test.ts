@@ -1,10 +1,12 @@
+import {commercialMigrationFiles} from '../helpers/commercialMigrationFiles';
 import {beforeAll,afterAll,it,expect} from 'vitest';
 import {PGlite} from '@electric-sql/pglite';
-import {readFileSync,readdirSync,writeFileSync,mkdirSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {bookingAttribution,bookingAttributionForStorage} from '../../../supabase/functions/_shared/commercialBookingPolicy';
 let db:any;
-const files=['src/test/fixtures/commercial-integration-database.sql','src/test/fixtures/commercial-email-scope.sql','src/test/fixtures/commercial-email-delivery.sql','src/test/fixtures/commercial-platform-email.sql','src/test/fixtures/commercial-resource-automation-fields.sql','src/test/fixtures/commercial-resource-storage.sql','src/test/fixtures/commercial-workflow-transitions.sql','src/test/fixtures/commercial-opportunity-read-models.sql','src/test/fixtures/commercial-email-billing.sql','src/test/fixtures/commercial-privileged-api.sql','src/test/fixtures/commercial-protected-contact-deletion.sql','supabase/migrations/20271111000028_automation_assign_round_robin_state.sql','supabase/migrations/20290311160000_team_calendars_atomic_booking.sql',...readdirSync('supabase/migrations').filter(x=>/^2029080112(3[1-9]|4[0-9]|50)(00|10)_/.test(x)).sort().map(x=>'supabase/migrations/'+x)];
+const files=['src/test/fixtures/commercial-integration-database.sql','src/test/fixtures/commercial-email-scope.sql','src/test/fixtures/commercial-email-delivery.sql','src/test/fixtures/commercial-platform-email.sql','src/test/fixtures/commercial-resource-automation-fields.sql','src/test/fixtures/commercial-resource-storage.sql','src/test/fixtures/commercial-workflow-transitions.sql','src/test/fixtures/commercial-opportunity-read-models.sql','src/test/fixtures/commercial-email-billing.sql','src/test/fixtures/commercial-privileged-api.sql','src/test/fixtures/commercial-protected-contact-deletion.sql','supabase/migrations/20271111000028_automation_assign_round_robin_state.sql','supabase/migrations/20290311160000_team_calendars_atomic_booking.sql',...commercialMigrationFiles().map(x=>'supabase/migrations/'+x)];
 beforeAll(async()=>{
  if(process.env.COMMERCIAL_NATIVE_PG==='1'){
   const pg=(await import(/* @vite-ignore */pathToFileURL(resolve('work/commercial-access/postgres-tool/node_modules/pg/lib/index.js')).href)).default;
@@ -12,11 +14,11 @@ beforeAll(async()=>{
   const admin=new pg.Client({...options,database:'postgres'});await admin.connect();const name='eic_full_stack_'+Date.now();await admin.query('CREATE DATABASE '+name);
   const client=new pg.Client({...options,database:name});await client.connect();db={exec:(s:string)=>client.query(s),query:async(s:string,a?:unknown[])=>{try{return await client.query(s,a)}catch(error){console.error((error as {where?:string}).where);throw error}},close:async()=>{await client.end();await admin.query('DROP DATABASE '+name);await admin.end()}};
  }else db=new PGlite();
- for(const f of files)await db.exec(readFileSync(f,'utf8'));
+ for(const f of files){if(f.includes('20290801130000_'))await db.exec(readFileSync('src/test/fixtures/commercial-main-policy-contracts.sql','utf8'));if(f.includes('20290801150000_'))await db.exec(readFileSync('src/test/fixtures/commercial-main-current-contracts.sql','utf8'));await db.exec(readFileSync(f,'utf8'));}
 },180000);
 afterAll(async()=>db?.close());
-it('compiles all twenty-one commercial migrations together with native opportunity, email, storage and automation contracts',async()=>{
- expect(files.filter(x=>x.startsWith('supabase/migrations/2029080112'))).toHaveLength(21);
+it('compiles all fifty-one selected commercial migrations together with native opportunity, email, storage and automation contracts',async()=>{
+ expect(files.filter(x=>x.startsWith('supabase/migrations/2029080'))).toHaveLength(51);
  const result=await db.query("SELECT to_regprocedure('private.commercial_flow_actor(uuid,uuid)') IS NOT NULL AND to_regprocedure('public.commercial_email_send_context(uuid,uuid,uuid)') IS NOT NULL AND to_regprocedure('public.commercial_document_service_decision(uuid,uuid,text,uuid,text)') IS NOT NULL AS ready");expect(result.rows[0].ready).toBe(true);
 },15000);
 it.runIf(process.env.COMMERCIAL_NATIVE_PG==='1')('measures DB-only availability and confirmation on the complete synthetic stack',async()=>{
@@ -63,6 +65,18 @@ it.runIf(process.env.COMMERCIAL_NATIVE_PG==='1')('enqueues consented conversions
  for(const table of ['meta_crm_conversion_events','google_ads_offline_conversion_events']){
   const result=await db.query('SELECT event_id FROM '+table+' WHERE company_id=$1',[company]);expect(result.rows).toHaveLength(1);expect(result.rows[0].event_id).toMatch(/^commercial-booking:.*:Schedule$/);
  }
+},15000);
+it.runIf(process.env.COMMERCIAL_NATIVE_PG==='1')('stores the first consented fbclid-only attribution and enqueues one Meta event across retries',async()=>{
+ const company='60000000-0000-4000-a000-000000000001',calendar='60000000-0000-4000-a000-000000000006';
+ await db.exec('RESET ROLE;SET ROLE service_role');const date=new Date(Date.now()+7*86400000).toISOString().slice(0,10);
+ const attribution=bookingAttribution({consent:true,fbclid:'Synthetic_CaseSensitive_Click'},true);
+ const sql="SELECT commercial_create_booking($1,'synthetic-meta-click-only',$2,$3,'18:00',$4,'{\"accepted\":true,\"version\":\"1\"}','{}',$5,$6,'encrypted-fixture-only') AS result";
+ const args=[calendar,'f'.repeat(64),date,JSON.stringify({first_name:'Fixture',email:'synthetic-click@example.invalid'}),JSON.stringify(bookingAttributionForStorage(attribution,1000)),'9'.repeat(64)];
+ const first=(await db.query(sql,args)).rows[0].result;args[4]=JSON.stringify(bookingAttributionForStorage(attribution,2000));
+ const retry=(await db.query(sql,args)).rows[0].result;expect(retry.duplicate).toBe(true);expect(retry.id).toBe(first.id);
+ const stored=await db.query('SELECT attribution FROM private.commercial_booking_requests WHERE appointment_id=$1',[first.id]);
+ expect(stored.rows[0].attribution).toMatchObject({fbclid:'Synthetic_CaseSensitive_Click',fbc:'fb.1.1000.Synthetic_CaseSensitive_Click'});
+ const events=await db.query('SELECT event_id FROM meta_crm_conversion_events WHERE company_id=$1 AND event_id=$2',[company,`commercial-booking:${first.id}:Schedule`]);expect(events.rows).toHaveLength(1);
 },15000);
 it('enforces calendar and branding feature switches on writes without declassifying existing private resources',async()=>{
  const company='61000000-0000-4000-a000-000000000001',admin='61000000-0000-4000-a000-000000000002',staff='61000000-0000-4000-a000-000000000003',cal='61000000-0000-4000-a000-000000000004';

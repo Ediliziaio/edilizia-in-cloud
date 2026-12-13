@@ -23,7 +23,7 @@ const CAMPO_VOCE = "h-10 w-full min-w-0 bg-white px-2 text-base shadow-none focu
  * Le voci senza prezzo si preparano e si salvano
  * normalmente, con un filtro per ritrovarle. Invio nel prezzo passa alla riga dopo.
  */
-export default function ComputoCapitoli({ voci, capitoliVuoti, aperta, onApri, onAdd, onCapitoli, onRename, onListino, onModifica, onEliminaCapitolo, renderDettaglio, indiceLaterale = true, onAttiva, onStima, onSilvio, vociAggiornateDaSilvio }: {
+export default function ComputoCapitoli({ voci, capitoliVuoti, aperta, onApri, onAdd, onCapitoli, onRename, onListino, onModifica, onEliminaCapitolo, renderDettaglio, listinoNellaBarra = false, indiceLaterale = true, onAttiva, onStima, onSilvio, vociAggiornateDaSilvio }: {
   voci: VoceEditor[]; capitoliVuoti: string[];
   /** La voce aperta, se ce n'è una. */
   aperta?: string; onApri: (id: string | null) => void;
@@ -35,7 +35,7 @@ export default function ComputoCapitoli({ voci, capitoliVuoti, aperta, onApri, o
   onEliminaCapitolo: (nome: string) => void;
   /** L'editor completo della voce aperta, disegnato dentro la sua scheda. */
   renderDettaglio?: (voce: VoceEditor, indice: number) => ReactNode;
-  indiceLaterale?: boolean;
+  indiceLaterale?: boolean; listinoNellaBarra?: boolean;
   /** Seleziona la voce nel PDF anche scrivendo nei campi rapidi, senza aprire i dettagli. */
   onAttiva?: (id: string) => void;
   onStima?: (id: string) => void;
@@ -154,7 +154,7 @@ export default function ComputoCapitoli({ voci, capitoliVuoti, aperta, onApri, o
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input type="search" aria-label={t("Cerca lavorazioni")} placeholder={t("Cerca una lavorazione")} className="h-10 bg-white pl-8 text-base md:h-9 md:text-sm" value={ricerca} onChange={e => { setRicerca(e.target.value); setChiusi(new Set()); }} />
           </div>}
-          {onListino && <Button variant="outline" size="sm" aria-label={t("Cerca nei listini")} onClick={() => onListino(selezionato ?? undefined)}>
+          {onListino && !listinoNellaBarra && <Button variant="outline" size="sm" aria-label={t("Cerca nei listini")} onClick={() => onListino(selezionato ?? undefined)}>
             <Search className="mr-1.5 h-3.5 w-3.5" /><span className="hidden sm:inline">{t("Cerca nei listini")}</span><span className="sm:hidden">{t("Listini")}</span>
           </Button>}
           {!!capitoli.length && <Button size="sm" disabled={voci.length >= 5000} onClick={() => nuoveVoci(selezionato ?? capitoloAperto)}>
@@ -167,10 +167,10 @@ export default function ComputoCapitoli({ voci, capitoliVuoti, aperta, onApri, o
           </div>}
           {!!capitoli.length && <Button variant="ghost" size="icon" className="h-8 w-8" title={chiusi.size ? t("Espandi tutti i capitoli") : t("Comprimi tutti i capitoli")} aria-label={chiusi.size ? t("Espandi tutti i capitoli") : t("Comprimi tutti i capitoli")} onClick={() => setChiusi(chiusi.size ? new Set() : new Set(capitoli.map(c => c.nome)))}>{chiusi.size ? <ChevronsDown className="h-3.5 w-3.5" /> : <ChevronsUp className="h-3.5 w-3.5" />}</Button>}
           {!!capitoli.length && <Button variant="outline" size="sm" className="h-8 gap-1 px-2 text-xs" disabled={capitoli.length >= 200} onClick={() => apri()}><Plus className="h-3.5 w-3.5" />{t("Aggiungi capitolo")}</Button>}
-          <Select value="" disabled={capitoli.length >= 200} onValueChange={value => {
+          {!!capitoli.length && <Select value="" disabled={capitoli.length >= 200} onValueChange={value => {
             if (!value || capitoli.some(c => c.nome.toLocaleLowerCase("it") === value.toLocaleLowerCase("it"))) return;
             onCapitoli([...capitoliVuoti, value]); setCapitoloScelto(null); setRicerca(""); setStato("tutte"); setChiusi(prev => { const next = new Set(prev); next.delete(value); return next; });
-          }}><SelectTrigger aria-label={t("Capitoli frequenti")} className="h-8 w-32 bg-white text-xs"><SelectValue placeholder={t("Capitolo rapido")} /></SelectTrigger><SelectContent>{capitoliFrequenti.map(n => <SelectItem key={n} value={n} disabled={capitoli.some(c => c.nome.toLocaleLowerCase("it") === n.toLocaleLowerCase("it"))}>{t(n)}</SelectItem>)}</SelectContent></Select>
+          }}><SelectTrigger aria-label={t("Capitoli frequenti")} className="h-8 w-32 bg-white text-xs"><SelectValue placeholder={t("Capitolo rapido")} /></SelectTrigger><SelectContent>{capitoliFrequenti.map(n => <SelectItem key={n} value={n} disabled={capitoli.some(c => c.nome.toLocaleLowerCase("it") === n.toLocaleLowerCase("it"))}>{t(n)}</SelectItem>)}</SelectContent></Select>}
         </div>
         {!capitoli.length && <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed bg-white p-5 text-center">
           <Calculator className="h-6 w-6 text-slate-400" /><h3 className="text-sm font-semibold">{t("Costruisci il computo")}</h3>
@@ -188,7 +188,7 @@ export default function ComputoCapitoli({ voci, capitoliVuoti, aperta, onApri, o
             {visibili.map(c => {
               const contieneAperta = c.righe.some(r => r.voce.id === aperta);
               const apertoCapitolo = contieneAperta || c.haAggiornamenti || !chiusi.has(c.nome);
-              const parziale = c.righe.some(r => r.calcolo.errori.length);
+              const parziale = c.righe.some(r => r.calcolo.errori.length||r.calcolo.importo===null||r.voce.progressione_dati?.vendita.stato==="indicativo"||r.voce.progressione_dati?.basePrezzo!=="corpo"&&r.voce.progressione_dati?.quantita.stato==="indicativo");
               return <tbody key={c.nome} className="border-t border-slate-200 max-md:block">
                 <tr className="bg-slate-50/90 max-md:block"><th colSpan={6} scope="rowgroup" className="px-2 py-1 font-normal max-md:block">
                   <div className="min-h-7 items-center gap-1.5 max-md:grid max-md:grid-cols-[2rem_minmax(0,1fr)_auto_auto] md:flex">

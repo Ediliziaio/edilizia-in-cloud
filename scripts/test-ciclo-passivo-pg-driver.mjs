@@ -77,7 +77,7 @@ export class NativePg {
   async abort(){await this.queue;await new Promise(yes=>{this.socket.once('close',yes);this.socket.destroy();});}
 }
 
-export function startQaCluster(root=process.cwd()) {
+export function startQaCluster(root=process.env.EIC_QA_CLUSTER_ROOT||process.cwd()) {
   const bin=process.env.EIC_QA_PG_BIN || '/opt/homebrew/opt/postgresql@17/bin';
   const run=`${Date.now()}-${process.pid}`,folder=resolve(root,'.tmp',`ciclo-passivo-pg-${run}`),data=join(folder,'data');
   const socket=`/tmp/eic-pg-${run}`,port=56500+(process.pid%1000);

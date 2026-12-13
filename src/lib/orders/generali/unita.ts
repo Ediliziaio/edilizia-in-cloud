@@ -85,6 +85,8 @@ export interface UnitaGenerale {
   costoDiretto: number | null;
   /** Ricavo delle varianti accettate dall'acquirente (varianti.ts); assente = nessuna. */
   variantiAccettate?: number;
+  /** Posizione scelta a mano dentro il suo tipo (unita_immobiliari.posizione); assente = per sigla. */
+  posizione?: number | null;
 }
 
 export interface PermessiUnita { importi: boolean; costi: boolean; margini: boolean; modifica: boolean }
@@ -323,6 +325,60 @@ export function etichettaPiano(piano: string | null): string {
 /** A1, A2, A10 nell'ordine giusto (non A1, A10, A2). */
 export const confrontaSigle = (a: string, b: string) => a.localeCompare(b, "it", { numeric: true, sensitivity: "base" });
 
+/**
+ * Il tipo dell'unità per metterle in ordine e raggrupparle (07/12/2026). Su Via Callimaco 28 il
+ * tabellone apriva con 16 posti auto e 3 posti moto da 3-12 mila euro, e le 7 unità da
+ * 300-365 mila — quasi tutto il valore — finivano in fondo, due a pagina 2.
+ * Il tipo si legge dalla tipologia scritta, o dalla sigla se la tipologia manca.
+ */
+export type CategoriaUnita = "abitativa" | "posto_auto" | "posto_moto" | "cantina";
+export const CATEGORIE_UNITA: Record<CategoriaUnita, { nome: string; ordine: number }> = {
+  abitativa: { nome: "Unità", ordine: 0 },
+  posto_auto: { nome: "Box e posti auto", ordine: 1 },
+  posto_moto: { nome: "Posti moto", ordine: 2 },
+  cantina: { nome: "Cantine e depositi", ordine: 3 },
+};
+
+export function categoriaUnita(u: Pick<UnitaGenerale, "tipologia" | "sigla">): CategoriaUnita {
+  const testo = `${u.tipologia ?? ""} ${u.sigla}`.toLowerCase();
+  if (/\bmoto\b|motocicl/.test(testo)) return "posto_moto";
+  if (/\bbox\b|garage|autorimessa|posto auto|posti auto|parcheggio|\bp\.?\s?auto\b/.test(testo)) return "posto_auto";
+  if (/cantin|deposito|magazzino|soffitta|ripostiglio/.test(testo)) return "cantina";
+  return "abitativa";
+}
+
+/**
+ * Prima le unità abitative e commerciali, poi box, posti moto, cantine. Dentro ogni tipo l'ordine
+ * scelto a mano (posizione), poi le unità senza posizione per sigla.
+ */
+export const confrontaUnita = (
+  a: Pick<UnitaGenerale, "tipologia" | "sigla" | "posizione">,
+  b: Pick<UnitaGenerale, "tipologia" | "sigla" | "posizione">,
+) => {
+  const tipo = CATEGORIE_UNITA[categoriaUnita(a)].ordine - CATEGORIE_UNITA[categoriaUnita(b)].ordine;
+  if (tipo) return tipo;
+  const pa = a.posizione ?? null;
+  const pb = b.posizione ?? null;
+  if (pa !== null && pb !== null && pa !== pb) return pa - pb;
+  if (pa !== null && pb === null) return -1;
+  if (pa === null && pb !== null) return 1;
+  return confrontaSigle(a.sigla, b.sigla);
+};
+
+export interface GruppoTipo { categoria: CategoriaUnita; nome: string; unita: UnitaGenerale[] }
+
+/** Le unità per tipo, nell'ordine di CATEGORIE_UNITA. */
+export function raggruppaPerTipo(unita: UnitaGenerale[]): GruppoTipo[] {
+  const gruppi = new Map<CategoriaUnita, UnitaGenerale[]>();
+  for (const u of unita) {
+    const c = categoriaUnita(u);
+    gruppi.set(c, [...(gruppi.get(c) ?? []), u]);
+  }
+  return [...gruppi.entries()]
+    .sort(([a], [b]) => CATEGORIE_UNITA[a].ordine - CATEGORIE_UNITA[b].ordine)
+    .map(([categoria, lista]) => ({ categoria, nome: CATEGORIE_UNITA[categoria].nome, unita: [...lista].sort(confrontaUnita) }));
+}
+
 export interface PianoTabellone { piano: string | null; etichetta: string; unita: UnitaGenerale[] }
 export interface EdificioTabellone { edificio: string | null; piani: PianoTabellone[] }
 
@@ -347,7 +403,7 @@ export function raggruppaTabellone(unita: UnitaGenerale[]): EdificioTabellone[] 
           .map(([piano, l]) => ({
             piano: piano || null,
             etichetta: etichettaPiano(piano || null),
-            unita: [...l].sort((a, b) => confrontaSigle(a.sigla, b.sigla)),
+            unita: [...l].sort(confrontaUnita),
           }))
           .sort((a, b) => ordinePiano(b.piano) - ordinePiano(a.piano) || confrontaSigle(a.piano ?? "", b.piano ?? "")),
       };

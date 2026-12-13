@@ -24,6 +24,8 @@ export interface ConfermaAttesa {
   /** L'elenco dei cantieri è già stato mostrato: «2» vuol dire il secondo. */
   lista_mostrata?: boolean;
   rapportino?: PersoneRapportinoAttesa;
+  /** Cantiere su cui la persona non è in squadra: col Sì si aggiunge per quel giorno (07/12/2026). */
+  autoassegna?: string;
 }
 
 export interface OpzionePersonaRapportino {
@@ -119,6 +121,8 @@ export function leggiStatoSessione(stateData: unknown, adesso: Date): StatoSessi
       ...(cantieriValidi(c.cantieri) ? { cantieri: cantieriValidi(c.cantieri)! } : {}),
       ...(c.lista_mostrata === true ? { lista_mostrata: true } : {}),
       ...(rapportino ? { rapportino } : {}),
+      // Cantiere non suo (07/12/2026): senza questa riga il Sì non sapeva più di dover aggiungere la persona.
+      ...(typeof c.autoassegna === "string" && /^[0-9a-f-]{36}$/i.test(c.autoassegna) ? { autoassegna: c.autoassegna } : {}),
     }
     : null;
   const a = record(s.bot_aree);

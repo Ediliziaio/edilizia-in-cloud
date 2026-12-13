@@ -1,0 +1,753 @@
+import Giornata from "./Giornata";
+import {useRoster} from "@/hooks/useRegistroRoster";
+import { RegistryDocument } from "./TaskDocuments";
+import { giornoRoma } from "@/lib/attivita/squadra";
+import { Download } from "lucide-react";
+import { toast } from "sonner";
+import { fileRegistro, interoRegistro } from "@/lib/attivita/reportRegistro";
+import ReportRegistro from "./ReportRegistro";
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { addDays, format, parseISO } from "date-fns";
+import {
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+  Search,
+  ArrowUpRight,
+  Plus,
+  Pencil,
+  Trash2,
+} from "lucide-react";
+import { z } from "zod";
+import { useAuth } from "@/contexts/AuthContext";
+import { useDebounce } from "@/hooks/useDebounce";
+import { supabase } from "@/integrations/supabase/client";
+import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { voceDaAzione } from "@/lib/users/logAttivitaUtente";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card } from "@/components/ui/card";
+
+const giornoSchema = z.object({
+  totale: z.number(),
+  creazioni: z.number(),
+  modifiche: z.number(),
+  eliminazioni: z.number(),
+  persone: z.array(z.object({ id: z.string(), nome: z.string().nullable() })),
+  riepilogo: z.array(
+    z.object({
+      user_id: z.string(),
+      persona: z.string().nullable(),
+      operazioni: z.array(
+        z.object({
+          tabella: z.string(),
+          azione: z.enum(["insert", "update", "delete"]),
+          numero: z.number(),
+          esempio: z.string().nullable(),
+        }),
+      ),
+    }),
+  ),
+  eventi: z.array(
+    z.object({
+      id: z.string(),
+      created_at: z.string(),
+      user_id: z.string(),
+      persona: z.string().nullable(),
+      tabella: z.string(),
+      azione: z.enum(["insert", "update", "delete"]),
+      area: z.string(),
+      etichetta: z.string().nullable(),
+      record_id: z.string().uuid().nullable(),
+      campi: z.array(z.string()),
+      volte: z.number().int().positive().optional(),
+    }),
+  ),
+});
+const azioni = {
+  insert: { icon: Plus, style: "bg-emerald-50 text-emerald-700" },
+  update: { icon: Pencil, style: "bg-blue-50 text-blue-700" },
+  delete: { icon: Trash2, style: "bg-rose-50 text-rose-700" },
+};
+const zone = "Europe/Rome";
+const ora = new Intl.DateTimeFormat("it-IT", {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: zone,
+});
+const oggiRoma = () =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(new Date());
+const selectStyle =
+  "h-9 w-full min-w-0 rounded-md border bg-background px-3 text-sm";
+const size = 40;
+
+export default function RegistroGiornata({
+  companyId,
+  canOpenTeam,
+  canOpenOrders,
+}: {
+  companyId: string;
+  canOpenTeam: boolean;
+  canOpenOrders: boolean;
+}) {
+  const { user, role } = useAuth();
+  const t = useT();
+  const [params, setParams] = useSearchParams();
+  const requested = params.get("giorno") || "";
+  const day =
+    /^\d{4}-\d{2}-\d{2}$/.test(requested) &&
+    requested <= oggiRoma() &&
+    !isNaN(parseISO(requested).getTime())
+      ? requested
+      : oggiRoma();
+  const person = z.string().uuid().safeParse(params.get("persona")).data ?? "";
+  function setPerson(id: string) {
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (id) next.set("persona", id);
+        else next.delete("persona");
+        return next;
+      },
+      { replace: true },
+    );
+  }
+  const [personName, setPersonName] = useState("");
+  const [area, setArea] = useState("");
+  const [text, setText] = useState("");
+  const perPersona = params.get("riepilogo") === "persone";
+  function setPerPersona(byPerson: boolean) {
+    const next = new URLSearchParams(params);
+    if (byPerson) next.set("riepilogo", "persone");
+    else next.delete("riepilogo");
+    setParams(next, { replace: true });
+  }
+  const [page, setPage] = useState(0);
+  const search = useDebounce(text.trim(), 250);
+  const today = oggiRoma();
+  const period =
+    params.get("periodo") === "7" ? 7 : params.get("periodo") === "30" ? 30 : 1;
+  function setPeriod(n: number) {
+    const next = new URLSearchParams(params);
+    next.set("periodo", String(n));
+    setParams(next, { replace: true });
+  }
+  const from = format(addDays(parseISO(day), 1 - period), "yyyy-MM-dd");
+  const range = period === 1 ? day : from + " – " + day;
+  const areas: Record<string, string> = {
+    attivita: t("Attività"),
+    commerciale: t("Commerciale"),
+    cantieri: t("Cantieri"),
+    acquisti: t("Acquisti"),
+    amministrazione: t("Amministrazione"),
+  };
+  const fields: Record<string, string> = {
+    status: t("Stato"),
+    title: t("Titolo"),
+    due_date: t("Scadenza"),
+    assigned_to: t("Assegnatario"),
+    priority: t("Priorità"),
+    notes: t("Note"),
+    stage_id: t("Fase"),
+    estimated_hours: t("Stima ore"),
+    actual_hours: t("Ore registrate"),
+    quantity: t("Quantità"),
+    description: t("Descrizione"),
+    completed_at: t("Data completamento"),
+    internal_project_id: t("Progetto"),
+    order_id: t("Commessa"),
+    source_id: "Documento",
+    planned_start: "Inizio previsto",
+  };
+  const allowed =
+    (role === "company_admin" || role === "company_staff") && !!user?.id;
+  const roster = useRoster(companyId, allowed);
+  const singleDay = !!person && period === 1 && !perPersona;
+  const { data, isError, isPending, isFetching, refetch } = useQuery({
+    queryKey: [
+      "registro-giornata",
+      companyId,
+      user?.id,
+      role,
+      day,
+      from,
+      person,
+      area,
+      search,
+      singleDay ? "giornata" : page,
+    ],
+    enabled: allowed,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
+      const load = async (offset: number) => {
+        const { data: result, error } = await supabase
+          .rpc(
+            "attivita_registro_periodo" as never,
+            {
+              p_company: companyId,
+              p_day: from,
+              p_end: day,
+              p_person: person || null,
+              p_area: area,
+              p_search: search,
+              p_offset: offset,
+            } as never,
+          )
+          .abortSignal(signal);
+        if (error) throw error;
+        return giornoSchema.parse(result);
+      };
+      const first = await load(singleDay ? 0 : page * size);
+      if (!singleDay || first.totale <= first.eventi.length) return first;
+      const eventi = await interoRegistro(person, (offset) =>
+        offset === 0 ? Promise.resolve(first) : load(offset),
+      );
+      return { ...first, eventi };
+    },
+  });
+  const [exporting, setExporting] = useState("");
+  if (!allowed) return null;
+  const people = Array.from(
+    new Map(
+      [...(roster ?? []), ...(data?.persone ?? [])].map((r) => [r.id, r]),
+    ).values(),
+  ).sort((a, b) => (a.nome || "").localeCompare(b.nome || ""));
+  type EventRow = z.infer<typeof giornoSchema>["eventi"][number];
+  const operation = (e: EventRow) =>
+    t(voceDaAzione(e).titolo) + (e.volte && e.volte > 1 ? " × " + e.volte : "");
+  const changes = (event: EventRow) =>
+    event.campi
+      .map((k) => fields[k])
+      .filter(Boolean)
+      .join(" · ");
+  const columns = [
+    t("Ora"),
+    t("Persona"),
+    t("Modulo"),
+    t("Operazione"),
+    t("Oggetto"),
+    t("Campi"),
+  ];
+  async function download(id: string, name: string, format: "xlsx" | "pdf") {
+    if (exporting) return;
+    setExporting(id + format);
+    try {
+      const events = await interoRegistro<EventRow>(id, async (offset) => {
+        const { data: result, error } = await supabase.rpc(
+          "attivita_registro_periodo" as never,
+          {
+            p_company: companyId,
+            p_day: from,
+            p_end: day,
+            p_person: id,
+            p_area: area,
+            p_search: search,
+            p_offset: offset,
+          } as never,
+        );
+        if (error) throw error;
+        return giornoSchema.parse(result);
+      });
+      const file = await fileRegistro(
+        format,
+        t("Registro") + " · " + name,
+        [
+          range,
+          t("Operazioni registrate") + " · " + events.length,
+          areas[area],
+          search,
+        ]
+          .filter(Boolean)
+          .join("   /   "),
+        [t("Data"), ...columns],
+        events.map((e) => [
+          giornoRoma(new Date(e.created_at)),
+          ora.format(new Date(e.created_at)),
+          e.persona || name,
+          areas[e.area] || e.area,
+          operation(e),
+          e.etichetta || "",
+          changes(e),
+        ]),
+      );
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(file);
+      link.download =
+        "Registro-" +
+        name.replace(/[^\p{L}\d-]+/gu, "-") +
+        "-" +
+        range +
+        "." +
+        format;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    } catch {
+      toast.error(t("Download non riuscito"));
+    } finally {
+      setExporting("");
+    }
+  }
+  function report(id: string, name: string) {
+    return (
+      <span className="inline-flex gap-1">
+        {(["xlsx", "pdf"] as const).map((format) => {
+          const label = format === "xlsx" ? "Excel" : "PDF";
+          return (
+            <Button
+              key={format}
+              size="sm"
+              variant="outline"
+              className="h-7 px-2 gap-1 text-xs"
+              aria-label={t("Scarica") + " " + label + " · " + name}
+              disabled={!!exporting || isFetching || search !== text.trim()}
+              onClick={() => void download(id, name, format)}
+            >
+              <Download className="size-3.5" />
+              {exporting === id + format ? "…" : label}
+            </Button>
+          );
+        })}
+      </span>
+    );
+  }
+  const date = parseISO(day);
+  function chooseDay(value: string) {
+    if (value && value <= today && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      const next = new URLSearchParams(params);
+      next.set("giorno", value);
+      setParams(next, { replace: true });
+      setPage(0);
+    }
+  }
+  function focusPerson(id: string, name: string) {
+    const next = new URLSearchParams(params);
+    next.set("persona", id);
+    next.delete("riepilogo");
+    setParams(next, { replace: true });
+    setPersonName(name);
+    setPage(0);
+  }
+  const reset = () => {
+    setPerson("");
+    setArea("");
+    setText("");
+    setPage(0);
+  };
+  const dayLabel = format(date, "EEEE d MMMM yyyy", { locale: dateFnsCampo() });
+  return (
+    <section aria-label={t("Registro operativo")} className="space-y-4 pb-12">
+      {role === "company_admin" && <ReportRegistro companyId={companyId} />}
+      <Card className="space-y-2.5 p-3 sm:px-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              {t("Registro operativo")}
+            </p>
+            <h2 className="mt-1 text-base font-semibold first-letter:uppercase">
+              {period === 1 ? dayLabel : range}
+            </h2>
+          </div>
+          <div className="flex w-full items-center gap-1 sm:w-auto">
+            <Button
+              size="icon"
+              variant="outline"
+              aria-label={t("Giorno precedente")}
+              onClick={() => chooseDay(format(addDays(date, -1), "yyyy-MM-dd"))}
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Input
+              type="date"
+              aria-label={t("Data")}
+              max={today}
+              value={day}
+              onChange={(e) => chooseDay(e.target.value)}
+              className="min-w-0 flex-1 sm:w-40"
+            />
+            <Button
+              size="icon"
+              variant="outline"
+              disabled={day >= today}
+              aria-label={t("Giorno successivo")}
+              onClick={() => chooseDay(format(addDays(date, 1), "yyyy-MM-dd"))}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+            <select
+              className="h-10 rounded-md border bg-background px-2 text-sm"
+              aria-label="Periodo"
+              value={period}
+              onChange={(e) => {
+                setPeriod(+e.target.value);
+                setPage(0);
+              }}
+            >
+              <option value="1">Giorno</option>
+              <option value="7">7 giorni</option>
+              <option value="30">30 giorni</option>
+            </select>
+            <Button variant="outline" onClick={() => chooseDay(today)}>
+              {t("Oggi")}
+            </Button>
+          </div>
+        </div>
+        <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_1.5fr_auto]">
+          <select
+            className={selectStyle}
+            aria-label={t("Persona")}
+            value={person}
+            onChange={(e) => {
+              setPerson(e.target.value);
+              setPersonName(e.target.selectedOptions[0].text);
+              setPage(0);
+            }}
+          >
+            <option value="">{t("Tutte le persone")}</option>
+            {person && !people.some((p) => p.id === person) && (
+              <option value={person}>{personName || t("Persona")}</option>
+            )}
+            {people.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.nome || t("Nome non disponibile")}
+              </option>
+            ))}
+          </select>
+          <select
+            className={selectStyle}
+            aria-label={t("Modulo")}
+            value={area}
+            onChange={(e) => {
+              setArea(e.target.value);
+              setPage(0);
+            }}
+          >
+            <option value="">{t("Tutti i moduli")}</option>
+            {Object.entries(areas).map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <div className="relative col-span-2 sm:col-span-1">
+            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+            <Input
+              type="search"
+              maxLength={100}
+              className="pl-9"
+              aria-label={t("Cerca")}
+              placeholder={t("Cerca persona o documento")}
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                setPage(0);
+              }}
+            />
+          </div>
+          <Button
+            className="col-span-2 gap-2 sm:col-span-1"
+            variant="outline"
+            disabled={isFetching}
+            onClick={() => void refetch()}
+          >
+            <RefreshCw className="h-4 w-4" />
+            {t("Aggiorna")}
+          </Button>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex gap-1.5">
+            <Button
+              size="sm"
+              variant={perPersona ? "outline" : "default"}
+              aria-pressed={!perPersona}
+              onClick={() => setPerPersona(false)}
+            >
+              {t("Cronologia")}
+            </Button>
+            <Button
+              size="sm"
+              variant={perPersona ? "default" : "outline"}
+              aria-pressed={perPersona}
+              onClick={() => setPerPersona(true)}
+            >
+              {t("Per persona")}
+            </Button>
+          </div>
+          {(person || area || text) && (
+            <Button variant="link" className="h-auto p-0" onClick={reset}>
+              {t("Azzera filtri")}
+            </Button>
+          )}
+        </div>
+      </Card>
+      {singleDay && data && !isError && search === text.trim() && (
+        <Giornata
+          key={[person, day, search, area].join(":")}
+          company={companyId}
+          day={day}
+          person={person}
+          name={
+            people.find((x) => x.id === person)?.nome || personName || "utente"
+          }
+          partial={false}
+          events={data.eventi.map((e) => ({
+            id: e.id,
+            created_at: e.created_at,
+            label: [operation(e), e.etichetta, changes(e)]
+              .filter(Boolean)
+              .join(" · "),
+          }))}
+        />
+      )}
+      {isError ? (
+        <Card role="alert" className="space-y-3 p-5">
+          <p>{t("Impossibile caricare il registro.")}</p>
+          <Button variant="outline" onClick={() => void refetch()}>
+            {t("Riprova")}
+          </Button>
+        </Card>
+      ) : isPending || search !== text.trim() ? (
+        <p role="status">{t("Caricamento…")}</p>
+      ) : (
+        <Card className="overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/30 px-4 py-2.5">
+            <h3 aria-live="polite" className="text-base font-semibold">
+              {t("Operazioni registrate")} · {data.totale}
+            </h3>
+            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+              {person &&
+                !!data.totale &&
+                report(
+                  person,
+                  data.persone.find((p) => p.id === person)?.nome ||
+                    personName ||
+                    t("Persona"),
+                )}
+              {[
+                [t("Creazioni"), data.creazioni],
+                [t("Modifiche"), data.modifiche],
+                [t("Eliminazioni"), data.eliminazioni],
+              ].map(([label, n]) => (
+                <span key={label}>
+                  {label} <strong className="text-foreground">{n}</strong>
+                </span>
+              ))}
+            </div>
+          </div>
+          {!data.totale && (
+            <p className="p-8 text-center text-sm text-muted-foreground">
+              {t("Nessuna operazione registrata per questa selezione.")}
+            </p>
+          )}
+          {!!data.totale && (
+            <div className="overflow-x-auto">
+              <table className="w-full whitespace-nowrap text-left text-[13px] [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2">
+                <thead className="border-y bg-muted/50 text-[11px] uppercase tracking-wide text-muted-foreground">
+                  <tr>
+                    {(perPersona
+                      ? [
+                          t("Persona"),
+                          t("Operazioni"),
+                          t("Creazioni"),
+                          t("Modifiche"),
+                          t("Eliminazioni"),
+                          t("Dettagli"),
+                          t("Scarica"),
+                        ]
+                      : columns
+                    ).map((c) => (
+                      <th key={c}>{c}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {perPersona
+                    ? data.riepilogo.map((r) => {
+                        const name = r.persona || t("Nome non disponibile");
+                        const counts = (action?: string) =>
+                          r.operazioni.reduce(
+                            (n, o) =>
+                              n +
+                              (!action || action === o.azione ? o.numero : 0),
+                            0,
+                          );
+                        const details = r.operazioni
+                          .map(
+                            (o) =>
+                              t(
+                                voceDaAzione({
+                                  ...o,
+                                  id: r.user_id,
+                                  created_at: day,
+                                }).titolo,
+                              ) +
+                              (o.numero > 1
+                                ? " × " + o.numero
+                                : o.esempio
+                                  ? " · " + o.esempio
+                                  : ""),
+                          )
+                          .join("  /  ");
+                        return (
+                          <tr key={r.user_id} className="hover:bg-muted/40">
+                            <td className="sticky left-0 bg-background">
+                              <button
+                                className="font-semibold text-primary hover:underline"
+                                onClick={() => focusPerson(r.user_id, name)}
+                              >
+                                {name}
+                              </button>
+                            </td>
+                            <td className="font-semibold">{counts()}</td>
+                            <td className="text-emerald-700">
+                              {counts("insert")}
+                            </td>
+                            <td className="text-blue-700">
+                              {counts("update")}
+                            </td>
+                            <td>{counts("delete")}</td>
+                            <td
+                              className="max-w-[32vw] truncate text-muted-foreground"
+                              title={details}
+                            >
+                              <button
+                                onClick={() => focusPerson(r.user_id, name)}
+                                className="block max-w-full truncate hover:underline"
+                              >
+                                {details}
+                              </button>
+                            </td>
+                            <td>{report(r.user_id, name)}</td>
+                          </tr>
+                        );
+                      })
+                    : (singleDay
+                        ? data.eventi.slice(page * size, (page + 1) * size)
+                        : data.eventi
+                      ).map((e) => {
+                        const { icon: Icon, style } = azioni[e.azione];
+                        const href =
+                          e.record_id &&
+                          (e.tabella === "task_projects"
+                            ? "/azienda/attivita?vista=progetti&progetto=internal:" +
+                              e.record_id
+                            : [
+                                  "task_comments",
+                                  "task_checklist_items",
+                                  "task_attachments",
+                                ].includes(e.tabella)
+                              ? "/azienda/attivita?vista=progetti&commenti=" +
+                                e.record_id
+                              : e.tabella === "tasks" && canOpenTeam
+                                ? "/azienda/attivita?tab=regia&attivita=" +
+                                  e.record_id
+                                : e.tabella === "orders" && canOpenOrders
+                                  ? "/azienda/ordini/" + e.record_id
+                                  : null);
+                        const who = e.persona || t("Nome non disponibile");
+                        return (
+                          <tr key={e.id} className="hover:bg-muted/40">
+                            <td className="tabular-nums text-muted-foreground">
+                              <time dateTime={e.created_at}>
+                                {period > 1 &&
+                                  format(
+                                    parseISO(
+                                      giornoRoma(new Date(e.created_at)),
+                                    ),
+                                    "dd/MM",
+                                  ) + " · "}
+                                {ora.format(new Date(e.created_at))}
+                              </time>
+                            </td>
+                            <td className="sticky left-0 bg-background">
+                              <button
+                                className="font-semibold hover:text-primary hover:underline"
+                                onClick={() => focusPerson(e.user_id, who)}
+                              >
+                                {who}
+                              </button>
+                            </td>
+                            <td className="text-muted-foreground">
+                              {areas[e.area]}
+                            </td>
+                            <td>
+                              <span
+                                className={
+                                  "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium " +
+                                  style
+                                }
+                              >
+                                <Icon className="size-3" />
+                                {operation(e)}
+                              </span>
+                            </td>
+                            <td
+                              className="max-w-[32rem] truncate"
+                              title={e.etichetta || ""}
+                            >
+                              {href ? (
+                                <Link
+                                  to={href}
+                                  className="text-primary hover:underline"
+                                >
+                                  {e.etichetta || t("Apri")}
+                                  <ArrowUpRight className="ml-1 inline size-3" />
+                                </Link>
+                              ) : e.record_id ? (
+                                <RegistryDocument
+                                  company={companyId}
+                                  kind={e.tabella}
+                                  id={e.record_id}
+                                  label={e.etichetta || "—"}
+                                />
+                              ) : (
+                                e.etichetta || "—"
+                              )}
+                            </td>
+                            <td
+                              className="max-w-60 truncate text-xs text-muted-foreground"
+                              title={changes(e)}
+                            >
+                              {changes(e) || "—"}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {!perPersona && (page > 0 || data.totale > size) && (
+            <div className="flex items-center justify-between border-t p-3">
+              <Button
+                variant="outline"
+                disabled={!page}
+                onClick={() => setPage(page - 1)}
+              >
+                {t("Precedenti")}
+              </Button>
+              <span>
+                {page + 1} / {Math.max(1, Math.ceil(data.totale / size))}
+              </span>
+              <Button
+                variant="outline"
+                disabled={(page + 1) * size >= data.totale}
+                onClick={() => setPage(page + 1)}
+              >
+                {t("Successive")}
+              </Button>
+            </div>
+          )}
+        </Card>
+      )}
+      <p className="text-xs text-muted-foreground">
+        {t(
+          "Orari di Roma. Il registro mostra le operazioni salvate nei moduli collegati. Il lavoro svolto fuori dal gestionale può non comparire.",
+        )}
+      </p>
+    </section>
+  );
+}

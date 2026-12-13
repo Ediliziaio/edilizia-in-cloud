@@ -1,4 +1,5 @@
 import HeroRete from "@/components/landing/HeroRete";
+import { GooglePreferiti } from "@/components/blog/GooglePreferiti";
 import { getBlogProductPaths } from "@/lib/seo/blogProductPaths";
 import { BLOG_AUTHOR } from "@/data/blogAuthorProfile";
 import { buildBlogHowTo } from "@/lib/seo/blogHowTo";
@@ -451,6 +452,9 @@ export default function BlogPost() {
                 Aggiornato il {formatDate(post.updatedAt)}
               </time>
             )}
+          </div>
+          <div className="mt-6">
+            <GooglePreferiti />
           </div>
         </div>
       </header>

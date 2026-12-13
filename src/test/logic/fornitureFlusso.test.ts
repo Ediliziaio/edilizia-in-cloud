@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { quantitaFornitura, totalePagamentiFornitura } from '@/lib/orders/odaContabilita';
 import { impegniAcquisti } from '@/lib/orders/impegniAcquisti';
-import { proponiPrezziFattura, righeDocumentoFattura, righePrezzoDiQuestoDdt } from '@/lib/ddt/proponiPrezziFattura';
+import { abbinaRigheFattura, differenzaQuantita, proponiPrezziFattura, righeDocumentoFattura, righePrezzoDiQuestoDdt } from '@/lib/ddt/proponiPrezziFattura';
 
 describe('Fornitura con due consegne e due fatture', () => {
   it('mostra 4 ricevuti e 6 residui, poi il completamento', () => {
@@ -59,6 +59,17 @@ describe('Proposte quantità e prezzi dalla fattura', () => {
     const f = righe();
     expect(proponiPrezziFattura([bolla], [...f, { ...f[0], id: '2', prezzo: 99 }])).toEqual({});
     expect(proponiPrezziFattura([bolla, { ...bolla, id: 'altra' }], f)).toEqual({});
+  });
+  it('S8: la riga abbinata conserva la quantità della fattura, e la differenza ha il suo valore', () => {
+    const f = abbinaRigheFattura([{ ...bolla, quantita: 4 }], righe())[bolla.id];
+    expect(f?.quantita).toBe(6);
+    expect(proponiPrezziFattura([{ ...bolla, quantita: 4 }], righe())).toEqual({ b: { q: '4', prezzo: '15' } });
+    expect(differenzaQuantita(4, 6, 15)).toEqual({ quantita: 2, euro: 30 });
+    expect(differenzaQuantita(6, 4, 15)).toEqual({ quantita: -2, euro: -30 });
+    expect(differenzaQuantita(6, 6, 15)).toBeNull();
+    expect(differenzaQuantita(0.1 + 0.2, 0.3, 15)).toBeNull();
+    expect(differenzaQuantita(null, 6, 15)).toBeNull();
+    expect(differenzaQuantita(4, 6, null)).toEqual({ quantita: 2, euro: null });
   });
   it('codici diversi prevalgono su descrizioni uguali', () => {
     expect(proponiPrezziFattura([{ ...bolla, codice_articolo: 'A' }], righe({ codice_articolo: 'B' }))).toEqual({});

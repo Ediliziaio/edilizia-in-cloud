@@ -347,7 +347,7 @@ export default function QuickContactModal() {
               </p>
 
               <p className="text-center text-[10px] text-[#111111]/40 leading-relaxed pt-1">
-                Titolare: Domus Group S.r.l. — Risposta entro 24h lavorative.
+                Titolare: Andriciuc Florin Ovidiu — Risposta entro 24h lavorative.
               </p>
             </form>
           </div>

@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useTaskStatuses } from "@/hooks/useTaskStatuses";
 import { isTaskDoneStatus } from "@/lib/taskStatuses";
+import { useDebounce } from "@/hooks/useDebounce";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const PRIORITY_DOT: Record<string, string> = {
@@ -38,52 +40,57 @@ export function TaskDependencySection({ taskId, companyId }: TaskDependencySecti
   const [addOpen, setAddOpen] = useState(false);
   const [search, setSearch] = useState("");
 
-  const qk = ["task-dependencies", taskId];
+  const { solaLettura, isLoading: permissionsLoading } = usePermissions();
+  const debouncedSearch = useDebounce(search.trim(), 250);
+  const qk = ["task-dependencies", companyId, taskId];
 
   // Tasks this task depends on (blockers)
   // Use explicit table hint `tasks!fk_column` because task_dependencies has two FKs to tasks
-  const { data: blockers = [] } = useQuery({
+  const { data: blockers = [], isError: blockersError, isPending: blockersPending, refetch: refetchBlockers } = useQuery({
     queryKey: [...qk, "blockers"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("task_dependencies")
         .select("depends_on:tasks!depends_on_id(id, title, status, priority)")
         .eq("task_id", taskId);
-      if (error) return [];
+      if (error) throw error;
       return (data ?? []).map((r: any) => r.depends_on).filter(Boolean) as DepTask[];
     },
-    enabled: !!taskId,
+    enabled: !!taskId && !!companyId,
   });
 
   // Tasks blocked by this task
-  const { data: blocking = [] } = useQuery({
+  const { data: blocking = [], isError: blockingError, isPending: blockingPending, refetch: refetchBlocking } = useQuery({
     queryKey: [...qk, "blocking"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("task_dependencies")
         .select("task:tasks!task_id(id, title, status, priority)")
         .eq("depends_on_id", taskId);
-      if (error) return [];
+      if (error) throw error;
       return (data ?? []).map((r: any) => r.task).filter(Boolean) as DepTask[];
     },
-    enabled: !!taskId,
+    enabled: !!taskId && !!companyId,
   });
 
   // All tasks in company for picker (excluding self and already linked)
-  const { data: allTasks = [] } = useQuery({
-    queryKey: ["all-tasks-for-dep", companyId],
+  const { data: allTasks = [], isError: pickerError, isFetching: pickerLoading, refetch: refetchPicker } = useQuery({
+    queryKey: ["all-tasks-for-dep", companyId, taskId, debouncedSearch],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from("tasks")
         .select("id, title, status, priority")
         .eq("company_id", companyId)
         .neq("id", taskId)
         .order("created_at", { ascending: false })
-        .limit(300);
-      if (error) return [];
+        .order("id")
+        .limit(51);
+      if (debouncedSearch) query = query.ilike("title", `%${debouncedSearch.replace(/[\\%_]/g, "\\$&")}%`);
+      const { data, error } = await query;
+      if (error) throw error;
       return (data ?? []) as DepTask[];
     },
-    enabled: addOpen && !!companyId,
+    enabled: addOpen && !!companyId && !!taskId && !solaLettura && !permissionsLoading,
   });
 
   const blockerIds = new Set(blockers.map((t) => t.id));
@@ -93,6 +100,7 @@ export function TaskDependencySection({ taskId, companyId }: TaskDependencySecti
 
   const addMutation = useMutation({
     mutationFn: async (dependsOnId: string) => {
+      if (solaLettura || permissionsLoading || blockersError || blockingError) throw new Error("Dipendenze non modificabili");
       const { error } = await supabase
         .from("task_dependencies")
         .insert({ task_id: taskId, depends_on_id: dependsOnId });
@@ -107,6 +115,7 @@ export function TaskDependencySection({ taskId, companyId }: TaskDependencySecti
 
   const removeMutation = useMutation({
     mutationFn: async ({ task_id, depends_on_id }: { task_id: string; depends_on_id: string }) => {
+      if (solaLettura || permissionsLoading) throw new Error("Sei in sola lettura");
       const { error } = await supabase
         .from("task_dependencies")
         .delete()
@@ -118,12 +127,13 @@ export function TaskDependencySection({ taskId, companyId }: TaskDependencySecti
     onError: () => toast.error(tr("Errore rimozione dipendenza")),
   });
 
-  const filtered = allTasks.filter((t) => {
+  const filtered = allTasks.slice(0, 50).filter((t) => {
     if (blockerIds.has(t.id) || blockingIds.has(t.id)) return false;
-    return t.title.toLowerCase().includes(search.toLowerCase());
+    return t.title.toLowerCase().includes(debouncedSearch.toLowerCase());
   });
 
-  const hasBlockers = blockers.some((t) => !isTaskDoneStatus(t.status, statusOptions));
+  const canShowDependencies = !blockersError && !blockingError && !blockersPending && !blockingPending;
+  const hasBlockers = canShowDependencies && blockers.some((t) => !isTaskDoneStatus(t.status, statusOptions));
 
   return (
     <div className="space-y-2">
@@ -137,9 +147,9 @@ export function TaskDependencySection({ taskId, companyId }: TaskDependencySecti
             {tr("Bloccata")}
           </Badge>
         )}
-        <Popover open={addOpen} onOpenChange={(v) => { setAddOpen(v); if (v) setSearch(""); }}>
+        {!solaLettura && !permissionsLoading && <Popover open={addOpen} onOpenChange={(v) => { setAddOpen(v); if (v) setSearch(""); }}>
           <PopoverTrigger asChild>
-            <Button variant="ghost" size="sm" className="h-7 px-2 text-muted-foreground hover:text-foreground">
+            <Button variant="ghost" size="sm" className="h-7 px-2 text-muted-foreground hover:text-foreground" disabled={blockersError || blockingError || blockersPending || blockingPending}>
               <Plus className="h-3.5 w-3.5 mr-1" />
               {tr("Aggiungi")}
             </Button>
@@ -161,7 +171,11 @@ export function TaskDependencySection({ taskId, companyId }: TaskDependencySecti
               </div>
             </div>
             <div className="max-h-56 overflow-y-auto">
-              {filtered.length === 0 ? (
+              {pickerError ? (
+                <div role="alert" className="p-3 text-xs"><p>{tr("Non riesco a cercare le attività.")}</p><Button size="sm" variant="outline" onClick={() => void refetchPicker()}>{tr("Riprova")}</Button></div>
+              ) : pickerLoading || search.trim() !== debouncedSearch ? (
+                <p role="status" className="p-4 text-xs text-muted-foreground">{tr("Cerco le attività…")}</p>
+              ) : filtered.length === 0 ? (
                 <p className="text-xs text-muted-foreground text-center py-4">
                   {search ? tr("Nessun risultato") : tr("Nessuna altra attività")}
                 </p>
@@ -182,16 +196,17 @@ export function TaskDependencySection({ taskId, companyId }: TaskDependencySecti
                 ))
               )}
             </div>
+            {allTasks.length > 50 && !pickerLoading && <p className="border-t p-2 text-xs text-muted-foreground">{tr("Mostro le prime 50 attività. Affina la ricerca per trovarne altre.")}</p>}
           </PopoverContent>
-        </Popover>
+        </Popover>}
       </div>
 
-      {blockers.length === 0 && blocking.length === 0 && (
+      {(blockersError || blockingError) ? <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs"><p>{tr("Non riesco a leggere le dipendenze. Non significa che siano assenti.")}</p><Button variant="ghost" size="sm" onClick={() => { void refetchBlockers(); void refetchBlocking(); }}>{tr("Riprova")}</Button></div> : (blockersPending || blockingPending) ? <p role="status" className="pl-7 text-xs text-muted-foreground">{tr("Carico le dipendenze…")}</p> : blockers.length === 0 && blocking.length === 0 && (
         <p className="text-xs text-muted-foreground/60 italic pl-7">{tr("Nessuna dipendenza")}</p>
       )}
 
       {/* Blockers: tasks this depends on */}
-      {blockers.length > 0 && (
+      {canShowDependencies && blockers.length > 0 && (
         <div className="pl-7 space-y-1">
           <p className="text-[10px] text-muted-foreground uppercase tracking-wide">{tr("Dipende da")}</p>
           {blockers.map((t) => (
@@ -207,21 +222,21 @@ export function TaskDependencySection({ taskId, companyId }: TaskDependencySecti
                 ? <CheckCircle2 className="h-3.5 w-3.5 text-green-500 shrink-0" />
                 : <Lock className="h-3 w-3 text-warning shrink-0" />
               }
-              <button
+              {!solaLettura && !permissionsLoading && <button
                 className="text-muted-foreground hover:text-destructive transition-colors"
                 onClick={() => removeMutation.mutate({ task_id: taskId, depends_on_id: t.id })}
                 title={tr("Rimuovi dipendenza")}
                 aria-label={tr("Rimuovi dipendenza")}
               >
                 <X className="h-3 w-3" />
-              </button>
+              </button>}
             </div>
           ))}
         </div>
       )}
 
       {/* Blocking: tasks that depend on this */}
-      {blocking.length > 0 && (
+      {canShowDependencies && blocking.length > 0 && (
         <div className="pl-7 space-y-1">
           <p className="text-[10px] text-muted-foreground uppercase tracking-wide">{tr("Sblocca")}</p>
           {blocking.map((t) => (

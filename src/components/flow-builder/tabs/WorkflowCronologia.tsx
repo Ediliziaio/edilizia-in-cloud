@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { filtriRicercaContatti } from "@/lib/ricerca/ricercaContatti";
@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { format, formatDistanceToNow } from "date-fns";
 import { statoRegistro } from "@/lib/automazioniRegistro";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface Props {
   flowId?: string;
@@ -124,7 +125,7 @@ function ContactJourney({ enrollmentId }: { enrollmentId: string }) {
   );
 }
 
-function EnrollContactDialog({
+export function EnrollContactDialog({
   open,
   onClose,
   flowId,
@@ -136,9 +137,12 @@ function EnrollContactDialog({
   companyId?: string;
 }) {
   const t = useT();
+  const { user } = useAuth();
   const [search, setSearch] = useState("");
   const [selectedContact, setSelectedContact] = useState<any>(null);
   const [enrolling, setEnrolling] = useState(false);
+  const enrollLock = useRef(false);
+  const requestKeys = useRef(new Map<string, string>());
   const queryClient = useQueryClient();
 
   const { data: contacts = [], isLoading } = useQuery({
@@ -183,12 +187,23 @@ function EnrollContactDialog({
   const manualAllowed=["contatto_creato","contact_created","contatto_aggiornato","contact_updated","manuale","manual_trigger","manual_run"].includes(triggerEvent??"");
 
   const handleEnroll = async () => {
-    if (!selectedContact || !triggerEvent || !manualAllowed) return;
+    if (!user?.id || !selectedContact || !triggerEvent || !manualAllowed || enrollLock.current) return;
+    enrollLock.current = true;
+    const intent = JSON.stringify([user.id, companyId, flowId, selectedContact.id, triggerEvent]);
+    const storageKey = `commercial-manual-trigger:${intent}`;
+    if (!requestKeys.current.has(intent)) {
+      let key: string | null = null;
+      try { key = sessionStorage.getItem(storageKey); } catch { /* In-memory fallback for restricted browser storage. */ }
+      if (!key || !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(key)) key = crypto.randomUUID();
+      requestKeys.current.set(intent, key);
+      try { sessionStorage.setItem(storageKey, key); } catch { /* Keep the same key while this page remains open. */ }
+    }
     setEnrolling(true);
     try {
       const { data, error } = await supabase.functions.invoke("process-automation", {
         body: {
           action: "trigger",
+          request_key: requestKeys.current.get(intent),
           flow_id: flowId,
           trigger_event: triggerEvent,
           company_id: companyId,
@@ -202,6 +217,13 @@ function EnrollContactDialog({
         },
       });
       if (error) throw error;
+      // Only a definitive server outcome ends this operation. A lost HTTP
+      // receipt retains the same key, including after closing/reopening.
+      if (data?.completed === true) {
+        requestKeys.current.delete(intent);
+        try { sessionStorage.removeItem(storageKey); } catch { /* Storage may be disabled. */ }
+      }
+      if (data?.completed !== true) throw new Error("Iscrizione non confermata: verifica la cronologia prima di riprovare.");
       if (!data?.enrolled) throw new Error("Nessuna iscrizione creata: controlla evento, filtri e stato del flusso.");
       toast.success(t("{first_name} {last_name} iscritto al flusso", { first_name: String(selectedContact.first_name ?? ""), last_name: String(selectedContact.last_name ?? "") }));
       queryClient.invalidateQueries({ queryKey: ["flow-enrollments", flowId] });
@@ -211,6 +233,7 @@ function EnrollContactDialog({
     } catch (e: any) {
       toast.error("Errore iscrizione: " + e.message);
     } finally {
+      enrollLock.current = false;
       setEnrolling(false);
     }
   };
@@ -222,7 +245,7 @@ function EnrollContactDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
+    <Dialog open={open} onOpenChange={() => { if (!enrollLock.current) handleClose(); }}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -246,6 +269,7 @@ function EnrollContactDialog({
             <div className="relative">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
+                disabled={enrolling}
                 placeholder={t("Cerca per nome o email...")}
                 className="pl-8 h-9 text-sm"
                 value={search}
@@ -265,6 +289,7 @@ function EnrollContactDialog({
               ) : (
                 contacts.map((c: any) => (
                   <button
+                    disabled={enrolling}
                     key={c.id}
                     onClick={() => setSelectedContact(c)}
                     className={`w-full text-left px-3 py-2.5 flex items-center gap-3 text-sm hover:bg-muted/50 transition-colors ${
@@ -288,11 +313,11 @@ function EnrollContactDialog({
           </div>
 
           <div className="flex gap-2 justify-end pt-1">
-            <Button variant="outline" size="sm" onClick={handleClose}>{t("Annulla")}</Button>
+            <Button variant="outline" size="sm" onClick={handleClose} disabled={enrolling}>{t("Annulla")}</Button>
             <Button
               size="sm"
               onClick={handleEnroll}
-              disabled={!selectedContact || !triggerEvent || !manualAllowed || enrolling}
+              disabled={!user?.id || !selectedContact || !triggerEvent || !manualAllowed || enrolling}
             >
               {enrolling ? (
                 <><Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> {t("Iscrizione...")}</>

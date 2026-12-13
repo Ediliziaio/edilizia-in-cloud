@@ -70,6 +70,9 @@ __pycache__/
 # File temporaneo delle verifiche di tipo (tsconfig.tmp-*.json): si crea e si cancella da sé.
 tsconfig.tmp-*.json
 
+# cache analisi (graphify)
+graphify-out/
+
 # Private local WhatsApp state, device credentials and compiled runtime
 /work/company-openwa-local-data/
 /work/company-openwa-local-runtime/
@@ -83,3 +86,28 @@ tsconfig.tmp-*.json
 
 # Reproducible, isolated commercial PostgreSQL test dependencies.
 !scripts/commercial-native/package-lock.json
+
+# Risultati sintetici del collaudo Programmazione; artifact CI, non sorgenti.
+/work/programmazione-ci/
+# Prove private: documenti importati, sessioni QA e bundle locali.
+/work/collaudo-preventivi-20261201/
+/work/import-2d-20261202/
+/work/preventivi-completamento-20261201/
+/work/preventivi-simulazioni-20261202/
+/output/search-engine/*.json
+
+# Private snapshots used by the official localhost app.
+/work/ufficio-local-copy/
+
+# Generated local build diagnostics and test bundles.
+/work/build-memory/
+/work/conversazioni-locali/
+/work/local-build-dist/
+
+# Pacchetto del deposito: lo produce scripts/deposito/prepara-deposito.sh e
+# pesa mezzo giga. Si rifà con un comando, non si versiona.
+/deposito/
+
+# Laboratorio del registro giornaliero
+/work/registro-demo/
+/work/operations-os360/local-api-requests.jsonl

@@ -39,10 +39,17 @@ function gruppoDi(stato: StatoAttivita): Gruppo {
 }
 
 export default function AttivitaAiTab({
-  dati, apriChat,
-}: { dati: ReturnType<typeof useAttivitaAi>; apriChat: () => void }) {
+  dati, apriChat, flussoFisso, titolo,
+}: {
+  dati: ReturnType<typeof useAttivitaAi>;
+  apriChat?: () => void;
+  /** Solo le attività di questo flusso, senza tendina (es. «whatsapp» nelle pagine WhatsApp, 07/12/2026). */
+  flussoFisso?: FlussoAi;
+  titolo?: string;
+}) {
   const t = useT();
-  const [flusso, setFlusso] = useState<FlussoAi | "tutti">("tutti");
+  const [flussoScelto, setFlusso] = useState<FlussoAi | "tutti">("tutti");
+  const flusso = flussoFisso ?? flussoScelto;
   const [gruppo, setGruppo] = useState<Gruppo | null>(null);
   const [selezionata, setSelezionata] = useState<string | null>(null);
   const [dettaglioMobile, setDettaglioMobile] = useState(false);
@@ -85,7 +92,7 @@ export default function AttivitaAiTab({
   return (
     <section aria-labelledby="attivita-ai-heading" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="attivita-ai-heading" className="text-xl font-semibold tracking-tight">{t("Attività AI")}</h2>
+        <h2 id="attivita-ai-heading" className="text-xl font-semibold tracking-tight">{titolo ?? t("Attività AI")}</h2>
         <div className="flex items-center gap-2">
           <span className={cn(
             "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",
@@ -147,7 +154,7 @@ export default function AttivitaAiTab({
                   {t("Ultime 24 ore")}{righe.length === LIMITE_ATTIVITA_AI ? t(" · fino a {LIMITE_ATTIVITA_AI} attività", { LIMITE_ATTIVITA_AI: String(LIMITE_ATTIVITA_AI ?? "") }) : ""}
                 </p>
               </div>
-              <Select value={flusso} onValueChange={value => { setFlusso(value as FlussoAi | "tutti"); setSelezionata(null); setDettaglioMobile(false); }}>
+              {!flussoFisso && <Select value={flusso} onValueChange={value => { setFlusso(value as FlussoAi | "tutti"); setSelezionata(null); setDettaglioMobile(false); }}>
                 <SelectTrigger className="h-11 w-[min(10.5rem,100%)] text-xs sm:h-8" aria-label={t("Filtra per flusso")}>
                   <SelectValue />
                 </SelectTrigger>
@@ -155,7 +162,7 @@ export default function AttivitaAiTab({
                   <SelectItem value="tutti">{t("Tutti i flussi")}</SelectItem>
                   {Object.entries(FLUSSI_AI).map(([chiave, testo]) => <SelectItem key={chiave} value={chiave}>{t(testo)}</SelectItem>)}
                 </SelectContent>
-              </Select>
+              </Select>}
             </div>
             {visibili.length > 0 ? (
               <ul className="divide-y xl:max-h-[33rem] xl:overflow-y-auto xl:overscroll-contain">
@@ -197,11 +204,11 @@ export default function AttivitaAiTab({
                 <SearchX className="mb-1 size-5 text-muted-foreground" aria-hidden="true" />
                 <p className="text-sm font-medium">
                   {isError && !dataUpdatedAt ? t("Registro non raggiungibile")
-                    : gruppo || flusso !== "tutti" ? t("Nessuna attività per questi filtri") : t("Nessuna attività nelle ultime 24 ore")}
+                    : gruppo || flussoScelto !== "tutti" ? t("Nessuna attività per questi filtri") : t("Nessuna attività nelle ultime 24 ore")}
                 </p>
-                {gruppo || flusso !== "tutti" ? (
+                {gruppo || flussoScelto !== "tutti" ? (
                   <Button variant="ghost" size="sm" onClick={() => { setGruppo(null); setFlusso("tutti"); }}>{t("Rimuovi filtri")}</Button>
-                ) : !isError && (
+                ) : !isError && apriChat && (
                   <Button variant="outline" size="sm" className="mt-1 gap-1.5" onClick={apriChat}>
                     {t("Apri la chat")} <ArrowUpRight className="size-3.5" aria-hidden="true" />
                   </Button>

@@ -48,18 +48,24 @@ export function leggiDestinazioneBolla(testo: string, allegato = false, seguitoB
   const senzaConferma = t.replace(/^confermo\s+/i, "");
   const ordineEsplicito = senzaConferma.match(/^(?:carica|salva|registra|collega|assegna|metti|manda)\s+(?:(?:la|questa|il|questo)\s+)?(?:bolla|ddt)\s+(?:in|nel|nella|su|sul|sulla|a|al|alla|per)\s+(.+)$/i);
   const rispostaEsplicita = senzaConferma.match(/^(?:(?:la|questa) bolla\s+)?(?:[èe]|va)\s+(?:per|nel|nella|al|alla|in)\s+(?:il\s+|la\s+)?(.+)$/i);
-  const pulito = (ordineEsplicito?.[1] ?? rispostaEsplicita?.[1] ?? senzaConferma.replace(/^(?:la|questa) bolla[,\s:]*/i, ""))
+  // Frasi naturali scritte subito dopo la foto (07/12/2026): «mettila nel cantiere di
+  // via Manzoni», «portala in magazzino», «scaricala da Rossi».
+  const verboLuogo = senzaConferma.match(/^(?:mett[ie]l[aoie]|mett[ie]|portal[aoie]|porta|scarical[aoie]|lascial[aoie]|lascia|consegnal[aoie]|mandal[aoie])\s+(?:(?:la|questa|il|questo)\s+(?:bolla|ddt|merce)\s+)?(?:in|nel|nella|su|sul|sulla|a|al|alla|per|da|dal|dalla)\s+(.+)$/i);
+  const pulito = (ordineEsplicito?.[1] ?? rispostaEsplicita?.[1] ?? verboLuogo?.[1] ?? senzaConferma.replace(/^(?:la|questa) bolla[,\s:]*/i, ""))
     .replace(/^(?:(?:[èe]|va|mandala|scaricat[oa]|consegnat[oa])\s+)?(?:per|nel|nella|al|alla|in)\s+(?:il\s+|la\s+)?/i, "")
-    .replace(/^(?:il|la)\s+/i, "").trim();
+    .replace(/^(?:il|la)\s+/i, "").replace(/[.!]+$/, "")
+    // «mandalo in via Manzoni questo DDT» detto a voce: «questo di di te» non fa parte del luogo.
+    .replace(/[,\s]+(?:quest[oa]|il|la|l[ao]|grazie)?\s*(?:ddt|d\s*d\s*t|di\s*di\s*t[ieè]|bolla|documento|materiale|merce|grazie)\b.*$/i, "")
+    .trim();
   const scarico = t.match(/^(?:confermo\s+)?scaricat[oa]\s+a\s+(.+)$/i);
   if (scarico) return { tipo: "luogo" as const, nome: scarico[1].trim(), conferma };
   const deposito = pulito.match(/^(?:magazzino|deposito)(?:\s+(?:di|a)\s+)?(.*)$/i);
   if (deposito) return { tipo: "magazzino" as const, nome: deposito[1].trim(), conferma };
-  const cantiere = pulito.match(/^(?:cantiere|commessa)\s+(.+)$/i);
+  const cantiere = pulito.match(/^(?:cantiere|commessa)\s+(?:(?:di|del|della|in)\s+)?(.+)$/i);
   if (cantiere) return { tipo: "cantiere" as const, nome: cantiere[1].trim(), conferma };
   const codice = pulito.match(/^([a-z]{1,12}-[a-z0-9-]+)[.!]?$/i);
   if (codice) return { tipo: "cantiere" as const, nome: codice[1], conferma };
-  if ((ordineEsplicito || (seguitoBolla && (rispostaEsplicita || /^per\s+/i.test(senzaConferma)))) && normalizza(pulito)) {
+  if ((ordineEsplicito || verboLuogo || (seguitoBolla && (rispostaEsplicita || /^per\s+/i.test(senzaConferma)))) && normalizza(pulito)) {
     return { tipo: "luogo" as const, nome: pulito, conferma };
   }
   if (allegato) {
@@ -79,12 +85,34 @@ export function descriviCommessa(riga: CommessaAperta) {
   return [riga.client_name || riga.description, riga.indirizzo_lavori, riga.order_code].filter(Boolean).join(" · ");
 }
 
+// Una lettera diversa, in più o in meno, su parole di almeno 5 lettere (via Manzone → Manzoni).
+export function quasiUguali(a: string, b: string) {
+  if (a === b) return true;
+  if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return a.slice(i + (a.length >= b.length ? 1 : 0)) === b.slice(i + (b.length >= a.length ? 1 : 0));
+}
+
+export function conParoleSimili(nome: string, testo: string) {
+  const parole = normalizza(nome).split(" ").filter(p => p && !["di", "del", "della"].includes(p));
+  const paroleRecord = normalizza(testo).split(" ");
+  return parole.length > 0 && parole.every(p => paroleRecord.some(r => quasiUguali(p, r)));
+}
+
 export async function cercaDestinazione(ctx: ToolCtx, hint: string) {
   const commesse = await commesseAperte(ctx);
-  const trova = (c: CommessaAperta) => conParole(hint, [c.client_name, c.description, c.indirizzo_lavori, c.order_code].join(" "));
+  const testoCommessa = (c: CommessaAperta) => [c.client_name, c.description, c.indirizzo_lavori, c.order_code].join(" ");
+  const trova = (c: CommessaAperta) => conParole(hint, testoCommessa(c));
   const trovate = commesse.filter(trova);
   const candidati = trovate.length || ctx.kind === "operaio" ? trovate : (await cercaCommesseUfficio(ctx, hint)).filter(trova);
-  return { candidati, disponibili: commesse };
+  // Nome storpiato da una lettera (07/12/2026, Florin: «ho detto via Manzone, il sistema deve correggere»):
+  // se un solo cantiere aperto corrisponde, si prende quello e la risposta dice la correzione.
+  if (!candidati.length) {
+    const simili = commesse.filter(c => conParoleSimili(hint, testoCommessa(c)));
+    if (simili.length === 1) return { candidati: simili, disponibili: commesse, corretto: hint };
+  }
+  return { candidati, disponibili: commesse, corretto: null as string | null };
 }
 
 function messaggiConDocumento(ctx: ToolCtx) {
@@ -104,6 +132,45 @@ export async function riprendiOriginaleBolla(ctx: ToolCtx, fotoId?: string | nul
     estrazione: data.ai_extracted_data };
 }
 
+/**
+ * La bolla dell'ultima domanda del bot (07/12/2026): a «La merce è arrivata qui? 1. Assegna qui
+ * 2. Magazzino» l'operaio ha risposto col vocale «questa bolla è per via Manzoni», senza citare la
+ * foto, e il bot non lo collegava alla bolla («Non ce l'ho fatta»). Se l'ultimo messaggio del bot,
+ * negli ultimi 30 minuti, è la scelta della destinazione di una bolla, la risposta riguarda quella.
+ * Restituisce il wa_message_id della foto, come una citazione.
+ */
+export async function bollaDellUltimaDomanda(ctx: ToolCtx): Promise<string | null> {
+  const { data: ultima } = await ctx.supabase.from("whatsapp_messages").select("metadata")
+    .eq("company_id", ctx.company_id).eq("wa_number_id", ctx.waNumberId).eq("to_phone", ctx.phone)
+    .eq("direction", "outbound").gte("created_at", new Date(Date.now() - 30 * 60_000).toISOString())
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const opzioni = (ultima?.metadata as { opzioni_locale?: Array<{ id?: unknown }> } | null)?.opzioni_locale;
+  const fotoId = Array.isArray(opzioni) ? opzioni.map(o => String(o?.id ?? "").split(":"))
+    .find(p => (p[0] === "ddt" || p[0] === "ddt-invio") && /^[0-9a-f-]{36}$/i.test(p[2] ?? ""))?.[2] : undefined;
+  if (!fotoId) return null;
+  const { data } = await ctx.supabase.from("whatsapp_messages").select("wa_message_id")
+    .eq("company_id", ctx.company_id).eq("wa_number_id", ctx.waNumberId).eq("from_phone", ctx.phone)
+    .eq("direction", "inbound").in("message_type", TIPI_DOCUMENTO).eq("id", fotoId).maybeSingle();
+  const id = (data as { wa_message_id?: unknown } | null)?.wa_message_id;
+  return typeof id === "string" && id ? id : null;
+}
+
+/**
+ * L'ultimo allegato rimasto «da smistare» (07/12/2026): al «È una bolla, uno scontrino o una foto
+ * di cantiere?» quasi tutti rispondono scrivendo e basta, senza citare la foto. Vale solo l'ultimo
+ * allegato arrivato negli ultimi 30 minuti, e solo se è ancora da smistare.
+ */
+export async function ultimoAllegatoDaSmistare(ctx: ToolCtx) {
+  const { data, error } = await messaggiConDocumento(ctx)
+    .gte("created_at", new Date(Date.now() - 30 * 60_000).toISOString())
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw new Error("allegato_da_smistare_non_reperibile");
+  const estrazione = data?.ai_extracted_data as Record<string, unknown> | null | undefined;
+  const testo = estrazione && typeof estrazione === "object" && !Array.isArray(estrazione) ? estrazione.testo_per_assistente : null;
+  if (!data?.id || typeof testo !== "string" || !/^\[(?:Allegato WhatsApp da smistare|Foto ricevuta — non sono riuscito|Documento (?:PDF )?ricevuto — non sono riuscito)/.test(testo)) return null;
+  return riprendiOriginaleBolla(ctx, data.id as string);
+}
+
 export async function magazziniPerBolla(ctx: ToolCtx): Promise<{ id: string; name: string }[]> {
   let query = ctx.supabase.from("warehouses").select("id, name")
     .eq("company_id", ctx.company_id).eq("is_active", true).order("name").limit(51);
@@ -121,7 +188,9 @@ export async function magazziniPerBolla(ctx: ToolCtx): Promise<{ id: string; nam
 }
 
 export type SceltaDestinazioneBolla = { tipo: "cantiere" | "magazzino"; id: string };
-export type DomandaDestinazioneBolla = { domandaDestinazione: string; fotoId: string; etichetta: string; posticipata?: boolean; invio?: boolean };
+export type DomandaDestinazioneBolla = { domandaDestinazione: string; fotoId: string; etichetta: string; posticipata?: boolean; invio?: boolean;
+  /** La domanda è già il testo da mostrare sopra l'elenco numerato (luogo detto ma non riconosciuto). */
+  elenco?: true };
 
 /** La stessa acquisizione resta nella coda DDT. Mai un movimento implicito. */
 export async function trattaBollaInConversazione(ctx: ToolCtx, input: {
@@ -236,7 +305,10 @@ export async function trattaBollaInConversazione(ctx: ToolCtx, input: {
     }
     const scelti = depositi.filter(d => scelta ? d.id === scelta.id : !destinazione!.nome || conParole(destinazione!.nome, d.name));
     if (destinazione.tipo === "luogo" && candidati.length + scelti.length !== 1) {
-      return `${etichetta} conservata. Scrivi «Cantiere» o «Magazzino» seguito dal codice o dal nome.`;
+      // Luogo non riconosciuto (07/12/2026, vocale «via manzone»): l'elenco numerato tra cui scegliere
+      // (1, 2, 3…), con gli id della bolla, così la risposta col numero o col nome si aggancia.
+      return { ...scegli, elenco: true,
+        domandaDestinazione: `${etichetta} conservata. Non sono sicuro di «${destinazione.nome}». Dove è arrivata la merce? Rispondi con il numero.` };
     }
     if (destinazione.tipo === "cantiere" || candidati.length === 1) {
       if (candidati.length > 1) return `Quale cantiere?${candidati.slice(0, 5).map(c => `\n• ${descriviCommessa(c)}`).join("")}\nScrivi «Cantiere» seguito dal codice o dall’indirizzo.`;
@@ -250,6 +322,7 @@ export async function trattaBollaInConversazione(ctx: ToolCtx, input: {
       await requireSiteAccess(ctx, cantiere.id);
       orderId = cantiere.id;
       descrizione = `cantiere ${descriviCommessa(cantiere)}`;
+      if (opzioni && "corretto" in opzioni && opzioni.corretto) descrizione += ` (hai detto «${opzioni.corretto}»: se non è questo, scrivilo all’ufficio)`;
     } else {
       if (scelti.length !== 1 || (!scelta && depositi.length === 51)) return `${etichetta} conservata. Quale magazzino? Scrivi «Magazzino» seguito dal nome del deposito.`;
       warehouseId = scelti[0].id;

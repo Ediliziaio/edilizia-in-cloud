@@ -10,8 +10,9 @@ import { join } from "node:path";
 
 const motore = readFileSync(join(__dirname, "../../../supabase/functions/process-automation/index.ts"), "utf8");
 
-// Il ciclo che esegue i passi della coda: da «executeNode» fino al «Mark current item as done».
-const inizio = motore.indexOf("const result: any = await executeNode(supabase, node, item);");
+// Il ciclo che esegue i passi della coda: da «await executeNode» fino al «Mark current item as done».
+// OS360: executeNode può essere preceduto dal controllo di policy (result = allowed ? await executeNode… : blocco).
+const inizio = motore.indexOf("await executeNode(supabase, node, item)");
 const fine = motore.indexOf("// Mark current item as done", inizio);
 const ciclo = motore.slice(inizio, fine);
 

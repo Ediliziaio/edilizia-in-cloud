@@ -3,6 +3,9 @@ import type { GareDocument, GareExport, Workspace } from './types';
 import { safeFilename, sha256 } from './domain';
 
 const tableMap = { companyAssets:'gare_company_assets', journeys:'gare_journeys',companyFacts:'gare_company_facts',communications:'gare_communications',technicalLibrary:'gare_technical_library',submissionLots:'gare_submission_lots', technicalCriteria:'gare_technical_criteria',evidenceFiles:'gare_evidence_files', tenders:'gare_tenders', lots:'gare_lots', participations:'gare_participations', evidence:'gare_evidence', documents:'gare_documents', requirements:'gare_requirements', tasks:'gare_tasks', exports:'gare_exports', submissions:'gare_submissions', participationLots:'gare_participation_lots', audit:'gare_audit',documentRequests:'gare_document_requests',drafts:'gare_ai_drafts',economicScenarios:'gare_economic_scenarios',savedSearches:'gare_saved_searches',preferences:'gare_tender_preferences' } as const;
+type UploadTable = 'documents' | 'evidenceFiles';
+const describeError = (error: unknown) => typeof error === 'object' && error && 'message' in error ? String(error.message) : String(error);
+
 export class GareApi {
  constructor(public client:SupabaseClient,public companyId:string) {}
  async workspace():Promise<Workspace> {
@@ -46,16 +49,82 @@ export class GareApi {
   const {data,error}=await this.client.rpc('gare_start_participation',{tender: tenderId,lot_ids:lotIds,owner_name:responsible,reason});
   if(error)throw error;return data as string;
  }
- async upload(file:File,payload:Record<string,unknown>,table:'documents'|'evidenceFiles'='documents') {
+ private async existingUpload(table:UploadTable,payload:Record<string,unknown>,hash:string) {
+  let query=this.client.from(tableMap[table]).select('*').eq('company_id',this.companyId);
+  const scope=table==='documents'?['tender_id','category','participation_id','lot_id']:['evidence_id'];
+  if(payload.previous_id)query=query.eq('previous_id',payload.previous_id);
+  else {
+   query=query.eq('sha256',hash);
+   for(const key of scope)query=payload[key]==null?query.is(key,null):query.eq(key,payload[key]);
+  }
+  const {data,error}=await query.order('version',{ascending:false}).limit(1);
+  if(error)throw new Error(error.message,{cause:error});
+  const existing=data?.[0];
+  if(!existing)return null;
+  if(payload.previous_id&&(existing.sha256!==hash||existing.version!==(payload.version??1)||scope.some(key=>(payload[key]??null)!==(existing[key]??null)))) {
+   throw new Error('È già stata registrata una nuova versione. Ricarica i dati e usa la versione corrente per riprovare con questo file.');
+  }
+  const {data:newer,error:nextError}=await this.client.from(tableMap[table]).select('id').eq('company_id',this.companyId).eq('previous_id',existing.id).limit(1);
+  if(nextError)throw new Error(nextError.message,{cause:nextError});
+  if(newer?.length) {
+   if(table==='documents'||payload.previous_id)throw new Error('Il file corrisponde a una versione storica. Apri il documento corrente e usa Carica nuova versione.');
+   return null;
+  }
+  if(table==='documents'&&existing.archived)throw new Error('Questo file è già conservato tra gli esclusi. Apri Storico e scegli Carica nuova versione per riutilizzarlo con una nuova revisione.');
+  if(table==='documents'&&['document_kind','mandatory','signature_required','signature_declared'].some(key=>payload[key]!==undefined&&payload[key]!==existing[key])) {
+   throw new Error('File già acquisito con dati diversi. Usa Nuova versione per revisionare tipo, obblighi o firma dichiarata.');
+  }
+  return existing;
+ }
+ private async uploadPath(table:UploadTable,previousId:unknown,id:string,hash:string) {
+  const prefix=`${this.companyId}/upload-${table}/`;
+  let family=id;
+  if(previousId) {
+   const {data:previous,error}=await this.client.from(tableMap[table]).select('id,storage_path').eq('company_id',this.companyId).eq('id',previousId).single();
+   if(error)throw new Error(error.message,{cause:error});
+   const previousFamily=previous.storage_path.startsWith(prefix)?previous.storage_path.slice(prefix.length).split('/')[0]:'';
+   family=/^[a-f0-9-]{36}$/.test(previousFamily)?previousFamily:previous.id;
+  }
+  const base=`${prefix}${family}/${hash}/`;
+  const {data,error}=await this.client.from(tableMap[table]).select('id,storage_path').eq('company_id',this.companyId)
+   .like('storage_path',`${base}%`).order('storage_path',{ascending:false}).limit(1);
+  if(error)throw new Error(error.message,{cause:error});
+  const latest=data?.[0];
+  if(latest?.id===id)return latest.storage_path;
+  // A historical record can already own these bytes. A staged candidate has no
+  // record and remains at the same next path after refreshing the version.
+  const previousOccurrence=latest?latest.storage_path.slice(base.length).split('/')[0]:null;
+  if(previousOccurrence!==null&&!/^\d{8}$/.test(previousOccurrence))throw new Error('Percorso dell’originale conservato non coerente.');
+  const occurrence=previousOccurrence===null?0:Number(previousOccurrence)+1;
+  return `${base}${String(occurrence).padStart(8,'0')}/originale`;
+ }
+ async upload(file:File,payload:Record<string,unknown>,table:UploadTable='documents') {
   const max=table==='documents'&&payload.category==='fonte'?50:20;
   if(file.size<1||file.size>max*1024*1024) throw new Error(`Il file deve essere compreso tra 1 byte e ${max} MB.`);
   const content=await file.arrayBuffer();const hash=await sha256(content);
-  if(!payload.previous_id){let existing=this.client.from(tableMap[table]).select('*').eq('company_id',this.companyId).eq('sha256',hash);if(table==='documents'){existing=existing.eq('tender_id',payload.tender_id).eq('category',payload.category);existing=payload.participation_id?existing.eq('participation_id',payload.participation_id):existing.is('participation_id',null);existing=payload.lot_id?existing.eq('lot_id',payload.lot_id):existing.is('lot_id',null);}else existing=existing.eq('evidence_id',payload.evidence_id);const{data,error}=await existing.order('version',{ascending:false}).limit(1);if(error)throw error;if(data?.[0]){const{data:newer,error:nextError}=await this.client.from(tableMap[table]).select('id').eq('previous_id',data[0].id).limit(1);if(nextError)throw nextError;if(table==='documents'&&newer?.length)throw new Error('Il file corrisponde a una versione storica. Apri il documento corrente e usa Carica nuova versione.');if(table==='documents'&&data[0].archived)throw new Error('Questo file è già conservato tra gli esclusi. Apri Storico e scegli Carica nuova versione per riutilizzarlo con una nuova revisione.');if(!newer?.length){if(table==='documents'&&['document_kind','mandatory','signature_required','signature_declared'].some(k=>payload[k]!==undefined&&payload[k]!==data[0][k]))throw new Error('File già acquisito con dati diversi. Usa Nuova versione per revisionare tipo, obblighi o firma dichiarata.');return data[0];}}}
-  const storage_path=`${this.companyId}/${crypto.randomUUID()}/${safeFilename(file.name)}`;
-  const {error}=await this.client.storage.from('gare-private').upload(storage_path,content,{contentType:file.type||'application/octet-stream',upsert:false});
-  if(error)throw error;
-  try {return await this.insert(table,{...payload,name:file.name,storage_path,sha256:hash,size_bytes:file.size});}
-  catch(error) {throw new Error(`File acquisito ma metadati non salvati. L’originale resta conservato; riprova il caricamento. ${error instanceof Error?error.message:typeof error==='object'&&error&&'message'in error?String(error.message):String(error)}`, { cause: error });}
+  const existing=await this.existingUpload(table,payload,hash);
+  if(existing)return existing;
+
+  // The record is scoped to its version. The object follows the bytes so the
+  // same file can be retried from the current version after a conflict.
+  const scope=table==='documents'?[payload.tender_id,payload.category,payload.participation_id??null,payload.lot_id??null]:[payload.evidence_id];
+  const key=await sha256(new TextEncoder().encode(JSON.stringify([this.companyId,table,scope,payload.previous_id??null,payload.version??1,hash])).buffer);
+  const id=`${key.slice(0,8)}-${key.slice(8,12)}-8${key.slice(13,16)}-8${key.slice(17,20)}-${key.slice(20,32)}`;
+  const storage_path=await this.uploadPath(table,payload.previous_id,id,hash);
+  const bucket=this.client.storage.from('gare-private');
+  const {error}=await bucket.upload(storage_path,content,{contentType:file.type||'application/octet-stream',upsert:false});
+  if(error) {
+   const {data}=await bucket.download(storage_path);
+   if(!data)throw new Error(`Caricamento interrotto. Riprova con lo stesso file. ${describeError(error)}`, {cause:error});
+   if(await sha256(await data.arrayBuffer())!==hash)throw new Error('Il file conservato ha un’impronta diversa. Caricamento interrotto.');
+  }
+  try {
+   return await this.insert(table,{...payload,id,name:file.name,storage_path,sha256:hash,size_bytes:file.size});
+  } catch(error) {
+   const committed=await this.existingUpload(table,payload,hash);
+   if(committed)return committed;
+   throw new Error(`Metadati da confermare. L’originale resta conservato. Riprova con lo stesso file. ${describeError(error)}`, {cause:error});
+  }
  }
  async blob(document:Pick<GareDocument,'storage_path'|'sha256'>) {
   const {data,error}=await this.client.storage.from('gare-private').download(document.storage_path);

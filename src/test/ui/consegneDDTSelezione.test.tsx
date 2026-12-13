@@ -66,11 +66,11 @@ const ddt = (extra: Record<string, unknown> = {}) =>
     warehouse_id: null,
     ...extra,
   }) as never;
-const apri = (d = ddt()) =>
+const apri = (d = ddt(), proponiSubito = false) =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <ConsegneDDTCard ddt={d} />
+        <ConsegneDDTCard ddt={d} proponiSubito={proponiSubito} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -91,7 +91,7 @@ afterEach(cleanup);
 it("non propone una seconda consegna per quantità già collegate a una ricezione", () => {
   m.quote = [{ riga_id: "r1", quantita: 10 }];
   apri(ddt({ destinazione: "cantiere", order_id: "c1" }));
-  expect(screen.queryByRole("button", { name: "Seleziona tutte" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Seleziona tutte e proponi" })).not.toBeInTheDocument();
 });
 
 it("propone solo il residuo se la ricezione collegata copre parte della bolla", () => {
@@ -105,7 +105,7 @@ it("blocca la consegna se non riesce a controllare le ricezioni collegate", () =
   m.quoteError = true;
   apri(ddt({ destinazione: "cantiere", order_id: "c1" }));
   expect(screen.getByRole("alert")).toHaveTextContent("Non riesco a controllare le consegne precedenti");
-  expect(screen.queryByRole("button", { name: "Seleziona tutte" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Seleziona tutte e proponi" })).not.toBeInTheDocument();
 });
 
 // 11/11/2026 — Spunta, «Conferma N consegne» e «Crea nuovi articoli» erano
@@ -115,8 +115,8 @@ it("le azioni della consegna compaiono solo con almeno una riga selezionata", ()
   expect(screen.queryByRole("button", { name: /Conferma \d+ consegn/ })).not.toBeInTheDocument();
   expect(screen.queryByText(/Ho controllato quantità/)).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Crea nuovi articoli per le selezionate" })).not.toBeInTheDocument();
-  // «Seleziona tutte» resta: è il modo di cominciare.
-  expect(screen.getByRole("button", { name: "Seleziona tutte" })).toBeInTheDocument();
+  // «Seleziona tutte e proponi» resta: è il modo di cominciare.
+  expect(screen.getByRole("button", { name: "Seleziona tutte e proponi" })).toBeInTheDocument();
 
   selezionaRiga();
   expect(screen.getByRole("button", { name: /Conferma 1 consegna/ })).toBeDisabled();
@@ -173,7 +173,7 @@ it("non ripropone una consegna già completata dalla somma di decimali", () => {
   m.quantita = 0.8;
   m.consegne = [0.1, 0.7].map((q, i) => ({ id: `k${i}`, riga_id: "r1", quantita: q, tipo: "ingresso", destinazione: "cantiere", unita_misura: "sacchi" }));
   apri(ddt({ destinazione: "cantiere", order_id: "c1" }));
-  expect(screen.queryByRole("button", { name: "Seleziona tutte" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Seleziona tutte e proponi" })).not.toBeInTheDocument();
   expect(screen.queryByRole("checkbox", { name: /Cemento Da confermare/ })).not.toBeInTheDocument();
 });
 
@@ -226,4 +226,27 @@ it.each(['PT409', '40001'])('una proposta obsoleta con %s libera il tentativo e 
   await waitFor(() => expect(m.toastError).toHaveBeenCalled());
   expect(screen.queryByRole('button', { name: 'Verifica conferma precedente' })).not.toBeInTheDocument();
   expect(localStorage.length).toBe(0);
+});
+
+// L1, 07/12/2026: un tasto propone articolo nuovo (o esistente) per ogni riga, e la conferma parte
+// senza dover scegliere riga per riga.
+it("«Seleziona tutte e proponi» basta per confermare: la riga senza articolo diventa un articolo nuovo", async () => {
+  m.rpc.mockResolvedValue({ data: { righe: 1 }, error: null });
+  apri(ddt({ destinazione: "cantiere", order_id: "c1" }));
+  // Il tasto aspetta gli articoli della commessa: senza, non saprebbe cosa proporre.
+  await waitFor(() => expect(screen.getByRole("button", { name: "Seleziona tutte e proponi" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Seleziona tutte e proponi" }));
+  expect(screen.getByText(/Proposta: 0 su articoli esistenti, 1 articoli nuovi, 0 servizi o bancali/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("checkbox", { name: /Ho controllato quantità/ }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Conferma 1 consegna" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Conferma 1 consegna" }));
+  await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("ddt_conferma_consegna", expect.objectContaining({
+    p_righe: [expect.objectContaining({ quantita: 10, destinazione: "cantiere", tipo: "ingresso", crea_articolo: true })],
+  })));
+});
+
+it("arrivando dal caricamento la proposta è già pronta, senza clic", async () => {
+  apri(ddt({ destinazione: "cantiere", order_id: "c1" }), true);
+  expect(await screen.findByText(/Proposta: 0 su articoli esistenti, 1 articoli nuovi/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Conferma 1 consegna/ })).toBeInTheDocument();
 });

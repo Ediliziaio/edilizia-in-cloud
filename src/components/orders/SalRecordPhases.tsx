@@ -8,6 +8,8 @@ import type { SalCertificato } from "@/lib/orders/salCertificato";
 import { detrazioniDelPeriodo } from "@/lib/orders/salNuovoVerbale";
 import { calcolaVociDelPeriodo, voceAvanzata, type SalVoce, type SalVoceSottofase } from "@/lib/orders/salPeriodo";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 
 const formattaQuantita = (n: number) => Number(n).toLocaleString(intlCampo(), { maximumFractionDigits: 3 });
 const euro = (n: number | null | undefined) => n == null ? "—" : formatCurrency(n);
@@ -61,6 +63,19 @@ export function SalRecordPhases({ fasi, fasiPrecedenti, totale, precedente, cert
   const detrazioni = certificato ? detrazioniDelPeriodo(quota, certificato, certificatoPrima, fasiPrecedenti !== null) : [];
   const etichettaImporto = soloPeriodo ? t("Importo del periodo") : t("Cumulativo SAL");
   const avanza = (v: number, delta: number | null | undefined) => soloPeriodo ? deltaPercentuale(delta) : `${v}%`;
+  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026, «fai lo stesso anche nella
+  // commessa normale»). Le colonne seguono la vista: «Contrattuale» c'è solo nel cumulativo.
+  type RigaSal = (typeof righe)[number];
+  const tab = useTabellaAScelta<RigaSal>("commessa_sal_verbale", [
+    { chiave: "voce", titolo: fase ? t("Lavorazione") : t("Macrofase"), prima: true, valore: (r) => r.voce.descrizione },
+    ...(haSottofasi ? [{ chiave: "quantita", titolo: soloPeriodo ? t("Quantità del periodo") : t("Quantità a oggi"), destra: true,
+      valore: (r: RigaSal) => (soloPeriodo ? r.delta?.quantita ?? null : "quantita_a_oggi" in r.voce ? r.voce.quantita_a_oggi : null) }] : []),
+    { chiave: "avanzamento", titolo: soloPeriodo ? t("Δ Avanz.") : t("Avanz."), destra: true,
+      valore: (r) => (soloPeriodo ? r.delta?.percentuale ?? null : r.voce.percentuale_avanzamento) },
+    ...(vedeImporti && !soloPeriodo ? [{ chiave: "contrattuale", titolo: t("Contrattuale"), destra: true, valore: (r: RigaSal) => r.voce.importo_contrattuale }] : []),
+    ...(vedeImporti ? [{ chiave: "importo", titolo: etichettaImporto, destra: true,
+      valore: (r: RigaSal) => (soloPeriodo ? r.delta?.importo ?? null : r.voce.importo_sal) }] : []),
+  ]);
 
   return (
     <>
@@ -101,7 +116,10 @@ export function SalRecordPhases({ fasi, fasiPrecedenti, totale, precedente, cert
         <section key={fase?.id ?? "tutte"} className="sal-record-phase-panel" aria-labelledby={titoloId} tabIndex={0}>
           <div className="sal-record-phase-heading">
             <h3 id={titoloId}>{fase?.descrizione ?? t("Tutte le macrofasi")}</h3>
-            {haSottofasi && <span>{t(righe.length === 1 ? "{n} lavorazione" : "{n} lavorazioni", { n: righe.length })}</span>}
+            <div className="flex items-center gap-2">
+              {haSottofasi && <span>{t(righe.length === 1 ? "{n} lavorazione" : "{n} lavorazioni", { n: righe.length })}</span>}
+              {righe.length > 0 && <SceltaColonne colonne={tab.scelta} compatto />}
+            </div>
           </div>
           {fase && haSottofasi && (
             <dl className="sal-record-phase-stats">
@@ -112,27 +130,25 @@ export function SalRecordPhases({ fasi, fasiPrecedenti, totale, precedente, cert
           )}
           {righe.length > 0 ? <div className="sal-record-phase-table-scroll">
             <table className="sal-record-table w-full text-xs">
-              <thead><tr>
-                <th scope="col" className="text-left">{fase ? t("Lavorazione") : t("Macrofase")}</th>
-                {haSottofasi && <th scope="col" className="text-right">{soloPeriodo ? t("Quantità del periodo") : t("Quantità a oggi")}</th>}
-                <th scope="col" className="text-right">{soloPeriodo ? t("Δ Avanz.") : t("Avanz.")}</th>
-                {vedeImporti && !soloPeriodo && <th scope="col" className="text-right">{t("Contrattuale")}</th>}
-                {vedeImporti && <th scope="col" className="text-right">{etichettaImporto}</th>}
-              </tr></thead>
+              <thead><tr>{tab.teste()}</tr></thead>
               <tbody>
-                {righe.map(({ voce, quantita, delta }) => (
+                {tab.ordina(righe).map(({ voce, quantita, delta }) => (
                   <tr key={voce.id}>
-                    <th scope="row" className="text-left font-medium">
-                      {fase ? voce.descrizione : (
-                        <button type="button" className="inline-flex items-center gap-1 text-left hover:underline" onClick={() => setFaseId(voce.id)}>
-                          {voce.descrizione}<ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                        </button>
-                      )}
-                    </th>
-                    {haSottofasi && <td className="text-right text-muted-foreground">{quantita}</td>}
-                    <td className="text-right">{avanza(voce.percentuale_avanzamento, delta?.percentuale)}</td>
-                    {vedeImporti && !soloPeriodo && <td className="text-right text-muted-foreground">{euro(voce.importo_contrattuale)}</td>}
-                    {vedeImporti && <td className="text-right font-medium">{euro(soloPeriodo ? delta?.importo : voce.importo_sal)}</td>}
+                    {tab.celle({
+                      voce: (
+                        <th scope="row" className="text-left font-medium">
+                          {fase ? voce.descrizione : (
+                            <button type="button" className="inline-flex items-center gap-1 text-left hover:underline" onClick={() => setFaseId(voce.id)}>
+                              {voce.descrizione}<ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                            </button>
+                          )}
+                        </th>
+                      ),
+                      quantita: <td className="text-right text-muted-foreground">{quantita}</td>,
+                      avanzamento: <td className="text-right">{avanza(voce.percentuale_avanzamento, delta?.percentuale)}</td>,
+                      contrattuale: <td className="text-right text-muted-foreground">{euro(voce.importo_contrattuale)}</td>,
+                      importo: <td className="text-right font-medium">{euro(soloPeriodo ? delta?.importo : voce.importo_sal)}</td>,
+                    })}
                   </tr>
                 ))}
               </tbody>

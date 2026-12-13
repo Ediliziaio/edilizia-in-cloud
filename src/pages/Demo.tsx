@@ -624,7 +624,7 @@ export default function Demo() {
                   </p>
 
                   <p className="text-center text-[#111111]/45 text-xs pt-1 leading-relaxed">
-                    Titolare del trattamento: <strong>Domus Group S.r.l.</strong> — Via Aurelio Saffi 29, 20123 Milano.{" "}
+                    Titolare del trattamento: <strong>Andriciuc Florin Ovidiu</strong> — Via 1° Maggio 7F, 20097 San Donato Milanese (MI).{" "}
                     Per esercitare i tuoi diritti (accesso, rettifica, cancellazione) scrivi a{" "}
                     <a href="mailto:privacy@ediliziaincloud.com" className="text-eic-orange hover:text-eic-orange-deep underline">privacy@ediliziaincloud.com</a>.
                   </p>

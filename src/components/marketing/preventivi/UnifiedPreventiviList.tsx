@@ -88,6 +88,7 @@ import { CercaConFiltri, DettaglioFiltri, GruppoFiltri, PannelloFiltri, RigaMobi
 import { eRigaDiModulo } from "@/lib/moduli/quoteBridge";
 import { importoPreventivoFv, type ImportoPreventivoFvInput } from "@/lib/fotovoltaico/importoPreventivo";
 import { elencaComputiCloud, type RiepilogoComputoCloud } from "@/lib/computo/cloudComputo";
+import { preventiviConvertitiInModulo } from "@/lib/moduli/preventiviConvertiti";
 import { elencaComputiPreventivo } from "@/lib/computo/editorNativo";
 import { totaleElencoComputo } from "@/lib/computo/economiaComputo";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -125,7 +126,7 @@ export interface UnifiedRow {
 }
 
 export const TIPO_LABEL: Record<PreventivoTipo, { label: string; className: string; color: string; Icon: React.ComponentType<{ className?: string }> }> = {
-  classico:         { label: "Classico",         className: "bg-slate-100 text-slate-700 border-slate-200",   color: "#64748b", Icon: FileText },
+  classico:         { label: "Storico",         className: "bg-slate-100 text-slate-700 border-slate-200",   color: "#64748b", Icon: FileText },
   serramenti:       { label: "Serramenti",       className: "bg-orange-100 text-orange-700 border-orange-200", color: "#f97316", Icon: RectangleVertical },
   fotovoltaico:     { label: "Fotovoltaico",     className: "bg-amber-100 text-amber-800 border-amber-200",    color: "#f59e0b", Icon: Sun },
   ristrutturazione: { label: "Ristrutturazione", className: "bg-teal-100 text-teal-700 border-teal-200",       color: "#0d9488", Icon: Hammer },
@@ -265,9 +266,9 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
   const [ristrutturazioneDaDuplicare, setRistrutturazioneDaDuplicare] = useState<string | null>(null);
 
   /** Tipi che si sanno duplicare dall'elenco: la copia nasce in bozza, senza firme né invii, e si apre per adattarla. */
-  const sapDuplicare = (r: UnifiedRow) => canEditPreventivi && (r.tipo === "classico" || r.tipo === "serramenti" || r.tipo === "fotovoltaico" || r.tipo === "ristrutturazione");
+  const sapDuplicare = (_r: UnifiedRow) => canEditPreventivi;
   const duplica = async (r: UnifiedRow) => {
-    if (inDuplicazione || !companyId) return;
+    if (inDuplicazione || !companyId || !canEditPreventivi) return;
     if (r.tipo === "ristrutturazione") {
       if (canEditPreventivi) setRistrutturazioneDaDuplicare(r.id);
       return;
@@ -276,20 +277,26 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     try {
       let vai: string;
       if (r.tipo === "classico") {
-        const { duplicaPreventivo } = await import("@/lib/quotes/duplicaPreventivo");
-        const { avvisoSchedeNonAllegate } = await import("@/lib/quotes/allegatiPreventivo");
-        const { id, nonAllegate } = await duplicaPreventivo(r.id, companyId, { comeRevisione: false });
-        const avviso = avvisoSchedeNonAllegate(nonAllegate);
-        if (avviso) toast.warning(tr("Preventivo duplicato: {conteggio}", { conteggio: String(avviso.conteggio ?? "") }), { description: avviso.descrizione, duration: 10000 });
-        vai = `/azienda/marketing/preventivi/${id}/modifica`;
+        const { copiaInComputo } = await import("@/lib/quotes/copiaInComputo");
+        const percorso = await copiaInComputo(r.id, companyId);
+        if (!percorso) return;
+        vai = percorso;
       } else if (r.tipo === "serramenti") {
         const { duplicaProgetto } = await import("@/lib/serramenti/api");
         const { newId } = await duplicaProgetto(r.id, { comeRevisione: false });
         vai = `/azienda/serramenti/${newId}/modifica`;
-      } else {
+      } else if (r.tipo === "fotovoltaico") {
         const { data, error } = await supabase.rpc("fv_duplica_progetto" as never, { p_progetto_id: r.id } as never);
         if (error || !data) throw error ?? new Error("La copia non è stata creata");
         vai = `/azienda/marketing/fotovoltaico/${String(data)}`;
+      } else {
+        if (r.tipo === "computo" && computoData.find(c => c.id === r.id)?.locale) {
+          throw new Error(tr("Apri il computo e salvalo nel gestionale prima di duplicarlo."));
+        }
+        const { duplicaPreventivoDaElenco } = await import("@/lib/quotes/duplicaPreventivoDaElenco");
+        const copia = await duplicaPreventivoDaElenco(r.tipo, r.id, companyId);
+        if (copia.nonAllegate.length) toast.warning(tr("Preventivo duplicato"), { description: tr("La copia è stata creata senza {numero} allegati. I file restano nel preventivo originale.", { numero: copia.nonAllegate.length }), duration: 10000 });
+        vai = copia.href;
       }
       void queryClient.invalidateQueries({ predicate: (q) => Array.isArray(q.queryKey) && String(q.queryKey[0]).startsWith("unified-prev") });
       toast.success(tr("Preventivo duplicato"), { description: tr("La copia parte in bozza: aprila e adattala.") });
@@ -353,6 +360,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     queryKey: ["unified-prev-quotes", companyId],
     enabled: !!companyId,
     queryFn: async () => {
+      const convertiti = preventiviConvertitiInModulo(companyId!);
       const { data, error } = await supabase
         .from("quotes")
         .select("id, quote_number, title, description, client_name, client_company, client_email, client_phone, client_tipo, client_fiscal_code, client_vat_number, expires_at, viewed_at, status, total, salesperson_id, created_at, updated_at, revision_number, source")
@@ -361,6 +369,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         .order("updated_at", { ascending: false, nullsFirst: false })
         .limit(1000);
       if (error) throw error;
+      const nascosti = await convertiti;
       // Le righe «modulo:…» sono il documento di firma di un preventivo di
       // modulo, che l'elenco mostra già dalla sua tabella: contarle qui lo
       // faceva comparire due volte, una come «Classico» vuoto.
@@ -369,7 +378,9 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         status: string; total: number | null; salesperson_id: string | null;
         created_at: string; updated_at: string | null;
         revision_number: number | null; source: string | null;
-      }>).filter((q) => !eRigaDiModulo(q.source));
+      // La bozza classica diventata un progetto di modulo (Bagni da WhatsApp…) la mostra già
+      // il progetto: qui comparirebbe una seconda volta come «Classico» (07/12/2026).
+      }>).filter((q) => !eRigaDiModulo(q.source) && !nascosti.has(q.id));
     },
   });
 
@@ -1460,7 +1471,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
                       valore={r.totale != null && r.totale > 0 ? formatCurrency(r.totale) : "—"}
                       stato={<span className={coloreStato}>{tr(statoCfg.label)}</span>}
                     /></div>
-                    {r.tipo === "ristrutturazione" && canEditPreventivi && (
+                    {sapDuplicare(r) && (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon" className="size-11 shrink-0" aria-label={tr("Altre azioni per {nome}", { nome: String(r.numero ?? "") })}>

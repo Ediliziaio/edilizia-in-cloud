@@ -44,3 +44,23 @@ describe("Imponibile e IVA del riepilogo", () => {
     expect(netOrderTotals([{sold:122,collected:61,pending:61,vatRate:null}])).toEqual({sold:null,collected:null,pending:null,missing:1});
   });
 });
+
+describe("Margine cantieri a fine lavori", () => {
+  it("aperte col previsto, finite coi costi veri; senza previsto escono e si contano", async () => {
+    const { margineCantieriAFine } = await import("@/lib/orders/summaryIndicators");
+    const righe = [row("aperta", 1000, 100), row("superata", 1000, 900), row("finita", 1000, 950), row("senza", 1000, 50), row("parziale", 1000, 10), row("vuota", 1000, 0)];
+    const previsti = new Map([
+      ["aperta", { costo: 700, parziale: false }],
+      ["superata", { costo: 600, parziale: false }],
+      ["parziale", { costo: 200, parziale: true }],
+    ]);
+    const r = margineCantieriAFine(righe, new Set(righe.map(x => x.id)), previsti, new Set(["finita", "vuota"]));
+    // aperta 700 (previsto), superata 900 (registrato più alto), finita 950: 3.000 di ricavi, 2.550 di costi.
+    expect(r.count).toBe(3);
+    expect(r.costs).toBe(2550);
+    expect(r.percentage).toBeCloseTo(15);
+    expect(r.senzaPrevisto).toBe(2);
+    expect(r.finiteSenzaCosti).toBe(1);
+    expect(r.apertePrevisto).toBe(2);
+  });
+});

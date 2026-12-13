@@ -40,8 +40,16 @@ describe("Le funzioni da ripubblicare", () => {
 
   it("una libreria di poche funzioni non ne trascina mezzo mondo", () => {
     const funzioni = funzioniDaRipubblicare(["supabase/functions/_shared/appuntamentiPubblici.ts"]);
-    expect(funzioni).toContain("public-booking-crea");
-    expect(funzioni.length).toBeLessThan(10);
+    // Baseline c35f459d9 already has sixteen legitimate consumers. Preserve
+    // that exact set when adding ESM/import-map discovery, rather than a stale
+    // threshold from before the booking and outreach integrations existed.
+    expect(funzioni).toEqual([
+      "appuntamenti-notifiche", "appuntamenti-promemoria", "check-scheduled-triggers",
+      "commercial-booking-dispatch", "fish-agent-proxy", "fish-agent-tools", "fish-inbound",
+      "fish-webhook", "initiate-outbound-call", "lead-agente-whatsapp", "outreach-imap-poll",
+      "outreach-inbound", "process-automation", "public-booking-crea", "public-booking-gestisci",
+      "public-booking-slots",
+    ]);
   });
 
   it("i file fuori da supabase/functions non ripubblicano niente", () => {

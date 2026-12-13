@@ -1,3 +1,5 @@
+import { progressioneVoceSchema } from "./progressioneVoce";
+import { provenienzaPrezzoSchema } from "./provenienzaPrezzo";
 import { z } from "zod";
 import { misurePreventivoSchema } from "./misurePreventivo";
 import type { QuoteItemPro } from "@/types/quoteItem";
@@ -13,11 +15,13 @@ const nullableText = text.nullable();
 // bozza che le contiene non si rilegge più. L'aliquota e l'unità di misura possono essere
 // vuote (famiglie del listino: il database ha un default ma la colonna ammette null).
 const item = z.object({
+  progressione_dati:progressioneVoceSchema.nullable().optional(),
+  provenienza_prezzo:provenienzaPrezzoSchema.nullable().optional(),
   item_type: z.enum(["product", "service"]),
   item_category: z.enum(["prodotto", "posa", "trasporto", "tiro_piano", "smaltimento", "nolo", "pratica", "nota", "subtotale", "sconto"]),
-  name: text, description: text, quantity: number, unit_price: number,
+  name: text, description: text, quantity: number.nullable(), unit_price: number.nullable(),
   discount_percent: number, vat_rate: number.nullable(), unit_of_measure: nullableText,
-  sort_order: number, prezzo_acquisto: number, mostra_nel_pdf: flag, is_optional: flag,
+  sort_order: number, prezzo_acquisto: number.nullable(), mostra_nel_pdf: flag, is_optional: flag,
   misureComputo: misurePreventivoSchema.optional(),
 }).passthrough();
 

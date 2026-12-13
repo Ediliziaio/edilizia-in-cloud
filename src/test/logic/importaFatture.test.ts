@@ -87,6 +87,32 @@ describe("Importa XML o PDF — quello che si vede prima di importare", () => {
     expect(emessa.soggetto).toBe("Cliente Prova Spa");
   });
 
+  it("un'emessa con numero già presente resta selezionata per il confronto del file", () => {
+    const xml = fattura({ cedente: MIA_PIVA, cessionario: FORNITORE_PIVA });
+    const gia = { conFile: new Set([chiaveFattura(xml, "attiva")!]), senzaFile: new Set<string>() };
+    const [voce] = costruisciVoci([voceXml("emessa.xml", xml)], [], MIA_PIVA, gia, parser);
+    expect(voce).toMatchObject({ stato: "pronta", inclusa: true });
+    expect(voce.nota).toContain("verificato");
+  });
+
+  it("non esclude una nota di credito per una fattura senza file con stesso numero e data", () => {
+    const xml = fattura({ cedente: MIA_PIVA, cessionario: FORNITORE_PIVA });
+    const nota = xml.replace("<TipoDocumento>TD01</TipoDocumento>", "<TipoDocumento>TD04</TipoDocumento>");
+    const gia = { conFile: new Set<string>(), senzaFile: new Set([chiaveFattura(xml, "attiva")!]) };
+    const [voce] = costruisciVoci([voceXml("nota.xml", nota)], [], MIA_PIVA, gia, parser);
+    expect(voce).toMatchObject({ stato: "pronta", inclusa: true });
+  });
+
+  it("mostra tutti i documenti emessi di un file anche se il primo numero è già presente", () => {
+    const xml = fattura({ cedente: MIA_PIVA, cessionario: FORNITORE_PIVA });
+    const corpo = xml.match(/<FatturaElettronicaBody>[\s\S]*?<\/FatturaElettronicaBody>/)![0];
+    const multicorpo = xml.replace("</p:FatturaElettronica>", corpo.replace("2026/114", "2026/115") + "</p:FatturaElettronica>");
+    const gia = { conFile: new Set([chiaveFattura(xml, "attiva")!]), senzaFile: new Set<string>() };
+    const [voce] = costruisciVoci([voceXml("lotto.xml", multicorpo)], [], MIA_PIVA, gia, parser);
+    expect(voce).toMatchObject({ stato: "pronta", inclusa: true });
+    expect(voce.documentiXml?.map((d) => d.numero)).toEqual(["2026/114", "2026/115"]);
+  });
+
   it("un file rotto in mezzo agli altri diventa una riga in errore e non ferma nessuno", () => {
     const voci = costruisciVoci(
       [voceXml("buona.xml", fattura()), voceXml("rotta.xml", "<Ordine><Riga/></Ordine>")],
@@ -154,4 +180,20 @@ describe("Importa XML o PDF — quello che si vede prima di importare", () => {
     expect(voci[0].stato).toBe("errore");
     expect(voci[0].motivo).toMatch(/né emessa né ricevuta/);
   });
+});
+
+it("avverte sui corpi coincidenti senza unire documenti e senza segnalare importi uguali di altri fornitori", () => {
+  const voci = costruisciVoci([
+    voceXml("uno.xml", fattura({numero:"1"})),
+    voceXml("due.xml", fattura({numero:"2"})),
+    voceXml("tre.xml", fattura({numero:"3"}).replace("Ponteggio","Materiali")),
+    voceXml("quattro.xml", fattura({numero:"4",cedente:"33333333333"})),
+    voceXml("cinque.xml", fattura({numero:"5"}).replace("</DatiGenerali>", "<DatiOrdineAcquisto><IdDocumento>ODA</IdDocumento></DatiOrdineAcquisto></DatiGenerali>")),
+  ], [], MIA_PIVA, VUOTI, parser);
+  expect(voci.map(v=>v.numeriSimili)).toEqual([["1","2"],["1","2"],undefined,undefined,undefined]);
+  expect(voci.every(v=>v.inclusa && v.stato==="pronta")).toBe(true);
+});
+
+it("l'anteprima rispetta il totale dichiarato a zero", () => {
+  expect(leggiDatiXml(fattura({totale:"0.00"}), MIA_PIVA, parser)?.totale).toBe(0);
 });

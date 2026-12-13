@@ -12,6 +12,9 @@ import { leggiRapportiniApprovati } from "@/lib/distinta/rapportiniApprovati";
  * v_ordine_marginalita. Si leggono solo con il permesso sui costi.
  * Con i materiali dei rapportini approvati: lo stesso articolo si posa su più
  * fasi, e il suo costo va a ognuna per la parte posata (economiaFasi, posaPerFase).
+ * Anche i movimenti SENZA riga di contratto: il materiale che nessuna riga prevedeva porta la
+ * fase dichiarata sul rapportino, e senza di loro quel costo non arrivava a nessuna lavorazione
+ * (09/12/2026). Prima qui c'era un `.not("order_item_id", "is", null)` che li escludeva.
  */
 const STATI_EMESSI = ["inviato", "confermato", "parziale", "ricevuto"];
 
@@ -38,12 +41,11 @@ export function useCostiMaterialiFasi(orderId: string | null | undefined, abilit
           .not("order_item_id", "is", null),
         db
           .from("warehouse_movements")
-          .select("order_item_id, movement_type, quantity, unit_cost, rientro_commessa, notes")
+          .select("order_item_id, phase_id, movement_type, quantity, unit_cost, rientro_commessa, notes")
           .eq("order_id", orderId)
           .in("movement_type", ["carico", "scarico"])
           // gli arrivi da ordine d'acquisto non sono rientri della commessa
-          .or("movement_type.eq.scarico,rientro_commessa.is.true")
-          .not("order_item_id", "is", null),
+          .or("movement_type.eq.scarico,rientro_commessa.is.true"),
         leggiRapportiniApprovati(companyId!, orderId!),
       ]);
       if (acquisti.error) throw acquisti.error;
@@ -55,6 +57,7 @@ export function useCostiMaterialiFasi(orderId: string | null | undefined, abilit
         })),
         movimenti: ((movimenti.data ?? []) as MovimentoMagazzino[]).map((m) => ({
           order_item_id: m.order_item_id,
+          phase_id: m.phase_id ?? null,
           movement_type: m.movement_type,
           quantity: Number(m.quantity) || 0,
           unit_cost: m.unit_cost != null ? Number(m.unit_cost) : null,

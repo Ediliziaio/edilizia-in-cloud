@@ -12,13 +12,17 @@ import { useWorkspace } from '../WorkspaceContext';
 import { ActionForm,Check,EditorDialog,Empty,Field,Notice,Panel,SelectField,Status,TextField,value } from '../components';
 import { activeTenderDocuments } from '../tender-ux';
 import { categoryLabels,type AiDeadline,type AiJob,type Citation,type Participation,type Tender } from '../types';
+import { inProgress,useJobRequest } from './job-recovery';
 
 const modes=[{id:'analizza',label:'Analizza documenti',icon:FileSearch},{id:'rispondi',label:'Chiedi alle fonti',icon:MessagesSquare},{id:'bozza',label:'Prepara una bozza',icon:PenLine},{id:'confronta',label:'Confronta versioni',icon:GitCompareArrows}] as const;
+type StoredJob=AiJob & {created_by?:string;preparation_run_id?:string|null;execution_backend?:string|null};
 export function AiPanel({participation:p,tender}:{participation:Participation;tender:Tender}){
  const{api,data,member,canEdit,refresh}=useWorkspace();const[params]=useSearchParams();
  const initial=modes.some(m=>m.id===params.get('mode'))?params.get('mode') as AiJob['action']:canEdit?'analizza':'rispondi';
  const[mode,setMode]=useState<AiJob['action']>(initial);const[composerOpen,setComposerOpen]=useState<boolean|null>(params.has('mode')?true:null);const[selectedId,setSelectedId]=useState(params.get('elaborazione')||'');const[busy,setBusy]=useState(false);const[source,setSource]=useState<Citation|null>(null);const[deadline,setDeadline]=useState<AiDeadline|null>(null);
  const completed=useRef(new Set<string>());
+ const actionPending=useRef(false);
+ const submitJob=useJobRequest();
  const sources=data.documents.filter(d=>d.tender_id===p.tender_id&&d.category==='fonte');const current=activeTenderDocuments(sources);
  const currentIds=new Set(current.map(d=>d.id));
  const defaultSources=mode==='analizza'?current.filter(d=>!/\.xml$/i.test(d.name)):current;
@@ -26,13 +30,32 @@ export function AiPanel({participation:p,tender}:{participation:Participation;te
  const requestedPair = new Set(params.get('fonti_confronto')?.split(',') || []);
  const comparePair = canEdit && requestedPair.size === 2 && [...requestedPair].every(id => sources.some(d => d.id === id)) ? requestedPair : new Set<string>();
  const status=useQuery({queryKey:['gare',member.company_id,'ai-status'],queryFn:()=>api.ai<{available:boolean;model:string;backend?:'openrouter'|'ollama';profile?:'free'|'credits';error?:string}>('status'),staleTime:15_000,retry:0});
- const jobs=useQuery({queryKey:['gare',member.company_id,'ai-jobs',p.id],queryFn:async()=>{const{data,error}=await api.client.from('gare_ai_jobs').select('*').eq('company_id',member.company_id).eq('participation_id',p.id).order('created_at',{ascending:false}).limit(30);if(error)throw error;return data as AiJob[];},refetchInterval:q=>q.state.data?.some(j=>['queued','running'].includes(j.status))?2000:false});
+ const jobs=useQuery({queryKey:['gare',member.company_id,'ai-jobs',p.id],queryFn:async()=>{
+  const{data,error}=await api.client.from('gare_ai_jobs').select('*').eq('company_id',member.company_id).eq('participation_id',p.id).order('created_at',{ascending:false}).limit(30);
+  if(error)throw error;
+  const rows=data as StoredJob[];
+  if(!canEdit)return rows;
+  // This timestamp only determines when a status check is useful. The service
+  // decides whether the job's lease is still current.
+  return Promise.all(rows.map(async job=>{
+   const needsStatus=job.status==='running'||job.status==='queued'&&!job.execution_backend;
+   if(!needsStatus||Date.now()-Date.parse(job.updated_at)<30_000)return job;
+   try{return await api.ai<StoredJob>('job-status',{id:job.id});}catch{return job;}
+  }));
+ },refetchInterval:q=>q.state.data?.some(j=>inProgress(j.status))?2000:false});
  const selected=jobs.data?.find(j=>j.id===selectedId)||jobs.data?.[0];
  useEffect(()=>{if(selected?.status==='done'&&!completed.current.has(selected.id)){completed.current.add(selected.id);void refresh();}},[selected?.id,selected?.status,refresh]);
- async function operation(action:()=>Promise<unknown>,message:string){setBusy(true);try{await action();await refresh();await jobs.refetch();toast.success(message);}catch(e){toast.error(e instanceof Error?e.message:typeof e==='object'&&e&&'message'in e?String(e.message):String(e));}finally{setBusy(false);}}
- const apply=(requirements:string[],documents:string[])=>operation(async()=>{const{error}=await api.client.rpc('gare_apply_ai_proposals',{jid:selected!.id,requirement_ids:requirements,document_ids:documents});if(error)throw error;},'Proposte aggiunte alla checklist, da revisionare');
+ async function operation(action:()=>Promise<string>){
+  if(actionPending.current)return;
+  actionPending.current=true;setBusy(true);
+  try{const result=await action();await refresh();await jobs.refetch();toast.success(result);}
+  catch(e){toast.error(e instanceof Error?e.message:typeof e==='object'&&e&&'message'in e?String(e.message):String(e));}
+  finally{actionPending.current=false;setBusy(false);}
+ }
+ const apply=(requirements:string[],documents:string[])=>operation(async()=>{const{error}=await api.client.rpc('gare_apply_ai_proposals',{jid:selected!.id,requirement_ids:requirements,document_ids:documents});if(error)throw error;return 'Proposte aggiunte alla checklist, da revisionare';});
  const result=selected?.status==='done'?selected.result:null;
  const savedSegments=selected?.status!=='done'?selected?.result?.analysis_checkpoint?.completed||0:0;
+ const manageSelected=!!selected&&(selected.created_by===member.user_id||member.role==='admin'||!selected.created_by);
  return <div className="ga-ai-workspace space-y-4"><div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-100 bg-accent/40 p-3 sm:p-4"><div className="flex items-start gap-3"><BrainCircuit className="mt-1 h-5 w-5 text-secondary"/><div><h2 className="font-semibold text-secondary">Assistente gare con fonti</h2><p className="mt-1 text-xs text-muted-foreground">Leggi, chiedi e prepara. Ogni proposta resta da verificare.</p></div></div><div className="space-y-2 text-right"><Status tone={status.data?.available?'success':'warning'}>{status.data?.available?'AI disponibile':'Motore AI in preparazione'}</Status><p className="text-[10px] text-muted-foreground">{status.data?.model||'Modello AI'}{status.data?.profile==='free'?' · gratuito':status.data?.profile==='credits'?' · crediti aziendali':''}</p>{status.data?.error&&<p role="status" className="max-w-xs text-xs text-muted-foreground">{status.data.error}</p>}{!status.data?.available&&<button className="text-xs underline" onClick={()=>status.refetch()}>Ricontrolla disponibilità</button>}</div></div>
  <div role="group" aria-label="Strumenti AI" className="grid grid-cols-2 gap-2 xl:grid-cols-4">{modes.map(m=><button key={m.id} aria-pressed={mode===m.id} disabled={!canEdit&&m.id!=='rispondi'} onClick={()=>{setMode(m.id);setComposerOpen(true);}} className={`flex items-center gap-2 rounded-lg border px-3 py-2.5 text-left text-sm font-medium disabled:opacity-40 ${mode===m.id?'border-secondary bg-accent text-secondary':'bg-white text-muted-foreground hover:bg-muted/40'}`}><m.icon className="h-5 w-5 shrink-0"/>{m.label}</button>)}</div>
  <details className="ga-fold-panel ga-ai-composer" open={composerOpen??(!jobs.isPending&&!jobs.data?.length)} onToggle={e=>setComposerOpen(e.currentTarget.open)}><summary><span>Nuova elaborazione · {modes.find(m=>m.id===mode)?.label}</span><small>{sources.length} fonti disponibili</small></summary><div className="ga-fold-content"><Panel title="Fonti e istruzioni">
@@ -42,8 +65,10 @@ export function AiPanel({participation:p,tender}:{participation:Participation;te
   if(mode==='confronta'&&ids.length!==2)throw new Error('Seleziona esattamente due versioni da confrontare.');
   if(mode!=='confronta'&&(ids.length===0||ids.length>12))throw new Error('Seleziona da uno a dodici documenti.');
   const analysisScope=value(f,'analysis_scope')==='integrale'?'integrale':'operativa';
-  const job=await api.ai<AiJob>('jobs',{participation_id:p.id,action:mode,document_ids:ids,question:value(f,'question'),goal:value(f,'goal'),category:value(f,'category')||'tecnica',
-   ...(mode==='analizza'?{analysis_scope:analysisScope,deep:analysisScope==='integrale'}:{deep:f.has('deep')})});setSelectedId(job.id);await jobs.refetch();setComposerOpen(false);
+  const request={participation_id:p.id,action:mode,document_ids:ids,question:value(f,'question'),goal:value(f,'goal'),category:value(f,'category')||'tecnica',
+   ...(mode==='analizza'?{analysis_scope:analysisScope,deep:analysisScope==='integrale'}:{deep:f.has('deep')})};
+  const job=await submitJob(JSON.stringify(request),operation_id=>api.ai<AiJob>('jobs',{...request,operation_id}));
+  setSelectedId(job.id);await jobs.refetch();setComposerOpen(false);
  }}><div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3"><p className="col-span-full text-xs font-semibold text-muted-foreground">Seleziona le fonti da leggere {mode==='confronta'?'(esattamente due versioni)':'(da uno a dodici file)'}</p>
  {canEdit&&current.length>12&&mode!=='confronta'&&<p className="col-span-full text-xs text-muted-foreground"><Link className="underline" to={`/azienda/gare/partecipazioni/${p.id}?tab=panoramica&fase_lavoro=prepara&prepara_vista=ai`}>Usa la preparazione AI per analizzare tutti gli originali</Link></p>}
  {sources.map(d=><label key={d.id} className="flex items-center gap-3 rounded-md border px-3 py-2 text-xs"><input type="checkbox" name="document_ids" value={d.id} defaultChecked={mode==='confronta'?comparePair.has(d.id):defaults.has(d.id)} className="h-4 w-4 accent-primary"/><span className="flex-1 break-all">{d.name} · v{d.version}</span><Status>{currentIds.has(d.id)?'Attuale':'Storico'}</Status></label>)}</div>{mode==='rispondi'&&<TextField name="question" label="Che cosa vuoi verificare?" required rows={3}/>} {mode==='bozza'&&<><SelectField name="category" label="Busta di destinazione" defaultValue={params.get('category')||'tecnica'} options={Object.entries(categoryLabels).filter(([k])=>['amministrativa','tecnica','economica'].includes(k)).map(([value,label])=>({value,label}))}/><TextField name="goal" label="Documento o sezione da preparare e obiettivo" defaultValue={params.get('goal')||''} required rows={4}/><DetailsHelp title="Quando usare la bozza libera">I modelli ufficiali obbligatori si compilano negli strumenti dedicati. Dati mancanti e nuovi impegni richiedono revisione prima dell’approvazione.</DetailsHelp></>}
@@ -53,7 +78,14 @@ export function AiPanel({participation:p,tender}:{participation:Participation;te
  </ActionForm>}</Panel></div></details>
  {jobs.isError&&<Notice>Impossibile leggere le elaborazioni. {jobs.error.message}</Notice>}
  {jobs.data&&jobs.data.length>0&&<div className="grid items-start gap-4 xl:grid-cols-[240px_minmax(0,1fr)]"><Panel title="Elaborazioni"><div className="max-h-[560px] space-y-2 overflow-auto">{jobs.data.map(j=><button key={j.id} onClick={()=>setSelectedId(j.id)} className={`w-full rounded-lg border p-3 text-left ${selected?.id===j.id?'border-secondary bg-accent/60':'hover:bg-muted'}`}><p className="text-xs font-semibold">{modes.find(m=>m.id===j.action)?.label}</p><p className="mt-1 text-[10px] text-muted-foreground">{new Date(j.created_at).toLocaleString('it-IT')}</p><div className="mt-2"><Status tone={j.status==='done'?'success':j.status==='error'?'danger':'warning'}>{j.status==='done'?'Da revisionare':j.status==='running'?`${j.progress}% · In elaborazione`:j.status==='queued'?'In coda':j.status==='error'?'Errore':j.status==='interrupted'?'Interrotta':'Annullata'}</Status></div>{j.input.question&&<p className="mt-2 line-clamp-2 text-[11px] text-muted-foreground">{j.input.question}</p>}</button>)}</div></Panel>
- {selected&&<Panel title={selected.status==='done'?'Risultato da revisionare':modes.find(m=>m.id===selected.action)?.label||'Elaborazione'} description={`${selected.model} · ${selected.source_snapshot.length} fonti selezionate`} action={<div className="flex gap-2">{['queued','running'].includes(selected.status)?<Button size="sm" variant="outline" disabled={busy} onClick={()=>operation(()=>api.ai('cancel',{id:selected.id}),'Richiesto annullamento')}><Square/>Annulla</Button>:<Button size="sm" variant="outline" disabled={busy||!status.data?.available} onClick={()=>operation(async()=>{const j=await api.ai<AiJob>('retry',{id:selected.id});setSelectedId(j.id);},'Elaborazione avviata')}><RotateCcw/>{savedSegments?'Riprendi':'Riprova'}</Button>}</div>}>
+ {selected&&<Panel title={selected.status==='done'?'Risultato da revisionare':modes.find(m=>m.id===selected.action)?.label||'Elaborazione'} description={`${selected.model} · ${selected.source_snapshot.length} fonti selezionate`} action={selected.preparation_run_id?selected.status!=='done'&&<Button size="sm" variant="outline" asChild><Link to={`/azienda/gare/partecipazioni/${p.id}?tab=panoramica&fase_lavoro=prepara&prepara_vista=ai`}>Apri preparazione</Link></Button>:manageSelected&&<div className="flex gap-2">{inProgress(selected.status)?<Button size="sm" variant="outline" disabled={busy} onClick={()=>operation(async()=>{
+  const stopped=await api.ai<{cancelled:boolean}>('cancel',{id:selected.id});
+  return stopped.cancelled?'Elaborazione annullata':'Stato dell’elaborazione aggiornato';
+ })}><Square/>Annulla</Button>:<Button size="sm" variant="outline" disabled={busy||!status.data?.available} onClick={()=>operation(async()=>{
+  const job=await submitJob(`retry:${selected.id}`,operation_id=>api.ai<AiJob>('retry',{id:selected.id,operation_id}));
+  setSelectedId(job.id);
+  return job.status==='done'?'Risultato recuperato':inProgress(job.status)?'Elaborazione in coda':'Stato dell’elaborazione aggiornato';
+ })}><RotateCcw/>{selected.status==='done'?'Rielabora':savedSegments?'Riprendi':'Riprova'}</Button>}</div>}>
  {selected.status!=='done'&&<AIActivity status={selected.status} message={selected.message} progress={selected.progress} sourceCount={selected.source_snapshot.length} sourceNames={selected.source_snapshot.map(s=>s.name)} phase={selected.action==='bozza'?'writing':selected.action==='confronta'?'matching':'reading'}/>}
  {!!savedSegments&&<p className="my-2 text-xs text-muted-foreground">
   {savedSegments} {savedSegments===1?'segmento salvato':'segmenti salvati'} · la ripresa riusa il lavoro se le fonti sono identiche.

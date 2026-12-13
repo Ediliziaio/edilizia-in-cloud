@@ -200,6 +200,32 @@ describe("useAccessoRevocato nell'app", () => {
     intervallo.esegui = null;
   });
 
+  it("non interroga la sessione offline e la verifica al ritorno della rete, rimuovendo l'ascolto allo smontaggio", async () => {
+    let online = false;
+    const rete = vi.spyOn(navigator, "onLine", "get").mockImplementation(() => online);
+    const visibilita = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    auth.getUser.mockResolvedValue({ error: null });
+    const view = renderHook(() => useAccessoRevocato());
+    try {
+      auth.ascolta?.("INITIAL_SESSION", { access_token: "token-della-scheda" });
+      intervallo.esegui?.();
+      await Promise.resolve();
+      expect(auth.getUser).not.toHaveBeenCalled();
+      online = true;
+      window.dispatchEvent(new Event("online"));
+      await vi.waitFor(() => expect(auth.getUser).toHaveBeenCalledWith("token-della-scheda"));
+      view.unmount();
+      auth.getUser.mockClear();
+      window.dispatchEvent(new Event("online"));
+      await Promise.resolve();
+      expect(auth.getUser).not.toHaveBeenCalled();
+    } finally {
+      view.unmount();
+      rete.mockRestore();
+      visibilita.mockRestore();
+    }
+  });
+
   it("chiede a GoTrue col token degli eventi auth e avvisa quando l'accesso è chiuso", async () => {
     renderHook(() => useAccessoRevocato());
     auth.ascolta?.("INITIAL_SESSION", { access_token: "token-della-scheda" });

@@ -14,6 +14,7 @@ export const DEF_SCADENZE: ColonnaTabella[] = [
   { chiave: "tipo", etichetta: "Tipo", spentaDiSerie: true },
   { chiave: "controparte", etichetta: "Cliente / fornitore" },
   { chiave: "descrizione", etichetta: "Descrizione", fissa: true },
+  { chiave: "conto", etichetta: "Conto di costo / ricavo" },
   { chiave: "documento", etichetta: "Documento \u00b7 commessa" },
   { chiave: "metodo", etichetta: "Modalit\u00e0" },
   { chiave: "importo", etichetta: "Importo" },

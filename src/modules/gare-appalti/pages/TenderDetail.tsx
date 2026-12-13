@@ -1,6 +1,6 @@
 import { workDeskParams } from '../desk/work-desk';
 import { useState } from 'react';
-import { useParams,useSearchParams } from 'react-router-dom';
+import { Navigate,useParams,useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useWorkspace } from '../WorkspaceContext';
@@ -31,6 +31,7 @@ export function TenderDetailPage(){
  const blockers=useQuery({queryKey:['gare',member.company_id,'blockers',p?.id],enabled:!!p,queryFn:()=>api.blockers(p!.id)});
  async function run(action:()=>Promise<unknown>,message:string){setBusy(true);try{await action();await refresh();toast.success(message);}catch(e){toast.error(e instanceof Error?e.message:typeof e==='object'&&e&&'message'in e?String(e.message):String(e));}finally{setBusy(false);}}
  if(!tender)return <Empty title="Gara non disponibile">La gara non esiste oppure non appartiene all’azienda selezionata.</Empty>;
+ if(p&&params.get('tab')===null&&['in_valutazione','in_preparazione'].includes(p.stage))return <Navigate to={`/azienda/gare/partecipazioni/${p.id}/prepara`} replace/>;
  const lots=data.lots.filter(l=>l.tender_id===tender.id);const selected=new Set(data.participationLots.filter(pl=>pl.participation_id===p?.id).map(pl=>pl.lot_id));
  const requirements=data.requirements.filter(r=>r.participation_id===p?.id);const tasks=data.tasks.filter(t=>t.participation_id===p?.id);
  const allDocs=data.documents.filter(d=>d.tender_id===tender.id&&(d.category==='fonte'||d.participation_id===p?.id));const docs=activeTenderDocuments(allDocs);

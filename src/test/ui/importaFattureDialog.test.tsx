@@ -109,6 +109,22 @@ function apri(onPdfAMano?: (file: File) => void) {
 }
 
 describe("Popup «Importa fatture»", () => {
+  it("mostra i corpi di un file emesso e distingue due fatture da un file", async () => {
+    finto.invoke.mockImplementationOnce(async () => ({ data: { success: true, ids: ["f1", "f2"] }, error: null }));
+    const xml = fattura().replace(FORNITORE_PIVA, "PIVA_TEMP").replace(MIA_PIVA, FORNITORE_PIVA).replace("PIVA_TEMP", MIA_PIVA);
+    const corpo = xml.match(/<FatturaElettronicaBody>[\s\S]*?<\/FatturaElettronicaBody>/)![0];
+    const multicorpo = xml.replace("</p:FatturaElettronica>", corpo.replace("2026/114", "2026/115") + "</p:FatturaElettronica>");
+    apri();
+    scegli([xmlFile("lotto.xml", multicorpo)]);
+    fireEvent.click(await screen.findByRole("button", { name: /Leggi 1 file/ }));
+    expect(await screen.findByText(/2026\/114/)).toBeInTheDocument();
+    expect(screen.getByText(/2026\/115/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Importa 2 fatture/ }));
+    expect(await screen.findByText("2 importate")).toBeInTheDocument();
+    expect(screen.getByText("1 file importati")).toBeInTheDocument();
+    expect(finto.invoke).toHaveBeenCalledOnce();
+  });
+
   it("prende più file insieme, mostra nome peso e tipo, e ne lascia togliere uno", async () => {
     apri();
     expect(screen.getByTestId("area-trascinamento")).toBeInTheDocument();

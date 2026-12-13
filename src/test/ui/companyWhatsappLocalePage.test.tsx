@@ -24,7 +24,7 @@ const api = vi.hoisted(() => ({
     suspended: false,
     history_allowed: true,
     record_only: false,
-    sessions: [{ state: "connected" }],
+    sessions: [{ state: "connected" }] as { state: string; purpose?: string }[],
   },
   error: false,
   refetch: vi.fn(),
@@ -82,6 +82,15 @@ vi.mock(
     ),
   }),
 );
+vi.mock("@/pages/azienda/whatsapp/OperationalControlPage", () => ({
+  default: ({ canale }: { canale?: string }) => <div>Regia {canale}</div>,
+}));
+vi.mock("@/components/whatsapp/AttivitaAiWhatsApp", () => ({
+  default: () => <div>Attività AI del bot</div>,
+}));
+vi.mock("@/pages/azienda/whatsapp/AutomazioniBotPage", () => ({
+  default: ({ canale }: { canale?: string }) => <div>Automazioni {canale}</div>,
+}));
 import CompanyWhatsappLocalePage from "@/pages/azienda/whatsapp/CompanyWhatsappLocalePage";
 const view = (url = "/azienda/whatsapp-locale") =>
   render(
@@ -120,7 +129,9 @@ describe("Tenant WhatsApp Locale workspace", () => {
     view();
     expect(screen.getByRole("heading", { name: "WhatsApp Locale" }))
       .toBeInTheDocument();
-    expect(screen.getAllByRole("tab")).toHaveLength(3);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+      "Numeri", "Conversazioni", "Regia", "Automazioni", "Attività AI", "Invii programmati",
+    ]);
     expect(screen.getByText("Inbox company-a invio true")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "WhatsApp Business API" }))
       .toHaveAttribute("href", "/azienda/whatsapp");
@@ -175,6 +186,31 @@ describe("Tenant WhatsApp Locale workspace", () => {
       .toBeNull();
     expect(screen.getByText("Numero company-a gestione false"))
       .toBeInTheDocument();
+  });
+  it("shows the bot console on the Locale operational number, or explains how to get it", () => {
+    view("/azienda/whatsapp-locale?tab=regia");
+    expect(screen.getByText("Prima collega il numero dei cantieri")).toBeInTheDocument();
+    api.status.sessions = [{ state: "connected", purpose: "operativo" }];
+    cleanup();
+    view("/azienda/whatsapp-locale?tab=regia");
+    expect(screen.getByText("Regia openwa")).toBeInTheDocument();
+    cleanup();
+    view("/azienda/whatsapp-locale?tab=automazioni");
+    expect(screen.getByText("Automazioni openwa")).toBeInTheDocument();
+    api.status.sessions = [{ state: "connected" }];
+  });
+  it("shows the WhatsApp AI activity tab", () => {
+    view("/azienda/whatsapp-locale?tab=attivita");
+    expect(screen.getByText("Attività AI del bot")).toBeInTheDocument();
+  });
+  it("opens numbers first when nothing is connected, and keeps the old ?tab=numero link", () => {
+    api.status.sessions = [{ state: "connecting" }];
+    view();
+    expect(screen.getByText("Numero company-a gestione true")).toBeInTheDocument();
+    cleanup();
+    api.status.sessions = [{ state: "connected" }];
+    view("/azienda/whatsapp-locale?tab=numero");
+    expect(screen.getByText("Numero company-a gestione true")).toBeInTheDocument();
   });
   it("remounts the workspace so drafts cannot follow a company switch", () => {
     const v = view();

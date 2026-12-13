@@ -15,6 +15,8 @@ import { ETICHETTA_STATO_OPERAIO, rapportinoDaRifare, statoRapportino, type Stat
 import { isClientReport } from "@/lib/campo/reportKind";
 import { oreInTesto } from "@/lib/campo/regoleCampo";
 import { dateFnsCampo, intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useTestoModulo } from "@/lib/campo/lingua/TestiModulo";
+import { valoreDaLeggere } from "@/components/campo/CampiModuloLettura";
 
 export interface RapportinoCardRiga {
   id: string;
@@ -66,6 +68,8 @@ interface Props {
 
 export function RapportinoCardCampo({ r, autore, pdfOccupato, onPdf, onFirma, onCorreggi, onChiediCorrezione, nomiFasi }: Props) {
   const t = useT();
+  // L'etichetta salvata resta quella del documento: qui si LEGGE tradotta, se il modello ha la traduzione di quel testo.
+  const testo = useTestoModulo();
   const stato = statoRapportino(r) ?? "inviato";
   const { classe, icona: Icona } = CHIP[stato];
   const daRifare = rapportinoDaRifare(stato);
@@ -116,7 +120,7 @@ export function RapportinoCardCampo({ r, autore, pdfOccupato, onPdf, onFirma, on
       {chiEQuando && <p className="mt-1 text-xs text-muted-foreground">{chiEQuando}</p>}
       {valoriPropri.length > 0 && (
         <p className="mt-1 text-xs text-muted-foreground">
-          {valoriPropri.map(v => `${v.etichetta}${v.fase_nome ? ` (${v.fase_nome})` : ""}: ${valoreInTesto(v)}`).join(" · ")}
+          {valoriPropri.map(v => `${testo(v.etichetta)}${v.fase_nome ? ` (${v.fase_nome})` : ""}: ${valoreInTesto(valoreDaLeggere(v, testo))}`).join(" · ")}
         </p>
       )}
 

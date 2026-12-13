@@ -3,16 +3,16 @@ import { test } from 'node:test';
 import { resolve,join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync } from 'node:fs';
-import { bundleInvocation,resourceViolation,processTreeRss,processTreePids,signalProcessTree,runBundle } from './bundle.mjs';
+import { defaultBuildRuntime,bundleInvocation,resourceViolation,processTreeRss,processTreePids,signalProcessTree,runBundle } from './bundle.mjs';
 const root=resolve(import.meta.dirname,'../..');
 test('launcher preserves Vite arguments as separate values and uses Bun small-memory mode',()=>{
- const call=bundleInvocation(root,['--mode','development','--config','a config.ts'],{EIC_BUN_BIN:'/custom/bun'});
+ const call=bundleInvocation(root,['--mode','development','--config','a config.ts'],{EIC_BUILD_RUNTIME:'bun',EIC_BUN_BIN:'/custom/bun'});
  assert.equal(call.command,'/custom/bun');assert.deepEqual(call.args.slice(-5),['build','--mode','development','--config','a config.ts']);assert.equal(call.args[0],'--smol');
 });
 test('explicit Node runtime uses the installed Vite CLI, configured heap and separate user arguments',()=>{
  const args=['--mode','development','--config','a config.ts'];
  const node=bundleInvocation(root,args,{EIC_BUILD_RUNTIME:'node',BUILD_HEAP_MB:'12288',EIC_BUN_BIN:'/unused/bun'});
- const bun=bundleInvocation(root,args,{});
+ const bun=bundleInvocation(root,args,{EIC_BUILD_RUNTIME:'bun'});
  assert.equal(node.runtime,'node');assert.equal(node.command,process.versions.bun?'node':process.execPath);assert.equal(node.heapMb,12288);
  assert.equal(node.args[0],'--max-old-space-size=12288');assert.equal(node.args[1],bun.args[1]);
  assert.deepEqual(node.args.slice(2),['build',...args]);assert.equal(bun.runtime,'bun');assert.equal(bun.heapMb,null);
@@ -55,4 +55,15 @@ test('Node selection runs the resolved CLI without Bun and persists actual runti
   const nodeVersion=spawnSync(process.versions.bun?'node':process.execPath,['--version'],{encoding:'utf8'}).stdout.trim();
   assert.equal(metrics.runtime,`Node ${nodeVersion}`);assert.equal(metrics.runtimeName,'node');assert.equal(metrics.heapMb,64);assert.equal(metrics.exitCode,0);
  }finally{rmSync(fixture,{recursive:true,force:true});}
+});
+
+test('8 GB Mac selects the native complete build before starting; CI and overrides are stable',()=>{
+ const mac={platform:'darwin',memoryBytes:8*1024**3};
+ assert.equal(defaultBuildRuntime({},mac),'rolldown');
+ assert.equal(defaultBuildRuntime({CI:'true'},mac),'bun');
+ assert.equal(defaultBuildRuntime({EIC_BUILD_RUNTIME:'node'},mac),'node');
+ assert.equal(defaultBuildRuntime({},{platform:'linux',memoryBytes:8*1024**3}),'bun');
+ const native=bundleInvocation(root,['--outDir','work/check'],{},mac);
+ assert.equal(native.heapMb,3072);assert.equal(native.runtime,'rolldown');
+ assert.deepEqual(native.args.slice(1),[resolve(root,'tools/local-build/build.mjs'),'--outDir','dist','--outDir','work/check']);
 });

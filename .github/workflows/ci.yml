@@ -34,9 +34,97 @@ env:
   SUPABASE_PROJECT_ID: rsbrguhkodgnqfomrevo
 
 jobs:
+  edge-pdf-packages:
+    name: Compact Edge PDF / parity and real upload budget
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        id: bun
+        continue-on-error: true
+        with:
+          bun-version: '1.4.4'
+      - name: Install Bun if GitHub download fails
+        if: steps.bun.outcome == 'failure'
+        run: npm install --global bun@1.4.4
+      - run: bun install --frozen-lockfile
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.6
+      - name: Verify pinned vendor reproducibility and deployment dependency graph
+        run: |
+          node scripts/build-edge-pdf-vendor.mjs --verify
+          node --test scripts/tests/edgePdfDeployment.test.mjs
+          bunx vitest run src/test/logic/funzioniDaRipubblicare.test.ts --maxWorkers=2
+          node node_modules/typescript/lib/tsc.js -p scripts/fixtures/edge-pdf/tsconfig.json
+      # esm.sh a volte serve da un nodo della rete una copia ricompilata di un file (tslib@2.8.1,
+      # 08/12/2026): l'impronta non torna col lock e il controllo fallisce senza colpa del codice.
+      # Si riprova una volta dopo aver buttato le copie scaricate da esm.sh; il lock resta quello.
+      - name: Native synthetic PDF regression and byte parity
+        run: |
+          if ! node scripts/test-edge-pdf-runtime.mjs; then
+            echo "::warning::Seconda prova: copie esm.sh scaricate buttate"
+            rm -rf "$(deno info --json | node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0)).modulesCache)')/https/esm.sh"
+            sleep 20
+            node scripts/test-edge-pdf-runtime.mjs
+          fi
+      - name: Check actual runtime entrypoints against frozen locks
+        run: |
+          DENO_NO_PACKAGE_JSON=1 deno check --frozen --config supabase/functions/genera-pos/deno.json supabase/functions/genera-pos/index.ts
+          DENO_NO_PACKAGE_JSON=1 deno check --frozen --config supabase/functions/genera-verbale-sal-sub/deno.json supabase/functions/genera-verbale-sal-sub/index.ts
+      - name: Enforce real compressed ESZIP upload budget before deployment
+        run: node scripts/qa-edge-bundle-budget.mjs work/pdf-bundle-budget.json genera-pos genera-verbale-sal-sub ddt-documenti-processa variante-commessa firma-odv-webhook whatsapp-ai-processor
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: edge-pdf-package-budget
+          path: work/pdf-bundle-budget.json
+          if-no-files-found: warn
+          retention-days: 7
+  programmazione:
+    name: Scheduling, Campo and notification authorization regression
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    # No path/branch condition: both deployment jobs require this exact run.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        id: bun
+        continue-on-error: true
+        with:
+          bun-version: '1.4.4'
+      - name: Install Bun from npm if GitHub download fails
+        if: steps.bun.outcome == 'failure'
+        run: npm install --global bun@1.4.4
+      - name: Install frozen dependencies
+        run: bun install --frozen-lockfile
+      - name: Verify scheduling and dependent authorization flows with synthetic data
+        run: node scripts/test-programmazione-ci.mjs
+      - name: Save synthetic scheduling verification results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: programmazione-verification-${{ github.sha }}
+          path: work/programmazione-ci/
+          if-no-files-found: warn
+          retention-days: 7
+
   ocr-documents:
     name: OCR quantities, isolation and Haiku routing
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -48,7 +136,7 @@ jobs:
 
   mobile-documents:
     name: Mobile document upload, preview and permissions
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -60,7 +148,7 @@ jobs:
 
   chat-health:
     name: Chat delivery and health retry regression
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -79,6 +167,7 @@ jobs:
           src/test/ui/metricheFunzioniComplete.test.tsx
           src/test/ui/annullamentoRapportinoErrori.test.tsx
           src/test/ui/riordinoFasiAtomico.test.tsx
+          src/test/logic/emailTemplatesCompatSql.test.ts
           src/test/logic/channelMessagesCache.test.ts
           src/test/ui/chatUnreadSharedRealtime.test.tsx
           src/test/logic/internalChatSecurityContract.test.ts
@@ -108,15 +197,24 @@ jobs:
 
   treasury-personnel:
     name: Treasury privacy and personnel account regression
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
+      - name: Finance, accounting and invoice classification regressions
+        run: npm run test:finance
+      - name: Configurable contracts, Cassa, minute balances and document history
+        run: bun run test:personale-contratti
       - run: bunx vitest run src/test/logic/campoAssignments.test.ts src/test/logic/forecastDataset.test.ts src/test/logic/saltedgeHandlers.test.ts src/test/ui/employeeAccountSelector.test.tsx src/test/logic/protectedBankRequests.test.ts src/test/ui/createUserWizardPermessi.test.tsx src/test/security/bankBalancesPermissions.test.ts src/test/logic/employeeAccountLinking.test.ts src/test/ui/tesoreriaSaldoAggiornato.test.tsx src/test/ui/tesoreriaFattureInterne.test.tsx src/test/ui/tesoreriaErrorePersistente.test.tsx src/test/logic/permissionsRegistryParity.test.ts src/test/logic/staffPermissionsEdgeParity.test.ts --maxWorkers=2
+      - name: Account deletion rollback and same-email recreation
+        run: bunx vitest run src/test/logic/accountDeletionAtomic.test.ts src/test/logic/staffAuthAccount.test.ts --maxWorkers=2
       - run: bunx vitest run src/test/logic/sincronizzazioneBanche.test.ts src/test/ui/tesoreriaSincronizzaDistyra.test.tsx src/test/ui/distyraBankConnections.test.tsx --maxWorkers=2
       - name: Bank allocations, original causale and payment lifecycle
         run: >-
@@ -135,6 +233,12 @@ jobs:
         run: >-
           bunx vitest run --maxWorkers=2
           src/test/logic/scadenzarioFontiDatabase.test.ts
+          src/test/logic/scadenzarioRateScope.test.ts
+          src/test/logic/scadenzeDateConcordateDatabase.test.ts
+          src/test/logic/documentoPopup.test.ts
+          src/test/ui/scadenzarioColonne.test.tsx
+          src/test/logic/computoEconomia.test.ts
+          src/test/ui/computoPagamentiLiberi.test.tsx
           src/test/logic/commesseScadenza.test.ts
           src/test/logic/primaNotaEliminaCostoDatabase.test.ts
           src/test/logic/pagamentoCostoPermessiDatabase.test.ts
@@ -143,6 +247,8 @@ jobs:
           src/test/ui/pagamentoRicevuta.test.tsx
           src/test/logic/finanzaRevisioniDatabase.test.ts
           src/test/logic/financialLiveRefresh.test.ts
+          src/test/logic/financialRefreshLane.test.ts
+          src/test/logic/financialLiveOrderReaders.test.ts
           src/test/ui/financialLive.test.tsx
           src/test/ui/primaNotaEliminaVersione.test.tsx
           src/test/logic/operazioniPerRiga.test.ts
@@ -192,6 +298,14 @@ jobs:
           src/test/logic/hrRegistroBatch.test.ts
           src/test/logic/hrRegistroDatabase.test.ts
           src/test/logic/hrRequestCalendarDatabase.test.ts
+          src/test/logic/hrPausaDatabase.test.ts
+          src/test/logic/hrSaldoUnicoDatabase.test.ts
+          src/test/logic/orarioLavoro.test.ts
+          src/test/logic/statoContratto.test.ts
+          src/test/logic/registroEdileSimulazioni.test.ts
+          src/test/ui/hrProfiloOrario.test.tsx
+          src/test/ui/saldiCassaConfigurazione.test.tsx
+          src/test/ui/contrattoPersonaConfigurazione.test.tsx
           src/test/logic/hrRuoloTaskKpi.test.ts
           src/test/logic/laborCostReview.test.ts
           src/test/logic/rendicontiGiornalieri.test.ts
@@ -269,6 +383,8 @@ jobs:
           src/test/ui/contestoFornitoreRicevuta.test.tsx
           src/test/ui/contestoFornitoreFetch.test.tsx
           src/test/ui/riepilogoFatturaRicevuta.test.tsx
+          src/test/ui/fatturaRicevutaOperativa.test.tsx
+          src/test/ui/azioniInvioImportataPdf.test.tsx
           src/test/ui/collegamentiFattura.test.tsx
           src/test/ui/riepilogoDdtFattura.test.tsx
           src/test/security/fatturaDdtCommesse.test.ts
@@ -288,7 +404,7 @@ jobs:
         run: command -v xmllint || (sudo apt-get update -qq && sudo apt-get install -y -qq libxml2-utils)
 
       - name: Fiscal XML notes, contributions and original XML PDF
-        run: bunx vitest run src/test/logic/fatturaPaLotti45.test.ts src/test/logic/editorRiferimentiPa.test.ts src/test/ui/riferimentiPaFatturaEditor.test.tsx src/test/logic/fatturaPaLotto0.test.ts src/test/logic/noteCreditoXmlPa.test.ts src/test/logic/fatturaPaXml.test.ts src/test/logic/fatturaXmlTabellare.test.ts src/test/logic/originaleXmlFattura.test.ts src/test/ui/fatturaPdfXml.test.tsx src/test/ui/emettiBozzaDalDettaglio.test.tsx src/test/logic/contributiFiscaliSdi.test.ts src/test/logic/verificaFormale.test.ts src/test/logic/generateXmlEstero.test.ts src/test/logic/regoleFiscaliFattura.test.ts src/test/logic/allegatiFatturaSdi.test.ts src/test/logic/fatturaRicevutaHtml.test.ts src/test/logic/fatturaRicevutaDettagliXml.test.ts src/test/logic/noteCreditoImporti.test.ts src/test/logic/duplicaDocumento.test.ts --maxWorkers=2
+        run: bunx vitest run src/test/logic/fatturaPaLotti45.test.ts src/test/logic/editorRiferimentiPa.test.ts src/test/ui/riferimentiPaFatturaEditor.test.tsx src/test/logic/fatturaPaLotto0.test.ts src/test/logic/noteCreditoXmlPa.test.ts src/test/logic/notaCreditoRiferimento.test.ts src/test/ui/notaCreditoFatturaRiferimento.test.tsx src/test/logic/fatturaPaXml.test.ts src/test/logic/fatturaXmlTabellare.test.ts src/test/logic/originaleXmlFattura.test.ts src/test/ui/fatturaPdfXml.test.tsx src/test/ui/emettiBozzaDalDettaglio.test.tsx src/test/logic/contributiFiscaliSdi.test.ts src/test/logic/verificaFormale.test.ts src/test/logic/generateXmlEstero.test.ts src/test/logic/regoleFiscaliFattura.test.ts src/test/logic/allegatiFatturaSdi.test.ts src/test/logic/fatturaRicevutaHtml.test.ts src/test/logic/fatturaRicevutaDettagliXml.test.ts src/test/logic/noteCreditoImporti.test.ts src/test/logic/duplicaDocumento.test.ts --maxWorkers=2
 
       - name: Complete received invoice representation and original attachments
         run: bunx vitest run src/test/logic/fatturaRicevutaCompleta.test.ts src/test/ui/fatturaRicevutaCompleta.test.tsx src/test/logic/downloadAllegatoXml.test.ts --maxWorkers=2
@@ -300,6 +416,12 @@ jobs:
 
       - name: Real SDI handler B2C B2B PA invoices and credit notes
         run: bunx vitest run src/test/logic/invioSdiFlussoCompleto.test.ts src/test/logic/italianFiscalValidation.test.ts --maxWorkers=2
+
+      - name: Corrections before SDI after email and payment schedule synchronization
+        run: bunx vitest run src/test/logic/fatturaPrimaSdiModificabile.test.ts src/test/logic/sdiClaimServizio.test.ts --maxWorkers=1
+
+      - name: Versioned invoice saves and recovery without resubmission
+        run: bunx vitest run src/test/ui/fatturaSalvataggiVersionati.test.tsx src/test/logic/recuperoInvioSdi.test.ts src/test/logic/registroTentativiSdi.test.ts src/test/logic/sdiRecuperoAutorizzazione.test.ts src/test/ui/conflittoSalvataggioFattura.test.tsx --maxWorkers=1
 
       - name: Credit note totals, partial credits and no fictional receipts
         run: bunx vitest run src/test/logic/noteCreditoImporti.test.ts src/test/logic/notaCreditoSegno.test.ts src/test/logic/noteDiCredito.test.ts src/test/logic/noteDiCreditoParziali.test.ts src/test/logic/noteDiCreditoStorno.test.ts src/test/logic/notaCreditoStorno.test.ts src/test/logic/noteDiCreditoRicevute.test.ts src/test/logic/noteCreditoNelBilancio.test.ts src/test/security/notaCreditoNonEIncasso.test.ts --maxWorkers=2
@@ -315,7 +437,7 @@ jobs:
 
   commercial-access:
     name: Commercial privacy and booking / PostgreSQL17
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     env:
       # Match the hosted project's verified OLTP configuration. Every fixture
@@ -359,6 +481,15 @@ jobs:
         run: bunx vitest run src/test/logic/commercial*.test.ts src/test/ui/commercial*.test.tsx src/test/logic/migrationFinalWrapperContracts.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile.json=work/commercial-access/commercial-ci.json
       - name: Verify multi-session booking races
         run: node scripts/commercial-native/booking-race.mjs
+      - name: Verify Auth cascade and atomic account deletion on PostgreSQL
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '6545'
+          PGUSER: postgres
+          PGPASSWORD: isolated-fixture-only
+        run: |
+          psql -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE account_deletion_fixture;'
+          psql -d account_deletion_fixture -v ON_ERROR_STOP=1 -f src/test/fixtures/account-deletion-native.sql
       - name: Save synthetic verification results
         if: always()
         uses: actions/upload-artifact@v4
@@ -374,18 +505,18 @@ jobs:
 
   migration-history:
     name: Complete offline database reconstruction
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - name: Verify migration diagnostics never reveal SQL or secrets
-        run: python3 -m unittest scripts.tests.test_migration_history_diagnostics scripts.tests.test_migration_history_images
+        run: python3 -m unittest scripts.tests.test_migration_history_diagnostics scripts.tests.test_migration_history_images scripts.tests.test_commercial_activation_runner
       - name: Replay every migration with network and cron disabled
-        run: python3 scripts/test-migration-history.py
+        run: python3 scripts/test-commercial-financial-activation.py
 
   integrations:
     name: Bank pagination and calendar/email authorization regression
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -413,7 +544,7 @@ jobs:
 
   lint-regressions:
     name: No new lint errors
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -433,6 +564,8 @@ jobs:
         run: node --test scripts/tests/eslintRatchet.test.mjs scripts/tests/prerenderPreview.test.mjs
       - name: Verify inbox selection and financial dialog recovery
         run: bun run test:stabilizzazione-ui
+      - name: Verify superadmin navigation, ownership and daily activities without real data
+        run: bunx vitest run --config vitest.admin-local.config.ts
       - name: Reject new errors by file and rule
         run: bun run lint:ci
 
@@ -488,6 +621,20 @@ jobs:
           retention-days: 7
       - name: Verify prerendered routes
         run: npm run prerender:verify
+      - name: Verify actual purchase-order summary in desktop browser
+        run: node scripts/qa-master-oda-browser.mjs work/master-oda-browser
+      - name: Verify invoice chart-of-accounts selector in desktop browser
+        run: node scripts/qa-conto-generale-browser.mjs work/conto-generale-browser
+      - name: Save desktop browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: master-oda-browser-${{ github.sha }}
+          path: |
+            work/master-oda-browser
+            work/conto-generale-browser
+          if-no-files-found: warn
+          retention-days: 7
       - name: Save build output
         uses: actions/upload-artifact@v4
         with:
@@ -501,7 +648,10 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────
   typecheck:
     name: TypeScript check
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
+    # 08/12/2026: un tsc rimasto appeso per oltre 30 minuti ha tenuto ferma la coda di main
+    # (le esecuzioni su main non si annullano a vicenda). Di solito dura 8-11 minuti.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -543,11 +693,14 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────
   critical-tests:
     name: Critical tests / ${{ matrix.group }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
-        group: [core, worksite, access, economics]
+        # 08/12/2026: i passi più lunghi (WhatsApp aziendale, preventivatore conversazionale e POS,
+        # fatture/computo/pagamenti) hanno un gruppo loro, così nessun gruppo supera ~6 minuti
+        # invece di 11-12. Il controllo obbligatorio resta «Critical tests», che li riassume tutti.
+        group: [core, whatsapp, worksite, wizard, access, economics, invoices]
     steps:
       - uses: actions/checkout@v4
 
@@ -568,6 +721,10 @@ jobs:
         if: matrix.group == 'core'
         run: node --test scripts/tests/ultimoDeployRiuscito.test.mjs
 
+      - name: Install XML schema validator for cumulative DDT invoices
+        if: matrix.group == 'economics' || matrix.group == 'invoices'
+        run: command -v xmllint || (sudo apt-get update -qq && sudo apt-get install -y -qq libxml2-utils)
+
       - name: Typecheck webhook and photovoltaic edge functions with frozen dependencies
         if: matrix.group == 'core'
         run: bun run check:edge-runtime
@@ -587,7 +744,7 @@ jobs:
           node scripts/test-outreach-migration-recovery.mjs
 
       - name: Verify isolated company WhatsApp authorization, database and UI regressions
-        if: matrix.group == 'core'
+        if: matrix.group == 'whatsapp'
         run: |
           bun run test:build-memory
           bun run test:company-openwa
@@ -625,6 +782,14 @@ jobs:
         if: matrix.group == 'access'
         run: bun run test:fotovoltaico
 
+      - name: Verify native estimate editing and deletion confirmations
+        if: matrix.group == 'wizard'
+        run: >-
+          bunx vitest run --maxWorkers=2
+          src/test/ui/edili/duplicaVoceDelComputo.test.tsx
+          src/test/ui/edili/eliminaCapitoloDelComputo.test.tsx
+          src/test/ui/costiPerRigaConPermesso.test.tsx
+
       - name: Run catalogue and selected-company regressions
         if: matrix.group == 'economics'
         run: >-
@@ -643,6 +808,13 @@ jobs:
         run: |
           node scripts/test-permessi-dettagliati.mjs
           node scripts/test-sola-lettura-dati.mjs
+
+      - name: Verify published QR compatibility
+        if: matrix.group == 'access'
+        run: >-
+          bunx vitest run --maxWorkers=1
+          src/test/logic/publicQrClient.test.ts
+          src/test/logic/publicQrResolutionDatabase.test.ts
 
       - name: Run conflict, WhatsApp scheduling and database memory regressions
         if: matrix.group == 'access'
@@ -821,13 +993,28 @@ jobs:
           node scripts/test-riconciliazione-fatture-ai.mjs
           node scripts/test-riconciliazione-completa.mjs
           node scripts/test-riconciliazione-concorrenza.mjs
+          node scripts/test-banca-prove-quote-native.mjs
 
       - name: Run computo persistence, tenant isolation and PDF regressions
-        if: matrix.group == 'economics'
+        if: matrix.group == 'invoices'
         run: >-
           bunx vitest run --maxWorkers=2
           src/test/logic/computo*.test.ts
           src/test/ui/computo*.test.tsx
+
+      - name: Verify computo import scope, popup closure and native accounting cron
+        if: matrix.group == 'invoices'
+        run: >-
+          bunx vitest run --maxWorkers=2
+          src/test/security/computoVisibilitaPuntuale.test.ts
+          src/test/security/computoImportazioneAtomicaSql.test.ts
+          src/test/security/contabilitaCronIdentita.test.ts
+          src/test/security/bancaProveQuoteContabili.test.ts
+          src/test/security/bancaEtichetteImportate.test.ts
+          src/test/ui/ripartizioneMovimento.test.tsx
+          src/test/ui/pianoAcquistiSelezioneDialog.test.tsx
+          src/test/ui/calcoloEDataPiano.test.tsx
+          src/test/logic/bankStatementIdempotency.test.ts
 
       - name: Verify PDF and DWG sources, quantities and procurement
         if: matrix.group == 'worksite'
@@ -844,7 +1031,7 @@ jobs:
           src/test/ui/sceltaTavola.test.tsx
 
       - name: Run conversational quote and native wizard regressions
-        if: matrix.group == 'worksite'
+        if: matrix.group == 'wizard'
         run: |
           bun run test:preventivatore-ai
           bunx vitest run --config vitest.wizard-audit.config.ts
@@ -920,6 +1107,8 @@ jobs:
           src/test/logic/importOriginaleRetry.test.ts
           src/test/logic/businessPlanImport.test.ts
           src/test/logic/commesseImportiFinanziari.test.ts
+          src/test/logic/costiDaPagareInUnGiro.test.ts
+          src/test/logic/costiDaPagareConcorrenza.test.ts
           src/test/logic/forecastCostPartialPayments.test.ts
           src/test/logic/generaleCassaLettura.test.ts
           src/test/logic/generaleGestioneGlobaleControlli.test.ts
@@ -930,6 +1119,12 @@ jobs:
           src/test/ui/lavoroAppaltatoreRipresa.test.tsx
           src/test/ui/caricaDocumentiRecupero.test.tsx
           src/test/ui/generalePianoMutazioni.test.tsx
+          src/test/ui/generaleUnita.test.tsx
+          src/test/ui/commesseGenerali.test.tsx
+          src/test/ui/immobiliareGestioneGlobale.test.tsx
+          src/test/logic/generaleUnita.test.ts
+          src/test/logic/incassiUnitaGenerali.test.ts
+          src/test/security/unitaOrdineManuale.test.ts
 
       - name: Run subcontractor assignment, amounts and atomic bridge regressions
         if: matrix.group == 'economics'
@@ -1022,6 +1217,8 @@ jobs:
           src/test/logic/prezzarioPermessiInitplan.test.ts
           src/test/logic/listeValutazioneUnica.test.ts
           src/test/logic/errorBoundaryTelemetria.test.ts
+          src/test/ui/errorBoundaryChunkRecovery.test.tsx
+          src/test/ui/chunkRecoveryBudget.test.tsx
           src/test/ui/supabaseRichiesteAutorizzate.test.tsx
           src/test/ui/fotoQualitaSchema.test.tsx
 
@@ -1056,8 +1253,11 @@ jobs:
       - name: Run auth session regression tests
         if: matrix.group == 'worksite'
         run: >-
-          bunx vitest run
+          bunx vitest run --maxWorkers=2
           src/test/ui/authSessionRecovery.test.tsx
+          src/test/logic/authFetch.test.ts
+          src/test/security/revocaSessioniAccessoVero.test.ts
+          src/test/ui/rapportiniCommesse.test.tsx
           src/test/logic/authStateUserRoles.test.ts
           src/test/logic/authRoleFilter.test.ts
           src/test/logic/sessionTimeout.test.ts
@@ -1071,7 +1271,7 @@ jobs:
           node scripts/test-impersonation-burst.mjs
 
       - name: Run company administration regression tests
-        if: matrix.group == 'economics'
+        if: matrix.group == 'invoices'
         run: |
           bunx vitest run --maxWorkers=1 --testTimeout=15000 src/test/ui/companyAdminReorganization.test.tsx src/test/ui/companyEffectiveFeatures.test.tsx src/test/ui/companyListQuickDetails.test.tsx src/test/ui/companyAIConsistency.test.tsx src/test/ui/companyWalletBalances.test.tsx src/test/ui/companyActivitySources.test.tsx src/test/ui/companyEmailQuotaDraft.test.tsx src/test/ui/adminWhiteLabel.test.tsx
           bunx vitest run --maxWorkers=2 src/test/logic/companyHealthConsistency.test.ts src/test/ui/companyLastAccessConsistency.test.tsx src/test/ui/companyKpiHealthState.test.tsx src/test/ui/companyHealthBadgeConsistency.test.tsx src/test/logic/adminRevenueHistory.test.ts src/test/logic/cockpitPortfolioRevenue.test.ts src/test/ui/adminUsersReadability.test.tsx
@@ -1108,6 +1308,8 @@ jobs:
           src/test/logic/duplicaLavorazioniStoriche.test.ts
           src/test/ui/phaseNotesMaterials.test.tsx
           src/test/ui/orderWorkPlanning.test.tsx
+          src/test/ui/distintaLavorazioni.test.tsx
+          src/test/ui/sottofasiFase.test.tsx
           src/test/ui/economiaFasi.test.tsx
           src/test/ui/squadreReadOnlyQuery.test.tsx
           src/test/ui/orderSerialsDisclosure.test.tsx
@@ -1134,10 +1336,23 @@ jobs:
           src/test/logic/taskActivityPayload.test.ts
           src/test/logic/duplicaPreventivo.test.ts
           src/test/logic/duplicaPreventivoNumeroEFirma.test.ts
+          src/test/logic/duplicaPreventivoDaElenco.test.ts
           src/test/logic/bundleMutationSenzaDoppioAvviso.test.tsx
           src/test/logic/applyBundleIvaCosti.test.tsx
           src/test/ui/addressAutocompleteCommessa.test.tsx
           src/test/logic/smartDocumentImport.test.ts
+
+      - name: Run certificate and invoice collection regressions
+        if: matrix.group == 'economics'
+        run: >-
+          bunx vitest run --maxWorkers=2
+          src/test/logic/incassiFattureImportateRate.test.ts
+          src/test/logic/quoteFatturaRate.test.ts
+          src/test/logic/orderActualCollections.test.ts
+          src/test/ui/fattureIncassiCommessa.test.tsx
+          src/test/ui/tabellaIncassi.test.tsx
+          src/test/ui/financialSummaryEventi.test.tsx
+          src/test/ui/financialSummarySalIntermedi.test.tsx
 
       - name: Run commesse scope and filter regressions
         if: matrix.group == 'economics'
@@ -1156,8 +1371,19 @@ jobs:
           src/test/ui/ordersUnavailableCosts.test.tsx
           src/test/ui/useURLFiltersPiuSetterDiFila.test.tsx
 
+      - name: Run margin loading and conditional personnel regressions
+        if: matrix.group == 'economics'
+        run: >-
+          bunx vitest run --maxWorkers=2
+          src/test/ui/marginalitaCantieri.test.tsx
+          src/test/ui/companyStructureAudit.test.tsx
+          src/test/ui/companyStructureConditionalAssignments.test.tsx
+          src/test/ui/marginalitaCommesseEnabled.test.tsx
+          src/test/logic/companyStructureCostiFiniti.test.ts
+          src/test/logic/strutturaCommessa.test.ts
+
       - name: Run POS generation, document exports and draft protection regressions
-        if: matrix.group == 'worksite'
+        if: matrix.group == 'wizard'
         run: TZ=Europe/Rome node scripts/test-pos.mjs
 
       - name: Run dashboard economics and operational UI regressions
@@ -1212,10 +1438,19 @@ jobs:
           node scripts/test-company-consumption.mjs
 
       - name: Run native invoice filters and atomic emission regressions
-        if: matrix.group == 'economics'
+        if: matrix.group == 'invoices'
         run: >-
           TZ=Europe/Rome bunx vitest run --maxWorkers=1 --testTimeout=15000
           src/test/logic/documentiFiltri.test.ts
+          src/test/ui/scadenzeEditorFattura.test.tsx
+          src/test/logic/fatturaRecuperoVersione.test.ts
+          src/test/ui/fatturaSalvataggiVersionati.test.tsx
+          src/test/ui/salvaBozzaFattura.test.tsx
+          src/test/logic/salvataggioBozza.test.ts
+          src/test/logic/fatturaDdtMultipli.test.ts
+          src/test/logic/ddtPdfEmesso.test.ts
+          src/test/security/commesseCreditiSoloMisura.test.ts
+          src/test/ui/fatturaDdtMultipli.test.tsx
           src/test/logic/fattureEmesseElencoSql.test.ts
           src/test/logic/documentiElencoQuery.test.tsx
           src/test/logic/distyraHandlers.test.ts
@@ -1233,6 +1468,85 @@ jobs:
           src/test/security/numeroSoloAllEmissione.test.ts
           src/test/security/fatturaImmutabile.test.ts
           src/test/security/fatturaScartataSiCorregge.test.ts
+
+      - name: Verify invoice payments and procurement master contracts
+        if: matrix.group == 'invoices'
+        run: >-
+          bunx vitest run --maxWorkers=1 --testTimeout=20000
+          src/test/ui/riepilogoConti.test.tsx src/test/logic/contiDocumenti.test.ts
+          src/test/logic/riepilogoConti.test.ts
+          src/components/contabilita/__tests__/ContabilitaInCasa.test.tsx
+          src/test/ui/contoGeneraleFattura.test.tsx
+          src/test/ui/contoDiCostoSalvato.test.tsx
+          src/test/ui/contoDiCostoNuovo.test.tsx
+          src/test/logic/economiaOda.test.ts
+          src/test/ui/odaScontoFinale.test.tsx
+          src/test/logic/importaTabellaOda.test.ts
+          src/test/logic/pdfTabellareOda.test.ts
+          src/test/logic/odaDocumentoAtomicaSql.test.ts
+          src/test/logic/richiestaOdaDocumento.test.ts
+          src/test/ui/nuovoOdaCommessaDialog.test.tsx
+          src/test/logic/incassoImportato.test.ts
+          src/test/security/incassiImportatiIdempotenti.test.ts
+          src/test/ui/incassoImportatoRetry.test.tsx
+          src/test/logic/saldoDocumento.test.ts
+          src/test/security/ricevuteSaldoPubblicoPrivato.test.ts
+          src/test/security/ricevuteSaldoProveEffettive.test.ts
+          src/test/security/ricevuteLettoriFiniti.test.ts
+          src/test/security/primaNotaIncassiMistiNative.test.ts
+          src/test/security/primaNotaIncassiImportatiProvati.test.ts
+          src/test/security/receivedReadersFixtureRequestBoundary.test.ts
+          src/test/security/importateIncassiProiezione.test.ts
+          src/test/security/scadenzeIncassiCanonici.test.ts
+          src/test/security/scadenzarioFontiOperative.test.ts
+          src/test/ui/scadenzaSaldoCanonico.test.tsx
+          src/test/logic/forecastDataset.test.ts
+          src/test/logic/forecastCanonicalHintPriority.test.ts
+          src/test/logic/financialPaymentPropagation.test.ts
+          src/test/ui/fatturaSalvataggiVersionati.test.tsx
+          src/test/ui/dettaglioFatturaImportata.test.tsx
+          src/test/ui/hubFattureEsterne.test.tsx
+          src/test/ui/riepilogoFatturaRicevuta.test.tsx
+          src/test/logic/riconciliazioneRegole.test.ts
+
+      - name: Verify atomic payments and supplier orders with PostgreSQL locks
+        if: matrix.group == 'invoices'
+        run: |
+          for script in test-unita-prezzo-pagamenti test-incassi-importati-native test-oda-documento-native test-oda-economia-native test-oda-lettori-native test-bank-imported-budget-native test-scadenza-imported-native test-incassi-annullo-lock-native test-incassi-permesso-lock-native test-scadenze-saldi-operativi-native test-prima-nota-incassi-provati-native test-scadenze-fonti-getter-boundary-native test-conto-generale-native test-conto-generale-contracts test-audit-conti-categorie test-audit-conti-rettifica test-conti-fornitore test-commission-ledger-compatibility test-imported-view-acl-compatibility; do
+            docker run --rm --network none --user postgres \
+              -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+              -e EIC_QA_CLUSTER_ROOT=/tmp \
+              -v "$PWD:/workspace:ro" \
+              -v "$(command -v node):/usr/local/bin/node:ro" \
+              -w /workspace postgres:17-bookworm node "scripts/$script.mjs"
+            if [ "$script" = "test-scadenza-imported-native" ]; then
+              docker run --rm --network none --user postgres \
+                -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+                -e EIC_QA_CLUSTER_ROOT=/tmp -e EIC_QA_RESTRICTED_SIX_ARG=1 \
+                -v "$PWD:/workspace:ro" \
+                -v "$(command -v node):/usr/local/bin/node:ro" \
+                -w /workspace postgres:17-bookworm node "scripts/$script.mjs"
+            fi
+            if [ "$script" = "test-incassi-annullo-lock-native" ] || [ "$script" = "test-incassi-permesso-lock-native" ]; then
+              docker run --rm --network none --user postgres \
+                -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin \
+                -e EIC_QA_CLUSTER_ROOT=/tmp -e EIC_QA_CANCEL_HISTORY=1 \
+                -v "$PWD:/workspace:ro" \
+                -v "$(command -v node):/usr/local/bin/node:ro" \
+                -w /workspace postgres:17-bookworm node "scripts/$script.mjs"
+            fi
+          done
+
+      - name: Verify cumulative DDT invoicing with real PostgreSQL locks
+        if: matrix.group == 'economics'
+        run: >-
+          docker run --rm --network none --user postgres
+          -e EIC_QA_PG_BIN=/usr/lib/postgresql/17/bin
+          -e EIC_QA_CLUSTER_ROOT=/tmp
+          -v "$PWD:/workspace:ro"
+          -v "$(command -v node):/usr/local/bin/node:ro"
+          -w /workspace postgres:17-bookworm
+          node scripts/test-ddt-fatturazione-native.mjs
 
       - name: Verify office roles, financial projections and Silvio authorization
         if: matrix.group == 'access'
@@ -1297,6 +1611,20 @@ jobs:
           src/test/logic/rapportinoFasiCollegamenti.test.ts
           src/test/security/mezziCostiConfermati.test.ts
 
+      - name: Run report creation from customers, worksites and assistance regressions
+        if: matrix.group == 'worksite'
+        run: >-
+          TZ=Europe/Rome bunx vitest run --maxWorkers=2 --testTimeout=30000
+          src/test/ui/avvioDocumentiLavoro.test.tsx
+          src/test/ui/assistenzaCombobox.test.tsx
+          src/test/ui/manutenzioneCombobox.test.tsx
+          src/test/logic/interventoDocumento.test.ts
+          src/test/logic/manutenzioneDocumentoDatabase.test.ts
+          src/test/ui/diarioAssistenzeAzienda.test.tsx
+          src/test/ui/scriviRapportiniScegliCommessa.test.tsx
+          src/test/ui/rendicontoAssistenza.test.tsx
+          src/test/logic/creazioneAppaltatoreDatabase.test.ts
+
       - name: Run offline worker queue regressions
         if: matrix.group == 'worksite'
         run: >-
@@ -1321,7 +1649,9 @@ jobs:
 
   document-search:
     name: Document search and invoice index regression
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
+    env:
+      SEARCH_TEST_PARTIAL: "1"
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -1334,10 +1664,17 @@ jobs:
       - run: bun run test:search-sql
       - run: bun run test:search-extensions-sql
       - run: bun run test:search-ids-sql
+      - name: Seven document corrections and repeatable migrations
+        run: |
+          bun scripts/test-sette-correzioni-search.mjs
+          bun scripts/test-sette-correzioni-operativi.mjs
+          bun scripts/test-rapportino-correzione-accesso.mjs
+          bun scripts/test-sette-correzioni-note-credito.mjs
+          bunx vitest run src/test/logic/autosalvaNota.test.ts src/test/logic/rapportiniUfficio.test.ts src/test/ui/campoRapportinoRegole.test.tsx --maxWorkers=2
 
   test:
     name: Critical tests
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     needs: [critical-tests, document-search]
     if: always()
     steps:
@@ -1353,7 +1690,7 @@ jobs:
 
   cad-container:
     name: CAD container validation (no hosting)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - name: Build isolated CAD image
@@ -1381,7 +1718,7 @@ jobs:
     # Require every validation job, including critical-tests/document-search
     # through their strict "test" aggregate. No PR/tag or failed/skipped gate
     # can publish; the artifact is downloaded from this run and exact commit.
-    needs: [deploy-functions, frontend-build, typecheck, lint-regressions, test, commercial-access, migration-history, chat-health, integrations, ocr-documents, mobile-documents, treasury-personnel, cad-container]
+    needs: [deploy-functions, frontend-build, typecheck, lint-regressions, test, commercial-access, migration-history, chat-health, integrations, ocr-documents, mobile-documents, treasury-personnel, cad-container, programmazione, edge-pdf-packages]
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -1418,10 +1755,10 @@ jobs:
 
   deploy-functions:
     name: Deploy edge functions
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
     # Il contenitore CAD (Docker) non c'entra con le edge function: se la sua
     # prova si rompe, il deploy delle funzioni non deve fermarsi con lui.
-    needs: [typecheck, test, commercial-access, migration-history, chat-health, integrations, ocr-documents]
+    needs: [typecheck, test, commercial-access, migration-history, chat-health, integrations, ocr-documents, programmazione, edge-pdf-packages]
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')

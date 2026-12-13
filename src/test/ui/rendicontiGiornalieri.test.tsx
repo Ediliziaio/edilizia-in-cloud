@@ -142,7 +142,7 @@ it("salva mandando il payload giusto: col listino il prezzo lo calcola il databa
   fireEvent.change(screen.getByLabelText("Quantità"), { target: { value: "2,5" } });
   fireEvent.click(screen.getByRole("button", { name: "Salva" }));
   await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("rendiconto_giornaliero_salva", expect.anything()));
-  const p = (m.rpc.mock.calls.find((c) => c[0] === "rendiconto_giornaliero_salva")![1] as { p: Record<string, unknown> }).p;
+  const p = (m.rpc.mock.calls.filter((c) => c[0] === "rendiconto_giornaliero_salva").at(-1)![1] as { p: Record<string, unknown> }).p;
   expect(p).toMatchObject({ order_id: "o", descrizione_lavori: "Posa" });
   // Il rendiconto del giorno esiste già (lo ha aperto «del giorno»): si aggiorna, non se ne crea un altro.
   expect(p.id).toBe("g1");
@@ -154,22 +154,18 @@ it("un prezzo modificato diventa prezzo a mano", async () => {
   fireEvent.change(screen.getByLabelText("Prezzo"), { target: { value: "55,5" } });
   fireEvent.click(screen.getByRole("button", { name: "Salva" }));
   await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("rendiconto_giornaliero_salva", expect.anything()));
-  const p = (m.rpc.mock.calls.find((c) => c[0] === "rendiconto_giornaliero_salva")![1] as { p: { righe: Array<Record<string, unknown>> } }).p;
+  const p = (m.rpc.mock.calls.filter((c) => c[0] === "rendiconto_giornaliero_salva").at(-1)![1] as { p: { righe: Array<Record<string, unknown>> } }).p;
   expect(p.righe[0]).toMatchObject({ prezzo_unitario: 55.5, prezzo_a_mano: true, listino_voce_id: "t1" });
 });
 
-it("«Nuovo rendiconto del giorno» chiede il giorno e dice quanti rapportini ha preso", async () => {
-  m.rpc.mockImplementation(async (f: string) => ({
-    data: f === "rendiconto_giornaliero_del_giorno" ? { id: "g1", numero: 3, stato: "bozza", aggiunti: 7, rapportini: 2, nuovi: 0 } : "g1", error: null,
-  }));
-  const { toast } = await import("sonner");
+it("«Nuovo rendiconto» crea un documento distinto anche nello stesso giorno", async () => {
   draw();
   fireEvent.click(await screen.findByRole("button", { name: /Rendiconto lavori/ }));
-  fireEvent.change(await screen.findByLabelText("Giorno"), { target: { value: "2026-11-18" } });
+  fireEvent.change(await screen.findByLabelText("Giorno"), { target: { value: "2026-11-20" } });
   fireEvent.click(screen.getByRole("button", { name: "Apri" }));
-  await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("rendiconto_giornaliero_del_giorno", { p_order_id: "o", p_data: "2026-11-18" }));
-  await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Prese le voci di 2 rapportini"));
-  expect(await screen.findByLabelText("Lavori del giorno")).toBeVisible();
+  await screen.findByLabelText("Lavori del giorno");
+  expect(m.rpc).toHaveBeenCalledWith("rendiconto_giornaliero_salva", { p: expect.objectContaining({ order_id: "o", data: "2026-11-20", righe: [], richiesta_id: expect.any(String) }) });
+  expect(m.rpc).not.toHaveBeenCalledWith("rendiconto_giornaliero_del_giorno", expect.anything());
 });
 
 it("l'elenco dice da quanti rapportini nasce ogni rendiconto e quanti sono nuovi", async () => {
@@ -184,7 +180,7 @@ it("in bozza con rapportini nuovi, il pulsante li aggiunge richiamando «del gio
   draw();
   fireEvent.click(await screen.findByText(/Massetto piano terra/));
   fireEvent.click(await screen.findByRole("button", { name: /Aggiungi le voci dei rapportini nuovi/ }));
-  await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("rendiconto_giornaliero_del_giorno", { p_order_id: "o", p_data: "2026-11-20" }));
+  await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("rendiconto_giornaliero_del_giorno", { p_order_id: "o", p_data: "2026-11-20", p_rendiconto_id: "g1" }));
   expect(m.rpc.mock.calls.map((c) => c[0])).toContain("rendiconto_giornaliero_salva");
 });
 
@@ -213,7 +209,7 @@ it("«Rendiconto trasporti» parte con un viaggio da compilare", async () => {
   fireEvent.change(screen.getByLabelText("Prezzo"), { target: { value: "80" } });
   fireEvent.click(screen.getByRole("button", { name: "Salva" }));
   await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("rendiconto_giornaliero_salva", expect.anything()));
-  const p = (m.rpc.mock.calls.find((c) => c[0] === "rendiconto_giornaliero_salva")![1] as { p: { righe: Array<Record<string, unknown>> } }).p;
+  const p = (m.rpc.mock.calls.filter((c) => c[0] === "rendiconto_giornaliero_salva").at(-1)![1] as { p: { righe: Array<Record<string, unknown>> } }).p;
   expect(p.righe[0]).toMatchObject({ categoria: "trasporto", unita: "viaggio", quantita: 1, prezzo_unitario: 80,
     viaggio: { carico: "Cava Rossi", scarico: "Cantiere Po", km: "42" } });
 });
@@ -235,7 +231,7 @@ it("una persona aggiunta con la voce a giornata: 8 ore diventano 1 giornata, col
   expect(screen.queryByText("prezzo da definire")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Salva" }));
   await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("rendiconto_giornaliero_salva", expect.anything()));
-  const p = (m.rpc.mock.calls.find((c) => c[0] === "rendiconto_giornaliero_salva")![1] as { p: { righe: Array<Record<string, unknown>> } }).p;
+  const p = (m.rpc.mock.calls.filter((c) => c[0] === "rendiconto_giornaliero_salva").at(-1)![1] as { p: { righe: Array<Record<string, unknown>> } }).p;
   expect(p.righe[0]).toMatchObject({ unita: "giornata", quantita: 1, listino_voce_id: "tar-giorn", employee_id: "e1" });
 });
 

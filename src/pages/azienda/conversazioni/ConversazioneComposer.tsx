@@ -1,4 +1,7 @@
+import { ConversationMailComposer } from '@/components/conversazioni/ConversationMailComposer';
 import { useState } from "react";
+import { useConversationDrafts } from "@/hooks/useConversationDrafts";
+import { useConversationDraftField } from "@/hooks/useConversationDraftField";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -65,15 +68,18 @@ export default function ConversazioneComposer({ entitaTipo, entitaId, email, tel
   const tr = useT();
   const { user, effectiveCompany } = useAuth();
   const qc = useQueryClient();
+  const bozze = useConversationDrafts(user?.id,effectiveCompany?.id);
 
   // null = nessuna scelta: il canale predefinito si ricava dai dati del contatto.
-  const [canaleScelto, setCanale] = useState<Canale | null>(null);
-  const [from, setFrom] = useState("");
-  const [subject, setSubject] = useState("");
-  const [body, setBody] = useState("");
+  const draftKey = user?.id && effectiveCompany?.id ? `conversation-draft:${user.id}:${effectiveCompany.id}:${entitaTipo}:${entitaId}` : undefined;
+  const fieldKey = (field: string) => draftKey ? `${draftKey}:${field}` : undefined;
+  const [canaleSalvato, setCanale] = useConversationDraftField(fieldKey("canale"));
+  const canaleScelto = ["email","whatsapp","whatsapp_locale","sms","instagram","messenger"].includes(canaleSalvato) ? canaleSalvato as Canale : null;
+  const [from, setFrom] = useConversationDraftField(fieldKey("mittente"));
+  const [subject, setSubject] = useConversationDraftField(fieldKey("email-subject"));
+  const [body, setBody] = useConversationDraftField(fieldKey("email-body"));
   const [waSending, setWaSending] = useState(false);
-  const [testoLocale, setTestoLocale] = useState("");
-  const [testoSocial, setTestoSocial] = useState("");
+  const [testoLocale, setTestoLocale] = useConversationDraftField(fieldKey("whatsapp-locale"));
 
   // Instagram e Messenger: il canale compare solo se il contatto ci ha scritto.
   const { data: identitaSocial = [] } = useQuery({
@@ -97,6 +103,7 @@ export default function ConversazioneComposer({ entitaTipo, entitaId, email, tel
   // il composer si apre direttamente sul canale da cui è arrivato.
   const canale: Canale = canaleScelto
     ?? (email ? "email" : telefono ? "whatsapp" : identitaSocial[0]?.piattaforma ?? "email");
+  const [testoSocial, setTestoSocial] = useConversationDraftField(fieldKey(canale === "messenger" ? "messenger" : "instagram"));
 
   const inviaSocial = useMutation({
     mutationFn: async (piattaforma: PiattaformaSocial) => {
@@ -195,7 +202,7 @@ export default function ConversazioneComposer({ entitaTipo, entitaId, email, tel
 
   // Mittente effettivo: scelto dall'utente o primo account disponibile.
   // Derivato (niente useEffect → niente set-state-in-effect / cascading render).
-  const fromId = from || accounts[0]?.id || "";
+  const fromId = accounts.some(a=>a.id===from) ? from : accounts[0]?.id || "";
 
   /**
    * Invio col mittente della piattaforma (nessun OAuth richiesto).
@@ -335,8 +342,10 @@ export default function ConversazioneComposer({ entitaTipo, entitaId, email, tel
         ))}
       </div>
 
+      {bozze.has(`${entitaTipo}:${entitaId}`)&&<p role="status" className="px-3 pb-1 text-[10px] text-slate-400">{tr("Bozza conservata in questa scheda")}</p>}
+
       {/* EMAIL */}
-      {canale === "email" && (
+      {canale === "email" && (accounts.length>0&&effectiveCompany?.id?<ConversationMailComposer key={`${effectiveCompany.id}:${entitaTipo}:${entitaId}`} companyId={effectiveCompany.id} persona={{tipo:entitaTipo,id:entitaId,nome:email??tr('Cliente'),email,telefono}} onSent={()=>{void qc.invalidateQueries({queryKey:['conversazione-timeline',entitaTipo,entitaId]});void qc.invalidateQueries({queryKey:['conversazioni-lista']});onSent?.();}}/>:
         <div className="px-3 pb-2 pt-1.5 space-y-1.5">
           {accounts.length === 0 ? (
             <div className="rounded-md border border-sky-200 bg-sky-50 px-2.5 py-2 text-[11px] text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
@@ -390,6 +399,7 @@ export default function ConversazioneComposer({ entitaTipo, entitaId, email, tel
           {cleanPhone ? (
             <WhatsAppComposer
               compatto
+              draftKey={fieldKey("whatsapp")}
               phone={cleanPhone}
               isSending={waSending}
               onSend={async ({ waNumberId, content, template, idempotencyKey }) => {

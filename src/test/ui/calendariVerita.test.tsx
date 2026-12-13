@@ -82,6 +82,10 @@ const db = vi.hoisted(() => {
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }));
 const permessi = vi.hoisted(() => ({ ruolo: "company_admin" as string, modifica: true }));
 
+// This screen's legacy admin fixture must explicitly resolve resource access;
+// an absent RPC mock now correctly leaves existing calendar controls denied.
+vi.mock("@/hooks/useCommercialAccess", () => ({ useCommercialCapabilities: () => ({ can: () => true }) }));
+vi.mock("@/hooks/useFeatureFlags", () => ({ useFeatureFlags: () => ({ isFeatureEnabled: () => false }) }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ effectiveCompany: { id: "azienda-1", name: "Azienda di prova" }, user: { id: "utente-1" }, role: permessi.ruolo }),
@@ -584,9 +588,10 @@ describe("la finestra del calendario", () => {
     db.stato.calendari=[calendario("pool","Squadra",{calendar_type:"team",team_calendar_ids:["c1","c2"],team_assignment_strategy:"priority",team_member_priorities:{c1:1,c2:2}}),calendario("c1","Agenda Mario"),calendario("c2","Agenda Anna",{owner_id:"u2"})];
     db.stato.orari.pool=settimana("pool");
     const finestra=await apriModifica("Squadra");
-    const priorita=await within(finestra).findByLabelText("Agenda Anna",{selector:"select"});
-    expect(priorita).toHaveValue("2");
-    fireEvent.change(priorita,{target:{value:"1"}});
+    const priorita=await within(finestra).findByRole("combobox",{name:"Agenda Anna"});
+    expect(priorita).toHaveAttribute("value","2");
+    fireEvent.click(priorita);
+    fireEvent.click(await screen.findByRole("option",{name:"Alta"}));
     fireEvent.click(within(finestra).getByRole("button",{name:"Salva"}));
     await waitFor(()=>expect(toast.success).toHaveBeenCalled());
     const [write]=scritture("update","marketing_calendars");
@@ -714,6 +719,43 @@ describe("la finestra del calendario", () => {
     expect(riquadro.contains(within(finestra).getByLabelText("Preavviso minimo (min)"))).toBe(false);
   });
 
+  it("salva una bozza privata nello stesso INSERT, anche fuori dal wizard e senza flag avanzati", async () => {
+    const finestra = await apriNuovo();
+    const controllo = within(finestra).getByRole("checkbox", { name: "Salva come bozza" });
+    expect(controllo).not.toBeChecked();
+    fireEvent.change(within(finestra).getByLabelText("Nome del calendario"), { target: { value: "Arcore bozza" } });
+    fireEvent.click(controllo);
+    expect(controllo).toBeChecked();
+    expect(within(finestra).getByText(/La bozza resta inattiva e non pubblica/)).toBeTruthy();
+    fireEvent.click(within(finestra).getByRole("button", { name: "Salva bozza" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Bozza calendario salvata", expect.anything()));
+    const [creazione] = scritture("insert", "marketing_calendars");
+    expect(argomenti(creazione, "insert")[0]).toMatchObject({ is_active: false, booking_settings: { version: 1, published: false }, booking_slug: "arcore-bozza" });
+    expect(scritture("update", "marketing_calendars")).toHaveLength(0);
+    const [fasce] = scritture("insert", "marketing_calendar_availability");
+    const giorni = argomenti(fasce, "insert")[0] as Array<Record<string, unknown>>;
+    expect(giorni).toHaveLength(7);
+    expect(giorni.every((giorno) => giorno.is_enabled === false)).toBe(true);
+    expect(toast.success.mock.calls[0][1].description).not.toMatch(/9-18/);
+  });
+
+  it("se la creazione delle fasce della bozza fallisce il calendario resta già inattivo e non pubblico", async () => {
+    db.stato.erroreFasce = true;
+    const finestra = await apriNuovo();
+    fireEvent.change(within(finestra).getByLabelText("Nome del calendario"), { target: { value: "Arcore bozza" } });
+    fireEvent.click(within(finestra).getByRole("checkbox", { name: "Salva come bozza" }));
+    fireEvent.click(within(finestra).getByRole("button", { name: "Salva bozza" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    const [creazione] = scritture("insert", "marketing_calendars");
+    expect(argomenti(creazione, "insert")[0]).toMatchObject({ is_active: false, booking_settings: { published: false } });
+    expect(scritture("update", "marketing_calendars")).toHaveLength(0);
+  });
+
+  it("la scelta bozza è solo per i calendari nuovi", async () => {
+    const finestra = await apriModifica("Sopralluogo Milano");
+    expect(within(finestra).queryByRole("checkbox", { name: "Salva come bozza" })).toBeNull();
+  });
+
   it("crea il calendario con gli orari di partenza, e il messaggio porta a «Cambia gli orari»", async () => {
     const finestra = await apriNuovo();
     fireEvent.change(within(finestra).getByLabelText("Nome del calendario"), { target: { value: "Open day" } });
@@ -726,6 +768,8 @@ describe("la finestra del calendario", () => {
     expect(opzioni.action?.label).toBe("Cambia gli orari");
     const [nuovoCalendario] = scritture("insert", "marketing_calendars");
     expect(argomenti(nuovoCalendario, "insert")[0]).toMatchObject({ company_id: "azienda-1", name: "Open day", booking_slug: "open-day", duration_minutes: 30 });
+    expect(argomenti(nuovoCalendario, "insert")[0]).not.toHaveProperty("is_active");
+    expect(argomenti(nuovoCalendario, "insert")[0]).not.toHaveProperty("booking_settings");
     // Le sette fasce di partenza: lunedì-venerdì 9-18.
     const [fasce] = scritture("insert", "marketing_calendar_availability");
     const righe = argomenti(fasce, "insert")[0] as Array<Record<string, unknown>>;

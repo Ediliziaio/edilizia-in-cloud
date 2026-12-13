@@ -149,8 +149,9 @@ export interface DDTRicezioneWithJoins extends DDTRicezione {
     orders?: { id: string; order_code: string } | null;
   } | null;
   warehouses?: { id: string; name: string } | null;
-  /** Commessa e fornitore della bolla stessa: ci sono anche senza ODA. */
-  orders?: { id: string; order_code: string } | null;
+  /** Commessa e fornitore della bolla stessa: ci sono anche senza ODA. `deleted_at` lo legge
+   *  il dettaglio: una commessa nel cestino non è una destinazione valida (07/12/2026). */
+  orders?: { id: string; order_code: string; deleted_at?: string | null } | null;
   suppliers?: { id: string; name: string } | null;
 }
 
@@ -261,7 +262,7 @@ export function useDDTRicezioneList(filters?: {
             // Left join sull'ODA, non !inner: dal 29/10/2026 una bolla può non
             // averne, e con l'inner join sarebbe sparita dalla lista senza che
             // nessuno lo dicesse. Commessa e fornitore si leggono dalla bolla.
-            "*, purchase_orders!ddt_ricezione_purchase_order_id_fkey(id, oda_number, status, order_id, supplier_id, suppliers(name, email), orders(id, order_code)), warehouses(id, name), orders(id, order_code), suppliers(id, name), consegne:ddt_consegne(tipo, quantita, unita_misura, destinazione, warehouses(name)), righe_quantita:ddt_righe(quantita,unita_misura)"
+            "*, purchase_orders!ddt_ricezione_purchase_order_id_fkey(id, oda_number, status, order_id, supplier_id, suppliers(name, email), orders(id, order_code)), warehouses(id, name), orders(id, order_code, deleted_at), suppliers(id, name), consegne:ddt_consegne(tipo, quantita, unita_misura, destinazione, warehouses(name)), righe_quantita:ddt_righe(quantita,unita_misura)"
           )
           .eq("company_id", companyId!)
           .order("data_ricezione", { ascending: false })
@@ -340,7 +341,7 @@ export function useDDTRicezioneDetail(ddtId: string | null | undefined) {
       const { data, error } = await supabase
         .from("ddt_ricezione")
         .select(
-          "*, purchase_orders!ddt_ricezione_purchase_order_id_fkey(id, oda_number, status, order_id, supplier_id, suppliers(name, email), orders(id, order_code)), warehouses(id, name), orders(id, order_code), suppliers(id, name)"
+          "*, purchase_orders!ddt_ricezione_purchase_order_id_fkey(id, oda_number, status, order_id, supplier_id, suppliers(name, email), orders(id, order_code)), warehouses(id, name), orders(id, order_code, deleted_at), suppliers(id, name)"
         )
         .eq("id", ddtId!)
         .maybeSingle();

@@ -1,3 +1,4 @@
+import { emptyQuoteProject } from '@/lib/preventivi/quoteProject';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { QuoteDraft } from '@/lib/preventivi/quoteDraft';
@@ -63,5 +64,19 @@ describe('Flusso scelto prima della chat → voci live → editor → chat', () 
     await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
     expect(call.mock.calls[1][0].lines[0]).toMatchObject({ title: 'Posa gres aggiornata', quantity: 12 });
     expect(call.mock.calls[1][0].context?.protectedLineIds).toContain('floor');
+  });
+});
+
+
+describe('Trasferimento esplicito della struttura incompleta',()=>{
+  it('non conferma importi e trasferisce solo dopo azione utente',async()=>{
+    const proposal:ChatDocument['lines'][number]['original']={id:'open-work',title:'Rasatura da rilevare',description:'Dati sintetici',quantity:null,unit:'mq',quantityBasis:'Misure al sopralluogo',referenceId:null};
+    const document:ChatDocument={revision:0,title:'Struttura',lines:[{...proposal,original:proposal,price:null,included:false,manual:false,reference:null}]};
+    const onChange=vi.fn();
+    render(<Workspace companyId="d2000000-0000-4000-a000-000000000002" simulated transport={vi.fn()} onBack={vi.fn()} embedded={{title:'Bozza',document,project:emptyQuoteProject(),onChange,preview:()=>null}}/>);
+    expect(onChange.mock.calls.at(-1)?.[0].lines[0]).not.toHaveProperty('draftIncluded');
+    fireEvent.click(screen.getByRole('button',{name:'Usa queste lavorazioni'}));
+    await waitFor(()=>expect(onChange.mock.calls.at(-1)?.[0].lines[0]).toMatchObject({draftIncluded:true,included:false,price:null,quantity:null}));
+    expect(screen.queryByRole('button',{name:'Usa queste lavorazioni'})).not.toBeInTheDocument();
   });
 });

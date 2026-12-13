@@ -1,4 +1,4 @@
-import { calendarCivilInstant } from "@/lib/commercial/booking";
+import { authoritativeBookingInstant } from "@/lib/commercial/booking";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -22,7 +22,9 @@ interface Appuntamento {
   id: string;
   appointment_date: string;
   appointment_time: string;
+  appointment_start_at?: string;
   status: string;
+  is_completed?: boolean;
   title: string;
   calendar_id?: string;
   timezone?: string;
@@ -39,6 +41,11 @@ interface Appuntamento {
 const GIORNI_AVANTI = 60;
 
 export default function PublicAppointmentManage() {
+  const { token } = useParams<{ token: string }>();
+  return <AppointmentManageForm key={token} />;
+}
+
+function AppointmentManageForm() {
   const { token } = useParams<{ token: string }>();
   const [modo, setModo] = useState<"vista" | "sposta" | "disdici">("vista");
   const [giorno, setGiorno] = useState<Date | undefined>();
@@ -128,7 +135,7 @@ export default function PublicAppointmentManage() {
 
   const ora = String(app.appointment_time).slice(0, 5);
   const quando = `${format(new Date(`${app.appointment_date}T${ora}:00`), "EEEE d MMMM yyyy", { locale: it })} alle ${ora}`;
-  const instant=calendarCivilInstant(app.appointment_date,ora,app.timezone??"Europe/Rome");
+  const instant=authoritativeBookingInstant(app.appointment_start_at,app.appointment_date,ora,app.timezone??"Europe/Rome");
   const minutesUntil=instant?(instant.getTime()-adesso)/60000:-1;
   const canCancel=minutesUntil>=(app.cancel_notice_minutes??0);
   const canReschedule=minutesUntil>=(app.reschedule_notice_minutes??0);
@@ -146,6 +153,10 @@ export default function PublicAppointmentManage() {
         <Button asChild className="mt-4"><a href={`/prenota/${app.booking_slug}`}>Prenota un nuovo appuntamento</a></Button>
       </Schermo>
     );
+  }
+
+  if (app.is_completed === true || ["completato", "completed"].includes(app.status)) {
+    return <Schermo><CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" /><h1 className="mt-3 text-lg font-semibold">Appuntamento completato</h1></Schermo>;
   }
 
   return (

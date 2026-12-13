@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { generaComputoPdf, righeComputoClassico } from "@/lib/computo/esportaComputo";
-import { bozzaVuota, misuraVuota, voceVuota, vociDaBozza } from "@/lib/computo/editorNativo";
+import { bozzaVuota, misuraVuota, voceVuota, vociDaBozza, vociPerAnteprima } from "@/lib/computo/editorNativo";
 
 const bozza = { ...bozzaVuota(), titolo: "Computo metrico estimativo - Ristrutturazione", committente: "Cliente di prova locale", oggetto: "Lavori interni - piano terra", voci: [
   { ...voceVuota(), descrizione: "Rimozione pavimentazione e preparazione del sottofondo, compresi carico e trasporto.", tariffa: "NP.001", quantita: "12", prezzo: "35,50" },
@@ -13,6 +13,24 @@ const bozza = { ...bozzaVuota(), titolo: "Computo metrico estimativo - Ristruttu
   { ...voceVuota(), capitolo: "Sicurezza", descrizione: "Protezione delle aree di lavoro", unita: "a corpo", corpo: true, sicurezza: true, quantita: "1", prezzo: "150" },
 ] };
 describe("PDF tecnico del computo nativo", () => {
+  it("dichiara automaticamente il parziale quando una lavorazione resta da quantificare", async () => {
+    const incompleta = { ...voceVuota(), descrizione: "Lavorazione da misurare", quantita: "", prezzo: "50", daQuantificare: true };
+    const anteprima = vociPerAnteprima({ ...bozza, voci: [bozza.voci[0], incompleta] });
+    expect(anteprima.incomplete).toBe(0); // rinvio intenzionale, non errore di compilazione
+    const doc = await generaComputoPdf(anteprima.voci, { titolo: "Proposta preliminare", presentazione: "preventivo", ivaModalita: "applicata", ivaAliquota: "22" });
+    expect(doc.output()).toContain("PARZIALE IVA INCLUSA");
+    expect(doc.output()).toContain("1 lavorazione con importo da definire");
+    expect(doc.output()).not.toContain("TOTALE IVA INCLUSA");
+  });
+  it("il PDF cliente non stampa costi, margini o note interne delle righe", async () => {
+    const voci=vociDaBozza({...bozza,voci:[{...bozza.voci[0],quantita:'1',prezzo:'125'}]}).map(v=>({...v,costo_materiali:100,costo_manodopera:0,margineEur:25,note_interne:'RISERVATO-COSTO-FORNITORE'}));
+    const doc=await generaComputoPdf(voci,{titolo:'Proposta cliente',presentazione:'preventivo'});
+    const pdf=doc.output();
+    expect(pdf).toContain('125,00');
+    expect(pdf).not.toContain('RISERVATO-COSTO-FORNITORE');
+    expect(pdf).not.toContain('(100,00');
+    expect(pdf).not.toContain('(25,00');
+  });
   it("nasconde i dati cliente nella variante anonima", async () => {
     const doc = await generaComputoPdf(vociDaBozza(bozza), { titolo: "Computo", presentazione: "preventivo", committente: "ClienteRiservato", indirizzoIntervento: "IndirizzoRiservato", nascondiCliente: true });
     expect(doc.output()).not.toContain("ClienteRiservato"); expect(doc.output()).not.toContain("IndirizzoRiservato");

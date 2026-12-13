@@ -14,6 +14,58 @@ const rigaF = (n: number, descrizione: string, q: number, um = "PZ", codice?: st
   imponibile: prezzo * q,
   ...(codice ? { codice_articolo: codice } : {}),
 });
+
+describe("prezzi a tre livelli sulle associazioni già certe", () => {
+  const acquisto = (prezzoFattura: number, prezzoOrdine = 100, totaleOrdine: number | null = 100) => contesto({
+    fattura: { id: "f", company_id: "a", fornitore_id: "s", tipo_documento: "TD01", righe: [rigaF(1, "Cemento", 1, "PZ", "CEM", prezzoFattura)] },
+    ddt: [{ id: "d", righe: [rigaD("r", "Cemento", 1, "PZ", "CEM")] }],
+    oda: [{ id: "o", righe: [{ id: "p", sku: "CEM", description: "Cemento", unit_of_measure: "PZ", quantity: 1, unit_price: prezzoOrdine, line_total: totaleOrdine }] }],
+  });
+
+  it("DDT senza prezzo: fattura120 contro ODA100 segnala lo scarto senza cambiare i collegamenti", () => {
+    const c = acquisto(120);
+    const p = propostaDaRegole(c).proposta!;
+    expect(p.righe[0]).toMatchObject({ ddt: ["r"], oda: ["p"] });
+    expect(p.righe[0].motivo).toMatch(/prezzo diverso del 20,00%.*\(ODA\)/);
+    expect(() => validaPropostaRiconciliazione(p, c)).not.toThrow();
+  });
+
+  it("sconto finale canonico: usa90 netti anche se unit_price è100", () => {
+    expect(propostaDaRegole(acquisto(100, 100, 90)).proposta!.righe[0].motivo).toMatch(/11,11%.*\(ODA\)/);
+    expect(propostaDaRegole(acquisto(90, 100, 90)).proposta!.righe[0].motivo).not.toContain("prezzo diverso");
+  });
+
+  it("senza line_total usa il solo fallback legacy unit_price meno sconto", () => {
+    const c = acquisto(90, 100, null);
+    (c.oda[0].righe as Record<string, unknown>[])[0].discount_percent = 10;
+    expect(propostaDaRegole(c).proposta!.righe[0].motivo).not.toContain("prezzo diverso");
+  });
+
+  it("senza ODA conserva il controllo del prezzo DDT e non inventa il prezzo mancante", () => {
+    const c = acquisto(120);
+    c.oda = [];
+    expect(propostaDaRegole(c).proposta!.righe[0].motivo).not.toContain("prezzo diverso");
+    (c.ddt[0].righe as ReturnType<typeof rigaD>[])[0].prezzo_unitario = 100;
+    expect(propostaDaRegole(c).proposta!.righe[0].motivo).toMatch(/20,00%.*\(DDT\)/);
+  });
+
+  it("quantità discordanti restano da verificare e due DDT mantengono i riferimenti per riga", () => {
+    const c = acquisto(120);
+    (c.ddt[0].righe as ReturnType<typeof rigaD>[])[0].quantita = 2;
+    expect(propostaDaRegole(c).proposta).toBeNull();
+    const multipli = acquisto(120);
+    multipli.fattura.righe = [rigaF(1, "Cemento", 1, "PZ", "CEM", 120), rigaF(2, "Cemento", 1, "PZ", "CEM", 90)];
+    multipli.ddt.push({ id: "d2", righe: [rigaD("r2", "Cemento", 1, "PZ", "CEM")] });
+    multipli.oda.push({ id: "o2", righe: [{ id: "p2", sku: "CEM", description: "Cemento", unit_of_measure: "PZ", quantity: 1, unit_price: 100, line_total: 90 }] });
+    multipli.ddt_per_riga = { "1": ["d"], "2": ["d2"] };
+    multipli.oda_per_riga = { "1": ["o"], "2": ["o2"] };
+    const p = propostaDaRegole(multipli).proposta!;
+    expect(p.righe.map(r => [r.ddt, r.oda])).toEqual([[["r"], ["p"]], [["r2"], ["p2"]]]);
+    expect(p.righe[0].motivo).toContain("prezzo diverso");
+    expect(p.righe[1].motivo).not.toContain("prezzo diverso");
+    expect(() => validaPropostaRiconciliazione(p, multipli)).not.toThrow();
+  });
+});
 const rigaD = (id: string, descrizione: string, q: number, um = "PZ", codice: string | null = null) => ({
   id,
   descrizione,

@@ -1,4 +1,4 @@
-import { ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
+import { ArrowUp, ArrowDown, ArrowUpDown, Info } from "lucide-react";
 import { TableHead } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import type { SortConfig } from "@/hooks/useTableSort";
@@ -9,9 +9,11 @@ interface SortableTableHeadProps {
   sortConfig: SortConfig | null;
   onSort: (column: string) => void;
   className?: string;
+  /** Spiegazione in una riga di cosa c'è nella colonna: compare passando sulla «i». */
+  info?: string;
 }
 
-export function SortableTableHead({ column, label, sortConfig, onSort, className }: SortableTableHeadProps) {
+export function SortableTableHead({ column, label, sortConfig, onSort, className, info }: SortableTableHeadProps) {
   const isActive = sortConfig?.column === column;
   const Icon = isActive
     ? sortConfig.direction === "asc" ? ArrowUp : ArrowDown
@@ -30,6 +32,11 @@ export function SortableTableHead({ column, label, sortConfig, onSort, className
     >
       <div className={cn("flex items-center gap-1", justifyClass)}>
         <span>{label}</span>
+        {info && (
+          <span title={info} aria-label={info} role="img" onClick={(e) => e.stopPropagation()} className="inline-flex cursor-help">
+            <Info className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+          </span>
+        )}
         <Icon className={cn("h-3.5 w-3.5 shrink-0", isActive ? "text-foreground" : "text-muted-foreground/50")} />
       </div>
     </TableHead>

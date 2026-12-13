@@ -4,7 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import type { VoceEditor } from "@/lib/computo/editorNativo";
+import type { BozzaComputo, VoceEditor } from "@/lib/computo/editorNativo";
+import { useAnalisiCostiPreventivo } from "@/hooks/useAnalisiCostiPreventivo";
+import { CODICI_CONTROLLO_ECONOMICO, economiaVerificaComputo } from "@/lib/preventivi/economiaVerificaComputo";
 import { applicaVerifica, fontiDichiarate, voceRichiesta, type RisposteDomande } from "@/lib/preventivi/coordinatore/computo";
 import { coordinaVerifica, descriviCandidato, memoriaVuota, MAX_VOCI_VERIFICA, type EsitoVerifica, type MemoriaCoordinatore } from "@/lib/preventivi/coordinatore/coordinatore";
 import type { DbLettura } from "@/lib/preventivi/coordinatore/agenti";
@@ -33,12 +35,26 @@ export interface VerificaApplicata { voci: VoceEditor[]; applicate: number; risp
  * poi le proposte con la fonte e la differenza dal valore attuale, infine le cose da guardare.
  * Un prezzo scritto a mano parte NON selezionato: si cambia solo se lo si spunta.
  */
-export default function VerificaPrezziFonti({ open, onOpenChange, companyId, voci, vediCosti, onApplica, db }: {
+type Props = {
   open: boolean; onOpenChange: (open: boolean) => void; companyId: string; voci: VoceEditor[]; vediCosti: boolean;
   onApplica: (esito: VerificaApplicata) => void;
+  bozza?: BozzaComputo;
+  ambitoAnalisi?: { draftId: string };
   /** Solo per le prove: il client con cui leggere. */
   db?: DbLettura;
-}) {
+};
+type CostiAnalisi = Pick<ReturnType<typeof useAnalisiCostiPreventivo>, "analisi" | "attesa" | "errore">;
+
+export default function VerificaPrezziFonti(props: Props) {
+  return props.open && props.vediCosti && props.companyId && props.bozza && props.ambitoAnalisi?.draftId
+    ? <VerificaConAnalisi key={`${props.companyId}:${props.ambitoAnalisi.draftId}`} {...props} />
+    : <SchermataVerifica {...props} />;
+}
+function VerificaConAnalisi(props: Props) {
+  const costiAnalisi = useAnalisiCostiPreventivo({ companyId: props.companyId, tipo: "computo", id: props.ambitoAnalisi!.draftId });
+  return <SchermataVerifica {...props} costiAnalisi={costiAnalisi} />;
+}
+function SchermataVerifica({ open, onOpenChange, companyId, voci, vediCosti, onApplica, db, bozza, costiAnalisi }: Props & { costiAnalisi?: CostiAnalisi }) {
   const t = useT();
   const euro = euroFmt();
   const [esito, setEsito] = useState<EsitoVerifica | null>(null);
@@ -95,8 +111,13 @@ export default function VerificaPrezziFonti({ open, onOpenChange, companyId, voc
 
   const perId = useMemo(() => new Map(analizzate.map(v => [v.id, v])), [analizzate]);
   const proposte = useMemo(() => (esito?.voci ?? []).filter(v => v.proposta && (v.proposta.prezzo !== undefined || v.proposta.costo !== undefined || v.proposta.fonte)), [esito]);
+  const economiaEffettiva = useMemo(() => vediCosti && bozza && costiAnalisi && !costiAnalisi.attesa && !costiAnalisi.errore && esito
+    ? economiaVerificaComputo({ bozza: { ...bozza, voci }, analisi: costiAnalisi.analisi, analizzate, esito, accettate, risposte, oggi: oggiIso() })
+    : null, [vediCosti, bozza, voci, costiAnalisi, esito, analizzate, accettate, risposte]);
+  const economiaMostrata = vediCosti ? costiAnalisi ? economiaEffettiva : esito?.economia : null;
   const domande = (esito?.controlli ?? []).filter(c => c.gravita === "domanda");
-  const avvisi = (esito?.controlli ?? []).filter(c => c.gravita === "avviso");
+  const avvisi = [...(esito?.controlli ?? []).filter(c => c.gravita === "avviso" &&
+    (!(costiAnalisi || !vediCosti) || !CODICI_CONTROLLO_ECONOMICO.has(c.codice))), ...(economiaEffettiva?.controlli ?? [])];
   const risposteDate = Object.values(risposte.quantita).filter(s => s.trim()).length + Object.values(risposte.prezzi).filter(s => s.trim()).length;
   const daApplicare = proposte.filter(p => accettate.has(p.voceId)).length;
   const cambia = (id: string, si: boolean) => setAccettate(prima => { const s = new Set(prima); if (si) s.add(id); else s.delete(id); return s; });
@@ -142,10 +163,15 @@ export default function VerificaPrezziFonti({ open, onOpenChange, companyId, voc
             proposte: proposte.length, domande: domande.length, avvisi: avvisi.length, letture: esito.misure.letture,
           })}
         </p>
-        {esito.economia && esito.economia.vociConCosto > 0 && <p className="text-sm" data-testid="economia-verifica">
-          {t("Con queste proposte: ricavo {ricavo}, costo {costo}, margine", { ricavo: euro.format(esito.economia.ricavo), costo: euro.format(esito.economia.costo) })}{" "}
-          <strong className={esito.economia.marginePct !== null && esito.economia.marginePct < esito.profilo.margineObiettivoPct - 0.05 ? "text-amber-700" : "text-emerald-700"}>{esito.economia.marginePct === null ? t("non calcolabile") : `${String(esito.economia.marginePct).replace(".", ",")}%`}</strong>
-          {" "}{(esito.economia.vociConCosto === 1 ? t("su {n} voce con costo", { n: esito.economia.vociConCosto }) : t("su {n} voci con costo", { n: esito.economia.vociConCosto }))}{esito.economia.vociSenzaCosto ? ` ${t("· {n} senza costo, fuori dal conto", { n: esito.economia.vociSenzaCosto })}` : ""}.
+        {costiAnalisi?.attesa && <p role="status" className="text-xs text-muted-foreground">{t("Carico i costi per verificare il margine…")}</p>}
+        {costiAnalisi?.errore && <p role="alert" className="text-xs text-amber-800">{t("Costi non disponibili: il margine non è calcolabile. Riapri la verifica per riprovare.")}</p>}
+        {economiaMostrata && (costiAnalisi || economiaMostrata.vociConCosto > 0) && <p className="text-sm" data-testid="economia-verifica">
+          {t(costiAnalisi ? economiaEffettiva?.costiParziali ? "Con le modifiche selezionate: ricavo {ricavo}, costo parziale {costo}, margine" : "Con le modifiche selezionate: ricavo {ricavo}, costo {costo}, margine" : "Con queste proposte: ricavo {ricavo}, costo {costo}, margine", {
+            ricavo: euro.format(economiaMostrata.ricavo), costo: costiAnalisi && economiaEffettiva?.parziale && !economiaMostrata.costo && !economiaMostrata.vociConCosto ? "—" : euro.format(economiaMostrata.costo),
+          })}{" "}
+          <strong className={economiaMostrata.marginePct === null ? "text-muted-foreground" : economiaMostrata.marginePct < esito.profilo.margineObiettivoPct - 0.05 ? "text-amber-700" : "text-emerald-700"}>{economiaMostrata.marginePct === null ? t("non calcolabile") : `${economiaMostrata.marginePct.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`}</strong>
+          {" "}{(economiaMostrata.vociConCosto === 1 ? t("su {n} voce con costo", { n: economiaMostrata.vociConCosto }) : t("su {n} voci con costo", { n: economiaMostrata.vociConCosto }))}{economiaMostrata.vociSenzaCosto ? ` ${t(costiAnalisi ? "· {n} costi da completare" : "· {n} senza costo, fuori dal conto", { n: economiaMostrata.vociSenzaCosto })}` : ""}.
+          {economiaEffettiva && !economiaEffettiva.commercialeCompleto && ` ${t("Prezzi o quantità di vendita da completare o confermare.")}`}
         </p>}
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
           {domande.length > 0 && <section aria-label={t("Da completare")} className="space-y-2">
@@ -168,6 +194,7 @@ export default function VerificaPrezziFonti({ open, onOpenChange, companyId, voc
             <ul className="space-y-1.5">{proposte.map(e => {
               const v = perId.get(e.voceId); const p = e.proposta!;
               if (!v) return null;
+              const margineVoce = vediCosti ? costiAnalisi ? economiaEffettiva?.margini.get(e.voceId) ?? null : e.marginePct : null;
               const altre = e.candidati.filter(c => c.id !== e.vendita?.id && c.id !== e.costo?.id);
               return <li key={e.voceId} className="rounded-md border bg-white px-2.5 py-1.5 text-sm">
                 <label className="flex cursor-pointer items-start gap-2">
@@ -181,7 +208,7 @@ export default function VerificaPrezziFonti({ open, onOpenChange, companyId, voc
                     {p.costo !== undefined && <span className="block text-muted-foreground">{t("Costo stimato:")} {euro.format(p.costo)}{e.costo ? ` · ${e.costo.etichetta}` : ""}</span>}
                     <span className="block text-xs text-muted-foreground">
                       {p.regola ? t("Calcolato: {regola}. Non viene da un listino: confermalo.", { regola: p.regola }) : e.vendita ? t("Fonte: {fonte}", { fonte: `${descriviCandidato(e.vendita)}${e.vendita.condizioni ? ` · ${e.vendita.condizioni}` : ""}` }) : p.fonte}
-                      {e.marginePct !== null ? ` ${t("· margine {valore}%", { valore: String(e.marginePct).replace(".", ",") })}` : ""}
+                      {margineVoce !== null ? ` ${t("· margine {valore}%", { valore: margineVoce.toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) })}` : ""}
                     </span>
                   </span>
                 </label>

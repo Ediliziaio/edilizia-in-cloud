@@ -12,11 +12,13 @@ export function protectedOrderSelect(select: string) {
   return select.replace(embed, (_match, before: string, alias: string | undefined, relation: string, hints: string) =>
     `${before}${alias ?? relation}:${relation}_visibili${hints}(`);
 }
-export function protectedOrderUrl(input: string) {
+export function protectedOrderUrl(input: string, method = "GET") {
   if (!input.includes("/rest/v1/") || input.includes("/rest/v1/rpc/")) return input;
   const url = new URL(input);
   const relation = url.pathname.split("/rest/v1/")[1];
-  if (relations.includes(relation)) url.pathname = `/rest/v1/${relation}_visibili`;
+  // Le viste non sono aggiornabili (niente INSTEAD OF): solo le letture passano di qui,
+  // le scritture restano sulla tabella, con le sue regole e i suoi trigger.
+  if (relations.includes(relation) && ["GET", "HEAD"].includes(method.toUpperCase())) url.pathname = `/rest/v1/${relation}_visibili`;
   const select = url.searchParams.get("select");
   if (select) url.searchParams.set("select", protectedOrderSelect(select));
   return url.toString();

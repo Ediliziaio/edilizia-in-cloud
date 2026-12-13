@@ -1,9 +1,15 @@
+import { useContiDocumenti } from "@/hooks/useContiDocumenti";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import { DocumentiInPopup } from "@/components/orders/DocumentiInPopup";
+import { useNavigaDocumento } from "@/lib/orders/documentoPopup";
 import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { LINGUETTE_CON_CONTEGGIO, type LinguettaConConteggio } from "@/lib/finance/riepilogoPeriodoTipi";
 import { costiDellaCommessa, filtraScadenzario, queryFontiScadenzario, linkFonteScadenza } from "@/lib/finance/fontiScadenzario";
-import { useState, useMemo, useCallback } from "react";
+import { lazy, Suspense, useState, useMemo, useCallback, useEffect, useRef } from "react";
+import { withAbortableClientTimeout } from "@/lib/query-timeout";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -64,6 +70,8 @@ import { InviiEmailFatture } from "@/components/fatturazione/StoricoEmailDocumen
 import { ExpensePaymentDialog } from "@/components/orders/ExpensePaymentDialog";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 // Il grafico per mese si apre a richiesta (25/11/2026): chiuso, l'elenco parte sotto i numeri.
+const FatturaRicevutaOperativa = lazy(() => import("@/components/fatturazione/FatturaRicevutaOperativa").then(m => ({ default: m.FatturaRicevutaOperativa })));
+
 const CHIAVE_GRAFICO_MESI = "scadenzario.graficoMesiAperto";
 const leggiGraficoAperto = () => { try { return localStorage.getItem(CHIAVE_GRAFICO_MESI) === "1"; } catch { return false; } };
 
@@ -137,6 +145,13 @@ function ritornoDaUrl(p: URLSearchParams): RitornoPeriodo | null {
 }
 
 export default function Scadenzario() {
+  const { effectiveCompany, user } = useAuth();
+  return <DocumentiInPopup key={`${user?.id}:${effectiveCompany?.id}`} orderId="scadenzario" conScadenze><ScadenzarioContenuto /></DocumentiInPopup>;
+}
+
+function ScadenzarioContenuto() {
+  const navigaDocumento = useNavigaDocumento();
+  const [ricevutaAperta, setRicevutaAperta] = useState<string | null>(null);
   const tr = useT();
   const navigate = useNavigate();
   const confirm = useConfirm();
@@ -374,6 +389,44 @@ export default function Scadenzario() {
   const [erroriAnnullamento, setErroriAnnullamento] = useState<Array<{ nome: string; motivo: string }>>([]);
   // Il dettaglio segue la riga aggiornata: dopo un incasso si vede il nuovo stato.
   const [dettaglio, setDettaglio] = useState<string | null>(null);
+  const aperturaCorrente = useRef(0);
+  const aperturaController = useRef<AbortController | null>(null);
+  const [aperturaInCorso, setAperturaInCorso] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    aperturaController.current = controller;
+    return () => controller.abort();
+  }, []);
+  const apriDocumentoScadenza = async (s: Scadenza) => {
+    if (s.company_id !== companyId) return;
+    const richiesta = ++aperturaCorrente.current;
+    const controller = aperturaController.current;
+    const valida = () => richiesta === aperturaCorrente.current && !!controller && !controller.signal.aborted;
+    if (!permessi.canViewBilling) { setAperturaInCorso(false); setDettaglio(s.id); return; }
+    setAperturaInCorso(true);
+    try {
+      let ricevuta = s.fattura_ricevuta_id;
+      if (!ricevuta && s.cost_id) {
+        const { data, error } = await withAbortableClientTimeout(signal => supabase.from("fatture_ricevute").select("id").eq("company_id", s.company_id).eq("company_cost_id", s.cost_id!).limit(2).abortSignal(signal), "Apertura fattura", 12_000, controller?.signal);
+        if (error) throw error;
+        if (!valida()) return;
+        if (data?.length === 1) ricevuta = data[0].id;
+      }
+      if (ricevuta) { setRicevutaAperta(ricevuta); return; }
+      const documento = s.notes?.match(/\[DOC:([0-9a-f-]{36})\]/i)?.[1];
+      if (documento) { navigaDocumento(`/azienda/documenti/${documento}/dettaglio`); return; }
+      if (s.invoice_id) {
+        const { data, error } = await withAbortableClientTimeout(signal => supabase.from("documenti_fiscali").select("id").eq("company_id", s.company_id).eq("id", s.invoice_id!).abortSignal(signal).maybeSingle(), "Apertura fattura", 12_000, controller?.signal);
+        if (error) throw error;
+        if (!valida()) return;
+        navigaDocumento(data ? `/azienda/documenti/${s.invoice_id}/dettaglio` : `/azienda/documenti/importata/${s.invoice_id}`);
+        return;
+      }
+      setDettaglio(s.id);
+    } catch { if (valida()) toast.error(tr("Impossibile aprire il documento. Riprova.")); }
+    finally { if (valida()) setAperturaInCorso(false); }
+  };
+
   const scadenzaAperta = dettaglio ? scadenze.find((x) => x.id === dettaglio) ?? null : null;
   const queryClient = useQueryClient();
 
@@ -430,6 +483,7 @@ export default function Scadenzario() {
     pezzoNomeFile(filterFornitore?.label), pezzoNomeFile(filterCommessa?.label.split(" · ")[0])].filter(Boolean).join("_");
 
   const filtered = ricercaInAttesa || dateInvertite ? [] : scadenze;
+  const contiDocumenti = useContiDocumenti(companyId, { ricevute: filtered.flatMap(s => s.fattura_ricevuta_id ? [s.fattura_ricevuta_id] : []), emesse: filtered.flatMap(s => s.invoice_id ? [s.invoice_id] : []), costi: filtered.flatMap(s => s.cost_id ? [s.cost_id] : []) }, colonneScadenze.colonne.some(c => c.chiave === "conto"));
   const selezione = useSelezioneRighe(filtered, JSON.stringify([companyId, page, pageSize, serverFilters, search]));
   const annullabili = selezione.selezionate.filter((s) => !percheScadenzaNonModificabile(s));
   const escluse = selezione.selezionate.flatMap((s) => {
@@ -735,6 +789,7 @@ export default function Scadenzario() {
                 dalle celle del documento. Senza il permesso Fatturazione non torna nulla. */}
             <InviiEmailFatture ids={filtered.map((s) => s.invoice_id ?? null)}>
             <ScadenzarioTable
+              contiDocumenti={contiDocumenti}
               effetti={effettiRiga}
               rimandoVuoto={rimandoVuoto}
               colonne={colonneScadenze.colonne}
@@ -752,7 +807,7 @@ export default function Scadenzario() {
               inCorso={cancelMany.isPending || cancel.isPending || update.isPending}
               onAnnullaIncasso={setDaAnnullare}
               onAdd={() => setNewOpen(true)}
-              onRowClick={(s) => setDettaglio(s.id)}
+              onRowClick={(s) => void apriDocumentoScadenza(s)}
             />
             </InviiEmailFatture>
             {/* Mobile: solo precedente/successiva (via righe per pagina e salti). Il
@@ -855,10 +910,20 @@ export default function Scadenzario() {
         </SheetContent>
       </Sheet>
 
+      {aperturaInCorso && <div role="status" aria-live="polite" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{tr("Caricamento fattura…")}</div>}
+      {/* La stessa scheda operativa delle fatture ricevute, senza lasciare l’elenco. */}
+      {ricevutaAperta && companyId && permessi.canViewBilling && <Suspense fallback={<div role="status">{tr("Caricamento fattura…")}</div>}><FatturaRicevutaOperativa key={`${companyId}:${ricevutaAperta}`} fatturaId={ricevutaAperta} companyId={companyId} onClose={() => {
+        setRicevutaAperta(null);
+        void refetch();
+        for (const key of ["scadenzario", "fatture-ricevute"]) void queryClient.invalidateQueries({ queryKey: [key] });
+      }} /></Suspense>}
       {/* Dialogs */}
       {scadenzaAperta && (
         <ScadenzaDettaglio
           scadenza={scadenzaAperta}
+          solaLettura={permessi.solaLettura}
+          puoAprireFatture={permessi.canViewBilling}
+          fonteAccessibile={scadenzaAperta.auto_source === "fonte_costo" ? permessi.canViewCosts : scadenzaAperta.auto_source === "fonte_commessa" ? permessi.canViewOrders : permessi.canViewBilling}
           effetti={effettiRiga.get(scadenzaAperta.id)}
           onClose={() => setDettaglio(null)}
           onMarkPaid={(x) => { setDettaglio(null); apriPagamento(x); }}

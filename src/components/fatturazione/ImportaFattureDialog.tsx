@@ -33,6 +33,7 @@ import {
   espandiXmlDaFiles,
   eliminaDoppioniInterni,
   riepilogoEsiti,
+  contaDocumentiConfermati,
   descriviRiepilogo,
   type EsitoImport,
   type XmlDaImportare,
@@ -143,13 +144,16 @@ function CorpoImport({ companyId, partitaIvaAzienda, onChiudi, onImportate, onPd
     });
   }, []);
 
+  const simili = voci.filter(v => v.numeriSimili && v.inclusa);
   const conto = useMemo(() => contaVoci(voci), [voci]);
   // Prima quelle da importare, poi le già presenti, in fondo quelle che non si
   // leggono: su trecento file è l'unico modo di vedere subito cosa conta.
   const inElenco = useMemo(() => ordinaVoci(filtraVoci(voci, cerca)), [voci, cerca]);
   // Quanto vale quello che si sta per importare: un carico sbagliato si vede
   // più in fretta da un totale che da trecento righe.
-  const totaleIncluse = useMemo(() => voci.reduce((s, v) => (v.inclusa ? s + (v.dati?.totale ?? 0) : s), 0), [voci]);
+  const totaleIncluse = useMemo(() => voci.reduce((s, v) => v.inclusa
+    ? s + (v.documentiXml?.reduce((totale, d) => totale + d.totale, 0) ?? v.dati?.totale ?? 0) : s, 0), [voci]);
+  const documentiInclusi = useMemo(() => voci.reduce((n, v) => n + (v.inclusa ? (v.documentiXml?.length ?? 1) : 0), 0), [voci]);
 
   // ─── Lettura ──────────────────────────────────────────────────────────
 
@@ -265,9 +269,10 @@ function CorpoImport({ companyId, partitaIvaAzienda, onChiudi, onImportate, onPd
         } catch { /* resta il messaggio generico */ }
         return { nome: v.nome, stato: "errore", motivo, direzione };
       }
-      if (resp.data?.duplicate && !resp.data?.completed) return { nome: v.nome, stato: "duplicata", direzione };
+      const numeroDocumenti = Array.isArray(resp.data?.ids) && resp.data.ids.length > 0 ? resp.data.ids.length : 1;
+      if (resp.data?.duplicate && !resp.data?.completed) return { nome: v.nome, stato: "duplicata", direzione, numeroDocumenti };
       if (resp.data?.duplicate || resp.data?.success) {
-        return { nome: v.nome, stato: "importata", direzione, ...(resp.data.warning ? { avviso: String(resp.data.warning) } : {}) };
+        return { nome: v.nome, stato: "importata", direzione, numeroDocumenti, ...(resp.data.warning ? { avviso: String(resp.data.warning) } : {}) };
       }
       return { nome: v.nome, stato: "errore", motivo: resp.data?.error ?? t("Fattura rifiutata dal sistema."), direzione };
     } catch (err) {
@@ -350,8 +355,10 @@ function CorpoImport({ companyId, partitaIvaAzienda, onChiudi, onImportate, onPd
     if (temporanei.length > 0) void supabase.storage.from("documenti-smart").remove(temporanei);
     onImportate();
     const r = riepilogoEsiti(fatti);
-    if (r.errori > 0) toast.warning(t("Importazione completata con eccezioni"), { description: descriviRiepilogo(r) });
-    else toast.success(t("Importazione completata"), { description: descriviRiepilogo(r) });
+    const documenti = contaDocumentiConfermati(fatti, "importata");
+    const descrizione = `${descriviRiepilogo(r)} · ${documenti} ${documenti === 1 ? "fattura importata" : "fatture importate"}`;
+    if (r.errori > 0) toast.warning(t("Importazione completata con eccezioni"), { description: descrizione });
+    else toast.success(t("Importazione completata"), { description: descrizione });
   };
 
   /** Chiudere senza importare non deve lasciare nello storage i PDF letti. */
@@ -450,8 +457,12 @@ function CorpoImport({ companyId, partitaIvaAzienda, onChiudi, onImportate, onPd
 
         {fase === "elenco" && (
           <div className="space-y-3">
+            {simili.length > 0 && <p role="status" className="text-sm text-amber-800 dark:text-amber-300">
+              {t("Ricevute con numeri diversi e dati coincidenti. Controlla ordini e consegne prima di importare.")}{" "}
+              {Array.from(new Set(simili.flatMap(v => v.numeriSimili ?? []))).slice(0,8).join(", ")}
+            </p>}
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <Badge variant="default">{t("{incluse} da importare", { incluse: String(conto.incluse ?? "") })}</Badge>
+              <Badge variant="default">{t("{incluse} da importare", { incluse: String(documentiInclusi) })}</Badge>
               {conto.daCompletare > 0 && <Badge variant="secondary">{t("{daCompletare} da completare", { daCompletare: String(conto.daCompletare ?? "") })}</Badge>}
               {conto.duplicate > 0 && <Badge variant="secondary">{t("{duplicate} già a sistema", { duplicate: String(conto.duplicate ?? "") })}</Badge>}
               {conto.errori > 0 && <Badge variant="destructive">{t(conto.errori === 1 ? "{n} non leggibile" : "{n} non leggibili", { n: conto.errori })}</Badge>}
@@ -501,7 +512,7 @@ function CorpoImport({ companyId, partitaIvaAzienda, onChiudi, onImportate, onPd
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">
-                        {v.dati ? `${v.dati.numero} · ${formatDateShort(v.dati.data)}` : v.nome}
+                        {v.documentiXml?.length ? v.nome : v.dati ? `${v.dati.numero} · ${formatDateShort(v.dati.data)}` : v.nome}
                       </span>
                       {v.dati && <span className="truncate text-muted-foreground">{v.dati.soggetto}</span>}
                       {v.dati?.direzione === "attiva" && <Badge variant="outline">{t("emessa")}</Badge>}
@@ -511,12 +522,25 @@ function CorpoImport({ companyId, partitaIvaAzienda, onChiudi, onImportate, onPd
                       {v.stato === "duplicata" && <Badge variant="secondary">{t("già a sistema")}</Badge>}
                       {v.stato === "errore" && <Badge variant="destructive">{t("non importabile")}</Badge>}
                     </div>
-                    {v.dati && (
+                    {v.documentiXml && (
+                      <div className="mt-1 space-y-1 text-xs text-muted-foreground">
+                        <p>{t("Il file contiene {numero} fatture, importate insieme.", { numero: v.documentiXml.length })}</p>
+                        {v.documentiXml.map((d, indice) => <p key={`${d.numero}-${d.data}-${indice}`}>
+                          {d.numero} · {formatDateShort(d.data)} · {formatCurrency(d.totale)}
+                        </p>)}
+                      </div>
+                    )}
+                    {v.dati && !v.documentiXml && (
                       <p className="text-xs text-muted-foreground">
                         {t("Imponibile {imponibile} · IVA {iva} · Totale", { imponibile: formatCurrency(v.dati.imponibile), iva: formatCurrency(v.dati.iva) })}{" "}
                         <span className="font-medium text-foreground">{formatCurrency(v.dati.totale)}</span> · {v.nome}
                       </p>
                     )}
+                    {v.xml?.firmato && <p className="text-xs text-muted-foreground">{t("File P7M: la firma e l'invio allo SDI non sono stati verificati.")}</p>}
+                    {v.numeriSimili && <p className="text-xs text-amber-800 dark:text-amber-300">
+                      {t("Confronta con la fattura")} {v.numeriSimili.filter(n => n !== v.dati?.numero).slice(0,4).join(", ")}
+                    </p>}
+                    {v.nota && !v.documentiXml && <p className="text-xs text-muted-foreground">{v.nota}</p>}
                     {v.motivo && (
                       <p className="text-xs text-destructive">
                         {v.motivo}
@@ -549,14 +573,15 @@ function CorpoImport({ companyId, partitaIvaAzienda, onChiudi, onImportate, onPd
         {fase === "fine" && riepilogo && esiti && (
           <div className="space-y-3">
             <div className="flex flex-wrap gap-2">
-              <Badge variant="default">{t(riepilogo.importate === 1 ? "{n} importata" : "{n} importate", { n: riepilogo.importate })}</Badge>
+              <Badge variant="default">{t(contaDocumentiConfermati(esiti, "importata") === 1 ? "{n} importata" : "{n} importate", { n: contaDocumentiConfermati(esiti, "importata") })}</Badge>
+              {contaDocumentiConfermati(esiti, "importata") !== riepilogo.importate && <Badge variant="outline">{t("{n} file importati", { n: riepilogo.importate })}</Badge>}
               {riepilogo.duplicate > 0 && <Badge variant="secondary">{t("{duplicate} già presenti", { duplicate: String(riepilogo.duplicate ?? "") })}</Badge>}
               {riepilogo.errori > 0 && <Badge variant="destructive">{t("{errori} non riuscite", { errori: String(riepilogo.errori ?? "") })}</Badge>}
               {esiti.some((e) => e.direzione === "attiva" && e.stato !== "errore") && (
-                <Badge variant="outline">{t("{n} emesse", { n: esiti.filter((e) => e.direzione === "attiva" && e.stato !== "errore").length })}</Badge>
+                <Badge variant="outline">{t("{n} emesse", { n: contaDocumentiConfermati(esiti, "importata", "attiva") + contaDocumentiConfermati(esiti, "duplicata", "attiva") })}</Badge>
               )}
               {esiti.some((e) => e.direzione === "passiva" && e.stato !== "errore") && (
-                <Badge variant="outline">{t("{n} ricevute", { n: esiti.filter((e) => e.direzione === "passiva" && e.stato !== "errore").length })}</Badge>
+                <Badge variant="outline">{t("{n} ricevute", { n: contaDocumentiConfermati(esiti, "importata", "passiva") + contaDocumentiConfermati(esiti, "duplicata", "passiva") })}</Badge>
               )}
             </div>
             {esiti.some((e) => e.stato === "errore" || e.avviso) && (
@@ -586,7 +611,7 @@ function CorpoImport({ companyId, partitaIvaAzienda, onChiudi, onImportate, onPd
             <>
               <Button variant="outline" onClick={() => setFase("scelta")}>{t("Indietro")}</Button>
               <Button disabled={conto.incluse === 0} onClick={() => void importa()}>
-                {conto.incluse === 0 ? t("Importa") : conto.incluse === 1 ? t("Importa 1 fattura") : t("Importa {incluse} fatture", { incluse: String(conto.incluse ?? "") })}
+                {documentiInclusi === 0 ? t("Importa") : documentiInclusi === 1 ? t("Importa 1 fattura") : t("Importa {incluse} fatture", { incluse: String(documentiInclusi) })}
               </Button>
             </>
           )}

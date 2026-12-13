@@ -14,6 +14,9 @@ import {
   RefreshCw,
   Palette,
   Check,
+  CalendarDays,
+  CalendarRange,
+  Receipt,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -22,10 +25,12 @@ import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import {
   TIPI_MODELLI_PDF,
   NOMI_MODELLI_PDF,
+  RAGGRUPPAMENTI_PERIODO,
   aspettoDelModello,
   modelloPdfStandard,
   normalizzaModelloPdf,
   type ModelloPdf,
+  type RaggruppamentoPeriodo,
   type SceltaClausola,
   type TipoModelloPdf,
 } from "@/lib/modelliPdf/catalogo";
@@ -61,6 +66,9 @@ const ICONE = {
   economia: FileText,
   rapportino: ClipboardCheck,
   fine_lavori: Check,
+  rendiconto_giorno: CalendarDays,
+  rendiconto_periodo: CalendarRange,
+  rendiconto_appalto: Receipt,
   contratti: PenLine,
 };
 const DESCRIZIONI: Record<TipoModelloPdf | "contratti", string> = {
@@ -71,7 +79,24 @@ const DESCRIZIONI: Record<TipoModelloPdf | "contratti", string> = {
   economia: "Ore, lavorazioni e riepiloghi",
   rapportino: "Attività, squadra e foto",
   fine_lavori: "Lavori eseguiti e firme",
+  rendiconto_giorno: "Un giorno di cantiere per il committente",
+  rendiconto_periodo: "I giorni confermati, con il raggruppamento scelto",
+  rendiconto_appalto: "SAL: cantieri, ritenuta a garanzia e netto",
   contratti: "Clausole e condizioni dei preventivi",
+};
+/**
+ * Che documento è, davvero, il modello (08/12/2026). I due rendiconti al committente sono
+ * documenti di tipo `economia`: le clausole da mostrare qui sono le sue. Il rendiconto d'appalto
+ * non passa dalle clausole: stampa solo le condizioni scritte a mano.
+ */
+const DOCUMENTO_DEL_MODELLO: Partial<Record<TipoModelloPdf, TipoDocumentoOperativo>> = {
+  rendiconto_giorno: "economia",
+  rendiconto_periodo: "economia",
+};
+const RAGGRUPPAMENTO_ETICHETTE: Record<RaggruppamentoPeriodo, string> = {
+  giorno: "Per giorno · un blocco per giornata, col numero del rendiconto",
+  persona: "Per persona · le ore di ciascuno insieme, i mezzi a parte",
+  voce: "Per voce · le righe con la stessa descrizione insieme",
 };
 export default function SettingsModelliPdf() {
   const { effectiveCompany } = useAuth();
@@ -279,9 +304,10 @@ function EditorModello({
   const render = async () =>
     createPdfPreviewUrl(await anteprimaModello(tipo, draft, effectiveCompany!));
   const isRapporto = tipo === "rapportino" || tipo === "fine_lavori";
-  const clausole = isRapporto
+  // Il rendiconto d'appalto ha un suo generatore e non stampa le clausole standard: solo le condizioni.
+  const clausole = isRapporto || tipo === "rendiconto_appalto"
     ? []
-    : clausoleStandard(tipo as TipoDocumentoOperativo);
+    : clausoleStandard(DOCUMENTO_DEL_MODELLO[tipo] ?? (tipo as TipoDocumentoOperativo));
   // Il riquadro delle righe da compilare esiste solo dove il documento può partire senza prezzi.
   const haDaIndicare =
     tipo === "richiesta" || tipo === "materiali" || tipo === "servizi";
@@ -563,6 +589,24 @@ function EditorModello({
                 />
               </div>
             </div>
+            {tipo === "rendiconto_periodo" && (
+              <div className="space-y-2 rounded-xl border bg-muted/40 p-4">
+                <Label htmlFor="pdf-raggruppamento">{t("Come raggruppare le righe")}</Label>
+                <UniformSelect
+                  id="pdf-raggruppamento"
+                  className="h-10 w-full rounded-md border bg-white px-3 text-sm"
+                  value={draft.raggruppamentoPeriodo}
+                  onChange={(e) => patch({ raggruppamentoPeriodo: e.target.value as RaggruppamentoPeriodo })}
+                >
+                  {RAGGRUPPAMENTI_PERIODO.map((r) => (
+                    <option key={r} value={r}>{t(RAGGRUPPAMENTO_ETICHETTE[r])}</option>
+                  ))}
+                </UniformSelect>
+                <p className="text-xs text-slate-500">
+                  {t("Fuori dal raggruppamento per giorno la data del singolo giorno si legge in testa alla nota della riga.")}
+                </p>
+              </div>
+            )}
             <div className="space-y-1">
               <Button type="button" variant="ghost" size="sm" onClick={() => patch(modelloPdfStandard(tipo))}>
                 <RotateCcw className="mr-1.5 h-4 w-4" aria-hidden="true" />{t("Ripristina standard")}

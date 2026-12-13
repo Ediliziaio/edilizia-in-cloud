@@ -13,7 +13,7 @@ import {
   altrePrestazioniDalleRighe, causaliConValoreBeni, contoDalTotaleConcordato, contoDalValoreBeni, righeConBeniSignificativi,
   type ContoDalTotale,
 } from "@/lib/fatturazione/beniSignificativi";
-import { formatCurrency } from "@/lib/formatters";
+import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import { parseDecimalIT } from "@/lib/parseDecimalIT";
 import { NATURE_IVA } from "@/types/fatturazione";
 import type { RigaDocumento, ArticoloNative } from "@/types/fatturazione";
@@ -133,6 +133,7 @@ interface SortableRowProps {
   onRemove: (index: number) => void;
   onDuplicate: (index: number) => void;
   prezziLordi?: boolean;
+  provenienzaDdt?: string;
   /** Il documento ha la ritenuta d'acconto: la riga può dire se ne fa parte. */
   /** Riga aperta in modifica, o chiusa come una riga di riepilogo (come in Fatture in Cloud). */
   aperta: boolean;
@@ -150,6 +151,7 @@ function SortableRowImpl({
   onRemove,
   onDuplicate,
   prezziLordi,
+  provenienzaDdt,
   aperta,
   onToggle,
   conRitenuta,
@@ -194,14 +196,14 @@ function SortableRowImpl({
               <span className="block truncate text-[11px] text-muted-foreground">
                 {/* Al telefono l'importo sta sotto il nome: in colonna il nome restava di tre lettere. */}
                 <span className="font-semibold tabular-nums text-foreground sm:hidden">{formatCurrency(riga.imponibile ?? riga.totale_riga)} · </span>
-                {riga.codice_articolo ? `${riga.codice_articolo} · ` : ""}{dettaglio || t("Nessuna descrizione")}
+                {riga.codice_articolo ? `${riga.codice_articolo} · ` : ""}{provenienzaDdt ? `${provenienzaDdt} · ` : ""}{dettaglio || t("Nessuna descrizione")}
               </span>
             </span>
             <span className="hidden shrink-0 text-xs tabular-nums text-muted-foreground sm:block">
-              {riga.quantita} {riga.unita_misura} × {formatCurrency(riga.prezzo_unitario)}
+              {riga.quantita} {riga.unita_misura} · {riga.prezzo_da_definire ? t("Prezzo da definire") : formatCurrency(riga.prezzo_unitario)}
             </span>
             <span className="hidden w-14 shrink-0 text-right text-xs text-muted-foreground sm:block">{ivaDisplayLabel(riga)} IVA</span>
-            <span className="hidden w-24 shrink-0 text-right text-sm font-semibold tabular-nums sm:block">{formatCurrency(riga.imponibile ?? riga.totale_riga)}</span>
+            <span className="hidden w-24 shrink-0 text-right text-sm font-semibold tabular-nums sm:block">{riga.prezzo_da_definire ? "—" : formatCurrency(riga.imponibile ?? riga.totale_riga)}</span>
           </button>
           {!disabled && (
             <div className="flex shrink-0 items-center">
@@ -247,6 +249,8 @@ function SortableRowImpl({
                   un portatile con la barra laterale aperta al campo Descrizione
                   restavano 26px, illeggibile. Sotto lg le celle si impilano a due
                   per riga (Codice+Descrizione, Quantita'+U.M., Prezzo+Importo). */}
+              {riga.prezzo_da_definire && <p className="mb-2 text-xs text-amber-700">{t("Prezzo da definire: la bozza si salva. Completa il prezzo prima di emettere la fattura.")}</p>}
+              {riga.origine_ddt_id && <p className="mb-2 text-xs text-muted-foreground">{provenienzaDdt || t("Riga importata da DDT")}. {t("Quantità e unità devono corrispondere alla consegna.")}</p>}
               <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2 lg:grid-cols-[5.5rem_minmax(0,1fr)_4.5rem_5rem_7rem_auto]">
                 <div className="space-y-1">
                   <Label className="text-[10px] text-muted-foreground font-normal">{t("Codice")}</Label>
@@ -313,13 +317,14 @@ function SortableRowImpl({
                     min="0"
                     max="1000000"
                     value={
-                      prezziLordi
+                      riga.prezzo_da_definire ? "" : prezziLordi
                         ? Math.round(riga.prezzo_unitario * (1 + (parseDecimalIT(riga.aliquota_iva)) / 100) * 10000) / 10000
                         : riga.prezzo_unitario
                     }
                     // 2026-05-27 (Form UX audit): parseDecimalIT IT-aware.
                     onChange={(e) => {
                       const v = parseDecimalIT(e.target.value);
+                      onUpdate(index, "prezzo_da_definire", e.target.value.trim() === "");
                       onUpdate(index, "prezzo_unitario", prezziLordi ? calcoloInverso(v, riga.aliquota_iva) : v);
                     }}
                     className="h-8 text-sm text-right tabular-nums"
@@ -510,7 +515,7 @@ const SortableRow = memo(SortableRowImpl, (prev, next) => {
   if (prev.index !== next.index) return false;
   if (prev.disabled !== next.disabled) return false;
   if (prev.aperta !== next.aperta || prev.onToggle !== next.onToggle) return false;
-  if (prev.prezziLordi !== next.prezziLordi) return false;
+  if (prev.prezziLordi !== next.prezziLordi || prev.provenienzaDdt !== next.provenienzaDdt) return false;
   if (prev.conRitenuta !== next.conRitenuta || prev.ritenutaSuTutte !== next.ritenutaSuTutte) return false;
   if (prev.onRitenuta !== next.onRitenuta) return false;
   if (prev.onUpdate !== next.onUpdate) return false;
@@ -526,6 +531,7 @@ const SortableRow = memo(SortableRowImpl, (prev, next) => {
     a.quantita === b.quantita &&
     a.unita_misura === b.unita_misura &&
     a.prezzo_unitario === b.prezzo_unitario &&
+    a.prezzo_da_definire === b.prezzo_da_definire &&
     a.sconto_percentuale === b.sconto_percentuale &&
     a.aliquota_iva === b.aliquota_iva &&
     a.natura_iva === b.natura_iva &&
@@ -604,6 +610,7 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
 
   function addBlankRow() {
     const riga = createEmptyRiga(righe.length + 1);
+    if (state.tipo === "ddt") riga.prezzo_da_definire = true;
     dispatch({ type: "ADD_RIGA", riga });
     setAperte((prima) => new Set(prima).add(riga.id));
   }
@@ -776,6 +783,10 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
                   key={riga.id}
                   riga={riga}
                   index={i}
+                  provenienzaDdt={(() => {
+                    const ref = riga.origine_ddt_id ? ((state.riferimenti_ddt || []) as {id_ddt?: string; numero?: string; data?: string}[]).find(d => d.id_ddt === riga.origine_ddt_id) : undefined;
+                    return ref?.numero ? `DDT ${ref.numero}${ref.data ? ` · ${formatDateShort(ref.data)}` : ""}` : undefined;
+                  })()}
                   disabled={disabled}
                   onUpdate={updateField}
                   onRemove={removeRiga}

@@ -124,3 +124,11 @@ describe("sblocchi dei divieti", () => {
     expect(istruzioniAzienda(c, "admin", sbloccati)).toContain("SBLOCCATI PER QUESTA PERSONA, ADESSO: invia_sollecito_pagamento");
   });
 });
+
+describe("cosa aspetta il titolare", () => {
+  it("lista_approvazioni resta al bot anche per titolare e ufficio (08/12/2026: risposte a memoria)", () => {
+    const { bot } = unisciCatalogo(["lista_approvazioni", "stato_cantiere"], ["approva_rapportini"]);
+    expect(bot).toContain("lista_approvazioni");
+    expect(bot).not.toContain("stato_cantiere");
+  });
+});

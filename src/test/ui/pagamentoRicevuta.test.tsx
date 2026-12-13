@@ -1,14 +1,27 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@testing-library/jest-dom/vitest";
 import sorgentePagina from "@/pages/azienda/fatturazione/FattureRicevutePage.tsx?raw";
 
 // «L'ho pagata» sulle fatture dei fornitori: un clic, e si annulla dal messaggio.
 const s = vi.hoisted(() => ({ chiamate: [] as unknown[][], toast: [] as string[], annulla: undefined as (() => void) | undefined }));
+// Le tabelle che la finestra legge: un solo conto corrente, rate pagate con RiBa.
+const tabelle: Record<string, unknown[]> = {
+  bank_accounts_operativi: [{ id: "b1", display_name: "Conto Intesa", iban: "IT00X0000000000000000001234", currency: "EUR" }],
+  contabilita_conti: [],
+  rate_fornitori: [{ metodo: "riba" }],
+};
+const lettura = (righe: unknown[]): unknown => new Proxy({}, {
+  get: (_o, k) => k === "then" ? (ok: (v: unknown) => void) => ok({ data: righe, error: null }) : () => lettura(righe),
+});
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { rpc: async (...a: unknown[]) => { s.chiamate.push(a); return { data: a[0] === "registra_saldo_fattura_ricevuta" ? { annullamento: "saldo-appena-registrato" } : true, error: null as null }; } },
+  supabase: {
+    rpc: async (...a: unknown[]) => { s.chiamate.push(a); return { data: String(a[0]).startsWith("registra_saldo_fattura_ricevuta") ? { annullamento: "saldo-appena-registrato" } : true, error: null as null }; },
+    from: (tabella: string) => lettura(tabelle[tabella] ?? []),
+  },
 }));
+vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "az1" }));
 vi.mock("sonner", () => ({ toast: { success: (m: string, opzioni?: { action?: { onClick: () => void } }) => { s.toast.push(m); s.annulla = opzioni?.action?.onClick; }, error: (m: string) => s.toast.push(m) } }));
 
 import sorgenteRiepilogo from "@/components/fatturazione/RiepilogoFatturaRicevuta.tsx?raw";
@@ -24,14 +37,22 @@ beforeEach(() => { s.chiamate = []; s.toast = []; s.annulla = undefined; });
 afterEach(cleanup);
 
 describe("Pagamento delle fatture ricevute", () => {
-  it("«Segna pagata» con un clic chiama la funzione del database", async () => {
+  // 11/12/2026: «Segna pagata» chiede con cosa. Il metodo viene dalla rata, l'unico conto è già scelto.
+  it("«Segna pagata» chiede metodo e conto e li manda al database", async () => {
     monta(null);
     fireEvent.click(screen.getByRole("button", { name: /Segna pagata/ }));
+    const finestra = await screen.findByRole("dialog");
+    await waitFor(() => expect(within(finestra).getByRole("button", { name: "Segna pagata" })).toBeEnabled());
+    expect(within(finestra).getByText(/La RiBa la chiude la distinta/)).toBeInTheDocument();
+    fireEvent.click(within(finestra).getByRole("button", { name: "Segna pagata" }));
     await waitFor(() => expect(s.chiamate).toHaveLength(1));
-    expect(s.chiamate[0]).toEqual(["registra_saldo_fattura_ricevuta", { p_id: "r1", p_richiesta: expect.any(String), p_data: null }]);
+    expect(s.chiamate[0]).toEqual(["registra_saldo_fattura_ricevuta_con_conto", {
+      p_id: "r1", p_richiesta: expect.any(String), p_data: new Date().toLocaleDateString("en-CA"),
+      p_metodo: "riba", p_conto_banca: "b1", p_conto_liquidita: null,
+    }]);
     await waitFor(() => expect(s.toast[0]).toContain("pagata"));
     s.annulla?.();
-    await waitFor(() => expect(s.chiamate[1]).toEqual(["annulla_saldo_fattura_ricevuta", {
+    await waitFor(() => expect(s.chiamate[1]).toEqual(["annulla_saldo_fattura_ricevuta_con_banca", {
       p_id: "r1", p_richiesta: "saldo-appena-registrato",
     }]));
   });
@@ -51,7 +72,7 @@ describe("Pagamento delle fatture ricevute", () => {
     monta("2026-10-15");
     const badge = screen.getByRole("button", { name: /Pagata/ });
     fireEvent.click(badge);
-    await waitFor(() => expect(s.chiamate[0]).toEqual(["annulla_saldo_fattura_ricevuta", { p_id: "r1", p_richiesta: null }]));
+    await waitFor(() => expect(s.chiamate[0]).toEqual(["annulla_saldo_fattura_ricevuta_con_banca", { p_id: "r1", p_richiesta: null }]));
   });
 
   it("una nota di credito del fornitore non si paga", () => {
@@ -74,7 +95,7 @@ describe("Pagamento delle fatture ricevute", () => {
       </QueryClientProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: /Togli il pagamento/ }));
-    await waitFor(() => expect(s.chiamate[0]).toEqual(["annulla_saldo_fattura_ricevuta", { p_id: "r1", p_richiesta: null }]));
+    await waitFor(() => expect(s.chiamate[0]).toEqual(["annulla_saldo_fattura_ricevuta_con_banca", { p_id: "r1", p_richiesta: null }]));
   });
 
   it("una nota di credito non ha niente da togliere", () => {

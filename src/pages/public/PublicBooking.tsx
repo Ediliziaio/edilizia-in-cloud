@@ -1,8 +1,8 @@
-import { bookingAttribution, bookingRequestKey, calendarCivilInstant, validateBookingCustomFields, type BookingSettings } from '@/lib/commercial/booking';
+import { bookingAttribution, bookingRequestKey, forgetBookingRequestKey, authoritativeBookingInstant, validateBookingCustomFields, type BookingSettings } from '@/lib/commercial/booking';
 import { useRef } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
@@ -64,14 +64,23 @@ function withPublicBookingTimeout<T>(promise: PromiseLike<T>, label: string): Pr
   });
 }
 
+const EMPTY_SLOT_TIMES:Record<string,string>={};
+
 export default function PublicBooking() {
+  const { pathname, search } = useLocation();
+  // A new public link starts a distinct booking, including personalized query
+  // parameters. An old request can finish without changing the new form.
+  return <PublicBookingForm key={`${pathname}${search}`} />;
+}
+
+function PublicBookingForm() {
   const { slug, sede } = useParams<{ slug: string; sede?: string }>();
   const [selectedSite,setSelectedSite]=useState(sede??"");
   const [customFields,setCustomFields]=useState<Record<string,string>>({});
   const [website,setWebsite]=useState("");
   const [privacyAccepted,setPrivacyAccepted]=useState(false);
   const [trackingAccepted,setTrackingAccepted]=useState(false);
-  const [bookingResult,setBookingResult]=useState<{status?:string;manage_url?:string;conversion_event_id?:string}|null>(null);
+  const [bookingResult,setBookingResult]=useState<{status?:string;manage_url?:string;conversion_event_id?:string;appointment_start_at?:string;appointment_end_at?:string}|null>(null);
   const requestKeys=useRef(new Map<string,string>());
   const [searchParams] = useSearchParams();
   const initialName = searchParams.get("name") || "";
@@ -86,13 +95,11 @@ export default function PublicBooking() {
     phone: searchParams.get("phone") || "",
     notes: "",
   });
-  // Link personale dei messaggi automatici (?c=<id contatto>): la prenotazione
-  // si lega a quel contatto, ed email e telefono li prende il server dalla sua
-  // scheda — il lead non deve riscriverli.
+  // The legacy endpoint supports personal links. Advanced booking requires
+  // explicit details: a public contact UUID alone is not a trusted capability.
   const contattoDalLink = (searchParams.get("c") || "").trim();
   const emailValue = form.email.trim();
   const phoneValue = form.phone.trim();
-  const hasContactMethod = !!emailValue || !!phoneValue || !!contattoDalLink;
   const emailIsValid = !emailValue || EMAIL_PATTERN.test(emailValue);
 
   // Fetch calendar by slug
@@ -131,9 +138,8 @@ export default function PublicBooking() {
   const settings=calendar?.booking_settings;
   const effectiveSlug=calendar?.booking_slug??slug;
   const advanced=metadata?.advanced===true;
+  const hasContactMethod = !!emailValue || !!phoneValue || (!advanced && !!contattoDalLink);
   const bookingTimezone=calendar?.timezone??"Europe/Rome";
-  const [routeKey,setRouteKey]=useState(`${slug}:${sede}`);
-  if(routeKey!==`${slug}:${sede}`){setRouteKey(`${slug}:${sede}`);setSelectedSite(sede??"");}
   const [bookingContext,setBookingContext]=useState("");
   const contextKey=`${calendar?.id??""}:${settings?.privacy.version??""}`;
   if(bookingContext!==contextKey){setBookingContext(contextKey);setSelectedDate(undefined);setSelectedSlot(null);setCustomFields({});setPrivacyAccepted(false);setTrackingAccepted(false);}
@@ -155,9 +161,9 @@ export default function PublicBooking() {
 
   // Fetch Google Calendar busy slots for the calendar owner (if they have block_busy_slots enabled)
   const dateStr = selectedDate ? format(selectedDate, "yyyy-MM-dd") : null;
-  const {data:slots=[],isFetching:serverSlotsFetching,isError:serverSlotsError,refetch:reloadSlots}=useQuery({
+  const {data:slotData,isFetching:serverSlotsFetching,isError:serverSlotsError,refetch:reloadSlots}=useQuery({
     queryKey:["public-booking-authoritative-slots",effectiveSlug,dateStr],enabled:!!calendar?.id&&!!dateStr,refetchInterval:60_000,staleTime:15_000,
-    queryFn:async()=>{const {data,error}=await supabase.functions.invoke("public-booking-slots",{body:{slug:effectiveSlug,date:dateStr}});if(error||!Array.isArray(data?.slots))throw new Error("Disponibilità non disponibile");return data.slots as string[];},
+    queryFn:async()=>{const {data,error}=await supabase.functions.invoke("public-booking-slots",{body:{slug:effectiveSlug,date:dateStr}});if(error||!Array.isArray(data?.slots))throw new Error("Disponibilità non disponibile");return {slots:data.slots as string[],starts:(data.slot_start_at&&typeof data.slot_start_at==='object'?data.slot_start_at:{}) as Record<string,string>};},
   });
 
   // Quando la pagina e' dentro un altro sito (script prenota.js) le si parla
@@ -184,6 +190,8 @@ export default function PublicBooking() {
   }, [dentroIframe]);
 
 
+  const slots=slotData?.slots??[];
+  const slotStartAt=slotData?.starts??EMPTY_SLOT_TIMES;
   // Fuso del visitatore: gli orari restano quelli italiani (li tiene il
   // titolare), ma chi prenota da un altro fuso deve sapere che ore sono da lui,
   // altrimenti si presenta con un'ora di scarto.
@@ -194,10 +202,10 @@ export default function PublicBooking() {
   const fusoDiverso = fusoVisitatore !== bookingTimezone;
   const oraLocale = useCallback((giorno: Date, hhmm: string): string => {
     try {
-      const instant=calendarCivilInstant(format(giorno,"yyyy-MM-dd"),hhmm,bookingTimezone);
+      const instant=authoritativeBookingInstant(slotStartAt[hhmm],format(giorno,"yyyy-MM-dd"),hhmm,bookingTimezone);
       return instant?new Intl.DateTimeFormat("it-IT",{hour:"2-digit",minute:"2-digit",timeZone:fusoVisitatore}).format(instant):hhmm;
     } catch { return hhmm; }
-  }, [fusoVisitatore,bookingTimezone]);
+  }, [fusoVisitatore,bookingTimezone,slotStartAt]);
 
 
   // Disable dates with no availability
@@ -253,12 +261,19 @@ export default function PublicBooking() {
         let messaggio = "";
         try {
           const ctx = (error as { context?: Response }).context;
-          if (ctx) messaggio = String(((await ctx.clone().json()) as { error?: string })?.error ?? "");
+          if (ctx) {
+            const failure=(await ctx.clone().json()) as {error?:string;code?:string};
+            messaggio=String(failure?.error??"");
+            if(failure?.code==='booking_request_inactive'){
+              requestKeys.current.delete(key);
+              forgetBookingRequestKey(effectiveSlug!,day,selectedSlot);
+            }
+          }
         } catch { /* body non leggibile */ }
         throw new Error(messaggio || error.message || "Prenotazione non riuscita");
       }
       if ((data as { error?: string } | null)?.error) throw new Error(String((data as { error?: string }).error));
-      return data as {status?:string;manage_url?:string;conversion_event_id?:string};
+      return data as {status?:string;manage_url?:string;conversion_event_id?:string;appointment_start_at?:string;appointment_end_at?:string};
     },
     onSuccess: (result) => {
       setBookingResult(result);
@@ -323,9 +338,9 @@ export default function PublicBooking() {
   }
 
   const durata = calendar.duration_minutes || 30;
-  const selectedStart = selectedDate && selectedSlot ? calendarCivilInstant(format(selectedDate,"yyyy-MM-dd"),selectedSlot,bookingTimezone) : null;
+  const selectedStart = selectedDate && selectedSlot ? authoritativeBookingInstant(bookingResult?.appointment_start_at??slotStartAt[selectedSlot],format(selectedDate,"yyyy-MM-dd"),selectedSlot,bookingTimezone) : null;
   const selectedEnd = selectedStart
-    ? new Date(selectedStart.getTime() + durata * 60000)
+    ? bookingResult?.appointment_end_at!==undefined ? authoritativeBookingInstant(bookingResult.appointment_end_at,'','','UTC') : new Date(selectedStart.getTime() + durata * 60000)
     : null;
   const calendarDateRange = selectedStart && selectedEnd
     ? `${selectedStart.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z")}/${selectedEnd.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z")}`
@@ -420,6 +435,9 @@ export default function PublicBooking() {
         "mx-auto max-w-5xl overflow-hidden bg-background sm:rounded-2xl sm:border sm:shadow-sm",
         !dentroIframe && "min-h-screen sm:min-h-0",
       )}>
+        {/* The receipt belongs to the submitted selection. Keep the date, slot,
+            details and consent stable while that request is in flight. */}
+        <fieldset disabled={bookMutation.isPending} className="min-w-0">
         <div className={cn("lg:grid lg:grid-cols-[300px_1fr]", !dentroIframe && "lg:min-h-[640px]")}>
           <aside style={/^#[0-9a-f]{6}$/i.test(settings?.branding.primary_color??"")?{borderTopColor:settings?.branding.primary_color,borderTopWidth:4}:undefined} className="border-b bg-muted/20 px-4 py-5 sm:px-6 lg:border-b-0 lg:border-r lg:p-6">
             <div className="space-y-4 lg:sticky lg:top-6 lg:space-y-6">
@@ -741,6 +759,7 @@ export default function PublicBooking() {
             </div>
           </main>
         </div>
+        </fieldset>
       </div>
     </div>
   );

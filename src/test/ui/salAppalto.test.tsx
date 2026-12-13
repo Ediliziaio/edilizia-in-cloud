@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({
   sal: [] as unknown[], componi: vi.fn(), stato: vi.fn(),
   stampa: vi.fn(), naviga: vi.fn(), billing: true, external: false, documenti: [] as unknown[],
 }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 vi.mock("@/contexts/BillingModeContext", () => ({useBillingMode: () => ({isExternal: m.external})}));
 vi.mock("@/hooks/use-toast", () => ({useToast: () => ({toast: vi.fn()})}));
 vi.mock("@/integrations/supabase/client", () => ({supabase: {}}));

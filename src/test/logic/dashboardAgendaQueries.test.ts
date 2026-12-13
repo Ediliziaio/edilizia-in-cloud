@@ -41,6 +41,7 @@ describe("Dashboard: agenda personale e team autorizzato", () => {
     const campi = state.calls.find(c => c.method === "select")?.args[0];
     expect(campi).toContain("order_id, stock_item_id");
     expect(campi).toContain("area_mia");
+    expect(campi).toContain("updated_at");
   });
   it.each(["admin", "team", "teamCalendar", "people"] as const)("il permesso %s non allarga le attività personali", async permission => {
     state[permission] = true; useDashboardTasks(); await state.options[0].queryFn();
@@ -70,7 +71,7 @@ describe("Dashboard: agenda personale e team autorizzato", () => {
     called("tasks", "neq", ["status", "completata"]);
     expect(state.calls.some(c => c.method === "eq" && c.args[0] === "assigned_to")).toBe(false);
     const campi = state.calls.find(c => c.method === "select")?.args[0];
-    expect(campi).toBe("id, title, status, priority, due_date, category, assigned_to, assignee:profiles!tasks_assigned_to_fkey(first_name, last_name)");
+    expect(campi).toBe("id, title, status, priority, due_date, category, assigned_to, estimated_hours, actual_hours, assignee:profiles!tasks_assigned_to_fkey(first_name, last_name)");
   });
   it.each(["company", "user", "loading"] as const)("non carica attività con %s mancante/non pronto", async condition => {
     if (condition === "loading") state.loading = true; else state[condition] = null;

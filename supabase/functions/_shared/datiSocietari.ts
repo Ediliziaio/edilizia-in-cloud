@@ -202,3 +202,87 @@ export async function caricaDatiSocietari(
     return null;
   }
 }
+
+// ─── L'intestazione dei documenti (08/12/2026) ─────────────────────────────
+
+/**
+ * `companies` NON ha `address`, `city`, `postal_code`, `province` né `zip`: la sede sta in `legal_*` e
+ * nell'anagrafica. Chiederle faceva fallire con un 400 tutta la lettura, e i documenti uscivano senza
+ * intestazione (rendiconto investitori, DDT, fattura, email della fattura, pagina di firma del preventivo).
+ * Questa è la lettura unica dei dati che vanno in testata, per il browser e per il server.
+ */
+export interface IntestazioneAzienda {
+  nome: string;
+  partitaIva: string | null;
+  codiceFiscale: string | null;
+  /** Via e civico. */
+  via: string | null;
+  cap: string | null;
+  citta: string | null;
+  provincia: string | null;
+  /** Tutta la sede in una riga: «Via Roma 1, 20100 Milano (MI)». */
+  sede: string | null;
+  telefono: string | null;
+  email: string | null;
+  pec: string | null;
+  logo: string | null;
+}
+
+/** Le colonne di `companies` che servono all'intestazione: solo colonne che esistono. */
+export const COLONNE_INTESTAZIONE_COMPANIES =
+  "name,business_name,legal_address,legal_city,legal_postal_code,legal_province,vat_number,fiscal_code,pec,phone,email,logo_url";
+/** Le colonne di `anagrafica_azienda` che servono all'intestazione. */
+export const COLONNE_INTESTAZIONE_ANAGRAFICA =
+  "ragione_sociale,partita_iva,codice_fiscale,indirizzo_via,indirizzo_numero_civico,indirizzo_cap,indirizzo_comune,indirizzo_provincia,pec,telefono,email,logo_url";
+
+const oNull = (v: string): string | null => v || null;
+
+/**
+ * Le due righe in una, senza leggere niente. Per i dati legali vale `datiSocietariDa` (lo stesso ordine del
+ * piè di pagina); la sede è presa intera da una sola delle due tabelle, mai metà e metà.
+ */
+export function intestazioneDa(azienda: Riga, anagrafica: Riga, nomeRiserva?: string | null): IntestazioneAzienda {
+  const c = azienda ?? {};
+  const a = anagrafica ?? {};
+  const s = datiSocietariDa(c, a);
+  const sedeAzienda = primo(c.legal_address, c.legal_city);
+  const via = sedeAzienda
+    ? pulito(c.legal_address)
+    : [pulito(a.indirizzo_via), pulito(a.indirizzo_numero_civico)].filter(Boolean).join(" ");
+  return {
+    nome: primo(s.ragioneSociale, nomeRiserva) || "La tua impresa",
+    partitaIva: s.partitaIva ?? null,
+    codiceFiscale: s.codiceFiscale ?? null,
+    via: oNull(via),
+    cap: oNull(sedeAzienda ? pulito(c.legal_postal_code) : pulito(a.indirizzo_cap)),
+    citta: oNull(sedeAzienda ? pulito(c.legal_city) : pulito(a.indirizzo_comune)),
+    provincia: oNull(sedeAzienda ? pulito(c.legal_province) : pulito(a.indirizzo_provincia)),
+    sede: s.sede ?? null,
+    telefono: oNull(primo(c.phone, a.telefono)),
+    email: oNull(primo(c.email, a.email)),
+    pec: s.pec ?? null,
+    logo: oNull(primo(a.logo_url, c.logo_url)),
+  };
+}
+
+/** Legge l'intestazione di un'azienda. Non lancia: se non si legge niente resta il nome di riserva. */
+export async function caricaIntestazioneAzienda(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  companyId: string | null | undefined,
+  nomeRiserva?: string | null,
+): Promise<IntestazioneAzienda> {
+  if (!companyId) return intestazioneDa(null, null, nomeRiserva);
+  try {
+    const [azienda, anagrafica] = await Promise.all([
+      supabase.from("companies").select(COLONNE_INTESTAZIONE_COMPANIES).eq("id", companyId).maybeSingle(),
+      supabase.from("anagrafica_azienda").select(COLONNE_INTESTAZIONE_ANAGRAFICA).eq("company_id", companyId).maybeSingle(),
+    ]);
+    if (azienda?.error) console.error("caricaIntestazioneAzienda: companies", azienda.error);
+    const c = azienda?.error ? null : azienda?.data;
+    const a = anagrafica?.error ? null : anagrafica?.data;
+    return intestazioneDa(c, a, nomeRiserva);
+  } catch {
+    return intestazioneDa(null, null, nomeRiserva);
+  }
+}

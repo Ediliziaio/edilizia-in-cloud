@@ -1016,9 +1016,11 @@ serve(async (req) => {
     if (claimError) throw new Error("Avvio dell'estrazione non confermato.");
     if (!claimed) return errorResponse("Estrazione già avviata: attendi il risultato.", 409, cors);
 
-    // 4. Download file from storage
+    // 4. Download file from storage — di solito dal bucket "computi", ma può essere
+    // una foto già caricata nella galleria del progetto ("progetti-media"), scelta
+    // dall'utente in "Importa voci" senza doverla ricaricare.
     const { data: file, error: dlErr } = await sb.storage
-      .from("computi")
+      .from(upload.source_bucket ?? "computi")
       .download(upload.storage_path);
 
     if (dlErr || !file) {

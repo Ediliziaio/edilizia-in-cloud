@@ -158,7 +158,7 @@ describe("chi nell'app nomina il bucket hr-documenti", () => {
       .filter((p) => senzaCommenti(leggi(p)).includes("hr-documenti"))
       .sort();
 
-  it("dal browser sono sette file soli, ciascuno con la sua porta", () => {
+  it("dal browser sono otto file soli, ciascuno con la sua porta", () => {
     // Un file nuovo qui: chi lo apre? Chi ha «Personale & HR» (come i primi
     // quattro), il lavoratore sulla propria cartella (CampoDocumenti), oppure
     // il server, che firma il link dopo aver controllato il permesso (POS).
@@ -171,6 +171,7 @@ describe("chi nell'app nomina il bucket hr-documenti", () => {
       "src/hooks/useHrDocumenti.ts", // carica, firma, cancella: scheda del Personale
       "src/hooks/useRiesameProprioPos.ts", // POS: l'originale lo firma il server, qui si controlla solo l'indirizzo
       "src/pages/azienda/ContenutiMultimediali.tsx", // Drive: parte dalle righe di hr_documenti (stessa porta)
+      "src/pages/azienda/personale/tabs/ImportaContrattiDialog.tsx", // UniLav negli HR: bottone solo per chi modifica Personale & HR (TabProfili)
       "src/pages/azienda/personale/tabs/TabCandidati.tsx", // CV dei candidati: Personale & HR
       // il lavoratore: la propria cartella (hr_doc_storage_self_read; dal 24/11/2026 carica anche i suoi
       // attestati, hr_doc_storage_self_insert: solo <azienda>/<suo profilo HR>/)
@@ -197,8 +198,11 @@ describe("chi nell'app nomina il bucket hr-documenti", () => {
     expect(usano).toEqual([
       "src/components/hr/HrAssenzeSection.tsx",
       "src/components/hr/HrDocumentiSection.tsx",
+      "src/pages/azienda/personale/tabs/ImportaContrattiDialog.tsx",
       "src/pages/azienda/personale/tabs/TabCandidati.tsx",
     ]);
+    // L'importatore dei contratti si apre solo a chi può modificare le persone, e il database lo chiede comunque.
+    expect(leggi("src/pages/azienda/personale/tabs/TabProfili.tsx")).toMatch(/canEdit && permissions\.isAdmin && companyId/);
     // Le due sezioni vivono dentro la scheda profilo o la scheda Documenti del Personale.
     const montano = (nome: string) =>
       elenca("src")

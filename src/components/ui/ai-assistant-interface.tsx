@@ -44,15 +44,26 @@ export function AIAssistantInterface({
   disabled = false,
   userName,
   onAttach,
+  value,
+  onValueChange,
 }: {
   onSend: (message: string) => void;
   disabled?: boolean;
   userName?: string;
   /** Graffetta nella barra: senza, una chat nuova non poteva partire da un contratto o da una foto. */
   onAttach?: () => void;
+  /** Permette alle azioni della pagina di usare la descrizione già digitata. */
+  value?: string;
+  onValueChange?: (value: string) => void;
 }) {
   const tr = useT();
-  const [inputValue, setInputValue] = useState("");
+  const [localValue, setLocalValue] = useState("");
+  const inputValue = value ?? localValue;
+  const setInputValue = (next: string | ((previous: string) => string)) => {
+    const updated = typeof next === "function" ? next(inputValue) : next;
+    if (value === undefined) setLocalValue(updated);
+    onValueChange?.(updated);
+  };
   const isMobile = useIsMobile();
   const inputRef = useRef<HTMLInputElement>(null);
   const voice = useVoiceInput((t) => setInputValue((p) => (p ? `${p} ${t}` : t)));
@@ -66,7 +77,8 @@ export function AIAssistantInterface({
     const t = text.trim();
     if (!t || disabled) return;
     onSend(t);
-    setInputValue("");
+    // In modalità controllata il chiamante conserva il testo finché l'ingresso è accettato.
+    if (value === undefined) setInputValue("");
   };
 
   return (

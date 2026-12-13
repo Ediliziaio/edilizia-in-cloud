@@ -201,6 +201,24 @@ export function DettaglioIntervento({
           </Sezione>
         </div>
 
+        <section className="space-y-1" aria-label="Abilitazioni che servono">
+          <h4 className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Cosa serve saper usare qui</h4>
+          <div className="flex flex-wrap gap-1">
+            {ABILITAZIONI.map((a) => {
+              const scelta = (i.richiede ?? []).includes(a.chiave);
+              const manca = mancaAbilitazione.includes(a.chiave);
+              return (
+                <button key={a.chiave} type="button" aria-pressed={scelta}
+                  onClick={() => onCambia({ richiede: scelta ? (i.richiede ?? []).filter((x) => x !== a.chiave) : [...(i.richiede ?? []), a.chiave] })}
+                  className={cn("rounded-full px-2 py-0.5 text-[11px] ring-1", manca ? "bg-rose-50 text-rose-700 ring-rose-200" : scelta ? "bg-violet-50 text-violet-800 ring-violet-200" : "text-slate-500 ring-slate-200 hover:ring-slate-300")}>
+                  {a.nome}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[10px] text-slate-400">Si controlla sui corsi di sicurezza validi del Personale: se nessuno della squadra ce l'ha, la giornata lo segnala.</p>
+        </section>
+
         <section className="space-y-1">
           <div className="flex items-center justify-between gap-2">
             <h4 className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">

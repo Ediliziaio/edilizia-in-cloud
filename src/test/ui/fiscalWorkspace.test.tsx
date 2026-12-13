@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   fail: false,
   rejected: false,
   failRejected: false,
+  collisione: false,
   company: "company-a",
   permission: true,
 }));
@@ -71,8 +72,17 @@ vi.mock("@/integrations/supabase/client", () => ({
       };
       return chain;
     },
-    rpc: vi.fn(() => {
-      throw Error("RPC forbidden on navigation");
+    rpc: vi.fn((nome: string) => {
+      if (nome === "fattura_collisioni_da_verificare") return Promise.resolve({ data: [], error: null });
+      if (nome !== "fattura_iva_documenti_protetti") throw Error("RPC forbidden on navigation");
+      const request = {
+        abortSignal: () => request,
+        then: (resolve: (v: unknown) => void) => {
+          state.calls.push(nome);
+          return Promise.resolve({ data: state.rejected ? [] : [{ id: "s", tipo: "fattura", stato: "emessa", numero: "FPR 1", data_emissione: "2026-10-01", cliente_snapshot: { ragione_sociale: "Cliente" }, imponibile_totale: 100, iva_totale: 22, totale_documento: 122, riepilogo_iva: [{ aliquota_iva: "22", imponibile: 100, imposta: 22 }] }], error: state.collisione ? { message: "Documenti potenzialmente sovrapposti: riepilogo da verificare" } : state.fail || state.failRejected ? { message: "network failed" } : null }).then(resolve);
+        },
+      };
+      return request;
     }),
   },
 }));
@@ -112,6 +122,7 @@ beforeEach(() => {
   state.fail = false;
   state.rejected = false;
   state.failRejected = false;
+  state.collisione = false;
   state.company = "company-a";
   state.permission = true;
 });
@@ -123,9 +134,9 @@ describe("registro fiscale reale, senza scritture", () => {
     expect(screen.queryByText("0%")).toBeNull();
     expect(screen.queryByText(/^IVA documentale /)).toBeNull();
     expect(screen.getByText("0 documenti da verificare")).toBeVisible();
-    // documenti_fiscali: solo gli id delle fatture scartate dallo SDI, che il registro lascia fuori.
+    // La lettura IVA e il controllo delle fatture scartate avvengono nella stessa RPC.
     expect(new Set(state.calls)).toEqual(
-      new Set(["fatture_vendite_iva", "fatture_ricevute_periodo_iva", "documenti_fiscali", "iva_sezionali", "iva_protocolli"]),
+      new Set(["fattura_iva_documenti_protetti", "fatture_ricevute_periodo_iva", "iva_sezionali", "iva_protocolli", "iva_codici"]),
     );
     fireEvent.click(screen.getByRole("tab", { name: "Registro acquisti" }));
     expect(screen.getByTestId("url").textContent).toContain(
@@ -142,6 +153,13 @@ describe("registro fiscale reale, senza scritture", () => {
   });
   it("un errore nel controllo scarti impedisce di mostrare un registro incompleto", async () => {
     state.failRejected = true;
+    setup();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Dati fiscali non disponibili");
+    expect(screen.queryByText("FPR 1")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Esporta CSV" })).toBeNull();
+  });
+  it("una possibile collisione non mostra righe o totali incompleti", async () => {
+    state.collisione = true;
     setup();
     expect(await screen.findByRole("alert")).toHaveTextContent("Dati fiscali non disponibili");
     expect(screen.queryByText("FPR 1")).toBeNull();

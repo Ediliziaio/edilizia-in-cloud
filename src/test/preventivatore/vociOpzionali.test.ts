@@ -46,13 +46,24 @@ describe('tutti i punti che calcolano i totali portano opzionale', () => {
   const file: string[] = [];
   const scorri = (d: string) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) { if (n !== 'test') scorri(p); } else if (/\.tsx?$/.test(n) && !/\.test\./.test(n)) file.push(p); } };
   scorri(radice);
+  // Capture the complete source audit during collection, outside each test's
+  // timeout. Read every file once, retaining only matches and the eight hooks
+  // needed below instead of keeping the entire repository text in memory.
+  const moduliHook = ['Bagni', 'Climatizzazione', 'Elettrico', 'Termoidraulico', 'Pavimenti', 'Piscine', 'Ristrutturazione', 'Tetti'];
+  const percorsiHook = new Set(moduliHook.map(m => join(radice, 'hooks', `use${m}Progetto.ts`)));
+  const sorgentiHook = new Map<string, string>();
+  const colpevoli: string[] = [];
+  for (const percorso of file) {
+    const sorgente = readFileSync(percorso, 'utf8');
+    if (/costo_manodopera: \w+\.costo_manodopera,?\n\s*\}\)\)/.test(sorgente)) colpevoli.push(percorso);
+    if (percorsiHook.has(percorso)) sorgentiHook.set(percorso, sorgente);
+  }
   it('nessun letterale chiude dopo costo_manodopera senza opzionale', () => {
-    const colpevoli = file.filter(f => /costo_manodopera: \w+\.costo_manodopera,?\n\s*\}\)\)/.test(readFileSync(f, 'utf8')));
     expect(colpevoli).toEqual([]);
   });
   it('le letture dei hook per i totali selezionano opzionale', () => {
-    for (const m of ['Bagni', 'Climatizzazione', 'Elettrico', 'Termoidraulico', 'Pavimenti', 'Piscine', 'Ristrutturazione', 'Tetti']) {
-      const s = readFileSync(join(radice, 'hooks', `use${m}Progetto.ts`), 'utf8');
+    for (const m of moduliHook) {
+      const s = sorgentiHook.get(join(radice, 'hooks', `use${m}Progetto.ts`));
       expect(s, m).toMatch(/\.select\("capitolo_nome, quantita, prezzo_unitario, sconto_pct, costo_materiali, costo_manodopera[^"]*opzionale"\)/);
     }
   });

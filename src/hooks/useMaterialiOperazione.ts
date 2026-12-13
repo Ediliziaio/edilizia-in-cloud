@@ -1,3 +1,5 @@
+import { format } from "date-fns";
+import { operationalMaterialCoverage } from "@/lib/operations/materialCoverage";
 import { useQuery } from "@tanstack/react-query";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { loadMaterialCoverage } from "@/hooks/useMaterialProcurement";
@@ -116,11 +118,13 @@ async function completaArticoli(companyId: string, articoli: Articolo[], signal:
     if (righe) righe.push(riga);
     else perArticolo.set(riga.order_item_id, [riga]);
   }
+  const oggi = format(new Date(), "yyyy-MM-dd");
   return articoli.map(riga => {
     const righe = perArticolo.get(riga.id) ?? [];
     const acquisto = statoMateriale(riga, righe);
     return {
       ...riga, acquisto, piano: planMaterial(riga, righe),
+      coperturaOperativa: operationalMaterialCoverage(riga, { state: "ready", data: righe }, { today: oggi, dueDay: riga.data_fabbisogno }),
       oda: [...new Map(righe.map(r => [r.purchase_orders.id, r.purchase_orders])).values()],
       validazione: riga.phase_id ? validazione.get(riga.phase_id) ?? null : null,
       verifica: verificaDelMateriale(riga),

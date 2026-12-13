@@ -118,6 +118,11 @@ beforeAll(async () => {
   await db.exec(readFileSync(resolve(process.cwd(), MIGRAZIONE_B), "utf8"));
   await db.exec(readFileSync(resolve(process.cwd(), MIGRAZIONE_G), "utf8"));
   await db.exec(readFileSync(resolve(MIGRAZIONE_TRASPORTI), "utf8"));
+  await db.exec(`alter table public.tariffe_aziendali add column costo_default numeric, add column unita_fatturazione text;
+    alter table public.appalto_tariffe_commessa add column company_id uuid default '${C}';`);
+  const collegamento = readFileSync(resolve("supabase/migrations/20290901340000_listino_committente_prezzo_senza_collegamento.sql"), "utf8");
+  await db.exec(collegamento.slice(collegamento.indexOf("CREATE OR REPLACE FUNCTION private.nome_voce_normale"), collegamento.indexOf("-- La voce generale")));
+  await db.exec(readFileSync(resolve("supabase/migrations/20291213111000_prezzo_commessa_unita_e_ambiguita.sql"), "utf8"));
   await db.exec(`create trigger trg_rapportino_costo_manodopera before update on public.campo_rapportini
     for each row execute function public.fn_rapportino_costo_manodopera()`);
 }, 30_000);
@@ -171,11 +176,29 @@ describe("Fase 2 — il prezzo di una voce per una commessa", () => {
     await db.exec(`insert into public.appalto_tariffe_commessa (order_id, tariffa_id, prezzo_unitario) values ('${O_APP}', '${AT_APP}', 47)`);
     expect(await prezzo(O_APP, T_POSA)).toMatchObject({ fonte: "cantiere", prezzo: 47 });
   });
-  it("collegamento per id: una descrizione uguale nel listino del committente non basta", async () => {
+  it("il collegamento per ID prevale, il nome da solo richiede unità compatibile e unicità", async () => {
     await db.exec(`insert into public.appalto_tariffe (id, company_id, contratto_id, tariffa_id, descrizione, prezzo_unitario)
       values (gen_random_uuid(), '${C}', '${K_COMM}', null, 'Posa serramento', 1)`);
-    await db.exec(`update public.appalto_tariffe set tariffa_id = null where id = '${AT_COMM}'`);
+    expect(await prezzo(O_COMM, T_POSA)).toMatchObject({ fonte: "committente", prezzo: 45 });
+    await db.exec(`update public.appalto_tariffe set tariffa_id = null, descrizione = 'POSA-serramento', unita_misura = 'mq' where id = '${AT_COMM}'`);
+    expect(await prezzo(O_COMM, T_POSA)).toMatchObject({ fonte: "committente", prezzo: 1 });
+    await db.exec(`update public.appalto_tariffe set unita_misura = 'pz' where id = '${AT_COMM}'`);
+    expect(await prezzo(O_COMM, T_POSA)).toMatchObject({ fonte: "mancante", prezzo: null, abbinamento_ambiguo: true });
+    await db.exec(`update public.appalto_tariffe set unita_misura = 'mq' where contratto_id = '${K_COMM}'`);
     expect(await prezzo(O_COMM, T_POSA)).toMatchObject({ fonte: "generale", prezzo: 50 });
+  });
+  it("una deroga su una voce omonima non sostituisce una tariffa collegata per ID", async () => {
+    await db.exec(`with altra as (
+      insert into public.appalto_tariffe (id, company_id, contratto_id, tariffa_id, descrizione, prezzo_unitario)
+      values (gen_random_uuid(), '${C}', '${K_COMM}', null, 'Posa serramento', 1) returning id)
+      insert into public.appalto_tariffe_commessa (order_id, tariffa_id, prezzo_unitario)
+      select '${O_COMM}', id, 2 from altra`);
+    expect(await prezzo(O_COMM, T_POSA)).toMatchObject({ prezzo: 45, appalto_tariffa_id: AT_COMM });
+  });
+  it("non usa deroghe di altre aziende e legge il costo di riserva", async () => {
+    await db.exec(`insert into public.appalto_tariffe_commessa (company_id,order_id,tariffa_id,prezzo_unitario) values ('${ALTRA}','${O_COMM}','${AT_COMM}',1);
+      update public.tariffe_aziendali set costo_interno=0, costo_default=22, unita_fatturazione='kg' where id='${T_POSA}'`);
+    expect(await prezzo(O_COMM,T_POSA)).toMatchObject({ prezzo:45, costo_unitario:22, unita_generale:"kg" });
   });
   it("una voce di un'altra azienda non ha prezzo per questa commessa", async () => {
     expect(await prezzo(O_COMM, T_ALTRA)).toBeNull();

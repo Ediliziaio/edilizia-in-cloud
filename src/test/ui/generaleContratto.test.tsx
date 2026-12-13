@@ -141,6 +141,11 @@ describe("la scheda del contratto", () => {
     expect(screen.getByText(/Ritenuta nel registro/)).toBeVisible();
     expect(screen.getByRole("button", { name: /Link per il committente/ })).toBeVisible();
     expect(screen.getByRole("button", { name: /Crea fattura/ })).toBeVisible();
+    // Le voci del SAL: colonne a scelta e ordinamento col clic sulla testa.
+    expect(screen.getByRole("button", { name: "Colonne" })).toBeVisible();
+    const importo = screen.getByRole("button", { name: "Importo" });
+    fireEvent.click(importo);
+    expect(importo.closest("th")).toHaveAttribute("aria-sort", "ascending");
   });
 
   it("chi non può modificare legge soltanto", () => {

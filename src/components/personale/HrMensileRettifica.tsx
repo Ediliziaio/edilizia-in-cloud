@@ -12,15 +12,23 @@ import { Textarea } from "@/components/ui/textarea";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import type { CellaMensile } from "@/lib/personale/hrMensile";
 
-export function HrMensileRettifica({ profiloId, giorno, cella }: { profiloId: string; giorno: string; cella?: CellaMensile }) {
+export function HrMensileRettifica({ profiloId, giorno, cella, inizialmenteAperto = false, onSaved, onCancel, onPendingChange }: {
+  profiloId: string; giorno: string; cella?: CellaMensile; inizialmenteAperto?: boolean;
+  onSaved?: () => void; onCancel?: () => void; onPendingChange?: (pending: boolean) => void;
+}) {
   const t = useT();
   const id = useId();
   const companyId = useEffectiveCompanyId();
   const qc = useQueryClient();
-  const [aperto, setAperto] = useState(false);
+  const [aperto, setAperto] = useState(inizialmenteAperto);
   const g = cella?.giornata;
   const [stato, setStato] = useState<string>(g?.stato ?? "presente");
-  const [ore, setOre] = useState(g?.ore_lavorate != null ? String(g.ore_lavorate) : "");
+  // Senza giornata consolidata si parte dalle ore già approvate sui cantieri: l'ufficio
+  // conferma quello che il cantiere ha registrato invece di ribatterlo a mano.
+  const oreDaCantiere = (cella?.oreCantiere ?? []).filter(r => !r.pending)
+    .reduce((n, r) => (Math.round(n * 100) + Math.round(r.hours * 100)) / 100, 0);
+  const [ore, setOre] = useState(g?.ore_lavorate != null ? String(g.ore_lavorate)
+    : oreDaCantiere > 0 ? String(oreDaCantiere) : "");
   const [straordinario, setStraordinario] = useState(String(g?.ore_straordinario ?? 0));
   const [entrata, setEntrata] = useState(g?.prima_entrata?.slice(0, 5) ??
     cella?.timbrature.find(p => p.tipo === "entrata")?.ora_evento?.slice(0, 5) ?? "");
@@ -28,6 +36,8 @@ export function HrMensileRettifica({ profiloId, giorno, cella }: { profiloId: st
     cella?.timbrature.filter(p => p.tipo === "uscita").at(-1)?.ora_evento?.slice(0, 5) ?? "");
   const [motivo, setMotivo] = useState("");
   const azione = useMutation({
+    onMutate: () => { onPendingChange?.(true); },
+    onSettled: () => { onPendingChange?.(false); },
     mutationFn: async () => {
       if (!companyId) throw new Error(t("Azienda non disponibile"));
       const { error } = await supabase.rpc("hr_rettifica_giornata" as never, {
@@ -43,6 +53,7 @@ export function HrMensileRettifica({ profiloId, giorno, cella }: { profiloId: st
         qc.invalidateQueries({ queryKey: [key] })));
       setAperto(false);
       toast.success(t("Giornata HR aggiornata"));
+      onSaved?.();
     },
   });
   const registra = (event: FormEvent<HTMLFormElement>) => {
@@ -51,12 +62,12 @@ export function HrMensileRettifica({ profiloId, giorno, cella }: { profiloId: st
   };
 
   if (!aperto) return <Button size="sm" variant="outline" onClick={() => setAperto(true)}>
-    {g ? t("Rettifica giornata HR") : t("Registra giornata HR")}
+    {g ? t("Rettifica giornata HR") : oreDaCantiere > 0 ? t("Consolida le ore del cantiere") : t("Registra giornata HR")}
   </Button>;
   const stati = [...new Set([g?.stato ?? "presente", "presente", "assente"])];
   return <form className="space-y-3 rounded-lg border p-3" onSubmit={registra}>
     <h4 className="font-medium">{t("Aggiorna giornata HR")}</h4>
-    <p className="text-muted-foreground">{t("Il motivo e i valori precedenti sono registrati nello storico. Ferie, permessi e altre richieste si gestiscono da Richieste HR.")}</p>
+    <p className="text-muted-foreground">{t("Il motivo e i valori precedenti sono registrati nello storico. Per ferie e permessi usa la relativa sezione nelle Presenze.")}</p>
     <fieldset className="grid gap-3 sm:grid-cols-2" disabled={azione.isPending}>
       <div className="space-y-1">
         <Label htmlFor={`${id}-stato`}>{t("Stato della giornata")}</Label>
@@ -89,7 +100,7 @@ export function HrMensileRettifica({ profiloId, giorno, cella }: { profiloId: st
     {azione.isError && <p role="alert" className="text-destructive">{azione.error.message}</p>}
     <div className="flex flex-wrap gap-2">
       <Button type="submit" size="sm" disabled={azione.isPending || motivo.trim().length < 5}>{t("Salva giornata HR")}</Button>
-      <Button type="button" size="sm" variant="ghost" disabled={azione.isPending} onClick={() => setAperto(false)}>{t("Annulla")}</Button>
+      <Button type="button" size="sm" variant="ghost" disabled={azione.isPending} onClick={() => { setAperto(false); onCancel?.(); }}>{t("Annulla")}</Button>
     </div>
   </form>;
 }

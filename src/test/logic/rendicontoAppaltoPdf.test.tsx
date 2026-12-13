@@ -11,6 +11,7 @@ import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { NOTA_TOTALE_RENDICONTO, RendicontoAppaltoPDF, notaPerCommittente } from "@/components/orders/RendicontoAppaltoPDF";
 import { raggruppaPerCantiere, type RigaDaStampare } from "@/lib/appalto/fattura";
 import { giornaleDaAllegare, type CantiereAllegato, type RigaGiornaleDb } from "@/lib/appalto/giornaleAllegato";
+import { modelloPdfStandard, type ModelloPdf } from "@/lib/modelliPdf/catalogo";
 
 vi.setConfig({ testTimeout: 120_000 });
 
@@ -276,5 +277,72 @@ describe("il rendiconto dalla simulazione su Impresa Vulcano (10/11/2026)", () =
     const testata = (t: string) => t.slice(t.indexOf("Pag. 1 / 1"), t.indexOf("Rendiconto lavori in appalto"));
     expect(testata(altra.text)).not.toContain("Impresa Vulcano s.r.l.");
     expect(testata(vulcano.text)).not.toContain("Impresa Vulcano s.r.l.");
+  });
+});
+
+/**
+ * I Modelli PDF sul rendiconto d'appalto (lotto 2, 08/12/2026, lacuna M3). La rete di sicurezza è la
+ * prima prova: senza modello salvato il documento è quello di sempre.
+ */
+describe("il rendiconto d'appalto passa dai Modelli PDF", () => {
+  const props = (modello?: ModelloPdf) => ({
+    numero: 1, periodoDal: "2026-09-01", periodoAl: "2026-09-30", statoEtichetta: "Approvato",
+    azienda: { name: "Demo Azienda 2 S.r.l.", logo_url: null as string | null, colore: "#1e3a5f" },
+    committente: { ragione_sociale: "Edil Costruzioni Rossi S.r.l." },
+    contrattoNome: "Accordo quadro 2026",
+    cantieri: raggruppaPerCantiere(RIGHE, CANTIERI),
+    totale: 7550, ritenutaPct: 4, ritenuta: 302, netto: 7248,
+    note: "Rendiconto di settembre.",
+    societarie: ["Demo Azienda 2 S.r.l. · Via Esempio 1, Milano"],
+    ...(modello ? { modello } : {}),
+  });
+  const testo = async (modello?: ModelloPdf) => {
+    const buffer = await renderToBuffer(RendicontoAppaltoPDF(props(modello)));
+    const pdf = await getDocument({ data: new Uint8Array(buffer) }).promise;
+    const pagine: string[] = [];
+    for (let i = 1; i <= pdf.numPages; i++)
+      pagine.push((await (await pdf.getPage(i)).getTextContent()).items.map((it) => ("str" in it ? it.str : "")).join(" ").replace(/\s+/g, " ").trim());
+    return { testo: pagine.join(" "), raw: Buffer.from(buffer).toString("latin1"), pagine: pdf.numPages };
+  };
+
+  it("senza modello salvato esce come lo standard: stesso testo, stesse pagine", async () => {
+    const senza = await testo();
+    const standard = await testo(modelloPdfStandard("rendiconto_appalto"));
+    expect(senza.testo).toBe(standard.testo);
+    expect(senza.pagine).toBe(standard.pagine);
+    expect(senza.testo).toContain("Rendiconto lavori in appalto");
+    expect(senza.testo).toContain("Pag. 1 /");
+  });
+
+  it("col modello: titolo, testi, dicitura della firma, nota di pagina e carattere scelti", async () => {
+    const m: ModelloPdf = {
+      ...modelloPdfStandard("rendiconto_appalto"),
+      titolo: "RENDICONTO PERSONALIZZATO",
+      carattere: "times",
+      colore: "#165c55",
+      coloreRiquadri: "#edf5f3",
+      margine: 18,
+      dimensioneTesto: 10,
+      righeAlternate: true,
+      numerazione: false,
+      notaPagina: "Ufficio tecnico · tecnico@impresa.invalid",
+      introduzione: "Trasmettiamo il rendiconto dei lavori eseguiti.",
+      conclusione: "Restiamo a disposizione per ogni verifica.",
+      condizioni: "La firma vale come conferma delle quantità eseguite.",
+      etichettaFirma: "Per accettazione del committente",
+    };
+    const { testo: t, raw } = await testo(m);
+    for (const v of [m.titolo, m.introduzione, m.conclusione, m.condizioni, m.etichettaFirma, m.notaPagina])
+      expect(t).toContain(v);
+    expect(t).not.toContain("Rendiconto lavori in appalto");
+    // Numerazione spenta e carattere del modello: due scelte che prima non arrivavano qui.
+    expect(t).not.toContain("Pag. 1 /");
+    expect(raw).toContain("Times");
+  });
+
+  it("spenta la firma, lo spazio per l'accettazione sparisce", async () => {
+    const { testo: t } = await testo({ ...modelloPdfStandard("rendiconto_appalto"), mostraFirma: false });
+    expect(t).not.toContain("per accettazione");
+    expect(t).toContain("Netto da fatturare");
   });
 });

@@ -243,7 +243,8 @@ const STATUS_CHIPS: { key: StatusChip; label: string; icon: ReactNode; colorClas
 const STATUS_BADGE: Record<string, { label: string; className: string }> = {
   draft: { label: "Bozza", className: "bg-muted text-muted-foreground border-border" },
   published: { label: "Pubblicata", className: "bg-green-100 text-green-700 border-green-200 hover:bg-green-100" },
-  archived: { label: "Archiviata", className: "border text-muted-foreground" },
+  // Its own background: without it the Badge kept the primary blue with grey text (unreadable).
+  archived: { label: "Archiviata", className: "bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700" },
 };
 
 interface Props {

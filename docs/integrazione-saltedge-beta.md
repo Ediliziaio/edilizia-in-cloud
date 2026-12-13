@@ -14,7 +14,7 @@ Il controllo del primo push ha inoltre rilevato quattro versioni POS/Sicurezza p
 
 La modifica collega il widget Salt Edge V6 alle pagine reali Integrazioni e Tesoreria, alle tabelle bancarie esistenti e alla Prima Nota. Non introduce pagamenti. Il connettore e le migrazioni sono stati applicati soltanto al progetto beta isolato `lfwndyoxxgomdcbdlytm`; nessun rilascio o migrazione in produzione e nessun push su main. E' attiva una sola connessione Fake Bank, non una banca reale.
 
-Il portale inizialmente esaminato era in Pending, con applicazione denominata Domus Group Srl e callback non compilati. Durante il collaudo e' stata creata e autorizzata una Service key e configurati i callback beta. L'account resta Pending; nessuna richiesta Test/Live, contratto commerciale o servizio a pagamento Salt Edge attivato. Il test usa l'API Client con Customer identifier. Prima delle banche reali vanno confermati soggetto contraente e modello Client/Partner; per la lettura sotto licenza Salt Edge occorre concordare il Partner Programme.
+Il portale inizialmente esaminato era in Pending, con applicazione denominata con la ragione sociale di un'altra società e callback non compilati. Durante il collaudo e' stata creata e autorizzata una Service key e configurati i callback beta. L'account resta Pending; nessuna richiesta Test/Live, contratto commerciale o servizio a pagamento Salt Edge attivato. Il test usa l'API Client con Customer identifier. Prima delle banche reali vanno confermati soggetto contraente e modello Client/Partner; per la lettura sotto licenza Salt Edge occorre concordare il Partner Programme.
 
 ## Esito Del Collaudo Fake Bank
 

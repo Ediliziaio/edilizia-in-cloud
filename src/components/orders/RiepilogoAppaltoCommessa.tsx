@@ -79,6 +79,10 @@ export function RiepilogoAppaltoCommessa({
     euro: (v) => euro(v, true),
   });
 
+  // Commessa in appalto che va avanti coi SAL classici: stessi riquadri, parole dei SAL.
+  const daSal = totali.fonte === "sal";
+  const notaMargineSal = t("I SAL non portano i costi: li trovi in Margini e costi");
+
   const tonoMargine = marg.margine === null ? "text-white"
     : marg.margine < 0 ? "text-red-200"
       : totali.righeSenzaCosto > 0 ? "text-amber-200" : "text-emerald-200";
@@ -96,7 +100,7 @@ export function RiepilogoAppaltoCommessa({
       <div className={`grid grid-cols-2 gap-2 sm:gap-3 ${canViewAmounts && canViewMargins ? "md:grid-cols-4" : "sm:grid-cols-2"}`}>
         {canViewAmounts && <>
           <Riquadro
-            label={t("Rendicontato")}
+            label={daSal ? t("Maturato nei SAL") : t("Rendicontato")}
             value={caricamento ? "…" : euro(totali.rendicontato, true)}
             hint={accordo.nota}
             icon={<FileText className="h-3.5 w-3.5" />}
@@ -104,11 +108,13 @@ export function RiepilogoAppaltoCommessa({
             onClick={onApriRendiconto}
           />
           <Riquadro
-            label={t("Da rendicontare")}
-            value={caricamento ? "…" : euro(totali.daRendicontare, true)}
-            hint={totali.inBozza > 0 ? t("{importo} ancora in bozza", { importo: euro(totali.inBozza, true) }) : t("Lavoro fatto che il committente non ha visto")}
+            label={daSal ? t("SAL in bozza") : t("Da rendicontare")}
+            value={caricamento ? "…" : euro(daSal ? totali.inBozza : totali.daRendicontare, true)}
+            hint={daSal
+              ? (totali.inBozza > 0 ? t("Quota nuova, non ancora emessa") : t("Nessuna bozza aperta"))
+              : totali.inBozza > 0 ? t("{importo} ancora in bozza", { importo: euro(totali.inBozza, true) }) : t("Lavoro fatto che il committente non ha visto")}
             icon={<Banknote className="h-3.5 w-3.5" />}
-            tone={totali.daRendicontare > 0 ? "text-amber-200" : undefined}
+            tone={(daSal ? totali.inBozza : totali.daRendicontare) > 0 ? "text-amber-200" : undefined}
             onClick={onApriRendiconto}
           />
         </>}
@@ -116,7 +122,7 @@ export function RiepilogoAppaltoCommessa({
           <Riquadro
             label={t("Margine €")}
             value={caricamento ? "…" : marg.margine === null ? "—" : euro(marg.margine, true)}
-            hint={marg.nota}
+            hint={daSal && marg.margine === null ? notaMargineSal : marg.nota}
             icon={<TrendingUp className="h-3.5 w-3.5" />}
             tone={tonoMargine}
             onClick={onApriRendiconto}
@@ -124,7 +130,7 @@ export function RiepilogoAppaltoCommessa({
           <Riquadro
             label={t("Margine %")}
             value={caricamento ? "…" : marg.marginePct === null ? "—" : `${marg.marginePct.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`}
-            hint={marg.notaPct}
+            hint={daSal && marg.marginePct === null ? notaMargineSal : marg.notaPct}
             icon={<Percent className="h-3.5 w-3.5" />}
             tone={tonoMargine}
             onClick={onApriRendiconto}
@@ -137,8 +143,13 @@ export function RiepilogoAppaltoCommessa({
               {t("Verso il committente")}
             </span>
             <span className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-blue-100">
-              <span>{t("Chiuso nei rendiconti")} <strong className="text-white tabular-nums">{euro(totali.chiuso, true)}</strong></span>
-              <span>{t("Già fatturato")} <strong className="text-white tabular-nums">{euro(totali.fatturato, true)}</strong></span>
+              {daSal ? <>
+                {/* Le fatture dei SAL passano dalle rate: qui non si sommano, e uno 0 sarebbe falso. */}
+                <span>{t(totali.salEmessi === 1 ? "Nell'unico SAL emesso" : "Nei {n} SAL emessi", { n: totali.salEmessi ?? 0 })} <strong className="text-white tabular-nums">{euro(totali.chiuso, true)}</strong></span>
+              </> : <>
+                <span>{t("Chiuso nei rendiconti")} <strong className="text-white tabular-nums">{euro(totali.chiuso, true)}</strong></span>
+                <span>{t("Già fatturato")} <strong className="text-white tabular-nums">{euro(totali.fatturato, true)}</strong></span>
+              </>}
             </span>
             <span className="mt-1.5 block text-xs text-blue-100">
               {/* Gli incassi non si spezzano per cantiere: con la fatturazione

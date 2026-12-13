@@ -685,7 +685,10 @@ REGOLE OUTPUT:
 - Se un prodotto ha posa automatica definita nel listino → aggiungi una riga "posa" collegata con is_posa_di = client_temp_id della riga prodotto padre (puoi usare il nome univoco).
 - quantita deve essere un numero positivo ricavato dai dati forniti. Se non nota → null, mai 1 come riempitivo. Chiedi il dato mancante in "avvertenze".
 - Per le unità e le misure mancanti non inventare riferimenti o conversioni. Una foto non quotata non certifica misure.
-- In "avvertenze" elenca incertezze, match dubbi, prodotti non trovati nel listino.`;
+- In "avvertenze" elenca incertezze, match dubbi, prodotti non trovati nel listino.
+- SOLO QUELLO CHE È CHIESTO (07/12/2026): le righe coprono le lavorazioni e le forniture scritte nei LAVORI, con le loro pose e i materiali indispensabili. Lavori in più che ritieni utili (impianti, mobili, accessori, finiture) NON vanno tra le righe: mettili in "avvertenze" come «Da valutare: …». Esempio: «sostituzione di vaso, bidet e lavabo» = vaso, bidet, lavabo e la loro installazione, non un mobile bagno con specchio né il rifacimento degli impianti.
+- NIENTE DOPPIONI: se una lavorazione al mq o a corpo comprende già il materiale (es. «Massetto» al mq), non aggiungere il materiale sfuso a parte (sacchi, kg).
+- UNITÀ COERENTI COL PREZZO: la quantità va nell'unità del prezzo del listino (prezzo al kg → quantità in kg, non in sacchi).`;
     const systemPrompt = `${systemPromptBase}${fotoGuide}${outputSchema}`;
 
     // Build user message: include LISTINO FAMIGLIE solo se ci sono famiglie matchate.

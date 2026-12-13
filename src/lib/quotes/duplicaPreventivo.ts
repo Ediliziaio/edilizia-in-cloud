@@ -1,26 +1,9 @@
-/**
- * Duplica preventivo — la logica in un posto solo, per due gesti diversi:
- *
- *  - "Duplica": copia indipendente, titolo "(copia)", nessun legame col padre.
- *  - "Nuova revisione": stessa offerta che evolve — parent_quote_id punta
- *    all'originale e revision_number cresce tra i fratelli.
- *
- * In entrambi i casi la copia nasce BOZZA e senza storia: niente firme,
- * niente invii, niente scadenze ereditate. Il numero e' nuovo (RPC
- * generate_quote_number), le righe passano dalla stessa RPC atomica del
- * builder cosi' la gerarchia padre/figlio delle voci si ricostruisce intera.
- */
-import { supabase } from "@/integrations/supabase/client";
+/** Copie e revisioni indipendenti. La transazione e la numerazione sono server-side;
+ * il client conserva il nonce dell'intenzione quando una risposta è incerta.
+ * I builder puri restano disponibili per importazioni locali e test dei payload. */
+import { copiaPreventivoAtomica } from "./copiaPreventivoAtomica";
 import type { Json, Tables } from "@/integrations/supabase/types";
-import { allegaSchedeTecniche, type SchedaNonAllegata } from "@/lib/quotes/allegatiPreventivo";
-import { leggiAnalisiCostiPreventivo, salvaAnalisiCostiPreventivo } from "@/hooks/useAnalisiCostiPreventivo";
-
-/** Gli errori PostgREST sono oggetti semplici: si estrae un messaggio leggibile. */
-function comeErrore(e: unknown, fallback: string): Error {
-  if (e instanceof Error) return e;
-  const msg = (e as { message?: string } | null)?.message;
-  return new Error(msg || fallback);
-}
+import { type SchedaNonAllegata } from "@/lib/quotes/allegatiPreventivo";
 
 /** Campi che una copia NON deve mai ereditare. */
 const CAMPI_DA_AZZERARE = [
@@ -67,6 +50,9 @@ export interface OpzioniCopia {
   /** Numero revisione da assegnare (calcolato dal chiamante sui fratelli). */
   numeroRevisione?: number;
   conAnalisiCosti?: boolean;
+  requestId?: string;
+  mantieniCliente?: boolean;
+  conAllegati?: boolean;
 }
 
 /**
@@ -77,7 +63,7 @@ export function costruisciCopiaQuote(
   originale: Record<string, unknown>,
   opts: OpzioniCopia,
 ): Record<string, unknown> {
-  const copia: Record<string, unknown> = { ...originale };
+  const copia: Record<string, unknown> = structuredClone(originale);
   for (const campo of CAMPI_DA_AZZERARE) delete copia[campo];
   // La firma dal link legacy lascia la sua prova (nome, IP, impronta del documento,
   // consensi) in custom_field_values.prova_firma: una copia in bozza non è firmata.
@@ -130,7 +116,7 @@ export function costruisciPayloadRighe(
     misura_x: r.misura_x ?? null,
     misura_y: r.misura_y ?? null,
     family_id: r.family_id ?? null,
-    axis_selections: r.axis_selections ?? null,
+    axis_selections: r.axis_selections == null ? null : structuredClone(r.axis_selections),
     supplier_catalog_id: r.supplier_catalog_id ?? null,
     supplier_product_line_id: r.supplier_product_line_id ?? null,
     // la copia (e la revisione) restano legate alle stesse voci del computo
@@ -151,111 +137,8 @@ export interface EsitoCopia {
  * schede tecniche rimaste fuori (avvisoSchedeNonAllegate le mette in parole).
  * Fallisce rumorosamente: chi chiama mostra il toast.
  */
-export async function duplicaPreventivo(
-  quoteId: string,
-  companyId: string,
-  opts: OpzioniCopia,
-): Promise<EsitoCopia> {
-  const { data: originale, error: eQuote } = await supabase
-    .from("quotes")
-    .select("*")
-    .eq("id", quoteId)
-    .eq("company_id", companyId)
-    .single();
-  if (eQuote || !originale) throw comeErrore(eQuote, "Preventivo non trovato");
-
-  let numeroRevisione = opts.numeroRevisione;
-  if (opts.comeRevisione && numeroRevisione == null) {
-    // La radice della catena: se sto revisionando una revisione, i fratelli
-    // contano rispetto al capostipite, non al ramo intermedio.
-    const radiceId =
-      ((originale as Record<string, unknown>).parent_quote_id as string | null) ?? quoteId;
-    const { data: fratelli } = await (supabase as any)
-      .from("quotes")
-      .select("revision_number")
-      .eq("parent_quote_id", radiceId);
-    const massimo = Math.max(
-      0,
-      ...(((fratelli ?? []) as Array<{ revision_number: number | null }>).map(
-        (f) => Number(f.revision_number ?? 0),
-      )),
-    );
-    numeroRevisione = massimo + 1;
-    (opts as OpzioniCopia).numeroRevisione = numeroRevisione;
-    (originale as Record<string, unknown>).parent_quote_id = null; // gia' letto sopra
-    (originale as Record<string, unknown>).id = radiceId;
-  }
-
-  // Righe e allegati si leggono PRIMA di creare la copia: se una lettura non
-  // riesce ci si ferma senza aver creato niente, e chi riprova non fa doppioni.
-  const { data: righe, error: eRighe } = await supabase
-    .from("quote_items")
-    .select("*")
-    .eq("quote_id", quoteId)
-    .order("sort_order");
-  if (eRighe) throw comeErrore(eRighe, "Lettura righe non riuscita");
-  const costi = opts.comeRevisione && opts.conAnalisiCosti
-    ? await leggiAnalisiCostiPreventivo({ companyId, tipo: "preventivo", id: quoteId }) : null;
-
-  // Allegati PDF selezionati: si copiano i riferimenti, non i file.
-  const { data: allegati, error: eAllegati } = await supabase
-    .from("quote_pdf_attachments")
-    .select("material_id, sort_order, quote_pdf_materials(name)")
-    .eq("quote_id", quoteId);
-  if (eAllegati) throw comeErrore(eAllegati, "Lettura schede tecniche non riuscita");
-
-  const payloadQuote = costruisciCopiaQuote(originale as Record<string, unknown>, opts);
-
-  // created_by e' NOT NULL senza default: la copia la firma chi la crea.
-  const { data: sessione } = await supabase.auth.getUser();
-  if (!sessione?.user?.id) throw new Error("Sessione scaduta: accedi di nuovo.");
-  payloadQuote.created_by = sessione.user.id;
-
-  // Il numero lo dà solo il database (contatore sotto lock + indice univoco). Se la
-  // RPC non risponde ci si ferma, come nel builder: «OFF-<anno>-001» esiste quasi
-  // sempre già, e se il primo numero era stato purgato lo si riusava in silenzio.
-  const { data: numData, error: numErr } = await supabase.rpc("generate_quote_number", {
-    p_company_id: companyId,
-  });
-  if (numErr || !numData) {
-    throw comeErrore(numErr, "Impossibile assegnare il numero al preventivo: riprova.");
-  }
-  payloadQuote.quote_number = numData;
-
-  const { data: nuovo, error: eIns } = await (supabase as any)
-    .from("quotes")
-    .insert(payloadQuote)
-    .select("id")
-    .single();
-  if (eIns || !nuovo) throw comeErrore(eIns, "Creazione copia non riuscita");
-
-  if ((righe ?? []).length > 0) {
-    const { error: eRpc } = await supabase.rpc("save_quote_items_atomic", {
-      p_quote_id: nuovo.id,
-      p_company_id: companyId,
-      p_items: costruisciPayloadRighe(righe, !!costi),
-    });
-    if (eRpc) throw comeErrore(eRpc, "Copia righe non riuscita");
-  }
-
-  // Prima l'errore del database non si guardava: bastava una scheda rifiutata
-  // (dal 26/09 quella di un'altra azienda) e la copia le perdeva tutte, in
-  // silenzio. Ora le buone entrano e le altre tornano a chi chiama, che lo
-  // dice. Niente eccezione: la copia ormai esiste, e chi riprova ne farebbe
-  // un'altra.
-  const nonAllegate = await allegaSchedeTecniche(
-    nuovo.id as string,
-    (allegati ?? []).map((a) => ({
-      material_id: a.material_id,
-      sort_order: a.sort_order,
-      nome: a.quote_pdf_materials?.name ?? null,
-    })),
-  );
-
-  let analisiNonCopiata = false;
-  if (costi) {
-    try { await salvaAnalisiCostiPreventivo({ companyId, tipo: "preventivo", id: nuovo.id }, costi.analisi, 0); }
-    catch { analisiNonCopiata = true; }
-  }
-  return { id: nuovo.id as string, nonAllegate, ...(analisiNonCopiata ? { analisiNonCopiata } : {}) };
+/** No nonatomic fallback: the local schema migration must be installed on the selected backend. */
+export async function duplicaPreventivo(quoteId:string,companyId:string,opts:OpzioniCopia):Promise<EsitoCopia>{
+ return copiaPreventivoAtomica({companyId,tipo:'classico',sourceId:quoteId,requestId:opts.requestId,
+  opzioni:{comeRevisione:opts.comeRevisione,conAnalisiCosti:opts.conAnalisiCosti,mantieniCliente:opts.mantieniCliente,conAllegati:opts.conAllegati}});
 }

@@ -151,6 +151,11 @@ describe("il kit del marchio: si sceglie una volta in «Brand & Azienda»", () =
 });
 
 describe("dal modulo al documento", () => {
+  it.each(Object.values(MODULI_EDILI))("il PDF cliente $chiave esclude i margini anche se il modello li abilita", modulo => {
+    const dati = costruisciDatiEdile({ modulo, progetto: PROGETTO, template: {show_margine:true}, azienda:null, totali:TOTALI, media:[], capitoli:[] });
+    expect(dati.modello.mostraMargine).toBe(false);
+  });
+
   it.each(Object.entries(MODULI_EDILI))("CHECK-37: %s ricalcola le righe anche con importi salvati obsoleti", (_nome, modulo) => {
     const dati = costruisciDatiEdile({
       modulo, progetto: PROGETTO, template: {}, azienda: null, totali: TOTALI, media: [],

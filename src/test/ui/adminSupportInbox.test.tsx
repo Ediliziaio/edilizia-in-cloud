@@ -8,6 +8,7 @@ import { supportTicketDetails } from "@/components/admin/support/supportInbox";
 
 const fixture = vi.hoisted(() => ({
   canManageTickets: true,
+  superAdmin: true,
   replied: false,
   lookups: [] as string[],
   dates: {
@@ -19,7 +20,7 @@ const fixture = vi.hoisted(() => ({
 
 vi.mock("@/hooks/useSuperAdminPermissions", () => ({
   useSuperAdminPermissions: () => ({
-    permissions: { can_manage_companies: true, impersonation: true, super_admin: true, can_manage_tickets: fixture.canManageTickets },
+    permissions: { can_manage_companies: true, impersonation: true, super_admin: fixture.superAdmin, can_manage_tickets: fixture.canManageTickets },
   }),
 }));
 vi.mock("@/pages/admin/cs/CockpitTab", () => ({ CockpitTab: () => <p>Riepilogo clienti AI</p> }));
@@ -82,7 +83,8 @@ vi.mock("@/integrations/supabase/client", () => {
 });
 
 function LocationDisplay() {
-  return <output aria-label="URL della vista">{useLocation().search}</output>;
+  const location = useLocation();
+  return <><output aria-label="Percorso">{location.pathname}</output><output aria-label="URL della vista">{location.search}</output></>;
 }
 
 function openInbox(url = "/admin/cs") {
@@ -98,15 +100,26 @@ function openInbox(url = "/admin/cs") {
 }
 
 afterEach(cleanup);
-beforeEach(() => { fixture.canManageTickets = true; fixture.replied = false; fixture.lookups.length = 0; });
+beforeEach(() => { fixture.superAdmin = true; fixture.canManageTickets = true; fixture.replied = false; fixture.lookups.length = 0; });
 
 describe("Assistenza Clienti", () => {
+  it("converge sullo stesso elenco clienti per il superadmin conservando i filtri storici", async () => {
+    openInbox("/admin/cs?tab=lifecycle&q=Alfa&status=trial");
+    expect(await screen.findByLabelText("Percorso")).toHaveTextContent("/admin/aziende");
+    expect(screen.getByLabelText("URL della vista")).toHaveTextContent("q=Alfa&status=trial");
+  });
+  it("conserva l'ingresso aziende per l'assistenza senza privilegi superadmin", async () => {
+    fixture.superAdmin = false;
+    openInbox();
+    expect(await screen.findByRole("tab", { name: "Aziende" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Apri elenco clienti" })).not.toBeInTheDocument();
+  });
   it("apre i ticket attivi, mostra il titolo e mantiene visibile una conversazione fuori dalla finestra dei messaggi", async () => {
     openInbox();
     expect(await screen.findByRole("button", { name: /Apri ticket di Impresa Alfa/ }, { timeout: 5_000 })).toBeVisible();
     expect(screen.getByRole("tab", { name: "Ticket", selected: true })).toBeInTheDocument();
     expect(within(screen.getByRole("tablist", { name: "Sezioni assistenza clienti" })).getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "Ticket", "Priorità clienti", "Indicatori", "Aziende", "Avvio clienti", "Automazioni",
+      "Ticket", "Priorità clienti", "Indicatori", "Avvio clienti", "Automazioni",
     ]);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Assistenza Clienti");
     expect(screen.getByText("Importazione allegati")).toBeVisible();

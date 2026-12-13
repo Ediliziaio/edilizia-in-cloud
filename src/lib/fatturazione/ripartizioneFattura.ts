@@ -202,3 +202,72 @@ export function aperturaDallaCommessa(
   for (const b of gruppi.bolle) if (b.commessaProposta) for (const n of b.voci) scelte[n] = b.commessaProposta;
   return { modo: "per_bolla", scelte };
 }
+
+/**
+ * L4b (07/12/2026): voce per voce, che fine fa la merce. Lo stato viene da `fattura_voci_merce`
+ * (bolla della voce e sua consegna); qui si decide cosa dire accanto all'importo, secondo dove
+ * la ripartizione manda la voce. Per la merce comanda la bolla (FR4): se la ripartizione dice
+ * altro, lo si fa notare invece di tacere.
+ */
+export type StatoMerceVoce = "in_magazzino" | "in_cantiere" | "diviso" | "da_confermare" | "senza_bolla" | "bolla_non_attribuita" | "non_merce";
+export interface MerceVoce {
+  n: number; tipo: string | null; stato: StatoMerceVoce;
+  bolla_id: string | null; bolla_numero: string | null; riga_bolla: boolean;
+}
+export interface AvvisoMerce { testo: string; valori?: Record<string, string>; tono: "ok" | "attesa" | "attenzione" | "neutro"; bollaId?: string | null }
+
+/**
+ * Le righe salvate prima della classificazione non hanno `tipo_riga`: il database le tratta da
+ * merce. Qui si classificano al volo, e un trasporto o una spesa non legati a una riga di bolla
+ * tornano «non è merce». `da_decidere` resta merce: non si indovina.
+ */
+export function vociMerce(
+  righe: unknown,
+  risposta: { voci?: MerceVoce[] } | null | undefined,
+  classifica: (r: Record<string, unknown>) => { tipo: string } | null,
+): Map<number, MerceVoce> {
+  const grezze = new Map<number, Record<string, unknown>>();
+  if (Array.isArray(righe)) righe.forEach((r, i) => {
+    const x = (r ?? {}) as Record<string, unknown>;
+    grezze.set(Number(x.numero_linea) || i + 1, x);
+  });
+  const esito = new Map<number, MerceVoce>();
+  for (const m of risposta?.voci ?? []) {
+    let voce = m;
+    if (!m.tipo && !m.riga_bolla && m.stato !== "non_merce") {
+      const tipo = classifica(grezze.get(m.n) ?? {})?.tipo;
+      if (tipo && tipo !== "merce" && tipo !== "merce_probabile" && tipo !== "da_decidere") {
+        voce = { ...m, tipo, stato: "non_merce", bolla_id: null, bolla_numero: null };
+      }
+    }
+    esito.set(m.n, voce);
+  }
+  return esito;
+}
+
+export function avvisoMerceVoce(m: MerceVoce | undefined, aMagazzino: boolean): AvvisoMerce | null {
+  if (!m) return null;
+  const ddt = m.bolla_numero ?? "";
+  switch (m.stato) {
+    case "non_merce":
+      return aMagazzino ? { tono: "attenzione", testo: "Non è merce: a magazzino va solo il costo" } : null;
+    case "in_magazzino":
+      return aMagazzino
+        ? { tono: "ok", testo: "Entrata in magazzino · DDT {ddt}", valori: { ddt }, bollaId: m.bolla_id }
+        : { tono: "attenzione", testo: "La bolla {ddt} l'ha messa in magazzino: il costo va alla commessa quando esce", valori: { ddt }, bollaId: m.bolla_id };
+    case "in_cantiere":
+      return aMagazzino
+        ? { tono: "attenzione", testo: "La bolla {ddt} l'ha consegnata in cantiere: non entra in magazzino", valori: { ddt }, bollaId: m.bolla_id }
+        : { tono: "ok", testo: "Consegnata in cantiere · DDT {ddt}", valori: { ddt }, bollaId: m.bolla_id };
+    case "diviso":
+      return { tono: "neutro", testo: "Parte in magazzino, parte in cantiere · DDT {ddt}", valori: { ddt }, bollaId: m.bolla_id };
+    case "da_confermare":
+      return aMagazzino
+        ? { tono: "attesa", testo: "Entra in magazzino quando confermi la bolla {ddt}", valori: { ddt }, bollaId: m.bolla_id }
+        : { tono: "attesa", testo: "Bolla {ddt} da confermare", valori: { ddt }, bollaId: m.bolla_id };
+    case "senza_bolla":
+      return aMagazzino ? { tono: "attenzione", testo: "Solo il costo: senza bolla la merce non entra" } : null;
+    case "bolla_non_attribuita":
+      return aMagazzino ? { tono: "neutro", testo: "Di quale bolla sia non si sa: la merce entra con la conferma della sua bolla" } : null;
+  }
+}

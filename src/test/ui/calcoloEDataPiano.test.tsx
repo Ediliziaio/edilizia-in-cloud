@@ -28,3 +28,11 @@ it("imposta la data soltanto al salvataggio esplicito e conserva il modulo se la
   await waitFor(() => expect(chiudi).toHaveBeenCalled());
   expect(mock.imposta).toHaveBeenLastCalledWith({ ids: ["m1"], data: "2027-03-15" });
 });
+it.each(["Annulla", "Chiudi", "Escape"])("chiude con %s senza salvare date", async (azione) => {
+  const chiudi = vi.fn();
+  render(<DataPianoAcquisti id="m1" nome="Materiale" dataFase="2027-03-20" onChiudi={chiudi} />);
+  if (azione === "Escape") fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  else fireEvent.click(screen.getByRole("button", { name: azione }));
+  await waitFor(() => expect(chiudi).toHaveBeenCalled());
+  expect(mock.imposta).not.toHaveBeenCalled();
+});

@@ -31,14 +31,17 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { serveConMetricheRapida } from "../_shared/withMetricsRapida.ts";
 import { leggiImpostazionePiattaforma } from "../_shared/getPlatformSetting.ts";
-import { esitoDefinitivo, estraiIdentificativoSdi, leggiEsitoOpenapi, messaggioSdi } from "../_shared/sdiStatoOpenapi.ts";
-import { statoDopoEsito } from "../_shared/sdiInvioGuard.ts";
+import { esitoDefinitivo, leggiEsitoOpenapi, patchEsitoOpenapi } from "../_shared/sdiStatoOpenapi.ts";
+import { aggiornaStatoDaNotifica, COLONNE_NOTIFICA_SDI, STATI_NON_AGGIORNABILI_SDI, type NotificaDb } from "../_shared/sdiInvioGuard.ts";
 import { verifyCompanyAccess } from "../_shared/companyAuth.ts";
+import { puoGestireDocumento } from "../_shared/permessoDocumentoFiscale.ts";
+import { recuperaInvii, type RecuperoDb } from "../_shared/recuperoInvioSdi.ts";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
 );
+const dbNotifiche = supabase as unknown as NotificaDb;
 
 /** Documenti guardati per giro: tiene la chiamata lontana dai limiti. */
 const PER_GIRO = 40;
@@ -68,16 +71,19 @@ serveConMetricheRapida("sdi-stato-tick", async (req) => {
     (!!token && token === Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
   // «Aggiorna stato» dall'app: un utente, una fattura della sua azienda.
   let soloDocumento: string | null = null;
+  let recuperoAutorizzato = autorizzato;
   if (!autorizzato) {
-    const corpo = (await req.json().catch(() => null)) as { documento_id?: unknown } | null;
+    const corpo = (await req.json().catch((): null => null)) as { documento_id?: unknown } | null;
     const id = typeof corpo?.documento_id === "string" ? corpo.documento_id : "";
     if (!token || !/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "non autorizzato" }, 401);
     const { data: { user } } = await supabase.auth.getUser(token);
     if (!user) return json({ error: "non autorizzato" }, 401);
-    const { data: doc } = await supabase.from("documenti_fiscali").select("company_id").eq("id", id).maybeSingle();
+    const { data: doc } = await supabase.from("documenti_fiscali").select("company_id,tipo,stato").eq("id", id).is("deleted_at", null).maybeSingle();
     try {
       if (!doc) throw new Error("documento");
       await verifyCompanyAccess(supabase, user.id, doc.company_id);
+      recuperoAutorizzato = await puoGestireDocumento(token, doc.company_id, doc.tipo, req.headers.get("x-azienda-scheda"));
+      if (doc.stato === "in_invio" && !recuperoAutorizzato) throw new Error("permesso");
     } catch {
       return json({ error: "Accesso negato a questa fattura" }, 403);
     }
@@ -85,6 +91,11 @@ serveConMetricheRapida("sdi-stato-tick", async (req) => {
   }
 
   try {
+    const recupero = recuperoAutorizzato ? await recuperaInvii(supabase as unknown as RecuperoDb, async (meta, company) => {
+      if (meta.provider === "openapi") return ((await leggiImpostazionePiattaforma(meta.endpoint.includes("test.invoice.") ? "openapi_it_token_sandbox" : "openapi_it_token")) || "").trim();
+      const { data, error } = await supabase.from("anagrafica_azienda").select("sdi_api_key").eq("company_id", company).maybeSingle();
+      return error ? "" : String(data?.sdi_api_key || "");
+    }, soloDocumento ?? undefined) : { recuperati: 0, incerti: 0 };
     // Documenti trasmessi davvero (non in modalità manuale) e senza esito finale:
     // la consegna chiude le fatture tra privati, non quelle verso la PA.
     const tutti = [...DEFINITIVI, ...DEFINITIVI_TRA_PRIVATI].join(",");
@@ -92,8 +103,9 @@ serveConMetricheRapida("sdi-stato-tick", async (req) => {
     const inviate = () => {
       const q = supabase
         .from("documenti_fiscali")
-        .select("id, company_id, numero, sdi_id_trasmissione, sdi_stato, stato, trasmissione, tipo_cliente:cliente_snapshot->>tipo_cliente")
+        .select(COLONNE_NOTIFICA_SDI)
         .not("sdi_id_trasmissione", "is", null)
+        .not("stato", "in", `(${STATI_NON_AGGIORNABILI_SDI.join(",")})`)
         .eq("trasmissione", "sdi")
         .is("deleted_at", null)
         .gte("data_emissione", dal);
@@ -110,7 +122,7 @@ serveConMetricheRapida("sdi-stato-tick", async (req) => {
     const error = aperte.error ?? versoPa.error;
     if (error) return json({ error: error.message }, 500);
     const documenti = [...(aperte.data ?? []), ...(versoPa.data ?? [])].slice(0, PER_GIRO);
-    if (!documenti?.length) return json({ ok: true, guardati: 0 });
+    if (!documenti?.length) return json({ ok: true, guardati: 0, ...recupero });
 
     const tokenOpenapi = ((await leggiImpostazionePiattaforma("openapi_it_token")) || "").trim();
     if (!tokenOpenapi) return json({ ok: false, motivo: "token_mancante", guardati: 0 });
@@ -126,7 +138,8 @@ serveConMetricheRapida("sdi-stato-tick", async (req) => {
 
     for (const doc of documenti) {
       // Gli invii in modalità manuale hanno un id finto: non si chiede niente.
-      if (String(doc.sdi_id_trasmissione).startsWith("MAN-")) continue;
+      const trasmissione = doc.sdi_id_trasmissione;
+      if (!trasmissione || trasmissione.startsWith("MAN-")) continue;
       if (esitoDefinitivo(doc.sdi_stato, doc.tipo_cliente === "PA")) continue;
 
       let grezzo: unknown = null;
@@ -134,13 +147,13 @@ serveConMetricheRapida("sdi-stato-tick", async (req) => {
       try {
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 15_000);
-        const r = await fetch(`https://${base}/IT-invoices/${encodeURIComponent(doc.sdi_id_trasmissione!)}`, {
+        const r = await fetch(`https://${base}/IT-invoices/${encodeURIComponent(trasmissione)}`, {
           headers: { Authorization: `Bearer ${tokenOpenapi}` },
           signal: controller.signal,
         });
         clearTimeout(timeout);
         httpStatus = r.status;
-        grezzo = await r.json().catch(() => null);
+        grezzo = await r.json().catch((): null => null);
       } catch (e) {
         falliti++;
         console.error(`[sdi-stato-tick] ${doc.id}: ${String(e)}`);
@@ -158,7 +171,7 @@ serveConMetricheRapida("sdi-stato-tick", async (req) => {
           company_id: doc.company_id,
           documento_id: doc.id,
           provider: "openapi",
-          endpoint: `https://${base}/IT-invoices/${doc.sdi_id_trasmissione}`,
+          endpoint: `https://${base}/IT-invoices/${trasmissione}`,
           status_code: httpStatus,
           response_json: grezzo,
           detected_keys: grezzo && typeof grezzo === "object" ? Object.keys(grezzo as object) : [],
@@ -182,56 +195,36 @@ serveConMetricheRapida("sdi-stato-tick", async (req) => {
           company_id: doc.company_id,
           documento_id: doc.id,
           evento: "esito_non_riconosciuto",
-          sdi_id: doc.sdi_id_trasmissione,
+          sdi_id: trasmissione,
           messaggio: "openapi ha risposto con uno stato che non sappiamo tradurre",
           xml_content: JSON.stringify(grezzo).slice(0, 5000),
         });
         continue;
       }
 
-      if (esito.sdi_stato === (doc.sdi_stato ?? "")) continue;
-
-      const patch: Record<string, unknown> = {
-        sdi_stato: esito.sdi_stato,
-        sdi_notifica_tipo: esito.sdi_stato,
-      };
-      // L'esito dice com'è andata la trasmissione, non se il cliente ha pagato:
-      // su una fattura già incassata cambia sdi_stato e lo stato resta.
-      const stato = statoDopoEsito(doc.stato, esito.stato);
-      if (stato) patch.stato = stato;
-      // Il motivo dello scarto va sulla fattura: è lì che lo si legge per
-      // correggerla (prima finiva solo nello storico degli eventi).
-      // Solo la frase dello SDI (details.sdi_message): la fattura dice già «scartata».
-      if (esito.sdi_stato === "NS") {
-        patch.sdi_errori = [{ tipo: "NS", messaggio: messaggioSdi(grezzo) ?? "lo SDI non ha indicato il motivo" }];
-      }
-      if (esito.sdi_stato === "RC" || esito.sdi_stato === "EC01" || esito.sdi_stato === "DT") {
-        patch.sdi_data_consegna = new Date().toISOString();
-      }
-      // L'IdentificativoSdI, quando arriva, è quello che il webhook cerca.
-      const idSdi = estraiIdentificativoSdi(grezzo);
-      if (idSdi) patch.sdi_identificativo = idSdi;
-
-      const { error: upErr } = await supabase
-        .from("documenti_fiscali").update(patch).eq("id", doc.id);
+      const dataEsito = new Date().toISOString();
+      const { patch, error: upErr } = await aggiornaStatoDaNotifica(dbNotifiche, doc,
+        attuale => patchEsitoOpenapi(esito, grezzo, attuale, dataEsito));
       if (upErr) {
         falliti++;
         console.error(`[sdi-stato-tick] update ${doc.id}: ${upErr.message}`);
-        continue;
       }
+      if (!patch) continue;
 
       aggiornati++;
-      await supabase.from("sdi_log").insert({
-        company_id: doc.company_id,
-        documento_id: doc.id,
-        evento: "esito_sdi",
-        sdi_id: doc.sdi_id_trasmissione,
-        tipo_notifica: esito.sdi_stato,
-        messaggio: esito.messaggio,
-      });
+      if (patch.esitoCambiato) {
+        await supabase.from("sdi_log").insert({
+          company_id: doc.company_id,
+          documento_id: doc.id,
+          evento: "esito_sdi",
+          sdi_id: trasmissione,
+          tipo_notifica: esito.sdi_stato,
+          messaggio: esito.messaggio,
+        });
+      }
     }
 
-    return json({ ok: true, guardati: documenti.length, aggiornati, sconosciuti, falliti });
+    return json({ ok: true, guardati: documenti.length, aggiornati, sconosciuti, falliti, ...recupero });
   } catch (e) {
     return json({ error: String(e) }, 500);
   }

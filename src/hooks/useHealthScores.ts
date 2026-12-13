@@ -17,16 +17,18 @@ export interface ServerHealthScore {
   calculated_at: string;
 }
 
-export function useHealthScores() {
+export function useHealthScores(options?: { enabled?: boolean; scopeKey?: readonly unknown[] }) {
   return useQuery({
-    queryKey: queryKeys.healthScores.all,
-    queryFn: async () => {
+    queryKey: [...queryKeys.healthScores.all, ...(options?.scopeKey ?? [])],
+    enabled: options?.enabled ?? true,
+    queryFn: async ({ signal }) => {
       const { data, error } = await supabase
         .from("company_health_scores" as never)
         .select("*")
-        .order("score", { ascending: true });
+        .order("score", { ascending: true }).abortSignal(signal);
       if (error) throw error;
-      return (data || []) as unknown as ServerHealthScore[];
+      if (!Array.isArray(data)) throw new Error("Valutazioni non disponibili");
+      return data as unknown as ServerHealthScore[];
     },
     staleTime: 5 * 60 * 1000,
   });

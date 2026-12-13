@@ -10,6 +10,7 @@ import { giornoItaliano, ricercaDocumenti } from "@/lib/fatturazione/filtriDocum
 import { stornatoDellaFattura } from "@/lib/fatturazione/noteCredito";
 import { emessaMaiUscita, TIPI_NUMERO_FISCALE } from "@/lib/fatturazione/correggibile";
 import type { RichiestaCopiaDocumento } from "@/lib/fatturazione/duplicaDocumento";
+import { ConflittoDocumento, documentoInvariatoPerSalvataggio } from "@/lib/fatturazione/salvataggioVersionato";
 
 const DOCUMENTI_QUERY_TIMEOUT_MS = 12_000;
 // Nel listato bastano conteggi e prossima rata: gli eventuali allegati
@@ -20,7 +21,7 @@ const COLONNE_ELENCO = [
   "sdi_file_xml_url", "trasmissione", "imponibile_totale", "iva_totale", "totale_documento", "totale_da_pagare",
   "importo_pagato", "pagato_at", "documento_correlato_id", "ddt_fattura_id", "ddt_fatturato", "note_documento",
   "deleted_at", "created_at", "updated_at", "note_interne", "metodo_pagamento_nome", "ordine_id", "pdf_url",
-  "stornato", "elenco_allegati", "elenco_incasso", "elenco_prossima_scadenza", "commesse",
+  "stornato", "elenco_allegati", "elenco_incasso", "elenco_prossima_scadenza", "commesse", "incasso_esterno_da_verificare",
 ].join(",");
 
 // ─── Filters ──────────────────────────────────────────────────
@@ -58,9 +59,11 @@ export interface DocumentiFiscaliFilters {
 export function mapRow(row: Record<string, unknown>): DocumentoFiscale {
   return {
     id: row.id as string,
+    version: typeof row.version === "number" ? row.version : undefined,
     company_id: row.company_id as string,
     origine: (row.origine as DocumentoFiscale["origine"]) ?? "nativa",
     external_provider: row.external_provider as string | undefined,
+    incasso_esterno_da_verificare: row.incasso_esterno_da_verificare === true,
     commesse: (row.commesse ?? []) as DocumentoFiscale["commesse"],
     elenco_allegati: row.elenco_allegati == null ? undefined : Number(row.elenco_allegati),
     elenco_incasso: row.elenco_incasso as string | undefined,
@@ -132,6 +135,7 @@ export function mapRow(row: Record<string, unknown>): DocumentoFiscale {
     nome_banca: row.nome_banca as string | undefined,
     intestatario_conto: row.intestatario_conto as string | undefined,
     documento_correlato_id: row.documento_correlato_id as string | undefined,
+    fattura_riferimento: row.fattura_riferimento as DocumentoFiscale["fattura_riferimento"],
     ordine_id: row.ordine_id as string | undefined,
     riferimenti_ordine: (row.riferimenti_ordine ?? []) as unknown[],
     riferimenti_ddt: (row.riferimenti_ddt ?? []) as unknown[],
@@ -340,6 +344,8 @@ export function useDocumentoFiscale(id: string | undefined) {
 
 interface CreateDocumentoInput {
   daDdtId?: string;
+  daDdtIds?: string[];
+  opzioniDdt?: { tipo: "fattura" | "fattura_riepilogativa"; cliente_ddt_id: string; pagamento: "origine" | "da_definire" };
   daTicketId?: string;
   daCanone?: { contrattoId: string; dal: string; al: string };
   tipo: TipoDocumento;
@@ -355,9 +361,9 @@ interface CreateDocumentoInput {
 
 function useOperazioneCreazioneDocumento() {
   const companyId = useEffectiveCompanyId();
-  return async ({ daDdtId, daTicketId, daCanone, ...input }: CreateDocumentoInput, copia?: RichiestaCopiaDocumento) => {
+  return async ({ daDdtId, daDdtIds, opzioniDdt, daTicketId, daCanone, ...input }: CreateDocumentoInput, copia?: RichiestaCopiaDocumento) => {
     if (!companyId) throw new Error("Nessuna azienda selezionata");
-    if ([daDdtId, daTicketId, daCanone, copia].filter(Boolean).length > 1) throw new Error("Seleziona una sola origine per il documento");
+    if ([daDdtId, daDdtIds, daTicketId, daCanone, copia].filter(Boolean).length > 1) throw new Error("Seleziona una sola origine per il documento");
 
     // Ensure anagrafica_azienda exists for this company
     const { data: anaExists } = await supabase
@@ -434,6 +440,10 @@ function useOperazioneCreazioneDocumento() {
         ? await (supabase.rpc as unknown as (nome: string, args: { p_contratto: string; p_dal: string; p_al: string; p_dati: unknown }) => Promise<{ data: unknown; error: { message?: string } | null }>)('manutenzione_crea_fattura_canone', { p_contratto: daCanone.contrattoId, p_dal: daCanone.dal, p_al: daCanone.al, p_dati: input })
       : daTicketId
         ? await (supabase.rpc as unknown as (nome: string, args: { p_ticket: string; p_dati: unknown }) => Promise<{ data: unknown; error: { message?: string } | null }>)("assistenza_crea_fattura", { p_ticket: daTicketId, p_dati: input })
+      : daDdtIds
+        ? await supabase.rpc("documento_fattura_da_ddt_multipli" as never, {
+          p_company_id: companyId, p_ddt_ids: daDdtIds, p_opzioni: opzioniDdt,
+        } as never)
       : daDdtId
         ? await supabase.rpc("documento_fattura_da_ddt", {
           p_company_id: companyId, p_ddt_id: daDdtId, p_dati: input as never,
@@ -469,11 +479,11 @@ export function useCreateDocumento() {
         riutilizzata: creato.riutilizzata === true,
       });
     },
-    onSuccess: (doc, { daDdtId, daCanone, daTicketId }) => {
+    onSuccess: (doc, { daDdtId, daDdtIds, daCanone, daTicketId }) => {
       refreshFinancialQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: queryKeys.documentiFiscali.all });
       if (daCanone) queryClient.invalidateQueries({ queryKey: ['fatture-canone-manutenzione'] });
-      if (daDdtId && doc.riutilizzata) toast.info(doc.stato === "bozza" ? "Bozza del DDT aperta" : "Fattura del DDT aperta");
+      if ((daDdtId || daDdtIds) && doc.riutilizzata) toast.info(doc.stato === "bozza" ? "Bozza dei DDT aperta" : "Fattura dei DDT aperta");
       else if ((daCanone || daTicketId) && doc.riutilizzata) toast.info("Fattura già collegata: apro il documento esistente");
       else if (doc.riutilizzata) toast.info("Hai già una bozza aperta: completala o eliminala prima di crearne un'altra", { description: "Riprendi da dove eri rimasto." });
       else toast.success("Documento creato");
@@ -507,19 +517,40 @@ export function useUpdateDocumento() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ id, ...updates }: { id: string; [key: string]: unknown }) => {
+    mutationFn: async ({ id, originale, ...updates }: { id: string; originale?: DocumentoFiscale; [key: string]: unknown }) => {
       if (!companyId) throw new Error("Nessuna azienda selezionata");
+      const version = updates.version;
+      if (!Number.isSafeInteger(version) || Number(version) < 1) throw new ConflittoDocumento("Riapri il documento per leggere la versione aggiornata prima di salvare.");
 
-      const { data, error } = await supabase
+      const scrivi = (versione: number) => supabase
         .from("documenti_fiscali" as never)
-        .update({ ...updates, updated_at: new Date().toISOString() } as never)
+        .update({ ...updates, version: versione, updated_at: new Date().toISOString() } as never)
         .eq("id", id)
         .eq("company_id", companyId)
+        .eq("version", versione)
         .is("deleted_at", null)
         .select()
-        .single();
+        .maybeSingle<Record<string, unknown>>();
 
-      if (error) throw error;
+      let { data, error } = await scrivi(Number(version));
+
+      if (!data && !error && originale?.id === id && originale.company_id === companyId) {
+        const lettura = await supabase.from("documenti_fiscali" as never).select("*")
+          .eq("id", id).eq("company_id", companyId).is("deleted_at", null).maybeSingle<Record<string, unknown>>();
+        if (lettura.error) throw lettura.error;
+        const attuale = lettura.data && mapRow(lettura.data as Record<string, unknown>);
+        if (!attuale || !Number.isSafeInteger(attuale.version) || Number(attuale.version) <= Number(version)
+          || !documentoInvariatoPerSalvataggio(originale, attuale)) throw new ConflittoDocumento();
+        // Un solo tentativo, ancora vincolato alla versione appena letta e
+        // alle stesse policy. Una seconda modifica concorrente resta un conflitto.
+        ({ data, error } = await scrivi(Number(attuale.version)));
+      }
+
+      if (error) {
+        if (error.code === "40001" || error.code === "PT409") throw new ConflittoDocumento();
+        throw error;
+      }
+      if (!data) throw new ConflittoDocumento();
       return mapRow(data as Record<string, unknown>);
     },
     onSuccess: (doc) => {

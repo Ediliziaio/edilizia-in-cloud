@@ -46,7 +46,7 @@ import { useListinoDittaVoci } from "@/hooks/useListinoDittaVoci";
 import type { RigaElencoLavori } from "@/lib/subappaltatori/contrattoSubappaltoHtml";
 import type { ComposeContext } from "@/pages/azienda/email/components/EmailComposeDialog";
 import { AffidaContrattoDaCommessa, type ComputoDaLavorazioni } from "./AffidaContrattoDialog";
-import { useAffidamentiCommessa } from "./AffidaVociDialog";
+import { AffidaVociDialog, useAffidamentiCommessa } from "./AffidaVociDialog";
 import { ComputoSubappaltoAnteprima } from "./ComputoSubappaltoAnteprima";
 import { ContrattiSubappaltoCommessa } from "./ContrattiSubappaltoCommessa";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -268,6 +268,7 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
   const { registro, aggiorna, disponibile, carica, errore, riprova, salvaInCorso } = useRegistroSubappaltoLocale(companyId, orderId, user?.id);
   const misurate = useVociPrevisteFasi(orderId, true);
   const affidamenti = useAffidamentiCommessa(orderId);
+  const [ripartisci, setRipartisci] = useState(false);
   const datiContratti = useDatiAffidaContratto(orderId, companyId);
   const [scheda, setScheda] = useState<SchedaSubappalto>(apertura === "lavorazioni" || !disponibile ? "lavorazioni" : "offerte");
   const [composizione, setEditor] = useState<ComputoDaLavorazioni | "dalla-selezione" | undefined>(
@@ -316,7 +317,7 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
       situazione.inAffidamentoBozza > 0 && t("{q} {unita} assegnati in bozza", { q: misura.format(situazione.inAffidamentoBozza), unita }),
       situazione.residua > 0 && (unita === "a corpo" ? t("A corpo") : t(situazione.interna ? "{q} {unita} interni" : "{q} {unita} da affidare", { q: misura.format(situazione.residua), unita })),
     ].filter(Boolean).join(" · ");
-    return { ambito, ...situazione, dettaglio: importi };
+    return { ambito, ...situazione, dettaglio: situazione.attivita.length ? situazione.attivita.join(" · ") : importi };
   });
   const chiavi = new Set(righe.map((r) => r.ambito.id));
   const fasiSelezionate = new Set(ambiti.filter((a) => a.id === a.faseId).map((a) => a.id));
@@ -326,7 +327,7 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
   const aperte = registro.richieste.filter((r) => !(r.offerta?.contrattoId ?? r.contrattoId));
   const inAttesa = aperte.filter((r) => r.inviataIl && !r.offerta).length;
   const daCompletare = aperte.filter((r) => r.offerta && riepilogoOfferta(r.righe, r.offerta.prezzi).scoperte > 0).length;
-  const quotabili = righe.filter((r) => !r.interna && r.residua > 0);
+  const quotabili = righe.filter((r) => !r.interna && (r.residua > 0 || !!r.ambito.voceId));
   const computoSelezionato = (soloRichiesta: boolean, scelte: ReadonlyArray<{ ambito: AmbitoLavoro }>): ComputoDaLavorazioni => ({
     soloRichiesta,
     ambiti: scelte.length === 1 ? [scelte[0].ambito] : ambiti,
@@ -445,7 +446,7 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
           {!apri && disponibile && r.residua > 0 && <Button size="sm" variant="ghost" className="h-7" disabled={salvaInCorso} onClick={() => {
             void aggiorna({ tipo: "interno", interno: !r.interna, ambito: r.ambito.id }).catch((e: Error) => toast.error(e.message));
           }}>{r.interna ? t("Rimetti da quotare") : t("Lavoro interno")}</Button>}
-          {!apri && disponibile && !r.interna && r.residua > 0 && <Button size="sm" variant="outline" className="h-7" onClick={() => prepara(true, [r])}>{t("Chiedi preventivo")}</Button>}
+          {!apri && disponibile && !r.interna && (r.residua > 0 || !!r.ambito.voceId) && <Button size="sm" variant="outline" className="h-7" onClick={() => prepara(true, [r])}>{t("Chiedi preventivo")}</Button>}
         </div>
       </li>;
     })}
@@ -471,6 +472,10 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
   };
 
   return <section className="space-y-3" aria-label={t("Subappalto")}>
+        <Button size="sm" variant="outline" disabled={!misurate.data.length} onClick={() => setRipartisci(true)}>{t("Ripartisci tra più ditte")}</Button>
+        {ripartisci && <AffidaVociDialog orderId={orderId} companyId={companyId} voci={misurate.data} fasi={datiContratti.data.fasi}
+          onChiudi={() => setRipartisci(false)} onCambio={() => { void affidamenti.refetch(); void datiContratti.refetch(); }} />}
+
     <Tabs value={disponibile ? scheda : scheda === "offerte" ? "lavorazioni" : scheda}
       onValueChange={(valore) => { setUltimaBozza(undefined); setScheda(valore as SchedaSubappalto); }} activationMode="manual">
       <TabsList aria-label={t("Sezioni del subappalto")} className="h-auto w-full flex-wrap justify-start gap-1">
@@ -616,7 +621,7 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
           voci={misurate.data} affidamenti={affidamenti.data} inRicarica={datiContratti.isFetching || affidamenti.isFetching} />
       </TabsContent>
       {(scheda !== "offerte" || !disponibile) && <div className="mt-3 flex justify-end border-t pt-3">
-        <Button size="sm" disabled={!ambiti.length} onClick={() => prepara(false, quotabili)}>{t("Prepara contratto")}</Button>
+        <Button size="sm" disabled={!ambiti.length} onClick={() => prepara(false, righe.filter(r => !r.interna))}>{t("Prepara contratto")}</Button>
       </div>}
     </Tabs>
     {email && <Suspense fallback={<p role="status">{t("Apro l’email…")}</p>}>

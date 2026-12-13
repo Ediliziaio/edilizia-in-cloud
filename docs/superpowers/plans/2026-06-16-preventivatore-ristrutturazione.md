@@ -467,7 +467,7 @@ describe("seed listino", () => {
 
 **Files:** Create `src/components/ristrutturazione/RistrutturazionePDF.tsx`, `src/hooks/useRistrutturazionePDF.ts`
 
-- [ ] **Step 1:** `RistrutturazionePDF` = documento `@react-pdf/renderer` (come `SerramentoPDF`): copertina brandizzata → presentazione impresa (chi siamo, USP, testimonianze) → **computo per capitoli** (tabella: descrizione, UdM, qty, prezzo, importo; subtotale capitolo; totale/sconto/IVA/totale) → foto/render → cronoprogramma → condizioni → contatti. Colori dal template. Footer legale Domus Group; nessun claim server UE.
+- [ ] **Step 1:** `RistrutturazionePDF` = documento `@react-pdf/renderer` (come `SerramentoPDF`): copertina brandizzata → presentazione impresa (chi siamo, USP, testimonianze) → **computo per capitoli** (tabella: descrizione, UdM, qty, prezzo, importo; subtotale capitolo; totale/sconto/IVA/totale) → foto/render → cronoprogramma → condizioni → contatti. Colori dal template. Footer legale del titolare; nessun claim server UE.
 - [ ] **Step 2:** `useRistrutturazionePDF` = `downloadPDF`/`previewPDF` con dynamic import di `@react-pdf/renderer` + `RistrutturazionePDF` (pattern ESATTO di `useSerramentoPDF`: enrich dati → blob → anchor download / window.open, try/catch + toast). **Step 3: eslint+build. Step 4: Commit.**
 
 ### Task 22: `StepPdf`

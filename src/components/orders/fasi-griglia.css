@@ -12,18 +12,31 @@
 .sal-phase-workspace { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 10px; align-items: start; }
 .sal-phase-nav { border: 1px solid hsl(var(--border)); border-radius: 8px; overflow: hidden; }
 .sal-phase-nav-list { max-height: min(252px, 32dvh); overflow-y: auto; scrollbar-gutter: stable; }
-.sal-phase-nav button { display: block; width: 100%; padding: 6px 8px; text-align: left; font-size: 12px; border-bottom: 1px solid hsl(var(--border)); }
+.sal-phase-nav button, .sal-phase-nav-all { display: block; width: 100%; padding: 6px 8px; text-align: left; font-size: 12px; border-bottom: 1px solid hsl(var(--border)); }
 .sal-phase-nav button:last-child { border-bottom: 0; }
 .sal-phase-nav button:hover { background: hsl(var(--muted)); }
 .sal-phase-nav [aria-pressed="true"] { background: hsl(var(--primary) / .08); color: hsl(var(--primary)); }
-.sal-phase-nav .sal-phase-nav-all { font-weight: 600; border-bottom: 1px solid hsl(var(--border)); }
+.sal-phase-nav .sal-phase-nav-all { font-weight: 600; }
 .sal-phase-nav-all > span { float: right; }
 .sal-phase-nav-item > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sal-phase-nav-item small { display: flex; justify-content: space-between; gap: 4px; margin-top: 2px; color: hsl(var(--muted-foreground)); font-size: 11px; }
 .sal-phase-nav-item b { font-weight: 500; white-space: nowrap; }
+/* Non ancora scelta per oggi: resta nell'elenco (per aggiungerla con un clic) ma si vede che non è
+   nella tabella sotto, altrimenti sembra già lavorata come le altre. */
+.sal-phase-nav-item[data-selezionata="false"] { color: hsl(var(--muted-foreground)); }
+.sal-phase-nav-item[data-selezionata="false"] small { font-style: italic; }
 .sal-phase-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.sal-phase-tools > div { min-width: 180px; }
-.sal-phase-table-scroll { overflow-x: auto; border: 1px solid hsl(var(--border)); border-radius: 8px; }
+/* Solo il campo di ricerca: la scelta delle colonne, accanto, resta larga quanto la sua icona. */
+.sal-phase-tools > div:first-child { min-width: 180px; }
+/* Quella di sistema è sovrapposta, sottile o assente (mobile): la si nasconde perché sopra c'è
+   `BarraScorrimentoOrizzontale`, sempre visibile e uguale su ogni piattaforma. */
+.sal-phase-table-scroll {
+  overflow-x: auto;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  scrollbar-width: none;
+}
+.sal-phase-table-scroll::-webkit-scrollbar { display: none; }
 .sal-phase-table { width: 100%; min-width: 680px; table-layout: fixed; font-size: 12px; border-collapse: collapse; }
 .sal-col-quantity { width: 132px; }
 .sal-col-progress { width: 110px; }
@@ -81,7 +94,7 @@
   .sal-phase-workspace { grid-template-columns: 1fr; }
   .sal-phase-nav { display: flex; overflow-x: auto; }
   .sal-phase-nav-list { display: flex; max-height: none; overflow: visible; }
-  .sal-phase-nav button { flex: 0 0 170px; border-bottom: 0; border-right: 1px solid hsl(var(--border)); }
+  .sal-phase-nav button, .sal-phase-nav-all { flex: 0 0 170px; border-bottom: 0; border-right: 1px solid hsl(var(--border)); }
 }
 @media (max-width: 639px) {
   .sal-phase-nav[data-single="true"] { display: none; }

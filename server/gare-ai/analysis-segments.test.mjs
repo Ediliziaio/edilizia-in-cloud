@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { analyzeSegments, planAnalysisSegments } from './analysis-segments.mjs';
-import { contextText } from './inference.mjs';
+import { ANALYSIS_REVISION, contextText } from './inference.mjs';
 
 const page = (page, text) => ({ document_id:'doc', version:3, page, section:'Clausole',text });
 const answer = (id) => ({ summary:'', requirements:[{id}], required_documents:[], deadlines:[],
@@ -69,4 +70,27 @@ test('dopo la suddivisione riprende dalla prima parte rimasta senza rieseguire l
   return answer('2');
  }});
  assert.deepEqual(result.requirements.map(r=>r.id),['1','2']);
+});
+
+test('un checkpoint di una revisione precedente non riusa risultati con lo stesso testo', async () => {
+ const segments=[[page(1,'Clausola invariata')],[page(2,'Seconda clausola')]];
+ const legacy={
+  fingerprint:createHash('sha256').update(JSON.stringify(segments.map(contextText))).digest('hex'),
+  completed:1,pending:[{index:1,path:[]}],result:answer('proposta superata'),
+ };
+ const attempts=[];
+ let current;
+ const result=await analyzeSegments({segments,checkpoint:legacy,analyze:([item])=>{
+  attempts.push(item.page);
+  return answer(String(item.page));
+ },save:checkpoint=>current=structuredClone(checkpoint)});
+ assert.deepEqual(attempts,[1,2]);
+ assert.deepEqual(result.requirements.map(item=>item.id),['1','2']);
+ assert.equal(current.analysis_revision,ANALYSIS_REVISION);
+ assert.notEqual(current.fingerprint,legacy.fingerprint);
+
+ const reused=await analyzeSegments({segments,checkpoint:current,analyze(){
+  assert.fail('Un checkpoint corrente può riusare tutti i segmenti salvati');
+ }});
+ assert.deepEqual(reused,result);
 });
