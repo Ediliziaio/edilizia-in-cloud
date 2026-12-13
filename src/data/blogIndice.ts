@@ -49,6 +49,26 @@ export const blogIndice: BlogPostScheda[] = [
     }
   },
   {
+    "id": "eic-20261213-esportare-dati",
+    "slug": "esportare-dati-gestionale-edile-test-commessa",
+    "title": "Esportare i dati da un gestionale edile: la prova su una commessa",
+    "excerpt": "Verifica l’export di una commessa prima di scegliere un gestionale edile: ricostruisci fatture, incassi e allegati fuori dall’account.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "esportazione dati gestionale edile",
+      "archivio commessa",
+      "test software gestionale"
+    ],
+    "readTime": 10,
+    "coverImage": "/blog/covers/esportare-dati-gestionale-edile-test-commessa.jpg",
+    "publishedAt": "2026-12-13",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
     "id": "eic-20261212-riconciliare-acquisti",
     "slug": "riconciliare-ordine-ddt-fattura-fornitore",
     "title": "Come testare un gestionale edile con due consegne parziali",
