@@ -1,3 +1,4 @@
+import { ConsumiScorta } from "./ConsumiScorta";
 import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
 /**
  * Storico di un articolo di magazzino: i movimenti, e — per chi può vedere i costi —
@@ -100,20 +101,21 @@ export function StockMovementHistoryDialog({
   const canViewCosts = !permissions.isLoading && permissions.canViewCosts;
   // Le quantità si rileggono: chi apre la finestra passa l'articolo com'era in elenco, e dopo un'unione
   // («Unisci in questo») o un carico fatto altrove il riquadro in alto mostrerebbe ancora la giacenza vecchia.
-  const { data: quantitaVive } = useQuery({
-    queryKey: ["stock-articolo-quantita", item?.id],
+  const { data: quantitaVive, isSuccess: saldoLetto, isFetching: saldoInLettura } = useQuery({
+    queryKey: ["stock-articolo-quantita", item?.company_id, item?.id],
     enabled: !!item && open,
     queryFn: async () => {
       if (!item) return null;
-      const { data } = await supabase.from("warehouse_stock")
-        .select("quantity, quantity_available, quantity_reserved, updated_at").eq("id", item.id).maybeSingle();
+      const { data, error } = await supabase.from("warehouse_stock")
+        .select("quantity, quantity_available, quantity_reserved, updated_at").eq("company_id",item.company_id).eq("id", item.id).maybeSingle();
+      if (error) throw error;
       return (data ?? null) as Pick<StockItem, "quantity" | "quantity_available" | "quantity_reserved" | "updated_at"> | null;
     },
   });
   const articolo = item && quantitaVive ? { ...item, ...quantitaVive } : item;
 
   const { data: movements = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ["stock-movements", item?.id, canViewCosts],
+    queryKey: ["stock-movements", item?.id, canViewCosts, item?.company_id],
     queryFn: async () => {
       if (!item) return [];
       const { data: raw, error } = await supabase
@@ -122,7 +124,7 @@ export function StockMovementHistoryDialog({
           id, movement_type, quantity, notes, created_at, performed_by, rientro_commessa,
           order_item_id, order_id, lot_number${canViewCosts ? ", unit_cost" : ""}
         `)
-        .eq("stock_item_id", item.id)
+        .eq("company_id", item.company_id).eq("stock_item_id", item.id)
         .order("created_at", { ascending: false });
 
       if (error) throw error;
@@ -138,13 +140,14 @@ export function StockMovementHistoryDialog({
       if (orderItemIds.length > 0) {
         const { data: orderItems, error: orderError } = await supabase
           .from("order_items")
-          .select("id, order_id, order:orders(order_code)")
+          .select("id, order_id, order:orders!inner(order_code)")
+          .eq("order.company_id", item.company_id)
           .in("id", orderItemIds);
 
         if (orderError) throw orderError;
         if (orderItems) {
           for (const oi of orderItems) {
-            const orderCode = (oi as any).order?.order_code;
+            const orderCode = oi.order?.order_code;
             orderMap[oi.id] = orderCode || oi.order_id.slice(0, 8);
             commessaDaRiga[oi.id] = oi.order_id;
           }
@@ -251,6 +254,10 @@ export function StockMovementHistoryDialog({
         </DialogHeader>
 
         {articolo && <StockItemOverview item={articolo} supplierName={supplierName} sectionName={sectionName} warehouseName={warehouseName} inArrivo={inArrivo} arriviUnavailable={arriviUnavailable} canViewCosts={canViewCosts} />}
+        {open && articolo?.company_id && articolo.tracking_mode === "fungible" && articolo.unita_misura?.trim()
+          && permissions.canViewGiornaleLavori && permissions.canViewOrders && !permissions.isLoading &&
+          <ConsumiScorta key={articolo.id} item={articolo}
+            disponibile={saldoLetto && !saldoInLettura ? quantitaVive?.quantity_available : null} />}
 
         {item && <ArticoliDoppiCard item={item} />}
 

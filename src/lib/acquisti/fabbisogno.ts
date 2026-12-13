@@ -87,7 +87,8 @@ export function raggruppaPerUrgenza(righe: RigaFabbisogno[], oggi: string): Arra
   return ORDINE_URGENZA.filter((u) => gruppi.has(u)).map((u) => ({
     urgenza: u,
     righe: [...gruppi.get(u)!].sort((a, b) =>
-      (a.ordina_entro ?? "9999").localeCompare(b.ordina_entro ?? "9999")
+      Number(materialeConcluso(a)) - Number(materialeConcluso(b))
+      || (a.ordina_entro ?? "9999").localeCompare(b.ordina_entro ?? "9999")
       || (a.commessa ?? "").localeCompare(b.commessa ?? "")
       || a.name.localeCompare(b.name)),
   }));
@@ -110,7 +111,7 @@ export function linkMateriali(r: Pick<RigaFabbisogno, "order_id" | "phase_id">):
 
 /** Selezionabile per assegnare il fornitore o ordinare: c'è ancora da ordinare e non è già in un ordine. */
 export function selezionabile(r: RigaFabbisogno): boolean {
-  return !manodoperaDaVerificare(r) && !r.unita_diversa && r.residuo > 0 && ["da_ordinare", "in_offerta"].includes(r.stato);
+  return !manodoperaDaVerificare(r) && !r.unita_diversa && r.eccedenza === 0 && Number.isFinite(r.residuo) && r.residuo > 0 && ["da_ordinare", "in_offerta"].includes(r.stato);
 }
 
 /**
@@ -248,8 +249,23 @@ export function avanzamentoFasi(tutte: RigaFabbisogno[]): Map<string, { coperti:
     const k = r.fase?.trim() || "Senza fase";
     const a = esito.get(k) ?? { coperti: 0, totale: 0 };
     a.totale += 1;
-    if (r.residuo <= 0 || ["ordinato", "consegnato", "installato"].includes(r.stato)) a.coperti += 1;
+    if (!apertaFabbisogno(r)) a.coperti += 1;
     esito.set(k, a);
   }
   return esito;
+}
+
+// Lo stato riguarda la riga, non la chiusura dell’intera commessa.
+export function materialeConcluso(r: RigaFabbisogno) {
+  return r.stato === "installato" || r.stato === "consegnato";
+}
+
+export function motivoVerifica(r: RigaFabbisogno) {
+  if (r.unita_diversa) return "unita";
+  if (r.eccedenza > 0) return "eccedenza";
+  if (manodoperaDaVerificare(r)) return "manodopera";
+  if (r.verifica_acquisto?.stato === "da_verificare") return "tecnica";
+  if (r.stato === "ordinato") return "ordine";
+  if (r.stato === "in_bozza_oda") return "bozza";
+  return "altro";
 }

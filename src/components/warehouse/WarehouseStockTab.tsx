@@ -211,14 +211,14 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
 
   // Fetch stock items
   const { data: stockItems = EMPTY_STOCK, isLoading, isError, refetch } = useQuery({
-    queryKey: [...queryKeys.warehouse.stock(companyId), warehouseFilter],
+    queryKey: [...queryKeys.warehouse.stock(companyId), warehouseFilter, canViewCosts],
     queryFn: async () => {
       if (!companyId) return [];
       // tutte le pagine: con un .select() solo l'elenco si fermava a mille articoli
       return readAllOrderRows<StockItem>((da, a) => {
         let q = supabase
           .from("warehouse_stock")
-          .select("*")
+          .select(canViewCosts ? "*" : "id,company_id,name,description,quantity,quantity_available,quantity_reserved,min_stock_level,unita_misura,section_id,supplier_id,warehouse_id,barcode,internal_code,tracking_mode,requires_warranty,default_warranty_months,created_at,updated_at,article_family_id,reorder_quantity,last_delivery_date,last_lot_number,qr_generated_at")
           .eq("company_id", companyId)
           .order("name")
           .order("id");
@@ -789,7 +789,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
               </DropdownMenuContent>
             </DropdownMenu>
             {/* Il conteggio sta nella barra (26/11/2026): prima aveva una riga tutta sua. */}
-            <p className="col-span-2 whitespace-nowrap text-xs text-muted-foreground tabular-nums sm:col-span-1" aria-live="polite">{isLoading ? t("Caricamento articoli…") : isError ? t("Elenco non disponibile") : `${filtered.length} ${filtered.length === 1 ? "articolo" : "articoli"}${searchQuery || activeFilterCount ? " trovati" : ""}`}</p>
+            <p className="col-span-2 whitespace-nowrap text-xs text-muted-foreground tabular-nums sm:col-span-1" aria-live="polite">{isLoading ? t("Caricamento articoli…") : isError ? t("Elenco non disponibile") : filtered.length === 1 ? t("{n} articolo", { n: 1 }) : t("{n} articoli", { n: filtered.length })}</p>
           {aZeroNascosti > 0 ? (
             <Button size="sm" variant="ghost" className="h-8 px-2 text-xs text-muted-foreground underline underline-offset-4" onClick={() => cambiaMostraAZero(true)}>{t("Mostra anche {aZeroNascosti} a zero", { aZeroNascosti: String(aZeroNascosti ?? "") })}</Button>
           ) : mostraAZero && !searchQuery && metricFilter === "all" && lottoFilter === "all" && tuttiFiltrati.some((i) => eArticoloAZero(i, inArrivo)) ? (

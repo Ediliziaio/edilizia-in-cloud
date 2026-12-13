@@ -5,9 +5,9 @@
  * con 10 giorni di consegna → «ordina entro» 7 giorni fa, in ritardo.
  */
 import { describe, expect, it } from "vitest";
-import { residuoConScorta, ripartiScorta } from "@/lib/acquisti/scortaCondivisa";
+import { simulaDepositi, residuoConScorta, ripartiScorta } from "@/lib/acquisti/scortaCondivisa";
 import { quantitaDaOrdinare } from "@/lib/orders/createMaterialPurchaseOrder";
-import { selezionabile, giorniAlLimite, linkMateriali, raggruppaPerUrgenza, testoLimite, urgenza, type RigaFabbisogno } from "@/lib/acquisti/fabbisogno";
+import { avanzamentoFasi, selezionabile, giorniAlLimite, linkMateriali, raggruppaPerUrgenza, testoLimite, urgenza, type RigaFabbisogno } from "@/lib/acquisti/fabbisogno";
 
 const riga = (p: Partial<RigaFabbisogno>): RigaFabbisogno => ({
   order_item_id: "i", order_id: "o", commessa: "C-001", phase_id: "f", fase: "Isolamento", name: "EPS", unita_misura: "mq",
@@ -126,4 +126,27 @@ it("non distribuisce infissi solo perché hanno lo stesso nome e la stessa misur
   const a = riga({name:"Finestra PVC 2 ante 120x140",unita_misura:"pz",residuo:3});
   const b = {...a,order_id:"b",order_item_id:"b",residuo:5};
   expect(ripartiScorta([a,b],{quantity_available:15,min_stock_level:0,unita_misura:"pz"})).toBeNull();
+});
+
+describe("depositi e fabbisogno condiviso", () => {
+  const scorta = {id:"A",quantity_available:50,min_stock_level:10,unita_misura:"mq"};
+  const altra = {...scorta,id:"B",quantity_available:40};
+  it("100 richiesti, 20 già ordinati, 40 e 30 trasferibili, mancano 10", () => {
+    const piano = simulaDepositi([riga({ordinato:20,residuo:80})],[scorta,altra]);
+    expect(piano).toMatchObject({scoperto:10,totale:10,quote:[{prelievi:[{id:"A",quantita:40},{id:"B",quantita:30}]}]});
+  });
+  it("non usa due volte lo stesso deposito e non somma unità diverse", () => {
+    for(const s of [scorta,{...altra,unita_misura:"kg"},{...altra,quantity_available:null}]) {
+      expect(simulaDepositi([riga({})],[scorta,s])).toBeNull();
+    }
+  });
+  it("tiene il reintegro distinto, senza doppio utilizzo della disponibilità", () => {
+    const piano = simulaDepositi([riga({residuo:25}),riga({order_item_id:"j",residuo:20})],[scorta,{...altra,quantity_available:8}]);
+    expect(piano).toMatchObject({scoperto:5,reintegro:2,totale:7,quote:[{assegnabile:25},{assegnabile:15}]});
+  });
+  it("non considera coperti o acquistabili i residui in bozza o già ordinati", () => {
+    const rr = [riga({stato:"in_bozza_oda"}),riga({stato:"ordinato"})];
+    expect(avanzamentoFasi(rr).get("Isolamento")).toEqual({coperti:0,totale:2});
+    for (const r of rr) expect(simulaDepositi([r],[scorta])).toBeNull();
+  });
 });

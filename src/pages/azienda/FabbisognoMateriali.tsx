@@ -25,7 +25,7 @@ import { ODA_STATI_EMESSI } from "@/lib/odaStatus";
 import { prezzoNetto } from "@/lib/procurement/spendAnalysis";
 import { ETICHETTA_LIVELLO, proponiFornitori, type AnagraficaFornitore, type FornitoreProposto, type ProvaAcquisto, type ProvaListino } from "@/lib/acquisti/fornitoriSuggeriti";
 import { gruppiDaOrdinare, ordinabile } from "@/lib/acquisti/ordinaDalFabbisogno";
-import { manodoperaDaVerificare, apertaFabbisogno, avanzamentoFasi, differenze, nomeBreve, ETICHETTA_URGENZA, linkMateriali, raggruppaPerFase, raggruppaPerUrgenza, selezionabile, testoLimite, urgenza, type RigaFabbisogno, type Urgenza } from "@/lib/acquisti/fabbisogno";
+import { materialeConcluso, motivoVerifica, manodoperaDaVerificare, apertaFabbisogno, avanzamentoFasi, differenze, nomeBreve, ETICHETTA_URGENZA, linkMateriali, raggruppaPerFase, raggruppaPerUrgenza, selezionabile, testoLimite, urgenza, type RigaFabbisogno, type Urgenza } from "@/lib/acquisti/fabbisogno";
 import { ETICHETTA_STATO_MATERIALE, type StatoMateriale } from "@/lib/distinta/statoMateriale";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -69,9 +69,21 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
     && (fornitore === "tutti" || (r.supplier_id ?? "_nessuno") === fornitore)
     && parole.every(q => [r.name, r.commessa, r.fase, r.fornitore].some(v => v?.toLocaleLowerCase().includes(q))));
   const totali = raggruppaPerUrgenza(base, oggi);
-  const filtrate = vista === "tutte" ? base : base.filter(r => vista === "acquisti"
-    ? urgenza(r, oggi) !== "da_verificare" : urgenza(r, oggi) === vista);
-  const gruppi = vista === "tutte" ? totali : totali.filter(g => vista === "acquisti" ? g.urgenza !== "da_verificare" : g.urgenza === vista);
+  const [ambito, setAmbito] = useState<"aperte" | "concluse" | null>(null);
+  const [motivo, setMotivo] = useState<ReturnType<typeof motivoVerifica> | null>(null);
+  const verifiche = totali.find(g => g.urgenza === "da_verificare")?.righe ?? [];
+  const concluse = verifiche.filter(materialeConcluso).length;
+  const perStato = verifiche.filter(r => !ambito || materialeConcluso(r) === (ambito === "concluse"));
+  const controlli = perStato.filter(r => !motivo || motivoVerifica(r) === motivo);
+  const cause = {
+    unita: t("Unità diverse"), eccedenza: t("Eccedenza"), manodopera: t("Manodopera"),
+    tecnica: t("Dati tecnici"), ordine: t("Residuo ordine"), bozza: t("In bozza"), altro: t("Altro"),
+  };
+  const gruppi = totali.filter(g => vista === "tutte" || (vista === "acquisti"
+    ? g.urgenza !== "da_verificare" : g.urgenza === vista))
+    .map(g => g.urgenza === "da_verificare" ? { ...g, righe: controlli } : g)
+    .filter(g => g.righe.length);
+  const filtrate = vista === "tutte" ? base : gruppi.flatMap(g => g.righe);
   const conta = (u: Urgenza) => totali.find((g) => g.urgenza === u)?.righe.length ?? 0;
 
   const { canManagePurchasing, canEditOrders, canViewCosts, canViewWarehouse } = usePermissions();
@@ -84,8 +96,14 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
   const [limiti, setLimiti] = useState<Record<string, number>>({});
   const limiteGruppo = telefono ? 12 : 25;
   const filtriAttivi = !!ricerca || commessa !== "tutte" || fornitore !== "tutti" || vista !== "tutte";
+  function cambiaFiltro() {
+    setMotivo(null);
+    setAmbito(null);
+    setScelti(new Set());
+    setLimiti({});
+  }
   const azzera = () => {
-    setRicerca(""); setVista("tutte"); setCommessa("tutte"); setFornitore("tutti"); setScelti(new Set()); setLimiti({});
+    setRicerca(""); setVista("tutte"); setCommessa("tutte"); setFornitore("tutti"); cambiaFiltro();
   };
   const indicatori = [
     { id: "acquisti", nome: "Da ordinare", n: base.length - conta("da_verificare"), icona: ShoppingCart, tinta: "text-blue-700 bg-blue-50" },
@@ -174,8 +192,9 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
   const [conferma, setConferma] = useState(false);
   const ordina = useOrdinaDalFabbisogno();
   // Si contano solo le righe scelte che si vedono ancora e si possono ordinare.
-  const righeScelte = filtrate.filter((r) => scelti.has(r.order_item_id) && ordinabile(r));
-  const tutteScelte = filtrate.filter((r) => scelti.has(r.order_item_id) && selezionabile(r));
+  const nellElenco = orderId ? filtrate : gruppi.flatMap(g => g.righe.slice(0, limiti[g.urgenza] ?? limiteGruppo));
+  const righeScelte = nellElenco.filter((r) => scelti.has(r.order_item_id) && ordinabile(r));
+  const tutteScelte = nellElenco.filter((r) => scelti.has(r.order_item_id) && selezionabile(r));
   const senzaFornitoreScelte = tutteScelte.filter((r) => !r.supplier_id).length;
   const bozze = gruppiDaOrdinare(righeScelte);
   const cambia = (id: string, si: boolean) => setScelti((prima) => {
@@ -238,6 +257,7 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
         </div>
         <div className="flex flex-wrap gap-2">
           {canViewWarehouse && <Button asChild size="sm" variant="outline"><Link to="/azienda/magazzino"><Warehouse className="mr-2 size-4" />{t("Magazzino")}</Link></Button>}
+          {canViewWarehouse && <Button asChild size="sm" variant="outline"><Link to="/azienda/magazzino?scorta=minima"><ShoppingCart className="mr-2 size-4" />{t("Sotto scorta")}</Link></Button>}
           <Button asChild variant="outline" size="sm"><Link to="/azienda/impostazioni/acquisti-materiali"><Settings2 className="mr-2 size-4" />{t("Consegne e promemoria")}</Link></Button>
         </div>
       </header>}
@@ -246,7 +266,7 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
         <div role="group" aria-label={t("Filtra per priorità")} className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
           {indicatori.map(({ id, nome, n, icona: Icon, tinta }) => (
             <button type="button" key={id} aria-label={t(nome) + " " + (isLoading || isError ? "—" : n)} aria-pressed={vista === id} disabled={isLoading || isError}
-              onClick={() => { setVista(vista === id ? "tutte" : id); setScelti(new Set()); setLimiti({}); }}
+              onClick={() => { setVista(vista === id ? "tutte" : id); cambiaFiltro(); }}
               className={cn("flex items-center gap-2 rounded-xl border bg-card p-3 text-left shadow-sm transition hover:border-blue-400 focus-visible:ring-2 sm:gap-3 sm:p-4", vista === id && "border-blue-600 bg-blue-50/50 ring-1 ring-blue-600 dark:bg-blue-950")}>
               <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", tinta)}><Icon className="size-5" aria-hidden /></span>
               <span className="min-w-0"><span className="block text-xs font-medium text-muted-foreground sm:text-sm">{t(nome)}</span>
@@ -258,16 +278,16 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
           <div className="relative min-w-0 flex-[1_1_240px]">
             <Search aria-hidden className="absolute left-3 top-3 size-4 text-muted-foreground" />
             <Input type="search" className="h-10 pl-9" placeholder={t("Cerca materiale, commessa o fase…")} aria-label={t("Cerca nel fabbisogno")}
-              value={ricerca} onChange={e => { setRicerca(e.target.value); setScelti(new Set()); }} />
+              value={ricerca} onChange={e => { setRicerca(e.target.value); cambiaFiltro(); }} />
           </div>
-        {<Select value={commessa} onValueChange={v => { setCommessa(v); setScelti(new Set()); }}>
+        {<Select value={commessa} onValueChange={v => { setCommessa(v); cambiaFiltro(); }}>
           <SelectTrigger className="h-10 w-48 max-sm:w-full" aria-label={t("Commessa")}><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="tutte">{t("Tutte le commesse")}</SelectItem>
             {commesse.map(([id, codice]) => <SelectItem key={id} value={id}>{codice}</SelectItem>)}
           </SelectContent>
         </Select>}
-        <Select value={fornitore} onValueChange={v => { setFornitore(v); setScelti(new Set()); }}>
+        <Select value={fornitore} onValueChange={v => { setFornitore(v); cambiaFiltro(); }}>
           <SelectTrigger className="h-10 w-48 max-sm:w-full" aria-label={t("Fornitore")}><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="tutti">{t("Tutti i fornitori")}</SelectItem>
@@ -276,6 +296,30 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
         </Select>
           {filtriAttivi && <Button variant="ghost" size="sm" onClick={azzera}>{t("Azzera filtri")}</Button>}
         </div>
+        {vista === "da_verificare" && verifiche.length > 0 && (
+          <section aria-label={t("Da verificare")} className="space-y-2 rounded-xl border bg-card p-3">
+            <div className="flex flex-wrap gap-2">
+              {(["aperte", "concluse"] as const).map(stato => (
+                <Button key={stato} size="sm" aria-pressed={ambito === stato}
+                  aria-label={stato === "aperte" ? t("In corso") + " " + (verifiche.length - concluse) : t("Consegnati o installati") + " " + concluse} variant={ambito === stato ? "default" : "outline"}
+                  onClick={() => { cambiaFiltro(); setAmbito(ambito === stato ? null : stato); }}>
+                  {stato === "aperte" ? t("In corso") : t("Consegnati o installati")}
+                  <span className="ml-2 tabular-nums">{stato === "aperte" ? verifiche.length - concluse : concluse}</span>
+                </Button>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(Object.keys(cause) as Array<keyof typeof cause>).map(k => {
+                const n = perStato.filter(r => motivoVerifica(r) === k).length;
+                return n > 0 && <button key={k} type="button" aria-pressed={motivo === k}
+                  className="rounded-full border px-3 py-1.5 text-xs font-medium hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                  onClick={() => { setMotivo(motivo === k ? null : k); setScelti(new Set()); setLimiti({}); }}>
+                  {cause[k]} <strong className="ml-1 tabular-nums">{n}</strong>
+                </button>;
+              })}
+            </div>
+          </section>
+        )}
         {!isLoading && !isError && <div aria-live="polite" className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-2"><ListFilter className="size-4" />{filtrate.length === 1 ? t("1 riga") : t("{n} righe", { n: filtrate.length })} · {vista === "tutte" ? t("Tutte le priorità") : t(indicatori.find(i => i.id === vista)!.nome)}</span>
           {puoScegliere && !tutteScelte.length && filtrate.some(selezionabile) && <span>{t("Seleziona le righe per assegnare un fornitore o creare una bozza.")}</span>}
@@ -686,11 +730,11 @@ function Riga({ r, oggi, puoDatare, scelta, inCommessa }: {
         )}
       </div>
       <div className="min-w-0 text-xs tabular-nums">
-        {u === "da_verificare" ? <span className="font-medium text-amber-700 dark:text-amber-300">{r.unita_diversa ? t("Confronta le unità") : r.eccedenza > 0 ? t("Controlla l’eccedenza") : r.stato === "ordinato" ? t("Verifica il residuo dell’ordine") : t("Controlla la voce")}</span>
+        {u === "da_verificare" ? <span className="font-medium text-amber-700 dark:text-amber-300">{r.unita_diversa ? t("Confronta le unità") : r.eccedenza > 0 ? t("Controlla l’eccedenza") : r.stato === "ordinato" ? t("Verifica il residuo dell’ordine") : r.stato === "in_bozza_oda" ? t("Verifica la bozza") : t("Controlla la voce")}</span>
           : <p title={testoLimite(r.ordina_entro, oggi)} className={cn("font-semibold", u === "ritardo" && "text-red-700 dark:text-red-300")}>
             <span className="lg:hidden">{t("Ordina entro")} </span>{r.ordina_entro ? new Date(r.ordina_entro+"T12:00:00").toLocaleDateString(intlCampo(), {day:"2-digit", month:"short", year:"numeric"}) : t("Data da definire")}
           </p>}
-        {!(u === "da_verificare" && ["installato","consegnato"].includes(r.stato)) && <DataServe key={r.data_scritta ?? ""} r={r} puoDatare={puoDatare} />}
+        {!(u === "da_verificare" && materialeConcluso(r)) && <DataServe key={r.data_scritta ?? ""} r={r} puoDatare={puoDatare} />}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-1 max-lg:col-span-2">
         <Badge variant="outline" className="whitespace-nowrap bg-muted/40 font-normal">{stato}</Badge>

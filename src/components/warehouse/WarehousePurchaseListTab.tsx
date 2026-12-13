@@ -1,3 +1,9 @@
+import { importiAcquisto } from "@/lib/magazzino/acquistiAMano";
+import { arrotondaCentesimi } from "@/lib/numberUtils";
+import { Link } from "react-router-dom";
+import { linkMateriali } from "@/lib/acquisti/fabbisogno";
+import { usePermissions } from "@/hooks/usePermissions";
+import { useReorderPreview, daRiassortire } from "@/hooks/warehouse/useReorderPreview";
 import { useScopedStorage } from "@/hooks/warehouse/useScopedStorage";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -49,7 +55,7 @@ import { useAcquistiAMano } from "@/hooks/warehouse/useAcquistiAMano";
 import type { ManualPurchaseItem } from "@/lib/magazzino/acquistiAMano";
 import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
-import { STATUS_CONFIG, isSottoScorta } from "@/types/warehouse";
+import { STATUS_CONFIG } from "@/types/warehouse";
 import type { OrderItemStatus, StockItem, WarehouseItem } from "@/types/warehouse";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -81,11 +87,14 @@ type PurchaseRow = {
   completed?: boolean;
   meta: string;
   orderItemId?: string;
+  orderId?: string;
   orderCode?: string | null;
   customerName?: string | null;
 };
 
 type ProductSuggestion = {
+  warehouseId: string | null;
+  code?: string | null;
   id: string;
   name: string;
   supplierId: string | null;
@@ -102,6 +111,7 @@ interface WarehousePurchaseListTabProps {
   warehouseFilter?: string | null;
   onStatusChange?: (itemId: string, status: OrderItemStatus) => void;
   onRegisterArrival?: () => void;
+  onReorder?: () => void;
   readOnly?: boolean;
 }
 
@@ -195,14 +205,6 @@ function getDefaultPaymentTerm(paymentMethod?: string | null) {
   return "consegna";
 }
 
-function getDepositPercent(paymentTerm?: string | null) {
-  return paymentTerm === "30_70" ? 0.3 : 0.5;
-}
-
-function getManualTotal(item: Pick<ManualPurchaseItem, "quantity" | "unitCost" | "vatRate">) {
-  return Math.max(1, Number(item.quantity || 1)) * Math.max(0, Number(item.unitCost || 0)) * (1 + Math.max(0, Number(item.vatRate || 0)) / 100);
-}
-
 export default function WarehousePurchaseListTab({
   companyId,
   items,
@@ -211,12 +213,19 @@ export default function WarehousePurchaseListTab({
   warehouseFilter = null,
   onStatusChange,
   onRegisterArrival,
-  readOnly = false,
+  onReorder,
+  readOnly: solaLettura = false,
 }: WarehousePurchaseListTabProps) {
   const t = useT();
+  const permessi = usePermissions();
+  const mostraCosti = !permessi.isLoading && permessi.canViewCosts;
+  const { protocol, candidates, v3 } = useReorderPreview(companyId, warehouseFilter, mostraCosti);
   const { warehouses, defaultWarehouse } = useWarehouses(true);
   // La lista scritta a mano sta nel database (prima nel localStorage del browser).
-  const { voci: manualItems, setVoci: setManualItems } = useAcquistiAMano(companyId, readOnly);
+  const { voci: tutteManuali, setVoci: setManualItems, isError: manualError, isLoading: manualLoading, refetch } = useAcquistiAMano(companyId, solaLettura, mostraCosti);
+  const manualItems = useMemo(() => warehouseFilter
+    ? tutteManuali.filter(v => v.warehouseId === warehouseFilter) : tutteManuali, [warehouseFilter, tutteManuali]);
+  const readOnly = solaLettura || !mostraCosti || manualError || manualLoading;
   const [form, setForm] = useState(createEmptyForm);
   const [costInputMode, setCostInputMode] = useState<"unit" | "total">("unit");
   const [showProductSuggestions, setShowProductSuggestions] = useState(false);
@@ -281,10 +290,8 @@ export default function WarehousePurchaseListTab({
   }, []);
 
   const getPaymentDetail = useCallback((item: ManualPurchaseItem) => {
-    const total = getManualTotal(item);
+    const {acconto: deposit, saldo: balance} = importiAcquisto(item);
     if (item.paymentTerm === "acconto_saldo" || item.paymentTerm === "30_70") {
-      const deposit = total * getDepositPercent(item.paymentTerm);
-      const balance = total - deposit;
       return `${t(item.depositPaid ? "Acconto {importo} pagato" : "Acconto {importo} da pagare", { importo: formatCurrency(deposit) })} · ${t(item.balancePaid ? "Saldo {importo} pagato" : "Saldo {importo} da pagare", { importo: formatCurrency(balance) })}`;
     }
     return item.paid ? (item.paidDate ? t("Pagato il {data}", { data: item.paidDate }) : t("Pagato")) : t("Pagamento non registrato");
@@ -314,10 +321,12 @@ export default function WarehousePurchaseListTab({
 
     stockItems.forEach((item) => {
       const name = typeof item.name === "string" ? item.name.trim() : "";
-      const key = name.toLowerCase();
-      if (!key) return;
+      if (!name || (warehouseFilter && item.warehouse_id !== warehouseFilter)) return;
+      const key = "stock-" + item.id;
       suggestions.set(key, {
-        id: `stock-${item.id}`,
+        id: key,
+        warehouseId: item.warehouse_id ?? null,
+        code: item.internal_code || item.barcode,
         name,
         supplierId: item.supplier_id ?? null,
         quantity: Number(item.quantity ?? 0),
@@ -328,10 +337,11 @@ export default function WarehousePurchaseListTab({
 
     manualItems.forEach((item) => {
       const name = typeof item.name === "string" ? item.name.trim() : "";
-      const key = name.toLowerCase();
-      if (!key || suggestions.has(key)) return;
+      const key = JSON.stringify([name.toLowerCase(),item.supplierId,item.warehouseId]);
+      if (!name || suggestions.has(key)) return;
       suggestions.set(key, {
         id: `manual-${item.id}`,
+        warehouseId: item.warehouseId,
         name,
         supplierId: item.supplierId,
         quantity: null,
@@ -341,43 +351,39 @@ export default function WarehousePurchaseListTab({
     });
 
     return Array.from(suggestions.values()).sort((a, b) => a.name.localeCompare(b.name));
-  }, [manualItems, stockItems]);
+  }, [manualItems, stockItems, warehouseFilter]);
 
   const matchingSuggestions = useMemo(() => {
     const normalized = form.name.trim().toLowerCase();
     if (!normalized) return productSuggestions;
     return productSuggestions
-      .filter((suggestion) => suggestion.name.toLowerCase().includes(normalized));
+      .filter((suggestion) => [suggestion.name, suggestion.code].some(v => v?.toLowerCase().includes(normalized)));
   }, [form.name, productSuggestions]);
 
   const rows = useMemo<PurchaseRow[]>(() => {
-    // Sotto scorta con la stessa regola del resto del magazzino (isSottoScorta, 17/11/2026):
-    // il disponibile — giacenza meno impegnato — sotto il minimo. Prima qui si guardava la
-    // giacenza con «<=»: un articolo con 10 pezzi di cui 8 impegnati e minimo 5 non entrava
-    // nella lista acquisti, mentre il riquadro in alto lo contava come sotto scorta.
-    const stockRows = stockItems
-      .filter(isSottoScorta)
+    const visibili = new Set(stockItems.map(item => item.id));
+    const stockRows = daRiassortire(candidates.isError || protocol.isError ? [] : candidates.data ?? [], warehouseFilter, visibili)
       .map((item): PurchaseRow => {
-        const currentQty = Number(item.quantity_available ?? item.quantity ?? 0);
-        const minQty = Number(item.min_stock_level ?? 0);
-        const suggestedQty = Math.max(1, minQty - currentQty);
-        const unitCost = Number(item.unit_cost ?? 0);
+        const currentQty = item.available;
+        const minQty = item.minLevel;
+        const suggestedQty = item.suggested;
+        const unitCost = mostraCosti && !item.pricePending ? Number(item.unitCost ?? 0) : 0;
         return {
-          id: `stock-${item.id}`,
+          id: `stock-${item.stockItemId}`,
           source: "stock",
           name: item.name,
           quantity: suggestedQty,
-          supplierId: item.supplier_id ?? null,
-          warehouseId: item.warehouse_id ?? warehouseFilter ?? null,
+          supplierId: item.supplierId ?? null,
+          warehouseId: item.warehouseId ?? warehouseFilter ?? null,
           status: "da_ordinare",
           priority: currentQty <= 0 ? "alta" : "media",
           dueDate: null,
-          notes: `Disponibili ${currentQty} / soglia ${minQty}`,
+          notes: `Disponibili ${currentQty} / soglia ${minQty}` + (v3 ? ` · In bozze / ordini ${item.incoming}` : ""),
           estimatedCost: unitCost > 0 ? unitCost * suggestedQty : null,
           isPaid: false,
           paymentState: "unknown",
           paymentLabel: "pagamento da definire",
-          paymentDetail: "Non ancora collegato a un ordine fornitore",
+          paymentDetail: "pagamento da definire",
           meta: "riordino per scorta minima",
         };
       });
@@ -410,6 +416,7 @@ export default function WarehousePurchaseListTab({
           paymentDetail: "Gestito nella commessa/ordine fornitore",
           meta: "fabbisogno collegato a commessa",
           orderItemId: item.id,
+          orderId: item.order.id,
           orderCode: item.order.order_code ?? null,
           customerName: customerName || null,
         };
@@ -417,7 +424,7 @@ export default function WarehousePurchaseListTab({
 
     const manualRows = manualItems
       .map((item): PurchaseRow => {
-        const estimatedCost = Number(item.unitCost ?? 0) > 0 ? getManualTotal(item) : null;
+        const estimatedCost = Number(item.unitCost ?? 0) > 0 ? importiAcquisto(item).totale : null;
         return {
           id: item.id,
           source: "manual",
@@ -441,9 +448,9 @@ export default function WarehousePurchaseListTab({
           ].filter(Boolean).join(" · "),
           estimatedCost,
           isPaid: getPaymentDone(item),
-          paymentState: getPaymentState(item),
-          paymentLabel: getPaymentLabel(item),
-          paymentDetail: getPaymentDetail(item),
+          paymentState: mostraCosti ? getPaymentState(item) : "unknown",
+          paymentLabel: mostraCosti ? getPaymentLabel(item) : "—",
+          paymentDetail: mostraCosti ? getPaymentDetail(item) : "",
           completed: item.completed,
           meta: "inserito manualmente",
         };
@@ -455,7 +462,7 @@ export default function WarehousePurchaseListTab({
       if (priorityDelta !== 0) return priorityDelta;
       return (a.dueDate ?? "9999-12-31").localeCompare(b.dueDate ?? "9999-12-31");
     });
-  }, [getPaymentDetail, getPaymentDone, getPaymentLabel, getPaymentState, items, manualItems, stockItems, warehouseFilter]);
+  }, [getPaymentDetail, getPaymentDone, getPaymentLabel, getPaymentState, items, manualItems, stockItems, warehouseFilter, candidates.data, candidates.isError, protocol.isError, mostraCosti, v3]);
 
   const filteredRows = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -476,8 +483,8 @@ export default function WarehousePurchaseListTab({
 
   const totals = useMemo(() => {
     const urgent = rows.filter((row) => row.priority === "alta").length;
-    const estimated = rows.reduce((sum, row) => sum + (row.estimatedCost ?? 0), 0);
-    const toPay = rows.reduce((sum, row) => sum + (row.paymentState === "paid" ? 0 : row.estimatedCost ?? 0), 0);
+    const estimated = rows.reduce((sum, row) => sum + (row.status === "da_ordinare" ? row.estimatedCost ?? 0 : 0), 0);
+    const toPay = arrotondaCentesimi(manualItems.reduce((sum, item) => sum + importiAcquisto(item).residuo, 0));
     return {
       total: rows.length,
       urgent,
@@ -487,22 +494,23 @@ export default function WarehousePurchaseListTab({
       estimated,
       toPay,
     };
-  }, [rows]);
+  }, [rows, manualItems]);
 
-  const visibleSelectionKey = filteredRows.map(row=>row.id).join("|");
+  const selezionabili = filteredRows.filter(r => r.source !== "stock");
+  const visibleSelectionKey = selezionabili.map(row=>row.id).join("|");
   const [selectionKey,setSelectionKey] = useState(visibleSelectionKey);
   if(selectionKey!==visibleSelectionKey){
     setSelectionKey(visibleSelectionKey);
-    const visibleIds=new Set(filteredRows.map(row=>row.id));
+    const visibleIds=new Set(selezionabili.map(row=>row.id));
     setSelectedRowIds(current=>new Set([...current].filter(id=>visibleIds.has(id))));
   }
 
   const selectedRows = useMemo(
-    () => filteredRows.filter((row) => selectedRowIds.has(row.id)),
+    () => filteredRows.filter((row) => row.source !== "stock" && selectedRowIds.has(row.id)),
     [filteredRows, selectedRowIds],
   );
 
-  const allFilteredSelected = filteredRows.length > 0 && filteredRows.every((row) => selectedRowIds.has(row.id));
+  const allFilteredSelected = selezionabili.length > 0 && selezionabili.every((row) => selectedRowIds.has(row.id));
   const hasPartialSelection = selectedRowIds.size > 0 && !allFilteredSelected;
 
   const toggleRowSelection = (rowId: string) => {
@@ -520,7 +528,7 @@ export default function WarehousePurchaseListTab({
     setSelectedRowIds((current) => {
       if (allFilteredSelected) return new Set();
       const next = new Set(current);
-      filteredRows.forEach((row) => next.add(row.id));
+      selezionabili.forEach((row) => next.add(row.id));
       return next;
     });
   };
@@ -576,24 +584,6 @@ export default function WarehousePurchaseListTab({
     setAddDialogOpen(true);
   };
 
-  const openAddDialogFromRow = (row: PurchaseRow) => {
-    if (readOnly) return;
-    setForm({
-      ...createEmptyForm(),
-      name: row.name,
-      quantity: Math.max(1, Number(row.quantity || 1)),
-      supplierId: row.supplierId,
-      warehouseId: row.warehouseId ?? warehouseFilter ?? defaultWarehouse?.id ?? null,
-      priority: row.priority,
-      dueDate: row.dueDate ?? "",
-      notes: [row.meta, row.notes].filter(Boolean).join(" · "),
-      unitCost: row.estimatedCost ? row.estimatedCost / Math.max(1, Number(row.quantity || 1)) : 0,
-    });
-    setCostInputMode("unit");
-    setShowProductSuggestions(false);
-    setAddDialogOpen(true);
-  };
-
   const updateRowStatus = (
     row: PurchaseRow,
     status: PurchaseStatus,
@@ -623,12 +613,10 @@ export default function WarehousePurchaseListTab({
       ...current,
       name: suggestion.name,
       supplierId: suggestion.supplierId,
-      paymentMethod: supplierPaymentMethod || current.paymentMethod,
-      paymentTerm: supplierPaymentMethod ? getDefaultPaymentTerm(supplierPaymentMethod) : current.paymentTerm,
-      unitCost: suggestion.unitCost ?? current.unitCost,
-      notes: suggestion.source === "stock"
-        ? `Giacenza attuale: ${suggestion.quantity ?? 0}${suggestion.unitCost ? ` · costo indicativo ${formatCurrency(suggestion.unitCost)}` : ""}`
-        : current.notes,
+      paymentMethod: supplierPaymentMethod || null,
+      paymentTerm: supplierPaymentMethod ? getDefaultPaymentTerm(supplierPaymentMethod) : "consegna",
+      unitCost: suggestion.unitCost ?? 0,
+      warehouseId: suggestion.warehouseId ?? current.warehouseId,
     }));
     setShowProductSuggestions(false);
   };
@@ -638,8 +626,8 @@ export default function WarehousePurchaseListTab({
     setForm((current) => ({
       ...current,
       supplierId,
-      paymentMethod: supplierPaymentMethod || current.paymentMethod,
-      paymentTerm: supplierPaymentMethod ? getDefaultPaymentTerm(supplierPaymentMethod) : current.paymentTerm,
+      paymentMethod: supplierPaymentMethod || null,
+      paymentTerm: supplierPaymentMethod ? getDefaultPaymentTerm(supplierPaymentMethod) : "consegna",
     }));
   };
 
@@ -679,8 +667,8 @@ export default function WarehousePurchaseListTab({
   const paymentTermLabel = PAYMENT_TERMS.find((term) => term.value === form.paymentTerm)?.label ?? "Da definire";
   const depositPercent = form.paymentTerm === "30_70" ? 0.3 : 0.5;
   const balancePercent = 1 - depositPercent;
-  const depositAmount = formTotal * depositPercent;
-  const balanceAmount = formTotal - depositAmount;
+  const depositAmount = arrotondaCentesimi(arrotondaCentesimi(formTotal) * depositPercent);
+  const balanceAmount = arrotondaCentesimi(arrotondaCentesimi(formTotal) - depositAmount);
 
   const getUnitCostFromTotal = (total: number, quantity = formQuantity, vatRate = formVatRate) => {
     const vatFactor = 1 + Math.max(0, Number(vatRate || 0)) / 100;
@@ -726,7 +714,15 @@ export default function WarehousePurchaseListTab({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 md:grid-cols-4">
+      {manualError && <p role="alert">{t("Dati non disponibili")} <Button variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button></p>}
+      {dismissedRowIds.size > 0 && <Button variant="outline" size="sm" onClick={() => setDismissedRowIds(new Set())}>{t("Mostra tutti gli articoli")}</Button>}
+      {protocol.isError || candidates.isError ? (
+        <div role="alert" className="rounded-lg border border-amber-300 p-3 text-sm">
+          {t("Impossibile verificare il fabbisogno.")} <Button size="sm" variant="outline"
+            onClick={() => { if (protocol.isError) void protocol.refetch(); else void candidates.refetch(); }}>{t("Riprova")}</Button>
+        </div>
+      ) : !candidates.isSuccess && <p role="status">{t("Verifica giacenze e ordini aperti…")}</p>}
+      <div className={cn("grid gap-3", mostraCosti ? "md:grid-cols-4" : "md:grid-cols-2")}>
         <Card className="border-l-4 border-l-slate-300">
           <CardContent className="p-4">
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("Da acquistare")}</p>
@@ -741,20 +737,22 @@ export default function WarehousePurchaseListTab({
             <p className="text-xs text-muted-foreground">{t("lavori vicini o scorta zero")}</p>
           </CardContent>
         </Card>
+        {mostraCosti && <>
         <Card className="border-l-4 border-l-blue-500">
           <CardContent className="p-4">
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("Importo da acquistare")}</p>
-            <p className="mt-1 text-2xl font-bold">{formatCurrency(totals.estimated)}</p>
-            <p className="text-xs text-muted-foreground">{t("totale stimato con IVA")}</p>
+            <p className="mt-1 text-2xl font-bold">{manualError || manualLoading || !candidates.isSuccess || protocol.isError ? "—" : formatCurrency(totals.estimated)}</p>
+            <p className="text-xs text-muted-foreground">{t("Importo stimato")}</p>
           </CardContent>
         </Card>
         <Card className="border-l-4 border-l-amber-500">
           <CardContent className="p-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("Da pagare")}</p>
-            <p className="mt-1 text-2xl font-bold">{formatCurrency(totals.toPay)}</p>
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("Da pagare")} · {t("Manuale")}</p>
+            <p className="mt-1 text-2xl font-bold">{manualError || manualLoading ? "—" : formatCurrency(totals.toPay)}</p>
             <p className="text-xs text-muted-foreground">{t("{ordered} ordinati/in arrivo · {arrived} arrivati", { ordered: String(totals.ordered ?? ""), arrived: String(totals.arrived ?? "") })}</p>
           </CardContent>
         </Card>
+        </>}
       </div>
 
       <Card>
@@ -819,8 +817,9 @@ export default function WarehousePurchaseListTab({
                       className="flex w-full items-center justify-between gap-3 rounded-sm px-3 py-2 text-left text-sm hover:bg-background"
                     >
                       <span className="min-w-0">
-                        <span className="block truncate font-medium">{suggestion.name}</span>
+                        <span className="block truncate font-medium">{suggestion.name}{suggestion.code ? " · " + suggestion.code : ""}</span>
                         <span className="block truncate text-xs text-muted-foreground">
+                          {suggestion.warehouseId && warehouseNameById.has(suggestion.warehouseId) && warehouseNameById.get(suggestion.warehouseId) + " · "}
                           {suggestion.supplierId ? supplierNameById.get(suggestion.supplierId) ?? t("Fornitore salvato") : t("Fornitore da decidere")}
                           {suggestion.source === "stock" && suggestion.quantity !== null ? " · " + t("giacenza {quantity}", { quantity: String(suggestion.quantity ?? "") }) : ""}
                         </span>
@@ -1470,7 +1469,7 @@ export default function WarehousePurchaseListTab({
               <Button type="button" size="sm" variant="outline" onClick={() => setSelectedRowIds(new Set())}>
                 {t("Annulla selezione")}
               </Button>
-              <Button type="button" size="sm" variant="destructive" onClick={removeSelectedRows}>
+              <Button type="button" size="sm" variant="destructive" disabled={selectedRows.some(r => r.source !== "manual")} onClick={removeSelectedRows}>
                 {t("Elimina")}
               </Button>
             </div>
@@ -1547,6 +1546,7 @@ export default function WarehousePurchaseListTab({
                     {!readOnly && (
                       <div className="flex items-center" onClick={(event) => event.stopPropagation()}>
                         <Checkbox
+                          disabled={row.source === "stock"}
                           checked={selected}
                           onCheckedChange={() => toggleRowSelection(row.id)}
                           aria-label={t("Seleziona {name}", { name: String(row.name ?? "") })}
@@ -1611,9 +1611,9 @@ export default function WarehousePurchaseListTab({
                     <div>
                       <p className="mb-1 text-xs font-medium text-muted-foreground xl:hidden">{t("Importo")}</p>
                       <p className="text-base font-bold text-slate-950 tabular-nums">
-                        {row.estimatedCost !== null ? formatCurrency(row.estimatedCost) : t("Da stimare")}
+                        {!mostraCosti ? "—" : row.estimatedCost !== null ? formatCurrency(row.estimatedCost) : t("Da stimare")}
                       </p>
-                      <p className="text-[11px] text-muted-foreground">{t("IVA incl.")}</p>
+                      {mostraCosti && row.source === "manual" && <p className="text-[11px] text-muted-foreground">{t("IVA incl.")}</p>}
                     </div>
 
                     <div className="rounded-md border bg-muted/20 p-3 xl:bg-transparent xl:p-0 xl:border-0">
@@ -1675,10 +1675,9 @@ export default function WarehousePurchaseListTab({
                               </DropdownMenuItem>
                             </>
                           ) : (
-                            <DropdownMenuItem onClick={() => openAddDialogFromRow(row)}>
-                              <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
-                              {t("Modifica")}
-                            </DropdownMenuItem>
+                            row.orderId ? <DropdownMenuItem asChild>
+                              <Link to={linkMateriali({ order_id: row.orderId, phase_id: null })}>{t("Apri commessa")}</Link>
+                            </DropdownMenuItem> : <DropdownMenuItem disabled={!onReorder} onClick={onReorder}>{t("Riordina sotto scorta")}</DropdownMenuItem>
                           )}
                           {row.status === "in_magazzino" && (
                             <DropdownMenuItem onClick={onRegisterArrival}>
@@ -1692,7 +1691,7 @@ export default function WarehousePurchaseListTab({
                             onClick={() => removePurchaseRow(row)}
                           >
                             <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
-                            {t("Elimina")}
+                            {row.source === "manual" ? t("Elimina") : t("Nascondi")}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>

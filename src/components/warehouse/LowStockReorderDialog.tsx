@@ -1,13 +1,12 @@
 import { useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useReorderPreview } from '@/hooks/warehouse/useReorderPreview';
 import { Building2, ShoppingCart, CheckCircle2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { supabase } from '@/integrations/supabase/client';
 import { usePermissions } from '@/hooks/usePermissions';
-import { useWarehouseOperation, useWarehouseProtocol, type ReorderCandidate } from '@/hooks/warehouse/useWarehouseOperations';
-import { warehouseRpc, movementOutcomeUnknown } from '@/lib/magazzino/protocolloMovimenti';
+import { useWarehouseOperation, type ReorderCandidate } from '@/hooks/warehouse/useWarehouseOperations';
+import { movementOutcomeUnknown } from '@/lib/magazzino/protocolloMovimenti';
 import { leggiQuantitaNonNegativa, formattaQuantitaMovimento as fmt } from '@/lib/magazzino/quantitaMovimento';
 import { unitaConsumoConfrontabile } from '@/lib/distinta/consumiMateriali';
 import { formatCurrency } from '@/lib/formatters';
@@ -21,18 +20,9 @@ function ReorderSession({onOpenChange,companyId,readOnly=false,warehouseId=null,
   const t = useT();
  const permissions=usePermissions();const canWrite=!readOnly&&!permissions.isLoading&&permissions.canEditWarehouse&&permissions.canManagePurchasing;
  const showCosts=!permissions.isLoading&&permissions.canViewCosts;const {warehouses}=useWarehouses();
- const protocol=useWarehouseProtocol(companyId);const v3=!!protocol.data?.reorder;const save=useWarehouseOperation('reorder');const flight=useRef(false);
+ const {protocol,candidates,v3}=useReorderPreview(companyId,warehouseId,showCosts);const save=useWarehouseOperation('reorder');const flight=useRef(false);
  const [quantities,setQuantities]=useState<Record<string,string>>({});const [review,setReview]=useState<Review|null>(null);const [receipt,setReceipt]=useState<Receipt|null>(null);
  const [error,setError]=useState<string|null>(null);const [uncertain,setUncertain]=useState(false);
- const candidates=useQuery({queryKey:['warehouse','reorder-preview',companyId,warehouseId,protocol.data?.version,showCosts],enabled:!!protocol.data,retry:false,staleTime:0,queryFn:async():Promise<ReorderCandidate[]>=>{
-  if(v3){const r=await warehouseRpc('warehouse_reorder_preview_v3',{p_company_id:companyId,p_warehouse_id:warehouseId});if(r.error)throw r.error;return r.data as ReorderCandidate[];}
-  const r=await warehouseRpc('get_low_stock_alerts',{p_company_id:companyId});if(r.error)throw r.error;
-  const alerts=r.data as {stock_item_id:string;name:string;quantity_available:number;min_stock_level:number;deficit:number;supplier_name:string|null}[];
-  if(!alerts.length)return [];
-  const meta=await supabase.from('warehouse_stock').select(`id,supplier_id,warehouse_id,unita_misura,tracking_mode${showCosts?',unit_cost':''}`).eq('company_id',companyId).in('id',alerts.map(a=>a.stock_item_id));if(meta.error)throw meta.error;
-  const map=new Map((meta.data as unknown as {id:string;supplier_id:string|null;warehouse_id:string|null;unita_misura:string|null;tracking_mode:string;unit_cost?:number}[]).map(s=>[s.id,s]));
-  return alerts.map(a=>{const s=map.get(a.stock_item_id);return {stockItemId:a.stock_item_id,name:a.name,warehouseId:s?.warehouse_id??null,unit:s?.unita_misura??null,tracking:s?.tracking_mode??'fungible',available:Number(a.quantity_available),reserved:0,minLevel:Number(a.min_stock_level),incoming:0,deficit:Number(a.deficit),suggested:Math.ceil(Number(a.deficit)),supplierId:s?.supplier_id??null,supplierName:a.supplier_name,unitCost:s?.unit_cost??null};});
- }});
  const rows=(candidates.data??[]).filter(r=>(!warehouseId||r.warehouseId===warehouseId)&&(!articoliVisibili||articoliVisibili.has(r.stockItemId)));
  const groups=new Map<string,{supplierId:string|null;name:string;warehouseId:string|null;rows:ReorderCandidate[]}>();
  for(const row of rows){const key=`${row.supplierId}:${row.warehouseId}`;if(!groups.has(key))groups.set(key,{supplierId:row.supplierId,name:row.supplierName||'Senza fornitore',warehouseId:row.warehouseId,rows:[]});groups.get(key)!.rows.push(row);}

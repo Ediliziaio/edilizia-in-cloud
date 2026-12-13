@@ -117,7 +117,7 @@ function StockItemDialogSession({
       setDescription(editingItem.description || "");
       setQuantity(editingItem.quantity.toString());
       setUnit(editingItem.unita_misura || "");
-      setUnitCost(editingItem.unit_cost.toString());
+      setUnitCost(editingItem.unit_cost?.toString() ?? "");
       setVatRate(editingItem.vat_rate ?? 22);
       setSupplierId(editingItem.supplier_id || undefined);
       setSectionId(editingItem.section_id || undefined);

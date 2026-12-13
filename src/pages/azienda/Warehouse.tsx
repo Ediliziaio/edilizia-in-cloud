@@ -254,7 +254,7 @@ function WarehousePage() {
     items,
     filteredItems,
     filteredGroups,
-    purchaseItems,
+    purchaseItems, loadingPurchases, purchaseError, reloadPurchases,
     suppliers,
     stockItems,
     isStockLoading,
@@ -301,7 +301,7 @@ function WarehousePage() {
     clearFilters,
     refetch,
     effectiveCompany,
-  } = useWarehouseData();
+  } = useWarehouseData(canViewCosts);
   // i riquadri si contano nel database su tutti i dati, non sulla pagina mostrata
   // L8: arrivata e non fatturata, bolla e fattura che non tornano (di tutta l'azienda).
   const puoControlliBolle = usePuoVedereControlliBolle();
@@ -351,7 +351,7 @@ function WarehousePage() {
   const [transferOpen, setTransferOpen] = useState(false);
   const [filtersSheetOpen, setFiltersSheetOpen] = useState(false);
   const [serialsSheetOpen, setSerialsSheetOpen] = useState(false);
-  const [stockMetricFilter, setStockMetricFilter] = useState<InventoryFilter>("all");
+  const [stockMetricFilter, setStockMetricFilter] = useState<InventoryFilter>(() => searchParams.get("scorta") === "minima" ? "low_stock" : "all");
   const [stockActionRequest, setStockActionRequest] = useState<StockActionRequest>(null);
   // «Registra arrivo merce» passa sempre dalla domanda «di quale ordine è?»:
   // il carico libero resta, ma come seconda scelta dichiarata.
@@ -830,7 +830,7 @@ function WarehousePage() {
                     <FileText className="h-4 w-4 mr-2" />
                     {t("Documenti e DDT JSON")}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={exportCompletePackage} disabled={isStockLoading || isStockError}>
+                  <DropdownMenuItem onClick={exportCompletePackage} disabled={isStockLoading || isStockError || loadingPurchases || purchaseError}>
                     <Download className="h-4 w-4 mr-2" />
                     {t("Pacchetto completo JSON")}
                   </DropdownMenuItem>
@@ -1366,9 +1366,14 @@ function WarehousePage() {
 
       {/* Content based on view mode */}
       {viewMode === "purchase_list" ? (
+        purchaseError || isStockError ? (
+          <Alert variant="destructive"><AlertDescription>{t("Dati non disponibili")} <Button variant="outline" size="sm"
+            onClick={() => { void reloadPurchases(); void refetchStock(); }}>{t("Riprova")}</Button></AlertDescription></Alert>
+        ) : loadingPurchases || isStockLoading ? <p role="status">{t("Caricamento…")}</p> :
         <WarehousePurchaseListTab
           companyId={effectiveCompany.id}
           items={purchaseItems}
+          onReorder={!isReadOnly && permissions.canManagePurchasing ? () => setReorderOpen(true) : undefined}
           stockItems={stockItems}
           suppliers={suppliers}
           warehouseFilter={warehouseFilter}

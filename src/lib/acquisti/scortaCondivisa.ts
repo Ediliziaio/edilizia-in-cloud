@@ -33,6 +33,7 @@ export function ripartiScorta(righe: RigaFabbisogno[], scorta: ScortaLibera) {
   for (const r of righe) {
     if (!r.order_item_id || ids.has(r.order_item_id) || !valido(r.residuo) || !r.unita_misura?.trim()
         || unitaConsumoConfrontabile(r.unita_misura) !== um || r.unita_diversa || r.eccedenza > 0
+        || !["da_ordinare", "in_offerta"].includes(r.stato)
         || r.verifica_acquisto?.stato === "da_verificare") return null;
     ids.add(r.order_item_id);
   }
@@ -48,4 +49,36 @@ export function ripartiScorta(righe: RigaFabbisogno[], scorta: ScortaLibera) {
   });
   const reintegro = q(Math.max(0, minima - libera));
   return { quote, scoperto, reintegro, totale: q(scoperto + reintegro), eccedente: disponibile };
+}
+
+// Ogni riga di scorta è scelta esplicitamente. La soglia è locale al deposito.
+// I trasferimenti per reintegrare altri depositi non sono implicitamente autorizzati.
+export function simulaDepositi(righe: RigaFabbisogno[], scorte: Array<ScortaLibera & { id: string }>) {
+  if (!scorte.length || new Set(scorte.map(s => s.id)).size !== scorte.length) return null;
+  let reintegro = 0;
+  let disponibile = 0;
+  const fonti: { id: string; libera: number }[] = [];
+  for (const s of scorte) {
+    if (!s.id || !valido(s.quantity_available) || !valido(s.min_stock_level)
+      || !s.unita_misura?.trim() || unitaConsumoConfrontabile(s.unita_misura) !== unitaConsumoConfrontabile(scorte[0].unita_misura)) return null;
+    const libera = q(Math.max(0, s.quantity_available - s.min_stock_level));
+    disponibile = q(disponibile + libera);
+    reintegro = q(reintegro + Math.max(0, s.min_stock_level - s.quantity_available));
+    fonti.push({ id: s.id, libera });
+  }
+  const piano = ripartiScorta(righe, { quantity_available: disponibile, min_stock_level: 0, unita_misura: scorte[0].unita_misura });
+  if (!piano) return null;
+  const quote = piano.quote.map(quota => {
+    let resto = quota.assegnabile;
+    const prelievi = [];
+    for (const fonte of fonti) {
+      if (resto <= 0) break;
+      const quantita = Math.min(fonte.libera, resto);
+      if (quantita > 0) prelievi.push({ id: fonte.id, quantita });
+      fonte.libera = q(fonte.libera - quantita);
+      resto = q(resto - quantita);
+    }
+    return { ...quota, prelievi };
+  });
+  return { ...piano, quote, disponibile, reintegro, totale: q(piano.scoperto + reintegro) };
 }

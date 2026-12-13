@@ -173,3 +173,22 @@ describe("fabbisogno: ordinare e datare", () => {
     } finally { righe.splice(3); }
   });
 });
+
+describe("verifiche materiali", () => {
+  it("distingue bozze, incongruenze storiche e verifiche in corso", () => {
+    righe.push(riga({ order_item_id:"b1", name:"Bozza PVC", stato:"in_bozza_oda" }),
+      riga({ order_item_id:"c1", name:"Già posato", stato:"installato", unita_diversa:true, residuo:0 }));
+    try {
+      pagina();
+      fireEvent.click(screen.getByRole("button", { name: "Da verificare 2" }));
+      fireEvent.click(screen.getByRole("button", { name: /In corso 1/ }));
+      expect(screen.queryByText("Già posato")).toBeNull();
+      expect(screen.getByText("Verifica la bozza")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: /Consegnati o installati 1/ }));
+      expect(screen.queryByText("Bozza PVC")).toBeNull();
+      expect(screen.getByText("Già posato")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Azzera filtri" }));
+      expect(screen.getByText("Bozza PVC")).toBeTruthy();
+    } finally { righe.splice(3); }
+  });
+});

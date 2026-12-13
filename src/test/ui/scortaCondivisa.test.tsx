@@ -22,6 +22,7 @@ it("solo lettura, scorta minima unica e scelta esplicita del deposito", async ()
   const catena = { select:vi.fn().mockReturnThis(), eq, is:vi.fn().mockReturnThis(),
     ilike:vi.fn().mockReturnThis(), order:vi.fn().mockReturnThis(), limit:async () => ({ data:[
       {id:"w1",name:"Viti",deposito:{name:"Centrale"},quantity_available:100,min_stock_level:10,unita_misura:"pz"},
+      {id:"w2",name:"Viti",deposito:{name:"Nord"},quantity_available:18,min_stock_level:3,unita_misura:"pz"},
     ] }) };
   from.mockReturnValue(catena);
   mostra({});
@@ -29,6 +30,11 @@ it("solo lettura, scorta minima unica e scelta esplicita del deposito", async ()
   expect(screen.queryByText("Da coprire 30 pz")).toBeNull();
   fireEvent.change(select,{target:{value:"w1"}});
   expect(screen.getByText("Da coprire 30 pz")).toBeTruthy();
+  fireEvent.click(screen.getByRole("checkbox", { name: /Nord/ }));
+  expect(screen.getByText("Da coprire 15 pz")).toBeTruthy();
+  expect(screen.getByText("Nord · 15")).toBeTruthy();
+  fireEvent.change(select,{target:{value:"w2"}});
+  expect(screen.getByText("Da coprire 105 pz")).toBeTruthy();
   expect(screen.getByText("Cantiere B")).toBeTruthy();
   expect(eq).toHaveBeenCalledWith("company_id","azienda-test");
   expect(eq).toHaveBeenCalledWith("tracking_mode","fungible");
