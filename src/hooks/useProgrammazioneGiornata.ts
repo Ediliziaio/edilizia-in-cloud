@@ -113,9 +113,11 @@ function usePersoneTutte(companyId: string | null) {
 
 /** Commesse con il cantiere aperto quel giorno, più quelle dove una squadra è prevista. */
 function useCommesseDelGiorno(companyId: string | null, giorno: string, previste: string[]) {
+  const auth = useAuth();
+  const permissions = usePermissions();
   const chiavePreviste = [...previste].sort().join(",");
   return useQuery({
-    queryKey: ["programmazione", "commesse", companyId, giorno, chiavePreviste],
+    queryKey: ["programmazione", "commesse", companyId, giorno, chiavePreviste, auth.user?.id, auth.role, auth.viewAsUserId, auth.viewAsRole, JSON.stringify(permissions)],
     queryFn: async () => {
       const [inCalendario, conSquadra] = await Promise.all([
         supabase
@@ -143,7 +145,9 @@ function useCommesseDelGiorno(companyId: string | null, giorno: string, previste
       }
       return out;
     },
-    enabled: !!companyId,
+    enabled: !!companyId && auth.effectiveCompany?.id === companyId && !!auth.user?.id && permissions.canViewOrders && !permissions.isLoading && !permissions.loadError,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
     staleTime: 60_000,
   });
 }
@@ -834,7 +838,7 @@ export function useBozzaGiornata(giorno: string) {
   const giornata = accessoGiornataNegato(dati.erroreServer) || dati.caricamento ? null : mia ? mia.g : iniziale;
   // Le altre schede comunicano soltanto la data. Il contenuto si rilegge con i permessi correnti.
   useEffect(()=>{
-    if(!companyId||!config||!nelDatabase)return;
+    if(!companyId||!nelDatabase)return;
     const aggiorna=(e:StorageEvent)=>{
       if(e.key!=="programmazione:aggiornata"||!e.newValue)return;
       try{
@@ -898,7 +902,7 @@ export function useBozzaGiornata(giorno: string) {
       setStato((st) => (st && st.g === g && st.daBozza ? { ...st, daBozza: false } : st));
       segnalaModifica(companyId,g.giorno);
       void qc.invalidateQueries({ queryKey: ["programmazione","cruscotto",companyId] });
-      void qc.invalidateQueries({ queryKey: ["programmazione", "riepilogo"] });
+      void qc.invalidateQueries({ queryKey: ["programmazione", "riepilogo", companyId] });
       void qc.invalidateQueries({ queryKey: ["programmazione", "preparata", companyId, g.giorno] });
     }).catch((error: unknown) => {
       if(conferme.current.has(g)){
@@ -1008,7 +1012,7 @@ export function useBozzaGiornata(giorno: string) {
       qc.setQueryData<GiornataServer | null>(chiaveQ, (x) => x ? { ...x, stato: "pubblicata", modificata_dopo: false, pubblicata_at: new Date().toISOString() } : x);
       segnalaModifica(companyId,giorno);
       void qc.invalidateQueries({ queryKey: ["programmazione","cruscotto",companyId] });
-      void qc.invalidateQueries({ queryKey: ["programmazione", "riepilogo"] });
+      void qc.invalidateQueries({ queryKey: ["programmazione", "riepilogo", companyId] });
       return data;
     } finally {
       setPubblicando(false);
@@ -1068,7 +1072,7 @@ export function useBozzaGiornata(giorno: string) {
     void qc.invalidateQueries({queryKey:["programmazione","cruscotto",companyId]});
     ultimaRichiestaMultipla.current = null;
 
-    void qc.invalidateQueries({ queryKey: ["programmazione", "riepilogo"] });
+    void qc.invalidateQueries({ queryKey: ["programmazione", "riepilogo", companyId] });
     return esito;
   }, [ambito,companyId, giorno, chiave, nelDatabase, qc, verificaBozzePendenti]);
 

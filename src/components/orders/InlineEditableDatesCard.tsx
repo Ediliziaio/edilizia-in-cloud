@@ -1,3 +1,4 @@
+import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import { useState } from "react";
 import { format, parseISO } from "date-fns";
 import { CalendarDays, CalendarRange, Pencil, ArrowUpRight } from "lucide-react";
@@ -74,6 +75,7 @@ function PlanningDatesPanel({orderId, expectedDate, warehouseArrivalDate, workSt
   const schedule = planningSchedule(phaseQuery.data ?? [], draft);
   const fmtDay = (value: string | null) => value ? format(parseISO(value), "dd/MM/yyyy", {locale: dateFnsCampo()}) : t("Da definire");
   const refresh = () => {
+    commessaModificata(qc, companyId);
     for (const key of [["order", orderId], ["orders", "detail", orderId], ["orders", "diary-header", orderId],
       ["calendar-orders"], ["appointments"], ["order-appointments", orderId], ["order-schedule-health", orderId],
       ["campo-lavoro", orderId], ["campo-lavori-assegnati"], ["order-conteggi-viste", orderId]])
