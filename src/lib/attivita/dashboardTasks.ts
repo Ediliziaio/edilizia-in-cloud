@@ -11,6 +11,10 @@ export interface DashboardTask {
   due_date: string | null;
   category: string | null;
   assigned_to: string | null;
+  updated_at?: string;
+  planned_start?:string|null;
+  estimated_hours?: number | null;
+  actual_hours?: number | null;
   ufficio_id?: string | null;
   area_mia?: boolean;
   created_by: string | null;

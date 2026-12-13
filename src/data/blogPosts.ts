@@ -1286,6 +1286,7 @@ const blogPostsBase: BlogPost[] = [
         type: "intro",
         body: "La trasformazione digitale di un'impresa edile non deve essere un progetto da anni con consulenti costosi e resistenze interne. Con il giusto piano e gli strumenti giusti, è possibile digitalizzare i processi chiave in 30 giorni. Questa roadmap è basata sull'esperienza reale di oltre 200 imprese edili italiane che hanno completato il percorso con successo.",
       },
+      {"type": "section", "heading": "Il primo mese di prova su una sola commessa", "body": "Per cinque giorni misura quanto passa tra la consegna di un materiale e la sua comparsa nel consuntivo. Ripeti la misura dopo aver introdotto la registrazione sul posto. Se il ritardo scende da quattro giorni a uno ma metà dei documenti è senza codice cantiere, correggi il campo mancante prima di coinvolgere le altre squadre.\n\n[Verificare il passaggio dalla chat alla commessa](/blog/excel-whatsapp-carta-gestione-impresa-edile/)"},
       {
         type: "section",
         heading: "Perché la Maggior Parte Fallisce nel Digitale",
@@ -1392,6 +1393,7 @@ const blogPostsBase: BlogPost[] = [
           "Fase 5 — Chiusura: consuntivo contro budget, documenti di fine lavori, saldo con tutte le varianti, lezione per il prossimo cantiere",
         ],
       },
+      {"type": "section", "heading": "La consegna che può fermare la posa", "body": "Per ogni fornitura critica indica la data in cui serve sul posto, chi la riceve e dove verrà depositata. Se la posa parte mercoledì e il materiale arriva martedì sera, un collo danneggiato può lasciare la squadra senza lavoro. Concorda prima una lavorazione alternativa e annota chi decide il cambio di programma.\n\n[Verificare le risorse condivise tra cantieri](/blog/gestire-piu-cantieri-contemporaneamente/)"},
       {
         type: "section",
         heading: "Perché la maggior parte dei cantieri va fuori controllo",
@@ -2378,6 +2380,7 @@ const blogPostsBase: BlogPost[] = [
         type: "intro",
         body: "Gestire le presenze degli operai in cantiere è una delle attività più time-consuming per i titolari di imprese edili. Fogli Excel, chiamate ai capocantiere, timbrature cartacee: un sistema frammentato che porta a errori nelle buste paga, ore non imputate alle commesse e costi del personale impossibili da controllare.",
       },
+      {"type": "section", "heading": "Come riconciliare il turno diviso tra due cantieri", "body": "Una squadra di tre persone lavora quattro ore nel primo cantiere, viaggia mezz’ora e lavora altre tre ore e mezza nel secondo. Il registro deve spiegare 24 ore complessive. Avrai 12 ore sul primo lavoro, 10,5 sul secondo e 1,5 di trasferimento. Se attribuisci anche il viaggio alla seconda commessa, togli la voce separata dal totale dei costi.\n\n[Pianificare gli spostamenti delle squadre](/blog/gestire-piu-cantieri-contemporaneamente/)"},
       {
         type: "section",
         heading: "Il problema delle presenze in edilizia",
@@ -3061,6 +3064,7 @@ const blogPostsBase: BlogPost[] = [
         type: "intro",
         body: "Gli appalti pubblici rappresentano una quota enorme del mercato edilizio italiano: oltre 50 miliardi di euro all'anno, amplificati dai fondi PNRR. Ma partecipare alle gare pubbliche non è intuitivo: requisiti SOA, DURC, portali telematici, ribasso d'asta. Questa guida ti spiega come muoverti.",
       },
+      {"type": "section", "heading": "Un controllo economico prima di preparare l’offerta", "body": "Su 300.000 € di lavorazioni ipotizza costi diretti di 255.000 € e altri 18.000 € di costi attribuiti alla commessa. Restano 27.000 € prima di eventuali imprevisti. Simula un aumento del 5% sui soli materiali, stimati in 120.000 €. Il margine si riduce di 6.000 €. Conserva il calcolo con la versione del computo usata per decidere se partecipare.\n\n[Verificare le quantità del computo](/blog/computo-metrico-gratis/)"},
       {
         type: "section",
         heading: "Requisiti fondamentali per partecipare agli appalti pubblici",
@@ -3132,6 +3136,7 @@ const blogPostsBase: BlogPost[] = [
         type: "intro",
         body: "La sicurezza in cantiere non è solo un obbligo di legge: è un costo nascosto che incide pesantemente sui margini quando non viene gestita correttamente. Il D.Lgs 81/2008 (Testo Unico sulla Sicurezza) impone obblighi precisi a ogni impresa edile, con sanzioni che possono arrivare a sospensione dell'attività e denunce penali. In questa guida ti spieghiamo cosa devi avere obbligatoriamente, chi deve fare cosa, e come un gestionale può aiutarti a tenere tutto sotto controllo senza dedicarci metà della tua settimana.",
       },
+      {"type": "section", "heading": "Una verifica sulle versioni prima della riunione", "body": "Prendi la copia dei documenti disponibile in cantiere e confrontala con quella dell’ufficio. Controlla codice del lavoro, data di revisione e impresa interessata. Se la squadra ha una versione precedente, registra la discrepanza e segnalala al responsabile competente. Mantieni lo storico separato dalla copia corrente per evitare che un vecchio allegato torni a circolare.\n\n[Tenere traccia delle revisioni documentali](/blog/burocrazia-impresa-edile-scadenze-documenti/)"},
       {
         type: "section",
         heading: "Le Figure Obbligatorie in Ogni Cantiere Edile",
@@ -3283,6 +3288,7 @@ const blogPostsBase: BlogPost[] = [
         type: "intro",
         body: "Se la tua impresa vuole partecipare agli appalti pubblici con importo superiore a 150.000€, l'attestazione SOA è obbligatoria. Senza di essa sei escluso dalla gara — qualunque sia la tua esperienza o reputazione. In questa guida ti spieghiamo cosa è la SOA, quali categorie esistono, come si ottiene, quanto costa e come tenerla aggiornata senza perdere opportunità commerciali.",
       },
+      {"type": "section", "heading": "Come ricostruire il fascicolo di un lavoro finito", "body": "Prova a ricostruire una commessa partendo dal solo nome del committente. Collega contratto, varianti, documenti di esecuzione e riferimenti dei pagamenti allo stesso codice. Se il contratto vale 180.000 € e il consuntivo 193.000 €, indica quale documento spiega i 13.000 € di differenza. Tieni distinto l’importo contabile da quello che verrà riconosciuto ai fini della qualificazione.\n\n[Preparare la cartella di una gara](/blog/appalti-pubblici-edilizia-guida/)"},
       {
         type: "section",
         heading: "Cos'è la SOA e Perché è Obbligatoria",
@@ -3478,6 +3484,7 @@ const blogPostsBase: BlogPost[] = [
         type: "intro",
         body: "La crisi di liquidità è la prima causa di fallimento delle imprese edili italiane — non i cantieri in perdita, non i clienti insolventi, non la concorrenza sleale. Spesso le imprese chiudono con il portafoglio ordini pieno e i cantieri attivi, semplicemente perché non riescono a pagare i fornitori e gli operai in attesa che il committente salda il SAL. In questa guida ti spieghiamo come funziona il ciclo finanziario di un cantiere edile, come prevedere i flussi di cassa a 30-60-90 giorni e come usare un gestionale per non ritrovarti mai senza liquidità.",
       },
+      {"type": "section", "heading": "Perché il saldo di fine mese può ingannarti", "body": "Parti con 18.000 € sul conto. Il 10 del mese devi pagare 22.000 € ai fornitori e il 20 prevedi un incasso di 30.000 €. Chiuderesti il mese a 26.000 €, ma il giorno 10 ti mancherebbero 4.000 €. Sposta l’incasso di una settimana nel prospetto e misura per quanti giorni dovresti coprire lo scoperto prima di impegnare altra liquidità.\n\n[Seguire una fattura rimasta aperta](/blog/recupero-crediti-impresa-edile-fatture-scadute/)"},
       {
         type: "section",
         heading: "Perché le Imprese Edili Sono Strutturalmente a Rischio Liquidità",
@@ -3588,6 +3595,7 @@ const blogPostsBase: BlogPost[] = [
         type: "intro",
         body: "Il Piano Nazionale di Ripresa e Resilienza ha stanziato oltre 191 miliardi di euro per trasformare l'Italia entro il 2026. Per le imprese edili, il PNRR rappresenta la più grande opportunità commerciale degli ultimi decenni — ma anche la più impegnativa dal punto di vista organizzativo. Scadenze rigide, rendicontazione digitale obbligatoria, SAL asseverati, DURC impeccabile: le imprese che non hanno processi organizzativi solidi rischiano di perdere i pagamenti anche dopo aver completato i lavori. In questa guida ti spieghiamo cosa c'è ancora disponibile nel 2025-2026, come qualificarti e come organizzarti per non perdere neanche un euro.",
       },
+      {"type": "section", "heading": "Ricostruire il percorso di una spesa di progetto", "body": "Scegli una fattura con voci relative a due lavori e ricostruisci la quota attribuita a ciascuno. Se su 12.000 € di materiali ne imputi 7.500 al primo progetto, documenta anche la destinazione dei restanti 4.500. Conserva il criterio di ripartizione insieme a ordine, consegna e pagamento. Per l’ammissibilità della spesa verifica gli atti della singola misura.\n\n[Separare spesa sostenuta e incasso atteso](/blog/gestione-liquidita-impresa-edile/)"},
       {
         type: "section",
         heading: "Cosa è il PNRR e Cosa Prevede per l'Edilizia",
@@ -4079,6 +4087,7 @@ const blogPostsBase: BlogPost[] = [
         type: "intro",
         body: "Oggi trovare operai edili qualificati è difficile. Ma spesso il vero problema arriva dopo l'assunzione: non sai chi produce davvero, chi costa più di quanto rende, chi ha formazione in scadenza e chi crea buchi operativi quando prende ferie o permessi.",
       },
+      {"type": "section", "heading": "Una prova di lettura del lavoro per il colloquio", "body": "Consegna ai candidati la stessa pianta semplificata e chiedi di spiegare come comunicherebbero una misura mancante. Valuta tre elementi osservabili. Hanno individuato il dato assente? Sanno a chi chiederlo? Riescono a lasciare una nota comprensibile alla squadra successiva? Usa lo stesso criterio per tutti e separa le competenze già dimostrate da quelle da sviluppare.\n\n[Organizzare il primo rapportino di squadra](/blog/gestione-operai-cantiere-presenze-ore/)"},
       {
         type: "section",
         heading: "Il problema: tutti sembrano occupati, pochi sono misurati",
@@ -4269,6 +4278,7 @@ const blogPostsBase: BlogPost[] = [
         type: "intro",
         body: "Un cantiere si controlla anche andando di persona. Tre cantieri no. Quando aumentano squadre, fornitori, varianti e telefonate, la memoria del titolare diventa il primo collo di bottiglia dell'impresa.",
       },
+      {"type": "section", "heading": "Due squadre, un solo montacarichi", "body": "Lunedì il cantiere A deve scaricare piastrelle dalle 8 alle 10. Il cantiere B ha prenotato lo stesso mezzo alle 10 e dista 45 minuti. Aggiungi smontaggio, trasporto e rimontaggio come attività autonome. Con 30 minuti per ciascuna operazione di montaggio, il secondo impiego può iniziare alle 11.45. Concorda la nuova finestra prima che parta il camion.\n\n[Contabilizzare il tempo di trasferimento](/blog/gestione-operai-cantiere-presenze-ore/)"},
       {
         type: "section",
         heading: "Il problema: l'avanzamento reale non è visibile",
@@ -4364,6 +4374,7 @@ const blogPostsBase: BlogPost[] = [
         type: "intro",
         body: "La burocrazia edile non ti avvisa con gentilezza. Ti blocca il cantiere, fa saltare un pagamento, crea una contestazione o ti espone a una sanzione. Il problema non è solo avere i documenti: è sapere se sono aggiornati, collegati al cantiere giusto e recuperabili in pochi secondi.",
       },
+      {"type": "section", "heading": "Chi chiude davvero una scadenza?", "body": "Quando ricevi un documento aggiornato, registra il periodo coperto e le commesse a cui si riferisce. Se vale per tre cantieri, mantieni una sola copia con tre collegamenti. Assegna a una persona il controllo della nuova versione. Un promemoria chiuso perché è partita una richiesta lascia ancora scoperto il passaggio più importante, la ricezione del documento corretto.\n\n[Preparare la cartella di avvio del cantiere](/blog/come-organizzare-cantiere-edile/)"},
       {
         type: "section",
         heading: "Il problema: i documenti sono sparsi",
@@ -4749,6 +4760,7 @@ const blogPostsBase: BlogPost[] = [
         type: "intro",
         body: "Aumentare le vendite in edilizia non vuol dire prendere ogni lavoro. Un'impresa sana vende meglio, non solo di più: sceglie clienti giusti, protegge il margine, risponde velocemente e segue i preventivi fino alla decisione finale.",
       },
+      {"type": "section", "heading": "Il preventivo che conviene richiamare per primo", "body": "Confronta due offerte ancora aperte. La prima lascia 4.500 € dopo i costi diretti e occupa la squadra per quindici giorni. La seconda lascia 2.800 € in sette giorni. Il contributo giornaliero è di 300 € contro 400 €. Se hai una settimana libera, chiama per prima la seconda famiglia e verifica se le forniture possono arrivare in tempo.\n\n[Raccogliere le informazioni prima del preventivo](/blog/richieste-preventivo-ristrutturazione-online/)"},
       {
         type: "section",
         heading: "Il problema: il prezzo diventa l'unico argomento",
@@ -4876,6 +4888,7 @@ const blogPostsBase: BlogPost[] = [
         type: "intro",
         body: "Chi cerca un preventivo per ristrutturazione spesso è confuso, ha paura di spendere troppo e confronta più imprese. Se la tua risposta è lenta o generica, il contatto si raffredda prima ancora del sopralluogo.",
       },
+      {"type": "section", "heading": "Un modulo breve per un appartamento occupato", "body": "Dopo metratura e comune chiedi se il cliente resterà in casa, se dispone di un secondo bagno e quando potrà liberare le stanze. Per un unico bagno in uso, il vincolo decisivo può essere la durata dell’interruzione. Riporta questo dettaglio nella scheda del sopralluogo e lascia al tecnico il compito di verificare le alternative prima di promettere una data.\n\n[Passare dalle misure al computo](/blog/computo-metrico-gratis/)"},
       {
         type: "section",
         heading: "Il problema: il cliente chiede prezzo, ma compra fiducia",
@@ -5266,6 +5279,7 @@ const blogPostsBase: BlogPost[] = [
         type: "intro",
         body: "Per un serramentista trovare clienti non significa ricevere messaggi generici da persone che chiedono solo 'quanto costa una finestra'. Significa intercettare proprietari, amministratori e imprese che hanno un bisogno reale, zona coperta, tempi compatibili e budget sufficiente per comprare infissi, porte, persiane o sistemi oscuranti di qualità.",
       },
+      {"type": "section", "heading": "Quando vale la pena fissare il rilievo", "body": "Una richiesta per sei finestre può riguardare la sola fornitura oppure smontaggio, posa e ripristino delle spallette. Prima di proporre una data chiedi comune, piano, accesso e una foto del vano vista dall’interno. Sul modulo distingui le misure indicative del cliente da quelle rilevate dal tecnico. Solo queste ultime entrano nell’ordine dopo la verifica.\n\n[Collegare ordine e consegne dei serramenti](/blog/fattura-corretta-serramentisti/)"},
       {
         type: "section",
         heading: "Il problema: il cliente confronta preventivi non confrontabili",
@@ -5659,6 +5673,7 @@ const blogPostsBase: BlogPost[] = [
         type: "intro",
         body: "Per un serramentista la fattura corretta non è solo un documento fiscale. È il punto in cui si chiudono materiali, posa, acconti, saldo, eventuali opere accessorie, garanzie e margine. Se la fatturazione è disordinata, anche un ordine ben venduto può creare confusione, contestazioni e incassi lenti.",
       },
+      {"type": "section", "heading": "Come distinguere una consegna parziale da un doppione", "body": "Hai ordinato otto finestre e ricevuto due consegne da cinque e tre pezzi. Se la prima fattura riguarda cinque unità, collega il relativo documento di trasporto e lascia aperte le altre tre. Quando arriva il saldo, confronta i numeri degli infissi con l’abaco di progetto. Una finestra sostituita per danno può comparire in un terzo viaggio senza diventare una nona vendita.\n\n[Pianificare gli incassi della commessa](/blog/gestione-liquidita-impresa-edile/)"},
       {
         type: "section",
         heading: "Perché la fattura serramenti è delicata",
@@ -5853,6 +5868,7 @@ const blogPostsBase: BlogPost[] = [
         type: "intro",
         body: "Un'impresa edile vende quasi sempre in un territorio preciso. Per questo la SEO locale è decisiva: non serve essere visibili in tutta Italia se lavori a Milano, Brescia, Verona o Bologna. Serve comparire quando un cliente cerca il tuo servizio nella tua zona.",
       },
+      {"type": "section", "heading": "Come capire se una zona porta sopralluoghi", "body": "Per ogni chiamata annota il comune del lavoro, il servizio cercato e l’esito. Immagina che dalla zona A arrivino 18 richieste e tre visite, dalla B otto richieste e quattro visite. Prima di ampliare il raggio verifica perché hai scartato quindici richieste in A. Se riguardano piccole riparazioni che non offri, chiarisci sulla pagina quali lavori accetti.\n\n[Valutare le offerte in base alla capacità disponibile](/blog/aumentare-vendite-impresa-edile/)"},
       {
         type: "section",
         heading: "Il problema delle pagine generiche",
@@ -5950,6 +5966,7 @@ const blogPostsBase: BlogPost[] = [
         type: "intro",
         body: "In edilizia una fattura scaduta non è solo un fastidio amministrativo. Può bloccare fornitori, stipendi, materiali e nuovi cantieri. Il recupero crediti non deve iniziare quando il cliente è già in ritardo da 90 giorni: deve essere prevenuto con contratti, SAL, scadenziario e solleciti ordinati.",
       },
+      {"type": "section", "heading": "Come registrare un pagamento parziale", "body": "Una fattura da 8.400 € riceve un bonifico di 5.000 €. Il cliente contesta 600 € per una lavorazione. Restano aperti 3.400 €, di cui 2.800 € senza contestazione segnalata. Registra separatamente i due importi e assegna al tecnico la verifica della lavorazione. Prima del prossimo contatto controlla gli ultimi movimenti per evitare di richiedere la parte già incassata.\n\n[Aggiornare le previsioni di cassa](/blog/gestione-liquidita-impresa-edile/)"},
       {
         type: "section",
         heading: "Il problema: si sollecita troppo tardi",
@@ -6120,6 +6137,7 @@ const blogPostsBase: BlogPost[] = [
         type: "intro",
         body: "Il preventivo dice +22% di margine. A consuntivo, sei lì a far quadrare i conti con un margine al 9% — se va bene. È il problema che ogni titolare di impresa edile vive almeno 3-5 volte all'anno: si chiama erosione silente del margine, e fino al 2024 non c'era modo di vederla in tempo reale.",
       },
+      {"type": "section", "heading": "Come verificare un allarme sul margine", "body": "Su una commessa da 50.000 € il sistema segnala costi per 44.000 €. Tra i movimenti trovi una consegna stimata a 3.000 € e la fattura definitiva della stessa fornitura a 3.200 €. Se entrambe sono comprese nel totale, sostituisci la stima con il costo effettivo. Il costo corretto scende a 41.000 € e il margine passa dal 12% al 18%. Verifica sempre le righe prima di correggere il dato.\n\n[Riconciliare fatture e consegne parziali](/blog/fattura-corretta-serramentisti/)"},
       {
         type: "section",
         heading: "Perché l'80% delle imprese edili scopre il margine reale solo a cantiere chiuso",
@@ -6290,6 +6308,7 @@ const blogPostsBase: BlogPost[] = [
         type: "intro",
         body: "La patente a crediti è il sistema di qualificazione obbligatorio per imprese e lavoratori autonomi che operano nei cantieri temporanei o mobili in Italia. Introdotta dal D.L. 19/2024 (decreto PNRR) che ha riscritto l'articolo 27 del D.Lgs 81/2008, è operativa dal 1° ottobre 2024: senza patente — o con meno di 15 crediti — non si può lavorare in cantiere. Ecco come funziona il meccanismo e come proteggere il punteggio della tua impresa.",
       },
+      {"type": "section", "heading": "Come evitare di confondere imprese omonime", "body": "Prima dell’ingresso di un nuovo fornitore confronta la ragione sociale e l’identificativo dell’impresa con quelli dell’incarico. Registra chi ha fatto la verifica, quando e su quale fonte. Se il contratto viene affidato a un soggetto diverso, apri una verifica separata. Il colore di una vecchia riga in archivio non documenta la posizione della nuova impresa.\n\n[Organizzare responsabilità e scadenze](/blog/burocrazia-impresa-edile-scadenze-documenti/)"},
       {
         type: "section",
         heading: "Chi deve averla (e chi è esonerato)",

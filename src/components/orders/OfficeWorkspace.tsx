@@ -1,3 +1,5 @@
+import {useTaskStatuses} from "@/hooks/useTaskStatuses";
+import {isTaskDoneStatus,isTaskBlockedStatus,getTaskStatusDefinition} from "@/lib/taskStatuses";
 import { lazy, Suspense, useMemo, useState, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -161,6 +163,8 @@ export function OfficeWorkspace({ orderId }: { orderId: string }) {
   }, [people.data, user, profile?.first_name, profile?.last_name]);
   const tasks = useQuery({
     queryKey: ["commessa-fasi-ufficio", orderId],
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
     enabled: !!companyId && !!orderId,
     staleTime: 30000,
     queryFn: async () => {
@@ -239,7 +243,10 @@ export function OfficeWorkspace({ orderId }: { orderId: string }) {
   });
   const rows = tasks.data?.rows ?? [];
   const today = campoWorkDay();
-  const counts = officeCounts(rows, today);
+  const {statuses}=useTaskStatuses(companyId);
+  const done=(status:string)=>isTaskDoneStatus(status,statuses);
+  const waitingState=(status:string)=>isTaskBlockedStatus(status,statuses);
+  const counts = officeCounts(rows, today,statuses);
   const who = (f: Task) =>
     f.ufficio_id
       ? (tasks.data?.offices.get(f.ufficio_id) ?? t("Ufficio non disponibile"))
@@ -247,10 +254,10 @@ export function OfficeWorkspace({ orderId }: { orderId: string }) {
         ? names.get(f.assigned_to) || t("Responsabile non disponibile")
         : t("Da assegnare");
   const late = (f: Task) =>
-    f.status !== "completata" &&
-    f.status !== "in_attesa" &&
+    !done(f.status) &&
+    !waitingState(f.status) &&
     !!f.due_date &&
-    f.due_date < today;
+    f.due_date.slice(0,10) < today;
   const blocked = (f: Task) =>
     f.attende_fase_id
       ? t("Aspetta il cantiere: «{fase}»", { fase: tasks.data?.phases.get(f.attende_fase_id) ?? t("fase non disponibile") })
@@ -262,7 +269,7 @@ export function OfficeWorkspace({ orderId }: { orderId: string }) {
       if (!editable || !companyId || !user)
         throw Error(t("Non puoi modificare questa attività."));
       if (
-        task.status === "in_attesa" &&
+        waitingState(task.status) &&
         (task.bloccata_da_task_id || task.attende_fase_id)
       )
         throw Error(t("Completa prima la dipendenza indicata."));
@@ -322,7 +329,7 @@ export function OfficeWorkspace({ orderId }: { orderId: string }) {
       const predecessor = rows.find((r) => r.id === draft.predecessor);
       if (draft.predecessor && !predecessor)
         throw Error(t("Dipendenza non più disponibile."));
-      const waiting = !!predecessor && predecessor.status !== "completata";
+      const waiting = !!predecessor && !done(predecessor.status);
       const days = Number(draft.days);
       if (!Number.isInteger(days) || days < 0 || days > 3650)
         throw Error(t("Indica giorni validi per lo sblocco."));
@@ -376,17 +383,17 @@ export function OfficeWorkspace({ orderId }: { orderId: string }) {
           .toLowerCase()
           .includes(search.toLowerCase())) &&
       (filter === "tutte" ||
-        (filter === "aperte" && r.status !== "completata") ||
+        (filter === "aperte" && !done(r.status)) ||
         (filter === "pronte" &&
-          r.status !== "completata" &&
-          r.status !== "in_attesa") ||
+          !done(r.status) &&
+          !waitingState(r.status)) ||
         (filter === "scadute" && late(r)) ||
-        (filter === "bloccate" && r.status === "in_attesa") ||
+        (filter === "bloccate" && waitingState(r.status)) ||
         (filter === "senza-responsabile" &&
-          r.status !== "completata" &&
+          !done(r.status) &&
           !r.assigned_to &&
           !r.ufficio_id) ||
-        (filter === "completate" && r.status === "completata")),
+        (filter === "completate" && done(r.status))),
   );
   const detail = rows.find((r) => r.id === selected);
   return (
@@ -603,16 +610,16 @@ export function OfficeWorkspace({ orderId }: { orderId: string }) {
                           <span
                             className={cn(
                               "flex h-8 w-8 shrink-0 items-center justify-center rounded-xl",
-                              f.status === "completata"
+                              done(f.status)
                                 ? "bg-primary/10 text-primary"
-                                : f.status === "in_attesa"
+                                : waitingState(f.status)
                                   ? "bg-orange-500/10 text-orange-600"
                                   : "bg-muted text-muted-foreground",
                             )}
                           >
-                            {f.status === "completata" ? (
+                            {done(f.status) ? (
                               <Check className="h-4 w-4" />
-                            ) : f.status === "in_attesa" ? (
+                            ) : waitingState(f.status) ? (
                               <LockKeyhole className="h-4 w-4" />
                             ) : (
                               <ListTodo className="h-4 w-4" />
@@ -638,21 +645,21 @@ export function OfficeWorkspace({ orderId }: { orderId: string }) {
                                 )}
                               >
                                 <Clock3 className="h-3 w-3" />
-                                {f.status === "in_attesa"
+                                {waitingState(f.status)
                                   ? t("Scadenza dallo sblocco")
                                   : shortDate(f.due_date, t("Senza scadenza"))}
                               </span>
                             </span>
-                            {f.status === "in_attesa" && (
+                            {waitingState(f.status) && (
                               <span className="mt-1 block text-xs text-orange-700 dark:text-orange-300">
                                 {blocked(f)}
                               </span>
                             )}
                           </button>
                           <span className="rounded-full bg-muted px-2.5 py-1 text-[11px]">
-                            {t(officeStatus(f.status))}
+                            {t(getTaskStatusDefinition(f.status,statuses).label)}
                           </span>
-                          {editable && f.status !== "in_attesa" && (
+                          {editable && !waitingState(f.status) && (
                             <div className="flex gap-1">
                               {f.status === "da_fare" && (
                                 <Button
@@ -677,13 +684,13 @@ export function OfficeWorkspace({ orderId }: { orderId: string }) {
                                   update.mutate({
                                     task: f,
                                     status:
-                                      f.status === "completata"
+                                      done(f.status)
                                         ? "da_fare"
                                         : "completata",
                                   })
                                 }
                               >
-                                {f.status === "completata"
+                                {done(f.status)
                                   ? t("Riapri")
                                   : t("Completa")}
                               </Button>
@@ -755,7 +762,7 @@ export function OfficeWorkspace({ orderId }: { orderId: string }) {
             <DialogHeader>
               <DialogTitle>{detail.title}</DialogTitle>
               <DialogDescription>
-                {who(detail)} · {t(officeStatus(detail.status))} ·{" "}
+                {who(detail)} · {t(getTaskStatusDefinition(detail.status,statuses).label)} ·{" "}
                 {shortDate(detail.due_date, t("Senza scadenza"))}
               </DialogDescription>
             </DialogHeader>
@@ -866,7 +873,7 @@ export function OfficeWorkspace({ orderId }: { orderId: string }) {
                 options={[
                   { value: "", label: t("Può partire subito") },
                   ...rows
-                    .filter((r) => r.status !== "completata")
+                    .filter((r) => !done(r.status))
                     .map((r) => ({ value: r.id, label: r.title })),
                 ]}
               />

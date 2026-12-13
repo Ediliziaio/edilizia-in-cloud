@@ -1,3 +1,4 @@
+import { risorsaSchema } from "./analisiCosti";
 import { z } from "zod";
 import { riferimentoPrezzoSchema } from "./provenienzaPrezzo";
 import {
@@ -40,6 +41,7 @@ export const contenutoModello = z.object({
         costo: numero.optional(),
         vendita: numero.optional(),
         venditaAziendale: numero.optional(),
+        risorse: z.array(risorsaSchema).min(1).max(120).optional(),
         fonte: testo.max(300).optional(),
         origine: testo.max(1000).optional(),
         riferimento: riferimentoPrezzoSchema.optional(),

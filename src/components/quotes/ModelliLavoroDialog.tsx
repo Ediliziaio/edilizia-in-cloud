@@ -1,3 +1,9 @@
+import { CatalogoAnalisi } from "./CatalogoAnalisi";
+import {
+  componentiModello,
+  rigaAnalisi,
+} from "@/lib/preventivi/catalogoAnalisi";
+import type { CompanyStructureSnapshot } from "@/lib/controlloGestione/strutturaCommessa";
 import ConsuntiviModello from "./ConsuntiviModello";
 import {
   fasiDelModello,
@@ -25,7 +31,11 @@ import {
   stimaLavorazione,
   unitaVerificata,
 } from "@/lib/preventivi/stimaCostiStorici";
-import { soldi, centesimiCosto } from "@/lib/preventivi/analisiCosti";
+import {
+  soldi,
+  centesimiCosto,
+  numeroCosto,
+} from "@/lib/preventivi/analisiCosti";
 import {
   base,
   calcola,
@@ -80,6 +90,8 @@ function Numero({
   );
 }
 type Props = {
+  struttura?: CompanyStructureSnapshot;
+  erroreStruttura?: boolean;
   company: string;
   preventivo?: string;
   items: QuoteItemPro[];
@@ -263,6 +275,8 @@ export default function ModelliLavoroDialog({
   iva,
   politica,
   documento,
+  struttura,
+  erroreStruttura,
   chiudi,
   aggiungi,
 }: Props) {
@@ -271,11 +285,21 @@ export default function ModelliLavoroDialog({
   const [mod, setMod] = useState(modelli[1]);
   const [m, setM] = useState<Misure>(mod.misure ?? base);
   const [p, setP] = useState(politica);
+  const [filtro, filtra] = useState("");
+  const visibili = elenco.filter((t) =>
+    t.nome.toLowerCase().includes(filtro.trim().toLowerCase()),
+  );
+  const [mesi, durata] = useState(1);
+  const perDurata =
+    struttura?.monthlyPerActiveOrder && mesi > 0 && Number.isFinite(mesi)
+      ? soldi(centesimiCosto(struttura.monthlyPerActiveOrder * mesi))
+      : null;
   const [annui, setAnnui] = useState([0, 0]);
   const [ok, setOk] = useState(false);
   const [aperta, apri] = useState(-1);
   const [pannello, mostra] = useState("");
   function carica(t: typeof mod) {
+    filtra("");
     setMod(t);
     setM(t.misure ?? base);
     apri(-1);
@@ -353,7 +377,7 @@ export default function ModelliLavoroDialog({
         if (!v) chiudi();
       }}
     >
-      <DialogContent className="flex max-h-[92dvh] w-[96vw] max-w-5xl flex-col gap-3 p-4">
+      <DialogContent className="flex max-h-[92dvh] w-[96vw] max-w-6xl flex-col gap-2 p-3 sm:gap-3 sm:p-5">
         <DialogHeader>
           <DialogTitle>Modelli di lavoro</DialogTitle>
           <DialogDescription>
@@ -366,23 +390,47 @@ export default function ModelliLavoroDialog({
           className="min-h-0 space-y-3 overflow-y-auto pr-2"
           onChangeCapture={() => setOk(false)}
         >
-          <select
-            aria-label="Modello"
-            className={stile}
-            value={mod.nome}
-            onChange={(e) => {
-              const t = elenco.find((x) => x.nome === e.target.value)!;
-              carica(t);
-            }}
-          >
-            {!elenco.some((t) => t.nome === mod.nome) && (
-              <option>{mod.nome}</option>
+          <div className="grid gap-2 rounded-xl bg-muted/50 p-2 sm:grid-cols-[1fr_2fr]">
+            <input
+              type="search"
+              aria-label="Cerca modello"
+              placeholder="Cerca un modello…"
+              value={filtro}
+              className={stile}
+              onChange={(e) => filtra(e.target.value)}
+            />
+            <select
+              aria-label="Modello"
+              className={stile}
+              value={mod.nome}
+              onChange={(e) => {
+                const t = elenco.find((x) => x.nome === e.target.value)!;
+                carica(t);
+              }}
+            >
+              {!visibili.some((t) => t.nome === mod.nome) && (
+                <option>{mod.nome}</option>
+              )}
+              {visibili.map((t) => (
+                <option key={t.nome}>{t.nome}</option>
+              ))}
+            </select>
+            {filtro && (
+              <p role="status" className="text-xs sm:col-span-2">
+                {visibili.length} risultati · seleziona un modello per cambiare
+                quello in uso.
+              </p>
             )}
-            {elenco.map((t) => (
-              <option key={t.nome}>{t.nome}</option>
-            ))}
-          </select>
+          </div>
           <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              aria-expanded={pannello === "analisi"}
+              onClick={() => mostra(pannello === "analisi" ? "" : "analisi")}
+            >
+              2.000 analisi di costo
+            </Button>
             <Button
               type="button"
               size="sm"
@@ -452,6 +500,11 @@ export default function ModelliLavoroDialog({
                 setOk(false);
                 mostra("");
               }}
+            />
+          )}
+          {pannello === "analisi" && (
+            <CatalogoAnalisi
+              onUsa={(a, risorse) => aggiungiVoce(rigaAnalisi(a, risorse))}
             />
           )}
           {pannello === "catalogo" && (
@@ -534,6 +587,69 @@ export default function ModelliLavoroDialog({
                 giorni lavorativi
               </p>
             )}
+          {erroreStruttura && (
+            <p role="alert">
+              Dati della struttura non disponibili. Verifica le spese in
+              Controllo di gestione.
+            </p>
+          )}
+          {struttura && (
+            <div className="space-y-2 rounded-xl border bg-muted/30 p-3 text-sm">
+              <strong>Quanto copre il preventivo?</strong>
+              <p>
+                Costi fissi {euro(struttura.fixedCostsMonthly)} + personale
+                d’ufficio {euro(struttura.officeSalariesMonthly)} ={" "}
+                {euro(struttura.monthlyStructure)} al mese ·{" "}
+                {struttura.activeOrders} cantieri attivi
+              </p>
+              {struttura.monthlyPerActiveOrder !== null ? (
+                <div className="flex flex-wrap items-end gap-3">
+                  <Numero
+                    nome="Durata prevista in mesi"
+                    n={mesi}
+                    cambia={durata}
+                  />
+                  {perDurata !== null &&
+                    scelte.length > 0 &&
+                    !incomplete &&
+                    Number.isFinite(p.struttura) && (
+                      <div aria-live="polite">
+                        <p>
+                          Quota per durata {euro(perDurata)} · nel modello (
+                          {p.struttura}%){" "}
+                          {euro(
+                            soldi(centesimiCosto((costo * p.struttura) / 100)),
+                          )}
+                        </p>
+                        <strong>
+                          {perDurata >
+                          soldi(centesimiCosto((costo * p.struttura) / 100))
+                            ? "Da coprire"
+                            : "Copertura in eccesso"}{" "}
+                          {euro(
+                            Math.abs(
+                              perDurata -
+                                soldi(
+                                  centesimiCosto((costo * p.struttura) / 100),
+                                ),
+                            ),
+                          )}
+                        </strong>
+                      </div>
+                    )}
+                </div>
+              ) : (
+                <p>
+                  Servono costi mensili e cantieri attivi per stimare la quota.
+                </p>
+              )}
+              <p className="text-xs">
+                Confronto a parità di cantieri attivi, per un modello che copre
+                l’intero cantiere. La quota per durata non viene aggiunta al
+                prezzo.
+              </p>
+            </div>
+          )}
           <details>
             <summary className="cursor-pointer text-sm font-medium">
               Struttura {p.struttura}% · imprevisti {p.riserva}% · margine{" "}
@@ -550,6 +666,20 @@ export default function ModelliLavoroDialog({
               ))}
             </div>
             <div className="flex flex-wrap items-end gap-2">
+              {struttura && struttura.monthlyStructure > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    setAnnui([
+                      soldi(centesimiCosto(struttura.monthlyStructure * 12)),
+                      annui[1],
+                    ])
+                  }
+                >
+                  Usa 12 mesi di struttura
+                </Button>
+              )}
               {["Spese annue €", "Costi diretti annui €"].map((x, i) => (
                 <Numero
                   key={x}
@@ -588,7 +718,15 @@ export default function ModelliLavoroDialog({
               setMod({
                 ...mod,
                 righe: mod.righe.map((v, j) =>
-                  i === j ? { ...v, ...delta } : v,
+                  i === j
+                    ? {
+                        ...v,
+                        ...delta,
+                        ...(delta.fonte || ("extra" in delta && !delta.risorse)
+                          ? { risorse: undefined }
+                          : {}),
+                      }
+                    : v,
                 ),
               });
             }
@@ -639,6 +777,54 @@ export default function ModelliLavoroDialog({
                 )}
                 {aperta === i && (
                   <>
+                    {r.risorse && (
+                      <details className="rounded-lg bg-muted/40 p-3">
+                        <summary className="cursor-pointer font-medium">
+                          {r.origine} · {r.risorse.length} risorse per {r.um}
+                        </summary>
+                        <p className="my-2 text-xs">
+                          Aggiorna i prezzi qui per mantenere il dettaglio. Se
+                          sostituisci i totali manualmente o cambi lavorazione,
+                          unità o esecuzione, il modello passa a costi
+                          sintetici.
+                        </p>
+                        {r.risorse.map((x, j) => (
+                          <div
+                            className="grid items-center gap-2 border-t py-2 sm:grid-cols-[1fr_8rem]"
+                            key={x.id}
+                          >
+                            <span>
+                              {x.quantita} {x.unita} · {x.nome}
+                            </span>
+                            <Numero
+                              nome={"Prezzo " + (j + 1) + " €/" + x.unita}
+                              n={numeroCosto(x.prezzo) ?? undefined}
+                              cambia={(n) => {
+                                const aggiornate = r.risorse!.map((v, k) =>
+                                  k === j
+                                    ? {
+                                        ...v,
+                                        prezzo: Number.isFinite(n)
+                                          ? String(n)
+                                          : "",
+                                        fonte: v.fonte.includes(
+                                          "personalizzato",
+                                        )
+                                          ? v.fonte
+                                          : v.fonte +
+                                            " · personalizzato da " +
+                                            v.prezzo +
+                                            " €",
+                                      }
+                                    : v,
+                                );
+                                patch(componentiModello(aggiornate));
+                              }}
+                            />
+                          </div>
+                        ))}
+                      </details>
+                    )}
                     <div className="flex flex-wrap items-end gap-2">
                       <label className="min-w-0 flex-1">
                         Lavorazione
@@ -847,7 +1033,7 @@ export default function ModelliLavoroDialog({
             );
           })}
         </div>
-        <footer className="space-y-2 border-t pt-2 text-sm">
+        <footer className="max-h-[34dvh] space-y-2 overflow-auto rounded-lg border bg-muted/40 p-3 text-sm tabular-nums">
           {globale.errore && <p role="alert">{globale.errore}</p>}
           {quota > 0 && <p>Quota sconto del computo {euro(quota)}</p>}
           {sottoMinimo && !incomplete && scelte.length > 0 && (

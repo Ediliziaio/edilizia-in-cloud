@@ -874,11 +874,11 @@ export default function UnifiedTasks({ embedded = false, initialTab = "myday" }:
                 tasks={filteredTasks}
                 onTaskSelect={openTask}
                 onNewTaskForDate={(date) => {
-                  openNewTask({ assignedTo: user?.id ?? null, defaults: { due_date: date.toISOString().slice(0, 10) } });
+                  openNewTask({ assignedTo: user?.id ?? null, defaults: { due_date: format(date, "yyyy-MM-dd") } });
                 }}
               />
             ) : vista === "kanban" ? (
-              <TaskKanbanBoard
+              <TaskKanbanBoard readOnly={solaLettura} admin={isAdmin}
                 tasks={filteredTasks}
                 statusOptions={statusOptions}
                 onTaskSelect={openTask}

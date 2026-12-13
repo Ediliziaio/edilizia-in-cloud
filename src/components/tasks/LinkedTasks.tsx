@@ -259,7 +259,9 @@ export function LinkedTasks({
     mutationFn: async ({
       id,
       completed,
+      version,
     }: {
+      version?: string;
       id: string;
       completed: boolean;
     }) => {
@@ -274,6 +276,7 @@ export function LinkedTasks({
         .eq("id", id)
         .eq("company_id", companyId);
       if (orderId) query = query.eq("order_id", orderId);
+      if (version) query = query.eq("updated_at", version);
       const { data, error } = await query.select("id,status").maybeSingle();
       if (error) throw error;
       if (!data || data.status !== (completed ? "completata" : "da_fare"))
@@ -312,6 +315,14 @@ export function LinkedTasks({
     if (!editable) return;
     setEditingTask({
       id: task.id,
+      updated_at: task.updated_at,
+      completed_at: task.completed_at,
+      activity_scope: task.activity_scope,
+      ufficio_id: task.ufficio_id,
+      estimated_hours: task.estimated_hours,
+      is_recurring: task.is_recurring,
+      recurrence_rule: task.recurrence_rule,
+      recurrence_end_date: task.recurrence_end_date,
       title: task.title,
       notes: task.notes,
       status: task.status,
@@ -422,6 +433,7 @@ export function LinkedTasks({
                       toggleMutation.mutate({
                         id: task.id,
                         completed: !isCompleted,
+                        version: task.updated_at,
                       });
                   }}
                 >

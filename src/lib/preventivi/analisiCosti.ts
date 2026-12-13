@@ -15,7 +15,7 @@ const pianoTrasfertaSchema = z.object({
   minuti: valore, persone: valore, tariffaOra: valore,
 });
 export type PianoTrasferta = z.infer<typeof pianoTrasfertaSchema>;
-const risorsaSchema = z.object({
+export const risorsaSchema = z.object({
   id: z.string().uuid(), tipo: z.enum(["materiale", "manodopera", "nolo", "subappalto", "logistica", "altro", "spese", "imprevisti"]),
   nome: testo, unita: z.string().max(32), quantita: valore, fattore: valore, prezzo: valore,
   base: z.enum(["totale", "unitaria", "percentuale"]), fonte: testo,
