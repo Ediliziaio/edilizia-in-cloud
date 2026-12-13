@@ -53,6 +53,138 @@ export { FLO_AVATAR };
 
 const blogPostsBase: BlogPost[] = [
 {
+  "id": "eic-20261213-esportare-dati",
+  "slug": "esportare-dati-gestionale-edile-test-commessa",
+  "title": "Esportare i dati da un gestionale edile: la prova su una commessa",
+  "excerpt": "Verifica l’export di una commessa prima di scegliere un gestionale edile: ricostruisci fatture, incassi e allegati fuori dall’account.",
+  "category": "Digitalizzazione",
+  "tags": [
+    "esportazione dati gestionale edile",
+    "archivio commessa",
+    "test software gestionale"
+  ],
+  "readTime": 10,
+  "coverImage": "/blog/covers/esportare-dati-gestionale-edile-test-commessa.jpg",
+  "content": [
+    {
+      "type": "intro",
+      "body": "Per verificare l’esportazione di un gestionale edile non basta scaricare un foglio e aprirlo. Durante la prova, esporta una commessa campione, chiudi la sessione e chiedi a una seconda persona di ricostruire da quei file le righe economiche, i collegamenti ai documenti e le scadenze. Il risultato atteso non è un duplicato dell’interfaccia: è una ricostruzione verificabile, con numeri che quadrano e allegati recuperabili. Se il foglio si legge ma i riferimenti si spezzano o i PDF richiedono ancora un login, annota esattamente ciò che manca prima di scegliere il software."
+    },
+    {
+      "type": "section",
+      "body": "L’obiettivo è diverso da quello di una migrazione in ingresso. In ingresso vuoi capire se il nuovo sistema riconosce le colonne del vecchio archivio; qui vuoi sapere che cosa potrai consegnare a chi lavora con te quando cambia lo strumento. Può servirti anche senza cambiare fornitore: il consulente può chiedere lo stato di una commessa a una certa data, oppure il responsabile può aver bisogno degli originali per una verifica. Il test non presume che un unico pulsante includa tutto, né che un esempio di esportazione equivalga a una promessa contrattuale."
+    },
+    {
+      "type": "section",
+      "body": "Prepara una cartella di prova con un nome neutro e scrivi all’inizio la domanda da risolvere: «Quanto è stato fatturato, quanto resta da incassare e dove trovo il documento relativo alla seconda tranche?». È una domanda a cui non si risponde sommando una colonna a caso. Richiede date, identità delle righe, stato, relazioni e possibilità di aprire un file fuori dalla piattaforma. Se il pacchetto permette questa verifica, hai un fatto concreto con cui confrontare due proposte, non soltanto una lista di funzionalità."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/esportare-dati-gestionale-edile-test-commessa.jpg",
+      "alt": "Una persona ordina cartelline e disegni accanto a un portatile in un ufficio di cantiere",
+      "caption": "Immagine illustrativa generata con IA; non documenta un cantiere reale.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "heading": "Costruisci un caso che rende evidente ciò che si perde",
+      "body": "Usa dati inventati e un ambiente di prova. Il caso seguente è fittizio e serve a verificare la leggibilità del pacchetto, non a modellare adempimenti fiscali. Crea la commessa C017, importo concordato di 9.000 euro. Registra due acconti fatturati, uno da 3.000 e uno da 2.000 euro, e annota un solo incasso di 3.000 euro. Aggiungi un documento da 600 euro in bozza, non conteggiato nel fatturato, e una seconda commessa di controllo con la stessa descrizione in un campo testuale. Usa solo importi sulla stessa base, senza mischiare imponibili, totali con imposte e trattenute."
+    },
+    {
+      "type": "section",
+      "body": "Il riepilogo atteso è semplice: fatturato di 5.000 euro, di cui 3.000 incassati e 2.000 ancora aperti. Il residuo da fatturare, nel caso semplificato, è 4.000 euro. Confronta queste tre grandezze separatamente. Se trovi 5.600 euro fatturati, la bozza è entrata nel conteggio. Se l’aperto risulta 6.000 euro, qualcuno ha sommato il già fatturato non incassato al residuo di contratto e ha chiamato tutto «da incassare». Puoi avere un CSV integro e una conclusione sbagliata se lo stato o la definizione delle colonne non sono documentati."
+    },
+    {
+      "type": "section",
+      "body": "Inserisci due file con lo stesso nome, per esempio due PDF chiamati «riepilogo.pdf», allegati rispettivamente alla prima e alla seconda tranche. Devono essere chiaramente diversi nel contenuto, per riconoscerli senza sapere come è fatta la schermata. Aggiungi una nota con una virgola, un accento e un ritorno a capo, oltre a un testo breve che contenga la stringa 0017. Non sono dettagli ornamentali: fanno emergere conversioni automatiche che un campione fatto soltanto di lettere maiuscole e cifre semplici non mostrerebbe. Parti dagli esiti attesi, non da come il tuo foglio di calcolo preferito decide di visualizzare i dati."
+    },
+    {
+      "type": "section",
+      "heading": "Prendi nota del perimetro e del formato prima di scaricare",
+      "body": "Segna chi richiede il pacchetto e da quale account di prova. Una stampa del singolo elenco, un’esportazione per una commessa e una consegna completa dell’archivio rispondono a domande diverse. Non assumere che una funzione disponibile all’amministratore sia utilizzabile da ogni ruolo o che includa automaticamente ciò che sullo schermo appare in un’altra sezione. Chiedi come ottenere la vista pertinente al piano che stai valutando, se esiste un’operazione assistita e quali oggetti rimangono esclusi. Registra la risposta e verifica quello che puoi con il campione."
+    },
+    {
+      "type": "section",
+      "body": "Prima di aprire i file, annota l’orario dello scarico, l’intervallo richiesto, il filtro per commessa e la presenza di record archiviati. Due scarichi di tabelle diverse possono essere fatti in momenti distinti. Se qualcuno modifica il pagamento fra il primo e il secondo, la differenza potrebbe rappresentare due fotografie prese in tempi diversi anziché una riga davvero persa. In prova puoi fermare le modifiche, fare i download consecutivamente e riportare la data di estrazione. Nel lavoro reale concorda invece una fotografia coerente e identifica eventuali variazioni da consegnare separatamente."
+    },
+    {
+      "type": "section",
+      "body": "La descrizione IETF [RFC 4180](https://datatracker.ietf.org/doc/html/rfc4180) documenta un formato CSV comune, inclusa la gestione dei campi che contengono virgole, virgolette o interruzioni di riga; è un documento informativo, non la garanzia che ogni programma interpreti ogni esportazione allo stesso modo. Domanda quale separatore, codifica e convenzione per le date usa proprio quel file. Per un foglio utile all’ufficio, importa esplicitamente come testo le colonne degli identificativi e come importo le colonne numeriche; non affidarti al semplice doppio clic."
+    },
+    {
+      "type": "section",
+      "body": "Prova almeno due letture, per esempio un visualizzatore di testo e il foglio di calcolo. Controlla se 0017 è ancora 0017, se la parola accentata è leggibile e se la nota con due righe rimane in un unico campo. Un file può contenere dati corretti ma essere aperto con impostazioni inadatte: prima di registrare un errore, individua se il valore è già sbagliato nel file o cambia soltanto durante l’importazione. Nel primo caso chiedi una correzione alla fonte; nel secondo conserva con il pacchetto le istruzioni per leggerlo."
+    },
+    {
+      "type": "section",
+      "heading": "Ricostruisci i legami senza usare nomi e importi come chiavi",
+      "body": "Una commessa, un documento e un pagamento sono oggetti diversi. Per riallacciarli fuori dal software servono identificativi stabili o una mappatura equivalente. Il nome del cantiere non basta, perché può essere abbreviato, corretto o riutilizzato su più lavori. Neppure due somme uguali provano che un pagamento appartenga alla prima fattura che vedi. Cerca nel pacchetto un riferimento che consenta di partire dalla commessa C017 e risalire al documento e, con una seconda relazione, alla registrazione dell’incasso."
+    },
+    {
+      "type": "section",
+      "body": "Per fare il test a mano, prepara un elenco dei documenti attribuiti alla commessa e segnali con gli identificativi presenti nel pacchetto. Sulla riga dell’incasso cerca quale documento viene richiamato e verificane l’importo. Scorri anche la seconda commessa con la descrizione identica: non deve ricevere alcuna delle righe di C017. Se entrambe sono già filtrate separatamente in file distinti, annota come verificarlo, perché quel contesto può scomparire quando i file vengono rinominati o copiati nella stessa cartella."
+    },
+    {
+      "type": "section",
+      "body": "Due controlli numerici evitano false certezze. Conta prima i documenti emessi e poi le righe del file di dettaglio: una fattura con più voci non va contata come tante fatture. Confronta poi il totale fatturato con la somma degli importi al livello corretto; se la stessa intestazione compare su più righe, sommarla ripete l’intero documento. Fai anche il passaggio inverso: ogni pagamento che dici assegnato deve puntare a un identificativo che puoi trovare, oppure essere chiaramente marcato come non assegnato. Una cella vuota e uno zero non raccontano la stessa cosa."
+    },
+    {
+      "type": "section",
+      "body": "Se il sistema esporta un archivio JSON invece di più fogli, il principio non cambia. Le relazioni possono trovarsi in oggetti annidati o in un elenco separato; non serve imporre un formato a priori. Chiedi però che una seconda persona sappia distinguere una riga di collegamento, uno stato e un valore economico senza ricostruire il comportamento del programma per tentativi. Un breve dizionario accanto al pacchetto è più utile di un video di presentazione se spiega, con esempi, chiavi, colonne e casi non rappresentati."
+    },
+    {
+      "type": "section",
+      "heading": "Apri gli allegati fuori dall’account e distingui copia da rimando",
+      "body": "Estrai il pacchetto in una nuova cartella con un profilo non autenticato. Per ciascuno dei due «riepilogo.pdf», verifica se hai una copia apribile, un rimando alla piattaforma o un indirizzo temporaneo da scaricare entro il periodo concordato. Una colonna con un URL non dimostra che il documento sia già stato consegnato. Un archivio con due file omonimi non dimostra a quale fattura ciascuno appartenga. Lo prova un indice con le corrispondenze o una struttura dei percorsi che permette di risalire al relativo identificativo."
+    },
+    {
+      "type": "section",
+      "body": "Se una delle copie è associata alla riga sbagliata, non correggerla subito a mano. Prima conserva la prova del difetto con identificativi fittizi, e poi vedi se si tratta di un errore del tuo prospetto di controllo o del pacchetto. Lo stesso vale se in una cartella trovi l’anteprima di un file ma ti aspettavi l’originale. Distingui tre esiti: scaricato e utilizzabile, recuperabile con un passaggio documentato, non verificato. È molto più chiaro di una generica casella «allegati inclusi», soprattutto quando devi confrontare offerte che usano termini diversi."
+    },
+    {
+      "type": "section",
+      "body": "Conserva anche un elenco di ciò che non hai chiesto o che hai volutamente omesso: credenziali, segreti tecnici, fotografie dei clienti e collegamenti vivi non necessari non fanno parte del caso. Non mettere dati attivi in un pacchetto dimostrativo. Per la prova editoriale è sufficiente stabilire che cosa deve essere possibile ricostruire con file fittizi. Se il test viene ripetuto con dati operativi, usa i canali e i destinatari previsti dall’azienda, e fai decidere a chi li gestisce che cosa includere, per quanto tempo e con quali responsabilità."
+    },
+    {
+      "type": "section",
+      "heading": "Consegna il pacchetto e fai ripetere una piccola ricostruzione",
+      "body": "Invita una seconda persona dell’ufficio a ripetere la verifica senza vedere la schermata originale. Consegnale soltanto il pacchetto, la legenda e tre domande: quanto è fatturato, quale incasso è stato registrato, dove si trova il PDF della seconda tranche. Chiedile di annotare righe e identificativi usati, non solo il totale. Se arriva al numero giusto perché conosce il cliente o riconosce il nome dei file, il test non isola ciò che il gestionale ha effettivamente esportato. Se il percorso è documentato e il risultato è ripetibile, puoi reggere meglio un cambio di referente."
+    },
+    {
+      "type": "section",
+      "body": "Valuta l’esito su tre livelli. Passa se la ricostruzione è completa senza accesso al gestionale. Passa con riserva se un’operazione separata prevista e verificata fornisce i file mancanti, e annoti responsabilità, termini da confermare e l’eventuale costo. Non passa se un dato indispensabile non può essere riallacciato o un allegato resta rinchiuso nell’account. Una riserva sul nome di una colonna non ha lo stesso peso di un export senza scadenze o documenti: assegna il peso in funzione dell’uso che ne farà l’impresa, non del numero di caselle spuntate."
+    },
+    {
+      "type": "section",
+      "body": "Ripeti il test con un secondo scarico identico e poi con una modifica deliberata. Nel primo caso confronta conteggi e identificativi: metadati come l’ora o l’ordine delle righe possono cambiare senza significare che si siano persi dati. Nel secondo registra, sempre in prova, un piccolo incasso successivo e chiedi che il nuovo pacchetto renda visibile la differenza senza cancellare la storia del confronto. Mantieni i due pacchetti separati. La seconda estrazione non deve sembrare «più completa» soltanto perché ha sovrascritto la prima nella stessa cartella."
+    },
+    {
+      "type": "section",
+      "body": "Un ultimo controllo riguarda il destinatario: prova a spostare la cartella intera, non i singoli file, in un percorso diverso. Se l’indice punta ancora a una cartella assoluta sul computer di chi ha fatto l’export, il destinatario vedrà una lista di documenti che non riesce a trovare. Verifica che il prospetto spieghi il percorso relativo oppure che il nome locale sia univoco. Nel verbale, registra anche la versione del dizionario: se il mese dopo cambia una definizione, sarà possibile capire quale regola era in uso quando hai preso la decisione."
+    },
+    {
+      "type": "section",
+      "heading": "Porta le domande giuste alla demo e alla decisione",
+      "body": "In demo chiedi che il campione venga esportato, non solo mostrato in un menu. Poi fai confermare quale parte appartiene al piano, quale richiede un servizio e che cosa accade alla fine della prova o dopo la cessazione. «Entro quando posso ottenere gli allegati?», «Come riconosco le righe già esportate?» e «Posso avere una descrizione dei campi insieme ai file?» sono tre domande sufficienti per far emergere gran parte del lavoro nascosto. Il test resta tecnico e operativo: condizioni, oneri e tempi vanno verificati sulla proposta applicabile, non dedotti da un esempio editoriale."
+    },
+    {
+      "type": "section",
+      "body": "Per confrontare soluzioni, registra lo stesso caso, gli stessi importi e lo stesso risultato atteso. In un prospetto a una riga per criterio, separa ciò che hai visto, ciò che è scritto nella proposta e ciò che resta da dimostrare. Se l’esportazione non è un requisito decisivo per una piccola prova, puoi comunque stabilire in anticipo il momento in cui lo diventa, per esempio prima di riversare archivi storici o cambiare il processo dell’ufficio. In questo modo il test non diventa un esercizio tecnico fine a se stesso: orienta la sequenza con cui l’azienda assume impegni."
+    },
+    {
+      "type": "section",
+      "body": "Se stai ancora definendo che tipo di strumento serve al tuo ufficio, usa come contesto la [pagina sul software gestionale per imprese edili](/software-gestionale-edilizia/), senza confondere le caratteristiche presentate con il test appena descritto. Se il punto di partenza è il controllo dei numeri per lavoro, confronta anche la pagina sui [margini di cantiere](/funzionalita/margini-cantiere/). Il criterio finale è indipendente dal marchio: se una persona che non era in demo sa ricostruire la commessa dal pacchetto e spiegare ogni differenza verificata, sai molto più che dopo aver visto soltanto il pulsante «Esporta»."
+    }
+  ],
+  "publishedAt": "2026-12-13",
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  }
+},
+{
   "id": "eic-20261212-riconciliare-acquisti",
   "slug": "riconciliare-ordine-ddt-fattura-fornitore",
   "title": "Come testare un gestionale edile con due consegne parziali",
