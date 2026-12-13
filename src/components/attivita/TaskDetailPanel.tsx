@@ -467,12 +467,13 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
         updates.status !== "in_attesa"
       )
         throw new Error("Completa prima la dipendenza indicata.");
-      const { data, error } = await supabase
+      let write = supabase
         .from("tasks")
         .update({ ...updates, updated_at: new Date().toISOString() })
         .eq("id", task.id)
-        .eq("company_id", companyId)
-        .select("id");
+        .eq("company_id", companyId);
+      if (task.updated_at) write = write.eq("updated_at", task.updated_at);
+      const { data, error } = await write.select("id");
       if (error) throw error;
       if (!data?.length)
         throw new Error(

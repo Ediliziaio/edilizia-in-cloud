@@ -72801,5 +72801,11 @@ const dizionario: Dizionario = {
   "Il profilo è cambiato. Riaprilo prima di salvare.": "El perfil ha cambiado. Vuelve a abrirlo antes de guardar.",
   "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "Crear el perfil no confirma la aptitud para el puesto. Revisa el contrato, los documentos y la formación.",
   "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "Revisa los pagos en el calendario de vencimientos antes de cambiar el estado.",
+  "Carico delle attività aperte": "Carga de tareas abiertas",
+  "Senza stima": "Sin estimación",
+  "Alcuni collegamenti non sono disponibili.": "Algunos enlaces no están disponibles.",
+  "Verifica il collegamento all’opportunità.": "Comprueba el enlace a la oportunidad.",
+  "Attività modificata o non più disponibile. Ricarica prima di riprovare.": "La tarea ha cambiado o ya no está disponible. Recarga antes de volver a intentarlo.",
+  "Assegna a te questa attività prima di salvare.": "Asígnate esta tarea antes de guardar.",
 };
 export default dizionario;

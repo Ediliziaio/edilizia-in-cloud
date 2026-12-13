@@ -73113,5 +73113,11 @@ const dizionario: Dizionario = {
   "Il profilo è cambiato. Riaprilo prima di salvare.": "Profilul s-a modificat. Redeschide-l înainte de salvare.",
   "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "Crearea profilului nu confirmă aptitudinea pentru post. Verifică contractul, documentele și instruirea.",
   "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "Verifică plățile în scadențar înainte de a modifica starea.",
+  "Carico delle attività aperte": "Volumul de lucru pentru sarcinile deschise",
+  "Senza stima": "Fără estimare",
+  "Alcuni collegamenti non sono disponibili.": "Unele legături nu sunt disponibile.",
+  "Verifica il collegamento all’opportunità.": "Verifică legătura cu oportunitatea.",
+  "Attività modificata o non più disponibile. Ricarica prima di riprovare.": "Sarcina a fost modificată sau nu mai este disponibilă. Reîncarcă pagina înainte de a încerca din nou.",
+  "Assegna a te questa attività prima di salvare.": "Atribuie-ți această sarcină înainte de salvare.",
 };
 export default dizionario;

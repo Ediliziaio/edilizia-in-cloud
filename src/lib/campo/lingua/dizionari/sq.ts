@@ -73093,5 +73093,11 @@ const dizionario: Dizionario = {
   "Il profilo è cambiato. Riaprilo prima di salvare.": "Profili ka ndryshuar. Rihape para ruajtjes.",
   "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "Krijimi i profilit nuk konfirmon aftësinë për punën. Kontrollo kontratën, dokumentet dhe trajnimin.",
   "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "Kontrollo pagesat në kalendarin e afateve para ndryshimit të statusit.",
+  "Carico delle attività aperte": "Ngarkesa e detyrave të hapura",
+  "Senza stima": "Pa vlerësim",
+  "Alcuni collegamenti non sono disponibili.": "Disa lidhje nuk janë të disponueshme.",
+  "Verifica il collegamento all’opportunità.": "Kontrollo lidhjen me mundësinë e shitjes.",
+  "Attività modificata o non più disponibile. Ricarica prima di riprovare.": "Detyra është ndryshuar ose nuk është më e disponueshme. Ringarko faqen para se të provosh përsëri.",
+  "Assegna a te questa attività prima di salvare.": "Caktoja vetes këtë detyrë para se ta ruash.",
 };
 export default dizionario;

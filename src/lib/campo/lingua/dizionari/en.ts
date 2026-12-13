@@ -72801,5 +72801,11 @@ const dizionario: Dizionario = {
   "Il profilo è cambiato. Riaprilo prima di salvare.": "The profile has changed. Reopen it before saving.",
   "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "Creating a profile does not confirm fitness for the role. Check the contract, documents and training.",
   "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "Check payments in the payment schedule before changing the status.",
+  "Carico delle attività aperte": "Open task workload",
+  "Senza stima": "No estimate",
+  "Alcuni collegamenti non sono disponibili.": "Some links are unavailable.",
+  "Verifica il collegamento all’opportunità.": "Check the link to the opportunity.",
+  "Attività modificata o non più disponibile. Ricarica prima di riprovare.": "The task has changed or is no longer available. Reload before trying again.",
+  "Assegna a te questa attività prima di salvare.": "Assign this task to yourself before saving.",
 };
 export default dizionario;

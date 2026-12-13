@@ -6,11 +6,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { loadArchivedOrderIds, excludeArchivedOrders } from "@/lib/orders/archivedOrderScope";
 import { loadDashboardRows, type DashboardTask } from "@/lib/attivita/dashboardTasks";
 
-type PrioritaTeamTask = Pick<DashboardTask, "id" | "title" | "status" | "priority" | "due_date" | "category" | "assigned_to" | "assignee">;
+type PrioritaTeamTask = Pick<DashboardTask, "id" | "title" | "status" | "priority" | "due_date" | "category" | "assigned_to" | "estimated_hours" | "actual_hours" | "assignee">;
 
 const ASSEGNATARIO = "assignee:profiles!tasks_assigned_to_fkey(first_name, last_name)";
-const CAMPI_PRIORITA_TEAM = `id, title, status, priority, due_date, category, assigned_to, ${ASSEGNATARIO}`;
-const CAMPI_AGENDA = `id, title, notes, status, priority, due_date, category, assigned_to, created_by,
+const CAMPI_PRIORITA_TEAM = `id, title, status, priority, due_date, category, assigned_to, estimated_hours, actual_hours, ${ASSEGNATARIO}`;
+const CAMPI_AGENDA = `id, updated_at, title, notes, status, priority, due_date, category, assigned_to, created_by,
   order_id, stock_item_id, contact_id, opportunity_id, completed_at, ufficio_id, area_mia,
   order:orders!tasks_order_id_fkey(order_code), stock_item:warehouse_stock!tasks_stock_item_id_fkey(name),
   contatto:marketing_contacts!tasks_contact_id_fkey(id, first_name, last_name),

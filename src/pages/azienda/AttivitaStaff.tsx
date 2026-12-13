@@ -82,6 +82,7 @@ import { invalidateOfficeWorkspace } from "@/lib/orders/officeWorkspace";
 import { OfficeSelect } from "@/components/orders/OfficeSelect";
 import { useDashboardTasks } from "@/hooks/useDashboardTasks";
 import { useTaskStatuses } from "@/hooks/useTaskStatuses";
+import { teamWorkload } from "@/lib/attivita/teamWorkload";
 import { dashboardDateKey, dashboardTasksForAssignee, dashboardTaskStats, dashboardTaskDateGroup, filterDashboardTasks, type DashboardTaskFilter } from "@/lib/attivita/dashboardTasks";
 import { buildTaskStatusUpdate, getNextTaskStatusForQuickAction, getTaskStatusDefinition, getTaskStatusLabel, isTaskDoneStatus, isTaskBlockedStatus, TASK_STATUS_TONE_CLASSES } from "@/lib/taskStatuses";
 
@@ -370,7 +371,7 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
   const [selection, setSelection] = useState({ key: filterKey, ids: new Set<string>() });
   const selectedIds = selection.key === filterKey ? selection.ids : new Set<string>();
   const setSelectedIds = (next: Set<string> | ((previous: Set<string>) => Set<string>)) => setSelection(previous => ({ key: filterKey, ids: typeof next === "function" ? next(previous.key === filterKey ? previous.ids : new Set<string>()) : next }));
-  const [taskToDelete, setTaskToDelete] = useState<string | null>(null);
+  const [taskToDelete, setTaskToDelete] = useState<{ id: string; updated_at?: string } | null>(null);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
   const confermaBulk = useConfermaQuantita(selectedIds.size, bulkConfirmOpen);
   const [compact, setCompact] = useState(false);
@@ -480,11 +481,12 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
   });
 
   const updateTask = useMutation({
-    mutationFn: async ({ id, ...updates }: any) => {
+    mutationFn: async ({ id, version, ...updates }: any) => {
       checkWrite();
       let q = supabase.from("tasks").update(updates).eq("id", id).eq("company_id", companyId!);
       if (!isAdmin) q = q.eq("assigned_to", user!.id);
 
+      if (version) q = q.eq("updated_at", version);
       const { error } = await q.select("id").single();
       if (error) throw error;
     },
@@ -494,11 +496,12 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
   });
 
   const deleteTask = useMutation({
-    mutationFn: async (taskId: string) => {
+    mutationFn: async ({ id: taskId, updated_at: version }: { id: string; updated_at?: string }) => {
       checkWrite();
       let q = supabase.from("tasks").delete().eq("id", taskId).eq("company_id", companyId!);
       if (!isAdmin) q = q.eq("assigned_to", user!.id);
 
+      if (version) q = q.eq("updated_at", version);
       const { error } = await q.select("id").single();
       if (error) throw error;
     },
@@ -546,11 +549,12 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
   });
 
   const postponeMutation = useMutation({
-    mutationFn: async ({ id, newDate }: { id: string; newDate: string }) => {
+    mutationFn: async ({ id, newDate, version }: { id: string; newDate: string; version?: string }) => {
       checkWrite();
       let q = supabase.from("tasks").update({ due_date: newDate }).eq("id", id).eq("company_id", companyId!);
       if (!isAdmin) q = q.eq("assigned_to", user!.id);
 
+      if (version) q = q.eq("updated_at", version);
       const { error } = await q.select("id").single();
       if (error) throw error;
     },
@@ -618,7 +622,7 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
     }
     taskSaveRef.current = true;
     if (editingTask) {
-      const updates: any = { id: editingTask.id, title: formTitle.trim(), notes: formNotes.trim() || null, priority: formPriority, due_date: formDueDate || null, category: formCategory, status: formStatus, ...collegamentiDelModulo(formCollegamento) };
+      const updates: any = { id: editingTask.id, version: editingTask.updated_at, title: formTitle.trim(), notes: formNotes.trim() || null, priority: formPriority, due_date: formDueDate || null, category: formCategory, status: formStatus, ...collegamentiDelModulo(formCollegamento) };
       if (canLinkOrder) Object.assign(updates, { order_id: formOrder || null, ...(formOrder ? { activity_scope: "ufficio" } : {}) });
       if (isAdmin && assignmentChanged) updates.assigned_to = formAssignedTo || null;
       if (formStatus !== editingTask.status) Object.assign(updates, buildTaskStatusUpdate(formStatus, taskStatuses));
@@ -637,7 +641,7 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
   const markDone = (t: any) => {
     if (solaLettura || mutationBusy || isTaskBlockedStatus(t.status, taskStatuses)) return;
     const next = getNextTaskStatusForQuickAction(t.status, taskStatuses);
-    updateTask.mutate({ id: t.id, ...buildTaskStatusUpdate(next.value, taskStatuses) });
+    updateTask.mutate({ id: t.id, version: t.updated_at, ...buildTaskStatusUpdate(next.value, taskStatuses) });
   };
 
   const toggleSelect = (id: string) => {
@@ -742,7 +746,7 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
           {/* Posticipa +7gg — visibile subito sulle scadute */}
           {scaduta && canManage && (
             <button
-              onClick={(e) => { e.stopPropagation(); postponeMutation.mutate({ id: t.id, newDate: format(addDays(new Date(), 7), "yyyy-MM-dd") }); }}
+              onClick={(e) => { e.stopPropagation(); postponeMutation.mutate({ id: t.id, version: t.updated_at, newDate: format(addDays(new Date(), 7), "yyyy-MM-dd") }); }}
               className="p-1 -m-0.5 text-amber-500 hover:text-amber-600 shrink-0 transition-colors"
               title={tr("Posticipa di 7 giorni")}
               aria-label={tr("Posticipa di 7 giorni")}
@@ -756,7 +760,7 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
               <button onClick={() => openEdit(t)} className="p-1 -m-0.5 text-muted-foreground hover:text-foreground" title={tr("Modifica")} aria-label={tr("Modifica attività")}>
                 <Pencil className="h-3.5 w-3.5" />
               </button>
-              <button onClick={() => setTaskToDelete(t.id)} className="p-1 -m-0.5 text-muted-foreground hover:text-red-500" title={tr("Elimina")} aria-label={tr("Elimina attività")}>
+              <button onClick={() => setTaskToDelete({ id: t.id, updated_at: t.updated_at })} className="p-1 -m-0.5 text-muted-foreground hover:text-red-500" title={tr("Elimina")} aria-label={tr("Elimina attività")}>
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -848,10 +852,10 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
             {/* Mobile: «Modifica» è il tocco sulla card e «Segna come fatta» il cerchio. */}
             {!isMobile && <DropdownMenuItem onClick={() => openEdit(t)}><Pencil className="h-3.5 w-3.5 mr-2" />{tr("Modifica")}</DropdownMenuItem>}
             {!isDone && !blocked && !isMobile && <DropdownMenuItem onClick={() => markDone(t)}><CheckCircle2 className="h-3.5 w-3.5 mr-2" />{tr("Passa a {stato}", { stato: tr(nextStatus.label) })}</DropdownMenuItem>}
-            {scaduta && <DropdownMenuItem onClick={() => postponeMutation.mutate({ id: t.id, newDate: format(addDays(new Date(), 7), "yyyy-MM-dd") })}><CalendarClock className="h-3.5 w-3.5 mr-2" />{tr("Posticipa +7 giorni")}</DropdownMenuItem>}
-            {t.status === "da_fare" && <DropdownMenuItem onClick={() => updateTask.mutate({ id: t.id, status: "in_corso" })}><PlayCircle className="h-3.5 w-3.5 mr-2" />{tr("Inizia (In corso)")}</DropdownMenuItem>}
+            {scaduta && <DropdownMenuItem onClick={() => postponeMutation.mutate({ id: t.id, version: t.updated_at, newDate: format(addDays(new Date(), 7), "yyyy-MM-dd") })}><CalendarClock className="h-3.5 w-3.5 mr-2" />{tr("Posticipa +7 giorni")}</DropdownMenuItem>}
+            {t.status === "da_fare" && <DropdownMenuItem onClick={() => updateTask.mutate({ id: t.id, version: t.updated_at, status: "in_corso" })}><PlayCircle className="h-3.5 w-3.5 mr-2" />{tr("Inizia (In corso)")}</DropdownMenuItem>}
             {(!isMobile || scaduta || t.status === "da_fare") && <DropdownMenuSeparator />}
-            <DropdownMenuItem className="text-red-600" onClick={() => setTaskToDelete(t.id)}><Trash2 className="h-3.5 w-3.5 mr-2" />{tr("Elimina")}</DropdownMenuItem>
+            <DropdownMenuItem className="text-red-600" onClick={() => setTaskToDelete({ id: t.id, updated_at: t.updated_at })}><Trash2 className="h-3.5 w-3.5 mr-2" />{tr("Elimina")}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>}
       </div>
@@ -1441,6 +1445,7 @@ export function TeamTaskPulse({ compact = false }: { compact?: boolean }) {
       urgent,
       unassigned,
       priorities: Array.from(unique.values()).slice(0, 6),
+      workload: teamWorkload(pulseTasks, oggi, statuses),
       openCount: openTasks.length,
     };
   }, [pulseTasks, statuses, oggi]);
@@ -1481,7 +1486,7 @@ export function TeamTaskPulse({ compact = false }: { compact?: boolean }) {
             <Skeleton className="h-4 w-2/3" />
             <Skeleton className="h-16 w-full" />
           </div>
-        ) : pulse.openCount === 0 ? (
+        ) : pulse.workload.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("Nessuna attività aperta da gestire")}</p>
         ) : (
           <div className="space-y-4 max-sm:space-y-3">
@@ -1493,6 +1498,27 @@ export function TeamTaskPulse({ compact = false }: { compact?: boolean }) {
               ))}
               <span className="sm:hidden">{" · "}<Link to="/azienda/attivita?tab=regia" className="font-medium text-primary underline-offset-2 hover:underline">{t("Vai alla regia")}</Link></span>
             </p>
+            <details className="rounded-lg border px-3">
+              <summary className="cursor-pointer py-3 text-sm font-medium">{t("Carico delle attività aperte")}</summary>
+              <ul className="max-h-80 divide-y overflow-y-auto">
+                {pulse.workload.map(row => (
+                  <li key={row.id ?? "none"} className="py-3 text-sm">
+                    <p className="break-words font-medium">{row.id ? row.name || t("Nome non disponibile") : t("Senza assegnatario")}</p>
+                    <dl className="mt-1 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
+                      {[
+                        [t("Aperte"), row.open], [t("Scadute"), row.overdue], [t("In attesa"), row.blocked],
+                        [t("Ore previste"), row.planned?.toLocaleString() ?? "—"],
+                        [t("Ore registrate"), row.actual?.toLocaleString() ?? "—"],
+                        [t("Senza stima"), row.missing],
+                        [t("Prossima scadenza"), row.next ? format(parseISO(row.next), "dd/MM/yyyy") : "—"],
+                      ].map(([label, value]) => (
+                        <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="font-medium tabular-nums">{value}</dd></div>
+                      ))}
+                    </dl>
+                  </li>
+                ))}
+              </ul>
+            </details>
             {/* Lista senza riquadro proprio: stava in una cornice dentro la
                 card, dentro la pagina. */}
             <div>

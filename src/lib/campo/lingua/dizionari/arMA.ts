@@ -72801,5 +72801,11 @@ const dizionario: Dizionario = {
   "Il profilo è cambiato. Riaprilo prima di salvare.": "تم تغيير الملف. أعد فتحه قبل الحفظ.",
   "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "إنشاء الملف لا يؤكد الأهلية للعمل. راجع العقد والمستندات والتدريب.",
   "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "راجع المدفوعات في جدول الاستحقاقات قبل تغيير الحالة.",
+  "Carico delle attività aperte": "عبء المهام المفتوحة",
+  "Senza stima": "بدون تقدير",
+  "Alcuni collegamenti non sono disponibili.": "بعض الروابط غير متاحة.",
+  "Verifica il collegamento all’opportunità.": "تحقق من الربط بفرصة البيع.",
+  "Attività modificata o non più disponibile. Ricarica prima di riprovare.": "تغيّرت المهمة أو لم تعد متاحة. أعد تحميل الصفحة قبل المحاولة مرة أخرى.",
+  "Assegna a te questa attività prima di salvare.": "أسند هذه المهمة إلى نفسك قبل الحفظ.",
 };
 export default dizionario;
