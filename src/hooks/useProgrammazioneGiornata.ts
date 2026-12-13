@@ -992,7 +992,7 @@ export function useBozzaGiornata(giorno: string) {
     if (ultimaRichiestaMultipla.current?.firma !== firma) ultimaRichiestaMultipla.current = { firma, richiesta: crypto.randomUUID() };
     const richiesta = ultimaRichiestaMultipla.current;
     if (!richiesta.versioni) richiesta.versioni = opzioni.versioni ?? (await verificaGiornate(dbLibero, companyId, giornate)).versioni;
-    const esito = await salvaGiornate(dbLibero, companyId, giornate, { versioni: richiesta.versioni, richiesta: opzioni.richiesta ?? richiesta.richiesta });
+    const esito = await salvaGiornate(dbLibero, companyId, giornate, { versioni: richiesta.versioni, origineNota: opzioni.origineNota, richiesta: opzioni.richiesta ?? richiesta.richiesta });
     // Copie di sicurezza locali aggiornate soltanto dopo la conferma atomica.
     for (const g of giornate) { salvaBozza(companyId, g); try { localStorage.removeItem(CHIAVE_IN_ATTESA(companyId, g.giorno)); } catch { /* storage non disponibile */ } void qc.invalidateQueries({ queryKey: chiaveServer(companyId, g.giorno) }); }
     ultimaRichiestaMultipla.current = null;

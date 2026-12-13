@@ -125,3 +125,27 @@ it("risolve lunedì prossimo anche a cavallo del cambio d'ora e richiede conferm
   expect(proposta.includi).toBe(false);
   expect(proposta.dubbi.join(" ")).toContain("2026-03-30");
 });
+it("soprannomi e omonimi indicati per esteso nella stessa squadra", () => {
+  const [r] = analizza(
+    "Milano Pino e Marco Bianchi",
+    c,
+    g.giorno,
+    "Pino = Marco Rossi",
+  );
+  expect(r.persone.sort()).toEqual(["1", "2"]);
+  expect(analizza("Milano Pino", c, g.giorno)[0].persone).toEqual([]);
+});
+it.each(["Maroi", "Mariio", "Marjo"])(
+  "il refuso %s non assegna Mario",
+  (nome) => {
+    const [r] = analizza("Milano " + nome, c, g.giorno);
+    expect(r.includi).toBe(false);
+    expect(r.persone).toEqual([]);
+    expect(r.dubbi.join(" ")).toMatch(/mario/i);
+  },
+);
+it("un nome esatto non viene confuso con un nome simile", () => {
+  const [r] = analizza("Milano Mario", c, g.giorno);
+  expect(r.persone).toEqual(["0"]);
+  expect(r.includi).toBe(true);
+});

@@ -1,3 +1,5 @@
+import { ModelliNota } from "./ModelliNota";
+import { RipetiNota, type OperazioniNota } from "./RipetiNota";
 import { AnteprimaNota, Dettatura } from "./AnteprimaNota";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -20,6 +22,7 @@ type Nota = {
 };
 type Riga = { giorno: string; versione: number; estratto: string };
 export interface Props {
+  ripetizione?: OperazioniNota;
   fasi?: { id: string; orderId: string; nome: string }[];
   versioneGiornata?: number;
   ai?: boolean;
@@ -342,6 +345,15 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
           }
         />
       )}
+      {modificabile && (
+        <ModelliNota
+          company={company}
+          giorno={giorno}
+          versione={versioneNota}
+          pronta={!!testo.trim() && stato === "Salvata" && versioneNota > 0}
+          importa={importa}
+        />
+      )}
       <textarea
         ref={edit}
         className="min-h-64 w-full rounded-lg border bg-background p-4 text-base leading-7"
@@ -357,13 +369,30 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
         pubblicare.
       </p>
       {modificabile && (
-        <AnteprimaNota
-          {...p}
-          versioneNota={versioneNota}
-          conferma={p.iniziale.conferma}
+        <p>
+          Per copiare più date scrivi “Ripeti giornata per 3 giorni” oppure
+          “Ripeti giornata fino al 31/12/2026 feriali”.
+        </p>
+      )}
+      {modificabile && /\bripeti\b/i.test(testo) ? (
+        <RipetiNota
+          key={JSON.stringify([testo, versioneNota, p.versioneGiornata])}
+          ops={p.ripetizione}
+          nota={versioneNota}
+          revisione={p.versioneGiornata ?? 0}
           testo={testo}
           pronta={!!p.abilitata && stato === "Salvata"}
         />
+      ) : (
+        modificabile && (
+          <AnteprimaNota
+            {...p}
+            versioneNota={versioneNota}
+            conferma={p.iniziale.conferma}
+            testo={testo}
+            pronta={!!p.abilitata && stato === "Salvata"}
+          />
+        )
       )}
       <details>
         <summary className="cursor-pointer">

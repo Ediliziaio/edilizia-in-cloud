@@ -58,7 +58,27 @@ it("isola le aziende, controlla ruolo e versione", async () => {
     await write("Rossi", 0);
     await write("Rossi", 0);
     await expect(write("Bianchi", 0)).rejects.toMatchObject({ code: "PT409" });
+    const modelli = async (
+      nome: string | null = null,
+      elimina: string | null = null,
+      azienda = a,
+    ) =>
+      (
+        await db.query<{ r: { id: string; nome: string; versione: number }[] }>(
+          "select public.programmazione_modelli($1,$2,'2026-12-14',1,$3) r",
+          [azienda, nome, elimina],
+        )
+      ).rows[0].r;
+    const salvati = await modelli("Squadra posa");
+    expect(salvati).toMatchObject([{ nome: "Squadra posa", versione: 1 }]);
+    await expect(modelli("squadra posa")).rejects.toMatchObject({
+      code: "23505",
+    });
+    await expect(modelli(null, null, "b" + a.slice(1))).rejects.toMatchObject({
+      code: "42501",
+    });
     await write("Verdi", 1);
+    expect(await modelli()).toEqual(salvati);
     // Simulazione della RPC nativa. La scrittura deve conservare il ruolo applicativo.
     await db.exec(`reset role;
       create table public.test_journal(v int);
@@ -118,7 +138,15 @@ it("isola le aziende, controlla ruolo e versione", async () => {
         )
       ).rows[0],
     ).toEqual({ t: "" });
-    await db.exec("set test.readonly='true'");
+    expect(await modelli(null, salvati[0].id)).toEqual([]);
+    await expect(modelli("Estraneo")).rejects.toMatchObject({ code: "22023" });
+    await db.exec("set test.actor='a0000000-0000-4000-a000-000000000002'");
+    expect(await modelli()).toEqual(salvati);
+    expect(await modelli(null, salvati[0].id)).toEqual([]);
+    await db.exec(
+      "set test.actor='a0000000-0000-4000-a000-000000000003'; set test.readonly='true'",
+    );
+    await expect(modelli()).rejects.toMatchObject({ code: "42501" });
     await expect(write("vietato", 0)).rejects.toMatchObject({ code: "42501" });
     await db.exec("set test.readonly='false'");
     await expect(cfg({ ...setup, versione: 1 })).rejects.toMatchObject({

@@ -183,3 +183,65 @@ begin
 end $$;
 revoke all on function private.programmazione_registra_conferma(uuid,date,integer,integer,boolean,jsonb),public.programmazione_conferma_nota(uuid,date,integer,integer,jsonb,boolean) from public,anon;
 grant execute on function private.programmazione_registra_conferma(uuid,date,integer,integer,boolean,jsonb),public.programmazione_conferma_nota(uuid,date,integer,integer,jsonb,boolean) to authenticated;
+
+-- Un modello punta a una revisione immutabile. Nessuna seconda copia del testo.
+create table private.programmazione_modelli (
+ id uuid primary key default gen_random_uuid(),
+ company_id uuid not null, autore uuid not null, giorno date not null, versione integer not null,
+ nome text not null check(length(btrim(nome)) between 1 and 80),
+ foreign key(company_id,autore,giorno,versione) references private.programmazione_appunti on delete cascade
+);
+create unique index programmazione_modelli_nome on private.programmazione_modelli(company_id,autore,lower(nome));
+alter table private.programmazione_modelli enable row level security;
+revoke all on private.programmazione_modelli from public,anon,authenticated;
+
+create function private.programmazione_modelli(p_company_id uuid,p_nome text,p_giorno date,p_versione int,p_elimina uuid)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid();
+begin
+ perform private.programmazione_incarichi_autorizza(p_company_id,true);
+ if u is null or not exists(select from private.programmazione_opzioni where company_id=p_company_id and attiva and disponibile) then raise insufficient_privilege; end if;
+ if p_elimina is not null and p_nome is not null then raise invalid_parameter_value; end if;
+ if p_elimina is not null then
+  delete from private.programmazione_modelli where company_id=p_company_id and autore=u and id=p_elimina;
+ elsif p_nome is not null then
+  perform pg_advisory_xact_lock(hashtextextended(p_company_id::text||u::text,1314));
+  if (select count(*) from private.programmazione_modelli where company_id=p_company_id and autore=u)>=50 then raise exception 'Limite di 50 modelli raggiunto.' using errcode='22023'; end if;
+  insert into private.programmazione_modelli(company_id,autore,giorno,versione,nome)
+   select company_id,autore,giorno,versione,btrim(p_nome) from private.programmazione_appunti
+   where company_id=p_company_id and autore=u and giorno=p_giorno and versione=p_versione and btrim(testo)<>'';
+  if not found then raise invalid_parameter_value; end if;
+ end if;
+ return (select coalesce(jsonb_agg(jsonb_build_object('id',id,'nome',nome,'giorno',giorno,'versione',versione) order by nome),'[]')
+ from private.programmazione_modelli where company_id=p_company_id and autore=u);
+end $$;
+create function public.programmazione_modelli(p_company_id uuid,p_nome text default null,p_giorno date default null,p_versione int default null,p_elimina uuid default null)
+returns jsonb language sql security invoker set search_path='' as $$select private.programmazione_modelli(p_company_id,p_nome,p_giorno,p_versione,p_elimina)$$;
+revoke all on function private.programmazione_modelli(uuid,text,date,int,uuid),public.programmazione_modelli(uuid,text,date,int,uuid) from public,anon;
+grant execute on function private.programmazione_modelli(uuid,text,date,int,uuid),public.programmazione_modelli(uuid,text,date,int,uuid) to authenticated;
+
+-- Il controllo della sorgente e la copia sono nella stessa transazione.
+create function private.programmazione_verifica_origine(p_company_id uuid,p_origine date,p_revisione integer,p_nota integer)
+returns void language plpgsql security definer set search_path='' as $$
+declare u uuid:=auth.uid(); sorgente uuid;
+begin
+ perform private.programmazione_incarichi_autorizza(p_company_id,true);
+ if u is null or not exists(select from private.programmazione_opzioni where company_id=p_company_id and attiva and disponibile) then raise insufficient_privilege; end if;
+ select id into sorgente from public.programmazione_giornate where company_id=p_company_id and giorno=p_origine and versione=p_revisione for share;
+ perform pg_advisory_xact_lock(hashtextextended(p_company_id::text||u::text|| (p_origine-date '2000-01-01')::text,1313));
+ if sorgente is null or p_nota is null or p_nota is distinct from (select max(versione) from private.programmazione_appunti where company_id=p_company_id and autore=u and giorno=p_origine) then
+  raise exception 'Origine o nota modificata. Ricarica prima di ripetere.' using errcode='PT409';
+ end if;
+end $$;
+create function public.programmazione_ripeti_nota(p_company_id uuid,p_giornate jsonb,p_versioni jsonb,p_richiesta uuid,p_origine date,p_revisione integer,p_nota integer)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+begin
+ if exists(select from jsonb_array_elements(p_giornate) g where (g->>'giorno')::date not between p_origine+1 and p_origine+90 or p_versioni->>(g->>'giorno') is distinct from '0') then raise invalid_parameter_value; end if;
+ perform private.programmazione_verifica_origine(p_company_id,p_origine,p_revisione,p_nota);
+ if exists(select from jsonb_array_elements(p_giornate) g cross join lateral jsonb_array_elements(g->'interventi') i cross join lateral jsonb_array_elements_text(i->'mezzi') v(id)
+  where not exists(select from public.mezzi m where m.id=v.id::uuid and m.company_id=p_company_id and m.deleted_at is null and m.stato='in_servizio'))
+ then raise exception 'Mezzo non disponibile per la copia.' using errcode='22023'; end if;
+ return public.programmazione_salva_giorni(p_company_id,p_giornate,p_versioni,p_richiesta);
+end $$;
+revoke all on function private.programmazione_verifica_origine(uuid,date,integer,integer),public.programmazione_ripeti_nota(uuid,jsonb,jsonb,uuid,date,integer,integer) from public,anon;
+grant execute on function private.programmazione_verifica_origine(uuid,date,integer,integer),public.programmazione_ripeti_nota(uuid,jsonb,jsonb,uuid,date,integer,integer) to authenticated;

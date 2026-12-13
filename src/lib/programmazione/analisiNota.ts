@@ -42,6 +42,26 @@ const contiene = (s: string, k: string | null) =>
   normalizza(k).length >= 2 &&
   (" " + s + " ").includes(" " + normalizza(k) + " ");
 const unici = (ids: string[]) => [...new Set(ids)];
+// Un refuso genera solo un suggerimento. Mai assegnare una persona per somiglianza.
+function refuso(a: string, b: string) {
+  if (
+    a.length < 5 ||
+    b.length < 5 ||
+    a === b ||
+    Math.abs(a.length - b.length) > 1
+  )
+    return false;
+  if (a.length < b.length) return refuso(b, a);
+  let k = 0;
+  while (a[k] === b[k]) k++;
+  if (a.length > b.length) return a.slice(k + 1) === b.slice(k);
+  return (
+    a.slice(k + 1) === b.slice(k + 1) ||
+    (a[k] === b[k + 1] &&
+      a[k + 1] === b[k] &&
+      a.slice(k + 2) === b.slice(k + 2))
+  );
+}
 function siti(s: string, c: Catalogo) {
   return c.commesse.filter((x) =>
     [x.codice, x.cliente, x.descrizione, x.indirizzo].some((n) =>
@@ -105,6 +125,7 @@ export function analizza(
       data,
     ) ||
     /\b\d{1,2}[/-]\d{1,2}\b/.test(testo.replace(/\b\d{1,2}[:.]\d{2}\b/g, " "));
+  const nomiCatalogo = new Set(c.persone.map((p) => normalizza(p.nome)));
   return blocchi.map((originale): Proposta => {
     const s = espandi(originale);
     const cantieri = siti(s, c);
@@ -142,12 +163,25 @@ export function analizza(
       const n = normalizza(p.nome);
       if (contiene(s, n)) nomi.set(n, [...(nomi.get(n) ?? []), p]);
     }
+    const parole = s
+      .split(" ")
+      .filter((t) => t.length >= 5 && !nomiCatalogo.has(t) && !/^\d+$/.test(t));
+    for (const n of nomiCatalogo) {
+      if (nomi.has(n) || !parole.some((t) => refuso(t, n))) continue;
+      dubbi.push("Forse intendevi " + n + "? Verifica la persona");
+    }
     for (const [n, gruppo] of nomi) {
       const esatti = gruppo.filter(
         (p) => p.cognome && contiene(s, p.nome + " " + p.cognome),
       );
       const candidati = esatti.length ? esatti : gruppo;
       if (candidati.length === 1) persone.push(candidati[0].id);
+      else if (
+        esatti.length > 1 &&
+        new Set(esatti.map((p) => normalizza(p.cognome ?? ""))).size ===
+          esatti.length
+      )
+        persone.push(...esatti.map((p) => p.id));
       else dubbi.push("Scegli quale " + n);
     }
     for (const sq of c.squadre.filter((q) => contiene(s, q.nome))) {

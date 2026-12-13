@@ -66,3 +66,37 @@ Funzioni ancora da completare o collaudare prima del rilascio completo
 - PostgreSQL nativo non ha potuto inizializzarsi per esaurimento dei segmenti di memoria condivisa del sistema, anche riprovando fuori sandbox. I test su PGlite coprono il conflitto su revisione obsoleta. La prova simultanea è stata poi eseguita in Docker.
 - Durante la compilazione quattro prove grafiche hanno superato il timeout standard di cinque secondi nella ripetizione mirata, pur essendo passate nella suite precedente.
 - Ripetizione DayWorkspace con un processo e soglie invariate, 63/65 superati inclusi i quattro precedenti. Due timeout diversi (assegnazione mezzo da tastiera e cambio data con catalogo aperto), entrambi superati in isolamento in 1,51 s di test. Non c'è un'esecuzione finale unica completamente verde con tutte le modifiche. Ripetere il controllo CI in ambiente non sovraccarico prima di pubblicare.
+
+## Terzo intervento · simulazioni operative del 13 dicembre 2026
+
+### Manuale e limiti
+
+- In Scrittura libera salva la nota, apri **Modelli personali**, assegna un nome e premi **Salva nota come modello**. **Usa modello** aggiunge alla nota corrente il testo della versione scelta. Ricontrolla la data e i nomi prima dell’analisi. Eliminare un modello rimuove il collegamento e lascia intatto lo storico. Massimo 50 per utente e azienda. Non c’è pianificazione automatica periodica.
+- Per ripetere una giornata già salvata, usa come unico testo “Ripeti giornata per 3 giorni” o “Ripeti giornata fino al 31/12/2026 feriali”. Se vuoi mantenere il testo originale nell’editor, prima salvalo come modello. Puoi recuperarlo anche dalla cronologia. Il conteggio parte dal giorno successivo, fino a 62 date nei 90 giorni seguenti. “Feriali” seleziona lunedì–venerdì, senza calendario delle festività. Una data occupata si salta senza aggiungere altri giorni in coda.
+- Prima della conferma verifica le schede, le date saltate e i conflitti. La sorgente è la giornata salvata sul server. L’app esclude appuntamenti collegati e consuntivi. Una data preparata nel frattempo impedisce la scrittura dell’intero gruppo. Il nuovo controllo SQL verifica anche la revisione della sorgente, la nota e i mezzi in servizio. Pubblica separatamente dopo la verifica.
+- Il dizionario riconosce soprannomi configurati e più omonimi indicati per esteso. Per nomi di almeno cinque caratteri con un errore di battitura può proporre una verifica. Nessuna persona viene assegnata solo per somiglianza. Restano possibili falsi positivi e parole non riconosciute.
+
+### Prove riproducibili
+
+| Scenario | Prova ed esito |
+| --- | --- |
+| A, B, L · tradizionale, fotovoltaico e cambio di modalità | inizializza conserva la proposta automatica, apre vuota la manuale senza dati e protegge le assegnazioni parziali. L’intervallo trimestrale reale resta da misurare su tenant. |
+| C · flusso tipo Vulcano | In Chromium a 390 e 1366 px, nota Rossi, Marco e Daily dalle 08 alle 10, salvataggio del modello, conferma, copia su tre date di cui una occupata, riuso ed eliminazione del modello. Quattro giornate totali inclusa quella occupata, tre interventi, tre assegnazioni persona e tre mezzo, zero giornate HR. |
+| D, F · flusso tipo Pavingstone e sostituzione | NotaCampo copre la separazione da HR e gli avvisi differenziali in SQL su schema ridotto. Da provare costo effettivo, invio e ricezione su app autenticata. |
+| E, G · squadre e nomi | Orari consecutivi, sovrapposizioni, due Marco, soprannome e tre refusi. Conferma richiesta per il dubbio. |
+| H, I · ripetizione e isolamento | Retry con identica richiesta dopo errore di rete simulato, nome del modello duplicato, accesso da altra azienda, tentativo di eliminazione da altro utente, utente in sola lettura. |
+| J · servizio AI | Guasto simulato. Trascrizione esterna e addebito reale ancora da verificare. |
+| K · concorrenza | PostgreSQL 17 in Docker senza rete, due connessioni sulla stessa nota e poi due utenti sulla stessa giornata. Entrambe le seconde scritture rifiutate con PT409. Conservata la scheda Deposito alla versione 1. |
+| Altri casi | Cambio all’ora legale, weekend escluso, data impossibile, assenza bloccante, limite superato, mezzo condiviso senza orari. In Chromium e SQL rifiutate anche la versione vecchia della sorgente, la nota superata e la copia con mezzo in officina. |
+
+Il test scripts/test-programmazione-browser.mjs usa Chromium, i componenti dell’editor, un adattatore locale al posto del trasporto Supabase e le funzioni SQL in PGlite. I cataloghi sono sintetici. Esegue i controlli di larghezza se riceve il CSS compilato. scripts/test-programmazione-note-pg.sh usa connessioni PostgreSQL e identità simulate. Nessuna prova utilizza dati operativi delle aziende citate. I due rami Supabase di sviluppo visibili riguardano altre attività. Non sono stati modificati.
+
+### Modifiche e misure
+
+ModelliNota.tsx, RipetiNota.tsx, BloccoNote.tsx e ProgrammazioneGiornata.tsx collegano le nuove azioni. ripetiNota.ts e analisiNota.ts interpretano i testi. salvataggi.ts e useProgrammazioneGiornata.ts inoltrano alla RPC specifica solo le copie da nota. La migrazione locale 20291213113251 aggiunge anche private.programmazione_modelli e le RPC programmazione_modelli e programmazione_ripeti_nota. I modelli conservano riferimenti alla revisione, con lettura elenco all’apertura. La copia usa un controllo del gruppo e una scrittura atomica, senza una richiesta per ogni giorno. Test aggiunti o estesi in programmazioneRipetiNota, programmazioneAnalisi e programmazioneOperativaDb.
+
+Sul campione sintetico precedente di 10 cantieri, 200 persone, 200 commesse e 40 mezzi, 100 iterazioni dopo 5 di riscaldamento, mediana 3,95 ms e p95 4,58 ms per analisi e preparazione. Tutti gli abbinamenti attesi corretti e nessuna duplicazione alla seconda applicazione. Nessuna chiamata AI. Le diverse condizioni di carico della macchina impediscono di attribuire il miglioramento al codice. Restano da misurare tempi utente, latenza di rete, riduzione dei clic, costi e accuratezza sul linguaggio spontaneo.
+
+Restano aperti il collaudo con identità reali di prova, le notifiche e la condivisione su dispositivi, le metriche economiche, le frasi composte, le ricorrenze articolate e l’attivazione progressiva. Nessuna migrazione remota o pubblicazione. Resta valida la procedura di rollback sopra indicata.
+
+Verifica finale del terzo intervento. Vitest su Programmazione e ricerca impostazioni con un processo e timeout di 60 s per prova, 906 test su 906 in 43 file in 84,64 s. TypeScript mirato superato. ESLint sui file interessati senza errori, un avviso preesistente per any. Bundle locale Rolldown con parametri fittizi, 11.852 moduli e 50,39 s. Test Chromium ripetuto con il CSS aggiornato a entrambe le larghezze e controllo di overflow superato. PostgreSQL isolato rieseguito sulla migrazione finale con entrambi i conflitti attesi. La suite riguarda il modulo e non costituisce un collaudo globale dell’intero gestionale.
