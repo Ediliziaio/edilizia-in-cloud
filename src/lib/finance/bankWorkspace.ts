@@ -150,6 +150,7 @@ export async function bankRpc<T>(
     "banca_rate_incasso",
     "bank_context_choices",
     "bank_candidati_movimento",
+    "bank_candidati_pagina",
     "bank_proposte_movimento",
     "bank_proposte_lotto",
     "bank_movimenti_simili",

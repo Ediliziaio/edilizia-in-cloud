@@ -2,6 +2,15 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Impossibile caricare i pagamenti": "Pagesat nuk u ngarkuan",
+  "Aggiungi le altre rate": "Shto këstet e tjera",
+  "Togli i filtri per includere tutte le rate": "Hiq filtrat për të përfshirë të gjitha këstet",
+  "Impossibile caricare le fatture": "Faturat nuk u ngarkuan",
+  "Pagamenti salvati. Verifica la sincronizzazione esterna.": "Pagesat u ruajtën. Kontrollo sinkronizimin e jashtëm.",
+  "Esito incerto. Verifica gli abbinamenti prima di riprovare.": "Rezultat i pasigurt. Kontrollo përputhjet para se të provosh përsëri.",
+  "Verifica il pagamento prima di riprovare": "Kontrollo pagesën para se të provosh përsëri",
+  "{n} pagamenti da verificare": "Pagesa për t’u kontrolluar: {n}",
+  "Ogni fattura viene registrata separatamente. Se il saldo fallisce, lo stato precedente viene conservato.": "Çdo faturë regjistrohet veçmas. Nëse pagesa dështon, ruhet gjendja e mëparshme.",
   "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "Nuk është zgjedhur kontratë në fuqi. Kontrollo vlefshmërinë e çmimeve.",
   "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Lista nuk është e disponueshme. Provo përsëri para përdorimit të çmimeve të rëna dakord.",
   "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Kontrollo sasinë dhe çmimin. Kostoja për copë duhet të jetë e saktë deri në cent.",

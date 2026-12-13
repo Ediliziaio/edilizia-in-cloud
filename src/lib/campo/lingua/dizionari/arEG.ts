@@ -2,6 +2,15 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Impossibile caricare i pagamenti": "تعذّر تحميل المدفوعات",
+  "Aggiungi le altre rate": "أضف الأقساط الأخرى",
+  "Togli i filtri per includere tutte le rate": "أزل الفلاتر لتضمين جميع الأقساط",
+  "Impossibile caricare le fatture": "تعذّر تحميل الفواتير",
+  "Pagamenti salvati. Verifica la sincronizzazione esterna.": "تم حفظ المدفوعات. تحقق من المزامنة الخارجية.",
+  "Esito incerto. Verifica gli abbinamenti prima di riprovare.": "النتيجة غير مؤكدة. تحقق من المطابقات قبل المحاولة مجددًا.",
+  "Verifica il pagamento prima di riprovare": "تحقق من الدفع قبل المحاولة مجددًا",
+  "{n} pagamenti da verificare": "مدفوعات تحتاج إلى التحقق: {n}",
+  "Ogni fattura viene registrata separatamente. Se il saldo fallisce, lo stato precedente viene conservato.": "تُسجّل كل فاتورة على حدة. إذا فشلت التسوية، تبقى الحالة السابقة كما هي.",
   "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "لم يتم اختيار عقد سارٍ. تحقق من صلاحية الأسعار.",
   "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "قائمة الأسعار غير متاحة. حاول مجددًا قبل استخدام الأسعار المتفق عليها.",
   "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "تحقق من الكمية والسعر. يجب أن تكون تكلفة القطعة دقيقة حتى السنت.",

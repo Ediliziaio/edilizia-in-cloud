@@ -2,6 +2,15 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Impossibile caricare i pagamenti": "Chargement des paiements impossible",
+  "Aggiungi le altre rate": "Ajouter les autres échéances",
+  "Togli i filtri per includere tutte le rate": "Retirez les filtres pour inclure toutes les échéances",
+  "Impossibile caricare le fatture": "Chargement des factures impossible",
+  "Pagamenti salvati. Verifica la sincronizzazione esterna.": "Paiements enregistrés. Vérifiez la synchronisation externe.",
+  "Esito incerto. Verifica gli abbinamenti prima di riprovare.": "Résultat incertain. Vérifiez les rapprochements avant de réessayer.",
+  "Verifica il pagamento prima di riprovare": "Vérifiez le paiement avant de réessayer",
+  "{n} pagamenti da verificare": "Paiements à vérifier : {n}",
+  "Ogni fattura viene registrata separatamente. Se il saldo fallisce, lo stato precedente viene conservato.": "Chaque facture est enregistrée séparément. Si le règlement échoue, le statut précédent est conservé.",
   "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "Aucun contrat en vigueur sélectionné. Vérifiez la validité des prix.",
   "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Tarif indisponible. Réessayez avant d’utiliser les prix convenus.",
   "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Vérifiez la quantité et le prix. Le coût par pièce doit être exact au centime.",

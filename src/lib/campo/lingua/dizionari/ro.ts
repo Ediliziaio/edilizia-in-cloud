@@ -2,6 +2,15 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Impossibile caricare i pagamenti": "Plățile nu au putut fi încărcate",
+  "Aggiungi le altre rate": "Adaugă celelalte rate",
+  "Togli i filtri per includere tutte le rate": "Elimină filtrele pentru a include toate ratele",
+  "Impossibile caricare le fatture": "Facturile nu au putut fi încărcate",
+  "Pagamenti salvati. Verifica la sincronizzazione esterna.": "Plăți salvate. Verifică sincronizarea externă.",
+  "Esito incerto. Verifica gli abbinamenti prima di riprovare.": "Rezultat incert. Verifică asocierile înainte de a reîncerca.",
+  "Verifica il pagamento prima di riprovare": "Verifică plata înainte de a reîncerca",
+  "{n} pagamenti da verificare": "Plăți de verificat: {n}",
+  "Ogni fattura viene registrata separatamente. Se il saldo fallisce, lo stato precedente viene conservato.": "Fiecare factură se înregistrează separat. Dacă plata eșuează, se păstrează starea anterioară.",
   "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "Nu ai selectat un contract în vigoare. Verifică valabilitatea prețurilor.",
   "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Lista nu este disponibilă. Încearcă din nou înainte de a folosi prețurile convenite.",
   "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Verifică prețul și cantitatea. Costul pe bucată trebuie să fie exact la cent.",

@@ -2,6 +2,15 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Impossibile caricare i pagamenti": "Zahlungen konnten nicht geladen werden",
+  "Aggiungi le altre rate": "Weitere Raten hinzufügen",
+  "Togli i filtri per includere tutte le rate": "Filter entfernen, um alle Raten einzubeziehen",
+  "Impossibile caricare le fatture": "Rechnungen konnten nicht geladen werden",
+  "Pagamenti salvati. Verifica la sincronizzazione esterna.": "Zahlungen gespeichert. Externe Synchronisierung prüfen.",
+  "Esito incerto. Verifica gli abbinamenti prima di riprovare.": "Ergebnis unklar. Vor dem nächsten Versuch Zuordnungen prüfen.",
+  "Verifica il pagamento prima di riprovare": "Vor dem nächsten Versuch Zahlung prüfen",
+  "{n} pagamenti da verificare": "Zu prüfende Zahlungen: {n}",
+  "Ogni fattura viene registrata separatamente. Se il saldo fallisce, lo stato precedente viene conservato.": "Jede Rechnung wird einzeln erfasst. Scheitert die Zahlung, bleibt der vorherige Status erhalten.",
   "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "Kein gültiger Vertrag ausgewählt. Gültigkeit der Preise prüfen.",
   "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Preisliste nicht verfügbar. Vor Verwendung der vereinbarten Preise erneut versuchen.",
   "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Menge und Preis prüfen. Die Stückkosten müssen centgenau sein.",
