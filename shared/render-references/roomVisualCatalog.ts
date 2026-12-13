@@ -58,7 +58,7 @@ export function roomVisualChoices(group: RoomVisualGroup, config?: unknown): Roo
   const photos: Partial<Record<RoomVisualGroup, PhotoTable>> = {
     window_profile: PROJECT_WINDOW_PHOTOS,
     style: table("style"), paint_finish: { ...table("paint"), opaco: paintColourPhoto(record(cfg.verniciatura).colore_hex, "opaco") ?? table("paint").opaco, lavabile: paintColourPhoto(record(cfg.verniciatura).colore_hex, "lavabile") ?? table("paint").opaco },
-    floor_effect: FLOOR_EFFECT_PHOTOS, floor_essence: FLOOR_ESSENCE_PHOTOS, floor_pattern: pattern,
+    floor_effect: { ...FLOOR_EFFECT_PHOTOS, neutro: {folder:"floors",filename:"Piastrelle-Beige-In-Griglia-Perfetta-BN.webp",text:"Neutral surface preview only"} }, floor_essence: FLOOR_ESSENCE_PHOTOS, floor_pattern: pattern,
     floor_finish: { ...FLOOR_FINISH_PHOTOS, strutturato: FLOOR_FINISH_PHOTOS.boccardato, naturale: surface ?? FLOOR_FINISH_PHOTOS.opaco },
     floor_skirting: { ...FLOOR_SKIRTING_PHOTOS, coordinato_pavimento: surface ?? FLOOR_SKIRTING_PHOTOS.bianco },
     furniture_material: table("furniture"), ceiling_type: table("ceiling"), lighting_type: { ...ROOM_LIGHTING_PHOTOS, ...table("lighting") },
