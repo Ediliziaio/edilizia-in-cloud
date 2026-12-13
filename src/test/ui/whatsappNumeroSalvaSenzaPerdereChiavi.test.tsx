@@ -159,6 +159,15 @@ describe("salvare la pagina di un numero Operativo", () => {
 });
 
 describe("salvare la pagina di un numero che non è Operativo", () => {
+  it("assistenza parte spenta e conserva le chiavi quando si scelgono le bozze", async () => {
+    db.lettura = { data: numero("assistenza", { altro: 42 }), error: null };
+    apriDettaglio();
+    expect(await screen.findByRole("radio", { name: /Spento/ })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: /Solo bozze/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Salva impostazioni/ }));
+    await waitFor(() => expect(ultimoAggiornamento()?.operational_settings).toEqual({altro:42, bot_enabled:true, care_mode:"review"}));
+  });
+
   it("rimanda al database il JSON com'era, senza aggiungere le chiavi dei cantieri", async () => {
     const come = { classifica_risposte: { tag: "levante-serata" }, bot_enabled: true };
     db.lettura = { data: numero("marketing", come), error: null };
