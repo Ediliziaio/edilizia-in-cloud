@@ -16,7 +16,7 @@ export function refreshCrmContacts(client: QueryClient, companyId: string | unde
     ["marketing_contacts_search_detail", companyId],
     ["add-to-list-contacts", companyId],
   ];
-  const legacyKeys = ["marketing_contact", "marketing_contact_field_values", "marketing_contact_kpis", "marketing_contact_activities"];
+  const legacyKeys = ["linked-marketing-contact", "marketing_contact", "marketing_contact_field_values", "marketing_contact_kpis", "marketing_contact_activities"];
   return Promise.all([
     ...keys.map((queryKey) => client.invalidateQueries({ queryKey })),
     ...legacyKeys.map((key) => client.invalidateQueries({
