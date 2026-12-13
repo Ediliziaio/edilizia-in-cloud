@@ -64,23 +64,33 @@ export function AcquistiCampoCard({ orderId }: { orderId?: string } = {}) {
   // Le bolle le registra chi può modificare le commesse (lo stesso controllo del database).
   const puoDecidere = !!usePermissions().canEditOrders;
 
-  const { data: acquisti = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ["acquisti-campo-ufficio", companyId, orderId ?? null],
+  const { data: elenco, isLoading, isError, refetch } = useQuery({
+    queryKey: ["acquisti-campo-ufficio", companyId, orderId ?? null, "dettaglio"],
     enabled: !!companyId && puoDecidere,
     staleTime: 15_000,
-    queryFn: async (): Promise<AcquistoUfficio[]> => {
-      // Tabella nuova, non ancora nei tipi generati.
-      let query = supabase
-        .from("campo_acquisti" as never)
-        .select("id, created_at, order_id, modalita, fornitore, numero_documento, totale, righe, foto_path, purchase_order_id, stato, rimborso_stato, note, fonte, operaio:profiles!campo_acquisti_user_id_fkey(first_name, last_name), dipendente:employees!campo_acquisti_employee_id_fkey(first_name, last_name), order:orders(order_code)" as never)
-        .eq("company_id" as never, companyId as never)
-        .or("stato.eq.da_verificare,and(stato.eq.registrato,rimborso_stato.eq.da_rimborsare)" as never);
-      if (orderId) query = query.eq("order_id" as never, orderId as never);
-      const { data, error } = await query.order("created_at" as never, { ascending: true });
+    queryFn: async () => {
+      const leggi = (soloConteggio: boolean) => {
+        const campi = soloConteggio ? "id" : "id, created_at, order_id, modalita, fornitore, numero_documento, totale, righe, foto_path, purchase_order_id, stato, rimborso_stato, note, fonte, operaio:profiles!campo_acquisti_user_id_fkey(first_name, last_name), dipendente:employees!campo_acquisti_employee_id_fkey(first_name, last_name), order:orders(order_code)";
+        let query = supabase.from("campo_acquisti" as never)
+          .select(campi as never, soloConteggio ? { head: true, count: "exact" } : {})
+          .eq("company_id" as never, companyId as never)
+          .or("stato.eq.da_verificare,and(stato.eq.registrato,rimborso_stato.eq.da_rimborsare)" as never);
+        if (orderId) query = query.eq("order_id" as never, orderId as never);
+        return query.order("created_at" as never, { ascending: true });
+      };
+      const { data, error } = await leggi(false);
+      if (error?.code === "PGRST200") {
+        // Relazione mancante. Stesso perimetro e stessi permessi, nessuna riga su cui agire.
+        const totale = await leggi(true);
+        if (totale.error || totale.count == null) throw totale.error ?? error;
+        return { righe: [] as AcquistoUfficio[], sospesi: totale.count };
+      }
       if (error) throw error;
-      return (data ?? []) as unknown as AcquistoUfficio[];
+      return { righe: (data ?? []) as unknown as AcquistoUfficio[], sospesi: null };
     },
   });
+  const acquisti = isError ? [] : elenco?.righe ?? [];
+  const sospesi = isError ? null : elenco?.sospesi;
   const daVerificare = acquisti.filter(a => a.stato === "da_verificare");
   const daRimborsare = acquisti.filter(a => a.stato === "registrato" && a.rimborso_stato === "da_rimborsare");
 
@@ -109,7 +119,7 @@ export function AcquistiCampoCard({ orderId }: { orderId?: string } = {}) {
     onError: (e: unknown) => toast.error(t("Operazione non riuscita"), { description: messaggioErrore(e, "Riprova.") }),
   });
 
-  if (!puoDecidere || (!isLoading && !isError && acquisti.length === 0)) return null;
+  if (!puoDecidere || (!isLoading && !isError && !sospesi && acquisti.length === 0)) return null;
 
   return (
     <Card>
@@ -117,10 +127,14 @@ export function AcquistiCampoCard({ orderId }: { orderId?: string } = {}) {
         <CardTitle className="flex items-center gap-2 text-base">
           <ShoppingBag className="h-5 w-5 text-orange-600" aria-hidden="true" />
           {orderId ? t("Bolle e merce presa") : t("Merce presa in negozio")}
-          <Badge className="bg-orange-100 text-orange-700">{acquisti.length}</Badge>
+          {!isError && !isLoading && <Badge className="bg-orange-100 text-orange-700">{sospesi ?? acquisti.length}</Badge>}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
+        {sospesi != null && <p role="alert">
+          {t("Acquisti in attesa di verifica o rimborso")} ({sospesi}). {t("Ricarica i dettagli prima di procedere.")}{" "}
+          <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button>
+        </p>}
         {isError && <p role="alert" className="text-sm text-destructive">{t("Non riesco a caricare la merce da verificare.")} <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button></p>}
         {isLoading ? (
           <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>

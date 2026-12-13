@@ -57,52 +57,56 @@ def verifica(container):
             time.sleep(.4)
         else:
             raise RuntimeError('PostgREST non pronto '+ready.stdout)
-        x = qa.fixture('http', True)
-        order, stock, doc = x['order'],x['stock'],x['ddt']
-        qa.must(f"update warehouse_stock set quantity=100 where id='{stock}'")
-        r = dict(categoria='materiale', descrizione='Tubo', unita='m', quantita=20, prezzo_unitario=25,
-                 prezzo_a_mano=True, prelievo_stock_id=stock, consumo_id=qa.uid())
-        data = dict(order_id=order,data='2026-10-10',righe=[r])
-        salva='rendiconto_giornaliero_salva'
-        for actor in [DENIED,VIEWER]:
-            rpc(salva,dict(p=data),actor,(403,))
-        rid=rpc(salva,dict(p=data))
-        assert qa.must(f"select count(*) from rendiconti_giornalieri where order_id='{order}'")=='1'
-        def conferma():
-            return rpc('rendiconto_giornaliero_conferma',dict(p_id=rid))
-        with ThreadPoolExecutor(2) as pool:
-            futures=[pool.submit(conferma) for _ in range(2)]
-            assert all(f.result()['stato']=='confermato' for f in futures)
-        assert qa.must(f"select quantity=80 from warehouse_stock where id='{stock}'")=='t'
-        assert qa.must(f"select count(*) from warehouse_movements where rendiconto_id='{rid}'")=='1'
-        print('PASS HTTP doppia conferma simultanea, permessi, consumo 20 e saldo 80')
-        qa.must(f"""update ddt_ricezione set destinazione='cantiere',warehouse_id=null where id='{doc}';
-            update order_items set quantity=100 where id='{x['item']}';
-            update purchase_order_items set quantity=100 where id='{x['poi']}';
-            update ddt_righe set quantita=100 where id='{x['row']}'""")
-        righe=[dict(riga_id=x['row'],quantita=100,residuo_atteso=100,destinazione='cantiere',
-                    order_id=order,order_item_id=x['item'])]
-        payload=dict(p_id=qa.uid(),p_ddt=doc,p_righe=righe)
-        with ThreadPoolExecutor(2) as pool:
-            invii=[pool.submit(rpc,'ddt_conferma_consegna',payload) for _ in range(2)]
-            for invio in invii:
-                invio.result()
-        print("PASS 80 due conferme DDT HTTP simultanee")
-        assert qa.must(f"select count(*) from ddt_consegne where ddt_id='{doc}'")=='1'
-        materiali=[dict(nome='QA-CONCORRENZA',quantita=30,unita='m',order_item_id=x['item'],provenienza='cantiere')]
-        rapporto=qa.uid()
-        qa.must(f"""insert into campo_rapportini(id,company_id,order_id,role_type,data_lavoro,stato,materiali_usati)
-            values('{rapporto}','{qa.AZ}','{order}','employee','2026-10-11','approvato',{qa.lit(materiali)})""")
-        bozze=[rpc('rendiconto_giornaliero_del_giorno',dict(p_order_id=order,p_data='2026-10-11'))['id'] for _ in range(2)]
-        assert bozze[0]==bozze[1]
-        assert qa.must(f"select count(*)=1 and sum(quantita)=30 from appalto_rendiconto_righe where da_rapportino_id='{rapporto}' and categoria='materiale'")=='t'
-        saldo=rpc('saldi_materiali_cantiere',dict(p_order_id=order))
-        assert saldo==[dict(riga=x['item'],consegnati=100,usati=30,rientrati=0,disponibili=70)],saldo
-        assert qa.must(f"select quantity=80 from warehouse_stock where id='{stock}'")=='t'
-        print('PASS HTTP consegna diretta 100, uso 30, residuo 70, deposito invariato e una bozza da rapportino')
-        fatture(x, rpc)
+        ciclo(rpc)
     finally:
         subprocess.run(['docker','stop','-t','2',server],check=True,capture_output=True)
+
+
+def ciclo(rpc):
+    x = qa.fixture('http', True)
+    order, stock, doc = x['order'],x['stock'],x['ddt']
+    qa.must(f"update warehouse_stock set quantity=100 where id='{stock}'")
+    r = dict(categoria='materiale', descrizione='Tubo', unita='m', quantita=20, prezzo_unitario=25,
+             prezzo_a_mano=True, prelievo_stock_id=stock, consumo_id=qa.uid())
+    data = dict(order_id=order,data='2026-10-10',righe=[r])
+    salva='rendiconto_giornaliero_salva'
+    for actor in [DENIED,VIEWER]:
+        rpc(salva,dict(p=data),actor,(403,))
+    rid=rpc(salva,dict(p=data))
+    assert qa.must(f"select count(*) from rendiconti_giornalieri where order_id='{order}'")=='1'
+    def conferma():
+        return rpc('rendiconto_giornaliero_conferma',dict(p_id=rid))
+    with ThreadPoolExecutor(2) as pool:
+        futures=[pool.submit(conferma) for _ in range(2)]
+        assert all(f.result()['stato']=='confermato' for f in futures)
+    assert qa.must(f"select quantity=80 from warehouse_stock where id='{stock}'")=='t'
+    assert qa.must(f"select count(*) from warehouse_movements where rendiconto_id='{rid}'")=='1'
+    print('PASS HTTP doppia conferma simultanea, permessi, consumo 20 e saldo 80')
+    qa.must(f"""update ddt_ricezione set destinazione='cantiere',warehouse_id=null where id='{doc}';
+        update order_items set quantity=100 where id='{x['item']}';
+        update purchase_order_items set quantity=100 where id='{x['poi']}';
+        update ddt_righe set quantita=100 where id='{x['row']}'""")
+    righe=[dict(riga_id=x['row'],quantita=100,residuo_atteso=100,destinazione='cantiere',
+                order_id=order,order_item_id=x['item'])]
+    payload=dict(p_id=qa.uid(),p_ddt=doc,p_righe=righe)
+    with ThreadPoolExecutor(2) as pool:
+        invii=[pool.submit(rpc,'ddt_conferma_consegna',payload) for _ in range(2)]
+        for invio in invii:
+            invio.result()
+    print("PASS 80 due conferme DDT HTTP simultanee")
+    assert qa.must(f"select count(*) from ddt_consegne where ddt_id='{doc}'")=='1'
+    materiali=[dict(nome='QA-CONCORRENZA',quantita=30,unita='m',order_item_id=x['item'],provenienza='cantiere')]
+    rapporto=qa.uid()
+    qa.must(f"""insert into campo_rapportini(id,company_id,order_id,role_type,data_lavoro,stato,materiali_usati)
+        values('{rapporto}','{qa.AZ}','{order}','employee','2026-10-11','approvato',{qa.lit(materiali)})""")
+    bozze=[rpc('rendiconto_giornaliero_del_giorno',dict(p_order_id=order,p_data='2026-10-11'))['id'] for _ in range(2)]
+    assert bozze[0]==bozze[1]
+    assert qa.must(f"select count(*)=1 and sum(quantita)=30 from appalto_rendiconto_righe where da_rapportino_id='{rapporto}' and categoria='materiale'")=='t'
+    saldo=rpc('saldi_materiali_cantiere',dict(p_order_id=order))
+    assert saldo==[dict(riga=x['item'],consegnati=100,usati=30,rientrati=0,disponibili=70)],saldo
+    assert qa.must(f"select quantity=80 from warehouse_stock where id='{stock}'")=='t'
+    print('PASS HTTP consegna diretta 100, uso 30, residuo 70, deposito invariato e una bozza da rapportino')
+    fatture(x, rpc)
 
 
 def fatture(x, rpc):
