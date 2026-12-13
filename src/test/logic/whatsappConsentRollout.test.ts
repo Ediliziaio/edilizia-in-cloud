@@ -21,7 +21,7 @@ async function check(
                 ? { code: opts.code ?? "PGRST202" }
                 : null,
           }
-        : { data: "contact", error: null },
+        : { data: "contact", error: null as null },
     from(table: string) {
       return {
         eq() {
@@ -33,10 +33,10 @@ async function check(
         limit: async () =>
           table === "wa_care_block"
             ? { error: opts.table ? null : { code: "PGRST205" } }
-            : { data: opts.line ? ["line"] : [], error: null },
+            : { data: opts.line ? ["line"] : [], error: null as null },
         maybeSingle: async () => ({
           data: { optout_whatsapp: opts.revoked },
-          error: null,
+          error: null as null,
         }),
       };
     },
