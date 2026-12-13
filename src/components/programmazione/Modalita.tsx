@@ -89,6 +89,11 @@ function Scelte({
             );
           })}
         </div>
+        <p className="text-sm text-muted-foreground">
+          Lavori da solo o con pochi operai? Prova Blocco note. Per più squadre
+          scegli Ibrida o Tradizionale. Con Manuale parti da una giornata vuota.
+          Puoi cambiare in seguito senza perdere le giornate salvate.
+        </p>
         <label className="grid gap-1">
           Come vuoi programmare?
           <select

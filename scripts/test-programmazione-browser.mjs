@@ -57,7 +57,7 @@ createRoot(document.querySelector('main')).render(<QueryClientProvider client={n
 });
 const browser = await chromium.launch();
 try {
-  for (const width of [390, 1366]) {
+  for (const width of [375, 768, 1280, 1920]) {
     const db = new PGlite();
     const page = await browser.newPage({ viewport: { width, height: 844 } });
     try {
@@ -90,6 +90,9 @@ select public.programmazione_salva('${c}','2026-12-16','[]',0,true);`);
               p.p_versione ?? null,
             ]);
           case "programmazione_modelli":
+            // L'utente deve poter digitare mentre arriva la lista precedente.
+            if (!p.p_nome && !p.p_elimina)
+              await new Promise((resolve) => setTimeout(resolve, 700));
             return query("programmazione_modelli($1,$2,$3,$4,$5)", [
               p.p_nome ?? null,
               p.p_giorno ?? null,
@@ -150,6 +153,7 @@ select public.programmazione_salva('${c}','2026-12-16','[]',0,true);`);
       await salva(testo);
       await click("Modelli personali");
       await page.getByLabel("Nome del modello").fill("Squadra posa");
+      assert.equal(await page.getByLabel("Nome del modello").inputValue(), "Squadra posa");
       await click("Salva nota come modello");
       await page.getByText("Squadra posa", { exact: true }).waitFor();
       await click("Analizza programmazione");

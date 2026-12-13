@@ -1,3 +1,5 @@
+import {AzioniGiornata} from "./AzioniGiornata";
+import {suggerisciCambio,sostituisci} from "@/lib/programmazione/sostituzioni";
 /**
  * Programmazione della giornata (Commesse → Programmazione, 26/11/2026).
  *
@@ -213,6 +215,7 @@ export default function ProgrammazioneGiornata() {
   const [ripeti, setRipeti] = useState(false);
   const [riempi, setRiempi] = useState<Suggerimento[] | null>(null);
   const [condivisione, setCondivisione] = useState<{ scope: string; modo: "riepilogo" | "messaggi" } | null>(null);
+  const [richiestaNota,richiediNota]=useState<{tipo:"scrivi"|"detta";giorno:string;ambito:string}>();
   const [controllo,controlla] = useState<string|null>(null);
   const [schedaRiepilogo, setSchedaRiepilogo] = useState<"anteprima" | "persone">("anteprima");
   const scopeCondivisione = JSON.stringify([pickerScope, giorno, vista]);
@@ -527,6 +530,7 @@ export default function ProgrammazioneGiornata() {
     const giorni = quanti === "fine" ? giorniLavorativiDopo(giorno, 40).filter((d) => !!al && d <= al) : giorniLavorativiDopo(giorno, quanti);
     if (giorni.length === 0) { toast.info("La commessa finisce oggi: niente da ripetere."); return; }
     const ultimo = giorni[giorni.length - 1];
+    if (config && quanti==="fine" && !window.confirm("Copia «"+i.titolo+"» su "+giorni.length+" giorni lavorativi, fino al "+ultimo.split("-").reverse().join("/")+"? Le copie si rimuovono giorno per giorno.")) return;
     const lunghe = new Set(assenti);
     const giornate: Giornata[] = [];
     try {
@@ -605,11 +609,31 @@ export default function ProgrammazioneGiornata() {
   const scoperti = visibili.filter(senzaNessuno);
   const vuoti = elencoAvvisi.filter((a) => a.tipo === "vuoto").length;
 
+  const rapida=!!config && ["lavagna","note","ibrida","persone"].includes(vista) && !!giornata && !caricamento;
+  const verifiche=config && giornata && (rapida||controllo===scopeCondivisione) ? controlliPubblicazione(giornata,elencoAvvisi,personaDi,mezzoDi,puntoDi,prontezza.byOrder):[];
+  const cambio=config && giornata && controllo===scopeCondivisione && giornataVerificabile && !config.nascosti?.includes("suggerimenti") ? suggerisciCambio({
+    giornata,persone,senzaDocumenti,puntoDi,squadraDi:new Map(persone.map(p=>[p.id,squadraDellaPersona.get(p.id)?.id??null]))
+  },elencoAvvisi):undefined;
   return (
     <DndContext sensors={sensori} onDragStart={inizio} onDragEnd={fine} onDragCancel={() => setTrascinato(null)}>
-      <div className="space-y-2">
+      <div className={cn("space-y-2",rapida&&modificabile&&"max-sm:pb-40")}>
+        {rapida&&giornata&&<AzioniGiornata g={giornata} oggi={oggiR} persone={persone} problemi={verifiche.length} modifica={modificabile} pronta={dati.nelDatabase} selezione={!!scelto||!!trascinato} vista={vista}
+          cambiaData={setGiorno} importa={()=>apriImporta(true)} settimana={()=>setCopiaSett(true)} ripeti={()=>setRipeti(true)} pubblica={()=>void pubblica()}
+          apri={tipo=>{
+            setScelto(null);
+            if(tipo==="scrivi"||tipo==="detta"){
+              richiediNota({tipo,giorno,ambito:pickerScope});
+              if(vista!=="ibrida"&&vista!=="note")setVista("note");
+            }else{
+              richiediNota(undefined);
+              setVista(tipo);
+              requestAnimationFrame(()=>document.getElementById("programma-contenuto")?.scrollIntoView?.({block:"start"}));
+            }
+          }}/>}
         {dati.erroreConfig && !config && <p role="alert" className="rounded-md border p-2 text-sm">Preferenze aziendali non disponibili. È aperta la lavagna standard. Verifica le schede proposte prima di salvare.</p>}
         {fasiAssistenze.isError && <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Non riesco a caricare le lavorazioni delle assistenze. La giornata resta disponibile. <button type="button" className="underline" onClick={() => void fasiAssistenze.refetch()}>Riprova</button></div>}
+        <details key={rapida?"rapida":"classica"} open={!rapida} className={rapida?"rounded-xl border bg-white":"contents"}>
+        <summary className={rapida?"cursor-pointer px-4 py-3 text-sm font-medium":"hidden"}>Altre viste, calendario e strumenti</summary>
         <section aria-label="Programmazione" className="relative rounded-2xl border border-slate-200 bg-white">
           <div className="flex flex-wrap items-center gap-1 px-2 py-2 sm:gap-2 sm:px-4">
             <h1 className="mr-4 text-lg font-semibold tracking-tight text-slate-950 max-sm:sr-only">Programmazione</h1>
@@ -776,7 +800,7 @@ export default function ProgrammazioneGiornata() {
             </>}
           </div>
           </div>
-        </section>
+        </section></details>
 
         {vistaDellaGiornata && promemoria === "prepara" && (
           <div className="flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-900 ring-1 ring-amber-200">
@@ -819,7 +843,12 @@ export default function ProgrammazioneGiornata() {
 
         {config && modificabile && giornata && controllo===scopeCondivisione && <ControlloPubblicazione
           scope={scopeCondivisione} g={giornata} versione={dati.server?.versione??0}
-          controlli={controlliPubblicazione(giornata,elencoAvvisi,personaDi,mezzoDi,puntoDi,prontezza.byOrder)}
+          controlli={verifiche} cambio={cambio} sostituisci={id=>{
+            if(!cambio||!giornataVerificabile)return;
+            cambia(g=>sostituisci(g,cambio,id));
+            controlla(null);
+            toast.info("Controlla la bozza aggiornata prima di pubblicare.");
+          }}
           pronta={giornataVerificabile&&!prontezza.isPending} verifica={dati.verificaAltriGiorni}
           apri={id=>{controlla(null);apri(id)}} chiudi={()=>controlla(null)}
           conferma={comunica=>{controlla(null);void pubblica(true,comunica)}}/>}
@@ -827,6 +856,7 @@ export default function ProgrammazioneGiornata() {
           orders={ordiniDaMostrare} byOrder={prontezza.byOrder} isPending={prontezza.isPending} error={prontezza.error} scopeConfirmed={ambitoProntezzaConfermato}
           onRefresh={() => letturaProntezza.refetch()} onApri={id => naviga(`/azienda/ordini/${id}?giorno=${giorno}`)} azioneDi={azioneProntezza} />}
 
+        {rapida&&<div id="programma-contenuto" className="scroll-mt-24"/>}
         {vista === "tutti_cantieri" && <Suspense fallback={<p role="status" className="p-8 text-center text-sm text-muted-foreground">Caricamento cantieri…</p>}>
           <VistaCantieriAperti key={companyId ?? "nessuna"} giornoDaPreparare={giorno} apriAssegnazione={apriIncarichi} onFiltroAnomalia={filtro => { setFiltroAnomalia(filtro === "materiali_mancanti" ? "materiali" : filtro === "rapportino_mancante" ? "rapportino_atteso" : filtro); setVista("riepilogo"); }} onComandoPeriodo={comando => { setComandoPeriodo({ ...comando, id: crypto.randomUUID() }); setVista("periodo"); }} onProgramma={(cantieri, personeScelte) => {
             if (!giornata || !permessi.canEditOrders || permessi.solaLettura) { toast.error("La giornata non è disponibile per la modifica."); return; }
@@ -878,7 +908,7 @@ export default function ProgrammazioneGiornata() {
         </>}
         {config && (vista==="note"||vista==="ibrida") && companyId && user && giornata && !caricamento &&
           <Suspense fallback={<p>Apro gli appunti…</p>}>
-            <BloccoNote admin={config.admin} nascosti={config.nascosti} ripetizione={dati.server?.esiste ? {base:{giorno,interventi:dati.server.interventi}, verifica:dati.verificaAltriGiorni, salva:dati.salvaAltriGiorni} : undefined} fasi={fasiQ.data} versioneGiornata={dati.server?.versione??0} ai={config.ai} alias={config.alias} abilitata={dati.nelDatabase && dati.salvataggio==="salvato" && !dati.pubblicando} key={pickerScope+giorno} company={companyId} utente={JSON.stringify([user.id,auth.viewAsUserId,auth.viewAsRole])} giornata={giornata} modificabile={modificabile} persone={persone} mezzi={mezzi} squadre={squadre} commesse={dati.commesse} cambia={cambia}/>
+            <BloccoNote oggi={oggiR} importaEccezioni={giorno===domaniR&&modificabile?()=>apriImporta(true):undefined} richiesta={richiestaNota?.giorno===giorno&&richiestaNota.ambito===pickerScope?richiestaNota:undefined} admin={config.admin} nascosti={config.nascosti} ripetizione={dati.server?.esiste ? {base:{giorno,interventi:dati.server.interventi}, verifica:dati.verificaAltriGiorni, salva:dati.salvaAltriGiorni} : undefined} fasi={fasiQ.data} versioneGiornata={dati.server?.versione??0} ai={config.ai} alias={config.alias} abilitata={dati.nelDatabase && dati.salvataggio==="salvato" && !dati.pubblicando} key={pickerScope+giorno} company={companyId} utente={JSON.stringify([user.id,auth.viewAsUserId,auth.viewAsRole])} giornata={giornata} modificabile={modificabile} persone={persone} mezzi={mezzi} squadre={squadre} commesse={dati.commesse} cambia={cambia}/>
           </Suspense>}
         {(vista === "lavagna" || vista==="ibrida") && (
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 md:grid-cols-[minmax(0,1fr)_16rem] lg:grid-cols-[10.5rem_minmax(0,1fr)_17rem] 2xl:grid-cols-[10.5rem_minmax(0,1fr)_20rem]">

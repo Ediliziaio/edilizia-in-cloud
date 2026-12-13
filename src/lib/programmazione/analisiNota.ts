@@ -74,6 +74,7 @@ export function analizza(
   c: Catalogo,
   giorno: string,
   alias = "",
+  oggi = giorno,
 ) {
   const coppie = alias
     .split("\n")
@@ -88,7 +89,8 @@ export function analizza(
     );
   }
   const blocchi: string[] = [];
-  // Dividi solo se ogni frase contiene un riferimento a un cantiere noto.
+  // Se una nota contiene più destinazioni separa anche le eccezioni esplicite.
+  // Non attribuire a un cantiere il personale citato solo nelle istruzioni successive.
   // Una frase descrittiva senza sito resta parte della stessa scheda.
   for (const parte of testo.trim().split(/\n\s*\n/)) {
     for (const riga of parte.split(/\n(?=\s*(?:#\s*)?cantiere\b)/i)) {
@@ -98,7 +100,15 @@ export function analizza(
         .filter(Boolean);
       if (
         frasi.length > 1 &&
-        frasi.every((f) => siti(espandi(f), c).length === 1)
+        (frasi.every((f) => siti(espandi(f), c).length === 1) ||
+          (frasi.some((f) => siti(espandi(f), c).length === 1) &&
+            frasi.every(
+              (f) =>
+                siti(espandi(f), c).length === 1 ||
+                /\b(ferie|malattia|assente|riposo|permesso|raggiunge|come oggi|come ieri)\b/.test(
+                  normalizza(f),
+                ),
+            )))
       )
         blocchi.push(...frasi);
       else if (riga.trim()) blocchi.push(riga.trim());
@@ -123,7 +133,7 @@ export function analizza(
   const distanza =
     prossimi.length === 1
       ? (giorni.indexOf(prossimi[0]) -
-          new Date(giorno + "T12:00:00Z").getUTCDay() +
+          new Date(oggi + "T12:00:00Z").getUTCDay() +
           7) %
           7 || 7
       : 0;
@@ -149,7 +159,7 @@ export function analizza(
       dubbi.push(
         offset
           ? "Data possibile " +
-              spostaGiorno(giorno, offset) +
+              spostaGiorno(oggi, offset) +
               ". Controlla la data selezionata."
           : "Verifica la data indicata.",
       );
@@ -239,6 +249,14 @@ export function analizza(
     )
       dubbi.push(
         "Verifica orari, eccezioni e assenze. Nessuna modifica alle presenze.",
+      );
+    if (/\b(come oggi|come ieri)\b/.test(s))
+      dubbi.push(
+        "Importa solo le schede da mantenere. Le altre restano da verificare.",
+      );
+    if (/\b(raggiunge|raggiungi|e poi)\b/.test(s))
+      dubbi.push(
+        "Verifica le tappe separatamente. Indica per ciascuna cantiere e orario.",
       );
     if (ore.length > 2) dubbi.push("Più fasce orarie");
     return {

@@ -14,10 +14,12 @@ export function ModelliNota(p: {
   const [nome, scrivi] = useState("");
   const [errore, segnala] = useState("");
   const [attesa, attendi] = useState(false);
+  const [salvando, salvaNome] = useState(false);
   const [elimina, scegli] = useState("");
   async function aggiorna(args: Record<string, unknown> = {}) {
     attendi(true);
     segnala("");
+    salvaNome(!!args.p_nome);
     try {
       set(
         await operativa<Modello[]>("programmazione_modelli", {
@@ -34,6 +36,7 @@ export function ModelliNota(p: {
           : "Modelli non disponibili. Verifica la connessione e riprova.",
       );
     } finally {
+      salvaNome(false);
       attendi(false);
     }
   }
@@ -48,15 +51,21 @@ export function ModelliNota(p: {
         Salva una nota come modello. Quando lo riusi, controlla nomi, orari e
         date prima di confermare.
       </p>
-      <fieldset disabled={attesa} className="grid gap-2 my-2">
-        <input
-          aria-label="Nome del modello"
-          className="rounded border p-2 min-w-0"
-          maxLength={80}
-          placeholder="Squadra posa serramenti"
-          value={nome}
-          onChange={(e) => scrivi(e.target.value)}
-        />
+      <input
+        readOnly={salvando}
+        aria-label="Nome del modello"
+        className="w-full rounded border p-2 min-w-0"
+        maxLength={80}
+        placeholder="Squadra posa serramenti"
+        value={nome}
+        onChange={(e) => scrivi(e.target.value)}
+      />
+      <fieldset
+        disabled={attesa}
+        aria-busy={attesa}
+        className="grid gap-2 my-2"
+      >
+        {attesa && <span role="status">Aggiornamento modelli…</span>}
         <Button
           disabled={!nome.trim() || !p.pronta || lista.length >= 50}
           onClick={() =>

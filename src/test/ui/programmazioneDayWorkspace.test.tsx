@@ -445,6 +445,16 @@ it("apre la vista scelta dall’azienda e permette di passare alle schede senza 
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/azienda/ordini?tab=programmazione&giorno=${DAY}`]}><ProgrammazioneGiornata/></MemoryRouter></QueryClientProvider>);
   expect(await screen.findByDisplayValue("Appunti per la squadra",{}, {timeout:8000})).toBeVisible();
   expect(screen.queryByRole("region",{name:"Lavagna del giorno"})).toBeNull();
+  fireEvent.click(screen.getByText("Scrivi"));
+  expect(screen.getByDisplayValue("Appunti per la squadra")).toHaveFocus();
+  fireEvent.click(screen.getAllByText("Detta")[0]);
+  const voce=screen.getByText("Detta a voce");
+  expect(voce.closest("details")).toHaveAttribute("open");
+  fireEvent.click(voce);
+  expect(voce.closest("details")).not.toHaveAttribute("open");
+  fireEvent.click(screen.getByText("Organizza"));
+  expect(screen.getByRole("region",{name:"Lavagna del giorno"})).toBeVisible();
+  fireEvent.click(screen.getByText("Altre viste, calendario e strumenti"));
   fireEvent.click(screen.getByRole("tab",{name:"Pianifica"}));
   expect(screen.getByRole("region",{name:"Lavagna del giorno"})).toBeVisible();
   expect(mocks.change).not.toHaveBeenCalled();

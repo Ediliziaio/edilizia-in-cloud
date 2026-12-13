@@ -24,6 +24,9 @@ type Nota = {
 };
 type Riga = { giorno: string; versione: number; estratto: string };
 export interface Props {
+  oggi?: string;
+  importaEccezioni?: () => void;
+  richiesta?: { tipo: "scrivi" | "detta" };
   admin?: boolean;
   nascosti?: import("@/lib/programmazione/modalita").Pannello[];
   ripetizione?: OperazioniNota;
@@ -116,6 +119,19 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
   const [audio, apriAudio] = useState(false);
   const [suggerisci, opzioni] = useState(false);
   const edit = useRef<HTMLTextAreaElement>(null);
+  const voce = useRef<HTMLDetailsElement>(null);
+  const [voceAperta, mostraVoce] = useState(false);
+  useEffect(() => {
+    if (!p.richiesta) return;
+    if (p.richiesta.tipo === "detta" && voce.current) {
+      voce.current.open = true;
+      voce.current.querySelector("summary")?.focus();
+      voce.current.scrollIntoView?.({ block: "center" });
+    } else {
+      edit.current?.focus();
+      edit.current?.scrollIntoView?.({ block: "center" });
+    }
+  }, [p.richiesta]);
   const salva = async () => {
     clearTimeout(timer.current);
     if (attivo.current || valore.current === ultimo.current.testo) return;
@@ -253,7 +269,7 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
   return (
     <section
       aria-label="Scrittura libera"
-      className="min-w-0 space-y-3 rounded-xl border bg-background p-4 text-sm"
+      className="min-w-0 space-y-3 rounded-xl border bg-background p-3 text-sm sm:p-5 max-sm:[&_button]:min-h-11"
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">Appunti privati · {giorno}</h2>
@@ -273,119 +289,9 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
           </Button>
         </div>
       )}
-      <div className="flex flex-wrap gap-2">
-        {modificabile && (
-          <>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => inserisci("\n# ")}
-            >
-              Titolo
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => inserisci("\n• ")}
-            >
-              Elenco
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              aria-pressed={suggerisci}
-              onClick={() => opzioni(!suggerisci)}
-            >
-              Suggerimenti
-            </Button>
-            <Button size="sm" onClick={() => void salva()}>
-              Salva nota
-            </Button>
-          </>
-        )}
-        <Button size="sm" variant="outline" onClick={() => void copia(testo)}>
-          Copia testo
-        </Button>
-      </div>
-      {suggerisci && (
-        <div className="flex flex-wrap gap-2">
-          {idee
-            .filter((n) =>
-              n
-                .toLowerCase()
-                .includes(testo.split(/\s/).at(-1)?.toLowerCase() || ""),
-            )
-            .slice(0, 8)
-            .map((n, k) => (
-              <button
-                className="rounded border p-2"
-                key={k}
-                onClick={() => {
-                  const e = edit.current;
-                  if (e)
-                    e.selectionStart =
-                      e.selectionEnd -
-                      (testo.slice(0, e.selectionEnd).split(/\s/).at(-1)
-                        ?.length ?? 0);
-                  inserisci(n + " ");
-                }}
-              >
-                {n}
-              </button>
-            ))}
-        </div>
-      )}
-      {modificabile &&
-        p.ai &&
-        (audio ? (
-          <Suspense fallback={<p>Carico registratore…</p>}>
-            <AudioNota
-              company={company}
-              chiudi={() => apriAudio(false)}
-              aggiungi={(s) => {
-                const unito = [valore.current, s].filter(Boolean).join(" ");
-                if (unito.length > 16000) {
-                  toast.error("Nota troppo lunga. Riduci la trascrizione.");
-                  return false;
-                }
-                scrivi(unito);
-                return true;
-              }}
-            />
-          </Suspense>
-        ) : (
-          <Button variant="outline" size="sm" onClick={() => apriAudio(true)}>
-            Registra e trascrivi con AI
-          </Button>
-        ))}
-      {modificabile && !audio && (
-        <Dettatura
-          aggiungi={(t) =>
-            scrivi([valore.current, t].filter(Boolean).join(" "))
-          }
-        />
-      )}
-      {modificabile && p.admin && (
-        <Suspense fallback={null}>
-          <AliasNota
-            company={company}
-            testo={testo}
-            nomi={[...nomi.values(), ...p.squadre.map((s) => s.nome)]}
-          />
-        </Suspense>
-      )}
-      {modificabile && !p.nascosti?.includes("modelli") && (
-        <ModelliNota
-          company={company}
-          giorno={giorno}
-          versione={versioneNota}
-          pronta={!!testo.trim() && stato === "Salvata" && versioneNota > 0}
-          importa={importa}
-        />
-      )}
       <textarea
         ref={edit}
-        className="min-h-64 w-full rounded-lg border bg-background p-4 text-base leading-7"
+        className="min-h-36 w-full rounded-lg border bg-background p-4 text-base leading-7"
         aria-label="Nota della giornata"
         readOnly={!modificabile}
         maxLength={16000}
@@ -393,17 +299,74 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
         value={testo}
         onChange={(e) => scrivi(e.target.value)}
       />
-      <p>
-        La nota non viene pubblicata. Controlla le assegnazioni prima di
-        pubblicare.
+      <div className="flex flex-wrap items-start gap-2">
+        {modificabile && (
+          <Button
+            className="min-h-11"
+            variant="outline"
+            onClick={() => void salva()}
+          >
+            Salva nota
+          </Button>
+        )}
+        {modificabile && (
+          <details
+            ref={voce}
+            onToggle={(evento) => {
+              const aperta = evento.currentTarget.open;
+              mostraVoce(aperta);
+              if (!aperta) apriAudio(false);
+            }}
+            className="min-w-0 open:w-full [&[open]>summary]:mb-2"
+          >
+            <summary className="cursor-pointer rounded-lg border px-4 py-3 font-medium">
+              Detta a voce
+            </summary>
+            {voceAperta &&
+              modificabile &&
+              p.ai &&
+              (audio ? (
+                <Suspense fallback={<p>Carico registratore…</p>}>
+                  <AudioNota
+                    company={company}
+                    chiudi={() => apriAudio(false)}
+                    aggiungi={(s) => {
+                      const unito = [valore.current, s]
+                        .filter(Boolean)
+                        .join(" ");
+                      if (unito.length > 16000) {
+                        toast.error(
+                          "Nota troppo lunga. Riduci la trascrizione.",
+                        );
+                        return false;
+                      }
+                      scrivi(unito);
+                      return true;
+                    }}
+                  />
+                </Suspense>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => apriAudio(true)}
+                >
+                  Registra e trascrivi con AI
+                </Button>
+              ))}
+            {voceAperta && modificabile && !audio && (
+              <Dettatura
+                aggiungi={(t) =>
+                  scrivi([valore.current, t].filter(Boolean).join(" "))
+                }
+              />
+            )}
+          </details>
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Nota privata. Controlla le schede prima di confermare.
       </p>
-      {modificabile && (
-        <p>
-          Per copiare più date scrivi “Ripeti giornata per 3 giorni” oppure
-          “Ripeti giornata fino al 31/12/2026 feriali tranne venerdì”. Puoi
-          anche scrivere più modifiche, una per riga.
-        </p>
-      )}
       {modificabile && /\bripeti\b/i.test(testo) ? (
         <RipetiNota
           key={JSON.stringify([testo, versioneNota, p.versioneGiornata])}
@@ -423,6 +386,96 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
             pronta={!!p.abilitata && stato === "Salvata"}
           />
         )
+      )}
+      <details>
+        <summary className="cursor-pointer py-2 font-medium">
+          Strumenti di scrittura
+        </summary>
+        <div className="flex flex-wrap gap-2">
+          {modificabile && (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => inserisci("\n# ")}
+              >
+                Titolo
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => inserisci("\n• ")}
+              >
+                Elenco
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                aria-pressed={suggerisci}
+                onClick={() => opzioni(!suggerisci)}
+              >
+                Suggerimenti
+              </Button>
+            </>
+          )}
+          <Button size="sm" variant="outline" onClick={() => void copia(testo)}>
+            Copia testo
+          </Button>
+        </div>
+        {suggerisci && (
+          <div className="flex flex-wrap gap-2">
+            {idee
+              .filter((n) =>
+                n
+                  .toLowerCase()
+                  .includes(testo.split(/\s/).at(-1)?.toLowerCase() || ""),
+              )
+              .slice(0, 8)
+              .map((n, k) => (
+                <button
+                  className="rounded border p-2"
+                  key={k}
+                  onClick={() => {
+                    const e = edit.current;
+                    if (e)
+                      e.selectionStart =
+                        e.selectionEnd -
+                        (testo.slice(0, e.selectionEnd).split(/\s/).at(-1)
+                          ?.length ?? 0);
+                    inserisci(n + " ");
+                  }}
+                >
+                  {n}
+                </button>
+              ))}
+          </div>
+        )}
+      </details>
+      {modificabile && p.admin && (
+        <Suspense fallback={null}>
+          <AliasNota
+            company={company}
+            testo={testo}
+            nomi={[...nomi.values(), ...p.squadre.map((s) => s.nome)]}
+          />
+        </Suspense>
+      )}
+      {modificabile && !p.nascosti?.includes("modelli") && (
+        <ModelliNota
+          company={company}
+          giorno={giorno}
+          versione={versioneNota}
+          pronta={!!testo.trim() && stato === "Salvata" && versioneNota > 0}
+          importa={importa}
+        />
+      )}
+      {modificabile && (
+        <details>
+          <summary className="cursor-pointer py-2">Esempi di comandi</summary>
+          Per copiare più date scrivi “Ripeti giornata per 3 giorni” oppure
+          “Ripeti giornata fino al 31/12/2026 feriali tranne venerdì”. Puoi
+          anche scrivere più modifiche, una per riga.
+        </details>
       )}
       {!p.nascosti?.includes("storico") && (
         <details>

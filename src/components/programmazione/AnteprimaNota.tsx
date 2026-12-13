@@ -158,7 +158,7 @@ export function AnteprimaNota(
             memorizza(revisioneAttuale);
             const r = cambio
               ? []
-              : analizza(p.testo, c, p.giornata.giorno, p.alias);
+              : analizza(p.testo, c, p.giornata.giorno, p.alias, p.oggi);
             set(r);
             snapshot(firma);
             ricorda(p.testo);
@@ -169,6 +169,11 @@ export function AnteprimaNota(
       >
         Analizza programmazione
       </Button>
+      {p.importaEccezioni && /\bcome oggi\b/i.test(p.testo) && (
+        <Button className="ml-1" variant="outline" onClick={p.importaEccezioni}>
+          Scegli cosa mantenere di oggi
+        </Button>
+      )}
       {p.conferma && (
         <p role="status">
           {p.conferma.nota !== p.versioneNota || !p.pronta

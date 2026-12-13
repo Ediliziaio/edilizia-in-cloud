@@ -14,6 +14,10 @@ import {
   type AnteprimaGiornate,
 } from "@/lib/programmazione/salvataggi";
 export function ControlloPubblicazione(p: {
+  cambio?: ReturnType<
+    typeof import("@/lib/programmazione/sostituzioni").suggerisciCambio
+  >;
+  sostituisci?: (id: string) => void;
   scope: string;
   g: Giornata;
   versione: number;
@@ -118,6 +122,36 @@ export function ControlloPubblicazione(p: {
                 </li>
               ))}
           </ul>
+        )}
+        {p.cambio && p.sostituisci && !attesa && !obsoleta && !q.isError && (
+          <section className="rounded-xl border bg-slate-50 p-3 text-sm">
+            <h3 className="font-semibold">
+              Sostituisci {p.cambio.uscente.nome} {p.cambio.uscente.cognome} ·{" "}
+              {p.cambio.da.titolo}
+            </h3>
+            {p.cambio.da.capoId === p.cambio.uscente.id && (
+              <p>Scegli poi il nuovo caposquadra nella scheda.</p>
+            )}
+            {!p.cambio.opzioni.length && (
+              <p>
+                Nessun sostituto disponibile con i requisiti richiesti. Apri la
+                scheda per cambiare orario.
+              </p>
+            )}
+            {p.cambio.opzioni.map((x) => (
+              <button
+                key={x.personaId}
+                type="button"
+                className="mt-2 block min-h-11 w-full rounded-lg border bg-white px-3 py-2 text-left hover:border-primary"
+                onClick={() => p.sostituisci?.(x.personaId)}
+              >
+                <strong className="text-primary">
+                  Sostituisci con {x.persona.nome} {x.persona.cognome}
+                </strong>{" "}
+                · {x.motivo}
+              </button>
+            ))}
+          </section>
         )}
         <DialogFooter>
           <Button variant="outline" onClick={p.chiudi}>

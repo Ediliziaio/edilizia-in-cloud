@@ -162,3 +162,52 @@ Totale di 150 giornate aziendali e 14.250 assegnazioni sintetiche. Il caso da 10
 ### Esito delle verifiche
 
 Durante la prima suite estesa, avviata prima dell'aggiunta del filtro per cantiere, la nuova prova WhatsApp ha incluso anche il secondo cliente. Con i file aggiornati il test verifica l'esclusione sia dall'anteprima sia dal link. Superate 38 prove mirate e poi l'intera selezione Vitest di Programmazione, ricerca impostazioni, Campo, rapportini e notifiche, 3.581 test in 177 file in 259,65 s con tre processi. A parte, 23 prove AI simulate e test PostgreSQL isolati con conflitti e quota di 3 su 12. TypeScript mirato superato. ESLint senza errori, rimane l'avviso preesistente sul tipo any in useProgrammazioneGiornata. Compilazione Rolldown locale con configurazione fittizia, 11.856 moduli in 3 min 15 s. Chromium ha superato i flussi dell'editor a 390 e 1366 px. La compilazione era già in corso durante l'ultima modifica sul diniego di lettura, coperta dalla suite finale. Ricompilare sul ramo integrato. Nessun deploy.
+
+## Sesto intervento · preparare domani dal telefono o dalla lavagna
+
+### Uso quotidiano
+
+Con la personalizzazione aziendale attiva, nella vista giornaliera scegli Scrivi, Detta oppure Organizza. Il conteggio considera una volta sola ogni persona disponibile assegnata, esclude gli assenti dal denominatore e distingue i cantieri per commessa. Per vedere tutte le funzioni apri Altre viste, calendario e strumenti. L'opzione aziendale rimane modificabile. Per tornare alla navigazione standard disattiva la personalizzazione. I colori delle schede descrivono lo stato dell'assegnazione. La verifica completa si avvia prima di pubblicare.
+
+- Scrivi mette il cursore negli appunti privati. Detta apre la scelta vocale. Occorre avviare esplicitamente la registrazione. Chiudendo il pannello si smontano i controlli vocali. Verifica le schede e conferma nella bozza.
+- Copia oggi su domani apre l'importazione selettiva. Escludi i lavori cambiati e modifica solo le eccezioni. Ripeti settimana conserva il percorso di verifica. Continua fino a fine lavori usa il termine previsto della commessa e richiede conferma per un massimo di 40 giorni lavorativi. Le copie si rimuovono giorno per giorno.
+- In caso di assenza o doppia assegnazione il controllo propone fino a tre alternative per il primo caso. Considera ruolo, abilitazioni richieste, disponibilità e trasferimenti quando sono presenti i dati. Se sostituisci un capo, scegline poi uno nella scheda. Verifica di nuovo la giornata. Nessuna pubblicazione automatica.
+
+### Baseline vs finale
+
+| Metrica | Prima | Dopo |
+|---|---:|---:|
+| Errori TypeScript mirato | 0 | 0 |
+| Avvisi build | 3 | 3 |
+| Vulnerabilità npm | Non misurate | Audit senza lockfile npm non disponibile |
+| File rimossi | — | 0 |
+| ProgrammazioneGiornata gzip | 64.774 byte | 67.362 byte |
+| BloccoNote gzip | 12.617 byte | 13.097 byte |
+| Lighthouse prestazioni e accessibilità | — | Non eseguito |
+
+### Rimosso e sicurezza
+
+Nessuna eliminazione, migrazione o modifica alle autorizzazioni. I suggerimenti modificano la sola bozza, richiedono un profilo abilitato alla modifica e ignorano la scelta se la scheda è stata sostituita. Nessun invio o costo AI nelle simulazioni.
+
+### Bug corretti e accessibilità
+
+- analisiNota.ts, funzione analizza. I riferimenti relativi erano calcolati dalla pagina già aperta su domani. L'editor passa la data di oggi a Roma. Le frasi con assenze o più tappe vengono segnalate per la revisione. «Come oggi» offre la copia selettiva per domani.
+- BloccoNote.tsx e AnteprimaNota.tsx. Il testo viene prima degli strumenti. Focus da tastiera, chiusura del pannello vocale e pulsanti più grandi. Gli stati della lavagna hanno etichette anche testuali.
+
+### UX e prestazioni
+
+AzioniGiornata, ProgrammazioneGiornata, VistaLavagna e Modalita espongono riepilogo, azioni rapide e configurazioni consigliate. ControlloPubblicazione e sostituzioni calcolano i candidati solo a verifica aperta, riusando i dati locali. I tempi operativi reali restano da misurare con titolari e squadre. Nessuna promessa di riconoscimento automatico di testo arbitrario, tappe o ferie HR.
+
+### Checklist test finale
+
+- Vitest esteso su 178 file, 3.585 prove superate. Dopo la rifinitura del pannello vocale rieseguite 76 prove di interfaccia in quattro file, tutte superate. Inclusi passaggio da nota a schede, modalità di sola lettura, omonimi, recupero, conflitti, requisiti e sostituzione.
+- Compilazione locale Rolldown con parametri fittizi, 11.858 moduli. Tre avvisi su cartella temporanea, importazione di Sentry e dimensione dei blocchi. ESLint dei file interessati senza errori, un avviso Fast Refresh preesistente in VistaLavagna.
+- Simulazioni Chromium sui componenti con dati sintetici alle larghezze 375, 768, 1280 e 1920 px. WebKit per barra mobile e proposta di sostituzione. Prove editor con database locale. Nessuna attestazione sulla pagina completa in produzione.
+
+### Problemi non risolti
+
+Firefox è andato in timeout all'avvio. Restano da verificare Safari su iPhone, microfono reale, flusso autenticato completo, console dell'app integrata, Lighthouse e tempi su aziende pilota. Integrare prima il ramo principale e ripetere i controlli prima del rilascio. Nessun deploy.
+
+### Ultima verifica del salvataggio dei modelli
+
+Durante la ripetizione del test a 768 px il pulsante di salvataggio è rimasto disabilitato. Il campo del nome era nel gruppo disattivato durante la lettura dei modelli. ModelliNota ora permette di scrivere il nome durante la lettura, lo protegge durante il salvataggio e mostra lo stato di caricamento. Lo script scripts/test-programmazione-browser.mjs simula una risposta in ritardo di 700 ms e verifica anche la conservazione del nome. Entrambe le esecuzioni con ritardo hanno completato creazione, conferma, copia, esclusione delle date occupate, riuso, eliminazione e conteggi a tutte le quattro larghezze. Dopo questa correzione sono passati anche sei test mirati, TypeScript ed ESLint dei due file aggiornati.
