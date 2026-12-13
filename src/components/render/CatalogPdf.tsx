@@ -55,11 +55,13 @@ export function CatalogPdf({
     let render:
       | ReturnType<Awaited<ReturnType<PDFDocumentProxy["getPage"]>>["render"]>
       | undefined;
-    wait(true);
-    fail("");
-    select([]);
-    name("");
     async function show() {
+      await Promise.resolve();
+      if (!valid) return;
+      wait(true);
+      fail("");
+      select([]);
+      name("");
       const p = await pdf!.getPage(page);
       if (!valid || !canvas.current) return;
       const size = p.getViewport({ scale: 1 });

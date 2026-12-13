@@ -28,7 +28,7 @@ it("RDO transazionale, separazione azienda, versione e riapertura senza duplicat
  grant select,update on planimetrie to authenticated;
  grant select on orders,planimetrie_versioni to authenticated;
  grant select,insert on supplier_rfqs,supplier_rfq_items to authenticated;`);
- await db.exec(readFileSync("supabase/migrations/20291213210000_planimetria_richiesta_materiali.sql","utf8"));
+ await db.exec(readFileSync("supabase/migrations/20291213235803_planimetria_richiesta_materiali.sql","utf8"));
  await db.exec(`set role authenticated; set test.azienda='${azienda}';set test.permesso='on'`);
  const righe=[{descrizione:"Rovere",quantita:27.5,unita:"m²",sku:"R1"},{descrizione:"Colla",quantita:8,unita:"kg",sku:""}];
  const crea=(v=2,locali=["bagno","sala"],voci=righe)=>db.query<{id:string}>(

@@ -1,3 +1,4 @@
+import {VideoCasaAI} from "./VideoCasaAI";
 import { nomiAmbienti } from "@/lib/planimetrie/nomiAmbienti";
 import { nomeDelTipo } from "./editor/catalogo";
 import {
@@ -34,6 +35,7 @@ import { scaricaBlob } from "@/components/orders/generali/vendita/scarica";
 
 export default function VideoCasaDialog({
   documento,
+  pilota,
   memoria,
   ambito,
   livello,
@@ -41,6 +43,7 @@ export default function VideoCasaDialog({
   chiudi,
 }: {
   documento: Planimetria;
+  pilota?: {pianta:string;versione:number};
   memoria?: string;
   ambito: string;
   livello: string;
@@ -528,6 +531,7 @@ export default function VideoCasaDialog({
             {errore}
           </p>
         )}
+        {pilota && !stato && <VideoCasaAI {...pilota} key={JSON.stringify([formato,scene.map(s=>[s.id,s.movimento,s.arredoId])])} vista={vista} formato={formato} scene={scene}/>}
         {file && (
           <video
             controls

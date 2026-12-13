@@ -49,7 +49,7 @@ it("nota → giornata → pubblicazione → Campo, con controlli e avvisi differ
       ),
     );
     await db.exec(
-      sql("supabase/migrations-pending/programmazione_operativa.sql"),
+      sql("supabase/migrations/20291213235801_programmazione_operativa.sql"),
     );
     await db.exec(
       `insert into private.programmazione_opzioni(company_id,disponibile,attiva,origine,vista) values('${c}',true,true,'manuale','note'); set role authenticated`,

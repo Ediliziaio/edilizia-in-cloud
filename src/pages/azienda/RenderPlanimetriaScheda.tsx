@@ -84,7 +84,7 @@ export default function RenderPlanimetriaScheda() {
   const galleriaDi = params.get("galleria");
   const chiudiGalleria = () => setParams((p) => { const n = new URLSearchParams(p); n.delete("galleria"); return n; }, { replace: true });
   const permessi = usePermissions();
-  const { effectiveCompany, user } = useAuth();
+  const { effectiveCompany, user, role } = useAuth();
   const corrente = usePlanimetria(id);
   const numeroRichiesto = Number(params.get("versione"));
   const storico = Number.isSafeInteger(numeroRichiesto) && numeroRichiesto > 0 && numeroRichiesto !== corrente.data?.versione.numero;
@@ -406,7 +406,7 @@ export default function RenderPlanimetriaScheda() {
           verifica={()=>vaiAllaScheda("verifica")} scegli={scegliVariante} />
       )}
       {videoCasa && puoChat && !storico && !bozzaInterni && <Suspense fallback={<p role="status">{t("Preparo il percorso…")}</p>}>
-        <VideoCasaDialog memoria={user?.id ? JSON.stringify([user.id,data.riga.company_id,id,data.versione.numero,ambito,...(ambienteAttivo?[livello.id,ambienteAttivo.id]:[])]) : undefined} key={JSON.stringify([user?.id,data.riga.company_id,id,data.versione.numero,ambito,livello.id])} documento={documento} ambito={ambito} livello={livello.id} locale={selezionato} chiudi={()=>apriVideoCasa(false)}/>
+        <VideoCasaDialog pilota={!sola && role==="company_admin" && data.riga.company_id==="d2000000-0000-4000-a000-000000000002" ? {pianta:id,versione:data.versione.numero}:undefined} memoria={user?.id ? JSON.stringify([user.id,data.riga.company_id,id,data.versione.numero,ambito,...(ambienteAttivo?[livello.id,ambienteAttivo.id]:[])]) : undefined} key={JSON.stringify([user?.id,data.riga.company_id,id,data.versione.numero,ambito,livello.id])} documento={documento} ambito={ambito} livello={livello.id} locale={selezionato} chiudi={()=>apriVideoCasa(false)}/>
       </Suspense>}
       <div className="flex flex-wrap items-end gap-3" aria-label={t("Contesto della planimetria")}>
         {documento.livelli.length>1 && <label className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">

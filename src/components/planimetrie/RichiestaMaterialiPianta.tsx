@@ -42,8 +42,8 @@ function Revisione({fonte,righe,locali,chiudi}:Props & {chiudi:()=>void}) {
   const blocco=useRef(false);
   const [errore,segnala]=useState("");
   const origine=JSON.stringify([fonte,locali,righe]);
-  const iniziale=useRef(origine);
-  const cambiato=origine!==iniziale.current;
+  const [iniziale]=useState(origine);
+  const cambiato=origine!==iniziale;
   const [voci,imposta]=useState(()=>righe.map(r=>({
     id:r.id, descrizione:r.materiale, unita:r.unita, valore:String(r.quantita).replace(".",","),
     inclusa:true,sku:"",confezione:r.confezioni?.nome,calcolata:r.quantita,

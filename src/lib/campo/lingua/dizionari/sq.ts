@@ -73542,5 +73542,6 @@ const dizionario: Dizionario = {
   "Video della casa": "Video e shtëpisë",
   "Esito non confermato. Controlla la galleria e il saldo prima di richiedere un altro render.": "Rezultat i pakonfirmuar. Kontrollo galerinë dhe gjendjen para një renderi tjetër.",
   "Render completato ma immagine non disponibile. Riaprila dalla galleria prima di rigenerare.": "Renderi përfundoi pa imazh të disponueshëm. Rihape nga galeria para rigjenerimit.",
+  "Le murature comprendono tutti i nuovi tramezzi della variante. Deselezionale per limitarti alle stanze.": "Muratura përfshin të gjitha ndarjet e reja të variantit. Hiq përzgjedhjen për të përfshirë vetëm dhomat.",
 };
 export default dizionario;

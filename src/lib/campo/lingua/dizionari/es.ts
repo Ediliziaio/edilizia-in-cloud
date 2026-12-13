@@ -73252,5 +73252,6 @@ const dizionario: Dizionario = {
   "Video della casa": "Vídeo de la casa",
   "Esito non confermato. Controlla la galleria e il saldo prima di richiedere un altro render.": "Resultado sin confirmar. Revisa galería y saldo antes de solicitar otro render.",
   "Render completato ma immagine non disponibile. Riaprila dalla galleria prima di rigenerare.": "Render completo sin imagen disponible. Ábrela desde la galería antes de regenerarla.",
+  "Le murature comprendono tutti i nuovi tramezzi della variante. Deselezionale per limitarti alle stanze.": "Los muros incluyen todos los tabiques nuevos de la variante. Desmarca para limitar a las estancias.",
 };
 export default dizionario;
