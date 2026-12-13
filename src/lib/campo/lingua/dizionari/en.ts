@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "L'ultimo aggiornamento dei movimenti non è riuscito.": "The last transaction update failed.",
+  "Ultimo tentativo: {valore}": "Last attempt: {valore}",
+  "Il conto è collegato ma la banca non ha ancora dato nessun movimento.": "The account is connected but the bank has not provided any transactions yet.",
+  "Ultimo aggiornamento: {valore}": "Last update: {valore}",
   "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "No current contract selected. Check price validity.",
   "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Price list unavailable. Try again before using agreed prices.",
   "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Check quantity and price. The cost per piece must be exact to the cent.",

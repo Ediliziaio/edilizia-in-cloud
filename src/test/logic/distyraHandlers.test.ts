@@ -16,7 +16,8 @@ beforeAll(async () => {
   await db.pg.exec(`alter table bank_connections add column auth_state text;
    create table bank_account_choices(company_id uuid,account_id uuid);
    create table bank_sync_settings(company_id uuid primary key,automatic_sync boolean);
-   create table bank_sync_runs(id uuid primary key,company_id uuid,connection_id uuid,status text,started_at timestamptz,finished_at timestamptz,movements integer,error_message text);`);
+   create table bank_sync_runs(id uuid primary key,company_id uuid,connection_id uuid,status text,started_at timestamptz,finished_at timestamptz,movements integer,error_message text);
+   create table bank_sync_logs(id uuid primary key default gen_random_uuid(),company_id uuid,connection_id uuid,sync_type text,status text default 'running',accounts_synced integer default 0,transactions_fetched integer default 0,error_message text,started_at timestamptz default now(),completed_at timestamptz,triggered_by uuid);`);
   await db.pg.exec(await readFile("supabase/migrations/20290902090000_distyra_finestra_completa.sql", "utf8"));
   const source = ts.transpileModule(await readFile("supabase/functions/bank-distyra/index.ts", "utf8"), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   vm.runInNewContext(source, { exports: {}, Response, Request, URL, URLSearchParams, Date, Error, crypto, console, fetch: (...args: Parameters<typeof fetch>) => fetcher(...args),
@@ -35,7 +36,7 @@ beforeAll(async () => {
 }, 30000);
 beforeEach(async () => {
   db.failTable = ""; denied = false; fetcher.mockReset();
-  await db.pg.exec(`delete from bank_account_choices;delete from bank_transactions;delete from bank_sync_runs;delete from bank_sync_settings;delete from bank_accounts; delete from bank_connections;
+  await db.pg.exec(`delete from bank_account_choices;delete from bank_transactions;delete from bank_sync_runs;delete from bank_sync_logs;delete from bank_sync_settings;delete from bank_accounts; delete from bank_connections;
     insert into bank_connections(id,company_id,provider_slug,institution_id,institution_name,status,auth_state,created_by)
       values('${conn}','${company}','distyra','ignoto','Banca da scegliere','pending','rif','${user}');`);
 });
@@ -198,6 +199,37 @@ describe("Ripresa delle pagine bancarie", () => {
     fetcher.mockResolvedValueOnce(Response.json({complete:true,transactions:[movimento(id)]}));
     expect((await request({action:"sync"})).status).toBe(500);
     expect((await db.pg.query("select * from bank_transactions")).rows).toHaveLength(0);
+  });
+  it("una banca che rifiuta tutto lo storico non lascia il conto vuoto per sempre", async () => {
+    // 12/12/2026: Banca Popolare dell'Alto Adige rispondeva 502 a `history=all`.
+    // Senza movimenti il cursore non avanza, quindi il giro dopo è di nuovo un primo
+    // scarico: la richiesta che fallisce sarebbe sempre la stessa e il conto non
+    // vedrebbe mai un movimento.
+    await preparaConto();
+    fetcher.mockImplementation(async url => {
+      const q = new URL(String(url)).searchParams;
+      if (q.has("history")) return Response.json({ error: "upstream_error" }, { status: 502 });
+      return Response.json({ complete: true, transactions: [movimento("recuperata")] });
+    });
+    const r = await request({ action: "sync" });
+    expect(r.status).toBe(200); expect(await r.json()).toMatchObject({ movimenti: 1 });
+    expect(new URL(String(fetcher.mock.calls[1][0])).searchParams.has("date_from")).toBe(true);
+    expect((await db.pg.query("select * from bank_transactions")).rows).toHaveLength(1);
+  });
+  it("una sincronizzazione fallita resta scritta, non solo in un messaggio che sparisce", async () => {
+    await preparaConto();
+    // Una Response si legge una volta sola: ogni tentativo ne vuole una sua.
+    fetcher.mockImplementation(async () => Response.json({ error: "upstream_error" }, { status: 502 }));
+    expect((await request({ action: "sync" })).status).toBe(502);
+    expect((await db.pg.query<{status:string;error_message:string;sync_type:string}>("select status,error_message,sync_type from bank_sync_logs")).rows[0])
+      .toMatchObject({ status: "error", sync_type: "manual", error_message: expect.stringContaining("upstream_error") });
+    expect((await db.pg.query<{error_message:string|null}>("select error_message from bank_connections")).rows[0].error_message).not.toBeNull();
+  });
+  it("una sincronizzazione che non porta niente resta distinguibile da una riuscita", async () => {
+    await preparaConto();
+    fetcher.mockImplementation(async () => Response.json({ complete: true, transactions: [] }));
+    expect((await request({ action: "sync" })).status).toBe(200);
+    expect((await db.pg.query<{status:string}>("select status from bank_sync_logs")).rows[0].status).toBe("empty");
   });
   it("un token scaduto conserva le righe importate e non dichiara la sincronizzazione completa", async () => {
     await preparaConto();

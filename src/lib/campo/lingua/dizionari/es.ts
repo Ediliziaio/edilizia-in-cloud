@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "L'ultimo aggiornamento dei movimenti non è riuscito.": "La última actualización de los movimientos no se completó.",
+  "Ultimo tentativo: {valore}": "Último intento: {valore}",
+  "Il conto è collegato ma la banca non ha ancora dato nessun movimento.": "La cuenta está conectada pero el banco aún no ha dado ningún movimiento.",
+  "Ultimo aggiornamento: {valore}": "Última actualización: {valore}",
   "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "No se ha seleccionado un contrato vigente. Verifica la validez de los precios.",
   "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Lista no disponible. Inténtalo de nuevo antes de usar los precios acordados.",
   "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Verifica cantidad y precio. El coste por pieza debe ser exacto al céntimo.",

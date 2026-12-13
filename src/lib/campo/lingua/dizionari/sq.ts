@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "L'ultimo aggiornamento dei movimenti non è riuscito.": "Përditësimi i fundit i lëvizjeve nuk ia doli.",
+  "Ultimo tentativo: {valore}": "Përpjekja e fundit: {valore}",
+  "Il conto è collegato ma la banca non ha ancora dato nessun movimento.": "Llogaria është e lidhur, por banka nuk ka dhënë ende asnjë lëvizje.",
+  "Ultimo aggiornamento: {valore}": "Përditësimi i fundit: {valore}",
   "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "Nuk është zgjedhur kontratë në fuqi. Kontrollo vlefshmërinë e çmimeve.",
   "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Lista nuk është e disponueshme. Provo përsëri para përdorimit të çmimeve të rëna dakord.",
   "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Kontrollo sasinë dhe çmimin. Kostoja për copë duhet të jetë e saktë deri në cent.",

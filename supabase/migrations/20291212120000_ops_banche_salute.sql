@@ -1,3 +1,9 @@
+-- Conti bancari collegati che non portano movimenti (12/12/2026).
+--
+-- Paving Stone aveva il conto collegato, il saldo aggiornato ogni giorno e zero
+-- movimenti: la banca rifiutava la lettura dei movimenti e nessuno se ne accorgeva,
+-- perché un aggiornamento manuale fallito non lasciava traccia da nessuna parte.
+-- Questa funzione è quello che il canarino guarda alle 06:00.
 create or replace function public.ops_banche_salute()
 returns table(azienda text, problema text, dettaglio text)
 language sql
@@ -33,4 +39,5 @@ as $$
    where automatico and (last_sync_at is null or last_sync_at < now() - interval '26 hours');
 $$;
 
+-- Riporta solo dati di altre aziende: la legge il canarino col service role, nessun altro.
 revoke all on function public.ops_banche_salute() from public, anon, authenticated;

@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "L'ultimo aggiornamento dei movimenti non è riuscito.": "آخر تحديث للحركات ما نجحش.",
+  "Ultimo tentativo: {valore}": "آخر محاولة: {valore}",
+  "Il conto è collegato ma la banca non ha ancora dato nessun movimento.": "الحساب مربوط ولكن البنك مازال ما عطى حتى حركة.",
+  "Ultimo aggiornamento: {valore}": "آخر تحديث: {valore}",
   "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "لم يتم اختيار عقد سارٍ. تحقق من صلاحية الأسعار.",
   "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "قائمة الأسعار غير متاحة. حاول مجددًا قبل استخدام الأسعار المتفق عليها.",
   "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "تحقق من الكمية والسعر. يجب أن تكون تكلفة القطعة دقيقة حتى السنت.",
