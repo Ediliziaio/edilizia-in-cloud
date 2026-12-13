@@ -39,10 +39,17 @@ it("isola le aziende, controlla ruolo e versione", async () => {
     const setup = {
       attiva: true,
       origine: "manuale",
+      nascosti: ["modelli", "storico"],
       vista: "note",
       versione: 1,
     };
     expect((await cfg(setup)).rows[0].r.attiva).toBe(true);
+    expect((await cfg()).rows[0].r).toMatchObject({
+      nascosti: ["modelli", "storico"],
+    });
+    await expect(
+      cfg({ ...setup, versione: 2, nascosti: ["non_valido"] }),
+    ).rejects.toMatchObject({ code: "23514" });
     await expect(cfg(setup)).rejects.toMatchObject({ code: "PT409" });
     const quota = async () =>
       (await db.query("select public.programmazione_quota($1) ok", [a]))
@@ -55,6 +62,25 @@ it("isola le aziende, controlla ruolo e versione", async () => {
         t,
         v,
       ]);
+    await db.query(
+      "select public.programmazione_nota($1,'2026-12-15','🏠 Rossi',0)",
+      [a],
+    );
+    const patch = () =>
+      db.query(
+        "select public.programmazione_delta_nota($1,'2026-12-15',1,2,5,'Verdi') r",
+        [a],
+      );
+    expect((await patch()).rows).toMatchObject([{ r: { versione: 2 } }]);
+    await expect(patch()).rejects.toMatchObject({ code: "PT409" });
+    expect(
+      (
+        await db.query(
+          "select public.programmazione_nota($1,'2026-12-15')->>'testo' t",
+          [a],
+        )
+      ).rows[0],
+    ).toEqual({ t: "🏠 Verdi" });
     await write("Rossi", 0);
     await write("Rossi", 0);
     await expect(write("Bianchi", 0)).rejects.toMatchObject({ code: "PT409" });

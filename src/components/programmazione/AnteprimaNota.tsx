@@ -112,11 +112,18 @@ export function AnteprimaNota(
       ...new Map([...p.commesse, ...extra].map((x) => [x.id, x])).values(),
     ],
   };
+  const [estratti, memorizzaEstratti] = useState(
+    () => new Map<string, string>(),
+  );
   const [analisi, inCorso] = useState(false);
   const esito = prepara(p.giornata, righe, c);
   const [originale, ricorda] = useState("");
   const [revisione, memorizza] = useState("");
-  const revisioneAttuale = JSON.stringify([p.versioneNota, p.versioneGiornata]);
+  const revisioneAttuale = JSON.stringify([
+    p.versioneNota,
+    p.versioneGiornata,
+    p.alias,
+  ]);
   const valida =
     originale === p.testo && base === firma && revisione === revisioneAttuale;
   const [azione, proponi] = useState(false);
@@ -183,7 +190,7 @@ export function AnteprimaNota(
             <p role="alert">{modifica.errore}</p>
           ) : (
             <>
-              <p>{modifica.descrizione}</p>
+              <p className="whitespace-pre-line">{modifica.descrizione}</p>
               {modifica.avvisi.map((a) => (
                 <p key={a} role="alert">
                   {a}
@@ -284,6 +291,16 @@ export function AnteprimaNota(
                         type="button"
                         className="h-auto whitespace-normal"
                         onClick={async () => {
+                          const chiave = JSON.stringify([
+                            p.company,
+                            p.utente,
+                            r.originale,
+                          ]);
+                          const salvato = estratti.get(chiave);
+                          if (salvato) {
+                            patch({ nota: salvato, includi: false });
+                            return;
+                          }
                           inCorso(true);
                           try {
                             const { data, error } =
@@ -312,6 +329,12 @@ export function AnteprimaNota(
                               parti.join("\n").length > 1000
                             )
                               throw Error();
+                            memorizzaEstratti((prima) =>
+                              new Map(prima.size >= 50 ? [] : prima).set(
+                                chiave,
+                                parti.join("\n"),
+                              ),
+                            );
                             patch({ nota: parti.join("\n"), includi: false });
                           } catch {
                             toast.error(
@@ -322,8 +345,11 @@ export function AnteprimaNota(
                           }
                         }}
                       >
-                        Invia solo questo blocco all’AI per estrarre le
-                        istruzioni · usa crediti
+                        {estratti.has(
+                          JSON.stringify([p.company, p.utente, r.originale]),
+                        )
+                          ? "Riusa istruzioni senza nuovi crediti"
+                          : "Invia solo questo blocco all’AI per estrarre le istruzioni · usa crediti"}
                       </Button>
                     )}
                   {r.dubbi.map((d) => (

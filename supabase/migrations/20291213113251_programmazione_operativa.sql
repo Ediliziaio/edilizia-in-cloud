@@ -4,6 +4,7 @@ create table private.programmazione_opzioni (
  disponibile boolean not null default false,
  limite_ai integer not null default 0 check(limite_ai between 0 and 1000),
  data_ai date, richieste integer not null default 0,
+ nascosti jsonb not null default '[]' check(jsonb_typeof(nascosti)='array' and jsonb_array_length(nascosti)<=4 and nascosti <@ '["modelli","storico","riepilogo","suggerimenti"]'::jsonb),
  sinonimi text not null default '' check(length(sinonimi)<=4000),
  attiva boolean not null default false,
  origine text not null check(origine in ('automatica','manuale','ibrida')),
@@ -31,13 +32,13 @@ begin
   if (p_config->>'versione')::integer is distinct from coalesce(cfg.versione,0) then
     raise exception 'Configurazione modificata, ricarica.' using errcode='PT409';
   end if;
-  insert into private.programmazione_opzioni as o(company_id,attiva,origine,vista,sinonimi)
-  values(p_company_id,(p_config->>'attiva')::boolean,p_config->>'origine',p_config->>'vista',coalesce(p_config->>'alias',''))
-  on conflict(company_id) do update set sinonimi=excluded.sinonimi,attiva=excluded.attiva,origine=excluded.origine,vista=excluded.vista,
+  insert into private.programmazione_opzioni as o(company_id,attiva,origine,vista,sinonimi,nascosti)
+  values(p_company_id,(p_config->>'attiva')::boolean,p_config->>'origine',p_config->>'vista',coalesce(p_config->>'alias',''),coalesce(p_config->'nascosti',cfg.nascosti,'[]'::jsonb))
+  on conflict(company_id) do update set nascosti=excluded.nascosti,sinonimi=excluded.sinonimi,attiva=excluded.attiva,origine=excluded.origine,vista=excluded.vista,
     versione=o.versione+1,autore=auth.uid(),modifica=now();
  end if;
  select * into cfg from private.programmazione_opzioni where company_id=p_company_id;
- return jsonb_build_object('disponibile',coalesce(cfg.disponibile,false),'ai',coalesce(cfg.limite_ai>0,false),'alias',coalesce(cfg.sinonimi,''),'attiva',coalesce(cfg.attiva and cfg.disponibile,false),'origine',coalesce(cfg.origine,'automatica'),
+ return jsonb_build_object('disponibile',coalesce(cfg.disponibile,false),'ai',coalesce(cfg.limite_ai>0,false),'nascosti',coalesce(cfg.nascosti,'[]'::jsonb),'alias',coalesce(cfg.sinonimi,''),'attiva',coalesce(cfg.attiva and cfg.disponibile,false),'origine',coalesce(cfg.origine,'automatica'),
    'vista',coalesce(cfg.vista,'lavagna'),'versione',coalesce(cfg.versione,0),'admin',admin);
 end $$;
 create function public.programmazione_modalita(p_company_id uuid,p_config jsonb default null)
@@ -270,3 +271,53 @@ create function public.programmazione_lettura_operativa(p_company_id uuid,p_gior
 returns jsonb language sql stable security invoker set search_path='' as $$select private.programmazione_lettura_operativa(p_company_id,p_giorno)$$;
 revoke all on function private.programmazione_lettura_operativa(uuid,date),public.programmazione_lettura_operativa(uuid,date) from public,anon;
 grant execute on function private.programmazione_lettura_operativa(uuid,date),public.programmazione_lettura_operativa(uuid,date) to authenticated;
+
+-- Rilettura nella transazione di pubblicazione: la disponibilità può cambiare dopo l'anteprima.
+create function private.programmazione_verifica_pubblicazione(p_company_id uuid,p_giorno date,p_versione integer)
+returns void language plpgsql security definer set search_path='' as $$
+declare g record; esito jsonb; righe jsonb;
+begin
+ perform private.programmazione_incarichi_autorizza(p_company_id,true);
+ if not exists(select from private.programmazione_opzioni where company_id=p_company_id and attiva and disponibile) then raise insufficient_privilege; end if;
+ select * into g from public.programmazione_giornate where company_id=p_company_id and giorno=p_giorno for update;
+ if g.id is null or p_versione is distinct from g.versione then raise exception 'La giornata è cambiata.' using errcode='PT409'; end if;
+ righe:=private.programmazione_leggi_nativa(p_company_id,p_giorno)->'interventi';
+ esito:=public.programmazione_verifica_giorni(p_company_id,jsonb_build_array(jsonb_build_object('giorno',p_giorno,'interventi',righe)));
+ if jsonb_typeof(esito->'problemi') is distinct from 'array' or exists(select from jsonb_array_elements(esito->'problemi') p where (p->>'bloccante')::boolean)
+ then raise exception 'Disponibilità cambiata. Verifica gli interventi.' using errcode='22023'; end if;
+ if exists(select from public.programmazione_interventi i join public.programmazione_mezzi pm on pm.intervento_id=i.id
+ left join public.mezzi m on m.id=pm.mezzo_id and m.company_id=p_company_id and m.deleted_at is null and m.stato='in_servizio'
+ where i.giornata_id=g.id and m.id is null)
+ then raise exception 'Un mezzo non è più in servizio.' using errcode='22023'; end if;
+ if exists(select from public.programmazione_interventi i join public.programmazione_mezzi a on a.intervento_id=i.id
+ join public.programmazione_mezzi b on b.mezzo_id=a.mezzo_id and b.intervento_id>a.intervento_id
+ join public.programmazione_interventi j on j.id=b.intervento_id and j.giornata_id=i.giornata_id
+ where i.giornata_id=g.id and i.inizio<j.fine and j.inizio<i.fine)
+ then raise exception 'Un mezzo ha orari sovrapposti.' using errcode='22023'; end if;
+end $$;
+create function public.programmazione_pubblica_operativa(p_company_id uuid,p_giorno date,p_versione integer)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+begin
+ perform private.programmazione_verifica_pubblicazione(p_company_id,p_giorno,p_versione);
+ return public.programmazione_pubblica(p_company_id,p_giorno,p_versione);
+end $$;
+revoke all on function private.programmazione_verifica_pubblicazione(uuid,date,integer),public.programmazione_pubblica_operativa(uuid,date,integer) from public,anon;
+grant execute on function private.programmazione_verifica_pubblicazione(uuid,date,integer),public.programmazione_pubblica_operativa(uuid,date,integer) to authenticated;
+
+-- Modifica compatta di una nota personale già salvata. Lo storico resta completo.
+create function public.programmazione_delta_nota(p_company_id uuid,p_giorno date,p_versione integer,p_inizio integer,p_elimina integer,p_inserisci text)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare corrente jsonb; testo text; nuovo text;
+begin
+ corrente:=private.programmazione_nota(p_company_id,p_giorno);
+ if p_versione is null or p_versione<=0 or (corrente->>'versione')::integer is distinct from p_versione then
+  raise exception 'La nota è cambiata.' using errcode='PT409';
+ end if;
+ testo:=corrente->>'testo';
+ if p_inizio is null or p_elimina is null or p_inserisci is null or length(p_inserisci)>16000 or
+  p_inizio not between 0 and length(testo) or p_elimina not between 0 and length(testo)-p_inizio then raise invalid_parameter_value; end if;
+ nuovo:=overlay(testo placing p_inserisci from p_inizio+1 for p_elimina);
+ return private.programmazione_nota(p_company_id,p_giorno,nuovo,p_versione)-'testo';
+end $$;
+revoke all on function public.programmazione_delta_nota(uuid,date,integer,integer,integer,text) from public,anon;
+grant execute on function public.programmazione_delta_nota(uuid,date,integer,integer,integer,text) to authenticated;

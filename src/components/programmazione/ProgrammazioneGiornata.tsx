@@ -73,6 +73,8 @@ import { BinarioGiorni, Lavagna, titoloGiorno } from "@/components/programmazion
 import { SchedaLavoro } from "@/components/programmazione/SchedaLavoro";
 import { NuovaPersonaVeloce } from "@/components/programmazione/NuovaPersonaVeloce";
 
+import {ControlloPubblicazione} from "./ControlloPubblicazione";
+import {controlliPubblicazione} from "@/lib/programmazione/controlliPubblicazione";
 const ImportaGiornata = lazy(()=>import("./ImportaGiornata"));
 const BloccoNote = lazy(()=>import("./BloccoNote"));
 type Vista = "note" | "ibrida" | "lavagna" | "giorno" | "persone" | "mappa" | "tutti_cantieri" | "periodo" | "riepilogo";
@@ -211,8 +213,10 @@ export default function ProgrammazioneGiornata() {
   const [ripeti, setRipeti] = useState(false);
   const [riempi, setRiempi] = useState<Suggerimento[] | null>(null);
   const [condivisione, setCondivisione] = useState<{ scope: string; modo: "riepilogo" | "messaggi" } | null>(null);
+  const [controllo,controlla] = useState<string|null>(null);
   const [schedaRiepilogo, setSchedaRiepilogo] = useState<"anteprima" | "persone">("anteprima");
   const scopeCondivisione = JSON.stringify([pickerScope, giorno, vista]);
+  if(controllo && controllo!==scopeCondivisione)controlla(null);
   if (condivisione && condivisione.scope !== scopeCondivisione) setCondivisione(null);
   const richiestaCondivisione = condivisione?.scope === scopeCondivisione && vistaDellaGiornata;
   const snapshotCondivisione = useGiornatePreparate(companyId, richiestaCondivisione ? [giorno] : [], dati.nelDatabase)[0];
@@ -426,7 +430,7 @@ export default function ProgrammazioneGiornata() {
     cambia(() => copiaGiornata(ieri, giorno, assenti));
     toast.success(`Copiati ${ieri.interventi.length} interventi dal giorno prima`);
   };
-  const pubblica = async () => {
+  const pubblica = async (confermata=false, comunica=false) => {
     if (!modificabile) return;
     if (dati.erroreServer) {
       toast.error("Non riesco a parlare col database", { description: dati.erroreServer.message, action: { label: "Riprova", onClick: () => void dati.ricarica() } });
@@ -437,8 +441,14 @@ export default function ProgrammazioneGiornata() {
       return;
     }
     try {
+      if(config&&!confermata){
+        if(!giornata||!giornataVerificabile){toast.info("Attendi il salvataggio o risolvi il conflitto prima di pubblicare.");return;}
+        controlla(scopeCondivisione);
+        return;
+      }
       const r = await dati.pubblica();
       if (!r) return;
+      if(comunica) {setSchedaRiepilogo("persone"); setCondivisione({scope:scopeCondivisione,modo:"riepilogo"});}
       const pezzi = [
         r.avvisati ? `${r.avvisati} ${r.avvisati === 1 ? "persona avvisata" : "persone avvisate"}` : "nessun cambio da avvisare",
         r.tolti ? `${r.tolti} ${r.tolti === 1 ? "tolta dal programma" : "tolte dal programma"}` : null,
@@ -707,7 +717,7 @@ export default function ProgrammazioneGiornata() {
               <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Rifai (Ctrl+Shift+Z)" title="Rifai (Ctrl+Shift+Z)" disabled={!modificabile || !dati.puoRifare} onClick={dati.rifai}><Redo2 className="h-4 w-4" /></Button>
             </span>
             <Button variant="outline" size="sm" className="h-8 gap-1.5" title="Riempi i buchi" aria-label="Riempi i buchi" disabled={!modificabile || !giornata} onClick={() => giornata && setRiempi(proponiRiempimento({
-              giornata, persone, senzaDocumenti, puntoDi,
+              giornata, persone, senzaDocumenti, puntoDi, verificaTrasferimenti:!!config,
               squadraDi: new Map(persone.map((p) => [p.id, squadraDellaPersona.get(p.id)?.id ?? null])),
             }))}>
               <Wand2 className="h-3.5 w-3.5" /> <span className="hidden lg:inline">Riempi i buchi</span>
@@ -807,6 +817,12 @@ export default function ProgrammazioneGiornata() {
           </div>
         )}
 
+        {config && modificabile && giornata && controllo===scopeCondivisione && <ControlloPubblicazione
+          scope={scopeCondivisione} g={giornata} versione={dati.server?.versione??0}
+          controlli={controlliPubblicazione(giornata,elencoAvvisi,personaDi,mezzoDi,puntoDi,prontezza.byOrder)}
+          pronta={giornataVerificabile&&!prontezza.isPending} verifica={dati.verificaAltriGiorni}
+          apri={id=>{controlla(null);apri(id)}} chiudi={()=>controlla(null)}
+          conferma={comunica=>{controlla(null);void pubblica(true,comunica)}}/>}
         {vistaDellaGiornata && <ProntezzaPanel key={`${companyId ?? "nessuna"}:${giorno}`} companyId={companyId} giorno={giorno} compact
           orders={ordiniDaMostrare} byOrder={prontezza.byOrder} isPending={prontezza.isPending} error={prontezza.error} scopeConfirmed={ambitoProntezzaConfermato}
           onRefresh={() => letturaProntezza.refetch()} onApri={id => naviga(`/azienda/ordini/${id}?giorno=${giorno}`)} azioneDi={azioneProntezza} />}
@@ -854,7 +870,7 @@ export default function ProgrammazioneGiornata() {
         {config && vistaDellaGiornata && giornata && !caricamento && <>
           {dati.propostaAttiva && giornata.interventi.length > 0 &&
             <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">Proposta da calendario e squadre. Alla prima modifica salverai tutte le schede visibili nella bozza.</p>}
-          {origine === "ibrida" && modificabile && <details className="rounded-lg border p-3 text-sm">
+          {origine === "ibrida" && !config.nascosti?.includes("suggerimenti") && modificabile && <details className="rounded-lg border p-3 text-sm">
             <summary className="cursor-pointer font-medium">Suggerimenti per la giornata</summary>
             {dati.suggerimenti.filter(i => !giornata.interventi.some(x => x.tipo === i.tipo && (i.fonteId ? x.fonteId === i.fonteId : x.orderId === i.orderId))).map(i =>
               <Button key={i.id} className="m-1" variant="outline" onClick={() => cambia(g => g.interventi.some(x=>x.id===i.id) ? g : {...g,interventi:[...g.interventi,i]})}>+ {i.titolo}</Button>)}
@@ -862,7 +878,7 @@ export default function ProgrammazioneGiornata() {
         </>}
         {config && (vista==="note"||vista==="ibrida") && companyId && user && giornata && !caricamento &&
           <Suspense fallback={<p>Apro gli appunti…</p>}>
-            <BloccoNote ripetizione={dati.server?.esiste ? {base:{giorno,interventi:dati.server.interventi}, verifica:dati.verificaAltriGiorni, salva:dati.salvaAltriGiorni} : undefined} fasi={fasiQ.data} versioneGiornata={dati.server?.versione??0} ai={config.ai} alias={config.alias} abilitata={dati.nelDatabase && dati.salvataggio==="salvato" && !dati.pubblicando} key={pickerScope+giorno} company={companyId} utente={JSON.stringify([user.id,auth.viewAsUserId,auth.viewAsRole])} giornata={giornata} modificabile={modificabile} persone={persone} mezzi={mezzi} squadre={squadre} commesse={dati.commesse} cambia={cambia}/>
+            <BloccoNote admin={config.admin} nascosti={config.nascosti} ripetizione={dati.server?.esiste ? {base:{giorno,interventi:dati.server.interventi}, verifica:dati.verificaAltriGiorni, salva:dati.salvaAltriGiorni} : undefined} fasi={fasiQ.data} versioneGiornata={dati.server?.versione??0} ai={config.ai} alias={config.alias} abilitata={dati.nelDatabase && dati.salvataggio==="salvato" && !dati.pubblicando} key={pickerScope+giorno} company={companyId} utente={JSON.stringify([user.id,auth.viewAsUserId,auth.viewAsRole])} giornata={giornata} modificabile={modificabile} persone={persone} mezzi={mezzi} squadre={squadre} commesse={dati.commesse} cambia={cambia}/>
           </Suspense>}
         {(vista === "lavagna" || vista==="ibrida") && (
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 md:grid-cols-[minmax(0,1fr)_16rem] lg:grid-cols-[10.5rem_minmax(0,1fr)_17rem] 2xl:grid-cols-[10.5rem_minmax(0,1fr)_20rem]">
@@ -1047,7 +1063,7 @@ export default function ProgrammazioneGiornata() {
           )}
           {richiestaCondivisione && giornataCondivisione && !fontiInCaricamento && (condivisione?.modo === "messaggi"
             ? <MessaggiSenzaApp key={scopeCondivisione} aperto tutti soloTesto onChiudi={() => setCondivisione(null)} giornata={giornataCondivisione} personaDi={risorseCondivisione.personaDi} mezzoDi={risorseCondivisione.mezzoDi} giornoTesto={etichettaGiorno(giorno)} coseDaFare={coseDaFare} avvisoFonti={avvisoFonti} />
-            : <RiepilogoGiornata key={scopeCondivisione} aperto schedaIniziale={schedaRiepilogo} companyId={companyId} puoInviare={modificabile} onChiudi={() => { setCondivisione(null); setSchedaRiepilogo("anteprima"); }} giornata={giornataCondivisione} titolo={etichettaGiorno(giorno)} {...risorseCondivisione} coseDaFare={coseDaFare} avvisoFonti={avvisoFonti} onStampa={() => window.print()} onMessaggi={() => setCondivisione({ scope: scopeCondivisione, modo: "messaggi" })} />)}
+            : <RiepilogoGiornata squadre={squadre} key={scopeCondivisione} aperto schedaIniziale={schedaRiepilogo} companyId={companyId} puoInviare={modificabile} onChiudi={() => { setCondivisione(null); setSchedaRiepilogo("anteprima"); }} giornata={giornataCondivisione} titolo={etichettaGiorno(giorno)} {...risorseCondivisione} coseDaFare={coseDaFare} avvisoFonti={avvisoFonti} onStampa={() => window.print()} onMessaggi={() => setCondivisione({ scope: scopeCondivisione, modo: "messaggi" })} />)}
           {richiestaCondivisione && (!giornataCondivisione || fontiInCaricamento) && <Dialog open onOpenChange={v => { if (!v) setCondivisione(null); }}><DialogContent><DialogHeader><DialogTitle>Riepilogo della giornata</DialogTitle><DialogDescription>{snapshotCondivisione?.caricamento || fontiInCaricamento ? "Verifico il programma e le fonti autorizzate…" : "Il programma non è verificato oppure è cambiato. Chiudi, salva o ricarica la giornata e riprova."}</DialogDescription></DialogHeader><Button variant="outline" onClick={() => setCondivisione(null)}>Chiudi</Button></DialogContent></Dialog>}
           {portaDomani && (
             <PortaADomani aperto onChiudi={() => setPortaDomani(false)} giornata={giornata} domaniTesto={etichettaGiorno(spostaGiorno(giorno, 1)).split(",")[0].toLowerCase()}

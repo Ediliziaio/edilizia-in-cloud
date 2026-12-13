@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import type { Config } from "@/lib/programmazione/modalita";
+import {
+  profili,
+  pannelli,
+  type Pannello,
+  type Config,
+} from "@/lib/programmazione/modalita";
 import { useModalita } from "@/hooks/useModalitaProgrammazione";
 export default function Modalita() {
   const { read, save, company } = useModalita();
@@ -61,6 +66,29 @@ function Scelte({
         disabled={!cfg.attiva}
         className="grid gap-3 disabled:opacity-60"
       >
+        <div
+          className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+          role="group"
+          aria-label="Configurazioni rapide"
+        >
+          {profili.map(({ nome, descrizione, origine, vista }) => {
+            const attivo = cfg.origine === origine && cfg.vista === vista;
+            return (
+              <button
+                type="button"
+                key={nome}
+                aria-pressed={attivo}
+                onClick={() => set({ ...cfg, origine, vista })}
+                className="rounded-lg border p-3 text-left hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/5"
+              >
+                <strong className="block">{nome}</strong>
+                <span className="text-xs text-muted-foreground">
+                  {descrizione}
+                </span>
+              </button>
+            );
+          })}
+        </div>
         <label className="grid gap-1">
           Come vuoi programmare?
           <select
@@ -93,6 +121,26 @@ function Scelte({
             <option value="ibrida">Ibrida · suggerimenti separati</option>
           </select>
         </label>
+        <fieldset className="grid gap-2 sm:grid-cols-2">
+          <legend className="mb-2 font-medium">Pannelli visibili</legend>
+          {(Object.keys(pannelli) as Pannello[]).map((k) => (
+            <label key={k} className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={!cfg.nascosti?.includes(k)}
+                onChange={(e) =>
+                  set({
+                    ...cfg,
+                    nascosti: e.target.checked
+                      ? cfg.nascosti?.filter((x) => x !== k)
+                      : [...(cfg.nascosti ?? []), k],
+                  })
+                }
+              />
+              {pannelli[k]}
+            </label>
+          ))}
+        </fieldset>
         <p>
           Le assegnazioni salvate restano visibili. Ciascuno può cambiare vista
           senza modificare queste preferenze.

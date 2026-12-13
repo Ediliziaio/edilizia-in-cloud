@@ -7,7 +7,29 @@ import {
 
 // La sorgente è sempre lo snapshot salvato, mai il testo ancora da confermare.
 export function ripetiNota(testo: string, base: Giornata) {
-  const comando = testo.trim().toLowerCase();
+  const normalizzato = testo
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  const esclusione = normalizzato.match(
+    / tranne (lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica)$/,
+  );
+  const escludi = esclusione
+    ? [
+        "domenica",
+        "lunedi",
+        "martedi",
+        "mercoledi",
+        "giovedi",
+        "venerdi",
+        "sabato",
+      ].indexOf(esclusione[1])
+    : -1;
+  const comando = normalizzato.slice(
+    0,
+    esclusione?.index ?? normalizzato.length,
+  );
   const m =
     /^ripeti (?:la )?giornata (?:per ([1-9]\d?) giorni|fino al (\d{2})\/(\d{2})\/(\d{4}))( feriali)?$/.exec(
       comando,
@@ -41,7 +63,7 @@ export function ripetiNota(testo: string, base: Giornata) {
   for (let n = 1; n <= 90; n++) {
     const data = spostaGiorno(base.giorno, n);
     const dow = new Date(data + "T12:00:00Z").getUTCDay();
-    if (!m[5] || (dow !== 6 && dow !== 0))
+    if (dow !== escludi && (!m[5] || (dow !== 6 && dow !== 0)))
       giorni.push(copiaGiornata({ ...base, interventi }, data, new Set()));
     if (giorni.length > 62) break;
     if (fino ? data === fino : giorni.length === Number(m[1])) {

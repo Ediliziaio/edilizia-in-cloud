@@ -14,6 +14,8 @@ import {
   type SquadraGiorno,
   type CommessaGiorno,
 } from "@/lib/programmazione/giornata";
+import { deltaNota } from "@/lib/programmazione/deltaNota";
+const AliasNota = lazy(() => import("./AliasNota"));
 const AudioNota = lazy(() => import("./AudioNota"));
 type Nota = {
   testo: string;
@@ -22,6 +24,8 @@ type Nota = {
 };
 type Riga = { giorno: string; versione: number; estratto: string };
 export interface Props {
+  admin?: boolean;
+  nascosti?: import("@/lib/programmazione/modalita").Pannello[];
   ripetizione?: OperazioniNota;
   fasi?: { id: string; orderId: string; nome: string }[];
   versioneGiornata?: number;
@@ -119,10 +123,24 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
     status("Salvataggio…");
     try {
       const testo = valore.current;
-      ultimo.current = await nota(company, giorno, {
-        p_testo: testo,
-        p_versione: ultimo.current.versione,
-      });
+      const delta = deltaNota(ultimo.current.testo, testo);
+      ultimo.current = delta
+        ? {
+            ...(await operativa<Omit<Nota, "testo">>(
+              "programmazione_delta_nota",
+              {
+                p_company_id: company,
+                p_giorno: giorno,
+                p_versione: ultimo.current.versione,
+                ...delta,
+              },
+            )),
+            testo,
+          }
+        : await nota(company, giorno, {
+            p_testo: testo,
+            p_versione: ultimo.current.versione,
+          });
       versione(ultimo.current.versione);
       attivo.current = false;
       if (valore.current !== testo) {
@@ -154,8 +172,10 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
       void flush.current();
     };
     window.addEventListener("pagehide", uscita);
+    window.addEventListener("online", uscita);
     return () => {
       window.removeEventListener("pagehide", uscita);
+      window.removeEventListener("online", uscita);
       uscita();
     };
   }, []);
@@ -345,7 +365,16 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
           }
         />
       )}
-      {modificabile && (
+      {modificabile && p.admin && (
+        <Suspense fallback={null}>
+          <AliasNota
+            company={company}
+            testo={testo}
+            nomi={[...nomi.values(), ...p.squadre.map((s) => s.nome)]}
+          />
+        </Suspense>
+      )}
+      {modificabile && !p.nascosti?.includes("modelli") && (
         <ModelliNota
           company={company}
           giorno={giorno}
@@ -371,7 +400,8 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
       {modificabile && (
         <p>
           Per copiare più date scrivi “Ripeti giornata per 3 giorni” oppure
-          “Ripeti giornata fino al 31/12/2026 feriali”.
+          “Ripeti giornata fino al 31/12/2026 feriali tranne venerdì”. Puoi
+          anche scrivere più modifiche, una per riga.
         </p>
       )}
       {modificabile && /\bripeti\b/i.test(testo) ? (
@@ -394,72 +424,76 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
           />
         )
       )}
-      <details>
-        <summary className="cursor-pointer">
-          Cronologia e copia da un’altra data
-        </summary>
-        <div className="my-2 flex flex-wrap gap-2">
-          <input
-            className="rounded border p-2"
-            aria-label="Data da copiare"
-            type="date"
-            value={fonte}
-            onChange={(e) => data(e.target.value)}
-          />
+      {!p.nascosti?.includes("storico") && (
+        <details>
+          <summary className="cursor-pointer">
+            Cronologia e copia da un’altra data
+          </summary>
+          <div className="my-2 flex flex-wrap gap-2">
+            <input
+              className="rounded border p-2"
+              aria-label="Data da copiare"
+              type="date"
+              value={fonte}
+              onChange={(e) => data(e.target.value)}
+            />
+            <Button
+              disabled={!modificabile || !fonte}
+              onClick={() => void importa(fonte)}
+            >
+              Aggiungi alla nota
+            </Button>
+            <input
+              className="rounded border p-2"
+              aria-label="Cerca nello storico"
+              placeholder="Parola nello storico"
+              value={ricerca}
+              onChange={(e) => cerca(e.target.value)}
+            />
+            <Button
+              variant="outline"
+              onClick={async () => {
+                try {
+                  const r = await nota<Riga[]>(company, giorno, {
+                    p_ricerca: ricerca.trim(),
+                  });
+                  mostra(r);
+                  if (!r.length) toast.info("Nessuna versione trovata");
+                } catch {
+                  toast.error("Cronologia non disponibile");
+                }
+              }}
+            >
+              {ricerca.trim() ? "Cerca" : "Versioni della giornata"}
+            </Button>
+          </div>
+          {righe.map((r) => (
+            <button
+              key={r.giorno + r.versione}
+              className="block w-full truncate border-b py-2 text-left"
+              disabled={!modificabile}
+              onClick={() => void importa(r.giorno, r.versione)}
+            >
+              + {r.giorno} · v{r.versione} · {r.estratto}
+            </button>
+          ))}
+        </details>
+      )}
+      {!p.nascosti?.includes("riepilogo") && (
+        <div className="rounded-lg bg-muted p-3">
+          <strong>Programmazione corrente</strong>
+          <pre className="my-2 whitespace-pre-wrap break-words font-sans">
+            {riepilogo}
+          </pre>
           <Button
-            disabled={!modificabile || !fonte}
-            onClick={() => void importa(fonte)}
-          >
-            Aggiungi alla nota
-          </Button>
-          <input
-            className="rounded border p-2"
-            aria-label="Cerca nello storico"
-            placeholder="Parola nello storico"
-            value={ricerca}
-            onChange={(e) => cerca(e.target.value)}
-          />
-          <Button
+            size="sm"
             variant="outline"
-            onClick={async () => {
-              try {
-                const r = await nota<Riga[]>(company, giorno, {
-                  p_ricerca: ricerca.trim(),
-                });
-                mostra(r);
-                if (!r.length) toast.info("Nessuna versione trovata");
-              } catch {
-                toast.error("Cronologia non disponibile");
-              }
-            }}
+            onClick={() => void copia(riepilogo)}
           >
-            {ricerca.trim() ? "Cerca" : "Versioni della giornata"}
+            Copia riepilogo
           </Button>
         </div>
-        {righe.map((r) => (
-          <button
-            key={r.giorno + r.versione}
-            className="block w-full truncate border-b py-2 text-left"
-            disabled={!modificabile}
-            onClick={() => void importa(r.giorno, r.versione)}
-          >
-            + {r.giorno} · v{r.versione} · {r.estratto}
-          </button>
-        ))}
-      </details>
-      <div className="rounded-lg bg-muted p-3">
-        <strong>Programmazione corrente</strong>
-        <pre className="my-2 whitespace-pre-wrap break-words font-sans">
-          {riepilogo}
-        </pre>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => void copia(riepilogo)}
-        >
-          Copia riepilogo
-        </Button>
-      </div>
+      )}
     </section>
   );
 }

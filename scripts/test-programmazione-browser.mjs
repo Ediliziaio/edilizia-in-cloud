@@ -49,7 +49,7 @@ createRoot(document.querySelector('main')).render(<QueryClientProvider client={n
         );
         ctx.onLoad({ filter: /.*/, namespace: "mock" }, () => ({
           contents:
-            "export default ()=>null;export const useCercaCommesse=()=>({});export const supabase={functions:{invoke:async()=>({error:'offline'})}};export const operativa=window.rpc",
+            "export default ()=>null;export const useCercaCommesse=()=>({});export const supabase={functions:{invoke:async()=>({error:'offline'})}};export const useModalita=()=>({});export const operativa=window.rpc",
         }));
       },
     },

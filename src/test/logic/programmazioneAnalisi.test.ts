@@ -149,3 +149,120 @@ it("un nome esatto non viene confuso con un nome simile", () => {
   expect(r.persone).toEqual(["0"]);
   expect(r.includi).toBe(true);
 });
+
+import { ripetiNota } from "@/lib/programmazione/ripetiNota";
+import { deltaNota } from "@/lib/programmazione/deltaNota";
+import { differenzaOre } from "@/lib/programmazione/cruscotto";
+import { controlliPubblicazione } from "@/lib/programmazione/controlliPubblicazione";
+import { avvisi } from "@/lib/programmazione/giornata";
+it("due comandi o nessuno anche con un secondo nome ambiguo", () => {
+  const base = prepara(
+    g,
+    analizza("Milano Mario\n\nMonza Marco Bianchi", c, g.giorno),
+    c,
+  ).giornata;
+  const ok = modificaNota(
+    "Sostituisci Mario con Marco Rossi e poi sposta Marco Rossi a Monza",
+    base,
+    c,
+  )!;
+  expect(ok.errore).toBeUndefined();
+  expect(ok.giornata.interventi.map((i) => i.persone)).toEqual([
+    [],
+    ["2", "1"],
+  ]);
+  const ko = modificaNota(
+    "Sostituisci Mario con Marco Rossi\nSposta Marco a Milano",
+    base,
+    c,
+  )!;
+  expect(ko.errore).toMatch(/Passaggio 2/);
+  expect(ko.giornata).toBe(base);
+  expect(
+    modificaNota("Svuota giornata; annulla il cantiere Milano", base, c)
+      ?.giornata,
+  ).toBe(base);
+});
+it("separa frasi con siti distinti, lascia eccezioni e assenze da verificare", () => {
+  const righe = analizza(
+    "Milano Mario dalle 8 alle 12. Monza Marco Rossi nel pomeriggio",
+    c,
+    g.giorno,
+  );
+  expect(righe).toHaveLength(2);
+  expect(righe[0]).toMatchObject({
+    inizio: "08:00",
+    fine: "12:00",
+    includi: false,
+  });
+  expect(righe[1].includi).toBe(false);
+  expect(analizza("Milano Mario in ferie", c, g.giorno)[0].includi).toBe(false);
+});
+it("esclude il venerdì e il fine settimana anche se la data di fine è venerdì", () => {
+  const base = prepara(g, analizza("Milano Mario", c, g.giorno), c).giornata;
+  expect(
+    ripetiNota(
+      "Ripeti giornata fino al 18/12/2026 feriali tranne venerdì",
+      base,
+    ).map((x) => x.giorno),
+  ).toEqual(["2026-12-15", "2026-12-16", "2026-12-17"]);
+});
+it("segnala il tragitto stretto e blocca le assenze", () => {
+  const base = prepara(
+    g,
+    analizza(
+      "Milano Mario 08:00-10:00\n\nMonza Mario 10:05-12:00",
+      c,
+      g.giorno,
+    ),
+    c,
+  ).giornata;
+  const controlli = controlliPubblicazione(
+    base,
+    avvisi(base, new Set(["0"])),
+    new Map(c.persone.map((p) => [p.id, p])),
+    new Map(),
+    (i) => ({ lat: i.orderId === "Milano" ? 45.46 : 45.58, lng: 9.19 }),
+    {},
+  );
+  expect(controlli.some((x) => x.blocco && x.testo.includes("assente"))).toBe(
+    true,
+  );
+  expect(controlli.some((x) => !x.blocco && x.testo.includes("5 min"))).toBe(
+    true,
+  );
+});
+it("distingue gli scostamenti positivi, negativi e le rilevazioni mancanti", () => {
+  expect(differenzaOre(24, 28)).toBe("+4 h");
+  expect(differenzaOre(16, 12)).toBe("-4 h");
+  expect(differenzaOre(7, null)).toBe("Dati incompleti");
+  expect(differenzaOre(7, 0)).toBe("-7 h");
+  expect(differenzaOre(7, 8, true)).toBe("Dati incompleti");
+});
+it("il delta della nota non spezza le emoji e non invia il testo invariato", () => {
+  const s = "🏠" + "x".repeat(900);
+  expect(deltaNota(s + "🏗️", s + "🧱")).toEqual({
+    p_inizio: 901,
+    p_elimina: 2,
+    p_inserisci: "🧱",
+  });
+  expect(deltaNota(s, s)).toBeNull();
+});
+
+import { proiezioneOre } from "@/lib/programmazione/cruscotto";
+import { proponiRiempimento } from "@/lib/programmazione/giornata";
+it("stima solo le ore future con almeno tre giornate confrontabili",()=>{
+ const giorno=(n:number,effettive:number|null)=>({giorno:"2026-12-"+n,previste:8,effettive});
+ const dati=[giorno(10,10),giorno(11,10),giorno(12,null),giorno(14,null),giorno(15,null)];
+ expect(proiezioneOre(dati,g.giorno)).toBeNull();
+ expect(proiezioneOre([...dati,giorno(13,10)],g.giorno)).toEqual({campione:3,pianificate:8,stima:10});
+});
+it("evita suggerimenti con trasferimento irrealistico e blocca il mezzo in officina",()=>{
+ const giornata=prepara(g,analizza("Milano Mario 08:00-10:00\n\nMonza Mario 10:05-12:00",c,g.giorno),c).giornata;
+ giornata.interventi[1].persone=[];
+ giornata.interventi[0].mezzi=["m"];
+ const input={giornata,persone:c.persone.slice(0,1),squadraDi:new Map<string,string>(),senzaDocumenti:new Set<string>(),puntoDi:(i:Giornata["interventi"][number])=>({lat:i.orderId==="Milano"?45.46:45.58,lng:9.19})};
+ expect(proponiRiempimento(input)).toHaveLength(1);
+ expect(proponiRiempimento({...input,verificaTrasferimenti:true})).toHaveLength(0);
+ expect(controlliPubblicazione(giornata,[],new Map(),new Map([["m",{...c.mezzi[0],stato:"in_officina"}]]),input.puntoDi,{}).some(x=>x.blocco&&x.testo.includes("officina"))).toBe(true);
+});

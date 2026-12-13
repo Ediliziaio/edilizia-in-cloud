@@ -55,3 +55,18 @@ describe('Area personale: date proprie e nessun anticipo dei privilegi',()=>{
  it('giornate in bozza non sono il programma dell’operaio e filtri non validi sono rifiutati',async()=>{await db.exec(`update public.programmazione_giornate set giorno=(now()at time zone'Europe/Rome')::date,stato='bozza';set test.actor='${E}';set test.orders='false'`);expect((await agenda()).totale).toBe(0);await db.exec("update public.programmazione_giornate set stato='pubblicata'");expect((await agenda('oggi')).cantieri[0].origini).toContain('programma');await expect(agenda('tutto')).rejects.toMatchObject({code:'22023'});});
  it('programma modificato dopo la pubblicazione non rivela la bozza al lavoratore',async()=>{await db.exec(`update public.programmazione_giornate set giorno=(now()at time zone'Europe/Rome')::date,modificata_dopo=true;set test.actor='${E}';set test.orders='false'`);expect((await agenda('oggi')).totale).toBe(0);await db.exec('update public.programmazione_giornate set modificata_dopo=false');expect((await agenda('oggi')).totale).toBe(1);});
 });
+
+it("tremila rapportini storici e trenta giorni correnti, solo i dati autorizzati del mese",async()=>{
+ await db.exec(`insert into public.campo_rapportini(id,company_id,order_id,user_id,data_lavoro,stato,presenze,presenze_registrate,costo_registrato_at)
+ select gen_random_uuid(),'${A}','${O}','${E}',date '2026-11-30'-n,'approvato',
+ jsonb_build_array(jsonb_build_object('employee_id','${E}','ore',8)),
+ jsonb_build_array(jsonb_build_object('employee_id','${E}','ore',8,'costo',200)),now()
+ from generate_series(0,3029)n;
+ insert into public.hr_giornate(company_id,profilo_id,data,ore_lavorate)
+ select '${A}','${H}',date '2026-11-30'-n,8 from generate_series(0,29)n;`);
+ const r=await load({},A,"2026-11-01","2026-11-30");
+ expect(r.indicatori).toMatchObject({ore_hr:240,ore_rapportini:240,ore_effettive:240});
+ expect(r.cantieri.find(x=>x.id===O)).toMatchObject({costo_approvato:6000,ore_approvate:240});
+ await db.exec("set test.cost='false'");
+ expect((await load({},A,"2026-11-01","2026-11-30")).cantieri.every(x=>x.costo_approvato===null)).toBe(true);
+},30000);

@@ -129,3 +129,27 @@ it("un diniego applicativo nella copia resta definitivo anche con una bozza nel 
  await expect(result.current.leggiGiorno("2026-12-15")).rejects.toMatchObject({code:"42501"});
  expect(api.rpc.mock.calls.map(c=>c[0])).toEqual(["programmazione_leggi"]);
 });
+
+it("rilegge una giornata pulita aggiornata in un’altra scheda solo per la stessa azienda",async()=>{
+ const originale=api.rpc.getMockImplementation()!;
+ api.rpc.mockImplementation(async (nome:string,args:Record<string,unknown>)=>nome==="programmazione_modalita"?{data:{attiva:true,origine:"manuale"},error:null}:originale(nome,args));
+ const {result}=await avvia();
+ api.versioneServer=2;
+ const evento=(azienda:string)=>act(()=>{window.dispatchEvent(new StorageEvent("storage",{key:"programmazione:aggiornata",newValue:JSON.stringify([azienda,"2026-12-07",1])}));});
+ const letture=()=>api.rpc.mock.calls.filter(([nome])=>nome==="programmazione_leggi").length;
+ const prima=letture();
+ evento("altra");expect(letture()).toBe(prima);
+ evento("azienda");
+ await waitFor(()=>expect(result.current.server?.versione).toBe(2));
+});
+
+it("non mostra la copia locale dopo un diniego sulla giornata corrente",async()=>{
+ localStorage.setItem("programmazione:azienda:2026-12-07",JSON.stringify({giorno:"2026-12-07",interventi:[intervento]}));
+ api.rpc.mockResolvedValue({data:null,error:{code:"42501",message:"Commessa non visibile"}});
+ const {result}=renderHook(()=>useBozzaGiornata("2026-12-07"),{wrapper});
+ expect(result.current.giornata).toBeNull();
+ await waitFor(()=>expect(result.current.errore).toBeTruthy());
+ expect(result.current.giornata).toBeNull();
+ expect(result.current.server).toBeNull();
+ expect(api.rpc.mock.calls.filter(([nome])=>nome==="programmazione_leggi")).toHaveLength(1);
+});

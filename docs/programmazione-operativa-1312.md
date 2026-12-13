@@ -127,3 +127,38 @@ Verifica finale del terzo intervento. Vitest su Programmazione e ricerca imposta
 Le simulazioni usano dati sintetici e permessi riprodotti localmente. Nessuna scrittura remota, migrazione applicata a clienti, pubblicazione esterna o spesa. Per il rilascio sono ancora necessari un ambiente isolato con utenti autorizzati, il percorso completo sui dispositivi, il riscontro degli invii e il controllo della fatturazione dei provider.
 
 Esito finale del 13 dicembre 2026. Vitest su Programmazione, ricerca impostazioni, Campo, rapportini e notifiche con due processi e timeout di 60 s per prova, 3.564 test superati in 176 file in 175,07 s. Le 23 prove della funzione AI sono separate. TypeScript mirato superato. ESLint senza errori, un avviso preesistente sul tipo any. Bundle locale Rolldown con parametri fittizi, 11.852 moduli trasformati, 1 min 16 s. Chromium a 390 e 1366 px con CSS aggiornato ha superato creazione, conferma, copia, esclusione delle date occupate, riuso, eliminazione e verifica dei conteggi. Da ripetere sul ramo integrato prima del rilascio.
+
+## Quinto intervento · organizzazione per azienda e controlli prima della pubblicazione
+
+### Uso in azienda
+
+- In Impostazioni scegli Tradizionale per lavorare col calendario e il trascinamento, Manuale per iniziare con schede vuote, Blocco note per dettare o scrivere, Ibrida per alternare note, schede e suggerimenti. Puoi nascondere i pannelli inutilizzati. Tutte le viste aggiornano la stessa giornata.
+- Scrivi ad esempio «Sostituisci Mario con Marco Rossi e poi sposta Marco Rossi a Monza». Rivedi l'anteprima e conferma. Se il secondo passaggio è ambiguo, la prima modifica rimane inapplicata. Limite di 12 passaggi, svuotamento separato. Per le ripetizioni puoi escludere singoli giorni della settimana. L'amministratore può registrare un soprannome nel dizionario aziendale. Nessun addestramento automatico.
+- Premi Pubblica, apri le schede segnalate e risolvi i blocchi. Controlla assenze, sovrapposizioni, mezzi fuori servizio, materiali e completezza dei dati. Documenti e caposquadra richiedono attenzione. Se gli orari e le coordinate sono disponibili, il controllo dei trasferimenti usa la distanza in linea d'aria e una soglia di 60 km/h oltre 300 metri. È un avviso indicativo. Nessuna consultazione del traffico.
+- Dopo la pubblicazione puoi aprire la condivisione. In Gruppo WhatsApp scegli giornata, cantiere, intervento, mezzo o squadra. Controlla tutte le persone incluse nelle schede filtrate e scegli il destinatario. Il filtro squadra comprende i colleghi presenti sugli stessi interventi. Il link prepara il testo, l'invio resta manuale.
+- Nel riepilogo confronta ore pianificate e rilevate. Un dato mancante resta distinto dallo zero. Seleziona una persona e un periodo con almeno tre giornate passate confrontabili e ore future pianificate. La stima applica il rapporto fra ore rilevate e previste alle ore future prive di consuntivo. Esclude oggi. È un'indicazione descrittiva senza modifiche a presenze, costi e calendario. Il test con 3.030 righe verifica 240 ore, evitando il doppio conteggio tra HR e rapportini, e la visibilità del costo approvato secondo il ruolo.
+
+### Dati e rilascio
+
+- Modalita, AliasNota, BloccoNote, AnteprimaNota, RipetiNota e le librerie modalita, analisiNota, modificheNota, ripetiNota e deltaNota gestiscono preferenze, comandi e note. Per piccole variazioni in testi lunghi la richiesta trasmette solo la parte cambiata. Il database ricostruisce la nota e ne mantiene lo storico completo. Gli estratti AI identici sono riutilizzabili nella sessione dell'editor fino a 50 elementi. Nessuna chiamata a pagamento durante le prove.
+- ProgrammazioneGiornata, ControlloPubblicazione, controlliPubblicazione, giornata e DialoghiProgrammazione aggiungono verifica e condivisione. La migrazione locale non rilasciata 20291213113251_programmazione_operativa.sql include preferenze, modifica parziale e pubblicazione verificata. La funzione blocca la riga, controlla versione, disponibilità e mezzi prima della pubblicazione nativa. I controlli contestuali di prontezza restano nell'interfaccia. Nessuna modifica remota.
+- useProgrammazioneGiornata e useCruscottoProgrammazione separano la cache per azienda, identità e ruolo. Le schede dello stesso browser comunicano azienda, data e timestamp. Una scheda senza modifiche rilegge la giornata. Il diniego esplicito impedisce di mostrare la bozza locale. CruscottoProgrammazione e cruscotto calcolano scostamento e stima.
+- Prima del rilascio integrare il ramo aggiornato, rieseguire la suite e provare i profili autenticati in ambiente isolato. Verificare anche la consegna Campo e WhatsApp, le quote reali e i costi. Abilitare poi solo l'azienda pilota autorizzata. Per tornare alla modalità precedente disattivare l'opzione per l'azienda, conservando note e giornate. Evitare di eliminare le tabelle.
+
+### Misure locali del 13 dicembre 2026
+
+Lo script test-programmazione-carico.mjs ha ripetuto i controlli su 1.820 schede. A 50 cantieri la mediana è passata da 16,66 a 15,52 ms e il p95 da 18,45 a 15,72 ms. Due esecuzioni locali non bastano per attribuire il miglioramento a una modifica specifica.
+
+| Persone | Cantieri | Giornate | Assegnazioni | p95 locale con secondo tentativo in ms |
+| ---: | ---: | ---: | ---: | ---: |
+| 5 | 2 | 30 | 150 | 0,49 |
+| 20 | 7 | 30 | 600 | 1,30 |
+| 50 | 17 | 30 | 1.500 | 3,35 |
+| 100 | 34 | 30 | 3.000 | 7,86 |
+| 300 | 100 | 30 | 9.000 | 39,81 |
+
+Totale di 150 giornate aziendali e 14.250 assegnazioni sintetiche. Il caso da 100 cantieri usa due gruppi da 50. I tempi riguardano analisi, preparazione e ripetizione locale. Restano da misurare rendering completo, rete e carico Supabase. Il risparmio di traffico delle note dipende dalla modifica e va confrontato con le letture di verifica prima di pubblicare. Nessuna stima economica basata su dati fittizi.
+
+### Esito delle verifiche
+
+Durante la prima suite estesa, avviata prima dell'aggiunta del filtro per cantiere, la nuova prova WhatsApp ha incluso anche il secondo cliente. Con i file aggiornati il test verifica l'esclusione sia dall'anteprima sia dal link. Superate 38 prove mirate e poi l'intera selezione Vitest di Programmazione, ricerca impostazioni, Campo, rapportini e notifiche, 3.581 test in 177 file in 259,65 s con tre processi. A parte, 23 prove AI simulate e test PostgreSQL isolati con conflitti e quota di 3 su 12. TypeScript mirato superato. ESLint senza errori, rimane l'avviso preesistente sul tipo any in useProgrammazioneGiornata. Compilazione Rolldown locale con configurazione fittizia, 11.856 moduli in 3 min 15 s. Chromium ha superato i flussi dell'editor a 390 e 1366 px. La compilazione era già in corso durante l'ultima modifica sul diniego di lettura, coperta dalla suite finale. Ricompilare sul ramo integrato. Nessun deploy.

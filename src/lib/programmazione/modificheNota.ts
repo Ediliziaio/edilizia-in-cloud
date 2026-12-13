@@ -43,10 +43,42 @@ export function modificaNota(
     errore: messaggio,
     avvisi,
   });
-  if (testo.trim().includes("\n"))
-    return errore(
-      "Esegui una modifica alla volta. Seleziona un solo comando nella nota.",
-    );
+  const istruzioni = testo
+    .trim()
+    .split(
+      /(?:\n+|;|\s+(?:e poi|poi|e)\s+(?=sposta\b|sostituisci\b|rimuovi\b|togli\b|annulla\b|inverti\b))/i,
+    )
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (istruzioni.length > 1) {
+    if (istruzioni.length > 12 || /\bsvuota\b/.test(comando))
+      return errore(
+        "Usa al massimo 12 comandi. Per svuotare la giornata usa una nota separata.",
+      );
+    let corrente = g;
+    const passaggi: string[] = [];
+    for (const [k, riga] of istruzioni.entries()) {
+      const esito = modificaNota(riga, corrente, c, alias);
+      if (!esito || esito.errore)
+        return errore(
+          "Passaggio " +
+            (k + 1) +
+            " · " +
+            (esito?.errore ??
+              "Separa le nuove assegnazioni dai comandi di modifica."),
+        );
+      corrente = esito.giornata;
+      passaggi.push(k + 1 + ". " + esito.descrizione);
+      avvisi.push(...esito.avvisi);
+    }
+    if (JSON.stringify(g.interventi) === JSON.stringify(corrente.interventi))
+      return errore("I comandi si annullano a vicenda.");
+    return {
+      giornata: corrente,
+      descrizione: passaggi.join("\n"),
+      avvisi: [...new Set(avvisi)],
+    };
+  }
   function risolvi(s: string) {
     const key = pulisci(s);
     const valori = alias

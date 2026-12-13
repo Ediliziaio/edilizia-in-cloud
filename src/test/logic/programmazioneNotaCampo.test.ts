@@ -71,7 +71,11 @@ it("nota → giornata → pubblicazione → Campo, con controlli e avvisi differ
         [c, d, nota, v, JSON.stringify(righe)],
       );
     const pubblica = (v: number) =>
-      db.query("select public.programmazione_pubblica($1,$2,$3) r", [c, d, v]);
+      db.query("select public.programmazione_pubblica_operativa($1,$2,$3) r", [
+        c,
+        d,
+        v,
+      ]);
     const campo = async () =>
       (await db.query("select public.campo_mio_programma($1) r", [d])).rows[0];
     await db.query(
@@ -96,6 +100,14 @@ it("nota → giornata → pubblicazione → Campo, con controlli e avvisi differ
     await db.exec(`set test."user"='${id(50)}'`);
     expect(await campo()).toEqual({ r: [] });
     await db.exec(`set test."user"='${id(99)}'`);
+    await expect(pubblica(0)).rejects.toMatchObject({ code: "PT409" });
+    await db.exec(
+      "reset role;update public.mezzi set stato='in_officina';set role authenticated",
+    );
+    await expect(pubblica(1)).rejects.toMatchObject({ code: "22023" });
+    await db.exec(
+      "reset role;update public.mezzi set stato='in_servizio';set role authenticated",
+    );
     expect((await pubblica(1)).rows[0]).toMatchObject({ r: { avvisati: 1 } });
     expect((await pubblica(1)).rows[0]).toMatchObject({ r: { avvisati: 0 } });
     await db.exec(`set test."user"='${id(50)}'`);

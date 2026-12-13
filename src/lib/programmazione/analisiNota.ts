@@ -88,9 +88,20 @@ export function analizza(
     );
   }
   const blocchi: string[] = [];
+  // Dividi solo se ogni frase contiene un riferimento a un cantiere noto.
+  // Una frase descrittiva senza sito resta parte della stessa scheda.
   for (const parte of testo.trim().split(/\n\s*\n/)) {
     for (const riga of parte.split(/\n(?=\s*(?:#\s*)?cantiere\b)/i)) {
-      if (riga.trim()) blocchi.push(riga.trim());
+      const frasi = riga
+        .split(/(?:;|[.!?])\s+|\n/)
+        .map((x) => x.trim())
+        .filter(Boolean);
+      if (
+        frasi.length > 1 &&
+        frasi.every((f) => siti(espandi(f), c).length === 1)
+      )
+        blocchi.push(...frasi);
+      else if (riga.trim()) blocchi.push(riga.trim());
     }
   }
   if (blocchi.length > 50)
@@ -209,6 +220,26 @@ export function analizza(
     const ore = [
       ...originale.matchAll(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/g),
     ].map((m) => m[1].padStart(2, "0") + ":" + m[2]);
+    if (!ore.length) {
+      const oreIntere = originale.match(
+        /\b(?:dalle\s+)?([01]?\d|2[0-3])(?:\s+alle\s+|\s*[-–]\s*)([01]?\d|2[0-3])\b/i,
+      );
+      if (oreIntere && !/\d[/-]\d+[/-]\d/.test(originale)) {
+        ore.push(
+          oreIntere[1].padStart(2, "0") + ":00",
+          oreIntere[2].padStart(2, "0") + ":00",
+        );
+        dubbi.push("Verifica la fascia oraria proposta");
+      }
+    }
+    if (
+      /\b(ferie|malattia|assente|assenti|riposo|permesso|pomeriggio|mattina|sera|eccetto|escluso)\b/.test(
+        s,
+      )
+    )
+      dubbi.push(
+        "Verifica orari, eccezioni e assenze. Nessuna modifica alle presenze.",
+      );
     if (ore.length > 2) dubbi.push("Più fasce orarie");
     return {
       originale,

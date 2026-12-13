@@ -113,8 +113,8 @@ it("nota privata, permesso revocato prima della conferma e ripristino dello scop
  await db.exec("reset role");
  expect(await rowCount("notifications")).toBe(0);
  await actor(ADMIN);
- await db.query("select public.programmazione_pubblica($1,$2,1)",[A,g.giorno]);
- await db.query("select public.programmazione_pubblica($1,$2,1)",[A,g.giorno]);
+ await db.query("select public.programmazione_pubblica_operativa($1,$2,1)",[A,g.giorno]);
+ await db.query("select public.programmazione_pubblica_operativa($1,$2,1)",[A,g.giorno]);
  await db.exec("reset role");
  const eventi=(await db.query("select * from public.notifications")).rows;
  expect(eventi).toHaveLength(1);

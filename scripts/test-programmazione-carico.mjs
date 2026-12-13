@@ -146,3 +146,74 @@ assert.throws(
     ),
   /50 blocchi/,
 );
+
+// Trenta giornate per impresa. I blocchi testuali restano al massimo 50 per
+// analisi, come nell'editor. Le schede confluiscono nella stessa giornata.
+for (const organico of [5, 20, 50, 100, 300]) {
+  const numero = Math.min(100, Math.ceil(organico / 3));
+  const staff = seq(organico, (i) => ({
+    id: "staff" + i,
+    nome: nomi[i % 10],
+    cognome: "Famiglia" + i,
+    assenza: null,
+  }));
+  const gruppi = seq(numero, (i) => ({
+    id: "g" + i,
+    nome: "Equipaggio " + (i + 1),
+    componenti: staff.slice(i * 3, i * 3 + 3).map((p) => p.id),
+  }));
+  const flotta = seq(numero, (i) => ({
+    id: "auto" + i,
+    nome: "Daily " + (i + 1),
+    targa: "ZZ" + (100 + i) + "AA",
+  }));
+  const tenant = { commesse, persone: staff, squadre: gruppi, mezzi: flotta };
+  const durate = [];
+  let assegnazioni = 0;
+  for (let d = 0; d < 30; d++) {
+    const giorno = new Date(Date.UTC(2026, 11, 14 + d))
+      .toISOString()
+      .slice(0, 10);
+    let piano = { giorno, interventi: [] };
+    const t = performance.now();
+    for (let offset = 0; offset < numero; offset += 50) {
+      const frasi = gruppi
+        .slice(offset, offset + 50)
+        .map((s, k) =>
+          [
+            commesse[(d + offset + k) % 200].codice,
+            s.nome,
+            flotta[offset + k].targa,
+            "08:00-16:00",
+          ].join(" "),
+        );
+      const proposte = analizza(frasi.join("\n\n"), tenant, giorno);
+      const esito = prepara(piano, proposte, tenant);
+      assert.deepEqual(esito.errori, []);
+      piano = esito.giornata;
+      assert.equal(prepara(piano, proposte, tenant).giornata, piano);
+    }
+    durate.push(performance.now() - t);
+    assert.equal(piano.interventi.length, numero);
+    assert.equal(
+      new Set(piano.interventi.flatMap((i) => i.persone)).size,
+      organico,
+    );
+    for (const [k, i] of piano.interventi.entries()) {
+      assert.deepEqual(i.persone, gruppi[k].componenti);
+      assert.deepEqual(i.mezzi, [flotta[k].id]);
+      assert.equal(i.orderId, commesse[(k + d) % 200].id);
+      assegnazioni += i.persone.length;
+    }
+  }
+  durate.sort((a, b) => a - b);
+  console.log(
+    JSON.stringify({
+      organico,
+      cantieri: numero,
+      giornate: 30,
+      assegnazioni,
+      p95conRetryMs: +durate[28].toFixed(2),
+    }),
+  );
+}
