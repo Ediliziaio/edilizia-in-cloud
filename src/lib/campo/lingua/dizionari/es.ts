@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "No se ha seleccionado un contrato vigente. Verifica la validez de los precios.",
+  "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Lista no disponible. Inténtalo de nuevo antes de usar los precios acordados.",
+  "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Verifica cantidad y precio. El coste por pieza debe ser exacto al céntimo.",
+  "Indica quantità e prezzi maggiori di zero. Per il prezzo usa al massimo due decimali, senza separatori delle migliaia.": "Indica cantidades y precios mayores que cero. Usa hasta dos decimales para los precios, sin separadores de miles.",
+  "Nessun contratto in vigore per il committente. Verifica i prezzi prima di inviare.": "El cliente no tiene contrato vigente. Verifica los precios antes de enviar.",
+  "Nessuna tariffa del contratto disponibile per oggi. Verifica i prezzi.": "No hay tarifas del contrato disponibles hoy. Verifica los precios.",
+  "Maturato da fatturare": "Devengado pendiente de facturar",
+  "Residuo su approvato": "Saldo tras aprobación",
   "Distinta della banca": "Remesa del banco",
   "Addebito RID del {data}": "Adeudo RID del {data}",
   "Distinta Ri.Ba. del {data}": "Remesa Ri.Ba. del {data}",
@@ -14094,6 +14102,7 @@ const dizionario: Dizionario = {
   "Lavoro semplice, senza fasi?": "¿Trabajo sencillo, sin fases?",
   "Assegna chi lavora a tutta la commessa": "Asigna quién trabaja a todo el encargo",
   "imponibile": "base imponible",
+  "imponibile netto dopo la nota di credito": "base imponible neta tras la nota de crédito",
   "Speso finora": "Gastado hasta ahora",
   "oltre il previsto": "por encima de lo previsto",
   "{ore} ore di persone senza costo orario: nello «Speso finora» valgono 0 €. Il costo orario si mette nella scheda della persona.": "{ore} horas de personas sin coste por hora: en «Gastado hasta ahora» valen 0 €. El coste por hora se pone en la ficha de la persona.",
@@ -30591,6 +30600,7 @@ const dizionario: Dizionario = {
   "Un acquisto è costato più del solito.": "Una compra costó más de lo habitual.",
   "{rincari} acquisti sono costati più del solito.": "{rincari} compras costaron más de lo habitual.",
   "La soglia si cambia in Impostazioni → Approvazioni e avvisi.": "El umbral se cambia en Configuración → Aprobaciones y avisos.",
+  "Articolo già presente in magazzino. Selezionalo per confermare il carico.": "Artículo ya en almacén. Selecciónalo para confirmar la entrada.",
   "+{perc}% sul medio": "+{perc}% sobre la media",
   "{spesa_in_piu} in più": "{spesa_in_piu} de más",
   "medio di allora {medio_prima}": "media de entonces {medio_prima}",
@@ -72554,7 +72564,6 @@ const dizionario: Dizionario = {
   "Aggiungi prima una voce dal computo o dal listino": "Añade primero una partida de las mediciones o de la tarifa",
   "RID": "Domiciliación (RID)",
   "La RiBa la chiude la distinta della banca: segnala a mano solo se la banca non è collegata.": "La RiBa la cierra la remesa del banco: márcala a mano solo si el banco no está conectado.",
-  "imponibile netto dopo la nota di credito": "base imponible neta después de la nota de crédito",
   "Scegli il conto da cui è partito il pagamento.": "Elige la cuenta desde la que salió el pago.",
   "Con cosa hai pagato? Il conto serve a ritrovare il movimento in banca.": "¿Con qué pagaste? La cuenta sirve para encontrar el movimiento en el banco.",
   "1 fattura": "1 factura",
@@ -72783,5 +72792,14 @@ const dizionario: Dizionario = {
   "Controlla il codice fiscale e la persona selezionata.": "Comprueba el código fiscal y la persona seleccionada.",
   "Verifica i documenti in archivio prima di ripetere il caricamento.": "Revisa los documentos archivados antes de repetir la carga.",
   "Ricevute UniLav escluse dalle paghe. Usa Importa contratti in Profili.": "Recibos UniLav excluidos de nóminas. Usa Importar contratos en Perfiles.",
+  "Documenti pubblicati": "Documentos publicados",
+  "Verifica il dipendente e i cedolini già presenti nel periodo.": "Revisa el empleado y las nóminas existentes del período.",
+  "Documenti da pubblicare in questa pagina · {n}": "Documentos para publicar en esta página · {n}",
+  "Pubblicare i documenti di questa pagina? Totale {n}": "¿Publicar los documentos de esta página? Total {n}",
+  "La cessazione precede l’assunzione.": "El cese precede a la contratación.",
+  "Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.": "Revisa los accesos, credenciales, bienes por devolver y tareas futuras. La fecha de cese no revoca la cuenta.",
+  "Il profilo è cambiato. Riaprilo prima di salvare.": "El perfil ha cambiado. Vuelve a abrirlo antes de guardar.",
+  "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "Crear el perfil no confirma la aptitud para el puesto. Revisa el contrato, los documentos y la formación.",
+  "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "Revisa los pagos en el calendario de vencimientos antes de cambiar el estado.",
 };
 export default dizionario;

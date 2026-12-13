@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "Nu ai selectat un contract în vigoare. Verifică valabilitatea prețurilor.",
+  "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Lista nu este disponibilă. Încearcă din nou înainte de a folosi prețurile convenite.",
+  "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Verifică prețul și cantitatea. Costul pe bucată trebuie să fie exact la cent.",
+  "Indica quantità e prezzi maggiori di zero. Per il prezzo usa al massimo due decimali, senza separatori delle migliaia.": "Introdu cantități și prețuri pozitive. Pentru prețuri folosește cel mult două zecimale, fără separatori de mii.",
+  "Nessun contratto in vigore per il committente. Verifica i prezzi prima di inviare.": "Clientul nu are un contract în vigoare. Verifică prețurile înainte de trimitere.",
+  "Nessuna tariffa del contratto disponibile per oggi. Verifica i prezzi.": "Nu există tarife contractuale disponibile azi. Verifică prețurile.",
+  "Maturato da fatturare": "Realizat și nefacturat",
+  "Residuo su approvato": "Rest după aprobare",
   "Distinta della banca": "Borderoul băncii",
   "Addebito RID del {data}": "Debit RID din {data}",
   "Distinta Ri.Ba. del {data}": "Borderou Ri.Ba. din {data}",
@@ -15024,6 +15032,7 @@ const dizionario: Dizionario = {
   "Lavoro semplice, senza fasi?": "Lucrare simplă, fără faze?",
   "Assegna chi lavora a tutta la commessa": "Atribuie cine lucrează la toată lucrarea",
   "imponibile": "bază impozabilă",
+  "imponibile netto dopo la nota di credito": "bază impozabilă netă după nota de credit",
   "Speso finora": "Cheltuit până acum",
   "oltre il previsto": "peste estimare",
   "{ore} ore di persone senza costo orario: nello «Speso finora» valgono 0 €. Il costo orario si mette nella scheda della persona.": "{ore} ore ale persoanelor fără cost orar: în «Cheltuit până acum» valorează 0 €. Costul orar se introduce în fișa persoanei.",
@@ -30683,6 +30692,7 @@ const dizionario: Dizionario = {
   "Un acquisto è costato più del solito.": "O achiziție a costat mai mult decât de obicei.",
   "{rincari} acquisti sono costati più del solito.": "{rincari} achiziții au costat mai mult decât de obicei.",
   "La soglia si cambia in Impostazioni → Approvazioni e avvisi.": "Pragul se schimbă în Setări → Aprobări și avertismente.",
+  "Articolo già presente in magazzino. Selezionalo per confermare il carico.": "Articol deja în depozit. Selectează-l pentru a confirma intrarea.",
   "+{perc}% sul medio": "+{perc}% față de medie",
   "{spesa_in_piu} in più": "{spesa_in_piu} în plus",
   "medio di allora {medio_prima}": "media de atunci {medio_prima}",
@@ -72866,7 +72876,6 @@ const dizionario: Dizionario = {
   "Aggiungi prima una voce dal computo o dal listino": "Adaugă mai întâi o poziție din deviz sau din lista de prețuri",
   "RID": "RID",
   "La RiBa la chiude la distinta della banca: segnala a mano solo se la banca non è collegata.": "RiBa este închisă de borderoul băncii: marcheaz-o manual doar dacă banca nu este conectată.",
-  "imponibile netto dopo la nota di credito": "bază impozabilă netă după nota de credit",
   "Scegli il conto da cui è partito il pagamento.": "Alege contul din care a plecat plata.",
   "Con cosa hai pagato? Il conto serve a ritrovare il movimento in banca.": "Cu ce ai plătit? Contul ajută la găsirea mișcării în bancă.",
   "1 fattura": "1 factură",
@@ -73095,5 +73104,14 @@ const dizionario: Dizionario = {
   "Controlla il codice fiscale e la persona selezionata.": "Verifică codul fiscal și persoana selectată.",
   "Verifica i documenti in archivio prima di ripetere il caricamento.": "Verifică documentele din arhivă înainte de a reîncerca încărcarea.",
   "Ricevute UniLav escluse dalle paghe. Usa Importa contratti in Profili.": "Recipisele UniLav au fost excluse din salarizare. Folosește Importă contracte în Profiluri.",
+  "Documenti pubblicati": "Documente publicate",
+  "Verifica il dipendente e i cedolini già presenti nel periodo.": "Verifică angajatul și fluturașii existenți pentru această perioadă.",
+  "Documenti da pubblicare in questa pagina · {n}": "Documente de publicat pe această pagină · {n}",
+  "Pubblicare i documenti di questa pagina? Totale {n}": "Publici documentele de pe această pagină? Total {n}",
+  "La cessazione precede l’assunzione.": "Încetarea precedă angajarea.",
+  "Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.": "Verifică accesul, legitimațiile, bunurile de restituit și sarcinile viitoare. Data încetării nu dezactivează contul.",
+  "Il profilo è cambiato. Riaprilo prima di salvare.": "Profilul s-a modificat. Redeschide-l înainte de salvare.",
+  "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "Crearea profilului nu confirmă aptitudinea pentru post. Verifică contractul, documentele și instruirea.",
+  "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "Verifică plățile în scadențar înainte de a modifica starea.",
 };
 export default dizionario;

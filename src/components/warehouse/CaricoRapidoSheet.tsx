@@ -62,6 +62,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMovementBalances } from "@/hooks/warehouse/useMovementBalances";
 import type { StockItem } from "@/types/warehouse";
+import { leggiQuantitaMovimento, leggiQuantitaNonNegativa } from "@/lib/magazzino/quantitaMovimento";
 import { rigaMovimentoIniziale } from "@/lib/magazzino/righeMovimento";
 import { useBatchCarico } from "@/hooks/warehouse/useBatchCarico";
 import { validateWarehouseFile, WAREHOUSE_DOCUMENT_ACCEPT, WAREHOUSE_PHOTO_ACCEPT, MAX_WAREHOUSE_PHOTOS } from "@/lib/magazzino/allegatiMagazzino";
@@ -528,10 +529,9 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
       const ts = Date.now();
       const newEntries: BatchScanEntry[] = items.map((it, i) => {
         const m = matches.find((x) => x.index === i);
-        const qtyNum = Number(it.quantity);
-        const quantity = Number.isFinite(qtyNum) && qtyNum > 0 ? Math.round(qtyNum) : 1;
-        const priceNum = it.unit_price != null ? Number(it.unit_price) : NaN;
-        const purchasePrice = Number.isFinite(priceNum) && priceNum >= 0 ? priceNum : undefined;
+        // Mantieni le frazioni. Una quantità illeggibile richiede correzione prima della conferma.
+        const quantity = leggiQuantitaMovimento(String(it.quantity ?? "")) ?? 0;
+        const purchasePrice = canViewCosts ? leggiQuantitaNonNegativa(String(it.unit_price ?? "")) ?? undefined : undefined;
         return {
           clientUuid:
             typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${ts}-${i}`,
@@ -571,7 +571,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
     } finally {
       setDdtAiLoading(false);
     }
-  }, [ddtFile, companyId, warehouseId, suppliers, supplierId]);
+  }, [ddtFile, companyId, warehouseId, suppliers, supplierId, canViewCosts, t]);
 
   async function handleConfirm() {
     if (!warehouseId) return;

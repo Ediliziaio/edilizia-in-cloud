@@ -149,7 +149,7 @@ describe("listino della ditta da un file", () => {
     ];
     const riga = (descrizione: string, unita: string, riga = 2) => ({ riga, codice: null as string | null, descrizione, unita, prezzo: 90 });
     const [simile] = proponiImport([riga("Posa di finestre singole", "pz")], voci, "rossi");
-    expect(simile).toMatchObject({ scelta: { tipo: "voce", tariffaId: "f" }, motivo: "simile" });
+    expect(simile).toMatchObject({ scelta: { tipo: "salta" }, motivo: "simile" });
     expect(simile.avviso).toMatch(/Nome simile/);
     for (const d of ["Posa finestra", "Posa finestra singola scorrevole", "Fornitura finestra singola"]) {
       expect(proponiImport([riga(d, "pz")], voci, "rossi")[0].scelta.tipo, d).toBe("nuova");

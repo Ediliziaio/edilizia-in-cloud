@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "Nuk është zgjedhur kontratë në fuqi. Kontrollo vlefshmërinë e çmimeve.",
+  "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Lista nuk është e disponueshme. Provo përsëri para përdorimit të çmimeve të rëna dakord.",
+  "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Kontrollo sasinë dhe çmimin. Kostoja për copë duhet të jetë e saktë deri në cent.",
+  "Indica quantità e prezzi maggiori di zero. Per il prezzo usa al massimo due decimali, senza separatori delle migliaia.": "Vendos sasi dhe çmime mbi zero. Për çmimin përdor deri në dy shifra dhjetore, pa ndarës mijëshe.",
+  "Nessun contratto in vigore per il committente. Verifica i prezzi prima di inviare.": "Klienti nuk ka kontratë në fuqi. Kontrollo çmimet para dërgimit.",
+  "Nessuna tariffa del contratto disponibile per oggi. Verifica i prezzi.": "Sot nuk ka tarifa kontrate të disponueshme. Kontrollo çmimet.",
+  "Maturato da fatturare": "Realizuar pa faturuar",
+  "Residuo su approvato": "Mbetja pas miratimit",
   "Distinta della banca": "Lista e bankës",
   "Addebito RID del {data}": "Debitim RID i {data}",
   "Distinta Ri.Ba. del {data}": "Listë Ri.Ba. e {data}",
@@ -15024,6 +15032,7 @@ const dizionario: Dizionario = {
   "Lavoro semplice, senza fasi?": "Punë e thjeshtë, pa faza?",
   "Assegna chi lavora a tutta la commessa": "Cakto kush punon në të gjithë porosinë e punës",
   "imponibile": "baza e tatueshme",
+  "imponibile netto dopo la nota di credito": "baza e tatueshme neto pas notës së kreditit",
   "Speso finora": "Shpenzuar deri tani",
   "oltre il previsto": "përtej parashikimit",
   "{ore} ore di persone senza costo orario: nello «Speso finora» valgono 0 €. Il costo orario si mette nella scheda della persona.": "{ore} orë të personave pa kosto për orë: te «Shpenzuar deri tani» vlejnë 0 €. Kostoja për orë vendoset në skedën e personit.",
@@ -30683,6 +30692,7 @@ const dizionario: Dizionario = {
   "Un acquisto è costato più del solito.": "Një blerje ka kushtuar më shumë se zakonisht.",
   "{rincari} acquisti sono costati più del solito.": "{rincari} blerje kanë kushtuar më shumë se zakonisht.",
   "La soglia si cambia in Impostazioni → Approvazioni e avvisi.": "Pragu ndryshohet te Cilësimet → Miratime dhe njoftime.",
+  "Articolo già presente in magazzino. Selezionalo per confermare il carico.": "Artikulli është në magazinë. Zgjidhe për të konfirmuar hyrjen.",
   "+{perc}% sul medio": "+{perc}% mbi mesataren",
   "{spesa_in_piu} in più": "{spesa_in_piu} më shumë",
   "medio di allora {medio_prima}": "mesatarja e atëhershme {medio_prima}",
@@ -72846,7 +72856,6 @@ const dizionario: Dizionario = {
   "Aggiungi prima una voce dal computo o dal listino": "Shto fillimisht një zë nga preventivi ose lista e çmimeve",
   "RID": "RID",
   "La RiBa la chiude la distinta della banca: segnala a mano solo se la banca non è collegata.": "RiBa mbyllet nga distinta e bankës: shënoje me dorë vetëm nëse banka nuk është e lidhur.",
-  "imponibile netto dopo la nota di credito": "tatueshmja neto pas notës së kreditit",
   "Scegli il conto da cui è partito il pagamento.": "Zgjidh llogarinë nga e cila u krye pagesa.",
   "Con cosa hai pagato? Il conto serve a ritrovare il movimento in banca.": "Me çfarë pagove? Llogaria shërben për të gjetur lëvizjen në bankë.",
   "1 fattura": "1 faturë",
@@ -73075,5 +73084,14 @@ const dizionario: Dizionario = {
   "Controlla il codice fiscale e la persona selezionata.": "Kontrollo kodin fiskal dhe personin e zgjedhur.",
   "Verifica i documenti in archivio prima di ripetere il caricamento.": "Kontrollo dokumentet në arkiv para se të provosh sërish ngarkimin.",
   "Ricevute UniLav escluse dalle paghe. Usa Importa contratti in Profili.": "Mandatet UniLav u përjashtuan nga pagat. Përdor Importo kontrata te Profilet.",
+  "Documenti pubblicati": "Dokumentet u publikuan",
+  "Verifica il dipendente e i cedolini già presenti nel periodo.": "Kontrollo punonjësin dhe fletëpagesat ekzistuese për periudhën.",
+  "Documenti da pubblicare in questa pagina · {n}": "Dokumente për publikim në këtë faqe · {n}",
+  "Pubblicare i documenti di questa pagina? Totale {n}": "Të publikohen dokumentet e kësaj faqeje? Gjithsej {n}",
+  "La cessazione precede l’assunzione.": "Largimi është para punësimit.",
+  "Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.": "Kontrollo akseset, kartat, sendet për kthim dhe detyrat e ardhshme. Data e largimit nuk çaktivizon llogarinë.",
+  "Il profilo è cambiato. Riaprilo prima di salvare.": "Profili ka ndryshuar. Rihape para ruajtjes.",
+  "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "Krijimi i profilit nuk konfirmon aftësinë për punën. Kontrollo kontratën, dokumentet dhe trajnimin.",
+  "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "Kontrollo pagesat në kalendarin e afateve para ndryshimit të statusit.",
 };
 export default dizionario;

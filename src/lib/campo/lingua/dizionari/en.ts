@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "No current contract selected. Check price validity.",
+  "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Price list unavailable. Try again before using agreed prices.",
+  "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Check quantity and price. The cost per piece must be exact to the cent.",
+  "Indica quantità e prezzi maggiori di zero. Per il prezzo usa al massimo due decimali, senza separatori delle migliaia.": "Enter quantities and prices above zero. Use up to two decimals for prices and no thousands separators.",
+  "Nessun contratto in vigore per il committente. Verifica i prezzi prima di inviare.": "No current contract for this client. Check prices before sending.",
+  "Nessuna tariffa del contratto disponibile per oggi. Verifica i prezzi.": "No contract rates available today. Check prices.",
+  "Maturato da fatturare": "Accrued but not invoiced",
+  "Residuo su approvato": "Balance after approvals",
   "Distinta della banca": "Bank batch",
   "Addebito RID del {data}": "Direct debit of {data}",
   "Distinta Ri.Ba. del {data}": "Ri.Ba. batch of {data}",
@@ -14094,6 +14102,7 @@ const dizionario: Dizionario = {
   "Lavoro semplice, senza fasi?": "Simple job, no stages?",
   "Assegna chi lavora a tutta la commessa": "Assign who works to the whole job",
   "imponibile": "taxable amount",
+  "imponibile netto dopo la nota di credito": "net taxable amount after the credit note",
   "Speso finora": "Spent so far",
   "oltre il previsto": "over budget",
   "{ore} ore di persone senza costo orario: nello «Speso finora» valgono 0 €. Il costo orario si mette nella scheda della persona.": "{ore} hours from people without an hourly cost: in «Spent so far» they count as €0. The hourly cost is set in the person's profile.",
@@ -30591,6 +30600,7 @@ const dizionario: Dizionario = {
   "Un acquisto è costato più del solito.": "One purchase cost more than usual.",
   "{rincari} acquisti sono costati più del solito.": "{rincari} purchases cost more than usual.",
   "La soglia si cambia in Impostazioni → Approvazioni e avvisi.": "The threshold is changed in Settings → Approvals and alerts.",
+  "Articolo già presente in magazzino. Selezionalo per confermare il carico.": "Item already in stock. Select it to confirm receipt.",
   "+{perc}% sul medio": "+{perc}% above average",
   "{spesa_in_piu} in più": "{spesa_in_piu} more",
   "medio di allora {medio_prima}": "average at the time {medio_prima}",
@@ -72554,7 +72564,6 @@ const dizionario: Dizionario = {
   "Aggiungi prima una voce dal computo o dal listino": "First add an item from the bill of quantities or price list",
   "RID": "Direct debit (RID)",
   "La RiBa la chiude la distinta della banca: segnala a mano solo se la banca non è collegata.": "The RiBa is closed by the bank's batch: mark it by hand only if the bank is not connected.",
-  "imponibile netto dopo la nota di credito": "net taxable amount after the credit note",
   "Scegli il conto da cui è partito il pagamento.": "Choose the account the payment was made from.",
   "Con cosa hai pagato? Il conto serve a ritrovare il movimento in banca.": "What did you pay with? The account is used to find the transaction at the bank.",
   "1 fattura": "1 invoice",
@@ -72783,5 +72792,14 @@ const dizionario: Dizionario = {
   "Controlla il codice fiscale e la persona selezionata.": "Check the tax code and the selected person.",
   "Verifica i documenti in archivio prima di ripetere il caricamento.": "Check archived documents before retrying the upload.",
   "Ricevute UniLav escluse dalle paghe. Usa Importa contratti in Profili.": "UniLav receipts excluded from payroll. Use Import contracts in Profiles.",
+  "Documenti pubblicati": "Documents published",
+  "Verifica il dipendente e i cedolini già presenti nel periodo.": "Check the employee and existing payslips for this period.",
+  "Documenti da pubblicare in questa pagina · {n}": "Documents to publish on this page · {n}",
+  "Pubblicare i documenti di questa pagina? Totale {n}": "Publish the documents on this page? Total {n}",
+  "La cessazione precede l’assunzione.": "Employment ends before it starts.",
+  "Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.": "Check access, badges, items to return and future assignments. The end date does not revoke the account.",
+  "Il profilo è cambiato. Riaprilo prima di salvare.": "The profile has changed. Reopen it before saving.",
+  "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "Creating a profile does not confirm fitness for the role. Check the contract, documents and training.",
+  "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "Check payments in the payment schedule before changing the status.",
 };
 export default dizionario;

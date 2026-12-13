@@ -14,7 +14,7 @@
 import { cn } from "@/lib/utils";
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { useState, useCallback, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, X, Loader2, PackageCheck, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,7 +30,9 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { erroreQuantitaMovimento, leggiQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
+import { termineDiRicerca } from "@/lib/ricercaPostgrest";
+import { normalizzaUnita } from "@/lib/prezzario/confronto";
+import { aumentoAcquisto, daConfezioni, erroreQuantitaMovimento, leggiQuantitaMovimento, leggiQuantitaNonNegativa } from "@/lib/magazzino/quantitaMovimento";
 import { supabase } from "@/integrations/supabase/client";
 import type { BatchScanEntry } from "./BatchBarcodeScanner";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -71,6 +73,7 @@ interface Props {
 
 export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesChange, showPurchasePrice = false, mode = "scarico", availabilityOverrides }: Props) {
   const tr = useT();
+  const cache = useQueryClient();
   const incoming = mode === "carico";
   const availableFor = useCallback((item: StockItem) => availabilityOverrides?.get(item.id) ?? Number(item.quantity_available ?? item.quantity), [availabilityOverrides]);
   const [adding, setAdding] = useState(false);
@@ -80,6 +83,11 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
   const [pendingItem, setPendingItem] = useState<StockItem | null>(null);
   const [pendingQty, setPendingQty] = useState("1");
   const [pendingPrice, setPendingPrice] = useState("");
+  const [contenuto, setContenuto] = useState("");
+  const [prezzoCollo, setPrezzoCollo] = useState("");
+  const [colli, setColli] = useState("1");
+  const conversione = daConfezioni(colli, contenuto, prezzoCollo);
+  const aumento = aumentoAcquisto(pendingItem?.unit_cost, pendingPrice);
   // Bozza seriale per-entry: per articoli serializzati (codice univoco per pezzo,
   // es. pannelli FV) l'utente inserisce i seriali a mano qui, oppure li scansiona.
   const [serialDraft, setSerialDraft] = useState<Record<string, string>>({});
@@ -94,18 +102,20 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
   // listino prodotti ma mai ricevuti. Al pick di un listino item, lo
   // stock_item viene creato al volo con i dati pre-popolati.
   const { data: items = [], isLoading, isError, refetch } = useQuery<StockItem[]>({
-    queryKey: ["manual-adder-stock-listino", companyId, warehouseId, debouncedSearch, mode],
+    queryKey: ["manual-adder-stock-listino", companyId, warehouseId, debouncedSearch, mode, showPurchasePrice],
     enabled: !!companyId && !!warehouseId && pickerOpen,
     staleTime: 30_000,
     queryFn: async () => {
-      const filter = debouncedSearch ? `%${debouncedSearch}%` : null;
+      const termine = termineDiRicerca(debouncedSearch);
+      const filter = termine ? `%${termine}%` : null;
 
       // ── Query 1: warehouse_stock (articoli a magazzino) ─────────────────
-      let wsQ = supabase
-        .from("warehouse_stock")
-        .select("id, name, internal_code, quantity, quantity_available, unita_misura, tracking_mode, unit_cost")
-        .eq("company_id", companyId!)
-        .eq("warehouse_id", warehouseId!);
+      const stock = supabase.from("warehouse_stock");
+      const campi = "id, name, internal_code, quantity, quantity_available, unita_misura, tracking_mode, article_family_id";
+      const selezione = showPurchasePrice
+        ? stock.select(`${campi}, unit_cost, prezzo_da_definire` as const)
+        : stock.select(campi);
+      let wsQ = selezione.eq("company_id", companyId!).eq("warehouse_id", warehouseId!);
       if (filter) {
         wsQ = wsQ.or(`name.ilike.${filter},internal_code.ilike.${filter}`);
       }
@@ -115,7 +125,8 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       let afQ = (supabase as any)
         .from("article_families")
-        .select("id, nome, codice, descrizione, prezzo_base_acquisto, vat_rate")
+        .select(showPurchasePrice ? "id, nome, codice, descrizione, unit_of_measure, prezzo_base_acquisto, vat_rate" : "id, nome, codice, descrizione, unit_of_measure, vat_rate")
+        .is("deleted_at", null)
         .eq("company_id", companyId!)
         .eq("attivo", true);
       if (filter) {
@@ -135,7 +146,8 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
         quantity_available: r.quantity_available,
         unita_misura: r.unita_misura,
         tracking_mode: r.tracking_mode as "fungible" | "serialized",
-        unit_cost: (r as { unit_cost?: number }).unit_cost ?? undefined,
+        family_id: r.article_family_id,
+        unit_cost: "unit_cost" in r && typeof r.unit_cost === "number" && "prezzo_da_definire" in r && !r.prezzo_da_definire ? r.unit_cost : undefined,
         source: "warehouse" as const,
       }));
 
@@ -146,20 +158,18 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
         return warehouseItems;
       }
 
-      // Dedup: se un nome (lowercase) e gia in warehouse, SKIP il duplicato
-      // listino (l'utente vuole l'item gia a magazzino).
-      const warehouseNamesLower = new Set(
-        warehouseItems.map((i) => i.name.toLowerCase().trim()),
-      );
+      // Due prodotti omonimi possono avere codici e unità differenti.
+      const famigliePresenti = new Set(warehouseItems.map(i => i.family_id));
 
       const listinoItems: StockItem[] = (afRes.data as Array<{
-        id: string; nome: string; codice: string | null; descrizione: string | null;
+        id: string; nome: string; unit_of_measure: string | null; codice: string | null; descrizione: string | null;
         prezzo_base_acquisto: number | null; vat_rate: number | null;
       }>)
-        .filter((r) => !warehouseNamesLower.has(r.nome.toLowerCase().trim()))
+        .filter((r) => !famigliePresenti.has(r.id))
         .map((r) => ({
           id: `listino:${r.id}`, // prefix per distinguere al pick
           name: r.nome,
+          unita_misura: r.unit_of_measure ?? undefined,
           // Codice listino → internal_code: persiste come codice magazzino al pick.
           internal_code: r.codice,
           quantity: 0,
@@ -176,6 +186,9 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
 
   const handlePickItem = useCallback((item: StockItem) => {
     setPendingItem(item);
+    setColli("1");
+    setContenuto("");
+    setPrezzoCollo("");
     setPendingQty("1");
     setPendingPrice(String(item.suggested_unit_cost ?? item.unit_cost ?? ""));
     setPickerOpen(false);
@@ -189,24 +202,42 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
     const error = erroreQuantitaMovimento(qty, pendingItem.tracking_mode === "serialized", incoming ? undefined : Math.max(0, availableFor(pendingItem) - existingQuantity));
     if (error || qty == null) { toast.error(error || tr("Quantità non valida")); return; }
 
+    const parsedPrice = showPurchasePrice && pendingPrice.trim() ? leggiQuantitaNonNegativa(pendingPrice) : undefined;
+    if (parsedPrice === null) { toast.error(tr("Prezzo non valido")); return; }
     // v8.6.112 — Se l'item viene dal listino (no warehouse_stock yet),
     // crea lo stock_item al volo con i dati del listino.
     let realStockItemId = pendingItem.id;
     if (incoming && pendingItem.source === "listino" && pendingItem.family_id && companyId && warehouseId) {
       setAdding(true);
       try {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { data: inserted, error } = await (supabase as any)
+        // Il primo elenco è paginato e può essere in cache mentre un collega crea la scorta.
+        const chiave = ["manual-adder-stock-listino", companyId, warehouseId];
+        const esistenti = await supabase.from("warehouse_stock").select("name")
+          .eq("company_id", companyId).eq("warehouse_id", warehouseId)
+          .eq("article_family_id", pendingItem.family_id).limit(1);
+        if (esistenti.error) throw esistenti.error;
+        if (esistenti.data?.length) {
+          await cache.invalidateQueries({ queryKey: chiave });
+          setSearch(esistenti.data[0].name);
+          setDebouncedSearch(esistenti.data[0].name);
+          setPendingItem(null);
+          setPickerOpen(true);
+          toast.warning(tr("Articolo già presente in magazzino. Selezionalo per confermare il carico."));
+          return;
+        }
+        const { data: inserted, error } = await supabase
           .from("warehouse_stock")
           .insert({
             company_id: companyId,
             warehouse_id: warehouseId,
             name: pendingItem.name,
+            unita_misura: pendingItem.unita_misura || undefined,
             internal_code: pendingItem.internal_code ?? null,
             // Fase A: collega l'articolo di magazzino al prodotto di listino.
             article_family_id: pendingItem.family_id ?? null,
             quantity: 0,
-            unit_cost: pendingItem.suggested_unit_cost ?? 0,
+            unit_cost: parsedPrice ?? 0,
+            prezzo_da_definire: parsedPrice == null,
             vat_rate: pendingItem.suggested_vat ?? 22,
             tracking_mode: "fungible",
             min_stock_level: 0,
@@ -215,6 +246,7 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
           .single();
         if (error) throw error;
         realStockItemId = inserted.id;
+        void cache.invalidateQueries({ queryKey: chiave });
       } catch (err) {
         toast.error(tr("Articolo non aggiunto"), { description: (err as Error).message });
         return;
@@ -222,17 +254,13 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
     }
 
     const safeQty = qty;
-    const parsedPrice = showPurchasePrice && pendingPrice.trim()
-      ? (Number.isFinite(parseFloat(pendingPrice.replace(",", "."))) ? parseFloat(pendingPrice.replace(",", ".")) : undefined)
-      : undefined;
-
-    // Se l'articolo è già in lista, somma le quantità (e aggiorna il prezzo se inserito)
-    const existing = entries.find((e) => e.stockItemId === realStockItemId);
+    // Un prezzo diverso resta sulla propria riga. Una scansione non si somma a tutte le righe omonime.
+    const existing = entries.find(e => e.stockItemId === realStockItemId && (!incoming || e.purchasePrice === parsedPrice));
     if (existing) {
       onEntriesChange(
         entries.map((e) =>
-          e.stockItemId === realStockItemId
-            ? { ...e, quantity: e.quantity + safeQty, purchasePrice: parsedPrice ?? e.purchasePrice }
+          e.clientUuid === existing.clientUuid
+            ? { ...e, quantity: e.quantity + safeQty }
             : e,
         ),
       );
@@ -259,7 +287,7 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
     setPendingQty("1");
     setPendingPrice("");
     setSearch("");
-  }, [pendingItem, pendingQty, pendingPrice, showPurchasePrice, entries, onEntriesChange, companyId, warehouseId, incoming, adding, availableFor]);
+  }, [pendingItem, pendingQty, pendingPrice, showPurchasePrice, entries, onEntriesChange, companyId, warehouseId, incoming, adding, availableFor, tr, cache]);
 
   const handleRemoveEntry = useCallback(
     (entryId: string) => {
@@ -308,7 +336,7 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
     [entries, onEntriesChange],
   );
 
-  const priceInvalid = showPurchasePrice && !!pendingPrice.trim() && (!Number.isFinite(Number(pendingPrice.replace(",", "."))) || Number(pendingPrice.replace(",", ".")) < 0);
+  const priceInvalid = showPurchasePrice && !!pendingPrice.trim() && leggiQuantitaNonNegativa(pendingPrice) == null;
   const quantityError = pendingItem ? erroreQuantitaMovimento(leggiQuantitaMovimento(pendingQty), pendingItem.tracking_mode === "serialized", incoming ? undefined : Math.max(0, availableFor(pendingItem) - entries.filter((e) => e.stockItemId === pendingItem.id).reduce((sum, e) => sum + e.quantity, 0))) : null;
 
 
@@ -506,8 +534,30 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
             placeholder={tr("dal listino")}
             className="h-11 w-32 text-right tabular-nums sm:h-9"
           />
-          <span className="text-[11px] text-muted-foreground">{tr("precompilato dal listino, modificabile")}</span>
+          <span className="text-[11px] text-muted-foreground">
+            {pendingItem.source === "listino" ? tr("Prezzo di listino") : pendingItem.unit_cost == null ? tr("Prezzo da definire") : tr("Costo medio") + " " + pendingItem.unit_cost + " €"}
+            {!!aumento && <strong role="status" className="block text-amber-800">{tr("+{perc}% sul medio", { perc: String(aumento) })}</strong>}
+          </span>
         </div>
+      )}
+
+      {incoming && pendingItem && normalizzaUnita(pendingItem.unita_misura) === "cad" && (
+        <details className="rounded-md border p-2 text-sm">
+          <summary className="cursor-pointer">{tr("confezioni")} → {tr("Pezzi")}</summary>
+          <div className="mt-2 grid gap-2 sm:grid-cols-3">
+            <label>{tr("confezioni")}<Input inputMode="numeric" value={colli} onChange={e => setColli(e.target.value)} /></label>
+            <label>{tr("Contenuto confezione")}<Input inputMode="numeric" value={contenuto} onChange={e => setContenuto(e.target.value)} /></label>
+            {showPurchasePrice && <label>{tr("Prezzo acquisto €")} / {tr("Unità della confezione")}<Input inputMode="decimal" value={prezzoCollo} onChange={e => setPrezzoCollo(e.target.value)} /></label>}
+          </div>
+          <p role="status" className="my-2">{conversione
+            ? `${conversione.quantita} ${tr("Pezzi")} · ${conversione.prezzo ? conversione.prezzo + " €/pz" : tr("Prezzo da definire")}`
+            : contenuto && tr("Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.")}</p>
+          <Button type="button" disabled={!conversione} onClick={() => {
+            if (!conversione) return;
+            setPendingQty(String(conversione.quantita));
+            setPendingPrice(conversione.prezzo);
+          }}>{tr("Applica")}</Button>
+        </details>
       )}
 
       {/* Lista entries aggiunte */}

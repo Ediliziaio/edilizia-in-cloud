@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "Kein gültiger Vertrag ausgewählt. Gültigkeit der Preise prüfen.",
+  "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Preisliste nicht verfügbar. Vor Verwendung der vereinbarten Preise erneut versuchen.",
+  "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Menge und Preis prüfen. Die Stückkosten müssen centgenau sein.",
+  "Indica quantità e prezzi maggiori di zero. Per il prezzo usa al massimo due decimali, senza separatori delle migliaia.": "Mengen und Preise größer als null eingeben. Preise mit höchstens zwei Dezimalstellen ohne Tausendertrennzeichen eingeben.",
+  "Nessun contratto in vigore per il committente. Verifica i prezzi prima di inviare.": "Kein gültiger Vertrag für diesen Auftraggeber. Preise vor dem Versand prüfen.",
+  "Nessuna tariffa del contratto disponibile per oggi. Verifica i prezzi.": "Heute sind keine Vertragspreise verfügbar. Preise prüfen.",
+  "Maturato da fatturare": "Erbracht und noch nicht berechnet",
+  "Residuo su approvato": "Rest nach Freigabe",
   "Distinta della banca": "Bankliste",
   "Addebito RID del {data}": "RID-Lastschrift vom {data}",
   "Distinta Ri.Ba. del {data}": "Ri.Ba.-Liste vom {data}",
@@ -14094,6 +14102,7 @@ const dizionario: Dizionario = {
   "Lavoro semplice, senza fasi?": "Einfache Arbeit, ohne Phasen?",
   "Assegna chi lavora a tutta la commessa": "Wer arbeitet, dem ganzen Auftrag zuweisen",
   "imponibile": "netto",
+  "imponibile netto dopo la nota di credito": "Netto nach der Gutschrift",
   "Speso finora": "Bisher ausgegeben",
   "oltre il previsto": "über dem Plan",
   "{ore} ore di persone senza costo orario: nello «Speso finora» valgono 0 €. Il costo orario si mette nella scheda della persona.": "{ore} Stunden von Personen ohne Stundensatz: In „Bisher ausgegeben“ zählen sie 0 €. Den Stundensatz trägst du in der Personenkarte ein.",
@@ -30591,6 +30600,7 @@ const dizionario: Dizionario = {
   "Un acquisto è costato più del solito.": "Ein Einkauf war teurer als üblich.",
   "{rincari} acquisti sono costati più del solito.": "{rincari} Einkäufe waren teurer als üblich.",
   "La soglia si cambia in Impostazioni → Approvazioni e avvisi.": "Die Schwelle änderst du unter Einstellungen → Freigaben und Hinweise.",
+  "Articolo già presente in magazzino. Selezionalo per confermare il carico.": "Artikel bereits im Lager. Zur Bestätigung des Wareneingangs auswählen.",
   "+{perc}% sul medio": "+{perc} % über dem Durchschnitt",
   "{spesa_in_piu} in più": "{spesa_in_piu} mehr",
   "medio di allora {medio_prima}": "damaliger Durchschnitt {medio_prima}",
@@ -72554,7 +72564,6 @@ const dizionario: Dizionario = {
   "Aggiungi prima una voce dal computo o dal listino": "Fügen Sie zuerst eine Position aus dem Leistungsverzeichnis oder der Preisliste hinzu",
   "RID": "Lastschrift (RID)",
   "La RiBa la chiude la distinta della banca: segnala a mano solo se la banca non è collegata.": "Die RiBa wird durch die Sammelliste der Bank abgeschlossen: nur manuell markieren, wenn die Bank nicht verbunden ist.",
-  "imponibile netto dopo la nota di credito": "Nettobetrag nach der Gutschrift",
   "Scegli il conto da cui è partito il pagamento.": "Wähle das Konto, von dem die Zahlung ausging.",
   "Con cosa hai pagato? Il conto serve a ritrovare il movimento in banca.": "Womit hast du bezahlt? Das Konto hilft, die Buchung bei der Bank wiederzufinden.",
   "1 fattura": "1 Rechnung",
@@ -72783,5 +72792,14 @@ const dizionario: Dizionario = {
   "Controlla il codice fiscale e la persona selezionata.": "Steueridentifikationsnummer und ausgewählte Person prüfen.",
   "Verifica i documenti in archivio prima di ripetere il caricamento.": "Vor dem erneuten Hochladen die Dokumente im Archiv prüfen.",
   "Ricevute UniLav escluse dalle paghe. Usa Importa contratti in Profili.": "UniLav-Belege von der Abrechnung ausgenommen. Verträge unter Profile importieren.",
+  "Documenti pubblicati": "Dokumente veröffentlicht",
+  "Verifica il dipendente e i cedolini già presenti nel periodo.": "Prüfen Sie den Mitarbeiter und die vorhandenen Abrechnungen für diesen Zeitraum.",
+  "Documenti da pubblicare in questa pagina · {n}": "Zu veröffentlichende Dokumente auf dieser Seite · {n}",
+  "Pubblicare i documenti di questa pagina? Totale {n}": "Dokumente auf dieser Seite veröffentlichen? Insgesamt {n}",
+  "La cessazione precede l’assunzione.": "Das Ende liegt vor dem Eintritt.",
+  "Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.": "Zugänge, Ausweise, Rückgaben und künftige Aufgaben prüfen. Das Austrittsdatum deaktiviert das Konto nicht.",
+  "Il profilo è cambiato. Riaprilo prima di salvare.": "Das Profil wurde geändert. Öffnen Sie es vor dem Speichern erneut.",
+  "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "Das Profil bestätigt keine Eignung für die Tätigkeit. Vertrag, Unterlagen und Schulungen prüfen.",
+  "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "Prüfen Sie die Zahlungen im Fälligkeitskalender, bevor Sie den Status ändern.",
 };
 export default dizionario;

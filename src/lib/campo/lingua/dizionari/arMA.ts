@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "لم يتم اختيار عقد سارٍ. تحقق من صلاحية الأسعار.",
+  "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "قائمة الأسعار غير متاحة. حاول مجددًا قبل استخدام الأسعار المتفق عليها.",
+  "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "تحقق من الكمية والسعر. يجب أن تكون تكلفة القطعة دقيقة حتى السنت.",
+  "Indica quantità e prezzi maggiori di zero. Per il prezzo usa al massimo due decimali, senza separatori delle migliaia.": "أدخل كميات وأسعارًا أكبر من صفر. استخدم منزلتين عشريتين على الأكثر للسعر دون فواصل الآلاف.",
+  "Nessun contratto in vigore per il committente. Verifica i prezzi prima di inviare.": "لا يوجد عقد سارٍ للعميل. تحقق من الأسعار قبل الإرسال.",
+  "Nessuna tariffa del contratto disponibile per oggi. Verifica i prezzi.": "لا تتوفر أسعار تعاقدية اليوم. تحقق من الأسعار.",
+  "Maturato da fatturare": "مستحق لم تتم فوترته",
+  "Residuo su approvato": "المتبقي بعد الاعتماد",
   "Distinta della banca": "قائمة البنك",
   "Addebito RID del {data}": "اقتطاع RID ديال {data}",
   "Distinta Ri.Ba. del {data}": "قائمة Ri.Ba. ديال {data}",
@@ -14094,6 +14102,7 @@ const dizionario: Dizionario = {
   "Lavoro semplice, senza fasi?": "خدمة ساهلة، بلا مراحل؟",
   "Assegna chi lavora a tutta la commessa": "عيّن الخدامة للكوميسا كاملة",
   "imponibile": "الصافي قبل IVA",
+  "imponibile netto dopo la nota di credito": "الصافي قبل IVA بعد إشعار الدائن",
   "Speso finora": "اللي تصرف حتى لدابا",
   "oltre il previsto": "فوق المتوقع",
   "{ore} ore di persone senza costo orario: nello «Speso finora» valgono 0 €. Il costo orario si mette nella scheda della persona.": "{ore} سوايع ديال ناس بلا تكلفة للساعة: فـ«اللي تصرف حتى لدابا» كيتحسبو 0 €. التكلفة للساعة كتتحط فالفيشة ديال الشخص.",
@@ -30591,6 +30600,7 @@ const dizionario: Dizionario = {
   "Un acquisto è costato più del solito.": "شرا واحد غلى على العادة.",
   "{rincari} acquisti sono costati più del solito.": "{rincari} مشتريات غلاو على العادة.",
   "La soglia si cambia in Impostazioni → Approvazioni e avvisi.": "الحد كيتبدل فـ Impostazioni ← Approvazioni e avvisi.",
+  "Articolo già presente in magazzino. Selezionalo per confermare il carico.": "الصنف موجود بالفعل في المخزن. اختره لتأكيد الاستلام.",
   "+{perc}% sul medio": "+{perc}% على المعدل",
   "{spesa_in_piu} in più": "{spesa_in_piu} زايدين",
   "medio di allora {medio_prima}": "المعدل ديال داك الوقت {medio_prima}",
@@ -72554,7 +72564,6 @@ const dizionario: Dizionario = {
   "Aggiungi prima una voce dal computo o dal listino": "زيد أولاً بند من جدول الكميات أو لائحة الأثمنة",
   "RID": "RID",
   "La RiBa la chiude la distinta della banca: segnala a mano solo se la banca non è collegata.": "الريبا كتسدها لائحة البنك: علّمها بيديك غير إلا كان البنك ماشي مربوط.",
-  "imponibile netto dopo la nota di credito": "المبلغ الخاضع للضريبة الصافي من بعد إشعار الدائن",
   "Scegli il conto da cui è partito il pagamento.": "ختار الحساب اللي خرج منو الخلاص.",
   "Con cosa hai pagato? Il conto serve a ritrovare il movimento in banca.": "بأش خلّصتي؟ الحساب كيعاون باش نلقاو الحركة فالبنك.",
   "1 fattura": "فاتورة وحدة",
@@ -72783,5 +72792,14 @@ const dizionario: Dizionario = {
   "Controlla il codice fiscale e la persona selezionata.": "تحقق من الرقم الضريبي والشخص المحدد.",
   "Verifica i documenti in archivio prima di ripetere il caricamento.": "تحقق من الوثائق المؤرشفة قبل إعادة الرفع.",
   "Ricevute UniLav escluse dalle paghe. Usa Importa contratti in Profili.": "تم استبعاد إيصالات UniLav من الأجور. استخدم استيراد العقود في الملفات الشخصية.",
+  "Documenti pubblicati": "تم نشر المستندات",
+  "Verifica il dipendente e i cedolini già presenti nel periodo.": "راجع الموظف وكشوف الراتب الموجودة لهذه الفترة.",
+  "Documenti da pubblicare in questa pagina · {n}": "مستندات للنشر في هذه الصفحة · {n}",
+  "Pubblicare i documenti di questa pagina? Totale {n}": "هل تريد نشر مستندات هذه الصفحة؟ الإجمالي {n}",
+  "La cessazione precede l’assunzione.": "تاريخ انتهاء العمل يسبق التوظيف.",
+  "Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.": "راجع صلاحيات الدخول والبطاقات والعهد المطلوب إرجاعها والمهام المقبلة. تاريخ الانتهاء لا يلغي الحساب.",
+  "Il profilo è cambiato. Riaprilo prima di salvare.": "تم تغيير الملف. أعد فتحه قبل الحفظ.",
+  "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "إنشاء الملف لا يؤكد الأهلية للعمل. راجع العقد والمستندات والتدريب.",
+  "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "راجع المدفوعات في جدول الاستحقاقات قبل تغيير الحالة.",
 };
 export default dizionario;
