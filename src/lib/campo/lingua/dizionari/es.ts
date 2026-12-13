@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Banca meno documenti": "Cargo bancario menos documentos",
+  "Usa un PDF già allegato": "Usar un PDF adjunto",
+  "Controlla gli effetti prima di aggiungerli al confronto. Il pagamento resta da confermare.": "Revisa los efectos antes de compararlos. El pago requiere confirmación.",
+  "{n} effetti per {importo}": "{n} efectos por {importo}",
+  "Aggiungi al confronto": "Añadir a la comparación",
+  "Cerca per nome del file": "Buscar por nombre de archivo",
+  "Impossibile caricare gli allegati": "No se pudieron cargar los adjuntos",
+  "Nessun PDF trovato": "No se encontró ningún PDF",
   "Impossibile caricare i pagamenti": "No se pudieron cargar los pagos",
   "Aggiungi le altre rate": "Añadir las demás cuotas",
   "Togli i filtri per includere tutte le rate": "Quita los filtros para incluir todas las cuotas",

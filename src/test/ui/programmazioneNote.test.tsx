@@ -1,3 +1,4 @@
+import { expect, vi, it, afterEach } from "vitest";
 import type {Giornata} from "@/lib/programmazione/giornata";
 vi.mock("@/hooks/useProgrammazioneGiornata", () => ({
   useCercaCommesse: () => ({}),
@@ -10,7 +11,6 @@ import {
   cleanup,
 } from "@testing-library/react";
 import { QueryClientProvider, QueryClient } from "@tanstack/react-query";
-import { expect, vi, it, afterEach } from "vitest";
 import BloccoNote from "@/components/programmazione/BloccoNote";
 const api = vi.hoisted(() => vi.fn());
 vi.mock("@/hooks/useModalitaProgrammazione", () => ({ operativa: api }));

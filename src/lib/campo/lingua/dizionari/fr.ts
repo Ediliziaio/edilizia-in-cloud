@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Banca meno documenti": "Débit bancaire moins documents",
+  "Usa un PDF già allegato": "Utiliser un PDF joint",
+  "Controlla gli effetti prima di aggiungerli al confronto. Il pagamento resta da confermare.": "Vérifiez les effets avant la comparaison. Le paiement reste à confirmer.",
+  "{n} effetti per {importo}": "{n} effets pour {importo}",
+  "Aggiungi al confronto": "Ajouter à la comparaison",
+  "Cerca per nome del file": "Rechercher par nom de fichier",
+  "Impossibile caricare gli allegati": "Chargement des pièces jointes impossible",
+  "Nessun PDF trovato": "Aucun PDF trouvé",
   "Impossibile caricare i pagamenti": "Chargement des paiements impossible",
   "Aggiungi le altre rate": "Ajouter les autres échéances",
   "Togli i filtri per includere tutte le rate": "Retirez les filtres pour inclure toutes les échéances",

@@ -40,7 +40,8 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import {
   CollegaNotaCreditoDialog, type NotaDaCollegare,
 } from "@/components/fatturazione/CollegaNotaCreditoDialog";
-import { genereDalNome, impronta, leggiEffettiDaFile } from "@/lib/finance/distintaLeggiFile";
+import { DistintaDaAllegato } from "./DistintaDaAllegato";
+import { type LetturaDocumento, genereDalNome, impronta, leggiEffettiDaFile } from "@/lib/finance/distintaLeggiFile";
 import {
   impedimentoChiusura, mancanti, meseDopo, perFamiglia, propostaSpezzatura, righePerStato, sommaProposta,
   type AzioneCorrezione, type Confronto, type FamigliaScarto, type RigaConfronto,
@@ -124,11 +125,12 @@ export function DistintaDocumentiArea({
   }
 
   /** Un file alla volta, in ordine: così un errore dice QUALE file. */
-  async function caricaFile(files: File[]) {
+  async function caricaFile(files: File[], pronta?: LetturaDocumento) {
+    let riuscita = true;
     for (const file of files) {
       setOccupato(t("Leggo {nome}…", { nome: file.name }));
       try {
-        const { effetti, via, avviso } = await leggiEffettiDaFile(file, companyId, movimentoId, t);
+        const { effetti, via, avviso } = pronta ?? await leggiEffettiDaFile(file, companyId, movimentoId, t);
 
         const digest = await impronta(await file.arrayBuffer());
         const { data, error } = await db.rpc("distinta_documento_registra", {
@@ -152,6 +154,7 @@ export function DistintaDocumentiArea({
           );
         }
       } catch (e) {
+        riuscita = false;
         toast.error(t("{nome}: non si è potuto leggere", { nome: file.name }), {
           description: (e as Error).message,
         });
@@ -159,6 +162,7 @@ export function DistintaDocumentiArea({
     }
     setOccupato(null);
     aggiorna();
+    return riuscita;
   }
 
   const rimuovi = useMutation({
@@ -435,6 +439,10 @@ export function DistintaDocumentiArea({
                       : <Upload aria-hidden="true" className="h-3.5 w-3.5" />}
             {c?.documenti?.length ? t("Carica i documenti") : t("Carica il PDF della banca")}
           </Button>
+          {c && !c.riconciliato && <DistintaDaAllegato key={companyId + movimentoId}
+            companyId={companyId} movimentoId={movimentoId} disabled={lavorando}
+            importo={Math.abs(Number(c.importo_banca)) - Number(c.loro ?? 0)}
+            onConfronta={(file, lettura) => caricaFile([file], lettura)} />}
           <span className="text-[11px] text-muted-foreground">
             {occupato ?? (c?.documenti?.length
               ? t("La distinta dell'ufficio (Excel o CSV), la contabile della banca, l'avviso di insoluto. Più file insieme.")

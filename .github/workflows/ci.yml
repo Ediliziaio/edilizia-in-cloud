@@ -214,7 +214,7 @@ jobs:
           node scripts/qa-pagamenti.mjs
           bunx vitest run --maxWorkers=2 --testTimeout=60000 \
             src/test/security/postmerge*.test.ts \
-            src/test/ui/{pagamentiSegnatiDaSistemare,bankMovementWorkspace,collegaUscitaAFattura,attivitaAnteprima}.test.tsx \
+            src/test/ui/{distintaDaAllegato,pagamentiSegnatiDaSistemare,bankMovementWorkspace,collegaUscitaAFattura,attivitaAnteprima}.test.tsx \
             src/test/logic/{pagamentiSegnatiLogica,filtriUscite,timbroImpresaPreventivo}.test.ts \
             src/test/logic/logoCopertinaScala.test.tsx
       - name: Finance, accounting and invoice classification regressions

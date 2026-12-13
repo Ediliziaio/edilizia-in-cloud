@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Banca meno documenti": "الخصم البنكي ناقص المستندات",
+  "Usa un PDF già allegato": "استخدم ملف PDF مرفقًا",
+  "Controlla gli effetti prima di aggiungerli al confronto. Il pagamento resta da confermare.": "راجع البنود قبل إضافتها للمقارنة. لا يزال الدفع بحاجة إلى تأكيد.",
+  "{n} effetti per {importo}": "{n} بنود بمجموع {importo}",
+  "Aggiungi al confronto": "أضف للمقارنة",
+  "Cerca per nome del file": "ابحث باسم الملف",
+  "Impossibile caricare gli allegati": "تعذّر تحميل المرفقات",
+  "Nessun PDF trovato": "لم يتم العثور على ملف PDF",
   "Impossibile caricare i pagamenti": "تعذّر تحميل المدفوعات",
   "Aggiungi le altre rate": "أضف الأقساط الأخرى",
   "Togli i filtri per includere tutte le rate": "أزل الفلاتر لتضمين جميع الأقساط",
