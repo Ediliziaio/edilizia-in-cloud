@@ -834,6 +834,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
 
       {/* Send Email Dialog */}
       <EditorSendEmailDialog
+        companyId={aziendaAnteprima?.id}
         state={state}
         open={emailDialogOpen}
         onOpenChange={setEmailDialogOpen}

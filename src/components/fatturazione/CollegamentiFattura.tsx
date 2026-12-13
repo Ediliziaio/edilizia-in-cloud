@@ -63,7 +63,7 @@ export function CollegamentiFattura({ fatturaId, companyId, puoModificare, numer
       const [m, d, s] = await Promise.all([
         db.from("fattura_ricevuta_mezzi").select("id, mezzo_id, importo, confermata, mezzi(nome, targa)").eq("company_id", companyId).eq("fattura_ricevuta_id", fatturaId).order("created_at"),
         db.from("fattura_ddt").select("id, numero_ddt, data_ddt, ddt_ricezione_id").eq("company_id", companyId).eq("fattura_ricevuta_id", fatturaId).order("data_ddt"),
-        db.from("note_credito_storni").select("fattura_id, nota_id, importo").or(`fattura_id.eq.${fatturaId},nota_id.eq.${fatturaId}`),
+        db.from("note_credito_storni").select("fattura_id, nota_id, importo").eq("company_id", companyId).or(`fattura_id.eq.${fatturaId},nota_id.eq.${fatturaId}`),
       ]);
       if (m.error) throw m.error;
       if (d.error) throw d.error;
@@ -79,7 +79,7 @@ export function CollegamentiFattura({ fatturaId, companyId, puoModificare, numer
   // Le scritture del pagamento: quella della fattura e quelle del suo costo (i pagamenti a rate).
   // Una scrittura stornata non è più un pagamento: restano fuori lei e il suo storno.
   const { data: pagamenti } = useQuery({
-    queryKey: ["fattura-collegamenti-pagamenti", fatturaId, primaNotaId, costoId],
+    queryKey: ["fattura-collegamenti-pagamenti", fatturaId, primaNotaId, costoId, companyId],
     enabled: !!primaNotaId || !!costoId,
     queryFn: async () => {
       const filtri = [primaNotaId ? `id.eq.${primaNotaId}` : null, costoId ? `cost_id.eq.${costoId}` : null].filter(Boolean).join(",");
@@ -97,7 +97,7 @@ export function CollegamentiFattura({ fatturaId, companyId, puoModificare, numer
     },
   });
   const { data: emailOrigine = [] } = useQuery({
-    queryKey: ["fattura-collegamenti-email", fatturaId],
+    queryKey: ["fattura-collegamenti-email", fatturaId, companyId],
     queryFn: async () => {
       const { data: righe, error } = await db.from("email_documento_estratto").select("id, email_inbox(from_name, from_email, subject, received_at)")
         .eq("company_id", companyId).eq("dedup_fattura_id", fatturaId).not("email_id", "is", null).limit(5);

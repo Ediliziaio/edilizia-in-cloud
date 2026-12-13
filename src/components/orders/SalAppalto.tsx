@@ -24,6 +24,7 @@ import {
   Printer, Link2, Unlink, ExternalLink, ShieldCheck,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useRendicontoAppaltoPDF } from "@/hooks/useRendicontoAppaltoPDF";
 import { MandaFirmaDialog, SegnaAccettatoDialog, StatoAccettazione, useRichiesteFirmaRendiconti } from "@/components/orders/AccettazioneRendiconto";
@@ -101,6 +102,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const permessi = usePermissions();
+  const companyId = useAuth().effectiveCompany?.id;
   const fatturazioneEsterna = useBillingMode({ facoltativo: true })?.isExternal ?? false;
   const { stampa, isGenerating } = useRendicontoAppaltoPDF();
   /* Le date delle righe gia' confermate e non ancora in un rendiconto: servono
@@ -163,12 +165,12 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
   // I rendiconti la cui ritenuta è già nel registro «Ritenute a garanzia» (29/11/2026). Senza,
   // la trattenuta resta solo sul documento e nessuno ricorda di farsela restituire.
   const nelRegistro = useQuery({
-    queryKey: ["appalto-sal-ritenute-registro", committenteId, orderId],
-    enabled: vedeImporti && !!committenteId && !!permessi.isAdmin,
+    queryKey: ["appalto-sal-ritenute-registro", committenteId, orderId, companyId],
+    enabled: !!companyId && vedeImporti && !!committenteId && !!permessi.isAdmin,
     queryFn: async (): Promise<Set<string>> => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any).from("ritenute_garanzia")
-        .select("appalto_sal_id").not("appalto_sal_id", "is", null);
+        .select("appalto_sal_id").eq("company_id", companyId).not("appalto_sal_id", "is", null);
       if (error) throw error;
       return new Set(((data ?? []) as Array<{ appalto_sal_id: string }>).map((r) => r.appalto_sal_id));
     },

@@ -68,7 +68,7 @@ function funzioniCheScaricano(): string[] {
       return statSync(p).isDirectory() ? tutti(p) : /\.tsx?$/.test(n) && !/\.test\./.test(n) ? [p] : [];
     })
     : [];
-  const diretto = /\.download\s*=|saveAs\(|writeFile\(/;
+  const diretto = /\.download\s*=|saveAs\(|writeFile\(|\bsalvaDocumento\(/;
   const nomi = new Set<string>();
   for (const file of ["src/lib", "src/hooks", "src/utils"].flatMap((d) => tutti(join(ROOT, d)))) {
     const testo = readFileSync(file, "utf8");
@@ -101,6 +101,7 @@ const CON_PERMESSO_E_REGISTRO: Record<string, string[]> = {
 /** Scaricano qualcosa, ma non righe di clienti: perché va bene così. */
 const SENZA_RIGHE_DI_CLIENTI: Record<string, string> = {
   "src/pages/azienda/marketing/MarketingDashboard.tsx": "KPI aggregati (metrica e valore), nessuna persona",
+  "src/pages/azienda/marketing/QuoteBuilder.tsx": "solo il PDF in anteprima del preventivo corrente",
   "src/pages/azienda/marketing/QuoteDetail.tsx": "il PDF di un preventivo, non un elenco",
   "src/components/reporting/crm-sales/CrmSalesReportPanel.tsx": "totali per periodo e per fonte, nessuna persona",
   "src/components/reporting/facebook-ads/ExportDialog.tsx": "rendimento delle campagne pubblicitarie, nessuna persona",
@@ -128,6 +129,14 @@ describe("esportazioni del CRM: «Esporta Clienti» e registro", () => {
       expect(FUNZIONI_CHE_SCARICANO, nome).toContain(nome);
     }
     expect(conScarico).toContain("src/pages/azienda/marketing/QuoteDetail.tsx");
+  });
+
+  it("il costruttore salva un solo PDF e non esporta elenchi", () => {
+    const source = leggi("src/pages/azienda/marketing/QuoteBuilder.tsx");
+    const individual = "downloadQuotePdf(anteprimaPdf.blob, anteprimaPdf.path)";
+    expect(source.split(individual)).toHaveLength(2);
+    expect(scarica(source.replace(individual, ""))).toBe(false);
+    expect(FUNZIONI_CHE_SCARICANO).toContain("salvaDocumento");
   });
 
   it("ogni esportazione delle aree CRM è classificata", () => {

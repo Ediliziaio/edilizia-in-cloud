@@ -24,16 +24,17 @@ const db = () => supabase as unknown as {
 
 export default function SubOrdiniServizio() {
   const t = useT();
-  const { user } = useAuth();
+  const { user, profile, effectiveCompany } = useAuth();
+  const companyId = effectiveCompany?.id ?? profile?.company_id;
   const qc = useQueryClient();
   const [aperto, setAperto] = useState<string | null>(null);
   const [risposta, setRisposta] = useState("");
   const [foto, setFoto] = useState<File[]>([]);
   const q = useQuery({
-    queryKey: ["sub-ordini-servizio", user?.id],
-    enabled: !!user?.id,
+    queryKey: ["sub-ordini-servizio", user?.id, companyId],
+    enabled: !!user?.id && !!companyId,
     queryFn: async (): Promise<OrdineServizio[]> => {
-      const { data, error } = await db().from("ordini_servizio_ditte").select(COLONNE_OS).order("created_at", { ascending: false }).limit(100);
+      const { data, error } = await db().from("ordini_servizio_ditte").select(COLONNE_OS).eq("company_id", companyId).order("created_at", { ascending: false }).limit(100);
       if (error) throw error;
       return (data ?? []) as OrdineServizio[];
     },

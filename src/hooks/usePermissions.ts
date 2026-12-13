@@ -736,11 +736,13 @@ export function usePermissions(): Permissions {
   },[cache,permessi.isLoading,permessi.canViewBankBalances]);
 
   // Fissato durante il disegno: le query delle pagine partono subito dopo, non dopo un effetto.
-  impostaLetturaSenzaPrezzi(
+  const senzaPrezzi = useMemo(() =>
     !permessi.isLoading && !permessi.isAdmin && !permessi.canViewCosts && !permessi.canManagePurchasing
     // Tutti false è chi non ha ancora un'azienda (o la piattaforma): quello non è un utente limitato.
     && Object.entries(permessi).some(([k, v]) => k.startsWith("can") && v === true),
+    [permessi],
   );
+  impostaLetturaSenzaPrezzi(senzaPrezzi);
   setOrderMoneyProjection(!permessi.isLoading && !permessi.isAdmin && (!!permessi.actionPolicyInvalid || hasOrderMoneyRules(permessi.actionPolicy)));
   return permessi;
 }

@@ -430,6 +430,7 @@ export default function DocumentoDetail() {
       )}
 
       <EditorSendEmailDialog
+        companyId={doc.company_id}
         state={doc as unknown as EditorState}
         open={emailAperta}
         onOpenChange={setEmailAperta}

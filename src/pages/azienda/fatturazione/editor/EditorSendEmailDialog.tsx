@@ -32,6 +32,7 @@ const TIPO_LABELS: Record<string, string> = {
 };
 
 interface Props {
+  companyId?: string | null;
   state: EditorState;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -40,7 +41,7 @@ interface Props {
   saveNow: () => Promise<void>;
 }
 
-export function EditorSendEmailDialog({ state, open, onOpenChange, saveNow }: Props) {
+export function EditorSendEmailDialog({ companyId, state, open, onOpenChange, saveNow }: Props) {
   const t = useT();
   const canPrepare = useNativeEmailAction("email_documenti.1");
   const canSend = useNativeEmailAction("email_documenti.2", canPrepare);
@@ -52,12 +53,13 @@ export function EditorSendEmailDialog({ state, open, onOpenChange, saveNow }: Pr
 
   // Fetch email from anagrafica if available
   const { data: anagraficaData } = useQuery({
-    queryKey: ["anagrafica-email", state.anagrafica_id],
-    enabled: open && !!state.anagrafica_id,
+    queryKey: ["anagrafica-email", state.anagrafica_id, companyId],
+    enabled: open && !!companyId && !!state.anagrafica_id,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("anagrafiche_native")
         .select("email, email_fatture, pec")
+        .eq("company_id", companyId!)
         .eq("id", state.anagrafica_id!)
         .maybeSingle();
       if (error) throw error;
@@ -73,16 +75,15 @@ export function EditorSendEmailDialog({ state, open, onOpenChange, saveNow }: Pr
 
   // Oggetto e messaggio di serie dell'azienda (Impostazioni → Fatturazione → Email al
   // cliente): chi spedisce se li trova già scritti e può cambiarli prima di inviare.
-  // L'anagrafica della propria azienda: le regole di riga ne lasciano vedere una sola,
-  // quindi non serve il filtro (e il dialogo resta montabile anche fuori dal contesto).
   const { data: testiAzienda } = useQuery({
-    queryKey: ["anagrafica-email-testi"],
-    enabled: open,
+    queryKey: ["anagrafica-email-testi", companyId],
+    enabled: open && !!companyId,
     staleTime: 5 * 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("anagrafica_azienda")
         .select("ragione_sociale, email_oggetto_default, email_messaggio_default")
+        .eq("company_id", companyId!)
         .limit(1)
         .maybeSingle();
       if (error) throw error;

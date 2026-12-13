@@ -142,6 +142,48 @@ function migrazioniNuove(): { nome: string; testo: string; codice: string }[] {
     });
 }
 
+// Le tabelle hanno regole specifiche. Riconoscerle solo se la
+// migrazione definisce esattamente il perimetro di lettura previsto.
+function verificaRegolaEsplicita(nome: string, testo: string): boolean {
+  const policies = new Map<string, string[]>([
+    ["admin_client_owner_audit", []],
+    ["admin_client_owners", [
+      "create policy admin_client_owners_read on public.admin_client_owners for select to authenticated using (public.has_role(auth.uid(),'super_admin'::public.app_role));",
+    ]],
+    ["task_transitions", [
+      "create policy read_task_transitions on public.task_transitions for select to authenticated using( company_id=public.get_effective_company_id() and public.utente_bloccato() is false and public.utente_e_cliente_esterno() is false and exists(select 1 from public.tasks t where t.id=task_id and t.company_id=task_transitions.company_id));",
+    ]],
+  ]);
+  const pair = [
+    ["wa_care_block", "wa_care_inbox"],
+    ["wa_care_events", "wa_care_answers"],
+  ].find(group => group.includes(nome));
+  if (pair) {
+    const source = senzaCommenti(testo).toLowerCase().replace(/\s+/g, " ");
+    const tables = pair.map(t => "public." + t).join(",");
+    expect(source).toContain("alter table public." + nome + " enable row level security;");
+    expect(source).toContain("revoke all on " + tables + " from public,anon,authenticated;");
+    expect((source.match(/create policy [^;]+;/g) ?? []).filter(p => p.includes("public." + nome))).toEqual([]);
+    const grants = (source.match(/grant [^;]+;/g) ?? []).filter(g => g.includes("public." + nome));
+    expect(grants).toEqual(pair[0] === "wa_care_block"
+      ? ["grant select,insert,update,delete on " + tables + " to service_role;"]
+      : []);
+    return true;
+  }
+  const expected = policies.get(nome);
+  if (!expected) return false;
+  const sql = senzaCommenti(testo).replace(/\s+/g, " ").toLowerCase();
+  const table = "public." + nome;
+  expect(sql).toContain("alter table " + table + " enable row level security;");
+  expect(sql.replace(/,\s*/g, ",")).toContain("revoke all on " + table + " from public,anon,authenticated;");
+  const onTable = (statement: string) => statement.includes(" on " + table + " ");
+  expect((sql.match(/create policy [^;]+;/g) ?? []).filter(onTable)).toEqual(expected);
+  expect((sql.match(/grant [^;]+;/g) ?? []).filter(onTable)).toEqual(
+    expected.length ? ["grant select on " + table + " to authenticated;"] : [],
+  );
+  return true;
+}
+
 describe("le novità nascono con un permesso", () => {
   it("ogni pagina dell'azienda ha un permesso o è scritta tra quelle per tutti", () => {
     const scoperte = rotteSenzaPermesso(ROTTE).filter((r) => !ROTTE_PER_TUTTI.has(r));
@@ -175,7 +217,7 @@ describe("le novità nascono con un permesso", () => {
         // ruolo nelle gare, accesso commerciale). Provati sul database con un cliente esterno
         // (0 righe) e con il titolare di un'altra azienda (nessuna riga estranea).
         const controllata = /has_permission|puo_vedere_finanza|puo_vedere_commessa|puo_modificare_commessa|e_amministratore_di|aziende_con_permesso|aziende_area|contabilita_puo_leggere|puo_vedere_scadenze|puo_vedere_costi|puo_vedere_persone|puo_gestire_documento_fiscale|puo_gestire_importazione|commercial_ancestor_access|fv_bollette_accesso|\brole_for\(/.test(testo);
-        const verificata = m[1] in TABELLE_VERIFICATE;
+        const verificata = m[1] in TABELLE_VERIFICATE || verificaRegolaEsplicita(m[1], testo);
         expect(dichiarata || controllata || verificata, `${nome}: la tabella ${m[1]} non dice chi può vederla`).toBe(true);
       }
     }

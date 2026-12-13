@@ -143,21 +143,22 @@ function useScadenzeIncassoPiano(companyId: string | undefined, reale: RealePian
  * ripartiscono per importo, senza errori.
  */
 export function useUnitaGenerale(generaleId: string | undefined, figlieIds: string[], enabled = true) {
+  const companyId = useAuth().effectiveCompany?.id;
   const chiave = [...figlieIds].sort().join(",");
   return useQuery({
-    queryKey: [...chiaviPiano.unita(generaleId), chiave],
-    enabled: !!generaleId && enabled && figlieIds.length > 0,
+    queryKey: [...chiaviPiano.unita(generaleId), chiave, companyId],
+    enabled: !!companyId && !!generaleId && enabled && figlieIds.length > 0,
     staleTime: 5 * 60_000,
     meta: { silent: true },
     queryFn: async (): Promise<Map<string, DatiUnita> | null> => {
       try {
         let { data, error } = await db.from("unita_immobiliari")
-          .select("*,movimenti:unita_movimenti!unita_movimenti_unita_id_fkey(id)").in("order_id", figlieIds).limit(2000);
+          .select("*,movimenti:unita_movimenti!unita_movimenti_unita_id_fkey(id)").eq("company_id", companyId).in("order_id", figlieIds).limit(2000);
         if (error?.code === "PGRST200") {
-          ({ data, error } = await db.from("unita_immobiliari").select("*").in("order_id", figlieIds).limit(2000));
+          ({ data, error } = await db.from("unita_immobiliari").select("*").eq("company_id", companyId).in("order_id", figlieIds).limit(2000));
         }
         if (error?.code === "42703") {
-          ({ data, error } = await db.from("unita_immobiliari").select("*").limit(2000));
+          ({ data, error } = await db.from("unita_immobiliari").select("*").eq("company_id", companyId).limit(2000));
         }
         if (error) return null;
         const mappa = leggiUnita(data);

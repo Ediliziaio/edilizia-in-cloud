@@ -112,13 +112,13 @@ export default function ContrattoCommittentePagina() {
   });
   // Oggetto, luogo e firmatario: finché le colonne non ci sono, la pagina funziona senza.
   const { data: campiLavori = false } = useQuery({
-    queryKey: ["appalto-contratti-campi-lavori"], staleTime: 10 * 60_000,
-    queryFn: async () => !(await db.from("appalto_contratti").select("oggetto_lavori").limit(1)).error,
+    queryKey: ["appalto-contratti-campi-lavori", companyId], enabled: !!companyId, staleTime: 10 * 60_000,
+    queryFn: async () => !(await db.from("appalto_contratti").select("oggetto_lavori", { head: true }).eq("company_id", companyId).limit(1)).error,
   });
   const contratto = useQuery({
-    queryKey: ["appalto-contratto", contrattoId], enabled: !nuovo,
+    queryKey: ["appalto-contratto", contrattoId, companyId, id], enabled: !nuovo && !!id && !!companyId && !!contrattoId,
     queryFn: async () => {
-      const { data, error } = await db.from("appalto_contratti").select("*").eq("id", contrattoId).eq("committente_id", id).maybeSingle();
+      const { data, error } = await db.from("appalto_contratti").select("*").eq("company_id", companyId).eq("id", contrattoId).eq("committente_id", id).maybeSingle();
       if (error) throw error;
       return data as Record<string, unknown> | null;
     },
@@ -240,7 +240,7 @@ export default function ContrattoCommittentePagina() {
         riferimento_committente: b.riferimento_committente.trim() || null, condizioni: b.condizioni.trim() || null,
         ...(campiLavori ? { oggetto_lavori: b.oggetto_lavori.trim() || null, luogo_lavori: b.luogo_lavori.trim() || null, firmatario_committente: b.firmatario_committente.trim() || null } : {}),
       };
-      const salvato = nuovo ? await db.from("appalto_contratti").insert(riga).select("id").single() : await db.from("appalto_contratti").update(riga).eq("id", contrattoId).select("id").single();
+      const salvato = nuovo ? await db.from("appalto_contratti").insert(riga).select("id").single() : await db.from("appalto_contratti").update(riga).eq("company_id", companyId).eq("committente_id", id).eq("id", contrattoId).select("id").single();
       if (salvato.error) throw salvato.error;
       const idContratto = salvato.data.id as string;
       if (vedeImporti) {
