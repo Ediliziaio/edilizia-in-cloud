@@ -73136,5 +73136,17 @@ const dizionario: Dizionario = {
   "Eliminazioni": "Ștergeri",
   "Nessuna operazione registrata per questa selezione.": "Nu există operațiuni înregistrate pentru această selecție.",
   "Orari di Roma. Il registro mostra le operazioni salvate nei moduli collegati. Il lavoro svolto fuori dal gestionale può non comparire.": "Ora Romei. Registrul arată operațiunile salvate în modulele conectate. Lucrările efectuate în afara sistemului pot să nu apară.",
+  "Ricorrenti aziendali": "Cheltuieli recurente ale firmei",
+  "Composizione delle uscite": "Structura ieșirilor",
+  "Uscite stimate incluse": "Ieșiri estimate incluse",
+  "Uscite non stimate incluse": "Ieșiri neestimate incluse",
+  "movimenti": "mișcări",
+  "Importi già compresi nel piano filtrato. Il riparto dei costi di struttura non genera altre uscite.": "Sumele sunt deja incluse în planul filtrat. Repartizarea cheltuielilor generale nu generează alte ieșiri.",
+  "Nessuna nuova scadenza nel periodo.": "Nicio scadență nouă în această perioadă.",
+  "Solo le voci con auto attivo generano scadenze per il mese corrente e i due successivi. Le altre restano stime nel previsionale.": "Doar pozițiile automate generează scadențe pentru luna curentă și următoarele două. Celelalte rămân estimări în prognoză.",
+  "Genera per le voci automatiche": "Generează pentru pozițiile automate",
+  "Costi incompleti. Verifica le fonti prima di usare i totali.": "Costuri incomplete. Verifică sursele înainte de a folosi totalurile.",
+  "Uscite non stimate nel piano": "Ieșiri neestimate în plan",
+  "Uscite stimate nel piano": "Ieșiri estimate în plan",
 };
 export default dizionario;

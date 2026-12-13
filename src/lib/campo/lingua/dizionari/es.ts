@@ -72824,5 +72824,17 @@ const dizionario: Dizionario = {
   "Eliminazioni": "Eliminaciones",
   "Nessuna operazione registrata per questa selezione.": "No hay operaciones registradas para esta selección.",
   "Orari di Roma. Il registro mostra le operazioni salvate nei moduli collegati. Il lavoro svolto fuori dal gestionale può non comparire.": "Hora de Roma. El registro muestra las operaciones guardadas en los módulos conectados. El trabajo realizado fuera del sistema puede no aparecer.",
+  "Ricorrenti aziendali": "Gastos recurrentes de la empresa",
+  "Composizione delle uscite": "Desglose de salidas",
+  "Uscite stimate incluse": "Salidas estimadas incluidas",
+  "Uscite non stimate incluse": "Salidas no estimadas incluidas",
+  "movimenti": "movimientos",
+  "Importi già compresi nel piano filtrato. Il riparto dei costi di struttura non genera altre uscite.": "Importes ya incluidos en el plan filtrado. El reparto de los gastos generales no genera otras salidas.",
+  "Nessuna nuova scadenza nel periodo.": "No hay nuevos vencimientos en el período.",
+  "Solo le voci con auto attivo generano scadenze per il mese corrente e i due successivi. Le altre restano stime nel previsionale.": "Solo las partidas automáticas generan vencimientos para este mes y los dos siguientes. Las demás siguen siendo estimaciones en la previsión.",
+  "Genera per le voci automatiche": "Generar para las partidas automáticas",
+  "Costi incompleti. Verifica le fonti prima di usare i totali.": "Costes incompletos. Revisa las fuentes antes de usar los totales.",
+  "Uscite non stimate nel piano": "Salidas no estimadas del plan",
+  "Uscite stimate nel piano": "Salidas estimadas del plan",
 };
 export default dizionario;

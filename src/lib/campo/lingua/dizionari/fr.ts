@@ -72824,5 +72824,17 @@ const dizionario: Dizionario = {
   "Eliminazioni": "Suppressions",
   "Nessuna operazione registrata per questa selezione.": "Aucune opération enregistrée pour cette sélection.",
   "Orari di Roma. Il registro mostra le operazioni salvate nei moduli collegati. Il lavoro svolto fuori dal gestionale può non comparire.": "Heure de Rome. Le journal affiche les opérations enregistrées dans les modules connectés. Les travaux réalisés en dehors du logiciel peuvent ne pas apparaître.",
+  "Ricorrenti aziendali": "Charges récurrentes de l’entreprise",
+  "Composizione delle uscite": "Répartition des décaissements",
+  "Uscite stimate incluse": "Décaissements estimés inclus",
+  "Uscite non stimate incluse": "Décaissements non estimés inclus",
+  "movimenti": "mouvements",
+  "Importi già compresi nel piano filtrato. Il riparto dei costi di struttura non genera altre uscite.": "Ces montants figurent déjà dans le plan filtré. La répartition des frais de structure ne crée aucun décaissement supplémentaire.",
+  "Nessuna nuova scadenza nel periodo.": "Aucune nouvelle échéance sur la période.",
+  "Solo le voci con auto attivo generano scadenze per il mese corrente e i due successivi. Le altre restano stime nel previsionale.": "Seules les lignes automatiques génèrent des échéances pour le mois en cours et les deux suivants. Les autres restent des estimations dans les prévisions.",
+  "Genera per le voci automatiche": "Générer pour les lignes automatiques",
+  "Costi incompleti. Verifica le fonti prima di usare i totali.": "Coûts incomplets. Vérifiez les sources avant d’utiliser les totaux.",
+  "Uscite non stimate nel piano": "Décaissements non estimés du plan",
+  "Uscite stimate nel piano": "Décaissements estimés du plan",
 };
 export default dizionario;

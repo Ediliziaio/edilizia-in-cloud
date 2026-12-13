@@ -72824,5 +72824,17 @@ const dizionario: Dizionario = {
   "Eliminazioni": "Gelöscht",
   "Nessuna operazione registrata per questa selezione.": "Keine Vorgänge für diese Auswahl erfasst.",
   "Orari di Roma. Il registro mostra le operazioni salvate nei moduli collegati. Il lavoro svolto fuori dal gestionale può non comparire.": "Ortszeit Rom. Das Protokoll zeigt gespeicherte Vorgänge in verbundenen Modulen. Arbeiten außerhalb der Software erscheinen möglicherweise nicht.",
+  "Ricorrenti aziendali": "Wiederkehrende Betriebsausgaben",
+  "Composizione delle uscite": "Aufteilung der Auszahlungen",
+  "Uscite stimate incluse": "Enthaltene geschätzte Auszahlungen",
+  "Uscite non stimate incluse": "Enthaltene nicht geschätzte Auszahlungen",
+  "movimenti": "Buchungen",
+  "Importi già compresi nel piano filtrato. Il riparto dei costi di struttura non genera altre uscite.": "Die Beträge sind im gefilterten Plan bereits enthalten. Die Gemeinkostenverteilung erzeugt keine weiteren Auszahlungen.",
+  "Nessuna nuova scadenza nel periodo.": "Keine neuen Fälligkeiten im Zeitraum.",
+  "Solo le voci con auto attivo generano scadenze per il mese corrente e i due successivi. Le altre restano stime nel previsionale.": "Nur automatische Posten erzeugen Fälligkeiten für diesen und die nächsten zwei Monate. Die übrigen bleiben Schätzungen in der Prognose.",
+  "Genera per le voci automatiche": "Für automatische Posten erstellen",
+  "Costi incompleti. Verifica le fonti prima di usare i totali.": "Unvollständige Kosten. Vor Verwendung der Summen die Quellen prüfen.",
+  "Uscite non stimate nel piano": "Nicht geschätzte Auszahlungen im Plan",
+  "Uscite stimate nel piano": "Geschätzte Auszahlungen im Plan",
 };
 export default dizionario;

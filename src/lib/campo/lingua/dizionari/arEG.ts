@@ -72824,5 +72824,17 @@ const dizionario: Dizionario = {
   "Eliminazioni": "عمليات الحذف",
   "Nessuna operazione registrata per questa selezione.": "لا توجد عمليات مسجلة لهذا الاختيار.",
   "Orari di Roma. Il registro mostra le operazioni salvate nei moduli collegati. Il lavoro svolto fuori dal gestionale può non comparire.": "بتوقيت روما. يعرض السجل العمليات المحفوظة في الوحدات المرتبطة. قد لا يظهر العمل المنجز خارج النظام.",
+  "Ricorrenti aziendali": "مصروفات الشركة المتكررة",
+  "Composizione delle uscite": "تفاصيل المدفوعات",
+  "Uscite stimate incluse": "المدفوعات التقديرية المشمولة",
+  "Uscite non stimate incluse": "المدفوعات غير التقديرية المشمولة",
+  "movimenti": "حركات",
+  "Importi già compresi nel piano filtrato. Il riparto dei costi di struttura non genera altre uscite.": "المبالغ مشمولة بالفعل في الخطة المفلترة. توزيع المصروفات العامة لا يضيف مدفوعات أخرى.",
+  "Nessuna nuova scadenza nel periodo.": "لا توجد استحقاقات جديدة في الفترة.",
+  "Solo le voci con auto attivo generano scadenze per il mese corrente e i due successivi. Le altre restano stime nel previsionale.": "البنود التلقائية فقط تنشئ استحقاقات للشهر الحالي والشهرين التاليين. وتبقى البنود الأخرى تقديرات في التوقعات.",
+  "Genera per le voci automatiche": "إنشاء استحقاقات للبنود التلقائية",
+  "Costi incompleti. Verifica le fonti prima di usare i totali.": "التكاليف غير مكتملة. راجع المصادر قبل استخدام الإجماليات.",
+  "Uscite non stimate nel piano": "المدفوعات غير التقديرية في الخطة",
+  "Uscite stimate nel piano": "المدفوعات التقديرية في الخطة",
 };
 export default dizionario;

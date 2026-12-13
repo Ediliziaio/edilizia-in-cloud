@@ -73116,5 +73116,17 @@ const dizionario: Dizionario = {
   "Eliminazioni": "Fshirje",
   "Nessuna operazione registrata per questa selezione.": "Nuk ka veprime të regjistruara për këtë përzgjedhje.",
   "Orari di Roma. Il registro mostra le operazioni salvate nei moduli collegati. Il lavoro svolto fuori dal gestionale può non comparire.": "Ora e Romës. Regjistri tregon veprimet e ruajtura në modulet e lidhura. Puna e bërë jashtë sistemit mund të mos shfaqet.",
+  "Ricorrenti aziendali": "Shpenzime të përsëritura të kompanisë",
+  "Composizione delle uscite": "Ndarja e daljeve",
+  "Uscite stimate incluse": "Dalje të vlerësuara të përfshira",
+  "Uscite non stimate incluse": "Dalje të pavlerësuara të përfshira",
+  "movimenti": "lëvizje",
+  "Importi già compresi nel piano filtrato. Il riparto dei costi di struttura non genera altre uscite.": "Shumat janë përfshirë tashmë në planin e filtruar. Ndarja e kostove të përgjithshme nuk krijon dalje të tjera.",
+  "Nessuna nuova scadenza nel periodo.": "Nuk ka afate të reja në këtë periudhë.",
+  "Solo le voci con auto attivo generano scadenze per il mese corrente e i due successivi. Le altre restano stime nel previsionale.": "Vetëm zërat automatikë krijojnë afate për këtë muaj dhe dy muajt e ardhshëm. Të tjerët mbeten vlerësime në parashikim.",
+  "Genera per le voci automatiche": "Gjenero për zërat automatikë",
+  "Costi incompleti. Verifica le fonti prima di usare i totali.": "Kosto të paplota. Kontrollo burimet para përdorimit të totaleve.",
+  "Uscite non stimate nel piano": "Dalje të pavlerësuara në plan",
+  "Uscite stimate nel piano": "Dalje të vlerësuara në plan",
 };
 export default dizionario;

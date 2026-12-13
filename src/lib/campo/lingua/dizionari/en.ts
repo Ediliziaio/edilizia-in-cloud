@@ -72824,5 +72824,17 @@ const dizionario: Dizionario = {
   "Eliminazioni": "Deleted",
   "Nessuna operazione registrata per questa selezione.": "No operations recorded for this selection.",
   "Orari di Roma. Il registro mostra le operazioni salvate nei moduli collegati. Il lavoro svolto fuori dal gestionale può non comparire.": "Rome time. The log shows saved operations in connected modules. Work done outside the system may not appear.",
+  "Ricorrenti aziendali": "Recurring company expenses",
+  "Composizione delle uscite": "Outflow breakdown",
+  "Uscite stimate incluse": "Estimated outflows included",
+  "Uscite non stimate incluse": "Non-estimated outflows included",
+  "movimenti": "transactions",
+  "Importi già compresi nel piano filtrato. Il riparto dei costi di struttura non genera altre uscite.": "These amounts are already included in the filtered plan. Allocating overhead adds no new outflows.",
+  "Nessuna nuova scadenza nel periodo.": "No new due dates in this period.",
+  "Solo le voci con auto attivo generano scadenze per il mese corrente e i due successivi. Le altre restano stime nel previsionale.": "Only items with automatic generation enabled create due dates for this month and the next two. The rest remain forecast estimates.",
+  "Genera per le voci automatiche": "Generate for automatic items",
+  "Costi incompleti. Verifica le fonti prima di usare i totali.": "Incomplete costs. Check the sources before using the totals.",
+  "Uscite non stimate nel piano": "Non-estimated outflows in plan",
+  "Uscite stimate nel piano": "Estimated outflows in plan",
 };
 export default dizionario;
