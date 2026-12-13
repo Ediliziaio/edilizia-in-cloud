@@ -1,4 +1,3 @@
-import { cn } from "@/lib/utils";
 import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { useAuth } from "@/contexts/AuthContext";
 import { useScopedStorage } from "@/hooks/warehouse/useScopedStorage";
@@ -884,7 +883,7 @@ function WarehousePage() {
 
       {isStockError && <Alert variant="destructive"><AlertTriangle className="h-4 w-4" /><AlertTitle>{t("Inventario non disponibile")}</AlertTitle><AlertDescription>{t("Articoli ed esportazione dell’inventario non sono aggiornati.")} <Button variant="outline" size="sm" onClick={() => void refetchStock()}>{t("Riprova inventario")}</Button></AlertDescription></Alert>}
 
-      <section aria-label={t("Riepilogo magazzino")} className={cn("space-y-3 print:hidden", gruppoAttivo === "preparare" && "rounded-xl bg-eic-navy-deep p-3 text-white")}>
+      <section aria-label={t("Riepilogo magazzino")} className="space-y-3 print:hidden">
         {riepilogoError && <Alert variant="destructive"><AlertDescription>
           {t("Riepilogo non aggiornato")} <Button variant="outline" size="sm" onClick={() => void refetchRiepilogo()}>{t("Riprova riepilogo")}</Button>
         </AlertDescription></Alert>}

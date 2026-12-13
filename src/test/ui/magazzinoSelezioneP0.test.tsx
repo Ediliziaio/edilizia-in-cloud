@@ -35,6 +35,21 @@ beforeEach(() => { state.azienda="demo"; localStorage.clear(); state.missing = f
 const mount = () => render(<MemoryRouter><WarehouseStockTab /></MemoryRouter>);
 
 describe("Selezione ed errori inventario P0", () => {
+  it("mantiene leggibile il nome completo e apre il dettaglio anche per nomi lunghi", () => {
+    const original = state.stock[0].name;
+    const name = "Caldaia a condensazione 24 kW con valvola di sicurezza e kit di montaggio";
+    try {
+      state.stock[0].name = name;
+      mount();
+      const button = screen.getByRole("button", { name: "Apri dettaglio " + name });
+      expect(button.getAttribute("title")).toBe(name);
+      fireEvent.click(button);
+      expect(screen.getByTestId("dettaglio-articolo-aperto")).toBeTruthy();
+    } finally {
+      state.stock[0].name = original;
+    }
+  });
+
   it("seleziona soltanto la pagina visibile e annulla la selezione passando alla successiva", () => {
     mount();
     fireEvent.click(screen.getByRole("checkbox", { name: "Seleziona tutti gli articoli di questa pagina" }));

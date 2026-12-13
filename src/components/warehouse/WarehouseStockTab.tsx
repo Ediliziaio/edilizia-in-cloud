@@ -1,3 +1,4 @@
+import "./WarehouseCompact.css";
 import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
 import { useEffect, useRef, useState, useMemo, useCallback, memo, lazy, Suspense, type ReactNode, type MouseEvent as ReactMouseEvent } from "react";
@@ -774,7 +775,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
         {/* Barra senza riquadro attorno (25/11/2026): 32px invece di 54, come le schede di Commesse. */}
         <div aria-label={t("Strumenti giacenze")} role="region" className="rounded-xl border bg-card p-2.5 shadow-sm">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:flex-wrap">
-            <div className={cn(RICERCA_BARRA, "col-span-2 max-sm:w-full")}>
+            <div className={cn(RICERCA_BARRA, "col-span-2 max-sm:w-full sm:w-auto sm:flex-[1_1_10rem] sm:max-w-72")}>
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input aria-label={t("Cerca articoli per nome o codice")} placeholder={t("Cerca per nome o codice...")} value={searchQuery} onChange={(e) => setSearchQueryWithReset(e.target.value)} className="h-8 pl-8 text-xs max-sm:h-11" />
             </div>
@@ -906,7 +907,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
             <Card className="hidden md:block">
               <CardContent className="p-0">
                 <BarraScorrimentoOrizzontale contenitore={tableContainer} className="mx-4 mt-3" />
-                <Table wrapperRef={setTableContainer} className="min-w-[860px]" wrapperClassName="max-h-[65vh]">
+                <Table wrapperRef={setTableContainer} className="warehouse-stock-table min-w-[860px]" wrapperClassName="max-h-[65vh]">
                   <TableHeader className="sticky top-0 z-10 bg-slate-50">
                     <TableRow className="[&>th]:h-9 [&>th]:whitespace-nowrap [&>th]:px-2 [&>th]:text-xs">
                       <TableHead className="sticky left-0 z-20 w-8 bg-slate-50">
@@ -1269,7 +1270,7 @@ function InArrivoNota({ inArrivo }: { inArrivo?: InArrivoArticolo }) {
       to={primo ? `/azienda/ordini-acquisto/${primo.id}` : "/azienda/ordini?tab=acquisto"}
       onClick={(e) => e.stopPropagation()}
       title={t("In arrivo da {elenco}", { elenco: String(elenco ?? "") })}
-      className="mt-0.5 block text-[10px] font-medium text-blue-700 hover:underline"
+      className="ms-1 inline-block text-[11px] font-medium text-blue-700 hover:underline"
     >
       +{inArrivo.ordini.length > 1 ? t("{quantita} in arrivo ({n} ordini)", { quantita: Number(inArrivo.quantita.toFixed(2)), n: inArrivo.ordini.length }) : t("{quantita} in arrivo", { quantita: Number(inArrivo.quantita.toFixed(2)) })}
     </Link>
@@ -1313,14 +1314,16 @@ const DraggableStockRow = memo(function DraggableStockRow({
         )}
       </TableCell>
       <TableCell className={cn("sticky left-8 z-10 shadow-[1px_0_0_hsl(var(--border))] group-hover:bg-muted", isLow ? "bg-amber-50" : "bg-card")}>
-        <div className="flex items-center gap-1.5">
-          {!readOnly && hasSections && <button type="button" className="cursor-grab text-muted-foreground active:cursor-grabbing" aria-label={t("Trascina {name}", { name: String(item.name ?? "") })} {...listeners} {...attributes}><GripVertical className="h-3.5 w-3.5" /></button>}
-          <button type="button" className="line-clamp-2 max-w-[270px] whitespace-normal break-words text-left font-semibold leading-5 text-foreground hover:text-primary hover:underline 2xl:max-w-[380px]" onClick={onHistory}
+        <div className="warehouse-stock-name flex items-center gap-1.5">
+          {!readOnly && hasSections && <button type="button" className="shrink-0 cursor-grab text-muted-foreground active:cursor-grabbing" aria-label={t("Trascina {name}", { name: String(item.name ?? "") })} {...listeners} {...attributes}><GripVertical className="h-3.5 w-3.5" /></button>}
+          <button type="button" className="min-w-0 truncate text-left font-medium text-foreground hover:text-primary hover:underline" onClick={onHistory}
             title={item.description ? `${item.name} — ${item.description}` : item.name}
             aria-label={t("Apri dettaglio {name}", { name: String(item.name ?? "") })}>{item.name}</button>
           {item.tracking_mode === "serialized" && <Badge variant="outline" className="px-1 py-0 font-mono text-[9px]" title={t("· Con matricola")}>SER</Badge>}
+          {!optionalColumns.includes("code") && (item.internal_code || item.barcode) && (
+            <span className="max-w-[35%] shrink-0 truncate font-mono text-xs text-muted-foreground" title={item.internal_code || item.barcode || ""}>{item.internal_code || item.barcode}</span>
+          )}
         </div>
-        {!optionalColumns.includes("code") && (item.internal_code || item.barcode) && <span className="mt-0.5 block max-w-[230px] truncate text-xs text-muted-foreground">{item.internal_code || item.barcode}</span>}
       </TableCell>
       {optionalColumns.includes("code") && <TableCell>
         {item.internal_code || item.barcode ? (
@@ -1334,9 +1337,9 @@ const DraggableStockRow = memo(function DraggableStockRow({
       {hasSections && optionalColumns.includes("zone") && (
         <TableCell>
           {section ? (
-            <span className="inline-flex items-center gap-1 text-xs">
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: section.color }} />
-              {section.name}
+            <span className="flex max-w-24 items-center gap-1 text-xs" title={section.name}>
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: section.color }} />
+              <span className="truncate">{section.name}</span>
             </span>
           ) : (
             <span className="text-xs text-muted-foreground">—</span>
