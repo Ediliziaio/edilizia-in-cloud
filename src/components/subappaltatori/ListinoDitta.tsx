@@ -22,6 +22,7 @@ import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatCurrency } from "@/lib/formatters";
+import { unitaPerListino } from "@/lib/subappaltatori/abbinamentoListino";
 import { costoTariffa, unitaTariffa } from "@/lib/listino/costoTariffa";
 import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 import { parseAssignmentAmount } from "@/lib/orders/assignmentAmounts";
@@ -40,11 +41,12 @@ interface VoceListino {
   external_team_id: string | null; subappaltatore_id: string | null;
 }
 
-/** Le unità di una voce nuova: quella di fatturazione e la colonna vecchia `unita` che il database vuole. */
 const UNITA_VOCE_NUOVA = [
-  { valore: "mq", legacy: "mq", nome: "mq" }, { valore: "ml", legacy: "ml", nome: "ml" },
-  { valore: "mc", legacy: "mc", nome: "mc" }, { valore: "pz", legacy: "pz", nome: "pezzo" },
-  { valore: "h", legacy: "h", nome: "ora" }, { valore: "a_corpo", legacy: "fisso", nome: "a corpo" },
+  { valore: "mq", nome: "mq" }, { valore: "ml", nome: "ml" },
+  { valore: "mc", nome: "mc" }, { valore: "pz", nome: "pezzo" },
+  { valore: "h", nome: "ora" }, { valore: "gg", nome: "giornata" },
+  { valore: "mese", nome: "mese" }, { valore: "kg", nome: "kg" },
+  { valore: "km", nome: "km" }, { valore: "a_corpo", nome: "a corpo" },
 ] as const;
 
 const data = (d: string | null) => (d ? d.split("-").reverse().join("/") : "");
@@ -287,11 +289,12 @@ function VoceSuaDialog({ anagraficaId, nomeDitta, validoDal, onChiudi, onCreata 
   const crea = useMutation({
     mutationFn: async () => {
       if (errore || costo == null) throw new Error(errore ?? "Dati mancanti.");
-      const u = UNITA_VOCE_NUOVA.find((x) => x.valore === unita)!;
+      const u = unitaPerListino(unita);
+      if (!u) throw new Error("Unità di misura non valida");
       const { error } = await db.rpc("listino_ditta_salva", {
         p_subappaltatore: anagraficaId, p_valido_dal: validoDal,
         p_righe: [{ tariffa_id: crypto.randomUUID(), costo, atteso: null,
-          nuova: { nome: nome.trim(), unita: u.legacy, unita_fatturazione: u.valore } }],
+          nuova: { nome: nome.trim(), ...u } }],
       });
       if (error) throw error;
     },

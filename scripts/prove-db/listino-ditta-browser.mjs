@@ -65,10 +65,13 @@ try {
   const click = name => page.getByRole("button",{name,exact:true}).click();
   await click("Voce sua");
   await page.getByLabel("Nome",{exact:true}).fill("Demolizione");
+  await page.getByRole("dialog").getByRole("combobox").click();
+  await page.getByRole("option", {name:"giornata",exact:true}).click();
   await page.getByLabel("Prezzo della ditta",{exact:true}).fill("12,50");
   await click("Aggiungi");
   const campo = page.getByLabel("Prezzo di Beta per Demolizione");
   await campo.waitFor();
+  assert.equal(sql("select unita_fatturazione from tariffe_aziendali where nome='Demolizione';"),"gg");
   assert.equal(await campo.inputValue(),"12,50");
   await campo.fill("15,25");
   await click("Salva il listino");
