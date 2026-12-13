@@ -411,6 +411,7 @@ export const blogPostsTemplateGratis: BlogPost[] = [
         type: "intro",
         body: "Il progettista cambia i disegni. Il cliente cambia i sanitari. Tu riapri il foglio: terza revisione, e il totale in fondo è rimasto alla prima. Fare un computo metrico gratis si può: bastano un foglio di calcolo impostato bene, il prezzario regionale scaricabile senza costi e un metodo di misurazione ordinato. Qui trovi come strutturare il computo, dove scaricare i prezzi ufficiali e i tre punti esatti in cui gli strumenti gratuiti si rompono. Perché è in quei tre punti che il margine se ne va.",
       },
+      {"type": "section", "heading": "Un esempio di computo con due aperture", "body": "Per una parete larga 6 metri e alta 2,80 parti da 16,80 m². Una porta da 0,90 per 2,10 e una finestra da 1,20 per 1,50 occupano 3,69 m². La superficie geometrica netta è 13,11 m². A 24 €/m² ottieni 314,64 €. Conserva le misure lorde e le detrazioni in colonne separate per poter applicare il criterio di misurazione previsto dal capitolato.\n\n[Organizzare le lavorazioni dopo il computo](/blog/come-organizzare-cantiere-edile/)"},
       {
         type: "section",
         heading: "I Tre Strumenti Gratuiti che Funzionano Davvero",
@@ -551,6 +552,7 @@ export const blogPostsTemplateGratis: BlogPost[] = [
         type: "intro",
         body: "Il tuo concorrente ha appena rifatto tutto: gestionale, tablet in cantiere, squadra formata. E una parte non l'ha pagata lui — gliel'ha coperta un bando. Gli incentivi per la digitalizzazione di un'impresa edile nel 2026 si dividono in cinque famiglie: crediti d'imposta nazionali per beni digitali, Nuova Sabatini, voucher delle Camere di Commercio, bandi regionali e fondi per la formazione. Qui trovi la mappa e il metodo, con una regola fissa: percentuali e scadenze si verificano sempre sul bando. Chi si digitalizza pagando tutto di tasca sua, spesso, non ha guardato in tempo.",
       },
+      {"type": "section", "heading": "Il progetto regge anche senza contributo?", "body": "Per il piano 2027 separa spese iniziali, canoni e ore interne. Con 2.400 € di avvio, 180 € al mese e 30 ore di formazione valorizzate a 28 €, il primo anno costa 5.400 €. Calcola prima il rientro sull’intero importo. Inserisci un eventuale contributo in uno scenario distinto, usando solo condizioni e tempi confermati per la tua impresa.\n\n[Simulare il calendario delle uscite](/blog/gestione-liquidita-impresa-edile/)"},
       {
         type: "section",
         heading: "Perché Qui Non Trovi Percentuali Precise",

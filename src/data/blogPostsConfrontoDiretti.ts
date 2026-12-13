@@ -48,6 +48,7 @@ export const blogPostsConfrontoDiretti: BlogPost[] = [
         body: "Stai valutando di passare da TeamSystem a Edilizia in Cloud? Prima di spostare un solo dato, scrivi quale lavoro vuoi far andare meglio: i preventivi, le ore della squadra, i costi della commessa, i SAL o il giro di carte fra cantiere e ufficio. Cambiare programma senza questa lista sposta il problema, non lo risolve.\n\nQuesta guida spiega come preparare il passaggio. Per confrontare i prodotti funzione per funzione usa il [confronto aggiornato fra Edilizia in Cloud e TeamSystem Construction](/confronto/vs-teamsystem/), con fonti ufficiali e domande da fare in demo. Siamo Edilizia in Cloud e siamo parte interessata: non presentiamo questa guida come una valutazione indipendente. Aggiornata a ottobre 2026.",
       },
       ...eicPuntiFermiSezioni,
+      {"type": "section", "heading": "Una prova identica da chiedere nelle due demo", "body": "Porta un ordine da 100 pezzi con 60 consegnati, 40 ancora attesi e una fattura riferita solo ai primi 60. Chiedi a entrambi i fornitori di mostrare quantità aperta, costo già registrato e impegno residuo. Fai poi spostare dieci pezzi su un secondo lavoro. Cronometra i passaggi e verifica che la quantità complessiva resti 100 anche dopo l’esportazione.\n\n[Preparare una prova con dati aziendali](/blog/digitalizzare-impresa-edile/)"},
       {
         type: "section",
         heading: "Prima di cambiare: quale prodotto TeamSystem usi davvero",
