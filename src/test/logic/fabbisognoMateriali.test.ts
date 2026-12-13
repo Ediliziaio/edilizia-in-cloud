@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { residuoConScorta, ripartiScorta } from "@/lib/acquisti/scortaCondivisa";
 import { quantitaDaOrdinare } from "@/lib/orders/createMaterialPurchaseOrder";
-import { giorniAlLimite, linkMateriali, raggruppaPerUrgenza, testoLimite, urgenza, type RigaFabbisogno } from "@/lib/acquisti/fabbisogno";
+import { selezionabile, giorniAlLimite, linkMateriali, raggruppaPerUrgenza, testoLimite, urgenza, type RigaFabbisogno } from "@/lib/acquisti/fabbisogno";
 
 const riga = (p: Partial<RigaFabbisogno>): RigaFabbisogno => ({
   order_item_id: "i", order_id: "o", commessa: "C-001", phase_id: "f", fase: "Isolamento", name: "EPS", unita_misura: "mq",
@@ -112,4 +112,18 @@ describe("Ripartizione tra cantieri", () => {
       expect(libera).toBeGreaterThanOrEqual(10);
     }
   });
+});
+
+it("separa la manodopera e le unità in conflitto dalle proposte di acquisto", () => {
+  const lavoro = riga({ name:"Manodopera posa e finiture", unita_misura:"a corpo" });
+  expect(urgenza(lavoro, oggi)).toBe("da_verificare");
+  expect(selezionabile(lavoro)).toBe(false);
+  expect(selezionabile(riga({ unita_diversa:true }))).toBe(false);
+  expect(selezionabile(riga({ name:"Viti per serramenti" }))).toBe(true);
+});
+
+it("non distribuisce infissi solo perché hanno lo stesso nome e la stessa misura", () => {
+  const a = riga({name:"Finestra PVC 2 ante 120x140",unita_misura:"pz",residuo:3});
+  const b = {...a,order_id:"b",order_item_id:"b",residuo:5};
+  expect(ripartiScorta([a,b],{quantity_available:15,min_stock_level:0,unita_misura:"pz"})).toBeNull();
 });

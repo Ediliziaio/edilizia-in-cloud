@@ -1,3 +1,4 @@
+import { leggiFabbisognoCompleto } from "@/lib/acquisti/pagineFabbisogno";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -30,8 +31,7 @@ const db = supabase as any;
 
 /**
  * I materiali ancora da ordinare (o da verificare) di tutte le commesse, solo
- * delle fasi validate dal tecnico, già ordinati per «entro quando». Una pagina
- * da 500 righe: oltre, il cruscotto lo dice.
+ * delle fasi validate dal tecnico, già ordinati per «entro quando». Le pagine sono lette prima di filtrare.
  */
 export function useFabbisognoMateriali(orderId?: string | null) {
   const { effectiveCompany } = useAuth();
@@ -42,21 +42,16 @@ export function useFabbisognoMateriali(orderId?: string | null) {
     staleTime: 60_000,
     queryFn: async (): Promise<RigaFabbisogno[]> => {
       // Una commessa sola (la finestra «Fabbisogno» dentro la commessa, 17/11/2026): tutte le sue
-      // righe, senza il tetto di 500 dell'azienda, con le stesse regole della pagina.
+      // righe, con le stesse regole della pagina.
       if (orderId) return conVerificheTecniche(await fabbisognoDellaCommessa(orderId), companyId!);
-      const { data, error } = await db.rpc("materiali_riconciliazione_azienda", {
-        p_company: companyId, p_solo_aperti: true, p_limite: 500, p_da: 0,
+      const righe = await leggiFabbisognoCompleto(async (offset, limite) => {
+        const { data, error } = await db.rpc("materiali_riconciliazione_azienda", {
+          p_company: companyId, p_solo_aperti: true, p_limite: limite, p_da: offset,
+        });
+        if (error) throw error;
+        if (!Array.isArray(data)) throw new Error("Elenco materiali non disponibile");
+        return data.map(daRiga);
       });
-      if (error) throw error;
-      const righe = ((data ?? []) as Array<Record<string, unknown>>).map((r) => ({
-        ...(r as unknown as RigaFabbisogno),
-        previsto: Number(r.previsto ?? 0),
-        ordinato: Number(r.ordinato ?? 0),
-        in_bozza: Number(r.in_bozza ?? 0),
-        ricevuto: Number(r.ricevuto ?? 0),
-        residuo: Number(r.residuo ?? 0),
-        eccedenza: Number(r.eccedenza ?? 0),
-      }));
       return conVerificheTecniche(righe, companyId!);
     },
   });

@@ -1,5 +1,5 @@
 import { unitaConsumoConfrontabile } from "@/lib/distinta/consumiMateriali";
-import type { RigaFabbisogno } from "./fabbisogno";
+import { manodoperaDaVerificare, type RigaFabbisogno } from "./fabbisogno";
 
 const q = (n: number) => Math.round(n * 1e6) / 1e6;
 const valido = (n: number | null): n is number => n !== null && Number.isFinite(n) && n >= 0;
@@ -20,6 +20,7 @@ export interface ScortaLibera {
 
 export function stessoConsumabile(righe: RigaFabbisogno[]) {
   const prima = righe[0];
+  if (righe.some(r => manodoperaDaVerificare(r) || /^(?:finestre|finestra|portafinestr[ae]|infiss[oi]|serrament[oi])\b|\bsu misura\b/i.test(r.name.trim()))) return false;
   return !!prima?.name.trim() && righe.every(r => r.name.trim().toLowerCase() === prima.name.trim().toLowerCase()
     && r.dati_verifica?.specifiche === prima.dati_verifica?.specifiche);
 }

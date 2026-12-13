@@ -13,7 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { loadMaterialCoverage } from "@/hooks/useMaterialProcurement";
 import { createMaterialPurchaseOrder } from "@/lib/orders/createMaterialPurchaseOrder";
 import { CAMPI_MATERIALE_ODA, pendingMaterials, type ProcurementItem } from "@/lib/orders/materialProcurement";
-import type { RigaFabbisogno } from "./fabbisogno";
+import { selezionabile, type RigaFabbisogno } from "./fabbisogno";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
 export interface GruppoOrdine {
@@ -26,7 +26,7 @@ export interface GruppoOrdine {
 
 /** Si può ordinare da qui: manca qualcosa e il fornitore c'è. */
 export function ordinabile(r: RigaFabbisogno): boolean {
-  return r.verifica_acquisto?.stato !== "da_verificare" && r.residuo > 0 && !!r.supplier_id && ["da_ordinare", "in_offerta"].includes(r.stato);
+  return r.verifica_acquisto?.stato !== "da_verificare" && !!r.supplier_id && selezionabile(r);
 }
 
 /** Le bozze da creare: una per commessa e fornitore, in ordine di commessa. */

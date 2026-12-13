@@ -25,7 +25,7 @@ import { ODA_STATI_EMESSI } from "@/lib/odaStatus";
 import { prezzoNetto } from "@/lib/procurement/spendAnalysis";
 import { ETICHETTA_LIVELLO, proponiFornitori, type AnagraficaFornitore, type FornitoreProposto, type ProvaAcquisto, type ProvaListino } from "@/lib/acquisti/fornitoriSuggeriti";
 import { gruppiDaOrdinare, ordinabile } from "@/lib/acquisti/ordinaDalFabbisogno";
-import { apertaFabbisogno, avanzamentoFasi, differenze, nomeBreve, ETICHETTA_URGENZA, linkMateriali, raggruppaPerFase, raggruppaPerUrgenza, selezionabile, testoLimite, urgenza, type RigaFabbisogno, type Urgenza } from "@/lib/acquisti/fabbisogno";
+import { manodoperaDaVerificare, apertaFabbisogno, avanzamentoFasi, differenze, nomeBreve, ETICHETTA_URGENZA, linkMateriali, raggruppaPerFase, raggruppaPerUrgenza, selezionabile, testoLimite, urgenza, type RigaFabbisogno, type Urgenza } from "@/lib/acquisti/fabbisogno";
 import { ETICHETTA_STATO_MATERIALE, type StatoMateriale } from "@/lib/distinta/statoMateriale";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -77,7 +77,7 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
   // 90.000px (collaudo 23/11/2026). Da tablet in su si vede tutto come prima.
   const telefono = useIsMobile(640);
   const [gruppiAperti, setGruppiAperti] = useState<Set<string>>(new Set());
-  const RIGHE_TELEFONO = 30;
+  const limiteGruppo = telefono ? 30 : 100;
   const { effectiveCompany } = useAuth();
   const qc = useQueryClient();
   const fornitoriAzienda = useQuery({
@@ -327,9 +327,6 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
         </>
       ) : (
         <>
-          {tutteLeRighe.length >= 500 && (
-            <p className="text-xs text-muted-foreground">{t("Si vedono i primi 500 materiali, i più urgenti: filtra per commessa o fornitore per gli altri.")}</p>
-          )}
           {(orderId ? raggruppaPerFase(filtrate, oggi).map((g) => ({ chiave: `fase-${g.fase}`, titolo: g.fase, righe: g.righe, ritardo: g.ritardo, settimana: g.settimana, colore: "" }))
             : gruppi.map((g) => ({ chiave: g.urgenza, titolo: t(ETICHETTA_URGENZA[g.urgenza]), righe: g.righe, ritardo: 0, settimana: 0, colore: COLORE[g.urgenza] })))
             .map((g) => {
@@ -347,12 +344,12 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
                   {g.settimana > 0 && <span className="rounded-full bg-amber-100 px-2 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">{t("{settimana} entro 7 giorni", { settimana: String(g.settimana ?? "") })}</span>}
                 </h2>
                 <ul className="divide-y">
-                  {(telefono && !gruppiAperti.has(g.chiave) ? g.righe.slice(0, RIGHE_TELEFONO) : g.righe).map((r) => (
+                  {(!gruppiAperti.has(g.chiave) ? g.righe.slice(0, limiteGruppo) : g.righe).map((r) => (
                     <Riga key={r.order_item_id} r={r} oggi={oggi} puoDatare={puoDatare} inCommessa={!!orderId}
                       scelta={puoScegliere && selezionabile(r) ? { si: scelti.has(r.order_item_id), cambia: (v) => cambia(r.order_item_id, v) } : null} />
                   ))}
                 </ul>
-                {telefono && !gruppiAperti.has(g.chiave) && g.righe.length > RIGHE_TELEFONO && (
+                {!gruppiAperti.has(g.chiave) && g.righe.length > limiteGruppo && (
                   <button type="button" onClick={() => setGruppiAperti((a) => new Set(a).add(g.chiave))}
                     className="w-full border-t px-3 py-2.5 text-sm font-medium text-primary">{t("Mostra tutti ({n})", { n: g.righe.length })}</button>
                 )}
@@ -624,6 +621,7 @@ function VerificaNelFabbisogno({ r }: { r: RigaFabbisogno }) {
   const t = useT();
   const [aperta, setAperta] = useState(false);
   const { canEditOrders } = usePermissions();
+  if (manodoperaDaVerificare(r)) return <span className="text-xs text-amber-800">{t("Possibile manodopera. Verifica la voce in commessa prima di acquistare materiali.")}</span>;
   if (r.verifica_acquisto?.stato !== "da_verificare") return null;
   return <span className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-amber-800">
     <span>{t("Quantità o prodotto da confermare")}</span>
@@ -663,7 +661,7 @@ function Riga({ r, oggi, puoDatare, scelta, inCommessa }: {
       </div>
       <div className="text-xs text-muted-foreground max-lg:col-span-2 max-lg:empty:hidden">
         {r.residuo > 0 ? (
-          <span>{t("Da ordinare")} <strong className="tabular-nums text-foreground">{numero(r.residuo)} {unita}</strong>{r.residuo !== r.previsto ? <>{" "}{t("su {previsto}", { previsto: String(numero(r.previsto) ?? "") })}</> : null}</span>
+          <span>{u === "da_verificare" ? t("Da verificare") : t("Da ordinare")} <strong className="tabular-nums text-foreground">{numero(r.residuo)} {unita}</strong>{r.residuo !== r.previsto ? <>{" "}{t("su {previsto}", { previsto: String(numero(r.previsto) ?? "") })}</> : null}</span>
         ) : r.eccedenza > 0 ? (
           <span className="text-violet-700 dark:text-violet-300">{t("Ordinati {eccedenza} {unita} in più del previsto", { eccedenza: String(numero(r.eccedenza) ?? ""), unita: String(unita ?? "") })}</span>
         ) : null}

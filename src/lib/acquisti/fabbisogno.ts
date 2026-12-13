@@ -36,6 +36,11 @@ export interface RigaFabbisogno {
   ordina_entro: string | null;
 }
 
+// Alcune importazioni storiche hanno assegnato natura materiale anche alle ore di posa.
+export function manodoperaDaVerificare(r: RigaFabbisogno): boolean {
+  return r.verifica_acquisto?.stato !== "confermata" && /^mano\s*d['’]?\s*opera\b/i.test(r.name.trim());
+}
+
 export type Urgenza = "ritardo" | "settimana" | "mese" | "dopo" | "senza_data" | "da_verificare";
 
 export const ETICHETTA_URGENZA: Record<Urgenza, string> = {
@@ -63,7 +68,7 @@ export function giorniAlLimite(ordinaEntro: string | null, oggi: string): number
  * ma qualcuno deve guardarla.
  */
 export function urgenza(r: RigaFabbisogno, oggi: string): Urgenza {
-  if (r.verifica_acquisto?.stato === "da_verificare") return "da_verificare";
+  if (manodoperaDaVerificare(r) || r.verifica_acquisto?.stato === "da_verificare") return "da_verificare";
   const daOrdinare = r.residuo > 0 && !["consegnato", "installato"].includes(r.stato);
   if (!daOrdinare) return "da_verificare";
   const g = giorniAlLimite(r.ordina_entro, oggi);
@@ -78,7 +83,8 @@ export function raggruppaPerUrgenza(righe: RigaFabbisogno[], oggi: string): Arra
   const gruppi = new Map<Urgenza, RigaFabbisogno[]>();
   for (const r of righe) {
     const u = urgenza(r, oggi);
-    gruppi.set(u, [...(gruppi.get(u) ?? []), r]);
+    if (!gruppi.has(u)) gruppi.set(u, []);
+    gruppi.get(u)!.push(r);
   }
   return ORDINE_URGENZA.filter((u) => gruppi.has(u)).map((u) => ({
     urgenza: u,
@@ -106,7 +112,7 @@ export function linkMateriali(r: Pick<RigaFabbisogno, "order_id" | "phase_id">):
 
 /** Selezionabile per assegnare il fornitore o ordinare: c'è ancora da ordinare e non è già in un ordine. */
 export function selezionabile(r: RigaFabbisogno): boolean {
-  return r.residuo > 0 && ["da_ordinare", "in_offerta"].includes(r.stato);
+  return !manodoperaDaVerificare(r) && !r.unita_diversa && r.residuo > 0 && ["da_ordinare", "in_offerta"].includes(r.stato);
 }
 
 /**

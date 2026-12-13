@@ -38,7 +38,7 @@ export function ScortaCondivisa({ azienda, righe }: { azienda: string; righe: Ri
         <DialogTitle>{t("Consumabili condivisi")}</DialogTitle>
         <DialogDescription>{t("Seleziona lo stesso materiale per più commesse. La simulazione usa le quantità ancora scoperte in ordine di utilizzo e preserva la scorta minima.")}</DialogDescription>
       </DialogHeader>
-      {!compatibili ? <p>{t("Seleziona un solo articolo con le stesse specifiche.")}</p>
+      {!compatibili ? <p>{t("Seleziona un solo articolo con le stesse specifiche. Escludi manodopera, serramenti e prodotti su misura.")}</p>
         : query.isFetching ? <p>{t("Controllo disponibilità…")}</p>
         : query.isError ? <p role="alert">{t("Disponibilità non verificata. Riapri la simulazione per riprovare.")}</p>
         : !query.data?.length ? <p>{t("Nessuna scorta condivisa con questo nome nei depositi accessibili.")}</p>

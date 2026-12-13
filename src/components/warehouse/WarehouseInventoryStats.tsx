@@ -96,7 +96,7 @@ export default function WarehouseInventoryStats({ riepilogo, visibleCards, onCar
       key: "incoming_7d" as const,
       label: t("In arrivo"),
       value: String(inArrivo),
-      hint: inArrivo > 0 ? t("articoli negli ordini fornitore aperti") : t("nessun ordine aperto"),
+      hint: inArrivo > 0 ? t("articoli negli ordini fornitore aperti") : t("nessun arrivo previsto dagli ordini emessi"),
       icon: Truck,
       accent: "blue" as const,
     },
