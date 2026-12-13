@@ -40,6 +40,15 @@ function Telefono({ schema, tipo, ruolo, momento, ufficio, modifiche, cambia }: 
   const perFase = campi.filter(c => c.livello === "fase");
   if (tipo === "verbale" && !ufficio && !schema.dal_cantiere) return <p className="text-sm">{t("Questo verbale si compila solo in ufficio.")}</p>;
   const parti = BLOCCHI_STANDARD.filter(b => schema.blocchi[b]);
+  const esempi = {
+    fasi: t("Posa"),
+    avanzamento: "65%",
+    materiali: schema.materiali?.unita.length ? "3 " + schema.materiali.unita[0] : t("Collante · 3 sacchi"),
+    mezzi: [t("Sollevatore"), schema.rilevazioni_mezzi?.ore && "2 h",
+      schema.rilevazioni_mezzi?.consumo && t("8 L consumati"), schema.rilevazioni_mezzi?.litri && t("20 L riforniti")].filter(Boolean).join(" · "),
+    foto: t("2 foto"),
+    straordinario: "0 h",
+  };
   return (
     <div className="mx-auto w-full max-w-sm space-y-3 rounded-2xl border bg-background p-3 shadow-sm">
       {ufficio && <p className="text-xs font-medium text-muted-foreground">{t("Operatore di esempio · Bozza")}</p>}
@@ -50,8 +59,9 @@ function Telefono({ schema, tipo, ruolo, momento, ufficio, modifiche, cambia }: 
         <li className="border-b py-1"><span>{t("Descrizione dei lavori")}</span>
           <p className="text-xs text-muted-foreground">{t("Esempio: posa completata al primo piano.")}</p></li>
         {parti.map(b => (
-          <li key={b} className="flex justify-between border-b py-1 text-muted-foreground">
-            <span>{t(NOMI_BLOCCHI[b])}</span><span className="text-xs">{t("acceso")}</span>
+          <li key={b} className="flex items-baseline justify-between gap-3 border-b py-1">
+            <span>{t(NOMI_BLOCCHI[b])}</span>
+            <span className="max-w-[55%] text-right text-xs text-muted-foreground">{esempi[b]}</span>
           </li>
         ))}
       </ul></>}
@@ -186,7 +196,7 @@ export function VistaModulo({ schema, nome, tipo = "rapportino" }: Parametri) {
   const cambia = (k:string, v:unknown) => aggiorna(m => ({...m,[k]:v}));
   const contesto = { schema, nome, tipo, modifiche, cambia, ruolo: tipo === "verbale" ? "capo" as const : ruolo, momento: tipo === "verbale" ? "fine_lavori" as const : momento };
   return <div className="space-y-3 break-words">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="modulo-viste flex flex-wrap items-center gap-2">
           <div className="flex flex-wrap gap-1 rounded-lg bg-muted p-1" role="group" aria-label={t("Vista")}>
             <Button type="button" size="sm" className="h-7" variant={vista === "telefono" ? "secondary" : "ghost"}
               aria-pressed={vista === "telefono"} onClick={() => setVista("telefono")}>

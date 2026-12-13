@@ -1,9 +1,9 @@
+import "./ModuliCantiereConfig.css";
 import { RILEVAZIONI_MEZZI } from "@/lib/campo/rilevazioniMezzi";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Impostazioni → Rapportini e presenze: quali parti del rapportino usa l'azienda, i suoi campi e i modelli di verbale.
- * Si salva a parte dalle regole del flusso, perché è un altro documento. Da telefono non c'è: si configura da tablet o
- * computer, il telefono compila.
+ * La pagina integrata permette di provare il modulo anche da telefono.
  *
  * Un campo che ha già dati non cambia tipo e, eliminandolo, si archivia: i documenti scritti restano leggibili.
  */
@@ -152,7 +152,7 @@ export function EditorCampi({ tipoModulo, campi, uso, bloccato, onChange }: {
               </Button>
               {!aperto && riassunto(c) && <span className="text-xs text-muted-foreground">{riassunto(c)}</span>}
             </div>
-            {aperto && <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
+            {aperto && <div className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))]">
               {c.tipo === "number" && <label className="grid gap-1 text-xs text-muted-foreground">{tr("Unità")}
                 <Input aria-label={tr("Unità del campo {n}", { n: String(n ?? "") })} value={c.unita ?? ""} maxLength={12} disabled={bloccato} onChange={e => cambia(i, { unita: e.target.value || undefined })} className="h-9" />
               </label>}
@@ -256,7 +256,7 @@ function EditorMateriali({ config, bloccato, onChange }: {
           </Button>}
         </div>}
       </div>
-      <div className="grid gap-1 sm:grid-cols-2">
+      <div className="grid gap-x-6 gap-y-1 [grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))]">
         <label className="flex min-h-10 items-center justify-between gap-3 text-sm">
           {tr("Quantità obbligatoria")}
           <Switch aria-label={tr("Quantità obbligatoria")} checked={config.quantita_obbligatoria} disabled={bloccato}
@@ -473,18 +473,30 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato, bloccatoDaPag
     </div>
   );
 
-  const anteprima = onStato && corrente && <aside className="min-w-0 space-y-3 rounded-xl border bg-muted/20 p-3 xl:sticky xl:top-32 xl:max-h-[calc(100vh-12rem)] xl:overflow-y-auto">
-    <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><strong className="break-all">{corrente.nome}</strong>
-      <span className="rounded-full bg-secondary px-2 py-1 text-xs">{t("Dati di esempio")}</span></div>
-    <VistaModulo key={corrente.id ?? "nuovo"} schema={corrente.schema} nome={corrente.nome} tipo={tipo} />
+  const anteprima = onStato && corrente && <aside aria-label={t("Anteprima")} className="modulo-risultato min-w-0 rounded-xl border bg-muted/30">
+    <div className="flex items-center justify-between gap-2 border-b bg-background px-4 py-3">
+      <div className="min-w-0">
+        <h3 className="truncate text-sm font-semibold">{corrente.nome || t("Anteprima")}</h3>
+        <span className="text-xs text-muted-foreground">{t("Dati di esempio")}</span>
+      </div>
+      <span className={tipo === "rapportino" ? "modulo-espandi" : undefined}><AnteprimaModuloDialog tipo={tipo} schema={corrente.schema} nome={corrente.nome} /></span>
+    </div>
+    <div className="p-3">
+      <VistaModulo key={corrente.id ?? "nuovo"} schema={corrente.schema} nome={corrente.nome} tipo={tipo} />
+    </div>
   </aside>;
-  const griglia = onStato ? "grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)]" : "";
+  const griglia = onStato ? "modulo-con-anteprima" : "";
   const avvisoUso = erroreUso && <Alert variant="destructive"><AlertDescription>
     {t("Non riesco a verificare quali campi sono già in uso.")} <Button type="button" variant="outline" onClick={() => rileggiUso()}>{t("Riprova")}</Button>
   </AlertDescription></Alert>;
   if (tipo === "rapportino" && corrente) {
     return (
+      <div className={onStato ? "modulo-spazio" : undefined}>
       <div className={griglia}>
+        {onStato && <div className="modulo-apri flex items-center justify-between gap-2 border-b bg-background py-2">
+          <span className="truncate text-sm font-semibold">{corrente.nome}</span>
+          <AnteprimaModuloDialog tipo={tipo} schema={corrente.schema} nome={corrente.nome} />
+        </div>}
         <div className="min-w-0 space-y-4">
         {avvisoUso}
         <SezioneImpostazione id="parti" titolo={t("Parti del rapportino")} evidenziata={evidenziate?.parti}
@@ -504,9 +516,9 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato, bloccatoDaPag
               <span className="text-xs text-muted-foreground">{t("Parti da un modello:")}</span>
               {modelli.map(p => <Button key={p.id} type="button" variant="outline" size="sm" className="h-8"
                 title={p.descrizione} aria-label={t("Parti dal modello {nome}", { nome: t(p.nome) })} disabled={bloccato} onClick={() => prendiPreset(p)}>{t(p.nome)}</Button>)}
-              <span className="ml-auto"><AnteprimaModuloDialog tipo={tipo} schema={corrente.schema} nome={corrente.nome} /></span>
+              {!onStato && <span className="ml-auto"><AnteprimaModuloDialog tipo={tipo} schema={corrente.schema} nome={corrente.nome} /></span>}
             </div>}
-            <ul className="grid gap-x-6 md:grid-cols-2">
+            <ul className="grid gap-x-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,max(13rem,45%)),1fr))]">
               <li className="flex min-h-11 items-center justify-between gap-3 border-b text-sm"><span>{t("Ore")}</span><span className="text-xs text-muted-foreground">{t("Sempre")}</span></li>
               <li className="flex min-h-11 items-center justify-between gap-3 border-b text-sm"><span>{t("Descrizione dei lavori")}</span><span className="text-xs text-muted-foreground">{t("Sempre")}</span></li>
               {(Object.keys(PARTI) as BloccoStandard[]).map(b => (
@@ -540,7 +552,7 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato, bloccatoDaPag
                 </label>
               </fieldset>
             )}
-            {corrente.schema.blocchi.mezzi && <fieldset className="grid gap-2 rounded-lg border px-3 pb-2 sm:grid-cols-2 xl:grid-cols-3">
+            {corrente.schema.blocchi.mezzi && <fieldset className="grid gap-x-6 gap-y-2 rounded-lg border px-3 pb-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))]">
               <legend className="px-1 text-sm font-medium">{t("Rilevazioni dei mezzi da cantiere")}</legend>
               {RILEVAZIONI_MEZZI.map(campo => <label key={campo.chiave} className="flex min-h-10 items-center justify-between gap-3 text-sm">
                 {campo.etichetta}
@@ -569,6 +581,7 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato, bloccatoDaPag
         </div>
         {anteprima}
       </div>
+      </div>
     );
   }
 
@@ -587,7 +600,7 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato, bloccatoDaPag
         )}
         {avvisoUso}
         {corrente && (
-          <div className={griglia}>
+          <div className={onStato ? "modulo-spazio" : undefined}><div className={griglia}>
           <div className="min-w-0 space-y-3">
             <div className="flex flex-wrap items-end gap-3">
               <label className="grid min-w-0 flex-1 sm:min-w-56 gap-1 text-xs text-muted-foreground">{t("Nome del modello")}
@@ -633,7 +646,7 @@ export function ModuliCantiereConfig({ tipo, evidenziate, onStato, bloccatoDaPag
             {barraSalva}
           </div>
           {anteprima}
-          </div>
+          </div></div>
         )}
       </div>
     </SezioneImpostazione>

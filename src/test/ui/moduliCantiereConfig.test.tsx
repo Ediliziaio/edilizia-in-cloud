@@ -417,3 +417,17 @@ it("riordina le voci del verbale senza perdere le precedenti e prepara un unico 
   await waitFor(()=>expect(prepara?.()).toMatchObject({id:"v1",tipo:"verbale",schema:{voci:["Maniglie","Vetri"]}}));
   expect(stato.salva).not.toHaveBeenCalled();
 });
+
+it("aggiorna l’anteprima laterale sulla bozza e conserva la vista senza salvare", () => {
+  render(<ModuliCantiereConfig tipo="rapportino" onStato={vi.fn()} />);
+  const lato = within(screen.getByRole("complementary", { name: "Anteprima" }));
+  expect(lato.getByText("Collante · 3 sacchi")).toBeVisible();
+  fireEvent.click(lato.getByRole("button", { name: "In ufficio" }));
+  const materiali = screen.getByRole("switch", { name: "Materiali" });
+  fireEvent.click(materiali);
+  expect(lato.queryByText("Collante · 3 sacchi")).toBeNull();
+  expect(lato.getByRole("button", { name: "In ufficio" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(materiali);
+  expect(lato.getByText("Collante · 3 sacchi")).toBeVisible();
+  expect(stato.salva).not.toHaveBeenCalled();
+});
