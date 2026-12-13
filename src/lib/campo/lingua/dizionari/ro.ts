@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "L'ultimo aggiornamento dei movimenti non è riuscito.": "Ultima actualizare a tranzacțiilor nu a reușit.",
+  "Ultimo tentativo: {valore}": "Ultima încercare: {valore}",
+  "Il conto è collegato ma la banca non ha ancora dato nessun movimento.": "Contul este conectat, dar banca nu a trimis încă nicio tranzacție.",
+  "Ultimo aggiornamento: {valore}": "Ultima actualizare: {valore}",
   "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "Nu ai selectat un contract în vigoare. Verifică valabilitatea prețurilor.",
   "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Lista nu este disponibilă. Încearcă din nou înainte de a folosi prețurile convenite.",
   "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Verifică prețul și cantitatea. Costul pe bucată trebuie să fie exact la cent.",

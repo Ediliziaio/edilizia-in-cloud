@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "L'ultimo aggiornamento dei movimenti non è riuscito.": "La dernière mise à jour des opérations a échoué.",
+  "Ultimo tentativo: {valore}": "Dernière tentative : {valore}",
+  "Il conto è collegato ma la banca non ha ancora dato nessun movimento.": "Le compte est connecté mais la banque n'a encore fourni aucune opération.",
+  "Ultimo aggiornamento: {valore}": "Dernière mise à jour : {valore}",
   "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "Aucun contrat en vigueur sélectionné. Vérifiez la validité des prix.",
   "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Tarif indisponible. Réessayez avant d’utiliser les prix convenus.",
   "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Vérifiez la quantité et le prix. Le coût par pièce doit être exact au centime.",

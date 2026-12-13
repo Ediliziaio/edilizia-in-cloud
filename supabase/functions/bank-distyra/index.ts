@@ -20,7 +20,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { verificaPermessoAzienda } from "../_shared/permessoAzienda.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
-import { contoDistyra, DistyraError, erroreDistyra, intestazioniPsu } from "../_shared/distyra.ts";
+import { contoDistyra, DistyraError, erroreDaRiprovare, erroreDistyra, intestazioniPsu } from "../_shared/distyra.ts";
 
 const BASE = "https://api.distyra.com";
 const PROVIDER = "distyra";
@@ -121,6 +121,19 @@ serveConMetricheRapida("bank-distyra", async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsH });
   let scheduledRun: string | null = null;
   let scheduledConnection: string | null = null;
+  /**
+   * Il registro della sincronizzazione (12/12/2026).
+   *
+   * Prima di oggi un aggiornamento manuale che falliva non lasciava NIENTE: ne' una
+   * riga in bank_sync_logs (la tabella c'era e non la scriveva nessuno), ne' un
+   * messaggio su bank_connections — quello lo scriveva solo il giro automatico.
+   * L'errore finiva in un toast che spariva, e la Tesoreria restava vuota senza
+   * dire perche'. Paving Stone e' rimasta cosi' una settimana: saldo aggiornato,
+   * zero movimenti, nessun segno di guasto da nessuna parte.
+   */
+  let registroSync: string | null = null;
+  let registroConnessione: string | null = null;
+  let registroAzienda: string | null = null;
   try {
     const corpo = await req.json().catch(() => ({})) as Record<string, any>;
     const azione = String(corpo.action ?? "");
@@ -229,6 +242,17 @@ serveConMetricheRapida("bank-distyra", async (req) => {
       const { data: conn, error: connectionError } = await qs.maybeSingle();
       if (connectionError) throw new Error("Impossibile leggere il collegamento bancario");
       if (!conn?.provider_connection_id) { if(scheduled) throw new Error("Collegamento non pronto"); return errorResponse("Collegamento non pronto", 409, corsH); }
+
+      // Da qui in poi ogni esito, buono o cattivo, finisce nel registro.
+      registroConnessione = conn.id; registroAzienda = companyId;
+      {
+        const { data: riga } = await admin.from("bank_sync_logs").insert({
+          company_id: companyId, connection_id: conn.id,
+          sync_type: scheduled ? "scheduled" : "manual", status: "running",
+          triggered_by: scheduled ? null : (userId || null),
+        }).select("id").maybeSingle();
+        registroSync = riga?.id ?? null;
+      }
 
       const { data: conti, error: accountsError } = await admin.from("bank_accounts")
         .select("id, external_account_id, distyra_completa_al").eq("connection_id", conn.id).eq("company_id", companyId).eq("is_active", true);
@@ -345,16 +369,45 @@ serveConMetricheRapida("bank-distyra", async (req) => {
         return n;
       };
 
+      /**
+       * Il primo scarico chiede tutto lo storico. Alcune banche non ce la fanno:
+       * il 12/12/2026 Banca Popolare dell'Alto Adige ha risposto `upstream_error`
+       * (502) a `history=all` per una settimana, su un conto il cui SALDO arrivava
+       * regolarmente. Siccome senza movimenti il cursore non avanza, il giro dopo e'
+       * di nuovo un «primo scarico»: la richiesta che fallisce era sempre la stessa e
+       * il conto non avrebbe mai visto un movimento. Quindi si ripiega su finestre
+       * piu' corte, e si tiene l'errore del primo tentativo per il registro.
+       */
+      const primoScarico = async (arricchisciSePossibile: boolean) => {
+        const tentativi: Array<{ par: Record<string, string>; arricchisci: boolean }> = [
+          { par: { history: "all" }, arricchisci: arricchisciSePossibile },
+          { par: { date_from: giorno(inizioGiro, -90) }, arricchisci: arricchisciSePossibile },
+          { par: { date_from: giorno(inizioGiro, -30) }, arricchisci: false },
+        ];
+        let primoErrore: unknown = null;
+        for (const t of tentativi) {
+          try { return await scarica(t.par, t.arricchisci); }
+          catch (e) {
+            if (!erroreDaRiprovare(e)) throw e;
+            primoErrore ??= e;
+            console.error("[bank-distyra] primo scarico rifiutato", { par: t.par, messaggio: e instanceof Error ? e.message : String(e) });
+          }
+        }
+        throw primoErrore;
+      };
+
       let scritti = 0;
       if (scheduled) {
         // Two scheduled rounds fit the four automatic reads: one balances call
         // and one transaction window per round (pagination remains provider-controlled).
-        scritti=await scarica(ultimoGiorno?{date_from:giorno(ultimoGiorno,-GIORNI_DI_SICUREZZA)}:{history:"all"},false);
+        scritti = ultimoGiorno
+          ? await scarica({ date_from: giorno(ultimoGiorno, -GIORNI_DI_SICUREZZA) }, false)
+          : await primoScarico(false);
       } else if (!ultimoGiorno) {
         // Primo scarico: tutto lo storico che la banca concede. Distyra arricchisce da se'
         // solo gli ultimi 90 giorni se non si chiede `enrich_history=all`, quindi il tetto
         // mensile non se ne va in una volta su anni di movimenti.
-        scritti = await scarica({ history: "all" }, true);
+        scritti = await primoScarico(true);
       } else {
         // I giorni nuovi, arricchiti una volta sola.
         scritti = await scarica({ date_from: giorno(ultimoGiorno, 1) }, true);
@@ -375,6 +428,19 @@ serveConMetricheRapida("bank-distyra", async (req) => {
       }
       const {error:syncError}=await admin.from("bank_connections").update({ last_sync_at: new Date().toISOString(), error_message:null }).eq("id", conn.id).eq("company_id",companyId);
       if(syncError) throw new Error("Movimenti salvati, ma aggiornamento dello stato non riuscito");
+      if (registroSync) {
+        // `empty` non e' un errore, ma non e' nemmeno un successo da dimenticare: e' un
+        // giro andato a buon fine che non ha portato niente, ed e' quello che il canarino
+        // guarda per dire «collegato da giorni e ancora zero movimenti».
+        const { count } = await admin.from("bank_transactions").select("id", { count: "exact", head: true })
+          .eq("company_id", companyId).in("account_id", [...perConto.values()]);
+        await admin.from("bank_sync_logs").update({
+          status: scritti > 0 || (count ?? 0) > 0 ? "success" : "empty",
+          transactions_fetched: scritti, accounts_synced: perConto.size,
+          completed_at: new Date().toISOString(),
+        }).eq("id", registroSync);
+        registroSync = null;
+      }
       if(scheduledRun) {
         const {error}=await admin.from("bank_sync_runs").update({status:"completed",movements:scritti,finished_at:new Date().toISOString()}).eq("id",scheduledRun);
         if(error) throw new Error("Impossibile salvare l'esito della sincronizzazione");
@@ -411,15 +477,28 @@ serveConMetricheRapida("bank-distyra", async (req) => {
 
     return errorResponse("Azione sconosciuta: usa start-link, finalize, sync o disconnect", 400, corsH);
   } catch (e) {
+    const message = e instanceof Error ? e.message : "Aggiornamento non riuscito";
     if(scheduledRun) {
-      const message=e instanceof Error?e.message:"Aggiornamento non riuscito";
       await admin.from("bank_sync_runs").update({status:"failed",error_message:message.slice(0,500),finished_at:new Date().toISOString()}).eq("id",scheduledRun);
-      await admin.from("bank_connections").update({error_message:message.slice(0,500)}).eq("id",scheduledConnection!);
+    }
+    // Il guasto resta scritto anche quando il giro l'ha chiesto una persona: e' il
+    // messaggio che la scheda Banche e la Tesoreria mostrano al titolare, e senza
+    // il quale l'unico segno del guasto era un toast che spariva.
+    if (registroSync) {
+      const dettaglio = e instanceof DistyraError && e.dettaglio ? `${message} — ${e.code}: ${e.dettaglio}` : message;
+      await admin.from("bank_sync_logs").update({
+        status: "error", error_message: dettaglio.slice(0, 1000), completed_at: new Date().toISOString(),
+      }).eq("id", registroSync);
+    }
+    const connessioneInErrore = scheduledConnection ?? registroConnessione;
+    if (connessioneInErrore) {
+      const q = admin.from("bank_connections").update({ error_message: message.slice(0, 500) }).eq("id", connessioneInErrore);
+      await (registroAzienda ? q.eq("company_id", registroAzienda) : q);
     }
     // requireAuth e requireCompanyAccess rispondono lanciando una Response gia' pronta.
     if (e instanceof Response) return e;
     if (e instanceof DistyraError) {
-      console.error("[bank-distyra]", { code: e.code, status: e.status });
+      console.error("[bank-distyra]", { code: e.code, status: e.status, dettaglio: e.dettaglio });
       return jsonResponse({ error: e.message, code: e.code, retry_after_seconds: e.retryAfter, resets_at: e.resetsAt }, e.status, corsH);
     }
     const msg = e instanceof Error ? e.message : String(e);

@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "L'ultimo aggiornamento dei movimenti non è riuscito.": "Die letzte Aktualisierung der Umsätze ist fehlgeschlagen.",
+  "Ultimo tentativo: {valore}": "Letzter Versuch: {valore}",
+  "Il conto è collegato ma la banca non ha ancora dato nessun movimento.": "Das Konto ist verbunden, aber die Bank hat noch keine Umsätze geliefert.",
+  "Ultimo aggiornamento: {valore}": "Letzte Aktualisierung: {valore}",
   "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "Kein gültiger Vertrag ausgewählt. Gültigkeit der Preise prüfen.",
   "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Preisliste nicht verfügbar. Vor Verwendung der vereinbarten Preise erneut versuchen.",
   "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Menge und Preis prüfen. Die Stückkosten müssen centgenau sein.",

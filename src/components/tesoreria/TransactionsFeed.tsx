@@ -67,6 +67,7 @@ import { CategoriaMovimento } from "./CategoriaMovimento";
 import { ChiudiSpeseBancarie } from "./ChiudiSpeseBancarie";
 import { useVociMovimenti } from "@/lib/finance/cassaVoci";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { AvvisoImportBanca } from "@/components/tesoreria/AvvisoImportBanca";
 
 const columns = {
   category: "Categoria",
@@ -991,6 +992,7 @@ export default function TransactionsFeed({
                           {tr("Ripristina filtri")}
                         </Button>
                       )}
+                      {active.length === 0 && <AvvisoImportBanca companyId={companyId} />}
                     </td>
                   </tr>
                 ) : (
