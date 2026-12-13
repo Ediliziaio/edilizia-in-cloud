@@ -72807,5 +72807,14 @@ const dizionario: Dizionario = {
   "Verifica il collegamento all’opportunità.": "Prüfe die Verknüpfung zur Verkaufschance.",
   "Attività modificata o non più disponibile. Ricarica prima di riprovare.": "Die Aufgabe wurde geändert oder ist nicht mehr verfügbar. Lade die Seite neu und versuche es erneut.",
   "Assegna a te questa attività prima di salvare.": "Weise dir diese Aufgabe vor dem Speichern zu.",
+  "Data completamento": "Abschlussdatum",
+  "Registro operativo": "Vorgangsprotokoll",
+  "Cerca persona o documento": "Person oder Dokument suchen",
+  "Impossibile caricare il registro.": "Protokoll konnte nicht geladen werden.",
+  "Operazioni registrate": "Erfasste Vorgänge",
+  "Creazioni": "Erstellt",
+  "Eliminazioni": "Gelöscht",
+  "Nessuna operazione registrata per questa selezione.": "Keine Vorgänge für diese Auswahl erfasst.",
+  "Orari di Roma. Il registro mostra le operazioni salvate nei moduli collegati. Il lavoro svolto fuori dal gestionale può non comparire.": "Ortszeit Rom. Das Protokoll zeigt gespeicherte Vorgänge in verbundenen Modulen. Arbeiten außerhalb der Software erscheinen möglicherweise nicht.",
 };
 export default dizionario;

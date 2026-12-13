@@ -73119,5 +73119,14 @@ const dizionario: Dizionario = {
   "Verifica il collegamento all’opportunità.": "Verifică legătura cu oportunitatea.",
   "Attività modificata o non più disponibile. Ricarica prima di riprovare.": "Sarcina a fost modificată sau nu mai este disponibilă. Reîncarcă pagina înainte de a încerca din nou.",
   "Assegna a te questa attività prima di salvare.": "Atribuie-ți această sarcină înainte de salvare.",
+  "Data completamento": "Data finalizării",
+  "Registro operativo": "Registru operațional",
+  "Cerca persona o documento": "Caută o persoană sau un document",
+  "Impossibile caricare il registro.": "Registrul nu a putut fi încărcat.",
+  "Operazioni registrate": "Operațiuni înregistrate",
+  "Creazioni": "Creări",
+  "Eliminazioni": "Ștergeri",
+  "Nessuna operazione registrata per questa selezione.": "Nu există operațiuni înregistrate pentru această selecție.",
+  "Orari di Roma. Il registro mostra le operazioni salvate nei moduli collegati. Il lavoro svolto fuori dal gestionale può non comparire.": "Ora Romei. Registrul arată operațiunile salvate în modulele conectate. Lucrările efectuate în afara sistemului pot să nu apară.",
 };
 export default dizionario;

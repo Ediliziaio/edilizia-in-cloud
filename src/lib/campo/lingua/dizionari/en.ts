@@ -72807,5 +72807,14 @@ const dizionario: Dizionario = {
   "Verifica il collegamento all’opportunità.": "Check the link to the opportunity.",
   "Attività modificata o non più disponibile. Ricarica prima di riprovare.": "The task has changed or is no longer available. Reload before trying again.",
   "Assegna a te questa attività prima di salvare.": "Assign this task to yourself before saving.",
+  "Data completamento": "Completion date",
+  "Registro operativo": "Operations log",
+  "Cerca persona o documento": "Search for a person or document",
+  "Impossibile caricare il registro.": "Could not load the log.",
+  "Operazioni registrate": "Recorded operations",
+  "Creazioni": "Created",
+  "Eliminazioni": "Deleted",
+  "Nessuna operazione registrata per questa selezione.": "No operations recorded for this selection.",
+  "Orari di Roma. Il registro mostra le operazioni salvate nei moduli collegati. Il lavoro svolto fuori dal gestionale può non comparire.": "Rome time. The log shows saved operations in connected modules. Work done outside the system may not appear.",
 };
 export default dizionario;

@@ -3,6 +3,13 @@ const fields=new Set(['title','notes','status','priority','category','assigned_t
 const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 export async function writeTask(db,method,params,body){
  if(!['POST','PATCH'].includes(method)||!body||typeof body!=='object'||Array.isArray(body))throw new Error('Scrittura locale non supportata');
+ // Il modulo completo invia anche i campi facoltativi non usati nella demo.
+ body={...body};
+ for(const k of ['ufficio_id','order_id','contact_id','stock_item_id','opportunity_id','ticket_id','cost_id','recurrence_rule','recurrence_end_date']){
+   if(body[k]===null)delete body[k];
+ }
+ if(body.is_recurring===false)delete body.is_recurring;
+ if(body.activity_scope==='generale')delete body.activity_scope;
  const id=params.get('id');
  if([...params.keys()].some(k=>!['id','company_id','updated_at','select'].includes(k)))throw new Error('Filtro scrittura locale non supportato');
  const expected=params.get('updated_at');

@@ -107,3 +107,7 @@ graphify-out/
 # Pacchetto del deposito: lo produce scripts/deposito/prepara-deposito.sh e
 # pesa mezzo giga. Si rifà con un comando, non si versiona.
 /deposito/
+
+# Laboratorio del registro giornaliero
+/work/registro-demo/
+/work/operations-os360/local-api-requests.jsonl

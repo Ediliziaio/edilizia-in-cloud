@@ -4,11 +4,11 @@ import {writeTask} from './task-writes.mjs';
 import {COMPANY,ACTOR,company,profile,user} from './fixture.mjs';
 const emptyTables=new Set(['multi_company_access','accountant_firm_members','company_task_statuses','notifications','company_features','company_branding','brand_settings','company_subscriptions','subscription_plans','user_sessions','hr_profili','hr_sedi','company_support_tickets','custom_fields','task_dependencies','task_comments','task_attachments','task_activity_log','automation_flows','automation_flow_executions','automation_tags','marketing_tags','marketing_pipeline_stages','marketing_pipelines','marketing_custom_fields','marketing_contacts','marketing_accounts','company_uffici','company_ufficio_members','company_user_offices','company_campo_settings','platform_settings','platform_feature_flags','company_feature_overrides']);
 const denied=message=>({code:'LOCAL_UNSUPPORTED',message});
-export async function localBackend({access,session,origin}){
+export async function localBackend({access,session,origin,localPool}){
  mkdirSync('work/operations-os360',{recursive:true});
- const {default:pg}=await import(new URL('../../work/commercial-access/postgres-tool/node_modules/pg/lib/index.js',import.meta.url));
- pg.types.setTypeParser(1184,value=>value); // Preserve microseconds for updated_at CAS.
- let pool;
+ const pg=localPool ? null : (await import(new URL('../../work/commercial-access/postgres-tool/node_modules/pg/lib/index.js',import.meta.url))).default;
+ pg?.types.setTypeParser(1184,value=>value); // Preserve microseconds for updated_at CAS.
+ let pool=localPool;
  async function database(){pool??=new pg.Pool({host:'127.0.0.1',port:6547,user:'postgres',password:'isolated-os360-only',database:'os360_demo_local',max:2});return pool;}
  const handler=async function(req,res){
   res.setHeader('content-type','application/json');res.setHeader('cache-control','no-store');
@@ -21,7 +21,7 @@ export async function localBackend({access,session,origin}){
    let body={};if(['POST','PATCH','PUT'].includes(req.method)){let raw='';for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>65536)return answer(denied('Richiesta troppo grande'),413);}body=raw?JSON.parse(raw):{};}
    if(path==='/auth/v1/user')return answer(user);
    if(path==='/auth/v1/token'&&req.method==='POST'&&body.refresh_token===session.refresh_token)return answer(session);
-   appendFileSync('work/operations-os360/local-api-requests.jsonl',JSON.stringify({time:new Date().toISOString(),method:req.method,path,params:[...url.searchParams].filter(([k])=>k!=='apikey')})+'\n');
+   if(!localPool) appendFileSync('work/operations-os360/local-api-requests.jsonl',JSON.stringify({time:new Date().toISOString(),method:req.method,path,params:[...url.searchParams].filter(([k])=>k!=='apikey')})+'\n');
    const resource=path.replace(/^\/rest\/v1\//,'');
    if(resource.startsWith('rpc/')){
     const name=resource.slice(4);

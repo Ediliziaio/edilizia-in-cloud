@@ -72807,5 +72807,14 @@ const dizionario: Dizionario = {
   "Verifica il collegamento all’opportunità.": "تحقق من الربط بفرصة البيع.",
   "Attività modificata o non più disponibile. Ricarica prima di riprovare.": "تغيّرت المهمة أو لم تعد متاحة. أعد تحميل الصفحة قبل المحاولة مرة أخرى.",
   "Assegna a te questa attività prima di salvare.": "أسند هذه المهمة إلى نفسك قبل الحفظ.",
+  "Data completamento": "تاريخ الإكمال",
+  "Registro operativo": "سجل العمليات",
+  "Cerca persona o documento": "البحث عن شخص أو مستند",
+  "Impossibile caricare il registro.": "تعذر تحميل السجل.",
+  "Operazioni registrate": "العمليات المسجلة",
+  "Creazioni": "عمليات الإنشاء",
+  "Eliminazioni": "عمليات الحذف",
+  "Nessuna operazione registrata per questa selezione.": "لا توجد عمليات مسجلة لهذا الاختيار.",
+  "Orari di Roma. Il registro mostra le operazioni salvate nei moduli collegati. Il lavoro svolto fuori dal gestionale può non comparire.": "بتوقيت روما. يعرض السجل العمليات المحفوظة في الوحدات المرتبطة. قد لا يظهر العمل المنجز خارج النظام.",
 };
 export default dizionario;

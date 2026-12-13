@@ -72807,5 +72807,14 @@ const dizionario: Dizionario = {
   "Verifica il collegamento all’opportunità.": "Comprueba el enlace a la oportunidad.",
   "Attività modificata o non più disponibile. Ricarica prima di riprovare.": "La tarea ha cambiado o ya no está disponible. Recarga antes de volver a intentarlo.",
   "Assegna a te questa attività prima di salvare.": "Asígnate esta tarea antes de guardar.",
+  "Data completamento": "Fecha de finalización",
+  "Registro operativo": "Registro de operaciones",
+  "Cerca persona o documento": "Buscar persona o documento",
+  "Impossibile caricare il registro.": "No se pudo cargar el registro.",
+  "Operazioni registrate": "Operaciones registradas",
+  "Creazioni": "Creaciones",
+  "Eliminazioni": "Eliminaciones",
+  "Nessuna operazione registrata per questa selezione.": "No hay operaciones registradas para esta selección.",
+  "Orari di Roma. Il registro mostra le operazioni salvate nei moduli collegati. Il lavoro svolto fuori dal gestionale può non comparire.": "Hora de Roma. El registro muestra las operaciones guardadas en los módulos conectados. El trabajo realizado fuera del sistema puede no aparecer.",
 };
 export default dizionario;

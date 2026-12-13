@@ -73099,5 +73099,14 @@ const dizionario: Dizionario = {
   "Verifica il collegamento all’opportunità.": "Kontrollo lidhjen me mundësinë e shitjes.",
   "Attività modificata o non più disponibile. Ricarica prima di riprovare.": "Detyra është ndryshuar ose nuk është më e disponueshme. Ringarko faqen para se të provosh përsëri.",
   "Assegna a te questa attività prima di salvare.": "Caktoja vetes këtë detyrë para se ta ruash.",
+  "Data completamento": "Data e përfundimit",
+  "Registro operativo": "Regjistri i veprimeve",
+  "Cerca persona o documento": "Kërko një person ose dokument",
+  "Impossibile caricare il registro.": "Regjistri nuk u ngarkua.",
+  "Operazioni registrate": "Veprime të regjistruara",
+  "Creazioni": "Krijime",
+  "Eliminazioni": "Fshirje",
+  "Nessuna operazione registrata per questa selezione.": "Nuk ka veprime të regjistruara për këtë përzgjedhje.",
+  "Orari di Roma. Il registro mostra le operazioni salvate nei moduli collegati. Il lavoro svolto fuori dal gestionale può non comparire.": "Ora e Romës. Regjistri tregon veprimet e ruajtura në modulet e lidhura. Puna e bërë jashtë sistemit mund të mos shfaqet.",
 };
 export default dizionario;

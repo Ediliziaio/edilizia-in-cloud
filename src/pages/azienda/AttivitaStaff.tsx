@@ -1594,6 +1594,8 @@ export default function AttivitaStaff() {
   return <AttivitaAzienda key={`${effectiveCompany.id}:${user.id}`} companyId={effectiveCompany.id} />;
 }
 
+const RegistroGiornata = lazy(() => import("@/components/attivita/RegistroGiornata"));
+
 function AttivitaAzienda({ companyId }: { companyId: string }) {
   const { role } = useAuth();
   const t = useT();
@@ -1607,7 +1609,7 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab") || "attivita";
   const allowedTabs = isAdmin
-    ? ["attivita", "regia"]
+    ? ["attivita", "regia", "registro"]
     : seesRegia
       ? ["attivita", "regia", "timbrature", "ferie", "cedolini"]
       : ["attivita", "timbrature", "ferie", "cedolini"];
@@ -1647,10 +1649,11 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <AttivitaHeader />
           {isAdmin ? (
-          <TabsList className="grid w-full max-w-full sm:w-96 grid-cols-3 h-auto">
+          <TabsList className="grid w-full max-w-full sm:w-[32rem] grid-cols-2 sm:grid-cols-4 h-auto max-sm:[&>button]:shrink-0 max-sm:[&>button]:px-2 max-sm:[&>button>svg]:hidden">
             <TabsTrigger value="attivita" className="gap-1.5 text-xs py-1.5 sm:py-1"><ClipboardCheck className="h-4 w-4 sm:h-3.5 sm:w-3.5" /><span>{t("Le mie attività")}</span></TabsTrigger>
             <TabsTrigger value="regia" className="gap-1.5 text-xs py-1.5 sm:py-1"><Users className="h-4 w-4 sm:h-3.5 sm:w-3.5" /><span className="truncate">{t("Regia")}</span></TabsTrigger>
             <TabsTrigger value="eccezioni" className="gap-1.5 text-xs py-1.5 sm:py-1"><AlertCircle className="h-4 w-4 sm:h-3.5 sm:w-3.5" /><span>{t("Eccezioni")}</span></TabsTrigger>
+            <TabsTrigger value="registro" className="gap-1.5 text-xs py-1.5 sm:py-1"><Clock className="h-4 w-4 sm:h-3.5 sm:w-3.5" /><span>{t("Registro")}</span></TabsTrigger>
           </TabsList>
         ) : (
           <TabsList className={cn("grid w-full h-auto", layoutSchede)}>
@@ -1671,6 +1674,11 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
         {vedeEccezioni && (
           <TabsContent value="eccezioni" className="mt-3 sm:mt-4">
             <EccezioniOperative companyId={companyId} />
+          </TabsContent>
+        )}
+        {isAdmin && (
+          <TabsContent value="registro" className="mt-4">
+            <Suspense fallback={<TabFallback />}><RegistroGiornata companyId={companyId} /></Suspense>
           </TabsContent>
         )}
         {seesRegia && (
