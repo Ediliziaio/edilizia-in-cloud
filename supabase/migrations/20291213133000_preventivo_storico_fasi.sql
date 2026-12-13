@@ -185,4 +185,3 @@ end;
 $$;
 revoke all on function private.preventivo_riferimenti_storici(uuid, text, text, uuid, uuid) from public, anon;
 grant execute on function private.preventivo_riferimenti_storici(uuid, text, text, uuid, uuid) to authenticated;
-
