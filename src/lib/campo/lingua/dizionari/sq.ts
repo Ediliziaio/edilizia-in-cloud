@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Banca meno documenti": "Debitimi bankar minus dokumentet",
+  "Usa un PDF già allegato": "Përdor një PDF të bashkëngjitur",
+  "Controlla gli effetti prima di aggiungerli al confronto. Il pagamento resta da confermare.": "Kontrollo zërat para krahasimit. Pagesa duhet ende të konfirmohet.",
+  "{n} effetti per {importo}": "{n} zëra për {importo}",
+  "Aggiungi al confronto": "Shto në krahasim",
+  "Cerca per nome del file": "Kërko sipas emrit të skedarit",
+  "Impossibile caricare gli allegati": "Bashkëngjitjet nuk u ngarkuan",
+  "Nessun PDF trovato": "Nuk u gjet asnjë PDF",
   "Impossibile caricare i pagamenti": "Pagesat nuk u ngarkuan",
   "Aggiungi le altre rate": "Shto këstet e tjera",
   "Togli i filtri per includere tutte le rate": "Hiq filtrat për të përfshirë të gjitha këstet",

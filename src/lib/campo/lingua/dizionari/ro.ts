@@ -2,6 +2,14 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Banca meno documenti": "Debit bancar minus documente",
+  "Usa un PDF già allegato": "Folosește un PDF atașat",
+  "Controlla gli effetti prima di aggiungerli al confronto. Il pagamento resta da confermare.": "Verifică pozițiile înainte de comparație. Plata trebuie confirmată separat.",
+  "{n} effetti per {importo}": "{n} poziții în valoare de {importo}",
+  "Aggiungi al confronto": "Adaugă la comparație",
+  "Cerca per nome del file": "Caută după numele fișierului",
+  "Impossibile caricare gli allegati": "Atașamentele nu au putut fi încărcate",
+  "Nessun PDF trovato": "Niciun PDF găsit",
   "Impossibile caricare i pagamenti": "Plățile nu au putut fi încărcate",
   "Aggiungi le altre rate": "Adaugă celelalte rate",
   "Togli i filtri per includere tutte le rate": "Elimină filtrele pentru a include toate ratele",
