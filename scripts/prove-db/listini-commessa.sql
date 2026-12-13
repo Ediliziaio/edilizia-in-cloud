@@ -52,6 +52,7 @@ begin
 end $articoli$;
 do $qa$
 declare
+ delegata text; esito_delegato jsonb;
  c uuid:=md5('qa-lis-1')::uuid; cliente uuid:=md5('qa-actor-2')::uuid;
  d uuid:=gen_random_uuid(); sicurezza uuid; o uuid:=gen_random_uuid(); k uuid:=gen_random_uuid(); t uuid:=gen_random_uuid();
  atid uuid:=gen_random_uuid(); contratto uuid:=gen_random_uuid(); q uuid:=gen_random_uuid(); voce uuid:=gen_random_uuid();
@@ -76,7 +77,16 @@ begin
  prezzo:=public.prezzo_voce_commessa(o,t,'2026-01-10');
  vendita:=(prezzo->>'prezzo')::numeric;
  if vendita is distinct from 42 or prezzo->>'fonte' is distinct from 'committente' then raise exception 'Prezzo cliente inatteso';end if;
- raise notice 'OK vendita cliente 42, costo ditta 25';
+ select substring(prosrc from 'private[.](commercial_rls_rpc_[0-9]+)') into strict delegata
+ from pg_proc where oid='public.prezzo_voce_commessa(uuid,uuid,date)'::regprocedure;
+ if delegata is null or has_function_privilege('anon','private.prezzo_voce_commessa_raw(uuid,uuid,date)','execute') then
+   raise exception 'Delega o permessi anomali sulla funzione di prezzo';
+ end if;
+ execute format('select private.%I($1,$2,$3)',delegata) into esito_delegato using o,t,date '2026-01-10';
+ if (esito_delegato->>'prezzo')::numeric is distinct from 42 then raise exception 'Tariffa non disponibile nella RPC delegata';end if;
+ perform set_config('qa.ordine',o::text,true);
+ perform set_config('qa.tariffa',t::text,true);
+ raise notice 'OK ramo delegato, vendita cliente 42, costo ditta 25';
  select id into sicurezza from public.subappaltatori_sicurezza where company_id=c and campo_subappaltatore_id=d;
  if sicurezza is null then
    insert into public.subappaltatori_sicurezza(company_id,campo_subappaltatore_id,ragione_sociale) values(c,d,'QA Beta') returning id into sicurezza;
@@ -197,6 +207,9 @@ do $$begin
  or exists(select from public.appalto_sal where company_id=md5('qa-lis-1')::uuid)
  or exists(select from public.sal_subappaltatori where company_id=md5('qa-lis-1')::uuid)
  then raise exception 'Dati altra azienda visibili'; end if;
+ if private.prezzo_voce_commessa_raw(current_setting('qa.ordine')::uuid,current_setting('qa.tariffa')::uuid,date '2026-01-10') is not null then
+   raise exception 'Prezzo visibile da altra azienda';
+ end if;
  raise notice 'OK isolamento altra azienda';
 end$$;
 rollback;

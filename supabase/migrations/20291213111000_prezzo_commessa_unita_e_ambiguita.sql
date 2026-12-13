@@ -14,6 +14,13 @@ begin
     from public.orders x where x.id = p_order and x.deleted_at is null;
   if not found then return null; end if;
 
+  -- Le RPC delegate con SECURITY INVOKER mantengono il contesto dell'azienda.
+  if current_setting('role', true) = 'authenticated' then
+    if auth.uid() is null or o.company_id is distinct from public.get_my_company_id() then
+      return null;
+    end if;
+  end if;
+
   select x.id, x.codice, x.nome,
          case when nullif(x.unita_fatturazione, '') is null
                    or (x.unita_fatturazione = 'pz' and nullif(x.unita, '') is not null and x.unita <> 'pz')
@@ -76,4 +83,6 @@ begin
     'costo_unitario', t.costo, 'data', v_data);
 end $$;
 
-revoke all on function private.prezzo_voce_commessa_raw(uuid, uuid, date) from public, anon, authenticated;
+-- Conserva l'eventuale grant esplicito usato dal ramo commercial_rls_rpc.
+-- CREATE OR REPLACE non aggiunge privilegi ad authenticated nei DB che ne sono privi.
+revoke all on function private.prezzo_voce_commessa_raw(uuid, uuid, date) from public, anon;
