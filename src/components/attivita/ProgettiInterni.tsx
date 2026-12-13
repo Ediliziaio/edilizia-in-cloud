@@ -27,7 +27,8 @@ type ProjectRpc = (
   data: unknown;
   error: { message: string; code: string } | null;
 }>;
-const rpc = supabase.rpc.bind(supabase) as unknown as ProjectRpc;
+const rpc: ProjectRpc = (name, args) =>
+  (supabase.rpc.bind(supabase) as unknown as ProjectRpc)(name, args);
 export function useInternalProjects(companyId: string, userId: string) {
   return useQuery({
     queryKey: ["tasks", "internal", companyId, userId],

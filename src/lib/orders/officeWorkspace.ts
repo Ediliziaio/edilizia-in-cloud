@@ -1,3 +1,4 @@
+import {isTaskDoneStatus,isTaskBlockedStatus,type TaskStatusDefinition} from "@/lib/taskStatuses";
 import type { QueryClient } from "@tanstack/react-query";
 import { TASK_UFFICIO_PIPELINE, queryConteggioPipeline } from "./conteggiPipeline";
 export const OFFICE_STAGES = [
@@ -43,15 +44,15 @@ export interface OfficeTaskLike {
   ufficio_id: string | null;
   office_stage?: string | null;
 }
-export function officeCounts(rows: OfficeTaskLike[], today: string) {
-  const open = rows.filter((r) => r.status !== "completata");
+export function officeCounts(rows: OfficeTaskLike[], today: string,statuses?:TaskStatusDefinition[]) {
+  const open = rows.filter((r) => !isTaskDoneStatus(r.status,statuses));
   return {
     total: rows.length,
     done: rows.length - open.length,
-    ready: open.filter((r) => r.status !== "in_attesa").length,
-    blocked: open.filter((r) => r.status === "in_attesa").length,
+    ready: open.filter((r) => !isTaskBlockedStatus(r.status,statuses)).length,
+    blocked: open.filter((r) => isTaskBlockedStatus(r.status,statuses)).length,
     late: open.filter(
-      (r) => r.status !== "in_attesa" && r.due_date && r.due_date < today,
+      (r) => !isTaskBlockedStatus(r.status,statuses) && r.due_date && r.due_date.slice(0,10) < today,
     ).length,
     unassigned: open.filter((r) => !r.assigned_to && !r.ufficio_id).length,
   };

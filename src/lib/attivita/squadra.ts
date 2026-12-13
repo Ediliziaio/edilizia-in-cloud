@@ -29,7 +29,7 @@ export function lavoroSquadra(
         giornoRoma(new Date(r.completed_at)) === today,
     );
     const overdue = open.filter(
-      (r) => !!r.due_date && r.due_date.slice(0, 10) < today,
+      (r) => stage(r)!=="blocked" && !!r.due_date && r.due_date.slice(0, 10) < today,
     );
     return {
       id,
@@ -39,7 +39,7 @@ export function lavoroSquadra(
       active: open.filter((r) => stage(r) === "active"),
       review: open.filter((r) => stage(r) === "review"),
       waiting: open.filter((r) => stage(r) === "blocked"),
-      due: open.filter((r) => r.due_date?.slice(0, 10) === today),
+      due: open.filter((r) => stage(r)!=="blocked" && r.due_date?.slice(0, 10) === today),
     };
   })
     .filter((g) => g.open.length || g.completed.length)

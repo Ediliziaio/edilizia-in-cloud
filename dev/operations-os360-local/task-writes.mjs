@@ -1,5 +1,5 @@
 import {COMPANY,ACTOR} from './fixture.mjs';
-const fields=new Set(['title','notes','status','priority','category','assigned_to','due_date','completed_at','estimated_hours','actual_hours','sort_order']);
+const fields=new Set(['planned_start','source_kind','source_id','title','notes','status','priority','category','assigned_to','due_date','completed_at','estimated_hours','actual_hours','sort_order']);
 const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 export async function writeTask(db,method,params,body,actor=ACTOR,assignees=[actor],projects=[]){
  if(!['POST','PATCH'].includes(method)||!body||typeof body!=='object'||Array.isArray(body))throw new Error('Scrittura locale non supportata');

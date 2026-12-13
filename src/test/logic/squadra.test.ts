@@ -22,7 +22,7 @@ it("raggruppa per assegnatario e usa la mezzanotte italiana per le chiusure", ()
   expect(groups[0].overdue).toEqual([rows[0]]);
   expect(groups[0].completed).toEqual([rows[1]]);
   expect(groups[1].waiting).toEqual([rows[3]]);
-  expect(groups[1].due).toEqual([rows[3]]);
+  expect(groups[1].due).toEqual([]);
 });
 
 it("conta una scadenza con orario una sola volta nel giorno indicato", () => {
@@ -36,4 +36,34 @@ it("conta una scadenza con orario una sola volta nel giorno indicato", () => {
   const [group] = lavoroSquadra(rows, statuses, "2026-12-13");
   expect(group.due).toHaveLength(1);
   expect(group.overdue).toHaveLength(0);
+});
+
+import { officeCounts } from "@/lib/orders/officeWorkspace";
+it("stati aziendali di blocco e chiusura coerenti con Ufficio", () => {
+  const custom = [
+    ...statuses,
+    { ...statuses[0], value: "consegnata", stage: "done" as const },
+    { ...statuses[0], value: "sospesa", stage: "blocked" as const },
+  ];
+  const rows = [
+    "completata",
+    "consegnata",
+    "sospesa",
+    "in_attesa",
+    "da_fare",
+  ].map((status) => ({
+    assigned_to: "a",
+    ufficio_id: null as string | null,
+    status,
+    due_date: "2026-12-12",
+    completed_at: "2026-12-13T10:00:00Z",
+  }));
+  const [g] = lavoroSquadra(rows as DashboardTask[], custom, "2026-12-13");
+  const result = officeCounts(rows, "2026-12-13", custom);
+  expect(result).toMatchObject({ done: 2, blocked: 2, ready: 1, late: 1 });
+  expect([g.completed.length, g.waiting.length, g.overdue.length]).toEqual([
+    result.done,
+    result.blocked,
+    result.late,
+  ]);
 });

@@ -37,7 +37,7 @@ export function useDashboardTasks(scope: "personal" | "team" | "projects" = "per
       const archived = await loadArchivedOrderIds(companyId!);
       return loadDashboardRows<DashboardTask | PrioritaTeamTask>((from, to) => {
         let q = supabase.from((scope === "personal" ? "tasks_personali_e_aree" : "tasks") as "tasks")
-          .select(scope === "team" ? CAMPI_PRIORITA_TEAM : scope === "projects" ? CAMPI_AGENDA.replace("area_mia,", "") : CAMPI_AGENDA)
+          .select(scope === "team" ? CAMPI_PRIORITA_TEAM : scope === "projects" ? CAMPI_AGENDA.replace("area_mia,", "planned_start, estimated_hours, actual_hours,") : CAMPI_AGENDA)
           .eq("company_id", companyId!).order("created_at", { ascending: false }).order("id").range(from, to);
         if (scope === "team") q = q.neq("status", "completata");
 

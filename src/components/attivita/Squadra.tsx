@@ -1,3 +1,4 @@
+import { addDays, parseISO, format } from "date-fns";
 import { Fragment, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -48,6 +49,8 @@ export function Squadra({
     today = giornoRoma(new Date());
   const [expanded, setExpanded] = useState("");
   const groups = lavoroSquadra(rows, statuses, today);
+  const [hours, setHours] = useState<Record<string, string>>({});
+  const until = format(addDays(parseISO(today), 6), "yyyy-MM-dd");
   const events = useQuery({
     queryKey: ["registro-giornata", companyId, userId, "squadra", today, admin],
     retry: false,
@@ -126,11 +129,41 @@ export function Squadra({
           </button>
         ))}
       </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>
+          Carico a 7 giorni · ore residue stimate sulle scadenze da oggi al{" "}
+          {until}. Disponibilità simulata per persona.
+        </span>
+        <button
+          className="rounded-md border px-3 py-2 font-semibold text-orange-700"
+          onClick={() =>
+            window.dispatchEvent(
+              new CustomEvent("silvio:open-chat", {
+                detail: {
+                  draft:
+                    "Suggerisci priorità per la squadra con questi dati aggregati di oggi. " +
+                    groups.reduce((n, g) => n + g.overdue.length, 0) +
+                    " scadute, " +
+                    groups.reduce((n, g) => n + g.waiting.length, 0) +
+                    " in attesa, " +
+                    groups.reduce((n, g) => n + g.due.length, 0) +
+                    " in scadenza oggi. Quali verifiche fare prima di riassegnare?",
+                },
+              }),
+            )
+          }
+        >
+          Pianifica con Silvio
+        </button>
+      </div>
       <div className="overflow-x-auto rounded-xl border bg-card">
         <table className="w-full whitespace-nowrap text-center text-sm tabular-nums [&_td]:px-3 [&_td]:py-3 [&_th]:px-3 [&_th]:py-3">
           <thead className="bg-muted/50 text-xs font-medium text-muted-foreground">
             <tr>
-              <th className="text-left">{t("Persona")}</th>
+              <th className="sticky left-0 bg-card text-left">
+                {t("Persona")}
+              </th>
+              <th>Ore · 7 giorni / disponibili</th>
               {[
                 t("Aperte"),
                 t("Scadenza") + " · " + t("Oggi"),
@@ -156,12 +189,28 @@ export function Squadra({
                   ? t("Da assegnare")
                   : person(g.open[0] ?? g.completed[0]);
               const active = expanded === g.id;
+              const week = g.open.filter(
+                (r) =>
+                  r.due_date &&
+                  r.due_date.slice(0, 10) >= today &&
+                  r.due_date.slice(0, 10) <= until,
+              );
+              const missing = week.filter(
+                (r) => r.estimated_hours == null,
+              ).length;
+              const remaining = week.reduce(
+                (n, r) =>
+                  n +
+                  Math.max(0, (r.estimated_hours || 0) - (r.actual_hours || 0)),
+                0,
+              );
+
               return (
                 <Fragment key={g.id}>
                   <tr
                     className={active ? "bg-blue-50/60" : "hover:bg-muted/30"}
                   >
-                    <td className="text-left">
+                    <td className="sticky left-0 bg-card text-left">
                       <button
                         className="flex items-center gap-2 font-semibold"
                         aria-expanded={active}
@@ -182,6 +231,32 @@ export function Squadra({
                         </span>
                         {name}
                       </button>
+                    </td>
+                    <td>
+                      <span
+                        className={
+                          hours[g.id] && remaining > +hours[g.id]
+                            ? "font-bold text-red-600"
+                            : ""
+                        }
+                      >
+                        {+remaining.toFixed(2)} h
+                      </span>{" "}
+                      /{" "}
+                      <input
+                        aria-label={"Ore disponibili · " + name}
+                        className="w-16 rounded border px-1"
+                        type="number"
+                        min="0"
+                        placeholder="—"
+                        value={hours[g.id] ?? ""}
+                        onChange={(e) =>
+                          setHours({ ...hours, [g.id]: e.target.value })
+                        }
+                      />
+                      {missing > 0 && (
+                        <small className="ml-1">{missing} senza stima</small>
+                      )}
                     </td>
                     {[
                       g.open,
@@ -209,7 +284,7 @@ export function Squadra({
                   </tr>
                   {active && (
                     <tr>
-                      <td colSpan={log ? 9 : 8} className="bg-muted/20">
+                      <td colSpan={log ? 10 : 9} className="bg-muted/20">
                         <div className="divide-y rounded-lg border bg-background px-3">
                           {[...(focus ? g[focus] : g.open)]
                             .sort((a, b) =>
@@ -274,7 +349,7 @@ export function Squadra({
               extra.map((a) => (
                 <tr key={a.user_id}>
                   <td className="text-left">{a.persona}</td>
-                  <td colSpan={7} className="text-muted-foreground">
+                  <td colSpan={8} className="text-muted-foreground">
                     {t("Nessuna attività")}
                   </td>
                   <td>{operations(a.user_id)}</td>
@@ -282,7 +357,7 @@ export function Squadra({
               ))}
             {!filtered.length && (focus || !extra.length) && (
               <tr>
-                <td className="text-muted-foreground" colSpan={log ? 9 : 8}>
+                <td className="text-muted-foreground" colSpan={log ? 10 : 9}>
                   {t("Nessuna attività")}
                 </td>
               </tr>

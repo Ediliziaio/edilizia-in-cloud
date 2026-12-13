@@ -62,6 +62,20 @@ export async function database() {
     insert into tickets(company_id,title) values ('${COMPANY}','Sopralluogo presso Villa Sole');
     update user_action_log set created_at=case when id<=8 then now()-least(interval '20 minutes',(localtime-time '00:00')/9)*(9-id) else current_date-1+time '09:00'+(id-9)*interval '1 hour' end;
     commit;`);
+  await db.exec(`
+    create table task_comments(id uuid default gen_random_uuid(),task_id uuid,user_id uuid,content text);
+    create table task_attachments(id uuid,task_id uuid);
+    create table task_checklist_items(id uuid,task_id uuid);
+    create table ddt_ricezione(like quotes including defaults);
+    alter table quotes add column quote_number text generated always as (title) stored,add column created_at timestamptz default now();
+    alter table tickets add column subject text generated always as (title) stored,add column created_at timestamptz default now();
+    alter table purchase_orders add column oda_number text generated always as (title) stored,add column created_at timestamptz default now();
+    alter table invoices add column invoice_number text generated always as (title) stored,add column created_at timestamptz default now();
+    alter table ddt_ricezione add column numero_ddt text generated always as (title) stored,add column created_at timestamptz default now();
+    alter table campo_rapportini add column descrizione_lavori text generated always as (title) stored,add column order_id uuid,add column created_at timestamptz default now();
+    grant select on quotes,tickets,purchase_orders,invoices,ddt_ricezione,campo_rapportini to authenticated;
+    ${migration("20291213180000_attivita_coordinamento")}
+  `);
   return db;
 }
 

@@ -159,3 +159,132 @@ test("progetti interni isolati per azienda, ruolo e attività visibili", async (
     { code: "42501" },
   );
 });
+test("documenti, passaggi distinti, registro per periodo e menzioni limitate", async (t) => {
+  const db = await database();
+  t.after(() => db.close());
+  await db.exec(
+    `set test.company='${COMPANY}'; set test.admin='yes';set test."user"='${ACTOR}'`,
+  );
+  const first = async (sql, params = []) =>
+    (await db.query(sql, params)).rows[0];
+  const { id } = await first(
+    "select id from tasks where assigned_to=$1 limit 1",
+    [ACTOR],
+  );
+  for (const kind of [
+    "quotes",
+    "tickets",
+    "ddt_ricezione",
+    "purchase_orders",
+    "invoices",
+    "campo_rapportini",
+  ]) {
+    const { docs } = await first("select attivita_fonti($1,$2) docs", [
+      COMPANY,
+      kind,
+    ]);
+    assert.ok(Array.isArray(docs));
+  }
+  const { docs } = await first(
+    "select attivita_fonti($1,'quotes',null,'PRE-103') docs",
+    [COMPANY],
+  );
+  assert.equal(docs.length, 1);
+  await db.query(
+    "update tasks set source_kind='quotes',source_id=$1,status='completata' where id=$2",
+    [docs[0].id, id],
+  );
+  await db.query("update tasks set status='in_corso' where id=$1", [id]);
+  assert.deepEqual(
+    (
+      await db.query(
+        "select next_status from task_transitions where task_id=$1 order by id",
+        [id],
+      )
+    ).rows.map((r) => r.next_status),
+    ["completata", "in_corso"],
+  );
+  await assert.rejects(
+    db.query("update tasks set source_id=$1 where id=$2", [uuid(999), id]),
+  );
+  await db.exec(`set test."user"='${uuid(1)}'`);
+  const mention =
+    "insert into task_comments(task_id,user_id,content,mention_user_id) values ($1,$2,'test privato',$3)";
+  await assert.rejects(db.query(mention, [id, uuid(1), uuid(2)]));
+  await db.query(mention, [id, uuid(1), ACTOR]);
+  assert.equal(
+    (await first("select user_id from notifications where type='task_mention'"))
+      .user_id,
+    ACTOR,
+  );
+  await db.exec(`set test."user"='${ACTOR}'`);
+  const { report } = await first(
+    "select attivita_registro_periodo($1,current_date-6,current_date+1) report",
+    [COMPANY],
+  );
+  assert.ok(
+    report.eventi.some(
+      (r) => r.tabella === "task_comments" && r.record_id === id,
+    ),
+  );
+  assert.ok(!JSON.stringify(report).includes("test privato"));
+  await assert.rejects(
+    db.query(
+      "select attivita_registro_periodo($1,current_date,current_date-1)",
+      [COMPANY],
+    ),
+  );
+});
+
+test("report facoltativo del lunedì, senza duplicati", async (t) => {
+  const db = await database();
+  t.after(() => db.close());
+  await db.exec(
+    `set test.company='${COMPANY}'; set test.admin='yes';set test."user"='${ACTOR}'`,
+  );
+  const r = await db.query(
+    "select registro_periodicita($1,true,$2,false,true) x",
+    [COMPANY, uuid(1)],
+  );
+  assert.equal(r.rows[0].x.scelta.settimanale, true);
+  for (const [time, n] of [
+    ["07:59", 0],
+    ["08:00", 1],
+    ["09:00", 0],
+  ]) {
+    assert.equal(
+      (
+        await db.query("select registro_consegna($1) n", [
+          "2026-12-14 " + time + "+01",
+        ])
+      ).rows[0].n,
+      n,
+    );
+  }
+  assert.match(
+    (
+      await db.query(
+        "select action_url from notifications where type='registro_settimana'",
+      )
+    ).rows[0].action_url,
+    /periodo=7&giorno=2026-12-13/,
+  );
+});
+
+import {writeTask} from "../operations-os360-local/task-writes.mjs";
+test("modulo con documento, scadenza, conflitto di versione e riapertura",async t=>{
+ const db=await database();t.after(()=>db.close());
+ await db.transaction(async tx=>{
+ await tx.exec(`set local role authenticated;set local test.company='${COMPANY}'; set local test.admin='yes';set local test."user"='${ACTOR}'`)
+ const doc=(await tx.query("select id from quotes where company_id=$1 limit 1",[COMPANY])).rows[0]
+ const [task]=await writeTask(tx,"POST",new URLSearchParams(),{title:"Controllare offerta",assigned_to:ACTOR,company_id:COMPANY,created_by:ACTOR,status:"da_fare",source_kind:"quotes",source_id:doc.id,planned_start:"2026-12-10",due_date:"2026-12-14",estimated_hours:6})
+ assert.equal(task.source_id,doc.id)
+ const modify=(row,status)=>writeTask(tx,"PATCH",new URLSearchParams({id:"eq."+row.id,updated_at:"eq."+new Date(row.updated_at).toISOString()}),{status,actual_hours:2})
+ const [done]=await modify(task,"completata")
+ assert.equal(done.status,"completata")
+ assert.equal((await modify(task,"in_attesa")).length,0)
+ const [again]=await modify(done,"in_corso")
+ assert.equal(again.status,"in_corso")
+ await assert.rejects(writeTask(tx,"POST",new URLSearchParams(),{title:"No",company_id:crypto.randomUUID()}),/Azienda/)
+ })
+})

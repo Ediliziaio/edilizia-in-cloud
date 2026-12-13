@@ -1,3 +1,5 @@
+import { RegistryDocument } from "./TaskDocuments";
+import { giornoRoma } from "@/lib/attivita/squadra";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { fileRegistro, interoRegistro } from "@/lib/attivita/reportRegistro";
@@ -123,6 +125,15 @@ export default function RegistroGiornata({
   const [page, setPage] = useState(0);
   const search = useDebounce(text.trim(), 250);
   const today = oggiRoma();
+  const period =
+    params.get("periodo") === "7" ? 7 : params.get("periodo") === "30" ? 30 : 1;
+  function setPeriod(n: number) {
+    const next = new URLSearchParams(params);
+    next.set("periodo", String(n));
+    setParams(next, { replace: true });
+  }
+  const from = format(addDays(parseISO(day), 1 - period), "yyyy-MM-dd");
+  const range = period === 1 ? day : from + " – " + day;
   const areas: Record<string, string> = {
     attivita: t("Attività"),
     commerciale: t("Commerciale"),
@@ -143,6 +154,10 @@ export default function RegistroGiornata({
     quantity: t("Quantità"),
     description: t("Descrizione"),
     completed_at: t("Data completamento"),
+    internal_project_id: t("Progetto"),
+    order_id: t("Commessa"),
+    source_id: "Documento",
+    planned_start: "Inizio previsto",
   };
   const allowed =
     (role === "company_admin" || role === "company_staff") && !!user?.id;
@@ -153,6 +168,7 @@ export default function RegistroGiornata({
       user?.id,
       role,
       day,
+      from,
       person,
       area,
       search,
@@ -164,14 +180,18 @@ export default function RegistroGiornata({
     gcTime: 0,
     queryFn: async ({ signal }) => {
       const { data: result, error } = await supabase
-        .rpc("attivita_registro_giorno", {
-          p_company: companyId,
-          p_day: day,
-          p_person: person || null,
-          p_area: area,
-          p_search: search,
-          p_offset: page * size,
-        })
+        .rpc(
+          "attivita_registro_periodo" as never,
+          {
+            p_company: companyId,
+            p_day: from,
+            p_end: day,
+            p_person: person || null,
+            p_area: area,
+            p_search: search,
+            p_offset: page * size,
+          } as never,
+        )
         .abortSignal(signal);
       if (error) throw error;
       return giornoSchema.parse(result);
@@ -201,15 +221,16 @@ export default function RegistroGiornata({
     try {
       const events = await interoRegistro<EventRow>(id, async (offset) => {
         const { data: result, error } = await supabase.rpc(
-          "attivita_registro_giorno",
+          "attivita_registro_periodo" as never,
           {
             p_company: companyId,
-            p_day: day,
+            p_day: from,
+            p_end: day,
             p_person: id,
             p_area: area,
             p_search: search,
             p_offset: offset,
-          },
+          } as never,
         );
         if (error) throw error;
         return giornoSchema.parse(result);
@@ -218,7 +239,7 @@ export default function RegistroGiornata({
         format,
         t("Registro") + " · " + name,
         [
-          day,
+          range,
           t("Operazioni registrate") + " · " + events.length,
           areas[area],
           search,
@@ -227,7 +248,7 @@ export default function RegistroGiornata({
           .join("   /   "),
         [t("Data"), ...columns],
         events.map((e) => [
-          day,
+          giornoRoma(new Date(e.created_at)),
           ora.format(new Date(e.created_at)),
           e.persona || name,
           areas[e.area] || e.area,
@@ -242,7 +263,7 @@ export default function RegistroGiornata({
         "Registro-" +
         name.replace(/[^\p{L}\d-]+/gu, "-") +
         "-" +
-        day +
+        range +
         "." +
         format;
       link.click();
@@ -310,7 +331,7 @@ export default function RegistroGiornata({
               {t("Registro operativo")}
             </p>
             <h2 className="mt-1 text-base font-semibold first-letter:uppercase">
-              {dayLabel}
+              {period === 1 ? dayLabel : range}
             </h2>
           </div>
           <div className="flex w-full items-center gap-1 sm:w-auto">
@@ -339,6 +360,19 @@ export default function RegistroGiornata({
             >
               <ChevronRight className="h-4 w-4" />
             </Button>
+            <select
+              className="h-10 rounded-md border bg-background px-2 text-sm"
+              aria-label="Periodo"
+              value={period}
+              onChange={(e) => {
+                setPeriod(+e.target.value);
+                setPage(0);
+              }}
+            >
+              <option value="1">Giorno</option>
+              <option value="7">7 giorni</option>
+              <option value="30">30 giorni</option>
+            </select>
             <Button variant="outline" onClick={() => chooseDay(today)}>
               {t("Oggi")}
             </Button>
@@ -523,7 +557,7 @@ export default function RegistroGiornata({
                           .join("  /  ");
                         return (
                           <tr key={r.user_id} className="hover:bg-muted/40">
-                            <td>
+                            <td className="sticky left-0 bg-background">
                               <button
                                 className="font-semibold text-primary hover:underline"
                                 onClick={() => focusPerson(r.user_id, name)}
@@ -558,21 +592,38 @@ export default function RegistroGiornata({
                         const { icon: Icon, style } = azioni[e.azione];
                         const href =
                           e.record_id &&
-                          (e.tabella === "tasks" && canOpenTeam
-                            ? "/azienda/attivita?tab=regia&attivita=" +
+                          (e.tabella === "task_projects"
+                            ? "/azienda/attivita?vista=progetti&progetto=internal:" +
                               e.record_id
-                            : e.tabella === "orders" && canOpenOrders
-                              ? "/azienda/ordini/" + e.record_id
-                              : null);
+                            : [
+                                  "task_comments",
+                                  "task_checklist_items",
+                                  "task_attachments",
+                                ].includes(e.tabella)
+                              ? "/azienda/attivita?vista=progetti&commenti=" +
+                                e.record_id
+                              : e.tabella === "tasks" && canOpenTeam
+                                ? "/azienda/attivita?tab=regia&attivita=" +
+                                  e.record_id
+                                : e.tabella === "orders" && canOpenOrders
+                                  ? "/azienda/ordini/" + e.record_id
+                                  : null);
                         const who = e.persona || t("Nome non disponibile");
                         return (
                           <tr key={e.id} className="hover:bg-muted/40">
                             <td className="tabular-nums text-muted-foreground">
                               <time dateTime={e.created_at}>
+                                {period > 1 &&
+                                  format(
+                                    parseISO(
+                                      giornoRoma(new Date(e.created_at)),
+                                    ),
+                                    "dd/MM",
+                                  ) + " · "}
                                 {ora.format(new Date(e.created_at))}
                               </time>
                             </td>
-                            <td>
+                            <td className="sticky left-0 bg-background">
                               <button
                                 className="font-semibold hover:text-primary hover:underline"
                                 onClick={() => focusPerson(e.user_id, who)}
@@ -606,6 +657,13 @@ export default function RegistroGiornata({
                                   {e.etichetta || t("Apri")}
                                   <ArrowUpRight className="ml-1 inline size-3" />
                                 </Link>
+                              ) : e.record_id ? (
+                                <RegistryDocument
+                                  company={companyId}
+                                  kind={e.tabella}
+                                  id={e.record_id}
+                                  label={e.etichetta || "—"}
+                                />
                               ) : (
                                 e.etichetta || "—"
                               )}

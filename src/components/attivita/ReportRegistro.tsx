@@ -7,19 +7,29 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const schema = z.object({
   persone: z.array(z.object({ id: z.string(), nome: z.string() })),
-  scelta: z.object({ id: z.string(), attivo: z.boolean() }).nullable(),
+  scelta: z
+    .object({
+      id: z.string(),
+      attivo: z.boolean(),
+      settimanale: z.boolean().default(false),
+    })
+    .nullable(),
 });
 type Scelta = NonNullable<z.infer<typeof schema>["scelta"]>;
 export default function ReportRegistro({ companyId }: { companyId: string }) {
   const t = useT();
   const [draft, setDraft] = useState<Scelta>();
   async function config(value?: Scelta) {
-    const { data, error } = await supabase.rpc("registro_configura", {
-      p_company: companyId,
-      p_salva: !!value,
-      p_destinatario: value?.id || null,
-      p_giornaliero: !!value?.attivo,
-    });
+    const { data, error } = await supabase.rpc(
+      "registro_periodicita" as never,
+      {
+        p_company: companyId,
+        p_salva: !!value,
+        p_destinatario: value?.id || null,
+        p_giornaliero: !!value?.attivo,
+        p_settimanale: !!value?.settimanale,
+      } as never,
+    );
     if (error) throw error;
     return schema.parse(data);
   }
@@ -36,13 +46,14 @@ export default function ReportRegistro({ companyId }: { companyId: string }) {
       setDraft(undefined);
     },
   });
-  const current = draft ?? query.data?.scelta ?? { id: "", attivo: false };
+  const current = draft ??
+    query.data?.scelta ?? { id: "", attivo: false, settimanale: false };
   const missing =
     current.id && !query.data?.persone.some((p) => p.id === current.id);
   return (
     <details className="rounded-xl border bg-card px-4 py-3 text-sm">
       <summary className="cursor-pointer font-semibold">
-        {t("Responsabile e report giornaliero")}
+        {t("Responsabile e report giornaliero")} · settimanale
       </summary>
       <p className="my-3 text-muted-foreground">
         {t(
@@ -61,7 +72,13 @@ export default function ReportRegistro({ companyId }: { companyId: string }) {
               aria-label={t("Responsabile")}
               className="max-w-full rounded-md border bg-background p-2"
               value={current.id}
-              onChange={(e) => setDraft({ id: e.target.value, attivo: false })}
+              onChange={(e) =>
+                setDraft({
+                  id: e.target.value,
+                  attivo: false,
+                  settimanale: false,
+                })
+              }
             >
               <option value="">{t("Nessuno")}</option>
               {missing && (
@@ -87,6 +104,18 @@ export default function ReportRegistro({ companyId }: { companyId: string }) {
               {t(
                 "Notifica in app alle 08:00 di Roma con il report del giorno precedente",
               )}
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                disabled={!current.id || !!missing}
+                checked={current.settimanale}
+                onChange={(e) =>
+                  setDraft({ ...current, settimanale: e.target.checked })
+                }
+              />
+              Notifica in app il lunedì alle 08:00 di Roma per la settimana
+              precedente
             </label>
             <Button
               disabled={!draft || !!missing}

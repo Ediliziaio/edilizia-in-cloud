@@ -1,3 +1,4 @@
+import {TaskContext,TaskHistory} from "./TaskDocuments";
 import { useState, useMemo } from "react";
 import type { TablesUpdate } from "@/integrations/supabase/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -906,11 +907,7 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
             }
           >
             <div className="space-y-2">
-              {correlations.length === 0 && (
-                <p className="text-xs text-muted-foreground/70 italic">
-                  {tr("Nessuna correlazione")}
-                </p>
-              )}
+              <TaskContext company={companyId} taskId={task.id}/><TaskHistory company={companyId} id={task.id}/>
               {correlations.map((c: any, i: number) => {
                 const Icon = c.icon;
                 return (

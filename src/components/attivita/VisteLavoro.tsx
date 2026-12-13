@@ -1,3 +1,6 @@
+import { useSearchParams } from "react-router-dom";
+import { TaskContext, TaskHistory } from "./TaskDocuments";
+import TaskGantt from "./TaskGantt";
 import {
   DndContext,
   DragOverlay,
@@ -47,7 +50,7 @@ import { NewProject, useInternalProjects } from "./ProgettiInterni";
 import { TaskChecklist } from "./TaskChecklist";
 import { Squadra } from "./Squadra";
 type Props = {
-  mode: "progetti" | "pipeline" | "squadra";
+  mode: "progetti" | "pipeline" | "gantt" | "squadra";
   companyId: string;
   userId: string;
   admin: boolean;
@@ -57,7 +60,7 @@ type Props = {
   canOpenOffice: boolean;
   canLink: boolean;
   open: (row: DashboardTask) => void;
-  create: (project: string) => void;
+  create: (project: string, who?: string) => void;
   move: (
     row: DashboardTask,
     status: string,
@@ -152,11 +155,12 @@ export function VisteLavoro({
   move,
 }: Props) {
   const t = useT();
-  const [project, setProject] = useState("");
+  const [params, setParams] = useSearchParams();
+  const [project, setProject] = useState(params.get("progetto") || "");
   const [who, setWho] = useState("");
   const [search, setSearch] = useState("");
   const [office, setOffice] = useState("");
-  const [thread, setThread] = useState("");
+  const [thread, setThread] = useState(params.get("commenti") || "");
   const [drag, setDrag] = useState("");
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -194,6 +198,7 @@ export function VisteLavoro({
         : canLink && id !== "none"
           ? id
           : "",
+      admin ? who : undefined,
     );
   const people = new Map(
     rows.filter((r) => r.assigned_to).map((r) => [r.assigned_to!, person(r)]),
@@ -230,6 +235,7 @@ export function VisteLavoro({
       : "—";
   const late = (r: DashboardTask) =>
     !done(r) &&
+    !isTaskBlockedStatus(r.status, statuses) &&
     r.due_date &&
     r.due_date.slice(0, 10) < format(new Date(), "yyyy-MM-dd");
   const priority = (r: DashboardTask) =>
@@ -376,6 +382,13 @@ export function VisteLavoro({
             <p className="rounded-xl border bg-card p-10 text-center text-muted-foreground">
               {t("Nessuna attività")}
             </p>
+          ) : mode === "gantt" ? (
+            <TaskGantt
+              rows={visible}
+              open={open}
+              person={person}
+              project={(r) => projects.get(projectId(r)) || "—"}
+            />
           ) : mode === "progetti" ? (
             Array.from(projects, ([id, label], i) => {
               const items = visible.filter((r) => projectId(r) === id);
@@ -385,7 +398,8 @@ export function VisteLavoro({
                 (!internal || !!who || !!search || (project && project !== id))
               )
                 return null;
-              const completed = items.filter(done).length;
+              const whole = rows.filter((r) => projectId(r) === id);
+              const completed = whole.filter(done).length;
               const members = Array.from(
                 new Map(
                   items
@@ -424,12 +438,17 @@ export function VisteLavoro({
                         className="block h-full bg-emerald-500"
                         style={{
                           width:
-                            (completed / Math.max(1, items.length)) * 100 + "%",
+                            (completed / Math.max(1, whole.length)) * 100 + "%",
                         }}
                       />
                     </span>
                     <span className="text-xs tabular-nums">
-                      {completed}/{items.length} {t("Completate").toLowerCase()}
+                      {items.length !== whole.length && (
+                        <span className="mr-2">
+                          {t("Filtri")} · {items.length}/{whole.length}
+                        </span>
+                      )}
+                      {completed}/{whole.length} {t("Completate").toLowerCase()}
                     </span>
                     {!readOnly &&
                       (internal ? admin : canLink) &&
@@ -619,7 +638,14 @@ export function VisteLavoro({
       <Dialog
         open={!!selected}
         onOpenChange={(v) => {
-          if (!v) setThread("");
+          if (!v) {
+            setThread("");
+            if (params.has("commenti")) {
+              const next = new URLSearchParams(params);
+              next.delete("commenti");
+              setParams(next, { replace: true });
+            }
+          }
         }}
       >
         <DialogContent className="max-h-[85dvh] overflow-y-auto">
@@ -650,7 +676,11 @@ export function VisteLavoro({
                   taskTitle={selected.title}
                 />
               </fieldset>
+              <TaskContext company={companyId} taskId={selected.id} />
+              <TaskHistory company={companyId} id={selected.id} />
               <TaskComments
+                assignee={selected.assigned_to}
+                assigneeName={person(selected)}
                 key={selected.id}
                 taskId={selected.id}
                 taskTitle={selected.title}

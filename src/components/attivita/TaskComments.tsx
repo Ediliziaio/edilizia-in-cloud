@@ -14,16 +14,18 @@ import { logTaskActivity } from "@/lib/taskActivityLog";
 import { caricaProfiliPerId } from "@/lib/profilesLookup";
 
 interface TaskCommentsProps {
+  assignee?:string|null;assigneeName?:string;
   taskId: string;
   readOnly?: boolean;
   companyId?: string;
   taskTitle?: string;
 }
 
-export function TaskComments({ taskId, companyId, taskTitle, readOnly }: TaskCommentsProps) {
+export function TaskComments({ assignee,assigneeName,taskId, companyId, taskTitle, readOnly }: TaskCommentsProps) {
   const t = useT();
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const [notify,setNotify]=useState(false);
   const [content, setContent] = useState("");
 
   const queryKey = ["task-comments", taskId, companyId, user?.id];
@@ -51,7 +53,7 @@ export function TaskComments({ taskId, companyId, taskTitle, readOnly }: TaskCom
       if (!user) throw new Error(t("Non autenticato"));
       const { error } = await supabase.from("task_comments").insert({
         task_id: taskId,
-        user_id: user.id,
+        user_id: user.id,...(notify&&assignee?{mention_user_id:assignee}:{}),
         content: text,
       } as any);
       if (error) throw error;
@@ -68,7 +70,7 @@ export function TaskComments({ taskId, companyId, taskTitle, readOnly }: TaskCom
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey });
       queryClient.invalidateQueries({ queryKey: ["task-activity-log", companyId, taskId] });
-      setContent("");
+      setContent("");setNotify(false);queryClient.invalidateQueries({queryKey:["registro-giornata"]});
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -144,6 +146,7 @@ export function TaskComments({ taskId, companyId, taskTitle, readOnly }: TaskCom
       )}
 
       {isError && <Button onClick={()=>void refetch()} variant="outline">{t("Riprova")}</Button>}
+      {!readOnly&&assignee&&assignee!==user?.id&&<label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={notify} onChange={e=>setNotify(e.target.checked)}/>Notifica @{assigneeName}</label>}
       {!readOnly && <div className="flex gap-2">
         <Textarea
           value={content}

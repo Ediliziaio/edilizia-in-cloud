@@ -228,7 +228,10 @@ await db.transaction(async (tx) => {
     insert into task_projects(id,company_id,name) values('${uuid(500)}','${COMPANY}','Organizzazione interna');
     insert into tasks(id,company_id,internal_project_id,title,status,priority,category,assigned_to,created_by,due_date)
     values ('${uuid(501)}','${COMPANY}','${uuid(500)}','Aggiornare elenco dei fornitori','in_corso','alta','altro','${team[1].id}','${user.id}',current_date),
-      ('${uuid(502)}','${COMPANY}','${uuid(500)}','Pianificare formazione in sede','da_fare','normale','altro','${team[2].id}','${user.id}',current_date+1);`);
+      ('${uuid(502)}','${COMPANY}','${uuid(500)}','Pianificare formazione in sede','da_fare','normale','altro','${team[2].id}','${user.id}',current_date+1);
+ update tasks set planned_start=due_date-2,estimated_hours=6,actual_hours=1 where id in ('${uuid(501)}','${uuid(502)}','${uuid(301)}');
+ update tasks set source_kind='quotes',source_id=(select id from quotes where quote_number like '%103%') where id='${uuid(501)}';
+ insert into task_checklist_items values ('${uuid(550)}','${uuid(501)}');`);
 });
 const checklist = [
   {
@@ -294,11 +297,14 @@ async function request(req, res) {
   const name = path.split("/rest/v1/rpc/")[1];
   if (
     [
+      "attivita_fonti",
+      "attivita_registro_periodo",
       "attivita_progetti",
       "attivita_nuovo_progetto",
       "attivita_registro_giorno",
       "registro_accesso",
       "registro_configura",
+      "registro_periodicita",
     ].includes(name) &&
     req.method === "POST"
   ) {
@@ -309,22 +315,42 @@ async function request(req, res) {
     }
     const p = JSON.parse(body);
     const args =
-      name === "attivita_nuovo_progetto"
-        ? [p.p_company, p.p_name]
-        : name === "attivita_progetti"
-          ? [p.p_company]
-          : name === "registro_configura"
-            ? [p.p_company, p.p_salva, p.p_destinatario, p.p_giornaliero]
-            : name === "registro_accesso"
+      name === "attivita_fonti"
+        ? [p.p_company, p.p_kind, p.p_id, p.p_search]
+        : name === "attivita_registro_periodo"
+          ? [
+              p.p_company,
+              p.p_day,
+              p.p_end,
+              p.p_person,
+              p.p_area,
+              p.p_search,
+              p.p_offset,
+            ]
+          : name === "attivita_nuovo_progetto"
+            ? [p.p_company, p.p_name]
+            : name === "attivita_progetti"
               ? [p.p_company]
-              : [
-                  p.p_company,
-                  p.p_day,
-                  p.p_person,
-                  p.p_area,
-                  p.p_search,
-                  p.p_offset,
-                ];
+              : name === "registro_periodicita"
+                ? [
+                    p.p_company,
+                    p.p_salva,
+                    p.p_destinatario,
+                    p.p_giornaliero,
+                    p.p_settimanale,
+                  ]
+                : name === "registro_configura"
+                  ? [p.p_company, p.p_salva, p.p_destinatario, p.p_giornaliero]
+                  : name === "registro_accesso"
+                    ? [p.p_company]
+                    : [
+                        p.p_company,
+                        p.p_day,
+                        p.p_person,
+                        p.p_area,
+                        p.p_search,
+                        p.p_offset,
+                      ];
     const value = await db.transaction(async (tx) => {
       await tx.exec(
         `set local role authenticated;set local test.company='${COMPANY}';set local test.admin='${i === 0 ? "yes" : "no"}';select set_config('test.user','${actor}',true)`,
@@ -352,6 +378,17 @@ async function request(req, res) {
     );
     return answer(
       req.headers.accept?.includes("object+json") ? (rows[0] ?? null) : rows,
+    );
+  }
+  if (path === "/rest/v1/task_transitions" && req.method === "GET") {
+    const taskId = params.get("task_id")?.slice(3);
+    return answer(
+      (
+        await db.query(
+          "select h.* from task_transitions h join tasks t on h.task_id=t.id where t.id=$1 and t.company_id=$2 and ($3::boolean or t.assigned_to=$4 or t.order_id is not null) order by h.id desc limit 25",
+          [taskId, COMPANY, i === 0, actor],
+        )
+      ).rows,
     );
   }
   if (path === "/rest/v1/task_checklist_items") {
@@ -400,14 +437,33 @@ async function request(req, res) {
         assigned_to: null,
         due_date: null,
       };
+      await checklistEvent(
+        "insert into task_checklist_items values ($1,$2)",
+        row.id,
+      );
       checklist.push(row);
       return answer([row]);
     }
+    async function checklistEvent(sql, id) {
+      await db.transaction(async (tx) => {
+        await tx.query("select set_config('test.user',$1,true)", [actor]);
+        await tx.query(sql, [id, task]);
+      });
+    }
     if (!target) return answer({}, 404);
-    if (req.method === "DELETE") checklist.splice(checklist.indexOf(target), 1);
-    else if (req.method === "PATCH") {
+    if (req.method === "DELETE") {
+      await checklistEvent(
+        "delete from task_checklist_items where id=$1 and task_id=$2",
+        target.id,
+      );
+      checklist.splice(checklist.indexOf(target), 1);
+    } else if (req.method === "PATCH") {
       if (data.assigned_to && !team.some((p) => p.id === data.assigned_to))
         return answer({}, 400);
+      await checklistEvent(
+        "update task_checklist_items set task_id=$2 where id=$1",
+        target.id,
+      );
       for (const k of ["assigned_to", "is_completed", "due_date"])
         if (k in data) target[k] = data[k];
     } else return answer({}, 400);
@@ -443,6 +499,13 @@ async function request(req, res) {
       data.content?.trim() &&
       data.content.length <= 1000
     ) {
+      await db.transaction(async (tx) => {
+        await tx.query("select set_config('test.user',$1,true)", [actor]);
+        await tx.query(
+          "insert into task_comments(task_id,user_id,content,mention_user_id) values ($1,$2,$3,$4)",
+          [id, actor, data.content, data.mention_user_id ?? null],
+        );
+      });
       comments.push({
         id: crypto.randomUUID(),
         user_id: actor,
