@@ -1,6 +1,6 @@
 import { exportToCSV, type CsvColumn } from "@/lib/csvExport";
 import { statoPresenzaHr } from "@/lib/personale/presenze";
-import { conflittoPermessoParziale, permessoParzialeCompatibile, type RigaMensile } from "@/lib/personale/hrMensile";
+import { anomalieCella, type RigaMensile } from "@/lib/personale/hrMensile";
 import type { DailyHoursLine, DailyHoursUnassigned } from "@/lib/orders/dailyHours";
 
 export type DestinatarioMensile = "consulente" | "cantiere" | "titolare" | "dipendente";
@@ -26,6 +26,8 @@ const CONSULENTE: CsvColumn[] = [
   { key: "ordinarie", label: "Ore ordinarie HR" }, { key: "straordinarie", label: "Ore straordinarie HR" },
   { key: "totale", label: "Ore lavorate HR (totale)" }, { key: "causale", label: "Causale consolidata" },
   { key: "oreCausale", label: "Ore causale approvata (giorno singolo)" },
+  { key: "cantiere", label: "Ore di cantiere approvate" },
+  { key: "attesa", label: "Ore di cantiere in attesa" },
   { key: "verifica", label: "Da verificare" },
 ];
 
@@ -35,7 +37,9 @@ export function preparaConsulente(righe: RigaMensile[], oggi: string) {
     for (const [data, cella] of [...celle.entries()].sort(([a], [b]) => a.localeCompare(b))) {
       const g = cella.giornata;
       const richieste = cella.richieste.filter(r => r.stato === "approvata" && r.data_inizio === data && r.data_fine === data);
-      if (!g && !richieste.length) continue;
+      // Una giornata rilevata dai soli rapportini resta nel prospetto: le ore HR sono vuote,
+      // la verifica dice che va consolidata.
+      if (!g && !richieste.length && !cella.timbrature.length && !cella.oreCantiere.length) continue;
       const totale = g?.ore_lavorate;
       const extra = g?.ore_straordinario;
       const coerente = totale != null && extra != null && totale >= extra && extra >= 0;
@@ -46,8 +50,9 @@ export function preparaConsulente(righe: RigaMensile[], oggi: string) {
         straordinarie: numero(extra), totale: numero(totale),
         causale: g?.stato ? statoPresenzaHr(g.stato).label : richieste.map(r => statoPresenzaHr(r.tipo).label).join(", "),
         oreCausale: numero(oreCausale),
-        verifica: !g ? "Giornata HR da consolidare" : conflittoPermessoParziale(cella) || (g.anomalia && !permessoParzialeCompatibile(cella)) ||
-          (data < oggi && g.prima_entrata && !g.ultima_uscita) || !coerente ? "Da verificare" : "",
+        cantiere: cella.oreCantiere.length ? numero(cella.oreCantiere.reduce((n, r) => r.pending ? n : n + r.hours, 0)) : "",
+        attesa: cella.oreCantiere.length ? numero(cella.oreCantiere.reduce((n, r) => r.pending ? n + r.hours : n, 0)) : "",
+        verifica: !g ? "Giornata HR da consolidare" : anomalieCella(cella, oggi).length || !coerente ? "Da verificare" : "",
       });
     }
   }

@@ -114,6 +114,24 @@ describe("esportazione HR per destinatario", () => {
     expect(JSON.stringify(pack)).not.toContain(String(COST));
   });
 
+  // Il caso Alex Casagranda: ore di rapportino senza riga in hr_giornate. Prima del
+  // 12/12/2026 il prospetto per il consulente le ignorava e dava zero giornate.
+  it("riporta al consulente anche le giornate rilevate dai soli rapportini", () => {
+    const person = profile();
+    const line = report();
+    const pack = preparaPacchettoHr(input({
+      rows: [{ persona: person, celle: new Map([[DAY, { timbrature: [], richieste: [], oreCantiere: [line] }]]) }],
+    }));
+    const giornate = table(pack, "Giornate").rows;
+    expect(giornate).toHaveLength(1);
+    expect(giornate[0]).toMatchObject({
+      data: DAY, cantiere: 6, cantiereAttesa: 0, rilevata: 1, registrata: 0,
+      causale: "Da consolidare", fonte: "Rilevata dai rapportini di cantiere",
+      verifica: "Giornata HR da consolidare",
+    });
+    expect(table(pack, "Riepilogo").rows[0]).toMatchObject({ rilevate: 1, giornate: 0, totale: null, cantiere: 6, cantiereAttesa: 0 });
+  });
+
   it("nega l'esportazione cantiere quando la lettura delle commesse è revocata", () => {
     expect(() => preparaPacchettoHr(input({ recipient: "cantiere", canReadSites: false })))
       .toThrow(/cantieri non consentita/i);
@@ -278,4 +296,43 @@ it("rilegge l'XLSX capocantiere con stringhe non eseguibili e senza campi HR ris
     expect(values).not.toContain(value);
   }
   expect(workbook.getWorksheet("Ore cantieri")?.getCell("G3").value).toBe(6);
+});
+
+it("la cache di cantiere non aggira la revoca del permesso", () => {
+  expect(() => preparaPacchettoHr(input({ canReadSites: false }))).toThrow(/cantieri non consentita/);
+});
+
+it.each([8, 9])("due cantieri e una pagina ripetuta mantengono %i ore HR", ore => {
+  const p = profile();
+  const a = report({ hours: 4 });
+  const b = report({ key: "b", reportId: "b", orderId: "b", hours: 4 });
+  const rows = creaGrigliaMensile({ mese: MONTH, persone: [p], giornate: [day(p, { ore_lavorate: ore })],
+    oreCantiere: [a, b, a], timbrature: [], richieste: [] });
+  const pack = preparaPacchettoHr(input({ rows }));
+  expect(table(pack, "Giornate").rows).toMatchObject([{ totale: ore, cantiere: 8 }]);
+});
+
+it.each(["08:00:11", "08:03:38", "08:04:59.999", "08:00:00"])("segnala senza correggere un intervallo breve fino alle %s", uscita => {
+  const p = profile();
+  const g = day(p, { prima_entrata: "08:00:00", ultima_uscita: uscita, ore_lavorate: 0.02 });
+  const pack = preparaPacchettoHr(input({ rows: [row(p, { giornata: g })] }));
+  expect(table(pack, "Giornate").rows[0]).toMatchObject({ totale: 0.02, verifica: expect.stringContaining("5 minuti") });
+});
+
+it("rilegge il prospetto sintetico e il file Excel con due giorni da consolidare", async () => {
+  const { preparaSintesiHr } = await import("@/lib/personale/hrExportSummary");
+  const p = profile();
+  const oreCantiere = [report({ hours: 8, pending: true }), report({ hours: 8, pending: false, key: "altro", reportId: "altro", day: "2026-09-11" })];
+  const rows = creaGrigliaMensile({ mese: MONTH, persone: [p], giornate: [], oreCantiere, timbrature: [], richieste: [] });
+  const pack = preparaPacchettoHr(input({ rows }));
+  expect(table(preparaSintesiHr(pack), "Riepilogo").rows[0]).toMatchObject({
+    rilevate: 2, giornate: 0, totale: null, cantiere: 8, cantiereAttesa: 8,
+  });
+  const wb = new Workbook();
+  await wb.xlsx.load(await creaHrXlsx(pack));
+  const foglio = wb.getWorksheet("Riepilogo")!;
+  const cella = (key: string) => foglio.getRow(3).getCell(table(pack, "Riepilogo").columns.findIndex(c => c.key === key) + 1);
+  expect(cella("totale").value ?? "").toBe("");
+  expect(cella("cantiere").result).toBe(8);
+  expect(cella("cantiereAttesa").result).toBe(8);
 });

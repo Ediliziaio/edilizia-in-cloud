@@ -62,6 +62,7 @@ import NewEntryDialog from "@/components/prima-nota/NewEntryDialog";
 import { prettyTxDesc } from "./txLabel";
 import { AllegatiFattura } from "@/components/fatturazione/AllegatiFattura";
 import { CategoriaMovimento } from "./CategoriaMovimento";
+import { DistintaDalMovimento } from "./DistintaDalMovimento";
 import { useVociMovimenti } from "@/lib/finance/cassaVoci";
 import { ControparteRiconosciuta, SuggerimentiAbbinamento, useSuggerimentiMovimento } from "./MovimentoSuggerimenti";
 import { AlternativeEsito, BadgeEsito, RigaEsitoMovimento, useEsitoMovimento } from "./EsitoMovimento";
@@ -365,6 +366,11 @@ function Detail({
           ))}
         </dl>
       </section>
+
+      {/* La distinta, prima di tutto il resto: su un addebito Ri.Ba. le rate non si
+          cercano una per una, le ha già scelte la banca. Sugli altri movimenti
+          questo riquadro non c'è. */}
+      <DistintaDalMovimento companyId={company} movimentoId={m.id} uscita={m.transaction_type === "debit"} />
 
       {/* Un posto solo: ogni legame ha la sua riga, e quel che serve per cambiarlo si apre lì sotto. */}
       <section className="rounded-xl border p-4" aria-labelledby="collegato-a">
