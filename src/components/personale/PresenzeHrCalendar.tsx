@@ -13,6 +13,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import {
   filtraPresenze,
   giornataDaVerificare,
+  intervalloBreve,
   giorniMese,
   orePresenze,
   riepilogoPresenze,
@@ -66,10 +67,14 @@ export function PresenzeHrCalendar({ mese, oggi, giornoSelezionato }: { mese: st
   }, [griglia]);
   const rows = useMemo(() => giornateRilevate(griglia)
     .filter(g => !giornoSelezionato || g.data === giornoSelezionato), [griglia, giornoSelezionato]);
+  const fonti = [dati.persone, dati.giornate, dati.richieste, dati.timbrature];
   const query = {
-    isError: [dati.persone, dati.giornate, dati.richieste, dati.timbrature].some(q => q.isError),
-    isLoading: [dati.persone, dati.giornate, dati.richieste, dati.timbrature].some(q => q.isPending),
-    refetch: () => { void dati.giornate.refetch(); void dati.persone.refetch(); },
+    isError: fonti.some(q => q.isError) || (dati.cantiere.allowed && !!dati.cantiere.error),
+    isLoading: fonti.some(q => q.isPending) || (dati.cantiere.allowed && dati.cantiere.loading),
+    refetch: () => {
+      for (const fonte of fonti) void fonte.refetch();
+      if (dati.cantiere.allowed) dati.cantiere.retry();
+    },
   };
   const reparti = useMemo(() => [...new Set(rows.map(g => g.profilo_reparto?.trim() || "Non indicato"))]
     .sort((a, b) => a.localeCompare(b, "it")), [rows]);
@@ -175,8 +180,9 @@ export function PresenzeHrCalendar({ mese, oggi, giornoSelezionato }: { mese: st
             className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-y border-slate-100 bg-slate-50/60 px-3 py-1.5 text-xs sm:px-4">
             {([
               [t("Giornate"), filtered.length],
-              [t("Ore HR"), orePresenze(summary.ore)],
-              [t("Ore di cantiere"), orePresenze(filtered.reduce((sum, g) => sum + g.oreCantiere + g.oreCantiereAttesa, 0))],
+              [t("Ore HR"), filtered.some(g => g.consolidata && g.ore_lavorate != null) ? orePresenze(summary.ore) : "—"],
+              [t("Ore di cantiere approvate"), dati.cantiere.allowed ? orePresenze(filtered.reduce((sum, g) => sum + g.oreCantiere, 0)) : "—"],
+              [t("Ore di cantiere in attesa"), dati.cantiere.allowed ? orePresenze(filtered.reduce((sum, g) => sum + g.oreCantiereAttesa, 0)) : "—"],
               [t("Ore di assenza"), filtered.some(g => g.ore_assenza == null) ? "—" : orePresenze(filtered.reduce((sum,g) => sum + (g.ore_assenza??0),0))],
               [t("Da coprire"), filtered.some(g => mancanti(g) == null) ? "—" : orePresenze(filtered.reduce((sum,g) => sum + (mancanti(g)??0),0))],
               [t("Da verificare"), summary.anomalie],
@@ -331,13 +337,13 @@ function DettaglioGiornata({ row, oggi, cella, puoRettificare }: {
       {giornataDaVerificare(row, oggi) && (
         <p className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
           <TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-          {row.anomalia_motivo || (row.prima_entrata && !row.ultima_uscita
+          {intervalloBreve(row) ? t("Intervallo inferiore a 5 minuti") : row.anomalia_motivo || (row.prima_entrata && !row.ultima_uscita
             ? t("Entrata senza uscita: verifica la giornata") : t("Anomalia da verificare"))}
         </p>
       )}
       {!row.consolidata && (
         <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-          {t("Le ore risultano dai rapportini di cantiere. La giornata non è ancora consolidata per il personale: finché non lo è, non entra nel prospetto per il consulente del lavoro.")}
+          {t("Da consolidare")}
         </p>
       )}
       {row.consolidata && row.rapportini > 0 && (

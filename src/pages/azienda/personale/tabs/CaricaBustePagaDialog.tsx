@@ -1,3 +1,5 @@
+import { readAllPages } from "@/lib/personale/readAllPages";
+import { sceltaCoerente, separaPdfDuplicati } from "@/lib/paghe/identitaDocumento";
 /**
  * «Carica dal consulente»: il titolare trascina il PDF del mese (o più file, o
  * uno ZIP), il gestionale lo divide per persona e mostra un'anteprima — chi,
@@ -28,7 +30,7 @@ import { createPdfPreviewUrl, revokePdfPreviewUrl } from "@/lib/pdfPreviewSource
 
 interface RigaAnteprima extends DocumentoDaFile {
   profiloId: string | null;
-  abbinatoPer: "codice_fiscale" | "nome" | "scelto" | null;
+  abbinatoPer: "codice_fiscale" | "scelto" | null;
   alDipendente: boolean;
 }
 
@@ -36,7 +38,7 @@ interface Profilo extends ProfiloPerAbbinamento { attivo: boolean | null }
 
 const NESSUNO = "__nessuno__";
 // Come nel database (paghe_salva_caricamento): il resto resta sempre all'ufficio.
-const PUO_ANDARE_AL_DIPENDENTE: TipoDocumentoPaghe[] = ["cedolino", "cu", "presenze", "unilav"];
+const PUO_ANDARE_AL_DIPENDENTE: TipoDocumentoPaghe[] = ["cedolino", "cu", "presenze"];
 const SENZA_PERSONA: TipoDocumentoPaghe[] = ["riepilogo", "f24"];
 const periodoTesto = (anno: number | null, mese: number | null) => (anno && mese ? `${NOMI_MESI[mese - 1]} ${anno}` : "—");
 
@@ -45,8 +47,7 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
   const queryClient = useQueryClient();
   const [righe, setRighe] = useState<RigaAnteprima[]>([]);
   const [nomiFile, setNomiFile] = useState<string[]>([]);
-  // Nome + dimensione: lo stesso file trascinato due volte si riconosce, due file
-  // diversi con lo stesso nome (cartelle diverse dello ZIP) no.
+  // Impronte dei PDF già acquisiti in questa anteprima.
   const [firme, setFirme] = useState<string[]>([]);
   const [pagineTot, setPagineTot] = useState(0);
   const [programma, setProgramma] = useState<string | null>(null);
@@ -55,15 +56,9 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
 
   const { data: profili = [], isLoading: caricoProfili, isError: erroreProfili } = useQuery({
     queryKey: ["paghe-profili", companyId],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("hr_profili")
-        .select("id, nome, cognome, codice_fiscale, employee_id, user_id, attivo")
-        .eq("company_id", companyId)
-        .order("cognome");
-      if (error) throw error;
-      return (data ?? []) as Profilo[];
-    },
+    queryFn: ({ signal }) => readAllPages<Profilo>((from, to) => supabase.from("hr_profili")
+      .select("id, nome, cognome, codice_fiscale, employee_id, user_id, attivo")
+      .eq("company_id", companyId).order("cognome").order("id").range(from, to).abortSignal(signal)),
     enabled: open,
   });
 
@@ -80,25 +75,28 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
       if (scartati.length) toast.info(tTesto("{n} file non sono PDF e sono stati lasciati fuori", { n: scartati.length }), { description: scartati.slice(0, 5).join(", ") });
       const nuove: RigaAnteprima[] = [];
       let pagine = 0;
+      let contieneUnilav = false;
       // Lo stesso file trascinato due volte non raddoppia le righe.
-      const firma = (f: { nome: string; byte: Uint8Array }) => `${f.nome}:${f.byte.length}`;
-      const giaCaricati = new Set(firme);
-      const doppi = pdf.filter((f) => giaCaricati.has(firma(f)));
+      const { daLeggere, doppi, firme: aggiornate } = await separaPdfDuplicati(pdf, firme);
       if (doppi.length) toast.info(`${doppi.map((f) => f.nome).join(", ")} è già nell'elenco`);
-      const daLeggere = pdf.filter((f) => !giaCaricati.has(firma(f)));
       for (const [i, f] of daLeggere.entries()) {
         setLettura(`Leggo ${f.nome} (${i + 1} di ${daLeggere.length})…`);
         const letto = await leggiFile(f);
-        pagine += letto.pagine;
+        // La RPC paghe attiva non accetta le ricevute UniLav.
+        const documentiPaghe = letto.documenti.filter(d => d.tipo !== "unilav");
+        if (documentiPaghe.length !== letto.documenti.length) contieneUnilav = true;
+        pagine += new Set(documentiPaghe.flatMap(d => d.pagine)).size;
         if (letto.programma) setProgramma(letto.programma);
-        for (const d of letto.documenti) {
+        for (const d of documentiPaghe) {
           const abb = abbinaProfilo(d, profili);
           nuove.push({ ...d, chiave: crypto.randomUUID(), profiloId: abb?.profilo.id ?? null, abbinatoPer: abb?.per ?? null, alDipendente: TIPI_DOCUMENTO[d.tipo].alDipendente });
         }
       }
+      if (contieneUnilav) toast.warning(tTesto("Ricevute UniLav escluse dalle paghe. Usa Importa contratti in Profili."));
+      if (!nuove.length && (contieneUnilav || !daLeggere.length)) return;
       setRighe((r) => [...r, ...nuove]);
       setNomiFile((n) => [...n, ...daLeggere.map((f) => f.nome)]);
-      setFirme((x) => [...x, ...daLeggere.map(firma)]);
+      setFirme(aggiornate);
       setPagineTot((p) => p + pagine);
       if (!nuove.length) toast.error(tTesto("In questi file non ho trovato pagine leggibili"), { description: tTesto("Se sono scansioni (foto), chiedi al consulente il PDF originale del programma paghe.") });
     } catch (e) {
@@ -107,7 +105,7 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
     } finally {
       setLettura(null);
     }
-  }, [profili, firme]);
+  }, [profili, firme, tTesto]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     // Senza l'elenco dei dipendenti l'aggancio non si può fare: si aspetta che arrivi.
@@ -143,9 +141,15 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
     }
   };
 
+  const conflitto = righe.some(r => r.profiloId && !SENZA_PERSONA.includes(r.tipo)
+    && !sceltaCoerente(r.codiceFiscale, profiliPerId.get(r.profiloId), profili));
+  const sospeso = !righe.length || !!salvataggio || !!lettura || caricoProfili || erroreProfili || conflitto;
+  const mancaDestinatario = conteggio.senzaPersona > 0 || conteggio.senzaAnagrafica > 0;
   const salva = async (pubblica: boolean) => {
+    if (sospeso || (pubblica && mancaDestinatario)) return;
     setSalvataggio(pubblica ? "pubblica" : "bozza");
     const caricati: string[] = [];
+    let inviato = false;
     try {
       const documenti = [];
       for (const r of righe) {
@@ -156,18 +160,18 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
         const { error } = await supabase.storage.from("buste-paga").upload(percorso, new Blob([byte as BlobPart], { type: "application/pdf" }), { contentType: "application/pdf" });
         if (error) throw new Error("Non riesco a salvare i file. Riprova tra poco.");
         caricati.push(percorso);
-        const persona = r.profiloId && !SENZA_PERSONA.includes(r.tipo) ? profiliPerId.get(r.profiloId) : null;
+        const persona = !r.collettiva && r.profiloId && !SENZA_PERSONA.includes(r.tipo) ? profiliPerId.get(r.profiloId) : null;
         const chi = persona ? `${persona.cognome ?? ""} ${persona.nome ?? ""}`.trim() : r.nome;
         documenti.push({
           tipo: r.tipo,
-          per_dipendente: r.alDipendente,
-          hr_profilo_id: SENZA_PERSONA.includes(r.tipo) ? null : r.profiloId,
+          per_dipendente: !r.collettiva && r.alDipendente,
+          hr_profilo_id: persona?.id ?? null,
           anno, mese,
           titolo: [TIPI_DOCUMENTO[r.tipo].label, periodoTesto(anno, mese), chi].filter((x) => x && x !== "—").join(" · "),
           file_path: percorso,
           pagine: r.pagine.length,
           nome_letto: r.nome,
-          codice_fiscale_letto: r.codiceFiscale,
+          codice_fiscale_letto: r.abbinatoPer === "codice_fiscale" ? r.codiceFiscale : null,
           f24: r.tipo === "f24" ? r.f24 ?? null : null,
           cassaEdile: r.tipo === "cedolino" ? r.cassaEdile ?? null : null,
           accantonamenti: r.tipo === "cedolino" ? r.accantonamenti ?? null : null,
@@ -176,11 +180,13 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
             : null,
         });
       }
+      inviato = true;
       const { data, error } = await supabase.rpc("paghe_salva_caricamento" as never, {
         p_dati: { company_id: companyId, nomi_file: nomiFile, anno: periodo?.anno, mese: periodo?.mese, pagine: pagineTot, programma, pubblica, documenti },
       } as never);
       if (error) {
         logger.warn("[buste-paga] salvataggio non riuscito", error);
+        if (error.code === "P0001") inviato = false;
         // I messaggi P0001 sono frasi scritte per l'utente; il resto no.
         throw new Error(error.code === "P0001" ? error.message : "Salvataggio non riuscito. Riprova tra poco: niente è stato pubblicato.");
       }
@@ -219,7 +225,14 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
       azzera();
       onOpenChange(false);
     } catch (e) {
-      // Niente file orfani: se il salvataggio non va in fondo, si tolgono quelli già caricati.
+      // Dopo l'invio la transazione può essere già confermata anche se manca la risposta.
+      if (inviato) {
+        for (const k of ["cedolini", "paghe-documenti", "f24-versamenti"]) void queryClient.invalidateQueries({ queryKey: [k] });
+        azzera();
+        onOpenChange(false);
+        toast.warning(tTesto("Verifica i documenti in archivio prima di ripetere il caricamento."));
+        return;
+      }
       if (caricati.length) await supabase.storage.from("buste-paga").remove(caricati);
       toast.error(e instanceof Error ? e.message : tTesto("Salvataggio non riuscito"));
     } finally {
@@ -290,7 +303,7 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
                   {righe.map((r) => (
                     <tr key={r.chiave} className="border-t align-middle">
                       <td className="px-3 py-2">
-                        <Select value={r.tipo} onValueChange={(v) => cambia(r.chiave, {
+                        <Select disabled={!!r.collettiva} value={r.tipo} onValueChange={(v) => cambia(r.chiave, {
                           tipo: v as TipoDocumentoPaghe,
                           alDipendente: TIPI_DOCUMENTO[v as TipoDocumentoPaghe].alDipendente,
                           // Riepilogo e F24 sono di tutta l'azienda: niente persona.
@@ -298,13 +311,13 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
                         })}>
                           <SelectTrigger className="h-8 w-40"><SelectValue /></SelectTrigger>
                           <SelectContent>
-                            {(Object.keys(TIPI_DOCUMENTO) as TipoDocumentoPaghe[]).map((t) => <SelectItem key={t} value={t}>{tTesto(TIPI_DOCUMENTO[t].label)}</SelectItem>)}
+                            {(Object.keys(TIPI_DOCUMENTO) as TipoDocumentoPaghe[]).filter(t => t !== "unilav").map((t) => <SelectItem key={t} value={t}>{tTesto(TIPI_DOCUMENTO[t].label)}</SelectItem>)}
                           </SelectContent>
                         </Select>
                         <p className="mt-0.5 text-[11px] text-muted-foreground">{r.file.nome} {tTesto("· pag.")} {r.pagine.map((p) => p + 1).join("–")}</p>
                       </td>
                       <td className="px-3 py-2">
-                        {SENZA_PERSONA.includes(r.tipo) ? (
+                        {r.collettiva || SENZA_PERSONA.includes(r.tipo) ? (
                           <span className="text-xs text-muted-foreground">{tTesto("Tutta l'azienda")}</span>
                         ) : (
                           <>
@@ -313,13 +326,12 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
                               <SelectContent>
                                 <SelectItem value={NESSUNO}>{tTesto("Nessuno")}</SelectItem>
                                 {profili.map((p) => (
-                                  <SelectItem key={p.id} value={p.id}>{`${p.cognome ?? ""} ${p.nome ?? ""}`.trim()}{p.attivo === false ? ` ${tTesto("(cessato)")}` : ""}</SelectItem>
+                                  <SelectItem key={p.id} value={p.id}>{`${p.cognome ?? ""} ${p.nome ?? ""}`.trim()} · {p.id.slice(-8)}{p.attivo === false ? ` ${tTesto("(cessato)")}` : ""}</SelectItem>
                                 ))}
                               </SelectContent>
                             </Select>
                             <p className="mt-0.5 text-[11px] text-muted-foreground">
                               {r.abbinatoPer === "codice_fiscale" ? <span className="text-green-700">{tTesto("Riconosciuto dal codice fiscale")}</span>
-                                : r.abbinatoPer === "nome" ? <span className="text-green-700">{tTesto("Riconosciuto dal nome")}</span>
                                 : r.abbinatoPer === "scelto" ? tTesto("Scelto a mano")
                                 : r.nome ? tTesto("Sulla busta: {nome}", { nome: String(r.nome ?? "") }) : tTesto("Nome non trovato sulla pagina")}
                             </p>
@@ -334,7 +346,7 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">{r.tipo === "cedolino" && r.netto != null ? formatCurrency(r.netto) : ""}</td>
                       <td className="px-3 py-2">
-                        <Switch checked={r.alDipendente} onCheckedChange={(v) => cambia(r.chiave, { alDipendente: v })} aria-label={tTesto("Al dipendente")} disabled={!PUO_ANDARE_AL_DIPENDENTE.includes(r.tipo)} />
+                        <Switch checked={r.alDipendente} onCheckedChange={(v) => cambia(r.chiave, { alDipendente: v })} aria-label={tTesto("Al dipendente")} disabled={!!r.collettiva || !PUO_ANDARE_AL_DIPENDENTE.includes(r.tipo)} />
                       </td>
                       <td className="px-3 py-2 text-right">
                         <Button variant="ghost" size="sm" className="h-8 gap-1" onClick={() => anteprima(r)}><Eye className="h-3.5 w-3.5" />{tTesto("Vedi")}</Button>
@@ -347,15 +359,16 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
           </div>
         )}
 
+        {conflitto && <p role="alert" className="text-destructive">{tTesto("Controlla il codice fiscale e la persona selezionata.")}</p>}
         <DialogFooter className="gap-2 sm:justify-between">
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             {righe.length > 0 && <><CheckCircle2 className="h-3.5 w-3.5 text-green-600" />{tTesto("{n} documenti arriveranno ai dipendenti, con un avviso", { n: conteggio.alDipendente })}</>}
           </p>
           <div className="flex gap-2">
-            <Button variant="outline" disabled={!righe.length || !!salvataggio} onClick={() => salva(false)}>
+            <Button variant="outline" disabled={sospeso} onClick={() => salva(false)}>
               {salvataggio === "bozza" ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Save className="mr-1.5 h-4 w-4" />}{tTesto("Salva senza pubblicare")}
             </Button>
-            <Button disabled={!righe.length || !!salvataggio} onClick={() => salva(true)}>
+            <Button disabled={sospeso || mancaDestinatario} onClick={() => salva(true)}>
               {salvataggio === "pubblica" ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Send className="mr-1.5 h-4 w-4" />}{tTesto("Salva e pubblica ai dipendenti")}
             </Button>
           </div>

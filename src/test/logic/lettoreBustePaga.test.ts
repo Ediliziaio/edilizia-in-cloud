@@ -1,5 +1,6 @@
+import { carattereControlloCF } from "../../../supabase/functions/_shared/italianFiscalValidation";
 import { describe, expect, it } from "vitest";
-import { abbinaProfilo, completaNomi, leggiAccantonamenti, leggiF24, type ProfiloPerAbbinamento, leggiPagina, leggiPagine, numeroIT, periodoPrevalente, raggruppaPagine, riconosciProgramma } from "@/lib/paghe/lettoreBustePaga";
+import { abbinaProfilo, completaNomi, leggiAccantonamenti, leggiF24, type ProfiloPerAbbinamento, leggiPagina, leggiPagine, paginaArchivio, numeroIT, periodoPrevalente, raggruppaPagine, riconosciProgramma } from "@/lib/paghe/lettoreBustePaga";
 
 // Righe come le estrae pdfjs da un Libro Unico Zucchetti (dati inventati).
 const busta = (cf: string, nome: string, mese: string, conNetto = true) => [
@@ -101,9 +102,14 @@ describe("a chi va il documento", () => {
     { id: "p4", nome: "Luca", cognome: "Verdi", codice_fiscale: null, employee_id: null, user_id: null },
   ];
 
-  it("prima per codice fiscale, poi per nome e cognome in qualunque ordine", () => {
-    expect(abbinaProfilo({ codiceFiscale: CF_B, nome: "NOME SBAGLIATO" }, profili)).toMatchObject({ profilo: { id: "p2" }, per: "codice_fiscale" });
-    expect(abbinaProfilo({ codiceFiscale: CF_A, nome: "ROSSI MARIO" }, profili)).toMatchObject({ profilo: { id: "p1" }, per: "nome" });
+  it("abbina solo per codice fiscale valido e univoco, anche con nome scritto male", () => {
+    const cf = "TSTNNA90A41H501" + carattereControlloCF("TSTNNA90A41H501");
+    const persona = { ...profili[1], codice_fiscale: cf };
+    const doc = { codiceFiscale: cf, nome: "NOME SBAGLIATO" };
+    expect(abbinaProfilo(doc, [persona])).toMatchObject({ profilo: { id: "p2" }, per: "codice_fiscale" });
+    expect(abbinaProfilo(doc, [persona, { ...persona, id: "p5" }])).toBeNull();
+    expect(abbinaProfilo({ codiceFiscale: CF_A, nome: "ROSSI MARIO" }, profili)).toBeNull();
+    expect(abbinaProfilo({ codiceFiscale: null, nome: "ROSSI MARIO" }, profili)).toBeNull();
   });
 
   it("un nome di due persone non si indovina, e un codice fiscale diverso non è la stessa persona", () => {
@@ -232,10 +238,15 @@ describe("Libro Unico Inaz", () => {
     expect([p.mese, p.anno]).toEqual([9, 2026]);
   });
 
-  it("due dipendenti sullo stesso foglio diventano due documenti, non uno", () => {
+  it("distingue due persone nel testo ma archivia la pagina fisica una sola volta per l’azienda", () => {
     const righe = registroInaz([{ nome: "DE ROSA ROSARIO", cf: CF_A }, { nome: "KAZANI AGRON", cf: CF_B }]);
     expect(leggiPagina(righe, 0).codiceFiscale).toBe(CF_A);
     const pezzi = leggiPagine(righe, 0);
+    const singola = registroInaz([{ nome: "DE ROSA ROSARIO", cf: CF_A }]);
+    const docs = raggruppaPagine([paginaArchivio(singola, 0), paginaArchivio(righe, 1), paginaArchivio(singola, 2)]);
+    expect(docs.map(d => d.pagine)).toEqual([[0], [1], [2]]);
+    expect(docs[1]).toMatchObject({ collettiva: true, codiceFiscale: null, nome: null });
+    expect(docs[0].codiceFiscale).toBe(CF_A);
     expect(pezzi.map((x) => x.codiceFiscale)).toEqual([CF_A, CF_B]);
     expect(pezzi.map((x) => x.nome)).toEqual(["DE ROSA ROSARIO", "KAZANI AGRON"]);
     expect(pezzi.every((x) => x.tipo === "presenze" && x.mese === 9)).toBe(true);

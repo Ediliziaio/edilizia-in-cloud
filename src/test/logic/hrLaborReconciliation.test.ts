@@ -53,3 +53,18 @@ describe("Riconciliazione HR e costi commesse per persona", () => {
     expect(hrMonthBounds("2024-02")).toEqual({ start: "2024-02-01", end: "2024-02-29" }); expect(hrMonthBounds("2026-02").end).toBe("2026-02-28");
   });
 });
+
+it("considera la revoca più recente anche a pagine invertite e isola il tenant", () => {
+  const vecchio = report({ updated_at: "2026-10-13T10:00:00+02:00" });
+  const revoca = report({ updated_at: "2026-10-13T09:00:00Z", stato: "rifiutato" });
+  expect(run([vecchio, revoca]).registeredCost).toBe(0);
+  expect(run([revoca, vecchio]).registeredCost).toBe(0);
+  expect(run([vecchio, { ...revoca, company_id: "altro" }]).registeredCost).toBe(200);
+});
+
+it("il consolidamento HR non crea altro costo né approva il giorno in attesa", () => {
+  const a = report({ id: "inviato", data_lavoro: "2026-10-12", stato: "inviato", presenze_registrate: null, costo_registrato_at: null });
+  const b = report();
+  expect(run([a, b], [])).toMatchObject({ missingHrDays: 1, registeredHours: 8, pendingHours: 8, registeredCost: 200 });
+  expect(run([a, b], [day()])).toMatchObject({ missingHrDays: 0, registeredHours: 8, hrHours: 8, pendingHours: 8, registeredCost: 200 });
+});

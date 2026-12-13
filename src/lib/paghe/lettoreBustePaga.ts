@@ -1,3 +1,4 @@
+import { profiloUnivoco } from "./identitaDocumento";
 /**
  * Lettura del PDF che manda il consulente del lavoro (Libro Unico del mese):
  * riconosce ogni pagina, la attribuisce a una persona e a un mese, raggruppa le
@@ -60,6 +61,7 @@ export interface Accantonamenti {
 }
 
 export interface PaginaLetta extends ImportiBusta {
+  collettiva?: boolean;
   /** 0-based, nel file d'origine. */
   indice: number;
   cassaEdile?: QuotaCassaEdile | null;
@@ -72,6 +74,7 @@ export interface PaginaLetta extends ImportiBusta {
 }
 
 export interface DocumentoLetto extends ImportiBusta {
+  collettiva?: boolean;
   tipo: TipoDocumentoPaghe;
   cassaEdile?: QuotaCassaEdile | null;
   accantonamenti?: Accantonamenti | null;
@@ -487,6 +490,14 @@ export function leggiPagine(righe: string[], indice: number): PaginaLetta[] {
   return tagli.map((inizio, k) => leggiPagina([...testata, ...righe.slice(inizio, tagli[k + 1] ?? righe.length)], indice));
 }
 
+/** Il PDF viene ritagliato per pagina fisica, non per blocco di testo. */
+export function paginaArchivio(righe: string[], indice: number): PaginaLetta {
+  const pagina = leggiPagina(righe, indice);
+  if (pagina.tipo !== "presenze") return pagina;
+  const codici = new Set(righe.join(" ").toUpperCase().match(new RegExp(RE_CF.source, "g")) ?? []);
+  return codici.size > 1 ? { ...pagina, collettiva: true, nome: null, codiceFiscale: null } : pagina;
+}
+
 /**
  * Pagine consecutive dello stesso tipo, persona e mese diventano un documento
  * solo: una busta lunga sta su due pagine, e il netto è solo sull'ultima.
@@ -497,7 +508,7 @@ export function raggruppaPagine(pagine: PaginaLetta[]): DocumentoLetto[] {
     const ultimo = docs[docs.length - 1];
     // Una facciata di seguito può non ripetere il codice fiscale (il retro
     // dell'UniLav, la seconda pagina di una busta): resta col suo documento.
-    const stesso = ultimo && ultimo.tipo === p.tipo && (p.codiceFiscale == null || ultimo.codiceFiscale === p.codiceFiscale)
+    const stesso = ultimo && !ultimo.collettiva && !p.collettiva && ultimo.tipo === p.tipo && (p.codiceFiscale == null || ultimo.codiceFiscale === p.codiceFiscale)
       && (p.mese == null || ultimo.mese === p.mese) && (p.anno == null || ultimo.anno === p.anno)
       && ultimo.pagine[ultimo.pagine.length - 1] === p.indice - 1;
     if (stesso) {
@@ -542,25 +553,9 @@ export interface ProfiloPerAbbinamento {
   user_id: string | null;
 }
 
-const parole = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z ]/g, " ").split(/\s+/).filter(Boolean).sort().join(" ");
-
-/**
- * A chi è intestato un documento: prima per codice fiscale; se nessun profilo lo
- * ha, per nome e cognome (in qualunque ordine), ma solo se il nome è di uno solo.
- */
-export function abbinaProfilo(doc: Pick<DocumentoLetto, "codiceFiscale" | "nome">, profili: ProfiloPerAbbinamento[]): { profilo: ProfiloPerAbbinamento; per: "codice_fiscale" | "nome" } | null {
-  if (doc.codiceFiscale) {
-    const perCf = profili.find((p) => p.codice_fiscale?.toUpperCase() === doc.codiceFiscale);
-    if (perCf) return { profilo: perCf, per: "codice_fiscale" };
-  }
-  if (doc.nome) {
-    const cercato = parole(doc.nome);
-    const perNome = profili.filter((p) => parole(`${p.nome ?? ""} ${p.cognome ?? ""}`) === cercato
-      // Un profilo con un altro codice fiscale non è la stessa persona, anche se si chiama uguale.
-      && (!p.codice_fiscale || !doc.codiceFiscale || p.codice_fiscale.toUpperCase() === doc.codiceFiscale));
-    if (perNome.length === 1) return { profilo: perNome[0], per: "nome" };
-  }
-  return null;
+export function abbinaProfilo(doc: Pick<DocumentoLetto, "codiceFiscale" | "nome">, profili: ProfiloPerAbbinamento[]) {
+  const profilo = profiloUnivoco(doc.codiceFiscale, profili);
+  return profilo ? { profilo, per: "codice_fiscale" as const } : null;
 }
 
 /** Il mese prevalente fra i documenti (le buste di un caricamento sono di un mese). */
