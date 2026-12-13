@@ -163,8 +163,8 @@ function verificaRegolaEsplicita(nome: string, testo: string): boolean {
     const tables = pair.map(t => "public." + t).join(",");
     expect(source).toContain("alter table public." + nome + " enable row level security;");
     expect(source).toContain("revoke all on " + tables + " from public,anon,authenticated;");
-    expect((source.match(/create policy [^;]+;/g) ?? []).filter(p => p.includes("public." + nome))).toEqual([]);
-    const grants = (source.match(/grant [^;]+;/g) ?? []).filter(g => g.includes("public." + nome));
+    expect((source.match(/create policy [^;]+;/g) ?? []).filter((p: string) => p.includes("public." + nome))).toEqual([]);
+    const grants = (source.match(/grant [^;]+;/g) ?? []).filter((g: string) => g.includes("public." + nome));
     expect(grants).toEqual(pair[0] === "wa_care_block"
       ? ["grant select,insert,update,delete on " + tables + " to service_role;"]
       : []);
