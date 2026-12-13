@@ -10,7 +10,7 @@ import { loadForecastDataset as caricaPrevisionale, type ReadClient } from "@/li
 export { FORECAST_PAGE_SIZE, readForecastPages, type ForecastDataset } from "@/lib/finance/caricaPrevisionale";
 const api = supabase as unknown as ReadClient;
 export const loadForecastDataset = (companyId: string, today: string, client: ReadClient = api) =>
-  caricaPrevisionale(companyId, today, client);
+  caricaPrevisionale(companyId, today, client, 365);
 
 export function useForecastLedger() {
   const { effectiveCompany } = useAuth();

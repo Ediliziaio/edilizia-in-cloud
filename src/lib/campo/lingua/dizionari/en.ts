@@ -72922,5 +72922,16 @@ const dizionario: Dizionario = {
   "Trascina le pagine per riordinarle. Usa l’occhio per mostrarle o nasconderle. La copertina resta all’inizio. Le immagini dei prodotti precedono la composizione dell’offerta, seguita dalla proposta economica.": "Drag the pages to reorder them. Use the eye icon to show or hide them. The cover stays first. Product images come before the offer breakdown, followed by the pricing proposal.",
   "controlla ogni percentuale e la somma delle rate ({sommaRate}%)": "check each percentage and the sum of the instalments ({sommaRate}%)",
   "PDF A4 pronto da stampare o allegare via email. Include anagrafica, totale preventivo, modalità di pagamento, composizione dell’offerta e render.": "A4 PDF ready to print or attach to an email. Includes customer details, quote total, payment terms, offer breakdown and renderings.",
+  "Saldo negativo": "Negative balance",
+  "Sopra soglia": "Above threshold",
+  "Calendario di cassa": "Cash flow calendar",
+  "Flusso per commessa": "Cash flow by project",
+  "Ottimistico": "Optimistic",
+  "Realistico": "Realistic",
+  "Stress": "Stress test",
+  "Simula un pagamento": "Simulate a payment",
+  "Inserisci un importo positivo e una data nel periodo.": "Enter a positive amount and a date within the period.",
+  "Aggiungi una spesa al piano filtrato. Nessuna scadenza verrà salvata.": "Add an expense to the filtered plan. No due date will be saved.",
+  "Entrate meno uscite nel periodo. Solo movimenti collegati a una commessa.": "Inflows minus outflows for this period. Only transactions linked to a project.",
 };
 export default dizionario;

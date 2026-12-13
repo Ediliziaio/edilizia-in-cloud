@@ -681,6 +681,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/forecast/CostsTable.tsx",
     "src/components/forecast/ForecastCashChart.tsx",
     "src/components/forecast/ForecastWorkspace.tsx",
+    "src/components/forecast/ForecastActions.tsx",
     "src/components/foto-cantiere/FotoAIQualityBadge.tsx",
     "src/components/foto-cantiere/FotoCard.tsx",
     "src/components/foto-cantiere/FotoGrid.tsx",

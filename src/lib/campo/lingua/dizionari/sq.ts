@@ -73214,5 +73214,16 @@ const dizionario: Dizionario = {
   "Trascina le pagine per riordinarle. Usa l’occhio per mostrarle o nasconderle. La copertina resta all’inizio. Le immagini dei prodotti precedono la composizione dell’offerta, seguita dalla proposta economica.": "Tërhiq faqet për t’i rirenditur. Përdor ikonën e syrit për t’i shfaqur ose fshehur. Kopertina mbetet në fillim. Pas imazheve të produkteve vijnë hollësitë e ofertës dhe pastaj propozimi financiar.",
   "controlla ogni percentuale e la somma delle rate ({sommaRate}%)": "kontrollo secilën përqindje dhe shumën e kësteve ({sommaRate}%)",
   "PDF A4 pronto da stampare o allegare via email. Include anagrafica, totale preventivo, modalità di pagamento, composizione dell’offerta e render.": "PDF A4 gati për printim ose për t’u bashkëngjitur në email. Përfshin të dhënat e klientit, totalin e preventivit, kushtet e pagesës, hollësitë e ofertës dhe pamjet e renderuara.",
+  "Saldo negativo": "Bilanc negativ",
+  "Sopra soglia": "Mbi prag",
+  "Calendario di cassa": "Kalendari i arkës",
+  "Flusso per commessa": "Fluksi sipas projektit",
+  "Ottimistico": "Optimist",
+  "Realistico": "Realist",
+  "Stress": "Test stresi",
+  "Simula un pagamento": "Simulo një pagesë",
+  "Inserisci un importo positivo e una data nel periodo.": "Vendos një shumë pozitive dhe një datë brenda periudhës.",
+  "Aggiungi una spesa al piano filtrato. Nessuna scadenza verrà salvata.": "Shto një shpenzim në planin e filtruar. Nuk do të ruhet asnjë afat.",
+  "Entrate meno uscite nel periodo. Solo movimenti collegati a una commessa.": "Hyrjet minus daljet gjatë periudhës. Vetëm lëvizjet e lidhura me një projekt.",
 };
 export default dizionario;

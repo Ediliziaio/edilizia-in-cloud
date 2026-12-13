@@ -72922,5 +72922,16 @@ const dizionario: Dizionario = {
   "Trascina le pagine per riordinarle. Usa l’occhio per mostrarle o nasconderle. La copertina resta all’inizio. Le immagini dei prodotti precedono la composizione dell’offerta, seguita dalla proposta economica.": "جرّ الصفحات باش ترتّبها. استعمل رمز العين باش تبيّن الصفحات أو تخبيها. الغلاف كيبقى فاللول. من بعد صور المنتجات كيجيو تفاصيل العرض ومن بعد العرض المالي.",
   "controlla ogni percentuale e la somma delle rate ({sommaRate}%)": "راجع كل نسبة مئوية ومجموع الدفعات ({sommaRate}%)",
   "PDF A4 pronto da stampare o allegare via email. Include anagrafica, totale preventivo, modalità di pagamento, composizione dell’offerta e render.": "ملف PDF بحجم A4 واجد للطباعة أو للإرفاق مع الإيميل. فيه معلومات الزبون والمجموع ديال عرض الثمن وشروط الأداء وتفاصيل العرض والصور المجسمة.",
+  "Saldo negativo": "رصيد سالب",
+  "Sopra soglia": "فوق العتبة",
+  "Calendario di cassa": "تقويم السيولة",
+  "Flusso per commessa": "التدفق حسب الورش",
+  "Ottimistico": "متفائل",
+  "Realistico": "واقعي",
+  "Stress": "اختبار الضغط",
+  "Simula un pagamento": "محاكاة أداء",
+  "Inserisci un importo positivo e una data nel periodo.": "أدخل مبلغاً موجباً وتاريخاً ضمن الفترة.",
+  "Aggiungi una spesa al piano filtrato. Nessuna scadenza verrà salvata.": "أضف مصروفاً للمخطط المصفى. لن يُحفظ أي أجل للأداء.",
+  "Entrate meno uscite nel periodo. Solo movimenti collegati a una commessa.": "المداخيل ناقص المصاريف خلال الفترة. فقط الحركات المرتبطة بورش.",
 };
 export default dizionario;

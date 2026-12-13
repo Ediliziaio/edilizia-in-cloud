@@ -73234,5 +73234,16 @@ const dizionario: Dizionario = {
   "Trascina le pagine per riordinarle. Usa l’occhio per mostrarle o nasconderle. La copertina resta all’inizio. Le immagini dei prodotti precedono la composizione dell’offerta, seguita dalla proposta economica.": "Trage paginile pentru a le reordona. Folosește pictograma cu ochi pentru a le afișa sau ascunde. Coperta rămâne la început. După imaginile produselor urmează detaliile ofertei, apoi propunerea financiară.",
   "controlla ogni percentuale e la somma delle rate ({sommaRate}%)": "verifică fiecare procent și suma ratelor ({sommaRate}%)",
   "PDF A4 pronto da stampare o allegare via email. Include anagrafica, totale preventivo, modalità di pagamento, composizione dell’offerta e render.": "PDF A4 gata de tipărit sau de atașat la un e-mail. Include datele clientului, totalul devizului, condițiile de plată, detaliile ofertei și randările.",
+  "Saldo negativo": "Sold negativ",
+  "Sopra soglia": "Peste prag",
+  "Calendario di cassa": "Calendar de trezorerie",
+  "Flusso per commessa": "Flux pe lucrare",
+  "Ottimistico": "Optimist",
+  "Realistico": "Realist",
+  "Stress": "Test de stres",
+  "Simula un pagamento": "Simulează o plată",
+  "Inserisci un importo positivo e una data nel periodo.": "Introdu o sumă pozitivă și o dată din interval.",
+  "Aggiungi una spesa al piano filtrato. Nessuna scadenza verrà salvata.": "Adaugă o cheltuială în planul filtrat. Nu se salvează nicio scadență.",
+  "Entrate meno uscite nel periodo. Solo movimenti collegati a una commessa.": "Intrări minus ieșiri în perioada selectată. Doar mișcări asociate unei lucrări.",
 };
 export default dizionario;

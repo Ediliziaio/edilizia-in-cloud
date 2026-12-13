@@ -432,3 +432,86 @@ describe("previsionale: schede e filtri comuni", () => {
     ).toHaveAttribute("href", "/azienda/ordini?tab=marginalita");
   });
 });
+
+describe("Dashboard di cassa", () => {
+  it("offre 365 giorni e confronta una spesa senza alterare dati o filtri", async () => {
+    mount();
+    click(screen.getByRole("button", { name: "365 giorni" }));
+    expect(urlSearch()).toContain("giorni=365");
+    click(screen.getByRole("button", { name: "Simula un pagamento" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const amount = dialog.getByRole("textbox", { name: /Importo/ });
+    fireEvent.change(amount, { target: { value: "-100" } });
+    expect(dialog.getByRole("alert")).toBeVisible();
+    fireEvent.change(amount, { target: { value: "500,75" } });
+    expect(
+      dialog.getByRole("row", { name: /Saldo finale/ }).textContent,
+    ).toContain("12.499,25");
+    expect(
+      dialog.getByRole("row", { name: /Ti mancano/ }).textContent,
+    ).toContain("7.500,75");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(urlSearch()).toBe("?giorni=365");
+    expect(
+      screen.getByRole("button", { name: /Saldo finale 13.000,00/ }),
+    ).toBeVisible();
+  });
+  it("apre i movimenti dal calendario e naviga fra i mesi", async () => {
+    mount();
+    click(screen.getByRole("button", { name: "Mese successivo" }));
+    expect(screen.getByText(/novembre 2026/i)).toBeVisible();
+    click(screen.getByRole("button", { name: "Mese precedente" }));
+    click(screen.getByRole("button", { name: /^14 ott 2026 Entrate/ }));
+    const sheet = within(await screen.findByRole("dialog"));
+    expect(
+      sheet.getByRole("link", { name: "Apri fonte: Saldo materiali" }),
+    ).toBeVisible();
+    expect(
+      sheet.queryByRole("link", { name: "Apri fonte: SAL commessa" }),
+    ).toBeNull();
+  });
+  it("isola i movimenti della commessa scelta e le sole entrate dal KPI", () => {
+    mount({
+      ...forecastFixture,
+      movements: forecastFixture.movements.map((m, i) =>
+        i === 0 ? { ...m, orderId: "ordine", orderLabel: "Cantiere Alfa" } : m,
+      ),
+    });
+    click(screen.getByRole("button", { name: /^Cantiere Alfa/ }));
+    expect(urlSearch()).toContain("commessa=ordine");
+    expect(
+      screen.getByRole("link", { name: "Apri fonte: Saldo materiali" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("link", { name: "Apri fonte: SAL commessa" }),
+    ).toBeNull();
+    click(screen.getByRole("button", { name: "Azzera filtri" }));
+    click(screen.getByRole("tab", { name: "Panoramica" }));
+    click(screen.getByRole("button", { name: /^Entrate 15.000/ }));
+    expect(
+      screen.getByRole("link", { name: "Apri fonte: SAL commessa" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("link", { name: "Apri fonte: Saldo materiali" }),
+    ).toBeNull();
+  });
+});
+
+it("distingue il rientro di oggi da un secondo calo e applica lo scenario prudente", () => {
+  mount({
+    ...forecastFixture,
+    opening: { ...forecastFixture.opening, cents: -10000 },
+    movements: forecastFixture.movements.slice(0, 2).map((m, i) => ({
+      ...m,
+      date: i === 1 ? "2026-10-14" : "2026-10-16",
+    })),
+  });
+  expect(screen.getByText(/primo rientro previsto 14 ott/)).toBeVisible();
+  click(screen.getByRole("tab", { name: "Scenari" }));
+  click(screen.getByRole("button", { name: /^Prudente/ }));
+  expect(urlSearch()).toContain("scenario=15");
+  expect(screen.getByRole("tab", { name: "Panoramica" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+});
