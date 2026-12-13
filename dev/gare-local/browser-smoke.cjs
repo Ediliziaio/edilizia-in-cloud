@@ -83,6 +83,9 @@ const tender = {
   revision: 1,
 };
 const tables = {
+  gare_sources: [{id:'s1',name:'TED',key:'TED',company_id:'qa',enabled:true}],
+  gare_documents:[{id:'d',category:'fonte',document_kind:'bando',tender_id:'a',company_id:'qa',sha256:'abc',name:'Disciplinare.pdf',version:1,size_bytes:3000,created_at:'2026-10-12'}],
+  gare_document_texts:[{pages:[{page:4,text:'Sopralluogo da concordare.'}],coverage:{status:'complete'}}],
   gare_companies: {
     id: 'qa',
     name: 'Prova locale',
@@ -146,6 +149,10 @@ async function run() {
           body: '<html lang="it"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/style.css"><body><div id="app"></div><script src="/app.js"></script></body></html>',
         });
       if (path === '/style.css' || path === '/app.js') return route.fulfill({ path: dir + path });
+      if(path.endsWith('/gare-pilot-tools')){
+        const action=route.request().postDataJSON().action;
+        return route.fulfill({json:action==='terms'?{terms:['sopralluogo']}:{notices:[],page:1,total:0,partial:false}});
+      }
       const json =
         path.endsWith('/office/plan') && !process.env.BROKEN
           ? {
@@ -175,6 +182,7 @@ async function run() {
         ['/partecipazioni/p?tab=attivita', 'Pianifica a ritroso'],
         ['/partecipazioni/p?tab=offerta&busta=economica', 'Ribasso massimo'],
         ['/partecipazioni/p?tab=panoramica', 'Valutazione interna'],
+        ['/partecipazioni/p?tab=ai', 'Cerca nei testi già estratti'],
       ];
       for (const [i, [url, label]] of cases.entries()) {
         try {
@@ -182,7 +190,7 @@ async function run() {
           await page.getByText(label, { exact: false }).first().waitFor();
           if (i === 0) {
             await page.getByRole('button', { name: 'Assistente AI' }).click();
-            if (process.env.BROKEN) await page.getByText('Elaborazioni AI non disponibili.', { exact:false }).waitFor();
+            if (process.env.BROKEN) await page.getByText('Analisi integrale non disponibile.', { exact:false }).waitFor();
             await page.getByRole('link', { name: 'Simula il ribasso' }).waitFor();
             await page.keyboard.press('Escape');
           }
@@ -190,6 +198,16 @@ async function run() {
             await page.getByLabel('Confronta Rifacimento').check();
             await page.getByLabel('Confronta Impianti').check();
             await page.getByText('Confronto · 2 di 3').waitFor();
+            await page.getByRole('button',{name:'Consulta API TED'}).click();
+            await page.getByText('Nessun avviso in questa pagina.',{exact:false}).waitFor();
+          }
+          if (i === 8) {
+            await page.getByLabel('Testo da cercare nelle fonti').fill('sopralluogo');
+            await page.getByRole('button',{name:'Cerca testo',exact:true}).click();
+            await page.getByText('Sopralluogo da concordare.').waitFor();
+            await page.getByLabel('Testo da cercare nelle fonti').fill('visita al sito');
+            await page.getByRole('button',{name:'Espandi con AI gratuita'}).click();
+            await page.getByText('Disciplinare.pdf · v1 · Pagina 4').waitFor();
           }
           if (i === 2) {
             await page.getByText(label).click();
