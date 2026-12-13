@@ -14,6 +14,7 @@ test("Registro, filtri, accesso e linee voce", async (t) => {
  create function public.get_my_company_id() returns uuid language sql as $$select auth.uid()$$;
  create function public.utente_sola_lettura(uuid) returns boolean language sql as $$select false$$;
  create function public.has_role(uuid,text) returns boolean language sql as $$select true$$;
+ create function public.e_amministratore_di(uuid) returns boolean language sql as $$select $1=public.get_my_company_id() and public.has_role(auth.uid(),'company_admin')$$;
  create function public.has_permission_for_company(uuid,text,uuid) returns boolean language sql as $$select $1=$3$$;
  create table companies(id uuid primary key);
  insert into companies values('${company}'),('${other}');
