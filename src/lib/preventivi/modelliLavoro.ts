@@ -56,6 +56,7 @@ export type Riga = {
   costo?: number;
   vendita?: number;
   venditaAziendale?: number;
+  risorse?: import("./analisiCosti").RisorsaCosto[];
   fonte?: string;
   origine?: string;
   riferimento?: NonNullable<

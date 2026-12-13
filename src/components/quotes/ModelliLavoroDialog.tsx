@@ -1,5 +1,8 @@
 import { CatalogoAnalisi } from "./CatalogoAnalisi";
-import { rigaAnalisi } from "@/lib/preventivi/catalogoAnalisi";
+import {
+  componentiModello,
+  rigaAnalisi,
+} from "@/lib/preventivi/catalogoAnalisi";
 import type { CompanyStructureSnapshot } from "@/lib/controlloGestione/strutturaCommessa";
 import ConsuntiviModello from "./ConsuntiviModello";
 import {
@@ -28,7 +31,11 @@ import {
   stimaLavorazione,
   unitaVerificata,
 } from "@/lib/preventivi/stimaCostiStorici";
-import { soldi, centesimiCosto } from "@/lib/preventivi/analisiCosti";
+import {
+  soldi,
+  centesimiCosto,
+  numeroCosto,
+} from "@/lib/preventivi/analisiCosti";
 import {
   base,
   calcola,
@@ -711,7 +718,15 @@ export default function ModelliLavoroDialog({
               setMod({
                 ...mod,
                 righe: mod.righe.map((v, j) =>
-                  i === j ? { ...v, ...delta } : v,
+                  i === j
+                    ? {
+                        ...v,
+                        ...delta,
+                        ...(delta.fonte || ("extra" in delta && !delta.risorse)
+                          ? { risorse: undefined }
+                          : {}),
+                      }
+                    : v,
                 ),
               });
             }
@@ -762,6 +777,54 @@ export default function ModelliLavoroDialog({
                 )}
                 {aperta === i && (
                   <>
+                    {r.risorse && (
+                      <details className="rounded-lg bg-muted/40 p-3">
+                        <summary className="cursor-pointer font-medium">
+                          {r.origine} · {r.risorse.length} risorse per {r.um}
+                        </summary>
+                        <p className="my-2 text-xs">
+                          Aggiorna i prezzi qui per mantenere il dettaglio. Se
+                          sostituisci i totali manualmente o cambi lavorazione,
+                          unità o esecuzione, il modello passa a costi
+                          sintetici.
+                        </p>
+                        {r.risorse.map((x, j) => (
+                          <div
+                            className="grid items-center gap-2 border-t py-2 sm:grid-cols-[1fr_8rem]"
+                            key={x.id}
+                          >
+                            <span>
+                              {x.quantita} {x.unita} · {x.nome}
+                            </span>
+                            <Numero
+                              nome={"Prezzo " + (j + 1) + " €/" + x.unita}
+                              n={numeroCosto(x.prezzo) ?? undefined}
+                              cambia={(n) => {
+                                const aggiornate = r.risorse!.map((v, k) =>
+                                  k === j
+                                    ? {
+                                        ...v,
+                                        prezzo: Number.isFinite(n)
+                                          ? String(n)
+                                          : "",
+                                        fonte: v.fonte.includes(
+                                          "personalizzato",
+                                        )
+                                          ? v.fonte
+                                          : v.fonte +
+                                            " · personalizzato da " +
+                                            v.prezzo +
+                                            " €",
+                                      }
+                                    : v,
+                                );
+                                patch(componentiModello(aggiornate));
+                              }}
+                            />
+                          </div>
+                        ))}
+                      </details>
+                    )}
                     <div className="flex flex-wrap items-end gap-2">
                       <label className="min-w-0 flex-1">
                         Lavorazione

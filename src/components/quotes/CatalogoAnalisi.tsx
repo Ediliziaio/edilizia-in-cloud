@@ -206,14 +206,14 @@ export function CatalogoAnalisi({
               onClick={() => onUsa(voce, risorse)}
             >
               {unita === undefined
-                ? "Aggiungi i totali al modello"
+                ? "Aggiungi al modello"
                 : "Usa queste risorse"}
             </Button>
           </div>
           <p className="text-xs">
             Arrotondamento per risorsa al centesimo.{" "}
             {unita === undefined
-              ? "Il modello conserva i totali unitari per categoria e il codice di origine."
+              ? "Salva una versione aziendale per riutilizzare queste risorse. Nel computo passano il codice e il costo unitario."
               : "Controlla e salva l’analisi per conservare le modifiche."}
           </p>
         </>

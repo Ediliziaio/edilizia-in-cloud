@@ -34,6 +34,7 @@ it("verifica il costo diretto e il passaggio al computo delle 2.000 analisi", ()
     analisiCostiSchema.parse({ ...analisiVuota(), voci: { qa: risorse } });
     const r = rigaAnalisi(a, risorse);
     const modello = ripristinaModello("QA", { misure: base, righe: [r] });
+    expect(modello.righe[0].risorse).toEqual(risorse);
     const [v] = vociDaModello(
       prepara(
         modello,
