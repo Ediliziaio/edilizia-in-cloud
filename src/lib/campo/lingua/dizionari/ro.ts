@@ -73562,5 +73562,6 @@ const dizionario: Dizionario = {
   "Video della casa": "Video cu casa",
   "Esito non confermato. Controlla la galleria e il saldo prima di richiedere un altro render.": "Rezultat neconfirmat. Verifică galeria și soldul înainte de altă randare.",
   "Render completato ma immagine non disponibile. Riaprila dalla galleria prima di rigenerare.": "Randare finalizată, imagine indisponibilă. Redeschide din galerie înainte de regenerare.",
+  "Le murature comprendono tutti i nuovi tramezzi della variante. Deselezionale per limitarti alle stanze.": "Zidăria include toți pereții despărțitori noi ai variantei. Debifează pentru a include doar camerele.",
 };
 export default dizionario;

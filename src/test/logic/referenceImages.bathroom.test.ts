@@ -347,21 +347,18 @@ describe("foto di riferimento del bagno: termoarredo, nicchia, scarico, parete s
     "illuminazione_tipo": LIGHTING_PHOTOS,
   } as const;
 
-  it("cinque tabelle nuove con una foto per ogni opzione che ha una forma da mostrare; canalina e parete girevole restano senza, col motivo", () => {
+  it("cinque tabelle nuove con una foto per ogni opzione che ha una forma da mostrare incluse canalina e parete girevole", () => {
     expect(Object.keys(TOWEL_WARMER_PHOTOS)).toEqual(["scaletta", "piastra_design", "tubi_verticali"]);
     expect(Object.keys(SHOWER_NICHE_PHOTOS)).toEqual(["verticale", "orizzontale"]);
-    expect(Object.keys(SHOWER_DRAIN_PHOTOS)).toEqual(["piletta"]);
-    expect(Object.keys(BATH_SCREEN_PHOTOS)).toEqual(["fissa"]);
+    expect(Object.keys(SHOWER_DRAIN_PHOTOS)).toEqual(["canalina","piletta"]);
+    expect(Object.keys(BATH_SCREEN_PHOTOS)).toEqual(["girevole","fissa"]);
     expect(Object.keys(LIGHTING_PHOTOS)).toEqual(["faretti_incasso", "led_lineare", "applique_specchio", "plafoniera"]);
     for (const [campo, tabella] of Object.entries(NUOVE)) {
       expect(BATHROOM_PHOTO_TABLES[campo as keyof typeof BATHROOM_PHOTO_TABLES], campo).toBe(tabella);
       for (const e of Object.values(tabella)) expect(isBlackAndWhite(e), e.filename).toBe(true);
     }
-    // I due file del titolare erano vuoti (0 byte): si rigenerano. Nel frattempo restano senza foto, e il motivo dice quale.
-    expect(Object.keys(SENZA_FOTO["doccia.scarico"])).toEqual(["canalina"]);
-    expect(SENZA_FOTO["doccia.scarico"].canalina).toMatch(/Canalina-Doccia-Lineare-A-Filo-Parete/);
-    expect(Object.keys(SENZA_FOTO["vasca.parete_doccia"])).toEqual(["nessuna", "girevole"]);
-    expect(SENZA_FOTO["vasca.parete_doccia"].girevole).toMatch(/Parete-Vasca-Girevole-In-Vetro/);
+    expect(SENZA_FOTO["doccia.scarico"]).toBeUndefined();
+    expect(Object.keys(SENZA_FOTO["vasca.parete_doccia"])).toEqual(["nessuna"]);
     expect(Object.keys(SENZA_FOTO["doccia.nicchia"])).toEqual(["nessuna"]);
   });
 
@@ -416,17 +413,17 @@ describe("foto di riferimento del bagno: termoarredo, nicchia, scarico, parete s
     expect(nicchia("orizzontale")[0].label).toMatch(/not the shower fittings, glass or wall tiles in the photo/);
   });
 
-  it("scarico: la piletta ha la foto, la canalina non ancora; una canalina su un piatto semicircolare è una piletta, come scrive il builder", () => {
+  it("scarico: piletta e canalina hanno foto diverse; una canalina su un piatto semicircolare è una piletta, come scrive il builder", () => {
     expect(ruoli(scarico("piletta"))).toEqual(["SHOWER DRAIN TARGET"]);
     expect(scarico("piletta")[0].label).toMatch(/^SHOWER DRAIN TARGET — piletta: square point drain/);
     expect(scarico("piletta")[0].url).toMatch(/\/bathroom\/Piletta-Doccia-Quadrata-A-Filo-BN\.webp$/);
-    expect(scarico("canalina")).toEqual([]);
+    expect(scarico("canalina")[0].filename).toBe("Canalina-Doccia-Lineare-BN.webp");
     expect(scarico(undefined)).toEqual([]);
     expect(scarico("tombino")).toEqual([]);
     const semicircolare = scarico("canalina", { tipo: "semicircolare" });
     expect(ruoli(semicircolare)).toEqual(["SHOWER TYPE TARGET", "SHOWER DRAIN TARGET"]);
     expect(semicircolare[1].label).toMatch(/^SHOWER DRAIN TARGET — piletta/);
-    expect(ruoli(scarico("canalina", { tipo: "walk_in" }))).toEqual(["SHOWER TYPE TARGET"]);
+    expect(ruoli(scarico("canalina", { tipo: "walk_in" }))).toEqual(["SHOWER TYPE TARGET","SHOWER DRAIN TARGET"]);
   });
 
   it("con uno scarico scelto la foto del piatto non porta più il suo scarico; senza, vale com'era", () => {
@@ -470,12 +467,12 @@ describe("foto di riferimento del bagno: termoarredo, nicchia, scarico, parete s
     expect(luci("  plafoniera  ")).toHaveLength(1);
   });
 
-  it("parete sopravasca: la fissa ha la foto su una vasca contro parete; non su una freestanding, non «nessuna», non la girevole (foto non ancora arrivata)", () => {
+  it("parete sopravasca: la fissa ha la foto su una vasca contro parete; non su una freestanding, non «nessuna», anche la girevole su incassata", () => {
     expect(ruoli(parete("incassata", "fissa"))).toEqual(["BATHTUB TYPE TARGET", "BATH SCREEN TARGET"]);
     expect(parete(undefined, "fissa")[0].url).toMatch(/\/bathroom\/Parete-Vasca-Fissa-In-Vetro-BN\.webp$/);
     for (const tipo of ["back_to_wall", "incassata", "angolare"]) expect(ruoli(parete(tipo, "fissa")), tipo).toContain("BATH SCREEN TARGET");
     for (const tipo of ["freestanding_ovale", "freestanding_rettangolare"]) expect(ruoli(parete(tipo, "fissa")), tipo).toEqual(["BATHTUB TYPE TARGET"]);
-    expect(ruoli(parete("incassata", "girevole"))).toEqual(["BATHTUB TYPE TARGET"]);
+    expect(ruoli(parete("incassata", "girevole"))).toEqual(["BATHTUB TYPE TARGET","BATH SCREEN TARGET"]);
     expect(ruoli(parete("incassata", "nessuna"))).toEqual(["BATHTUB TYPE TARGET"]);
     expect(ruoli(parete("incassata", undefined))).toEqual(["BATHTUB TYPE TARGET"]);
     expect(parete(undefined, "fissa", false)).toEqual([]);
@@ -483,7 +480,7 @@ describe("foto di riferimento del bagno: termoarredo, nicchia, scarico, parete s
     expect(parete(undefined, "fissa")[0].label).toMatch(/not the tub, taps or tiles in the photo; the tub follows the bathtub type/);
   });
 
-  it("priorità: gli elementi aggiunti entrano dopo i dettagli di prima, dal più grande al più piccolo, e prima del bianco dei sanitari", () => {
+  it("priorità: scarico e paratia precedono i dettagli secondari", () => {
     const nuove = (): BathroomReferenceConfig => ({
       sostituzione: { doccia: true, vasca: true, termoarredo: true, illuminazione: true },
       doccia: { attivo: true, nicchia: "verticale", scarico: "piletta" },
@@ -491,12 +488,12 @@ describe("foto di riferimento del bagno: termoarredo, nicchia, scarico, parete s
       termoarredo: { attivo: true, azione: "aggiungi", tipo: "scaletta" },
       illuminazione_tipo: "plafoniera",
     });
-    // Tutte e cinque: il tetto è 3, restano fuori nicchia e scarico.
-    expect(ruoli(collectBathroomReferenceImages(nuove()))).toEqual(["TOWEL WARMER TARGET", "BATH SCREEN TARGET", "LIGHTING TARGET"]);
+    // Tutte e cinque: il tetto è 3, restano fuori nicchia e luce.
+    expect(ruoli(collectBathroomReferenceImages(nuove()))).toEqual(["SHOWER DRAIN TARGET", "BATH SCREEN TARGET", "TOWEL WARMER TARGET"]);
     const senzaGrandi = nuove();
     senzaGrandi.sostituzione!.termoarredo = false;
     senzaGrandi.sostituzione!.vasca = false;
-    expect(ruoli(collectBathroomReferenceImages(senzaGrandi))).toEqual(["LIGHTING TARGET", "SHOWER NICHE TARGET", "SHOWER DRAIN TARGET"]);
+    expect(ruoli(collectBathroomReferenceImages(senzaGrandi))).toEqual(["SHOWER DRAIN TARGET", "LIGHTING TARGET", "SHOWER NICHE TARGET"]);
 
     // Dopo i dettagli che c'erano già (stile e finitura dei rubinetti).
     const rubinetti: BathroomReferenceConfig = {
@@ -597,10 +594,10 @@ describe("foto di riferimento del bagno: gli elementi aggiunti seguono il prompt
     }, catalogoDoccia);
     expect(semicircolare.spec.shower.wallNicheRule).toMatch(/horizontal recessed niche/);
     expect(semicircolare.spec.shower.drainType).toMatch(/small square point drain/);
-    expect(ruoli(semicircolare.refs)).toEqual(["SHOWER NICHE TARGET", "SHOWER DRAIN TARGET"]);
-    expect(semicircolare.refs[1].label).toMatch(/^SHOWER DRAIN TARGET — piletta/);
+    expect(ruoli(semicircolare.refs)).toEqual(["SHOWER DRAIN TARGET", "SHOWER NICHE TARGET"]);
+    expect(semicircolare.refs[0].label).toMatch(/^SHOWER DRAIN TARGET — piletta/);
 
-    // Canalina su un walk-in: il prompt scrive la canalina, e la sua foto non c'è ancora.
+    // Canalina su un walk-in: il prompt scrive la canalina, e allega la sua foto.
     const canalina = dalWizard((c) => {
       c.sostituzione.doccia = true;
       c.doccia.attivo = true;
@@ -609,7 +606,7 @@ describe("foto di riferimento del bagno: gli elementi aggiunti seguono il prompt
     }, catalogoDoccia);
     expect(canalina.spec.shower.drainType).toMatch(/slim linear channel drain/);
     expect(canalina.spec.shower.wallNiche).toBe(false);
-    expect(canalina.refs).toEqual([]);
+    expect(ruoli(canalina.refs)).toEqual(["SHOWER DRAIN TARGET"]);
 
     // Niente indicato nel form: il prompt resta quello di prima e non parte nessuna foto in più.
     const nonIndicati = dalWizard((c) => {
@@ -638,6 +635,6 @@ describe("foto di riferimento del bagno: gli elementi aggiunti seguono il prompt
       c.vasca = { ...c.vasca, attivo: true, tipo: "incassata", parete_doccia: "girevole" };
     });
     expect(girevole.spec.bathtub.screenRule).toMatch(/hinged clear-glass bath screen/);
-    expect(ruoli(girevole.refs)).not.toContain("BATH SCREEN TARGET");
+    expect(ruoli(girevole.refs)).toContain("BATH SCREEN TARGET");
   });
 });

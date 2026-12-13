@@ -1,3 +1,5 @@
+import {inferVisualEffect,allowsBond} from "../render-floor/floorReplacementRules.ts";
+import {automaticTone,effectNames} from "../render-floor/effects.ts";
 import { PROJECT_WINDOW_PHOTOS } from "./projectWindowReferences.ts";
 import { paintColourPhoto } from "./paintColourPhotos.ts";
 import { PROFILI_PROGETTO } from "../planimetrie/materialiProgetto.ts";
@@ -18,9 +20,9 @@ export const ROOM_VISUAL_LABELS: Record<RoomVisualGroup, Record<string, string>>
   style: { moderno: "Moderno", scandinavo: "Scandinavo", industriale: "Industriale", classico: "Classico", rustico: "Rustico", minimalista: "Minimalista", mediterraneo: "Mediterraneo", art_deco: "Art Deco", giapponese: "Giapponese", provenzale: "Provenzale", eclettico: "Eclettico", luxe_contemporaneo: "Luxe contemporaneo" },
   paint_finish: { opaco: "Opaco", satinato: "Satinato", lucido: "Lucido", lavabile: "Lavabile" },
   floor_type: { gres_porcellanato: "Gres porcellanato", parquet_legno: "Parquet legno", parquet_laminato: "Laminato effetto legno", vinile_lvt: "Vinile LVT/SPC", cotto: "Cotto", marmo: "Marmo", resina: "Resina", cemento_spatolato: "Cemento spatolato", microcemento: "Microcemento", moquette: "Moquette", terrazzo_veneziano: "Terrazzo veneziano", mosaico: "Mosaico", pietra_naturale: "Pietra naturale" },
-  floor_effect: { legno: "Legno", marmo: "Marmo", pietra: "Pietra", cemento: "Cemento", resina: "Resina continua", cotto: "Cotto", tessile: "Tessile", terrazzo: "Terrazzo" },
+  floor_effect: effectNames,
   floor_essence: { rovere_naturale: "Rovere naturale", rovere_sbiancato: "Rovere sbiancato", rovere_miele: "Rovere miele", noce: "Noce", teak: "Teak", wenghe: "Wenge", frassino_bianco: "Frassino bianco" },
-  floor_pattern: { dritto: "Dritto", diagonale: "Diagonale", spina_pesce: "Spina di pesce", spina_ungherese: "Spina ungherese", cassero_regolare: "Cassero regolare", cassero_irregolare: "Cassero irregolare", opus_romano: "Opus romano", sfalsato_33: "Sfalsato 33%", modulare: "Modulare", esagonale: "Esagonale" },
+  floor_pattern: { dritto: "Dritto", diagonale: "Diagonale", spina_pesce: "Spina di pesce", spina_ungherese: "Spina ungherese", doppia_fila: "Doppia fila", cassero_regolare: "Cassero regolare", cassero_irregolare: "Cassero irregolare", opus_romano: "Opus romano", sfalsato_33: "Sfalsato 33%", modulare: "Modulare", esagonale: "Esagonale" },
   floor_finish: { opaco: "Opaco", satinato: "Satinato", lucido: "Lucido", levigato: "Levigato", strutturato: "Strutturato", spazzolato: "Spazzolato", naturale: "Naturale" },
   floor_skirting: { coordinato_pavimento: "Coordinato al pavimento", bianco: "Bianco", legno: "Legno", alluminio: "Alluminio" },
   furniture_material: { legno_chiaro: "Legno chiaro", legno_scuro: "Legno scuro", metallo: "Metallo", vetro: "Vetro", tessuto: "Tessuto", pelle: "Pelle" },
@@ -37,6 +39,10 @@ export const ROOM_VISUAL_LABELS: Record<RoomVisualGroup, Record<string, string>>
 const record = (x: unknown): Record<string, unknown> => x && typeof x === "object" && !Array.isArray(x) ? x as Record<string, unknown> : {};
 const table = (id: string): PhotoTable => ROOM_VISUAL_PHOTOS[id] ?? {};
 
+export function changeRoomMaterial(tipo:string){
+ const type=normalizeRoomFloorConfig({tipo}).tipo
+ return {tipo,...automaticTone(inferVisualEffect(type)),effetto_scelto:false}
+}
 export function roomVisualChoices(group: RoomVisualGroup, config?: unknown): RoomVisualChoice[] {
   const cfg = record(config), rawFloor = record(cfg.pavimento);
   const floor = normalizeRoomFloorConfig(rawFloor);
@@ -46,11 +52,13 @@ export function roomVisualChoices(group: RoomVisualGroup, config?: unknown): Roo
     spina_pesce: FLOOR_LAYOUT_PHOTOS.spina_di_pesce, spina_ungherese: FLOOR_LAYOUT_PHOTOS.spina_ungherese,
     opus_romano: FLOOR_LAYOUT_PHOTOS.opus_romanum, sfalsato_33: FLOOR_LAYOUT_PHOTOS.sfalsato_33, modulare: FLOOR_LAYOUT_PHOTOS.modulare,
     ...table("floor-layout"),
+    cassero_regolare: {folder:"floors",filename:"Piastrelle-Grigio-Chiaro-A-Posa-Sfalsata-BN.webp",text:"half-length running bond"},
+    cassero_irregolare:FLOOR_LAYOUT_PHOTOS.cassero_irregolare, esagonale:FLOOR_LAYOUT_PHOTOS.esagonale, doppia_fila:FLOOR_LAYOUT_PHOTOS.doppia_fila,
   };
   const photos: Partial<Record<RoomVisualGroup, PhotoTable>> = {
     window_profile: PROJECT_WINDOW_PHOTOS,
     style: table("style"), paint_finish: { ...table("paint"), opaco: paintColourPhoto(record(cfg.verniciatura).colore_hex, "opaco") ?? table("paint").opaco, lavabile: paintColourPhoto(record(cfg.verniciatura).colore_hex, "lavabile") ?? table("paint").opaco },
-    floor_effect: FLOOR_EFFECT_PHOTOS, floor_essence: FLOOR_ESSENCE_PHOTOS, floor_pattern: pattern,
+    floor_effect: { ...FLOOR_EFFECT_PHOTOS, neutro: {folder:"floors",filename:"Piastrelle-Beige-In-Griglia-Perfetta-BN.webp",text:"Neutral surface preview only"} }, floor_essence: FLOOR_ESSENCE_PHOTOS, floor_pattern: pattern,
     floor_finish: { ...FLOOR_FINISH_PHOTOS, strutturato: FLOOR_FINISH_PHOTOS.boccardato, naturale: surface ?? FLOOR_FINISH_PHOTOS.opaco },
     floor_skirting: { ...FLOOR_SKIRTING_PHOTOS, coordinato_pavimento: surface ?? FLOOR_SKIRTING_PHOTOS.bianco },
     furniture_material: table("furniture"), ceiling_type: table("ceiling"), lighting_type: { ...ROOM_LIGHTING_PHOTOS, ...table("lighting") },
@@ -59,9 +67,9 @@ export function roomVisualChoices(group: RoomVisualGroup, config?: unknown): Roo
     kitchen_worktop: { marmo: FLOOR_EFFECT_PHOTOS.marmo, ...table("worktop") },
     kitchen_handle: { senza_maniglia: table("kitchen-front").laccato, ...table("kitchen-handle") },
   };
-  return Object.entries(ROOM_VISUAL_LABELS[group]).map(([value, label]) => ({
+  return Object.entries(ROOM_VISUAL_LABELS[group]).filter(([key])=>group!=="floor_pattern" || !rawFloor.tipo || allowsBond(floor.tipo,normalizeRoomFloorConfig({...rawFloor,pattern:key}).pattern_posa)).map(([value, label]) => ({
     value, label,
-    photo: group === "floor_type" ? (value === "mosaico" ? TILE_EFFECT_PHOTOS.mosaico_esagoni : floorSurfacePhoto(normalizeRoomFloorConfig({ ...rawFloor, tipo: value }))?.entry) : photos[group]?.[value],
+    photo: group === "floor_type" ? (value === "mosaico" ? TILE_EFFECT_PHOTOS.mosaico_esagoni : floorSurfacePhoto(normalizeRoomFloorConfig(rawFloor.tipo===value?rawFloor:changeRoomMaterial(value)))?.entry) : photos[group]?.[value],
     ...(group === "curtain_type" && value === "nessuna" ? { removal: true } : {}),
   }));
 }

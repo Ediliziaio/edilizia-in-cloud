@@ -1,3 +1,5 @@
+import {ZoneFoto,useRenderHistory} from "@/components/render/ZoneFoto";
+import type {RenderBox} from "../../../shared/render-quality/regions";
 import { salvaConfigurazioneSessione } from "@/lib/render/salvaConfigurazioneSessione";
 import { jsonPayload } from "@/lib/jsonPayload";
 import { useState, useRef, useCallback, useEffect } from "react";
@@ -85,7 +87,7 @@ export default function RenderTettoNew() {
   const [sessionId, setSessionId] = useState<string | null>(null);
 
   // ── Step 2: Config ────────────────────────────────────────────────────────
-  const [config, setConfig] = useState<ConfigurazioneTetto>(DEFAULT_TETTO_CONFIG);
+  const [config, setConfig, resetConfig, historyControls] = useRenderHistory<ConfigurazioneTetto & {zone_foto?:RenderBox[]}>(DEFAULT_TETTO_CONFIG);
 
   // ── Step 3: Processing ────────────────────────────────────────────────────
   const [generating, setGenerating] = useState(false);
@@ -119,6 +121,7 @@ export default function RenderTettoNew() {
       toast.error(t("File troppo grande (max 20 MB)"));
       return;
     }
+    resetConfig(c=>({...c,zone_foto:undefined}));
     setPhoto(file);
     setPhotoPreview(URL.createObjectURL(file));
     setSessionId(null);
@@ -352,7 +355,7 @@ export default function RenderTettoNew() {
     setPhotoPath(null);
     setSessionId(null);
     setResultUrls([]);
-    setConfig(DEFAULT_TETTO_CONFIG);
+    resetConfig(DEFAULT_TETTO_CONFIG);
   };
 
   // A ogni passo si riparte dalla testata (prima si restava a metà pagina).
@@ -505,11 +508,8 @@ export default function RenderTettoNew() {
       ══════════════════════════════════════════════════════════════════════ */}
       {step === 2 && (
         <div className="space-y-4 max-md:space-y-3">
-          {photoPreview && (
-            <div className="rounded-lg overflow-hidden max-h-48">
-              <img loading="lazy" src={photoPreview} alt={t("Foto tetto")} className="w-full h-full object-cover" />
-            </div>
-          )}
+          {photoPreview && <ZoneFoto moduleId="tetto" key={photoPreview} url={photoPreview} zones={config.zone_foto}
+            onChange={zone_foto=>setConfig(c=>({...c,zone_foto}))} history={historyControls} disabled={generating}/>}
 
           <Card className="max-md:border-0 max-md:bg-transparent max-md:shadow-none">
             <CardHeader className="max-md:hidden">

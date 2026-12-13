@@ -54,7 +54,7 @@ describe("foto di riferimento dei pavimenti esterni: file e colori", () => {
     expect(miniatureMancanti(...tabelle)).toEqual([]);
     // 4 foto di pavimentazione (gres e grande formato condividono la stessa) + la pietra a opus incertum + 6 bordi vasca
     // + 3 gradini + 3 bordi (fascia, cordolo, profilo).
-    expect(listExteriorReferencePaths()).toHaveLength(17);
+    expect(listExteriorReferencePaths()).toHaveLength(21);
   });
 
   it("gradini, bordi e giardino sono foto di forma: grigio vero, nome «-BN», nessun colore né finitura nel testo", async () => {
@@ -81,12 +81,13 @@ describe("foto di riferimento dei pavimenti esterni: file e colori", () => {
   it("le liste dei file sono separate: nessuna foto di giardino tra quelle dei pavimenti esterni, e viceversa", () => {
     const esterni = listExteriorReferencePaths();
     const giardino_ = listGardenReferencePaths();
-    expect(giardino_).toHaveLength(3);
+    expect(giardino_).toHaveLength(8);
     expect(giardino_.filter((f) => esterni.includes(f))).toEqual([]);
     expect(giardino_.sort()).toEqual([
       "exterior/Camminamento-Stepping-Stones-Nel-Prato-BN.webp",
       "exterior/Segnapasso-Lungo-Vialetto-BN.webp",
       "exterior/Siepe-Schermante-Sempreverde-BN.webp",
+      ...["betonelle","ghiaia","lastre","passerella","pietra"].map(n=>"exterior/"+n+"_giardino-BN.webp"),
     ]);
   });
 
@@ -96,7 +97,7 @@ describe("foto di riferimento dei pavimenti esterni: file e colori", () => {
       expect(isBlackAndWhite(e), e.filename).toBe(false);
       expect(e.text.length, e.filename).toBeLessThanOrEqual(160);
     }
-    expect(await fotoColoriInGrigio([], EXTERIOR_PAVING_REFERENCES, EXTERIOR_PAVING_PATTERN_REFERENCES, POOL_COPING_REFERENCES)).toEqual([]);
+    expect(await fotoColoriInGrigio(["exterior/cemento_architettonico.webp"], EXTERIOR_PAVING_REFERENCES, EXTERIOR_PAVING_PATTERN_REFERENCES, POOL_COPING_REFERENCES)).toEqual([]);
   });
 
   it("ogni materiale ha la sua foto oppure il motivo per cui non ce l'ha", () => {
@@ -259,7 +260,7 @@ describe("pavimenti esterni: le scelte del form portano la loro foto", () => {
     expect(ghiaia.map((r) => r.filename)).toEqual(["Ghiaia-Drenante-Grigio-Chiaro.webp"]);
     expect(ghiaia[0].label).toMatch(/must read compacted and stable/);
     for (const preset of ["deck_legno", "cotto_esterno", "cemento_architettonico", "cemento_drenante"]) {
-      expect(collectExteriorFloorReferenceImages(esterno(preset)), preset).toEqual([]);
+      expect(collectExteriorFloorReferenceImages(esterno(preset))[0].filename, preset).toBe(preset+".webp");
     }
   });
 
@@ -370,9 +371,9 @@ describe("pavimenti esterni: gradini e bordi portano la loro foto di forma", () 
     expect(refs).toHaveLength(MAX_SHARED_REFERENCES);
   });
 
-  it("anche dove la superficie non ha foto (cotto, cemento) i gradini e il bordo entrano", () => {
+  it("cotto, gradini e bordo hanno riferimenti distinti", () => {
     const refs = collectExteriorFloorReferenceImages(esterno("cotto_esterno", { opzioni: { gradini: "toro_arrotondato", bordo: "bordo_alluminio" } }));
-    expect(refs.map(percorso)).toEqual(["exterior/Gradino-Esterno-Bordo-Toro-BN.webp", "exterior/Profilo-Alluminio-Bordo-Ghiaia-BN.webp"]);
+    expect(refs.map(percorso)).toEqual(["exterior/cotto_esterno.webp","exterior/Gradino-Esterno-Bordo-Toro-BN.webp", "exterior/Profilo-Alluminio-Bordo-Ghiaia-BN.webp"]);
   });
 
   it("ghiaia con profilo in alluminio: ghiaia e profilo; i gradini non si offrono sulla ghiaia e il ponte li scarta", () => {
@@ -427,13 +428,13 @@ describe("giardino: la foto entra solo se il prompt chiede quell'elemento", () =
   const base = DEFAULT_GARDEN_CONFIG;
   const PRESET = technicalRenderModuleSpecs.giardini.presets.map((p) => p.value);
 
-  it("il preset sceglie la foto: siepe schermante → siepe, moderno minimale → stepping stones, gli altri nessuna", () => {
+  it("il preset sceglie la foto: siepe schermante → siepe, moderno minimale → stepping stones, premium relax → pietra", () => {
     const attese: Record<string, string | null> = {
       solo_prato: null,
       aiuole_perimetrali: null,
       siepe_schermante: "exterior/Siepe-Schermante-Sempreverde-BN.webp",
       moderno_minimale: "exterior/Camminamento-Stepping-Stones-Nel-Prato-BN.webp",
-      premium_relax: null,
+      premium_relax: "exterior/pietra_giardino-BN.webp",
     };
     expect([...PRESET].sort()).toEqual(Object.keys(attese).sort());
     for (const [preset, file] of Object.entries(attese)) {
@@ -456,11 +457,11 @@ describe("giardino: la foto entra solo se il prompt chiede quell'elemento", () =
     expect(luci.label.endsWith(`— ${BLACK_AND_WHITE_RULE}`)).toBe(true);
   });
 
-  it("le opzioni del form: stepping stones e segnapasso portano la loro foto, gli altri valori nessuna", () => {
+  it("le opzioni del form: ogni percorso e i segnapasso portano la propria foto", () => {
     for (const preset of ["aiuole_perimetrali", "siepe_schermante", "moderno_minimale", "premium_relax"]) {
       expect(collectGardenReferenceImages(giardino(preset, { opzioni: { camminamento: "stepping_stones" } })).map(ruolo), preset).toContain("GARDEN PATH TARGET");
       for (const altro of ["pietra_naturale", "ghiaia", "betonelle", "lastre_modulari", "deck_path"]) {
-        expect(collectGardenReferenceImages(giardino(preset, { opzioni: { camminamento: altro } })).map(ruolo), `${preset} / ${altro}`).not.toContain("GARDEN PATH TARGET");
+        expect(collectGardenReferenceImages(giardino(preset, { opzioni: { camminamento: altro } })).map(ruolo), `${preset} / ${altro}`).toContain("GARDEN PATH TARGET");
       }
     }
     for (const preset of PRESET) {
@@ -503,7 +504,7 @@ describe("giardino: la foto entra solo se il prompt chiede quell'elemento", () =
 
   it("il testo libero vince sul preset come nel prompt: «siepe» accende la siepe, «vialetto in pietra» toglie le stepping stones", () => {
     expect(collectGardenReferenceImages(giardino("solo_prato", { technicalDetails: "una siepe lungo il confine" })).map(ruolo)).toEqual(["GARDEN HEDGE TARGET"]);
-    expect(collectGardenReferenceImages(giardino("moderno_minimale", { materialOrSystem: "vialetto in pietra naturale, largo 90cm" }))).toEqual([]);
+    expect(collectGardenReferenceImages(giardino("moderno_minimale", { materialOrSystem: "vialetto in pietra naturale, largo 90cm" })).map(percorso)).toEqual(["exterior/pietra_giardino-BN.webp"]);
   });
 
   it("ogni modulo solo le sue foto: i preset del giardino non allegano foto dei pavimenti esterni, e viceversa (anche col testo libero)", () => {
@@ -547,7 +548,7 @@ describe("giardino: la foto entra solo se il prompt chiede quell'elemento", () =
           const ruoli = collectGardenReferenceImages(config).map(ruolo);
           const id = `${preset} / ${camminamento ?? "-"} / ${illuminazione ?? "-"}`;
           expect(ruoli.includes("GARDEN HEDGE TARGET"), id).toBe(prompt.includes("Hedges active: true") && ricca.siepi.tipo === "schermante_media");
-          expect(ruoli.includes("GARDEN PATH TARGET"), id).toBe(prompt.includes("Path active: true") && ricca.camminamenti.tipo === "stepping_stones");
+          expect(ruoli.includes("GARDEN PATH TARGET"), id).toBe(prompt.includes("Path active: true") && Boolean(GARDEN_PATH_REFERENCES[ricca.camminamenti.tipo]));
           expect(ruoli.includes("GARDEN LIGHTING TARGET"), id).toBe(prompt.includes(`Lighting: ${LIGHTING_DESCRIPTIONS.segnapasso}`));
         }
       }
@@ -561,12 +562,12 @@ describe("miniature del form di pavimenti esterni e giardino: la stessa foto che
     gres_outdoor_standard: "exterior/Lastre-Outdoor-In-Gres-Effetto-Pietra.webp",
     pietra_naturale: null,
     autobloccanti_carrabili: "exterior/Vialetto-Residenziale-In-Autobloccanti-Grigi.webp",
-    cotto_esterno: null,
-    cemento_architettonico: null,
-    cemento_drenante: null,
+    cotto_esterno: "exterior/cotto_esterno.webp",
+    cemento_architettonico: "exterior/cemento_architettonico.webp",
+    cemento_drenante: "exterior/cemento_drenante.webp",
     ghiaia_stabilizzata: "pools/Ghiaia-Drenante-Grigio-Chiaro.webp",
     deck_wpc: "pools/Decking-WPC-Effetto-Legno-Intorno-Alla-Piscina.webp",
-    deck_legno: null,
+    deck_legno: "exterior/deck_legno.webp",
     coping_piscina: "pools/Bordo-Piscina-In-Pietra-Beige.webp",
   };
 
@@ -620,7 +621,7 @@ describe("miniature del form di pavimenti esterni e giardino: la stessa foto che
       aiuole_perimetrali: null,
       siepe_schermante: "exterior/Siepe-Schermante-Sempreverde-BN.webp",
       moderno_minimale: "exterior/Camminamento-Stepping-Stones-Nel-Prato-BN.webp",
-      premium_relax: null,
+      premium_relax: "exterior/pietra_giardino-BN.webp",
     };
     expect(technicalRenderModuleSpecs.giardini.presets.map((p) => p.value).sort()).toEqual(Object.keys(perPresetGiardino).sort());
     for (const [preset, file] of Object.entries(perPresetGiardino)) {
@@ -641,7 +642,7 @@ describe("miniature del form di pavimenti esterni e giardino: la stessa foto che
     }
     // stepping stones nei 4 preset che offrono il camminamento, segnapasso in tutti e 5; stile, prato, copertura e alberi non hanno foto
     expect(conFoto.sort()).toEqual([
-      ...["aiuole_perimetrali", "moderno_minimale", "premium_relax", "siepe_schermante"].map((p) => `${p}/camminamento=stepping_stones`),
+      ...["aiuole_perimetrali", "moderno_minimale", "premium_relax", "siepe_schermante"].flatMap(p=>Object.keys(GARDEN_PATH_REFERENCES).map(v=>p+"/camminamento="+v)),
       ...["aiuole_perimetrali", "moderno_minimale", "premium_relax", "siepe_schermante", "solo_prato"].map((p) => `${p}/illuminazione=segnapasso`),
     ].sort());
     expect(fotoDelPreset("ristrutturazioni", "outdoor_completo")).toBeNull();

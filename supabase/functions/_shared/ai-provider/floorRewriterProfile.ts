@@ -62,17 +62,21 @@ function compactFloorConfig(input: unknown): Record<string, unknown> {
       essenza_legno: legacy.essenza_legno,
       colore: legacy.colore_nome ?? legacy.colore_ral ?? legacy.colore_hex,
       variazione_tono: legacy.variazione_tono,
-      formato: legacy.formato_piastrella ??
-        (legacy.larghezza_listello_mm && legacy.lunghezza_listello_mm
-          ? `${legacy.larghezza_listello_mm}x${legacy.lunghezza_listello_mm} mm planks`
-          : undefined),
-      pattern_posa: legacy.pattern_posa,
-      direzione_posa: legacy.direzione_posa,
+      formato: spec.isSeamless
+        ? undefined
+        : (legacy.formato_piastrella ??
+          (legacy.larghezza_listello_mm && legacy.lunghezza_listello_mm
+            ? `${legacy.larghezza_listello_mm}x${legacy.lunghezza_listello_mm} mm planks`
+            : undefined)),
+      pattern_posa: spec.isSeamless ? undefined : legacy.pattern_posa,
+      direzione_posa: spec.isSeamless ? undefined : legacy.direzione_posa,
       scala_pattern: legacy.scala_pattern,
-      fuga: {
-        larghezza_mm: legacy.fuga_larghezza_mm,
-        colore: legacy.fuga_colore,
-      },
+      fuga: spec.isSeamless
+        ? undefined
+        : {
+            larghezza_mm: legacy.fuga_larghezza_mm,
+            colore: legacy.fuga_colore,
+          },
       bisellatura: legacy.bisellatura,
       battiscopa: battiscopa.azione
         ? `${battiscopa.azione}${battiscopa.tipo ? ` — ${battiscopa.tipo}` : ""}${battiscopa.altezza_cm ? ` ${battiscopa.altezza_cm}cm` : ""}`
@@ -89,26 +93,92 @@ function compactFloorConfig(input: unknown): Record<string, unknown> {
     removals: asArr(manifest.removals),
     // Il manifest del pavimento chiama la lista `preservation` (floorReplacementRules.ts): senza
     // questa chiave il rewriter non riceveva mai le regole di conservazione.
-    preserve_exactly: asArr(manifest.preservation ?? manifest.preserveExactly ?? manifest.keepExactly),
+    preserve_exactly: asArr(
+      manifest.preservation ?? manifest.preserveExactly ?? manifest.keepExactly,
+    ),
     scena: scene,
     integrity_constraints: asArr(cfg.integrity_constraints).slice(0, 12),
   };
 }
 
 /** La prosa deve nominare materiale, formato/pattern e cio' che si preserva. */
-function validateFloorCoverage(prose: string, compact: Record<string, unknown>): string[] | null {
+function validateFloorCoverage(
+  prose: string,
+  compact: Record<string, unknown>,
+): string[] | null {
   const lower = prose.toLowerCase();
+  const target=lower.replace(/\b(?:remove|removing|discard|eliminate|replace|without|avoid|never|not|old|original|existing|previous)\b[^,;.\n]*?(?=\b(?:with|by|using|install|apply|new)\b|[,;.\n]|$)/g," ")
   const nuovo = asObj(compact.nuovo_pavimento);
   const missing: string[] = [];
   const materiale = String(nuovo.materiale ?? "").toLowerCase();
-  if (materiale && !/tile|plank|parquet|wood|stone|resin|gres|porcelain|marble|laminate|vinyl|concrete|floor/.test(lower)) {
-    missing.push("material");
+  const materials: Record<string, RegExp> = {
+    gres_porcellanato: /porcelain|gres/,
+    ceramica: /ceramic/,
+    parquet_massello: /solid (?:hard)?wood|solid (?:oak|parquet|timber)/,
+    parquet_prefinito: /engineered|prefinished/,
+    laminato: /laminate/,
+    vinile_lvt: /vinyl|lvt|spc/,
+    marmo: /marble/,
+    pietra_naturale: /stone|limestone|travertine/,
+    cotto: /terracotta|fired clay/,
+    moquette: /carpet/,
+    cemento_resina: /cement.{0,8}resin|resin.{0,8}cement/,
+    resina_continua: /resin|epoxy/,
+    microcemento: /micro.?cement/,
+    terrazzo_veneziano: /terrazzo/,
+  };
+  const effects: Record<string, RegExp> = {
+    legno: /wood|timber|oak|walnut|teak|ash|wenge/,
+    marmo: /marble/,
+    pietra: /stone|limestone/,
+    cemento: /cement|concrete/,
+    resina: /resin|epoxy|microcement/,
+    tessile: /linen|textile|carpet|woven/,
+    cotto: /terracotta|fired clay/,
+    terrazzo: /terrazzo/,
+    ardesia: /slate/,
+    ceppo: /ceppo|conglomerate/,
+    calcare: /limestone/,
+    cementina: /floral|cement tile/,
+    ossidato: /rust|weathered|corten/,
+    metallo: /brushed (?:metal|steel)/,
+    graniglia_fine: /fine|tiny/,
+    graniglia_grossa: /coarse|large chips/,
+    travertino_vena: /vein.cut|parallel.*band/,
+    travertino_falda: /cross.cut/,
+  };
+  const layouts: Record<string, RegExp> = {
+    sfalsato_33: /one.third|1\/3|33\s*%/,
+    a_correre: /half.length|50\s*(%|percent)|half.bond/,
+    spina_ungherese: /chevron|hungarian/,
+    spina_di_pesce: /herringbone/,
+    esagonale: /hexagon|honeycomb/,
+    doppia_fila: /paired|double.strip/,
+    cassero_irregolare: /random|irregular|varied length/,
+    rettilineo_dritto: /straight|aligned|grid|stacked/,
+    diagonale_45: /diagonal|45/,
+    opus_romanum: /roman/,
+    modulare: /modular/,
+  };
+  for (const [field, key, table] of [
+    ["material", materiale, materials],
+    ["effect", String(nuovo.effetto), effects],
+    ["layout", String(nuovo.pattern_posa), layouts],
+  ] as const) {
+    if (Object.hasOwn(table, key) && !table[key].test(target))
+      missing.push(field);
   }
+  if (
+    nuovo.pattern_posa === "sfalsato_33" &&
+    /half.bond|50\s*(%|percent)/.test(lower)
+  )
+    missing.push("contradictory offset");
   const formato = String(nuovo.formato ?? "");
   if (formato && !lower.includes(formato.toLowerCase().split(" ")[0])) {
     missing.push(`format ${formato}`);
   }
-  if (!/preserv|unchanged|identical|keep|remain/.test(lower)) missing.push("preservation");
+  if (!/preserv|unchanged|identical|keep|remain/.test(lower))
+    missing.push("preservation");
   if (!/joint|grout|seam/.test(lower)) missing.push("joints");
   return missing.length > 0 ? missing : null;
 }

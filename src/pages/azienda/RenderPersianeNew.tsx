@@ -1,3 +1,5 @@
+import {ZoneFoto,useRenderHistory} from "@/components/render/ZoneFoto";
+import type {RenderBox} from "../../../shared/render-quality/regions";
 import { salvaConfigurazioneSessione } from "@/lib/render/salvaConfigurazioneSessione";
 import { jsonPayload } from "@/lib/jsonPayload";
 import { useState, useRef, useCallback, useEffect, useMemo, type ChangeEvent } from "react";
@@ -127,7 +129,7 @@ export default function RenderPersianeNew() {
   const [contactId, setContactId] = useState<string | null>(null);
   const [opportunityId, setOpportunityId] = useState<string | null>(null);
 
-  const [config, setConfig] = useState<ConfigurazionePersiane>(DEFAULT_PERSIANE_CONFIG);
+  const [config, setConfig, resetConfig, historyControls] = useRenderHistory<ConfigurazionePersiane & {zone_foto?:RenderBox[]}>(DEFAULT_PERSIANE_CONFIG);
   const [analysis, setAnalysis] = useState<AnalisiPersiane | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
 
@@ -162,11 +164,11 @@ export default function RenderPersianeNew() {
 
   const renderPlan = useMemo<PersianeRenderConfig | null>(() => {
     if (!analysis) return null;
-    return buildPersianeRenderConfig(config, {
+    return {...buildPersianeRenderConfig(config, {
       sceneAnalysis: analysis,
       photoMeta,
       notes: config.note_libere,
-    });
+    }),zone_foto:config.zone_foto};
   }, [analysis, config, photoMeta]);
 
   const handleFileChange = useCallback(
@@ -183,7 +185,8 @@ export default function RenderPersianeNew() {
       }
 
       const preview = URL.createObjectURL(file);
-      setPhoto(file);
+      resetConfig(c=>({...c,zone_foto:undefined}));
+    setPhoto(file);
       setPhotoPreview(preview);
       setPhotoPath(null);
       setPhotoMeta(await readPhotoMeta(file, preview));
@@ -476,7 +479,7 @@ export default function RenderPersianeNew() {
     setAnalysisError(null);
     setSessionId(null);
     setResultUrls([]);
-    setConfig(DEFAULT_PERSIANE_CONFIG);
+    resetConfig(DEFAULT_PERSIANE_CONFIG);
   };
 
   // A ogni passo si riparte dalla testata (prima si restava a metà pagina).
@@ -613,6 +616,8 @@ export default function RenderPersianeNew() {
 
       {step === 2 && (
         <div className="space-y-4 max-md:space-y-3">
+          {photoPreview && <ZoneFoto moduleId="persiane" key={photoPreview} url={photoPreview} zones={config.zone_foto}
+            onChange={zone_foto=>setConfig(c=>({...c,zone_foto}))} history={historyControls} disabled={generating}/>}
           <Card className={cn(analysisError ? "border-amber-400/40" : "", "max-md:border-0 max-md:bg-transparent max-md:shadow-none")}>
             <CardHeader className="max-md:hidden">
               <CardTitle className="text-base flex items-center gap-2">

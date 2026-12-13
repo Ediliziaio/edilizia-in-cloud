@@ -73252,5 +73252,6 @@ const dizionario: Dizionario = {
   "Video della casa": "Hausvideo",
   "Esito non confermato. Controlla la galleria e il saldo prima di richiedere un altro render.": "Ergebnis unbestätigt. Vor neuem Rendering Galerie und Guthaben prüfen.",
   "Render completato ma immagine non disponibile. Riaprila dalla galleria prima di rigenerare.": "Rendering fertig, Bild nicht verfügbar. Vor Neugenerierung aus Galerie öffnen.",
+  "Le murature comprendono tutti i nuovi tramezzi della variante. Deselezionale per limitarti alle stanze.": "Mauerwerk umfasst alle neuen Trennwände der Variante. Abwählen, um nur Räume zu berücksichtigen.",
 };
 export default dizionario;

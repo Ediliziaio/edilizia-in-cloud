@@ -257,7 +257,7 @@ const SECTIONS: Record<string, string> = {
   opzioni: "Opzioni",
 };
 const INTERNAL =
-  /(?:prompt|manifest|analysis|analisi|scene|provider|schema|signature|fingerprint|reference|boards|metadata|photo_meta|snapshot|validation|target_selection|target_map|integrity|constraints|rules|directives|credit|billing|token|cost|costo|addebito|api|planimetria|materiali_visivi|_payload|input_image_meta|riferimenti_condivisi)/i;
+  /(?:zone_foto|render_evidence|qa_audit|prompt|manifest|analysis|analisi|scene|provider|schema|signature|fingerprint|reference|boards|metadata|photo_meta|snapshot|validation|target_selection|target_map|integrity|constraints|rules|directives|credit|billing|token|cost|costo|addebito|api|planimetria|materiali_visivi|_payload|input_image_meta|riferimenti_condivisi)/i;
 export interface SavedRenderChoice {
   key: string;
   group: string;

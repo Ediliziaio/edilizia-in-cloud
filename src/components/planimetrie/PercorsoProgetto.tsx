@@ -33,6 +33,7 @@ type Props = {
   verifica: ReturnType<typeof controlloPrimaDellUso>;
   confronto?: string;
   computoPiano?: string;
+  materiali?: string;
   prontoSelezionato?: boolean;
   obiettivo: Obiettivo;
   cambia: (o: Obiettivo) => void;
@@ -288,6 +289,9 @@ export function PercorsoProgetto(p: Props) {
         </div>
         {costi && p.computoPiano && !bloccoCosti && !p.bozza && <Button asChild size="sm">
           <Link to={p.computoPiano}><ClipboardList className="size-4"/>{t("Apri computo del piano")}</Link>
+        </Button>}
+        {costi && p.materiali && !p.bozza && <Button asChild size="sm" variant="outline">
+          <Link to={p.materiali}>{t("Materiali da comprare")}</Link>
         </Button>}
         {costi && p.confronto && !p.bozza && (
           <Button asChild size="sm" variant="outline">

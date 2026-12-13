@@ -73252,5 +73252,6 @@ const dizionario: Dizionario = {
   "Video della casa": "فيديو المنزل",
   "Esito non confermato. Controlla la galleria e il saldo prima di richiedere un altro render.": "النتيجة غير مؤكدة. تحقق من المعرض والرصيد قبل طلب صورة أخرى.",
   "Render completato ma immagine non disponibile. Riaprila dalla galleria prima di rigenerare.": "اكتمل التوليد والصورة غير متاحة. أعد فتحها من المعرض قبل إعادة توليدها.",
+  "Le murature comprendono tutti i nuovi tramezzi della variante. Deselezionale per limitarti alle stanze.": "تشمل أعمال البناء جميع القواطع الجديدة للبديل. ألغ التحديد للاكتفاء بالغرف.",
 };
 export default dizionario;

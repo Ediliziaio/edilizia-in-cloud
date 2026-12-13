@@ -1,3 +1,9 @@
+import {StudioPosa} from "./StudioPosa";
+import {useState} from "react";
+import {MAX_SHARED_REFERENCES} from "../../../shared/render-references/referencePicker.ts";
+import {isManualTone,automaticTone,effectPalette,variableFloors} from "../../../shared/render-floor/effects.ts";
+import {ConfrontoCampioni} from "@/components/render/ConfrontoCampioni";
+import {ReferenceThumb} from "@/components/render/ReferenceThumb";
 import { QualitaRender } from "@/components/render/QualitaRender";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -26,12 +32,14 @@ import { BATTISCOPA_TIPI, WOOD_ESSENCES } from "./opzioniPavimento";
 import { AnteprimaFoto } from "./AnteprimaFoto";
 import { normalizeFloorLegacyConfig } from "../../../shared/render-floor/floorRenderConfig.ts";
 import {
+  FLOOR_EFFECT_PHOTOS,
   FLOOR_ESSENCE_PHOTOS,
   FLOOR_LAYOUT_PHOTOS,
   floorReferenceCandidates,
   floorSurfacePhoto,
 } from "../../../shared/render-references/floorReferences.ts";
 import {
+  allowsBond,
   floorUsesTileFormat,
   inferVisualEffect,
   woodEssenceApplies,
@@ -198,17 +206,7 @@ const FINITURE: Array<{ value: FinituraPavimento; label: string }> = [
   { value: "cerato", label: "Cerato" },
 ];
 
-const EFFECTS: Array<{ value: EffettoVisivoPavimento; label: string }> = [
-  { value: "legno", label: "Legno" },
-  { value: "marmo", label: "Marmo" },
-  { value: "pietra", label: "Pietra" },
-  { value: "cemento", label: "Cemento" },
-  { value: "resina", label: "Resina" },
-  { value: "cotto", label: "Cotto" },
-  { value: "tessile", label: "Tessile" },
-  { value: "terrazzo", label: "Terrazzo" },
-  { value: "neutro", label: "Neutro" },
-];
+const EFFECTS = Object.keys(effectPalette) as EffettoVisivoPavimento[];
 
 const TONE_VARIATIONS: Array<{ value: VariazioneTono; label: string }> = [
   { value: "uniforme", label: "Uniforme" },
@@ -296,6 +294,8 @@ export function PavimentoConfigForm({ value, onChange, disabled, companyId }: Pr
   ) => onChange({ ...value, [key]: val });
 
   const update = (patch: Partial<ConfigurazionePavimento>) => onChange({ ...value, ...patch });
+  const [manual,setManual]=useState(()=>isManualTone(value.colore_nome))
+  const selectedEffect=inferVisualEffect(value.tipo,value.effetto_visivo)
   const selectedType = FLOOR_TYPES.find((item) => item.value === value.tipo) ?? FLOOR_TYPES[0];
   const seamless = isSeamless(value.tipo);
   // Formato e listello si accendono solo dove il prompt li legge: formato per le piastrelle,
@@ -308,16 +308,34 @@ export function PavimentoConfigForm({ value, onChange, disabled, companyId }: Pr
   const isSostituisciBattiscopa = value.battiscopa?.azione === "sostituisci";
   // Le foto che il render riceverebbe con le scelte di adesso (stessa funzione del motore).
   const fotoDelRender = floorReferenceCandidates(normalizeFloorLegacyConfig(value));
+  const availableSlots = Math.min(MAX_SHARED_REFERENCES, Math.max(0,4-(value.catalogo_reference_ids?.length ?? 0)))
+  const referenceNames: Record<string,string> = {
+    "LAYING PATTERN TARGET":"posa", "WOOD SPECIES TARGET":"essenza", "FLOOR MATERIAL TARGET":"superficie",
+    "SKIRTING BOARD TARGET":"battiscopa", "EDGE BEVEL TARGET":"bordo", "SURFACE FINISH TARGET":"finitura",
+  }
+  const textOnly = [...fotoDelRender].sort((a,b)=>a.priority-b.priority).slice(availableSlots).map(c=>referenceNames[c.role]).join(", ")
   const fotoPer = (ruolo: string) => fotoDelRender.find((c) => c.role === ruolo)?.entry;
   const fotoSuperficie = floorSurfacePhoto(normalizeFloorLegacyConfig(value))?.entry;
 
   // Cambiando materiale cambia anche il colore: prima restava quello del materiale
   // precedente («Gres cemento grigio chiaro» su un parquet già in rovere naturale) e il
   // prompt riceveva due toni in conflitto. Il legno prende il colore della sua essenza.
+  function applyEffect(id: EffettoVisivoPavimento) {
+    if(id===selectedEffect) return
+    update({
+      ...automaticTone(id), colore_mode:"palette",
+      ...(manual||value.colore_ral?{
+        colore_nome:value.colore_nome,colore_hex:value.colore_hex,
+        colore_ral:value.colore_ral,colore_mode:value.colore_mode,
+      }:{}),
+    })
+  }
   const applyType = (type: TipoPavimento) => {
     const option = FLOOR_TYPES.find((item) => item.value === type);
     const essenza = WOOD_ESSENCES.find((wood) => wood.value === option?.defaults.essenza_legno);
+    setManual(false)
     update({
+      finitura:"opaco",scala_pattern:"standard",variazione_tono:"leggera",bisellatura:"nessuna",
       tipo: type,
       colore_mode: option?.effect === "legno" ? "legno" : "palette",
       colore_ral: undefined,
@@ -346,7 +364,7 @@ export function PavimentoConfigForm({ value, onChange, disabled, companyId }: Pr
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2 max-md:gap-1.5">
               <p className="text-sm font-semibold max-md:text-[13px]">{t(selectedType.label)}</p>
-              <Badge variant="secondary" className="max-md:px-1.5 max-md:py-0 max-md:text-[11px]">{value.pattern_posa.replace(/_/g, " ")}</Badge>
+              {!seamless && <Badge variant="secondary" className="max-md:px-1.5 max-md:py-0 max-md:text-[11px]">{value.pattern_posa.replace(/_/g, " ")}</Badge>}
               {seamless && <Badge variant="outline" className="max-md:px-1.5 max-md:py-0 max-md:text-[11px]">{t("senza fughe")}</Badge>}
             </div>
             <p className="mt-1 text-xs text-muted-foreground max-md:mt-0.5 max-md:truncate max-md:text-[11px]">
@@ -373,7 +391,7 @@ export function PavimentoConfigForm({ value, onChange, disabled, companyId }: Pr
                 } ${disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}
             >
               {FOTO_SCHEDA_TIPO[ft.value] ? (
-                <AnteprimaFoto foto={FOTO_SCHEDA_TIPO[ft.value]} alt={t(ft.label)} className="mb-2 h-12 w-12 max-md:mb-1.5 max-md:h-10 max-md:w-10" />
+                <AnteprimaFoto foto={FOTO_SCHEDA_TIPO[ft.value]} alt={t(ft.label)} className="mb-2 h-14 w-full" />
               ) : (
                 <div className="mb-2 h-8 rounded border max-md:mb-1.5 max-md:h-6" style={{ background: ft.preview }} />
               )}
@@ -384,22 +402,36 @@ export function PavimentoConfigForm({ value, onChange, disabled, companyId }: Pr
         </div>
       </div>
       <CatalogReferencePicker companyId={companyId} verticale="pavimento" categorie={["pavimento"]} selectedIds={value.catalogo_reference_ids ?? []} onChange={(ids) => update({ catalogo_reference_ids: ids })} />
+      {textOnly && <p className="text-xs text-muted-foreground" role="status">
+        Le foto del catalogo hanno la precedenza. Per {textOnly} è prevista solo la descrizione nel prompt.
+      </p>}
 
-      <div className="grid gap-4 sm:grid-cols-2 max-sm:grid-cols-2 max-sm:gap-2">
+      <div className="grid gap-4">
         <div className="space-y-1.5">
           <Label className="max-md:text-[11px]">{t("Effetto visivo")}</Label>
-          <Select
-            value={value.effetto_visivo ?? selectedType.effect}
-            onValueChange={(v) => set("effetto_visivo", v as EffettoVisivoPavimento)}
-            disabled={disabled}
-          >
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {EFFECTS.map((effect) => (
-                <SelectItem key={effect.value} value={effect.value}>{t(effect.label)}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="flex items-center justify-between gap-2">
+            <strong className="text-sm">{effectPalette[selectedEffect].label}</strong>
+            <ConfrontoCampioni title={selectedType.label} value={selectedEffect}
+              options={(variableFloors.includes(value.tipo)?EFFECTS:[selectedEffect]).map(id=>({
+                value:id, label:effectPalette[id].label, photo:id===selectedEffect?fotoSuperficie:FLOOR_EFFECT_PHOTOS[id],
+              }))}
+              onChange={disabled?undefined:id=>applyEffect(id as EffettoVisivoPavimento)} />
+          </div>
+          {variableFloors.includes(value.tipo)?<>
+          <div role="group" aria-label="Effetto visivo" className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5">
+            {EFFECTS.map(id=>{
+              const sample=effectPalette[id],active=id===selectedEffect
+              return <button key={id} type="button" disabled={disabled} aria-pressed={active}
+                onClick={()=>applyEffect(id)}
+                className={"relative rounded-xl border p-1 text-left text-xs disabled:opacity-60 "+(active?"border-blue-600 bg-blue-50 text-blue-950 ring-1 ring-blue-600":"hover:border-blue-400")}>
+                <span className="block h-16 overflow-hidden rounded-lg" style={{backgroundColor:sample.hex}}>{FLOOR_EFFECT_PHOTOS[id]&&<ReferenceThumb photo={FLOOR_EFFECT_PHOTOS[id]} alt={sample.label}/>}</span>
+                {active&&<span aria-hidden className="absolute right-2 top-2 rounded-full bg-blue-700 px-1.5 py-0.5 text-white">✓</span>}
+                <span className="block p-1 font-medium">{sample.label}</span>
+              </button>
+            })}
+          </div>
+          {(manual||value.colore_ral)&&<button type="button" className="text-xs underline" disabled={disabled} onClick={()=>{setManual(false);update({...automaticTone(selectedEffect),colore_mode:"palette"})}}>Usa il colore del campione</button>}
+          </>:<p className="text-xs text-muted-foreground">Aspetto determinato dal materiale scelto.</p>}
         </div>
         <div className="space-y-1.5">
           <Label className="max-md:text-[11px]">{t("Finitura")}</Label>
@@ -432,7 +464,10 @@ export function PavimentoConfigForm({ value, onChange, disabled, companyId }: Pr
                 key={wood.value}
                 type="button"
                 disabled={disabled}
-                onClick={() => update({ essenza_legno: wood.value, colore_nome: wood.label, colore_hex: wood.color })}
+                onClick={() => {
+                  setManual(false)
+                  update({ essenza_legno: wood.value, colore_nome: wood.label, colore_hex: wood.color, colore_ral:undefined, colore_mode:"legno" })
+                }}
                 className={`rounded-lg border p-2 text-left text-xs transition-all
                   ${value.essenza_legno === wood.value
                     ? "border-primary bg-primary/5 ring-2 ring-primary/25"
@@ -456,7 +491,7 @@ export function PavimentoConfigForm({ value, onChange, disabled, companyId }: Pr
           <Label className="max-md:text-[11px]">{t("Colore / nome commerciale")}</Label>
           <Input
             value={value.colore_nome ?? ""}
-            onChange={(e) => set("colore_nome", e.target.value)}
+            onChange={(e) => {setManual(true);set("colore_nome", e.target.value)}}
             placeholder={t("Es. Rovere naturale, Calacatta oro, cemento caldo")}
             className="max-md:placeholder:text-[13px]"
             disabled={disabled}
@@ -467,30 +502,31 @@ export function PavimentoConfigForm({ value, onChange, disabled, companyId }: Pr
           <Input
             type="color"
             value={value.colore_hex ?? "#b0b0b0"}
-            onChange={(e) => set("colore_hex", e.target.value)}
+            onChange={(e) => {setManual(true);update({colore_hex:e.target.value,colore_nome:e.target.value,colore_ral:undefined})}}
             disabled={disabled}
             className="h-10 w-full p-1"
           />
         </div>
       </div>
 
-      <div className="space-y-2">
+      <StudioPosa key={companyId} companyId={companyId} disabled={disabled} value={value} boards={usaListelli} seamless={seamless} photo={fotoPer("LAYING PATTERN TARGET")} apply={patch=>{setManual(isManualTone(patch.colore_nome));update(patch)}}/>
+      {!seamless && <div className="space-y-2">
         <Label className="max-md:text-[13px] max-md:font-semibold">{t("Schema di posa *")}</Label>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 max-sm:grid-cols-3 max-sm:gap-1.5">
-          {PATTERNS.map((p) => (
+          {PATTERNS.filter(p=>allowsBond(value.tipo,p.value)).map((p) => (
             <button
               key={p.value}
               type="button"
               disabled={disabled}
-              onClick={() => set("pattern_posa", p.value)}
+              aria-pressed={value.pattern_posa===p.value} onClick={() => set("pattern_posa", p.value)}
               className={`rounded-lg border p-2 text-left text-xs transition-all
                 ${value.pattern_posa === p.value
                   ? "border-primary bg-primary/5 ring-2 ring-primary/25"
                   : "border-slate-300 bg-white shadow-sm hover:border-primary/60 hover:shadow"
                 } ${disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}
             >
-              {FLOOR_LAYOUT_PHOTOS[p.value] ? (
-                <AnteprimaFoto foto={FLOOR_LAYOUT_PHOTOS[p.value]} alt={t("Posa {data}", { data: t(p.label) })} className="mb-2 h-12 w-12 max-md:mb-1.5 max-md:h-10 max-md:w-10" />
+              {p.value==="a_correre"?<AnteprimaFoto foto={{folder:"floors",filename:"Piastrelle-Grigio-Chiaro-A-Posa-Sfalsata-BN.webp"}} alt="A correre · 50%" className="mb-2 h-14 w-full"/>:FLOOR_LAYOUT_PHOTOS[p.value] ? (
+                <AnteprimaFoto foto={FLOOR_LAYOUT_PHOTOS[p.value]} alt={t("Posa {data}", { data: t(p.label) })} className="mb-2 h-14 w-full" />
               ) : (
                 <span className="mb-2 block h-7 rounded bg-muted max-md:mb-1.5 max-md:h-6" style={{ backgroundImage: p.preview }} />
               )}
@@ -499,7 +535,7 @@ export function PavimentoConfigForm({ value, onChange, disabled, companyId }: Pr
             </button>
           ))}
         </div>
-      </div>
+      </div>}
 
       {/* Telefono: le scelte tecniche (hanno già valori sensati) stanno in
           «Dettagli di posa», chiusi; sul computer restano dove sono. */}
@@ -555,7 +591,7 @@ export function PavimentoConfigForm({ value, onChange, disabled, companyId }: Pr
       <div className="grid gap-4 sm:grid-cols-3 max-sm:grid-cols-2 max-sm:gap-2">
         <div className="space-y-1.5">
           <Label className="max-md:text-[11px]">{t("Formato piastrella")}</Label>
-          <Select
+          {value.pattern_posa==="esagonale" ? <p className="text-sm">Modulo esagonale</p> : <Select
             value={value.formato_piastrella ?? "60x60"}
             onValueChange={(v) => set("formato_piastrella", v)}
             disabled={disabled || !usaFormato}
@@ -566,7 +602,7 @@ export function PavimentoConfigForm({ value, onChange, disabled, companyId }: Pr
                 <SelectItem key={f} value={f}>{f} cm</SelectItem>
               ))}
             </SelectContent>
-          </Select>
+          </Select>}
         </div>
         <div className="space-y-1.5">
           <Label className="max-md:text-[11px]">{t("Larghezza listello")}</Label>

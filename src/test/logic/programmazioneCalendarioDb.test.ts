@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, afterAll, it, expect } from "vitest";
 const db = new PGlite();
-const patch = readFileSync("supabase/migrations-pending/programmazione_calendario.sql","utf8");
+const patch = readFileSync("supabase/migrations/20291213235802_programmazione_calendario.sql","utf8");
 const company = "a0000000-0000-4000-a000-000000000001";
 const load = async (personal = false, legacy = false) => (await db.query<{r: {numeroPersone:number,interventi:{orderId:string}[]}[]}>(
   "select public." + (legacy ? "programmazione_riepilogo" : "programmazione_calendario") +
@@ -13,8 +13,8 @@ beforeAll(async()=>{
     "supabase/migrations/20290803100000_programmazione_incarichi_continuativi.sql",
     "src/test/fixtures/programmazioneIncarichiSeed.sql",
     "supabase/migrations/20290613160000_programmazione_riepilogo.sql",
-    "supabase/migrations-pending/programmazione_calendario.sql",
-    "supabase/migrations-pending/programmazione_calendario.sql", // ripetibile dopo un rilascio interrotto
+    "supabase/migrations/20291213235802_programmazione_calendario.sql",
+    "supabase/migrations/20291213235802_programmazione_calendario.sql", // ripetibile dopo un rilascio interrotto
   ]) await db.exec(readFileSync(path,"utf8"));
   await db.exec(`
 grant usage on schema auth to authenticated;

@@ -1,3 +1,5 @@
+import type { PatternPosa } from "./types.ts";
+import {variableFloors,isEffect} from "./effects.ts";
 import {
   RUG_FURNITURE_RULE,
   RUG_REMOVAL_RULE,
@@ -85,7 +87,8 @@ export function woodEssenceApplies(type: TipoPavimento, visualEffect: EffettoVis
 }
 
 export function inferVisualEffect(type: TipoPavimento, explicit?: EffettoVisivoPavimento): EffettoVisivoPavimento {
-  if (explicit) return explicit;
+  if (isEffect(explicit) && variableFloors.includes(type)) return explicit;
+  if (type === "microcemento" && explicit === "cemento") return "cemento";
   if (WOOD_TYPES.has(type)) return "legno";
   if (type === "marmo") return "marmo";
   if (type === "pietra_naturale") return "pietra";
@@ -106,11 +109,17 @@ function colorDescription(config: ConfigurazionePavimento): string {
   return parts.join(", ");
 }
 
+export function allowsBond(type:TipoPavimento,bond:PatternPosa){
+  if (SEAMLESS_TYPES.has(type)) return false
+  return !WOOD_TYPES.has(type)||!["esagonale","opus_romanum"].includes(bond)
+}
+
 function formatRule(config: ConfigurazionePavimento, type: TipoPavimento, seamless: boolean): string {
   if (seamless) {
     return "seamless continuous surface: no tile size, no plank size, no module repetition";
   }
 
+  if(config.pattern_posa==="esagonale") return "regular hexagonal units with consistent side length, no rectangular modules";
   if (config.formato_piastrella && TILE_TYPES.has(type)) {
     const format = config.formato_piastrella;
     const isLarge = /120x120|120x240|80x80|60x120/.test(format);
@@ -132,7 +141,7 @@ export function buildFloorMaterialSpecification(config: ConfigurazionePavimento)
   const type = config.tipo;
   const visualEffect = inferVisualEffect(type, config.effetto_visivo);
   const seamless = SEAMLESS_TYPES.has(type);
-  const woodLike = WOOD_TYPES.has(type) || visualEffect === "legno";
+  const woodLike = woodEssenceApplies(type,visualEffect);
   const tileLike = TILE_TYPES.has(type) && !seamless;
   const textile = type === "moquette";
 
@@ -145,6 +154,8 @@ export function buildFloorMaterialSpecification(config: ConfigurazionePavimento)
     visualEffect,
     materialDescription: [
       MATERIAL_DESCRIPTIONS[type],
+      !seamless && visualEffect==="resina" ? "resin-effect print on discrete modules, keep the specified joints" :
+      !seamless && visualEffect==="tessile" ? "woven textile pattern printed on hard modules, no actual fibres or carpet, keep the specified joints" :
       VISUAL_EFFECT_DESCRIPTIONS[visualEffect],
     ].join("; "),
     finishDescription: FINISH_DESCRIPTIONS[config.finitura],

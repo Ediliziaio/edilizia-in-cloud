@@ -87,3 +87,16 @@ In Preventivare si confrontano gli importi sullo stesso ambito e le viste 3D del
 - Su un bagno arredato del bilocale di esempio, esportazione locale WebM verificata con 120 fotogrammi a 24 fps, 1280 × 720, 5 secondi senza audio. La copia MP4 è una conversione esterna per la dimostrazione. Nessun invio al provider e nessuna spesa AI.
 
 Restano da completare le proposte AI per la ristrutturazione integrale, l’integrazione video remota, il portale di approvazione e la continuità tra catalogo dei fornitori, acquisti e consuntivo. Da verificare prestazioni su dispositivi fisici e percorso completo autenticato. Nessuna migrazione o pubblicazione in questa fase.
+
+## Quarto intervento · Dalla variante alla richiesta d’offerta
+
+In Preventivare, il collegamento Materiali da comprare conserva l’ambiente scelto. La distinta separa finiture e formati, distingue i locali omonimi e rispetta i piani della variante. Le confezioni sono stime da verificare. Per una stanza selezionata i tramezzi, calcolati per la variante intera, partono esclusi.
+
+Su una variante verificata e salvata con commessa, chi gestisce gli acquisti può rivedere descrizioni, codici e quantità, escludere righe e aprire una richiesta. La funzione planimetria_crea_rdo salva origine_planimetria su supplier_rfqs e le righe nella stessa transazione. Una selezione identica riapre la richiesta già creata, anche se nel frattempo è stata modificata. Nessun invito o ordine automatico.
+
+### Prove locali
+
+- 104 test in 13 suite, controllo TypeScript mirato senza errori. Verificate quantità decimali, esclusioni, recupero dopo errore e blocco della revisione superata.
+- Chromium con finestra isolata per un bagno 2,50 × 4 m. Con il 10% di sfrido si richiedono 11 m² di gres. A 360, 768 e 1280 px la finestra non scorre in orizzontale.
+- Migrazione provata in PGlite con schema ridotto e autorizzazioni simulate. Controllati azienda, versione, locali fuori variante, permessi, ripetizione con ordine diverso e annullamento integrale in caso di errore.
+- Prima della pubblicazione applicare la migrazione in ambiente di prova, aggiornare i tipi e verificare il percorso autenticato, le policy RLS reali e due sessioni simultanee. Supabase locale non raggiungibile alla porta 54322. Nessun invio esterno e nessun credito AI consumato.

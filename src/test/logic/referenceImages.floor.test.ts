@@ -61,6 +61,7 @@ const TABELLE = [
  * cementizia, moquette grigia). Il tono lo detta comunque il testo.
  */
 const GRIGI_AMMESSI = [
+  "floors/ardesia.webp","floors/metallo.webp",
   "bathroom/Piastrelle-Grigie-Effetto-Cemento.webp",
   "floors/Pavimento-In-Resina-Cementizia-Grigio-Nuvolato.webp",
   "floors/Moquette-Grigio-Medio-A-Pelo-Corto.webp",
@@ -77,6 +78,16 @@ const TIPI: Record<TipoPavimento, true> = {
   moquette: true, terrazzo_veneziano: true,
 };
 const EFFETTI: Record<EffettoVisivoPavimento, true> = {
+  travertino_vena: true,
+  travertino_falda: true,
+  ardesia: true,
+  ceppo: true,
+  cementina: true,
+  graniglia_fine: true,
+  graniglia_grossa: true,
+  calcare: true,
+  ossidato: true,
+  metallo: true,
   legno: true, marmo: true, pietra: true, cemento: true, resina: true, cotto: true, tessile: true, terrazzo: true, neutro: true,
 };
 const ESSENZE: Record<EssenzaLegno, true> = {
@@ -104,7 +115,9 @@ describe("foto del pavimento: la libreria", () => {
     const voci = manifest.voci.filter((v) => v.modulo === "pavimento");
     expect(voci).toHaveLength(49);
     const usate = new Set(listFloorReferencePaths());
-    expect(voci.filter((v) => !usate.has(v.file[0])).map((v) => `${v.dim}.${v.valore}`)).toEqual([]);
+    // Il manifest storico etichetta come 1/3 la foto che misura 1/2.
+    expect(voci.filter((v) => !usate.has(v.file[0])).map((v) => `${v.dim}.${v.valore}`)).toEqual(["posa.sfalsato_33"]);
+    expect(FLOOR_LAYOUT_PHOTOS.sfalsato_33.filename).toBe("Posa-Terzo-BN.webp");
     // file secondari non usati: alternative della stessa voce, o non adatti (opaco legno è un rivestimento di facciata a doghe)
     const secondari = voci.flatMap((v) => v.file.slice(1)).filter((f) => !usate.has(f)).sort();
     expect(secondari).toEqual([

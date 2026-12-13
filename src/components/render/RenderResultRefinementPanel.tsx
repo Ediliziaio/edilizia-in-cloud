@@ -31,6 +31,7 @@ interface RenderResultRefinementPanelProps {
 }
 
 const SKIP_KEYS = new Set([
+  "qa_audit", "render_evidence", "zone_foto", "qa_rejected_path",
   "prompt",
   "final_prompt",
   "system_prompt",
@@ -136,6 +137,13 @@ export function RenderResultRefinementPanel({
   const choices = showAll ? allChoices : allChoices.slice(0, maxItems);
   const groups = useMemo(() => Array.from(new Set(choices.map((item) => item.group))), [choices]);
 
+  const [history,remember]=useState<string[]>([])
+  const suggestions=noteValue!==undefined&&onNoteChange&&<div className="flex flex-wrap gap-1">
+    {["Schiarisci la finitura","Rendi la superficie più opaca","Mantieni i colori originali","Ripristina gli elementi sullo sfondo"].map(request=><Button key={request} type="button" size="sm" variant="outline" disabled={disabled||noteValue.includes(request)} onClick={()=>{
+      remember([...history.slice(-9),noteValue])
+      onNoteChange([noteValue.trim(),request+". Lascia invariato il resto."].filter(Boolean).join(" "))}}>{request}</Button>)}
+    {history.length>0&&<Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={()=>{onNoteChange(history[history.length-1]);remember(history.slice(0,-1))}}>Annulla suggerimento</Button>}
+  </div>
   // Telefono: resta solo la richiesta e il bottone, secondario rispetto a
   // «Manda al cliente». L'elenco delle scelte (nomi di campo tecnici, fino a
   // 22 riquadri) si rilegge dal computer.
@@ -144,6 +152,7 @@ export function RenderResultRefinementPanel({
       <Card className="border-slate-200 bg-slate-50/60">
         <CardContent className="space-y-2 p-3">
           <div className="text-[13px] font-semibold">{t("Vuoi cambiare qualcosa?")}</div>
+          {suggestions}
           {noteValue !== undefined && onNoteChange && (
             <Textarea
               value={noteValue}
@@ -228,6 +237,7 @@ export function RenderResultRefinementPanel({
                 {t("Non mostra il prompt")}
               </Badge>
             </div>
+            {suggestions}
             <Textarea
               value={noteValue}
               onChange={(event) => onNoteChange(event.target.value)}

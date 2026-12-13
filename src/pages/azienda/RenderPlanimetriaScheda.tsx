@@ -84,7 +84,7 @@ export default function RenderPlanimetriaScheda() {
   const galleriaDi = params.get("galleria");
   const chiudiGalleria = () => setParams((p) => { const n = new URLSearchParams(p); n.delete("galleria"); return n; }, { replace: true });
   const permessi = usePermissions();
-  const { effectiveCompany, user } = useAuth();
+  const { effectiveCompany, user, role } = useAuth();
   const corrente = usePlanimetria(id);
   const numeroRichiesto = Number(params.get("versione"));
   const storico = Number.isSafeInteger(numeroRichiesto) && numeroRichiesto > 0 && numeroRichiesto !== corrente.data?.versione.numero;
@@ -138,7 +138,7 @@ export default function RenderPlanimetriaScheda() {
   const { primaDi, dialogo: controlloUso } = useControlloPrimaDellUso(documento, percorsoEditor);
   const setLivelloId = (v: string) => setParams((p) => { const n = new URLSearchParams(p); n.set("livello", v); n.delete("locale"); n.delete("muro"); n.delete("apertura"); return n; }, { replace: true });
   const setAmbito = (v: string) => setParams((p) => { const n = new URLSearchParams(p); n.set("ambito", v); n.delete("locale"); n.delete("muro"); n.delete("apertura"); return n; }, { replace: true });
-  const dettaglioDaAncora = ["#nuova-costruzione","#materiali-progetto","#prima-e-dopo","#stanze","#verifiche","#unita","#abachi","#render-fatti"].includes(hash);
+  const dettaglioDaAncora = ["#materiali","#nuova-costruzione","#materiali-progetto","#prima-e-dopo","#stanze","#verifiche","#unita","#abachi","#render-fatti"].includes(hash);
   const sezioneRichiesta=params.get("sezione");
   const tavolaHvac = documento?.letturaDocumento?.verifiche?.some((v) => v.id === "hvac-rete") === true;
   const scheda = params.get("studio")==="1" ? "studio"
@@ -371,6 +371,7 @@ export default function RenderPlanimetriaScheda() {
         verifica={controlloViste}
         computoPiano={pianoConfronto?.id===livello.id && !sola && permessi.canEditPreventivi && permessi.canViewRenderAi
           ? percorsoNuovoComputoDallaPianta(id,livello.id,ambito.slice(9)) : undefined}
+        materiali={pianoConfronto?"?"+queryConfronto.toString()+"#materiali":undefined}
         confronto={pianoConfronto?"?"+queryConfronto.toString()+"#prima-e-dopo":undefined}
         prontoSelezionato={ambienteAttivo && !!copertura && (copertura.attuali.has(chiaveStanza(livello.id,ambienteAttivo.id))||copertura.inCorso.has(chiaveStanza(livello.id,ambienteAttivo.id)))}
         documento={documento} obiettivo={obiettivo} piano={livello.nome} nomeAmbito={nomeAmbito}
@@ -405,7 +406,7 @@ export default function RenderPlanimetriaScheda() {
           verifica={()=>vaiAllaScheda("verifica")} scegli={scegliVariante} />
       )}
       {videoCasa && puoChat && !storico && !bozzaInterni && <Suspense fallback={<p role="status">{t("Preparo il percorso…")}</p>}>
-        <VideoCasaDialog memoria={user?.id ? JSON.stringify([user.id,data.riga.company_id,id,data.versione.numero,ambito,...(ambienteAttivo?[livello.id,ambienteAttivo.id]:[])]) : undefined} key={JSON.stringify([user?.id,data.riga.company_id,id,data.versione.numero,ambito,livello.id])} documento={documento} ambito={ambito} livello={livello.id} locale={selezionato} chiudi={()=>apriVideoCasa(false)}/>
+        <VideoCasaDialog pilota={!sola && role==="company_admin" && data.riga.company_id==="d2000000-0000-4000-a000-000000000002" ? {pianta:id,versione:data.versione.numero}:undefined} memoria={user?.id ? JSON.stringify([user.id,data.riga.company_id,id,data.versione.numero,ambito,...(ambienteAttivo?[livello.id,ambienteAttivo.id]:[])]) : undefined} key={JSON.stringify([user?.id,data.riga.company_id,id,data.versione.numero,ambito,livello.id])} documento={documento} ambito={ambito} livello={livello.id} locale={selezionato} chiudi={()=>apriVideoCasa(false)}/>
       </Suspense>}
       <div className="flex flex-wrap items-end gap-3" aria-label={t("Contesto della planimetria")}>
         {documento.livelli.length>1 && <label className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
@@ -715,7 +716,11 @@ export default function RenderPlanimetriaScheda() {
       </div>
 
       <div id="materiali" className="scroll-mt-4">
-        <FabbisognoMateriali documento={documento} ambito={ambito} />
+        <FabbisognoMateriali key={JSON.stringify([id, data.versione.numero,ambito,livello.id,selezionato])}
+          documento={documento} ambito={ambito} localeIniziale={ambienteAttivo?.id}
+          fonte={!sola && !bozzaInterni && conVariante && permessi.canManagePurchasing && data.riga.order_id
+            ? {pianta:id,versione:data.versione.numero,variante:ambito.slice(9),commessa:data.riga.order_id,verificata:!!controlloViste?.ok}
+            : undefined} />
       </div>
 
       {completati.length > 0 && (
