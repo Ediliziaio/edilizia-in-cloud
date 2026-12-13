@@ -89,6 +89,7 @@ import { ScadenzeDittaBox } from "@/components/documentiAzienda/ScadenzeDittaBox
 import { EccezioniOperative } from "@/components/operazioni/EccezioniOperative";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 // Lazy load delle sotto-pagine
+const TaskDiscussion=lazy(()=>import("@/components/attivita/TaskDiscussion"));
 const TaskContext=lazy(()=>import("@/components/attivita/TaskDocuments").then(m=>({default:m.TaskContext})));
 const ProjectPicker=lazy(()=>import("@/components/attivita/ProgettiInterni").then(m=>({default:m.ProjectPicker})));
 const VisteLavoro = lazy(() => import("@/components/attivita/VisteLavoro").then(m=>({default:m.VisteLavoro})));
@@ -1143,19 +1144,20 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
 
       {/* ── Dialog crea/modifica task ── */}
       <Dialog open={dialogOpen} onOpenChange={next => { if (!taskSaveRef.current && !mutationBusy) setDialogOpen(next); }}>
-        <DialogContent ampiezza="modulo" struttura="scorrevole" className="task-editor-dialog gap-4">
+        <DialogContent ampiezza="modulo" struttura="scorrevole" className={cn("task-editor-dialog gap-4",editingTask&&"task-workspace-dialog")}>
           <DialogHeader>
             <DialogTitle>{readOnlyDialog ? tr("Dettagli attività") : editingTask ? tr("Modifica attività") : tr("Nuova attività")}</DialogTitle>
             <DialogDescription>{readOnlyDialog ? tr("Consulta assegnazione, scadenza e collegamenti dell’attività.") : editingTask ? tr("Aggiorna dettagli, responsabile e scadenza dell’attività.") : tr("Organizza il lavoro, scegli l’area e il responsabile.")}</DialogDescription>
           </DialogHeader>
-          <form id="attivita-modulo" onSubmit={e => { e.preventDefault(); handleSave(); }}>
+          <div className={cn("space-y-4",editingTask&&"task-workspace-body")}>
+          <form className="min-w-0" id="attivita-modulo" onSubmit={e => { e.preventDefault(); handleSave(); }}>
           <fieldset disabled={readOnlyDialog || mutationBusy} aria-busy={mutationBusy} className="min-w-0 space-y-3">
             <div className="space-y-1.5">
               <Label htmlFor="task-title">{tr("Titolo *")}</Label>
               <Input className="h-12 text-base font-medium md:text-base" id="task-title" placeholder={tr("Es. Confermare l’ordine al fornitore")} required maxLength={250} value={formTitle} onChange={e => setFormTitle(e.target.value)} autoFocus={!isMobile || !editingTask} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="task-notes">{tr("Descrizione")}</Label>
+              <Label htmlFor="task-notes">{tr("Descrizione")} · {tr("Note")}</Label>
               <Textarea id="task-notes" placeholder={tr("Aggiungi dettagli, link, note...")} value={formNotes} onChange={e => setFormNotes(e.target.value)} rows={2} className="resize-none" />
             </div>
             <TaskAssignmentFields offices={availableOffices}
@@ -1170,7 +1172,12 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
               onAssigneeChange={setFormAssignedTo} officeDisabled={!!editingTask}
               canAssignOthers={isAdmin} loading={offices.isLoading} error={offices.isError}
               onRetry={() => { void offices.refetch(); }} />
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className={cn("grid gap-3",editingTask?"sm:grid-cols-3":"sm:grid-cols-2")}>
+                {editingTask && <div className="space-y-1.5">
+                  <Label htmlFor="task-status">{tr("Stato")}</Label>
+                  <OfficeSelect id="task-status" label={tr("Stato")} disabled={isTaskBlockedStatus(editingTask.status, taskStatuses)}
+                    value={formStatus} onValueChange={setFormStatus} options={taskStatuses.map(v => ({ value: v.value, label: tr(v.label) }))} />
+                </div>}
               <div className="space-y-1.5">
                 <Label htmlFor="task-priority">{tr("Priorità")}</Label>
                 <OfficeSelect id="task-priority" label={tr("Priorità")} value={formPriority} onValueChange={setFormPriority}
@@ -1190,7 +1197,8 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
                 </Button>;
               })}
             </div>
-            <details open={!!editingTask || !!internal || !!formOrder || !!formCollegamento} className="rounded-xl border bg-muted/20 p-3">
+              {companyId&&dialogOpen&&<Suspense fallback={null}><TaskContext key={editingTask?.id??"new"} company={companyId} taskId={editingTask?.id} patch={extra} change={setExtra} due={formDueDate}/></Suspense>}
+            <details open={!editingTask && !!(internal || formOrder || formCollegamento)} className="rounded-xl border bg-muted/20 p-3">
             <summary className="cursor-pointer text-sm font-medium">{tr("Collegamenti e organizzazione")}</summary>
             <section className="mt-3 grid gap-3 sm:grid-cols-2" aria-label={tr("Collegamenti e organizzazione")}>
               {isAdmin && companyId && user && !formOrder && dialogOpen && <Suspense fallback={null}><ProjectPicker companyId={companyId} userId={user.id} taskId={editingTask?.id} value={internal} onChange={setInternal}/></Suspense>}
@@ -1200,9 +1208,9 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
               </div>}
             {/* Senza questo campo l'attività nasceva slegata: non si vedeva né
                 nella scheda del cliente né in quella dell'opportunità. */}
-            <div className={cn("space-y-1.5", editingTask && "sm:col-span-2")}>
+            <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="task-link">{tr("Cliente / Opportunità")}</Label>
-              {companyId&&dialogOpen&&<Suspense fallback={null}><TaskContext key={editingTask?.id??"new"} company={companyId} taskId={editingTask?.id} patch={extra} change={setExtra} due={formDueDate}/></Suspense>}
+
               <CollegaAttivitaPicker id="task-link" companyId={companyId} valore={formCollegamento} onChange={setFormCollegamento} />
               {formCollegamento?.tipo === "opportunita" && canViewMarketingOpportunities && (
                 <Link to={linkOpportunita("/azienda/marketing", formCollegamento.id)} onClick={() => setDialogOpen(false)} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
@@ -1223,16 +1231,14 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
                   <OfficeSelect id="task-category" label={tr("Categoria")} value={formCategory} onValueChange={setFormCategory}
                     options={CATEGORY_OPTIONS.map(c => ({ value: c.value, label: tr(c.label) }))} />
                 </div>
-                {editingTask && <div className="space-y-1.5">
-                  <Label htmlFor="task-status">{tr("Stato")}</Label>
-                  <OfficeSelect id="task-status" label={tr("Stato")} disabled={isTaskBlockedStatus(editingTask.status, taskStatuses)}
-                    value={formStatus} onValueChange={setFormStatus} options={taskStatuses.map(v => ({ value: v.value, label: tr(v.label) }))} />
-                </div>}
+
               </div>
             </section>
             </details>
           </fieldset>
           </form>
+          {editingTask&&companyId&&dialogOpen&&<Suspense fallback={<TabFallback/>}><TaskDiscussion key={editingTask.id} id={editingTask.id} company={companyId} title={editingTask.title} assignee={editingTask.assigned_to} name={getAssigneeName(editingTask)||"assegnatario"} readOnly={readOnlyDialog}/></Suspense>}
+          </div>
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" disabled={mutationBusy} onClick={() => setDialogOpen(false)}>{readOnlyDialog ? tr("Chiudi") : tr("Annulla")}</Button>
             {editingTask && seesTeamTasks && <Button asChild variant="outline" className="gap-1 text-xs"><Link to={`/azienda/attivita?tab=regia&attivita=${encodeURIComponent(editingTask.id)}`} onClick={() => setDialogOpen(false)}><ExternalLink className="h-3 w-3" />{tr("Gestione completa")}</Link></Button>}

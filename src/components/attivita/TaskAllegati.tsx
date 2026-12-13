@@ -29,6 +29,7 @@ interface Allegato {
 interface Props {
   taskId: string;
   companyId: string;
+  readOnly?:boolean;
 }
 
 function formatoDimensione(bytes: number | null): string {
@@ -42,23 +43,23 @@ function nomeSicuro(nome: string): string {
   return nome.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 120) || "allegato";
 }
 
-export function TaskAllegati({ taskId, companyId }: Props) {
+export function TaskAllegati({ taskId, companyId,readOnly }: Props) {
   const t = useT();
   const { user } = useAuth();
-  const { solaLettura } = usePermissions();
+  const solaLettura=usePermissions().solaLettura||readOnly;
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
   const [caricamento, setCaricamento] = useState(false);
-  const chiave = ["task-attachments", taskId, user?.id];
+  const chiave = ["task-attachments", taskId, user?.id,companyId];
 
-  const { data: allegati = [], isLoading } = useQuery<Allegato[]>({
+  const { data: allegati = [], isLoading,isError,refetch } = useQuery<Allegato[]>({
     queryKey: chiave,
     enabled: !!taskId,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("task_attachments")
         .select("id, file_name, storage_path, mime_type, size_bytes, created_at")
-        .eq("task_id", taskId)
+        .eq("task_id", taskId).eq("company_id",companyId)
         .order("created_at", { ascending: false });
       if (error) throw error;
       return (data ?? []) as Allegato[];
@@ -66,7 +67,7 @@ export function TaskAllegati({ taskId, companyId }: Props) {
   });
 
   const carica = async (files: FileList | null) => {
-    if (solaLettura || !files || files.length === 0) return;
+    if (solaLettura || caricamento || !files || files.length === 0) return;
     setCaricamento(true);
     let caricati = 0;
     try {
@@ -94,7 +95,7 @@ export function TaskAllegati({ taskId, companyId }: Props) {
       }
       if (caricati > 0) {
         toast.success(caricati === 1 ? t("Allegato caricato") : t("{n} allegati caricati", { n: caricati }));
-        queryClient.invalidateQueries({ queryKey: chiave });
+        queryClient.invalidateQueries({ queryKey: chiave });queryClient.invalidateQueries({queryKey:["registro-giornata"]});
       }
     } finally {
       setCaricamento(false);
@@ -118,10 +119,11 @@ export function TaskAllegati({ taskId, companyId }: Props) {
       if (error) throw error;
       await supabase.storage.from("task-attachments").remove([a.storage_path]);
     },
-    onSuccess: () => { toast.success(t("Allegato eliminato")); queryClient.invalidateQueries({ queryKey: chiave }); },
+    onSuccess: () => { toast.success(t("Allegato eliminato")); queryClient.invalidateQueries({ queryKey: chiave });queryClient.invalidateQueries({queryKey:["registro-giornata"]}); },
     onError: (e: Error) => toast.error(t("Eliminazione non riuscita"), { description: e.message }),
   });
 
+  if(isError)return <Button type="button" variant="outline" onClick={()=>void refetch()}>Allegati non disponibili · Riprova</Button>;
   return (
     <SezioneCard
       titolo={allegati.length ? t("Allegati ({n})", { n: allegati.length }) : t("Allegati")}
@@ -143,6 +145,10 @@ export function TaskAllegati({ taskId, companyId }: Props) {
         onChange={(e) => { void carica(e.target.files); }}
         aria-label={t("Carica allegati")}
       />
+      {!solaLettura&&<button type="button" className="mb-3 w-full rounded-lg border border-dashed border-blue-300 bg-blue-50/40 px-2 py-4 text-xs text-blue-800 hover:bg-blue-50 dark:text-blue-200" disabled={caricamento}
+        onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void carica(e.dataTransfer.files)}} onClick={()=>inputRef.current?.click()}>
+        {caricamento?"Caricamento…":"Trascina qui i file o selezionali · 20 MB per file"}
+      </button>}
       {isLoading ? (
         <p className="text-xs text-muted-foreground">{t("Caricamento…")}</p>
       ) : allegati.length === 0 ? (

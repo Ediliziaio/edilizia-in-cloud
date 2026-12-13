@@ -1,5 +1,6 @@
+import TaskDiscussion from "./TaskDiscussion";
 import { useSearchParams } from "react-router-dom";
-import { TaskContext, TaskHistory } from "./TaskDocuments";
+import { TaskContext } from "./TaskDocuments";
 import TaskGantt from "./TaskGantt";
 import {
   DndContext,
@@ -44,10 +45,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { TaskComments } from "./TaskComments";
+
 
 import { NewProject, useInternalProjects } from "./ProgettiInterni";
-import { TaskChecklist } from "./TaskChecklist";
+
 import { Squadra } from "./Squadra";
 type Props = {
   mode: "progetti" | "pipeline" | "gantt" | "squadra";
@@ -384,6 +385,8 @@ export function VisteLavoro({
             </p>
           ) : mode === "gantt" ? (
             <TaskGantt
+              statuses={statuses}
+              projectId={projectId}
               rows={visible}
               open={open}
               person={person}
@@ -648,7 +651,7 @@ export function VisteLavoro({
           }
         }}
       >
-        <DialogContent className="max-h-[85dvh] overflow-y-auto">
+        <DialogContent ampiezza="modulo" struttura="scorrevole" className="task-editor-dialog">
           <DialogHeader>
             <DialogTitle>{selected?.title}</DialogTitle>
           </DialogHeader>
@@ -659,34 +662,14 @@ export function VisteLavoro({
                 {date(selected)}
               </p>
               {selected.notes && (
-                <div className="whitespace-pre-wrap rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+                <div className="max-h-36 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
                   {selected.notes}
                 </div>
               )}
-              <fieldset
-                disabled={
-                  readOnly || (!admin && selected.assigned_to !== userId)
-                }
-                className="min-w-0 border-y py-4"
-              >
-                <TaskChecklist
-                  key={"check-" + selected.id}
-                  taskId={selected.id}
-                  companyId={companyId}
-                  taskTitle={selected.title}
-                />
-              </fieldset>
               <TaskContext company={companyId} taskId={selected.id} />
-              <TaskHistory company={companyId} id={selected.id} />
-              <TaskComments
-                assignee={selected.assigned_to}
-                assigneeName={person(selected)}
-                key={selected.id}
-                taskId={selected.id}
-                taskTitle={selected.title}
-                companyId={companyId}
-                readOnly={readOnly}
-              />
+              <TaskDiscussion key={selected.id} id={selected.id} company={companyId}
+                title={selected.title} name={person(selected)} assignee={selected.assigned_to}
+                commentsReadOnly={readOnly} readOnly={readOnly||(!admin&&selected.assigned_to!==userId)} />
             </>
           )}
         </DialogContent>

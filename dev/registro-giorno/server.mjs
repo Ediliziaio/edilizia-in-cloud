@@ -251,6 +251,64 @@ comments.push({
   content: "Ho verificato le misure. Possiamo entrare dal cortile alle 8.",
   created_at: new Date().toISOString(),
 });
+const demoDay = "2026-12-11";
+const employees = team.map((u, j) => ({
+  id: uuid(700 + j),
+  user_id: u.id,
+  first_name: u.first_name,
+  last_name: u.last_name,
+  is_active: true,
+  ore_settimana: 40,
+}));
+const hrProfiles = team.map((u, j) => ({
+  id: uuid(20 + j),
+  employee_id: employees[j].id,
+  user_id: u.id,
+  company_id: COMPANY,
+  nome: u.first_name,
+  cognome: u.last_name,
+  attivo: true,
+  ore_giornaliere: 8,
+  orario_inizio: "08:00",
+  orario_fine: "17:00",
+  orario_tipo: "standard",
+  giorni_lavorativi: ["Lun", "Mar", "Mer", "Gio", "Ven"],
+  ferie_residue: 12,
+  permessi_residui_ore: 4,
+}));
+for (const [j, u] of team.entries()) {
+  punches.set(
+    u.id,
+    ["entrata", "pausa_inizio", "pausa_fine", "uscita"].map((tipo, k) => {
+      const ora_evento = ["08:00", "12:00", "13:00", "17:00"][k];
+      return {
+        id: uuid(800 + j * 4 + k),
+        company_id: COMPANY,
+        profilo_id: hrProfiles[j].id,
+        tipo,
+        ora_evento,
+        data_evento: demoDay,
+        timestamp: demoDay + "T" + ora_evento + ":00+01:00",
+      };
+    }),
+  );
+}
+for (const [idx, at, table, label] of [
+  [1, "08:15", "quotes", "Offerta Villa Sole"],
+  [1, "09:42", "tasks", "Verifica misure con il cliente"],
+  [1, "11:10", "purchase_orders", "Ordine profili in alluminio"],
+  [1, "14:25", "tasks", "Organizzare la posa"],
+  [1, "16:32", "tickets", "Conferma consegna"],
+  [2, "08:22", "campo_rapportini", "Via Roma 18 · rilievo"],
+  [2, "16:48", "campo_rapportini", "Villa Sole · posa serramenti"],
+]) {
+  await db.query(
+    "insert into user_action_log(company_id,user_id,tabella,azione,etichetta,created_at) values ($1,$2,$3,'insert',$4,$5)",
+    [COMPANY, team[idx].id, table, label, demoDay + "T" + at + ":00+01:00"],
+  );
+}
+const attachments = new Map(),
+  storage = new Map();
 let queue = Promise.resolve();
 async function request(req, res) {
   if (
@@ -531,7 +589,6 @@ async function request(req, res) {
       "order_campo_assignments",
       "orders_visibili",
       "employees_visibili",
-      "orders",
       "v_orders_operativi",
     ].includes(path.replace("/rest/v1/", ""))
   )
@@ -540,21 +597,162 @@ async function request(req, res) {
   const single = req.headers.accept?.includes("object+json");
   if (path === "/rest/v1/rpc/get_internal_chat_profiles") return answer(team);
   if (path === "/rest/v1/hr_profili") {
-    const row = {
-      id: uuid(20 + i),
-      user_id: actor,
+    const who = params.get("user_id");
+    const rows = hrProfiles.filter(
+      (r) =>
+        (i === 0 || r.user_id === actor) &&
+        (!who || who === "not.is.null" || who === "eq." + r.user_id),
+    );
+    return answer(single ? (rows[0] ?? null) : rows);
+  }
+  const profileIndex = hrProfiles.findIndex(
+    (x) => params.get("profilo_id") === "eq." + x.id,
+  );
+  if (path === "/rest/v1/hr_giornate") {
+    if (i !== 0 && profileIndex !== i) return answer({}, 403);
+    const d = params.get("data");
+    const record =
+      d === "eq." + demoDay && profileIndex >= 0
+        ? {
+            ore_previste: 8,
+            ore_lavorate: 8,
+            ore_straordinario: 0,
+            anomalia: false,
+          }
+        : null;
+    return answer(single ? record : record ? [record] : []);
+  }
+  if (i === 0 && path === "/rest/v1/employees") return answer(employees);
+  if (i === 0 && path === "/rest/v1/rpc/hr_registro_leggi_ore") {
+    let raw = "";
+    for await (const part of req) raw += part;
+    const args = JSON.parse(raw);
+    return answer({
       company_id: COMPANY,
-      nome: person.first_name,
-      cognome: person.last_name,
-      attivo: true,
-      ore_giornaliere: 8,
-      ferie_residue: 12,
-      permessi_residui_ore: 4,
+      records:
+        args.p_da <= demoDay && args.p_a >= demoDay
+          ? [3, 5].map((ore, k) => ({
+              id: uuid(900 + k),
+              order_id: projects[k].id,
+              data_lavoro: demoDay,
+              stato: "inviato",
+              updated_at: demoDay + "T17:00:00Z",
+              presenze: [{ employee_id: employees[2].id, ore }],
+              attivita: k ? "Posa serramenti" : "Rilievo misure",
+            }))
+          : [],
+    });
+  }
+  if (
+    path === "/rest/v1/task_attachments" ||
+    path.startsWith("/storage/v1/object/")
+  ) {
+    const prefix = "/storage/v1/object/";
+    const object = path.startsWith(prefix);
+    const filePath = decodeURIComponent(path.slice(prefix.length)).replace(
+      /^(authenticated\/)?task-attachments\//,
+      "",
+    );
+    let data = {};
+    if (!object && req.method === "POST") {
+      let raw = "";
+      for await (const part of req) {
+        raw += part;
+        if (raw.length > 8192) return answer({}, 413);
+      }
+      data = JSON.parse(raw);
+    }
+    const existing = attachments.get(params.get("id")?.slice(3));
+    const task = object
+      ? filePath.split("/")[1]
+      : data.task_id || existing?.task_id || params.get("task_id")?.slice(3);
+    const owner = (
+      await db.query(
+        "select assigned_to,order_id from tasks where company_id=$1 and id=$2",
+        [COMPANY, task],
+      )
+    ).rows[0];
+    if (
+      !owner ||
+      (i !== 0 &&
+        owner.assigned_to !== actor &&
+        !(req.method === "GET" && owner.order_id))
+    )
+      return answer({}, 403);
+    if (object) {
+      if (!filePath.startsWith(COMPANY + "/" + task + "/"))
+        return answer({}, 403);
+      if (req.method === "GET") {
+        const file = storage.get(filePath);
+        if (!file) return answer({}, 404);
+        res.writeHead(200, {
+          "content-type": "application/octet-stream",
+          "cache-control": "no-store",
+        });
+        return res.end(file);
+      }
+      if (req.method !== "POST") return answer({}, 405);
+      const parts = [];
+      let n = 0;
+      for await (const part of req) {
+        n += part.length;
+        if (n > 21 * 1024 * 1024) return answer({}, 413);
+        parts.push(part);
+      }
+      const form = await new Response(Buffer.concat(parts), {
+        headers: { "content-type": req.headers["content-type"] },
+      }).formData();
+      const file = [...form.values()].find((x) => typeof x !== "string");
+      if (!file || storage.has(filePath) || storage.size >= 12)
+        return answer({}, 400);
+      storage.set(filePath, Buffer.from(await file.arrayBuffer()));
+      return answer({ Key: "task-attachments/" + filePath, Id: randomUUID() });
+    }
+    if (req.method === "GET")
+      return answer(
+        [...attachments.values()].filter((r) => r.task_id === task),
+      );
+    if (req.method === "DELETE" && existing) {
+      await db.transaction(async (tx) => {
+        await tx.query("select set_config('test.user',$1,true)", [actor]);
+        await tx.query("delete from task_attachments where id=$1", [
+          existing.id,
+        ]);
+      });
+      attachments.delete(existing.id);
+      storage.delete(existing.storage_path);
+      return answer(null);
+    }
+    if (
+      req.method !== "POST" ||
+      data.company_id !== COMPANY ||
+      data.uploaded_by !== actor ||
+      !data.storage_path?.startsWith(COMPANY + "/" + task + "/") ||
+      !storage.has(data.storage_path)
+    )
+      return answer({}, 403);
+    const row = {
+      ...data,
+      id: randomUUID(),
+      created_at: new Date().toISOString(),
     };
-    return answer(single ? row : [row]);
+    await db.transaction(async (tx) => {
+      await tx.query("select set_config('test.user',$1,true)", [actor]);
+      await tx.query(
+        "insert into task_attachments(id,task_id) values ($1,$2)",
+        [row.id, task],
+      );
+    });
+    attachments.set(row.id, row);
+    return answer(null);
   }
   if (path === "/rest/v1/hr_timbrature") {
-    const rows = punches.get(actor) || [];
+    const rows =
+      punches.get(
+        i === 0 && profileIndex >= 0 && req.method === "GET"
+          ? team[profileIndex].id
+          : actor,
+      ) || [];
     if (req.method === "GET") {
       const d = new URL(req.url, origin).searchParams.get("data_evento");
       return answer(
@@ -576,6 +774,7 @@ async function request(req, res) {
     const row = {
       ...p,
       id: uuid(100 + rows.length),
+      timestamp: date.toISOString(),
       data_evento: date.toLocaleDateString("sv-SE", {
         timeZone: "Europe/Rome",
       }),

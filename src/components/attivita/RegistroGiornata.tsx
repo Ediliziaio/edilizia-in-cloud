@@ -1,3 +1,5 @@
+import Giornata from "./Giornata";
+import {useRoster} from "@/hooks/useRegistroRoster";
 import { RegistryDocument } from "./TaskDocuments";
 import { giornoRoma } from "@/lib/attivita/squadra";
 import { Download } from "lucide-react";
@@ -161,6 +163,8 @@ export default function RegistroGiornata({
   };
   const allowed =
     (role === "company_admin" || role === "company_staff") && !!user?.id;
+  const roster = useRoster(companyId, allowed);
+  const singleDay = !!person && period === 1 && !perPersona;
   const { data, isError, isPending, isFetching, refetch } = useQuery({
     queryKey: [
       "registro-giornata",
@@ -172,33 +176,46 @@ export default function RegistroGiornata({
       person,
       area,
       search,
-      page,
+      singleDay ? "giornata" : page,
     ],
     enabled: allowed,
     retry: false,
     staleTime: 0,
     gcTime: 0,
     queryFn: async ({ signal }) => {
-      const { data: result, error } = await supabase
-        .rpc(
-          "attivita_registro_periodo" as never,
-          {
-            p_company: companyId,
-            p_day: from,
-            p_end: day,
-            p_person: person || null,
-            p_area: area,
-            p_search: search,
-            p_offset: page * size,
-          } as never,
-        )
-        .abortSignal(signal);
-      if (error) throw error;
-      return giornoSchema.parse(result);
+      const load = async (offset: number) => {
+        const { data: result, error } = await supabase
+          .rpc(
+            "attivita_registro_periodo" as never,
+            {
+              p_company: companyId,
+              p_day: from,
+              p_end: day,
+              p_person: person || null,
+              p_area: area,
+              p_search: search,
+              p_offset: offset,
+            } as never,
+          )
+          .abortSignal(signal);
+        if (error) throw error;
+        return giornoSchema.parse(result);
+      };
+      const first = await load(singleDay ? 0 : page * size);
+      if (!singleDay || first.totale <= first.eventi.length) return first;
+      const eventi = await interoRegistro(person, (offset) =>
+        offset === 0 ? Promise.resolve(first) : load(offset),
+      );
+      return { ...first, eventi };
     },
   });
   const [exporting, setExporting] = useState("");
   if (!allowed) return null;
+  const people = Array.from(
+    new Map(
+      [...(roster ?? []), ...(data?.persone ?? [])].map((r) => [r.id, r]),
+    ).values(),
+  ).sort((a, b) => (a.nome || "").localeCompare(b.nome || ""));
   type EventRow = z.infer<typeof giornoSchema>["eventi"][number];
   const operation = (e: EventRow) =>
     t(voceDaAzione(e).titolo) + (e.volte && e.volte > 1 ? " × " + e.volte : "");
@@ -390,10 +407,10 @@ export default function RegistroGiornata({
             }}
           >
             <option value="">{t("Tutte le persone")}</option>
-            {person && !data?.persone.some((p) => p.id === person) && (
+            {person && !people.some((p) => p.id === person) && (
               <option value={person}>{personName || t("Persona")}</option>
             )}
-            {data?.persone.map((p) => (
+            {people.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.nome || t("Nome non disponibile")}
               </option>
@@ -466,6 +483,25 @@ export default function RegistroGiornata({
           )}
         </div>
       </Card>
+      {singleDay && data && !isError && search === text.trim() && (
+        <Giornata
+          key={[person, day, search, area].join(":")}
+          company={companyId}
+          day={day}
+          person={person}
+          name={
+            people.find((x) => x.id === person)?.nome || personName || "utente"
+          }
+          partial={false}
+          events={data.eventi.map((e) => ({
+            id: e.id,
+            created_at: e.created_at,
+            label: [operation(e), e.etichetta, changes(e)]
+              .filter(Boolean)
+              .join(" · "),
+          }))}
+        />
+      )}
       {isError ? (
         <Card role="alert" className="space-y-3 p-5">
           <p>{t("Impossibile caricare il registro.")}</p>
@@ -588,7 +624,10 @@ export default function RegistroGiornata({
                           </tr>
                         );
                       })
-                    : data.eventi.map((e) => {
+                    : (singleDay
+                        ? data.eventi.slice(page * size, (page + 1) * size)
+                        : data.eventi
+                      ).map((e) => {
                         const { icon: Icon, style } = azioni[e.azione];
                         const href =
                           e.record_id &&
