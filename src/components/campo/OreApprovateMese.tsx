@@ -15,7 +15,7 @@ import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { Button } from "@/components/ui/button";
 import { scaricaProspettoMensile } from "@/lib/personale/hrMensileExport";
 
-export function OreApprovateMese({ mese, registro: q }: { mese: Date; registro: ReturnType<typeof useMieOre> }) {
+export function OreApprovateMese({ mese, registro: q, giornoAttivo }: { giornoAttivo: string | null; mese: Date; registro: ReturnType<typeof useMieOre> }) {
   const t = useT();
   const periodo = format(mese, "yyyy-MM");
   const scarica = () => {
@@ -42,11 +42,11 @@ export function OreApprovateMese({ mese, registro: q }: { mese: Date; registro: 
     ]);
   };
   return (
-    <Card>
-      <CardHeader className="pb-2">
+    <Card className="min-w-0 rounded-lg shadow-none">
+      <CardHeader className="border-b px-4 py-3.5">
         <CardTitle className="text-base">{t("Le mie ore del mese")}</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-3 p-3 sm:p-4">
         {q.isError ? (
           <p role="alert" className="text-sm text-destructive">{t("Non riesco a leggere le ore. Riprova tra poco.")}</p>
         ) : q.isPending ? (
@@ -54,11 +54,11 @@ export function OreApprovateMese({ mese, registro: q }: { mese: Date; registro: 
         ) : (
           <>
             <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-xl border bg-emerald-50 p-3">
+              <div className="rounded-md border bg-emerald-50 p-3">
                 <p className="text-xs text-emerald-900">{t("Approvate")}</p>
                 <p className="text-2xl font-bold tabular-nums text-emerald-700">{oreBrevi(q.data!.totale_approvate)}</p>
               </div>
-              <div className="rounded-xl border bg-amber-50 p-3">
+              <div className="rounded-md border bg-amber-50 p-3">
                 <p className="text-xs text-amber-900">{t("Da approvare")}</p>
                 <p className="text-2xl font-bold tabular-nums text-amber-700">{oreBrevi(q.data!.totale_da_approvare)}</p>
               </div>
@@ -66,12 +66,12 @@ export function OreApprovateMese({ mese, registro: q }: { mese: Date; registro: 
             {q.data!.giorni.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("Nessuna ora registrata in questo mese.")}</p>
             ) : (
-              <ul className="divide-y rounded-xl border">
+              <ul className="divide-y rounded-md border">
                 {q.data!.giorni.map(g => (
-                  <li key={g.giorno} className="space-y-1 px-3 py-2 text-sm">
+                  <li key={g.giorno} aria-current={g.giorno === giornoAttivo ? "date" : undefined} className="space-y-1 px-3 py-2.5 text-sm aria-[current=date]:bg-blue-50">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="w-20 shrink-0 capitalize">{format(parseISO(g.giorno), "EEE d", { locale: dateFnsCampo() })}</span>
-                      <span dir="auto" className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{g.cantieri.join(", ")}</span>
+                      <span className="w-14 shrink-0 capitalize">{format(parseISO(g.giorno), "EEE d", { locale: dateFnsCampo() })}</span>
+                      <span dir="auto" className="min-w-[6rem] flex-1 break-words text-xs text-muted-foreground">{g.cantieri.join(", ")}</span>
                       {g.approvate > 0 && <span className={cn(CHIP, "bg-emerald-100 text-emerald-800")}>{oreBrevi(g.approvate)} {t("approvate")}</span>}
                       {g.da_approvare > 0 && <span className={cn(CHIP, "bg-amber-100 text-amber-900")}>{oreBrevi(g.da_approvare)} {t("da approvare")}</span>}
                       {g.respinte > 0 && <span className={cn(CHIP, "bg-red-100 text-red-800")}>{oreBrevi(g.respinte)} {t("respinte")}</span>}

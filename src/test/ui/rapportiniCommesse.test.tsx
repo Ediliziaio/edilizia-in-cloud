@@ -448,3 +448,10 @@ describe("Coerenza fra stato, arretrato e giorno",()=>{
     expect(within(area).queryByRole("button",{name:/Fermi da oltre/})).not.toBeInTheDocument();
   });
 });
+
+it("mostra 7,25 ore anche nella tabella e nel totale della pagina", () => {
+  stato.righe = [riga({ id: "quarti", presenze: [{ employee_id: "a", nome: "Anna", ore: 7.25 }] })];
+  apri("?tab=rapportini&rap_periodo=tutti", false);
+  expect(screen.getByRole("table", { name: "Elenco rapportini" })).toHaveTextContent("7,25 h");
+  expect(screen.getByRole("region", { name: "Riepilogo rapportini" })).toHaveTextContent("7,25 h");
+});

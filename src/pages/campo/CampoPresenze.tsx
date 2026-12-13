@@ -230,150 +230,170 @@ export default function CampoPresenze() {
   const giorniFerie = Object.values(dayStatusMap).filter(d => d.status === "ferie").length;
   const giorniMalattia = Object.values(dayStatusMap).filter(d => d.status === "malattia").length;
 
-  const selectedDayData = selectedDay ? dayStatusMap[format(selectedDay, "yyyy-MM-dd")] : null;
+  const giornoAttivo = selectedDay ? format(selectedDay, "yyyy-MM-dd") : null;
+  const selectedDayData = giornoAttivo ? dayStatusMap[giornoAttivo] : null;
+  const consuntivo = registro.data?.giorni.find(g => g.giorno === giornoAttivo);
+  const statiMese = new Set(Object.values(dayStatusMap).map(g => g.status));
 
   return (
-    <div className="space-y-4 md:space-y-6 max-w-3xl mx-auto">
+    <div className="mx-auto max-w-7xl space-y-4">
       <div>
-        <h1 className="text-lg md:text-xl font-semibold tracking-tight">{tr("Le mie presenze")}</h1>
+        <h1 className="text-xl md:text-2xl font-semibold tracking-tight">{tr("Le mie presenze")}</h1>
         <p className="text-xs md:text-sm text-muted-foreground mt-0.5">{tr("I giorni e le ore che hai lavorato")}</p>
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 md:gap-3">
+      <div className="grid grid-cols-2 divide-x divide-y overflow-hidden rounded-lg border bg-card sm:grid-cols-4 sm:divide-y-0">
         {[
-          { label: tr("Giorni presente"), value: giorniPresente, color: "text-green-600" },
-          { label: tr("Ore totali"), value: oreBrevi(oreTotali), color: "text-primary" },
-          { label: tr("Giorni ferie"), value: giorniFerie, color: "text-blue-500" },
-          { label: tr("Giorni malattia"), value: giorniMalattia, color: "text-orange-500" },
+          { label: tr("Giorni presente"), value: giorniPresente },
+          { label: tr("Ore totali"), value: oreBrevi(oreTotali) },
+          { label: tr("Giorni ferie"), value: giorniFerie },
+          { label: tr("Giorni malattia"), value: giorniMalattia },
         ].map(kpi => (
-          <Card key={kpi.label}>
-            <CardContent className="p-4">
-              <p className="text-xs text-muted-foreground">{kpi.label}</p>
-              <p className={cn("text-2xl font-bold mt-1", kpi.color)}>{isError || isLoading ? "—" : kpi.value}</p>
-            </CardContent>
-          </Card>
+          <div key={kpi.label} className="p-3 sm:px-5">
+            <p className="text-xs font-medium text-muted-foreground">{kpi.label}</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{isError || isLoading ? "—" : kpi.value}</p>
+          </div>
         ))}
       </div>
 
-      {/* Calendario */}
-      <Card>
-        <CardHeader className="pb-2">
-          <div className="flex items-center justify-between">
-            <button aria-label={tr("Mese precedente")} onClick={() => { setSelectedDay(null); setCurrentMonth(m => subMonths(m, 1)); }} className="grid size-11 place-items-center rounded-md hover:bg-muted active:bg-muted">
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-            <CardTitle className="text-base capitalize">
-              {format(currentMonth, "MMMM yyyy", { locale: dateFnsCampo() })}
-            </CardTitle>
-            <button aria-label={tr("Mese successivo")} onClick={() => { setSelectedDay(null); setCurrentMonth(m => addMonths(m, 1)); }} className="grid size-11 place-items-center rounded-md hover:bg-muted active:bg-muted">
-              <ChevronRight className="w-5 h-5" />
-            </button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {isError ? (
-            <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-4 text-center text-sm text-destructive">
-              {tr("Non riesco a caricare le presenze. Controlla la connessione e riapri la pagina.")}
-            </p>
-          ) : isLoading ? (
-            <div className="flex justify-center py-12">
-              <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-            </div>
-          ) : (
-            <>
-              {/* Header giorni */}
-              <div className="grid grid-cols-7 gap-1 mb-1">
-                {GIORNI_SETTIMANA.map(g => (
-                  <div key={g} className="text-center text-xs font-medium text-muted-foreground py-1">{tr(g)}</div>
-                ))}
+      <div className="grid items-start gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,29rem),1fr))]">
+        <div className="min-w-0 space-y-3">
+          {/* Calendario */}
+          <Card className="rounded-lg shadow-none">
+            <CardHeader className="border-b px-3 py-1">
+              <div className="flex items-center justify-between">
+                <button aria-label={tr("Mese precedente")} onClick={() => { setSelectedDay(null); setCurrentMonth(m => subMonths(m, 1)); }} className="grid size-11 place-items-center rounded-md hover:bg-muted active:bg-muted">
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <CardTitle className="text-base capitalize">
+                  {format(currentMonth, "MMMM yyyy", { locale: dateFnsCampo() })}
+                </CardTitle>
+                <button aria-label={tr("Mese successivo")} onClick={() => { setSelectedDay(null); setCurrentMonth(m => addMonths(m, 1)); }} className="grid size-11 place-items-center rounded-md hover:bg-muted active:bg-muted">
+                  <ChevronRight className="w-5 h-5" />
+                </button>
               </div>
-
-              {/* Griglia giorni */}
-              <div className="grid grid-cols-7 gap-1">
-                {Array.from({ length: startPadding }).map((_, i) => (
-                  <div key={`pad-${i}`} />
-                ))}
-                {days.map(day => {
-                  const key = format(day, "yyyy-MM-dd");
-                  const data = dayStatusMap[key];
-                  const isSelected = selectedDay && isSameDay(day, selectedDay);
-                  const isCurrentDay = key === oggi;
-                  const isFuture = key > oggi;
-
-                  return (
-                    <button
-                      key={key}
-                      aria-pressed={isSelected ?? false}
-                      aria-label={[format(day, "d MMMM yyyy", { locale: dateFnsCampo() }),
-                        data && tr(STATUS_LABELS[data.status] ?? data.status),
-                        data?.ore != null && oreBrevi(data.ore)].filter(Boolean).join(" · ")}
-                      onClick={() => setSelectedDay(day)}
-                      className={cn(
-                        "min-h-11 rounded-md flex flex-col items-center justify-center text-sm relative transition-all",
-                        isSelected ? "ring-2 ring-primary" : "",
-                        isCurrentDay ? "font-bold" : "",
-                        isFuture ? "text-muted-foreground/50" : "text-foreground",
-                      )}
-                    >
-                      <span>{format(day, "d")}</span>
-                      {data && (
-                        <div className={cn("w-2 h-2 rounded-full mt-0.5", STATUS_COLORS[data.status] || "bg-gray-300")} />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Legenda */}
-              <div className="flex flex-wrap gap-3 mt-4 pt-3 border-t border-border">
-                {Object.entries(STATUS_LABELS).slice(0, 5).map(([key, label]) => (
-                  <div key={key} className="flex items-center gap-1.5">
-                    <div className={cn("w-2.5 h-2.5 rounded-full", STATUS_COLORS[key])} />
-                    <span className="text-xs text-muted-foreground">{tr(label)}</span>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Dettaglio giorno selezionato */}
-      {selectedDay && !isError && !isLoading && (
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-sm font-semibold text-foreground capitalize mb-2">
-              {format(selectedDay, "EEEE d MMMM yyyy", { locale: dateFnsCampo() })}
-            </p>
-            {selectedDayData ? (
-              <div className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <Badge className={cn("text-white text-xs", STATUS_COLORS[selectedDayData.status])}>
-                    {STATUS_LABELS[selectedDayData.status] ? tr(STATUS_LABELS[selectedDayData.status]) : selectedDayData.status}
-                  </Badge>
+            </CardHeader>
+            <CardContent className="p-2 sm:p-4">
+              {isError ? (
+                <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-4 text-center text-sm text-destructive">
+                  {tr("Non riesco a caricare le presenze. Controlla la connessione e riapri la pagina.")}
+                </p>
+              ) : isLoading ? (
+                <div className="flex justify-center py-12">
+                  <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
                 </div>
-                {selectedDayData.entrata && (
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Clock className="w-4 h-4" />
-                    <span>{tr("Entrata: {ora}", { ora: selectedDayData.entrata?.slice(0, 5) ?? "" })}</span>
-                    {selectedDayData.uscita && <span>{tr("— Uscita: {ora}", { ora: selectedDayData.uscita.slice(0, 5) })}</span>}
+              ) : (
+                <>
+                  {/* Header giorni */}
+                  <div className="grid grid-cols-7 gap-1 mb-1">
+                    {GIORNI_SETTIMANA.map(g => (
+                      <div key={g} className="text-center text-xs font-medium text-muted-foreground py-1">{tr(g)}</div>
+                    ))}
+                  </div>
+
+                  {/* Griglia giorni */}
+                  <div className="grid grid-cols-7 gap-1">
+                    {Array.from({ length: startPadding }).map((_, i) => (
+                      <div key={`pad-${i}`} />
+                    ))}
+                    {days.map(day => {
+                      const key = format(day, "yyyy-MM-dd");
+                      const data = dayStatusMap[key];
+                      const isSelected = selectedDay && isSameDay(day, selectedDay);
+                      const isCurrentDay = key === oggi;
+                      const isFuture = key > oggi;
+
+                      return (
+                        <button
+                          key={key}
+                          aria-pressed={isSelected ?? false}
+                          aria-current={isCurrentDay ? "date" : undefined}
+                          aria-label={[format(day, "d MMMM yyyy", { locale: dateFnsCampo() }),
+                            data && tr(STATUS_LABELS[data.status] ?? data.status),
+                            data?.ore != null && oreBrevi(data.ore)].filter(Boolean).join(" · ")}
+                          onClick={() => setSelectedDay(isSelected ? null : day)}
+                          className={cn(
+                            "flex min-h-12 min-w-0 flex-col items-center justify-center rounded-md text-sm tabular-nums hover:bg-muted sm:min-h-14",
+                            data?.status === "presente" && "bg-emerald-50 text-emerald-950",
+                            isSelected ? "ring-2 ring-primary" : "",
+                            isCurrentDay ? "font-bold" : "",
+                            isFuture && !data ? "text-muted-foreground" : "",
+                          )}
+                        >
+                          <span>{format(day, "d")}</span>
+                          {data?.ore ? (
+                            <span className="max-w-full truncate text-[10px] font-medium text-emerald-800 sm:text-xs">{oreBrevi(data.ore)}</span>
+                          ) : data ? (
+                            <span className={cn("mt-1 size-2 rounded-full", STATUS_COLORS[data.status] || "bg-gray-300")} />
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Legenda */}
+                  <div className="mt-3 flex flex-wrap items-center gap-3 border-t pt-3">
+                    <span className="mr-auto text-xs text-muted-foreground">{tr("Seleziona un giorno per vedere il dettaglio")}</span>
+                    {Object.entries(STATUS_LABELS).filter(([key]) => statiMese.has(key)).map(([key, label]) => (
+                      <div key={key} className="flex items-center gap-1.5">
+                        <div className={cn("w-2.5 h-2.5 rounded-full", STATUS_COLORS[key])} />
+                        <span className="text-xs text-muted-foreground">{tr(label)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Dettaglio giorno selezionato */}
+          {selectedDay && !isError && !isLoading && (
+            <Card className="rounded-lg shadow-none">
+              <CardContent aria-live="polite" className="p-4">
+                <p className="text-sm font-semibold text-foreground capitalize mb-2">
+                  {format(selectedDay, "EEEE d MMMM yyyy", { locale: dateFnsCampo() })}
+                </p>
+                {!!consuntivo?.cantieri.length && (
+                  <p className="mb-2 break-words text-sm text-muted-foreground">{consuntivo.cantieri.join(" · ")}</p>
+                )}
+                {selectedDayData ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className="rounded-md text-xs">
+                        {STATUS_LABELS[selectedDayData.status] ? tr(STATUS_LABELS[selectedDayData.status]) : selectedDayData.status}
+                      </Badge>
+                    </div>
+                    {selectedDayData.entrata && (
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Clock className="w-4 h-4" />
+                        <span>{tr("Entrata: {ora}", { ora: selectedDayData.entrata?.slice(0, 5) ?? "" })}</span>
+                        {selectedDayData.uscita && <span>{tr("— Uscita: {ora}", { ora: selectedDayData.uscita.slice(0, 5) })}</span>}
+                      </div>
+                    )}
+                    {selectedDayData.ore != null && (
+                      <p className="text-sm text-muted-foreground">
+                        {tr("Ore lavorate:")} <span className="text-primary font-semibold">{oreBrevi(selectedDayData.ore)}</span>
+                        {selectedDayData.daRapportino && <span> · {tr("dal rapportino")}</span>}
+                      </p>
+                    )}
+                  </div>
+                ) : !consuntivo ? (
+                  <p className="text-sm text-muted-foreground">{tr("Nessun dato per questo giorno")}</p>
+                ) : null}
+                {consuntivo && (
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium">
+                    {consuntivo.approvate > 0 && <span className="text-emerald-800">{oreBrevi(consuntivo.approvate)} {tr("approvate")}</span>}
+                    {consuntivo.da_approvare > 0 && <span className="text-amber-900">{oreBrevi(consuntivo.da_approvare)} {tr("da approvare")}</span>}
+                    {consuntivo.respinte > 0 && <span className="text-red-800">{oreBrevi(consuntivo.respinte)} {tr("respinte")}</span>}
                   </div>
                 )}
-                {selectedDayData.ore != null && (
-                  <p className="text-sm text-muted-foreground">
-                    {tr("Ore lavorate:")} <span className="text-primary font-semibold">{oreBrevi(selectedDayData.ore)}</span>
-                    {selectedDayData.daRapportino && <span> · {tr("dal rapportino")}</span>}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">{tr("Nessun dato per questo giorno")}</p>
-            )}
-          </CardContent>
-        </Card>
-      )}
-      {abilitato && <OreApprovateMese mese={currentMonth} registro={registro} />}
+              </CardContent>
+            </Card>
+          )}
+        </div>
+        {abilitato && <OreApprovateMese mese={currentMonth} registro={registro} giornoAttivo={giornoAttivo} />}
+      </div>
     </div>
   );
 }

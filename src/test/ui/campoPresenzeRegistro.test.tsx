@@ -63,3 +63,16 @@ it("il recupero storico di ore già attribuite non le raddoppia",async()=>{
   expect(dati.chiamate).toContain("campo_rapportini");
   expect(screen.getByText("Ore totali").nextElementSibling).toHaveTextContent(oreBrevi(8));
 });
+it("il giorno selezionato evidenzia la riga corrispondente senza sommare le ore respinte", async () => {
+  apri();
+  const riga = (await screen.findByText("A, B")).closest("li");
+  const giorno = screen.getByRole("button", { name: /Presente.*8h/ });
+  fireEvent.click(giorno);
+  expect(riga).toHaveAttribute("aria-current", "date");
+  expect(screen.getByText("A · B")).toBeInTheDocument();
+  expect(screen.getAllByText("5h respinte")).toHaveLength(2);
+  expect(screen.getByText("Ore totali").nextElementSibling).toHaveTextContent("8h");
+  fireEvent.click(giorno);
+  expect(riga).not.toHaveAttribute("aria-current");
+  expect(screen.queryByText("A · B")).toBeNull();
+});

@@ -83,7 +83,8 @@ const STATI: Record<StatoRapportino, { label: string; classe: string }> = {
 const RAPPORTINI_VUOTI: RapportinoCompleto[] = [];
 const ORE_CELLA = ["", "bg-blue-100 text-blue-900", "bg-blue-200 text-blue-950", "bg-blue-500 text-white", "bg-blue-700 text-white"];
 
-const ore = (n: number) => `${n.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })} h`;
+const numeroOre = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits: 2 });
+const ore = (n: number) => `${numeroOre(n)} h`;
 const inizialeMaiuscola = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const giornoLungo = (d: string) => inizialeMaiuscola(format(parseISO(d), "EEEE d MMMM", { locale: dateFnsCampo() }));
 const giornoBreve = (d: string) => format(parseISO(d), "d MMM", { locale: dateFnsCampo() });
@@ -320,7 +321,7 @@ function Pagina({ companyId }: { companyId?: string }) {
       valore: totali.giorni.toLocaleString(intlCampo()),
       nota: giorno || periodo !== "mese" ? undefined : t("{n} feriali", { n: String(feriali(mese, oggi) ?? "") }),
     },
-    { label: t("Media al giorno"), soloScrivania: true, valore: totali.giorni ? ore(Math.round((totali.ore / totali.giorni) * 10) / 10) : "—" },
+    { label: t("Media al giorno"), soloScrivania: true, valore: totali.giorni ? ore(totali.ore / totali.giorni) : "—" },
     {
       label: t("Da approvare"),
       valore: totali.daApprovare.toLocaleString(intlCampo()),
@@ -479,23 +480,23 @@ function Pagina({ companyId }: { companyId?: string }) {
           {/* Divisioni e filtri nella stessa scheda dell'elenco */}
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-2">
-              <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
-                <div className={cn(RICERCA_BARRA, "max-sm:w-full")}>
+              <div className="grid w-full grid-cols-3 items-center gap-2 sm:flex sm:w-auto sm:flex-wrap">
+                <div className={cn(RICERCA_BARRA, "col-span-3 max-sm:w-full")}>
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
                   <Input value={testo} onChange={(e) => imposta({ rap_q: e.target.value || null })} placeholder={t("Cerca nei rapportini")}
-                    aria-label={t("Cerca nei rapportini")} className="h-8 w-full pl-8 text-xs" />
+                    aria-label={t("Cerca nei rapportini")} className="h-10 w-full pl-8 text-base sm:h-8 sm:text-xs" />
                 </div>
-                <OfficeSelect label={t("Cantiere")} value={cantiere} onValueChange={(v) => imposta({ rap_cantiere: v || null })} options={opzioniCantieri} className="h-8 w-44 text-xs max-sm:flex-1" />
-                <OfficeSelect label={t("Persona")} value={persona} onValueChange={(v) => imposta({ rap_persona: v || null })} options={opzioniPersone} className="h-8 w-40 text-xs max-sm:flex-1" />
-                <OfficeSelect label={t("Stato")} value={stato} onValueChange={(v) => imposta({ rap_stato: v || null })} className={cn(TENDINA_STATO_BARRA, "max-sm:flex-1")}
+                <OfficeSelect label={t("Cantiere")} value={cantiere} onValueChange={(v) => imposta({ rap_cantiere: v || null })} options={opzioniCantieri} className="h-8 w-44 text-xs max-sm:h-10 max-sm:w-full max-sm:px-2" />
+                <OfficeSelect label={t("Persona")} value={persona} onValueChange={(v) => imposta({ rap_persona: v || null })} options={opzioniPersone} className="h-8 w-40 text-xs max-sm:h-10 max-sm:w-full max-sm:px-2" />
+                <OfficeSelect label={t("Stato")} value={stato} onValueChange={(v) => imposta({ rap_stato: v || null })} className={cn(TENDINA_STATO_BARRA, "max-sm:h-10 max-sm:w-full max-sm:px-2")}
                   options={[{ value: "", label: t("Stati") }, ...(["inviato", "approvato", "rifiutato"] as const).map((s) => ({ value: s, label: t(STATI[s].label) })), { value: "bozza", label: t("Bozza") }]} />
               </div>
               {/* Ricerca e filtri a sinistra, il modo di dividere l'elenco a destra: come nelle altre schede. */}
-              <div role="tablist" aria-label={t("Dividi i rapportini")} className="ml-auto flex max-w-full gap-1 overflow-x-auto rounded-lg p-0.5 [scrollbar-width:none] max-sm:ml-0">
+              <div role="tablist" aria-label={t("Dividi i rapportini")} className="ml-auto flex max-w-full flex-wrap gap-1 rounded-lg p-0.5 max-sm:ml-0 max-sm:w-full">
                 {visteDisponibili.map((v) => (
                   <button key={v.id} type="button" role="tab" aria-selected={vista === v.id}
                     onClick={() => imposta({ rap_vista: v.id === "elenco" ? null : v.id })}
-                    className={cn("shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs transition-colors",
+                    className={cn("shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs transition-colors max-sm:min-h-10 max-sm:flex-1 max-sm:px-1",
                       vista === v.id ? "bg-orange-50 font-semibold text-slate-950 shadow-sm ring-1 ring-orange-100" : "text-slate-500 hover:text-slate-900")}>
                     {t(v.label)}
                   </button>
@@ -774,7 +775,7 @@ function TabellaPersone({ righe, onScegli }: { righe: ReturnType<typeof perPerso
               <td className={cn(TD, "text-right")}>{p.cantieri}</td>
                 ),
                 media: (
-              <td className={cn(TD, "text-right")}>{!p.giorni || p.ore === 0 ? "—" : (p.ore / p.giorni).toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}</td>
+              <td className={cn(TD, "text-right")}>{!p.giorni || p.ore === 0 ? "—" : numeroOre(p.ore / p.giorni)}</td>
                 ),
                 ultimo: (
               <td className={cn(TD, "whitespace-nowrap text-right")}>{p.ultimo ? giornoBreve(p.ultimo) : "—"}</td>
@@ -824,7 +825,7 @@ function MappaDelMese({ righe, mese, oggi, onCella }: { righe: RapportinoRiga[];
                       <button type="button" onClick={() => onCella(c.orderId, g)} title={`${c.nome} · ${giornoLungo(g)} · ${ore(cella.ore)} · ${t(cella.rapportini === 1 ? "{n} rapportino" : "{n} rapportini", { n: cella.rapportini.toLocaleString(intlCampo()) })}`}
                         aria-label={`${c.nome}, ${giornoLungo(g)}: ${ore(cella.ore)}`}
                         className={cn("flex h-6 w-full min-w-[1.6rem] items-center justify-center rounded text-[10px] font-semibold tabular-nums transition-transform hover:scale-110", cella.ore > 0 ? ORE_CELLA[intensita(cella.ore, massimo)] : "bg-slate-200 text-slate-600")}>
-                        {Math.round(cella.ore)}
+                        {numeroOre(cella.ore)}
                       </button>
                     )}
                   </td>
@@ -837,9 +838,9 @@ function MappaDelMese({ righe, mese, oggi, onCella }: { righe: RapportinoRiga[];
             <th scope="row" className="sticky left-0 z-[1] border-r border-slate-100 bg-white px-3 py-1.5 text-left text-xs font-semibold text-slate-600">{t("Totale giorno")}</th>
             {giorni.map((g) => {
               const t = perGiornoTotale(g);
-              return <td key={g} className={cn("py-1.5 text-center text-[10px] font-semibold tabular-nums text-slate-600", fondoGiorno(g))}>{t > 0 ? Math.round(t) : ""}</td>;
+              return <td key={g} className={cn("py-1.5 text-center text-[10px] font-semibold tabular-nums text-slate-600", fondoGiorno(g))}>{t > 0 ? numeroOre(t) : ""}</td>;
             })}
-            <td className="border-l border-slate-100 px-2 text-right text-sm font-bold tabular-nums text-slate-900">{ore(Math.round(cantieri.reduce((s, c) => s + c.ore, 0) * 10) / 10)}</td>
+            <td className="border-l border-slate-100 px-2 text-right text-sm font-bold tabular-nums text-slate-900">{ore(cantieri.reduce((s, c) => s + c.ore, 0))}</td>
           </tr>
         </tbody>
       </table>

@@ -27,3 +27,5 @@ La suite per argomento ha superato 2.886 prove in 217 file. A parte sono state e
 Dalla radice eseguire Vitest con i filtri indicati nelle evidenze. Per i browser impostare EIC_DIST_CLONE sulla directory della build isolata ed eseguire con Node scripts/operativo-2/presenze.mjs. L'accesso esterno è intercettato. Verificare in seguito le policy effettive su una copia completa con identità distinte e gli invii su canali di prova. Nessun messaggio inviato, nessuna migrazione introdotta, nessun dato cliente modificato.
 
 Riferimento locale iniziale 541fe8101. Per rollback ripristinare insieme client e funzioni coinvolte da quella revisione su un ramo di prova, mantenere i dati e rieseguire la matrice. Prima del rilascio integrare la punta corrente di main e rivalidare la revisione finale. Verifiche post-rilascio non eseguite.
+
+[Verifiche desktop e mobile di rapportini e presenze](VISTE-1312.md)

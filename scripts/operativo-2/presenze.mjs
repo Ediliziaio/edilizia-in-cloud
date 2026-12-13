@@ -47,6 +47,12 @@ for(const [motore,width] of [[webkit,375],[chromium,360],[chromium,768],[chromiu
     assert.equal(await page.evaluate(()=>window.letture.length),4);
     await page.getByRole("button",{name:/Presente.*8/}).click();
     await expect(page.getByText(/dal rapportino/)).toBeVisible();
+    await expect(page.getByRole("listitem").first()).toHaveAttribute("aria-current","date");
+    const calendario = await page.getByText("Seleziona un giorno per vedere il dettaglio").boundingBox();
+    const registro = await page.getByText("Le mie ore del mese").boundingBox();
+    assert(calendario && registro);
+    if (width >= 1024) assert(registro.x > calendario.x + calendario.width);
+    else assert(registro.y > calendario.y);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.getByRole("button",{name:"Mese successivo"}).click();
     await expect(page.getByText(/dal rapportino/)).toHaveCount(0);
