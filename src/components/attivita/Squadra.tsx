@@ -1,3 +1,4 @@
+import { Direzione } from "./Direzione";
 import { addDays, parseISO, format } from "date-fns";
 import { Fragment, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -129,32 +130,25 @@ export function Squadra({
           </button>
         ))}
       </div>
+      <Direzione
+        {...{
+          groups,
+          project,
+          person,
+          open,
+          hours,
+          today,
+          until,
+          admin,
+          companyId,
+          userId,
+        }}
+      />
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>
           Carico a 7 giorni · ore residue stimate sulle scadenze da oggi al{" "}
           {until}. Disponibilità simulata per persona.
         </span>
-        <button
-          className="rounded-md border px-3 py-2 font-semibold text-orange-700"
-          onClick={() =>
-            window.dispatchEvent(
-              new CustomEvent("silvio:open-chat", {
-                detail: {
-                  draft:
-                    "Suggerisci priorità per la squadra con questi dati aggregati di oggi. " +
-                    groups.reduce((n, g) => n + g.overdue.length, 0) +
-                    " scadute, " +
-                    groups.reduce((n, g) => n + g.waiting.length, 0) +
-                    " in attesa, " +
-                    groups.reduce((n, g) => n + g.due.length, 0) +
-                    " in scadenza oggi. Quali verifiche fare prima di riassegnare?",
-                },
-              }),
-            )
-          }
-        >
-          Pianifica con Silvio
-        </button>
       </div>
       <div className="overflow-x-auto rounded-xl border bg-card">
         <table className="w-full whitespace-nowrap text-center text-sm tabular-nums [&_td]:px-3 [&_td]:py-3 [&_th]:px-3 [&_th]:py-3">

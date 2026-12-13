@@ -1,3 +1,4 @@
+import { AudioNote, FilePreview } from "./AudioNote";
 /**
  * Allegati di un'attività: foto di cantiere, bolle, DDT, verbali.
  * File nel bucket privato `task-attachments` (cartella azienda/task), riga in
@@ -6,7 +7,14 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { FileText, Image as ImageIcon, Loader2, Paperclip, Trash2, Upload } from "lucide-react";
+import {
+  FileText,
+  Image as ImageIcon,
+  Loader2,
+  Paperclip,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useAuth } from "@/contexts/AuthContext";
@@ -15,7 +23,8 @@ import { SezioneCard } from "@/components/attivita/SezioneCard";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const MAX_BYTES = 20 * 1024 * 1024;
-const TIPI_AMMESSI = /^(image\/(png|jpe?g|webp|heic|gif)|application\/pdf|application\/(msword|vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet))|application\/vnd\.ms-excel|text\/plain)$/i;
+const TIPI_AMMESSI =
+  /^(audio\/(ogg|webm|mp4|mpeg|wav)|image\/(png|jpe?g|webp|heic|gif)|application\/pdf|application\/(msword|vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet))|application\/vnd\.ms-excel|text\/plain)$/i;
 
 interface Allegato {
   id: string;
@@ -29,7 +38,7 @@ interface Allegato {
 interface Props {
   taskId: string;
   companyId: string;
-  readOnly?:boolean;
+  readOnly?: boolean;
 }
 
 function formatoDimensione(bytes: number | null): string {
@@ -40,63 +49,111 @@ function formatoDimensione(bytes: number | null): string {
 
 /** Nome file senza caratteri che lo storage rifiuta; l'originale resta in tabella. */
 function nomeSicuro(nome: string): string {
-  return nome.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 120) || "allegato";
+  return (
+    nome
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/[^A-Za-z0-9._-]+/g, "_")
+      .slice(0, 120) || "allegato"
+  );
 }
 
-export function TaskAllegati({ taskId, companyId,readOnly }: Props) {
+export function TaskAllegati({ taskId, companyId, readOnly }: Props) {
   const t = useT();
   const { user } = useAuth();
-  const solaLettura=usePermissions().solaLettura||readOnly;
+  const solaLettura = usePermissions().solaLettura || readOnly;
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
   const [caricamento, setCaricamento] = useState(false);
-  const chiave = ["task-attachments", taskId, user?.id,companyId];
+  const chiave = ["task-attachments", taskId, user?.id, companyId];
 
-  const { data: allegati = [], isLoading,isError,refetch } = useQuery<Allegato[]>({
+  const {
+    data: allegati = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery<Allegato[]>({
     queryKey: chiave,
     enabled: !!taskId,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("task_attachments")
-        .select("id, file_name, storage_path, mime_type, size_bytes, created_at")
-        .eq("task_id", taskId).eq("company_id",companyId)
+        .select(
+          "id, file_name, storage_path, mime_type, size_bytes, created_at",
+        )
+        .eq("task_id", taskId)
+        .eq("company_id", companyId)
         .order("created_at", { ascending: false });
       if (error) throw error;
       return (data ?? []) as Allegato[];
     },
   });
 
-  const carica = async (files: FileList | null) => {
+  const carica = async (files: FileList | File[] | null) => {
     if (solaLettura || caricamento || !files || files.length === 0) return;
     setCaricamento(true);
     let caricati = 0;
     try {
       for (const file of Array.from(files)) {
-        if (file.size > MAX_BYTES) { toast.error(t("{nome}: oltre 20 MB", { nome: file.name })); continue; }
-        if (file.type && !TIPI_AMMESSI.test(file.type)) { toast.error(t("{nome}: tipo non ammesso (immagini, PDF, Word, Excel, testo)", { nome: file.name })); continue; }
+        if (file.size > MAX_BYTES) {
+          toast.error(t("{nome}: oltre 20 MB", { nome: file.name }));
+          continue;
+        }
+        if (file.type && !TIPI_AMMESSI.test(file.type)) {
+          toast.error(
+            t("{nome}: tipo non ammesso (immagini, PDF, Word, Excel, testo)", {
+              nome: file.name,
+            }),
+          );
+          continue;
+        }
         const path = `${companyId}/${taskId}/${Date.now()}-${nomeSicuro(file.name)}`;
-        const { error: upErr } = await supabase.storage.from("task-attachments").upload(path, file, { contentType: file.type || undefined, upsert: false });
-        if (upErr) { toast.error(t("{nome}: caricamento non riuscito", { nome: file.name }), { description: upErr.message }); continue; }
-        const { error: insErr } = await supabase.from("task_attachments").insert({
-          task_id: taskId,
-          company_id: companyId,
-          file_name: file.name,
-          storage_path: path,
-          mime_type: file.type || null,
-          size_bytes: file.size,
-          uploaded_by: user?.id ?? null,
-        });
+        const { error: upErr } = await supabase.storage
+          .from("task-attachments")
+          .upload(path, file, {
+            contentType: file.type || undefined,
+            upsert: false,
+          });
+        if (upErr) {
+          toast.error(
+            t("{nome}: caricamento non riuscito", { nome: file.name }),
+            { description: upErr.message },
+          );
+          continue;
+        }
+        const { error: insErr } = await supabase
+          .from("task_attachments")
+          .insert({
+            task_id: taskId,
+            company_id: companyId,
+            file_name: file.name,
+            storage_path: path,
+            mime_type: file.type || null,
+            size_bytes: file.size,
+            uploaded_by: user?.id ?? null,
+          });
         if (insErr) {
           await supabase.storage.from("task-attachments").remove([path]);
-          toast.error(t("{nome}: non registrato", { nome: file.name }), { description: insErr.message });
+          toast.error(t("{nome}: non registrato", { nome: file.name }), {
+            description: insErr.message,
+          });
           continue;
         }
         caricati += 1;
       }
       if (caricati > 0) {
-        toast.success(caricati === 1 ? t("Allegato caricato") : t("{n} allegati caricati", { n: caricati }));
-        queryClient.invalidateQueries({ queryKey: chiave });queryClient.invalidateQueries({queryKey:["registro-giornata"]});
+        toast.success(
+          caricati === 1
+            ? t("Allegato caricato")
+            : t("{n} allegati caricati", { n: caricati }),
+        );
+        queryClient.invalidateQueries({ queryKey: chiave });
+        queryClient.invalidateQueries({ queryKey: ["registro-giornata"] });
       }
+      return caricati > 0;
+    } catch {
+      toast.error("Caricamento interrotto");
+      return false;
     } finally {
       setCaricamento(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -105,33 +162,67 @@ export function TaskAllegati({ taskId, companyId,readOnly }: Props) {
 
   const apri = async (a: Allegato) => {
     // Authorize every download using the current session, without a reusable signed link.
-    const { data, error } = await supabase.storage.from("task-attachments").download(a.storage_path);
-    if (error || !data) { toast.error(t("File non disponibile"), { description: error?.message }); return; }
+    const { data, error } = await supabase.storage
+      .from("task-attachments")
+      .download(a.storage_path);
+    if (error || !data) {
+      toast.error(t("File non disponibile"), { description: error?.message });
+      return;
+    }
     const url = URL.createObjectURL(data);
     const link = document.createElement("a");
-    link.href = url; link.download = a.file_name; link.click();
+    link.href = url;
+    link.download = a.file_name;
+    link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
   };
 
   const elimina = useMutation({
     mutationFn: async (a: Allegato) => {
-      const { error } = await supabase.from("task_attachments").delete().eq("id", a.id);
+      const { error } = await supabase
+        .from("task_attachments")
+        .delete()
+        .eq("id", a.id);
       if (error) throw error;
       await supabase.storage.from("task-attachments").remove([a.storage_path]);
     },
-    onSuccess: () => { toast.success(t("Allegato eliminato")); queryClient.invalidateQueries({ queryKey: chiave });queryClient.invalidateQueries({queryKey:["registro-giornata"]}); },
-    onError: (e: Error) => toast.error(t("Eliminazione non riuscita"), { description: e.message }),
+    onSuccess: () => {
+      toast.success(t("Allegato eliminato"));
+      queryClient.invalidateQueries({ queryKey: chiave });
+      queryClient.invalidateQueries({ queryKey: ["registro-giornata"] });
+    },
+    onError: (e: Error) =>
+      toast.error(t("Eliminazione non riuscita"), { description: e.message }),
   });
 
-  if(isError)return <Button type="button" variant="outline" onClick={()=>void refetch()}>Allegati non disponibili · Riprova</Button>;
+  if (isError)
+    return (
+      <Button type="button" variant="outline" onClick={() => void refetch()}>
+        Allegati non disponibili · Riprova
+      </Button>
+    );
   return (
     <SezioneCard
-      titolo={allegati.length ? t("Allegati ({n})", { n: allegati.length }) : t("Allegati")}
+      titolo={
+        allegati.length
+          ? t("Allegati ({n})", { n: allegati.length })
+          : t("Allegati")
+      }
       icon={Paperclip}
       tono="arancio"
       azione={
-        <Button size="sm" variant="outline" className="h-7 gap-1.5 text-xs" disabled={caricamento || solaLettura} onClick={() => inputRef.current?.click()}>
-          {caricamento ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7 gap-1.5 text-xs"
+          disabled={caricamento || solaLettura}
+          onClick={() => inputRef.current?.click()}
+        >
+          {caricamento ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Upload className="h-3.5 w-3.5" />
+          )}
           {t("Carica")}
         </Button>
       }
@@ -141,32 +232,79 @@ export function TaskAllegati({ taskId, companyId,readOnly }: Props) {
         type="file"
         multiple
         className="hidden"
-        accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"
-        onChange={(e) => { void carica(e.target.files); }}
+        accept="audio/webm,audio/ogg,audio/mp4,audio/mpeg,audio/wav,image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"
+        onChange={(e) => {
+          void carica(e.target.files);
+        }}
         aria-label={t("Carica allegati")}
       />
-      {!solaLettura&&<button type="button" className="mb-3 w-full rounded-lg border border-dashed border-blue-300 bg-blue-50/40 px-2 py-4 text-xs text-blue-800 hover:bg-blue-50 dark:text-blue-200" disabled={caricamento}
-        onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void carica(e.dataTransfer.files)}} onClick={()=>inputRef.current?.click()}>
-        {caricamento?"Caricamento…":"Trascina qui i file o selezionali · 20 MB per file"}
-      </button>}
+      {!solaLettura && (
+        <AudioNote key={taskId} upload={carica} busy={caricamento} />
+      )}
+      {!solaLettura && (
+        <button
+          type="button"
+          className="mb-3 w-full rounded-lg border border-dashed border-blue-300 bg-blue-50/40 px-2 py-4 text-xs text-blue-800 hover:bg-blue-50 dark:text-blue-200"
+          disabled={caricamento}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            void carica(e.dataTransfer.files);
+          }}
+          onClick={() => inputRef.current?.click()}
+        >
+          {caricamento
+            ? "Caricamento…"
+            : "Trascina qui i file o selezionali · 20 MB per file"}
+        </button>
+      )}
       {isLoading ? (
         <p className="text-xs text-muted-foreground">{t("Caricamento…")}</p>
       ) : allegati.length === 0 ? (
         <p className="text-xs text-muted-foreground">
-          {t("Nessun file")}<span className="hidden sm:inline">{t(". Foto di cantiere, bolle e verbali si allegano qui (fino a 20 MB l'uno)")}</span>.
+          {t("Nessun file")}
+          <span className="hidden sm:inline">
+            {t(
+              ". Foto di cantiere, bolle e verbali si allegano qui (fino a 20 MB l'uno)",
+            )}
+          </span>
+          .
         </p>
       ) : (
         <ul className="divide-y">
           {allegati.map((a) => {
-            const Icona = a.mime_type?.startsWith("image/") ? ImageIcon : FileText;
+            const Icona = a.mime_type?.startsWith("image/")
+              ? ImageIcon
+              : FileText;
             return (
               <li key={a.id} className="flex items-center gap-2 py-1.5">
                 <Icona className="h-4 w-4 shrink-0 text-orange-600" />
-                <button type="button" className="min-w-0 flex-1 truncate text-left text-sm hover:underline" onClick={() => { void apri(a); }} title={a.file_name}>
+                <FilePreview
+                  key={a.storage_path}
+                  path={a.storage_path}
+                  mime={a.mime_type ?? ""}
+                />
+                <button
+                  type="button"
+                  className="min-w-0 flex-1 truncate text-left text-sm hover:underline"
+                  onClick={() => {
+                    void apri(a);
+                  }}
+                  title={a.file_name}
+                >
                   {a.file_name}
                 </button>
-                <span className="shrink-0 text-[11px] text-muted-foreground">{formatoDimensione(a.size_bytes)}</span>
-                <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive" aria-label={t("Elimina {nome}", { nome: a.file_name })} onClick={() => elimina.mutate(a)} disabled={elimina.isPending || solaLettura}>
+                <span className="shrink-0 text-[11px] text-muted-foreground">
+                  {formatoDimensione(a.size_bytes)}
+                </span>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+                  aria-label={t("Elimina {nome}", { nome: a.file_name })}
+                  onClick={() => elimina.mutate(a)}
+                  disabled={elimina.isPending || solaLettura}
+                >
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               </li>

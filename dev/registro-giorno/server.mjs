@@ -251,6 +251,8 @@ comments.push({
   content: "Ho verificato le misure. Possiamo entrare dal cortile alle 8.",
   created_at: new Date().toISOString(),
 });
+await db.query("insert into task_comments(id,user_id,task_id,content) values ($1,$2,$3,$4)",[comments[0].id,comments[0].user_id,comments[0].task_id,comments[0].content])
+await db.query("insert into task_dependencies(task_id,depends_on_id) values ($1,$2)",[uuid(302),uuid(301)])
 const demoDay = "2026-12-11";
 const employees = team.map((u, j) => ({
   id: uuid(700 + j),
@@ -352,10 +354,13 @@ async function request(req, res) {
     );
     return answer(result.rows[0].n);
   }
-  const name = path.split("/rest/v1/rpc/")[1];
+  if(path==="/simula-preventivo"&&i===0&&req.method==="POST"){
+ await db.transaction(async tx=>{await tx.exec(`set local test.admin='yes';set local test.company='${COMPANY}';select set_config('test.user','${actor}',true)`);await tx.query("insert into quotes(company_id,title,status) values($1,'Preventivo di collaudo','accettato')",[COMPANY])});return answer(true)
+ }
+ const name = path.split("/rest/v1/rpc/")[1];
   if (
     [
-      "attivita_fonti",
+      "attivita_fonti","attivita_timer","attivita_piano","attivita_regole",
       "attivita_registro_periodo",
       "attivita_progetti",
       "attivita_nuovo_progetto",
@@ -369,10 +374,13 @@ async function request(req, res) {
     let body = "";
     for await (const part of req) {
       body += part;
-      if (body.length > 2048) throw Error("Richiesta troppo grande");
+      if (body.length > 25000) throw Error("Richiesta troppo grande");
     }
     const p = JSON.parse(body);
     const args =
+      name==="attivita_timer"?[p.p_company,p.p_task,p.p_command,p.p_session]:
+      name==="attivita_piano"?[p.p_company,p.p_action,JSON.stringify(p.p_data)]:
+      name==="attivita_regole"?[p.p_company,p.p_action,JSON.stringify(p.p_steps??null)]:
       name === "attivita_fonti"
         ? [p.p_company, p.p_kind, p.p_id, p.p_search]
         : name === "attivita_registro_periodo"
@@ -557,15 +565,13 @@ async function request(req, res) {
       data.content?.trim() &&
       data.content.length <= 1000
     ) {
+      const cid=randomUUID()
       await db.transaction(async (tx) => {
-        await tx.query("select set_config('test.user',$1,true)", [actor]);
-        await tx.query(
-          "insert into task_comments(task_id,user_id,content,mention_user_id) values ($1,$2,$3,$4)",
-          [id, actor, data.content, data.mention_user_id ?? null],
-        );
+        await tx.query("select set_config('test.user',$1,true),set_config('test.company',$2,true)", [actor,COMPANY]);
+        await tx.query("insert into task_comments(id,task_id,user_id,content,mention_user_id,reply_to,notify_ids) values ($1,$2,$3,$4,$5,$6,$7::uuid[])",[cid,id,actor,data.content,data.mention_user_id??null,data.reply_to??null,data.notify_ids??[]]);
       });
       comments.push({
-        id: crypto.randomUUID(),
+        id:cid,reply_to:data.reply_to??null,notify_ids:data.notify_ids??[],
         user_id: actor,
         content: data.content,
         task_id: id,
@@ -574,6 +580,7 @@ async function request(req, res) {
       return answer(null);
     }
     if (req.method === "DELETE" && target?.user_id === actor) {
+      await db.transaction(async tx=>{await tx.query("select set_config('test.user',$1,true)",[actor]);await tx.query("delete from task_comments where id=$1",[target.id])})
       comments.splice(comments.indexOf(target), 1);
       return answer(null);
     }
@@ -583,7 +590,7 @@ async function request(req, res) {
     req.method === "GET" &&
     [
       "ufficio_membri",
-      "appointments",
+      "appointments","call_logs","human_call_logs",
       "hr_festivita",
       "hr_richieste",
       "order_campo_assignments",
@@ -840,7 +847,7 @@ const plugin = {
       const bootstrap = `const demoIndex=Number(sessionStorage.demoIndex)||0;const demoSession=${JSON.stringify(sessions)}[demoIndex];localStorage.setItem("sb-127-auth-token",JSON.stringify(demoSession));sessionStorage.setItem("company_choice_made","1");document.addEventListener("DOMContentLoaded",()=>{const bar=document.createElement("div");bar.style.cssText="position:fixed;bottom:0;left:0;right:0;text-align:center;background:#172554;color:white;font:12px system-ui;padding:6px;z-index:45";bar.textContent="Demo Azienda 2 · Dati sintetici · ";
 const select=document.createElement("select");select.style="color:#172554;background:white";select.setAttribute("aria-label","Profilo demo");["Paolo · Titolare","Giulia · Responsabile","Luca · Collaboratore"].forEach((label,i)=>select.add(new Option(label,i)));select.value=demoIndex;select.onchange=()=>{sessionStorage.demoIndex=select.value;location.href=select.value==="1"?"/azienda/attivita?tab=registro&riepilogo=persone":"/azienda/attivita"};bar.append(select);
 const headers={Authorization:"Bearer "+demoSession.access_token};
-if(!demoIndex){const b=document.createElement("button");b.style="margin-left:10px;text-decoration:underline";b.textContent="Simula le 08:00";b.onclick=async()=>{const r=await fetch("/__os360/simula",{method:"POST",headers});b.textContent=await r.json()?"Report consegnato":"Nessun nuovo report"};bar.append(b)}
+if(!demoIndex){const b=document.createElement("button");b.style="margin-left:10px;text-decoration:underline";b.textContent="Simula le 08:00";b.onclick=async()=>{const r=await fetch("/__os360/simula",{method:"POST",headers});b.textContent=await r.json()?"Report consegnato":"Nessun nuovo report"};bar.append(b);const q=document.createElement("button");q.style="margin-left:10px;text-decoration:underline";q.textContent="Simula preventivo accettato";q.onclick=async()=>{const r=await fetch("/__os360/simula-preventivo",{method:"POST",headers});if(r.ok)location.reload()};bar.append(q)}
 fetch("/__os360/rest/v1/notifications",{headers}).then(r=>r.json()).then(list=>{if(list.length){const a=document.createElement("a");a.style="margin-left:10px;text-decoration:underline";a.href=list[0].action_url;a.textContent=list[0].title+" · "+list[0].body;bar.append(a)}});document.body.append(bar);document.body.style.paddingBottom="36px"});`;
       return html
         .replace(

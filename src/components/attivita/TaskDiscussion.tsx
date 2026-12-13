@@ -1,3 +1,5 @@
+import { TaskTimer } from "./TaskTimer";
+import { useAuth } from "@/contexts/AuthContext";
 import { useState } from "react";
 import { TaskComments } from "./TaskComments";
 import { TaskChecklist } from "./TaskChecklist";
@@ -6,24 +8,39 @@ import { TaskHistory } from "./TaskDocuments";
 import { Paperclip, MessagesSquare, ListChecks, History } from "lucide-react";
 export default function TaskDiscussion({
   id,
+  orderId,
   company,
   title,
   assignee,
   name,
   readOnly,
-  commentsReadOnly=readOnly,
+  commentsReadOnly = readOnly,
+  estimate,
+  disabled,
 }: {
   id: string;
+  orderId?: string | null;
   company: string;
   title: string;
   assignee?: string | null;
   name: string;
   readOnly: boolean;
-  commentsReadOnly?:boolean;
+  commentsReadOnly?: boolean;
+  estimate?: number | null;
+  disabled?: boolean;
 }) {
+  const { user } = useAuth();
   const [active, select] = useState(0);
   return (
     <section className="space-y-3 rounded-xl border p-3">
+      {assignee === user?.id && (
+        <TaskTimer
+          company={company}
+          id={id}
+          estimate={estimate}
+          disabled={disabled || readOnly}
+        />
+      )}
       <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/50 p-1">
         {(
           [
@@ -50,6 +67,7 @@ export default function TaskDiscussion({
           taskId={id}
           taskTitle={title}
           companyId={company}
+          orderId={orderId}
           assignee={assignee}
           assigneeName={name}
           readOnly={commentsReadOnly}

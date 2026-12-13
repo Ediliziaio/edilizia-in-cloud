@@ -288,3 +288,56 @@ test("modulo con documento, scadenza, conflitto di versione e riapertura",async 
  await assert.rejects(writeTask(tx,"POST",new URLSearchParams(),{title:"No",company_id:crypto.randomUUID()}),/Azienda/)
  })
 })
+
+test("timer unico, giornata, spostamento atomico e preventivo accettato",async t=>{
+ const db=await database();t.after(()=>db.close());
+ await db.exec(`set test.company='${COMPANY}'; set test.admin='yes';set test."user"='${ACTOR}'`)
+ const first=async(sql,params=[])=>(await db.query(sql,params)).rows[0]
+ const [a,b]=(await db.query("select id,updated_at::text version from tasks where assigned_to=$1",[ACTOR])).rows
+ const timer=async(id,cmd,version=null)=>(await first("select attivita_timer($1,$2,$3,$4) x",[COMPANY,id,cmd,version])).x
+ const running=await timer(a.id,"start")
+ await assert.rejects(timer(b.id,"start"))
+ await timer(a.id,"pause",running.id)
+ const second=await timer(a.id,"start",running.id)
+ await assert.rejects(timer(a.id,"finish",running.id))
+ assert.equal((await timer(a.id,"finish",second.id)).finished,true)
+ const plan=async(action,input)=>(await first("select attivita_piano($1,$2,$3) x",[COMPANY,action,JSON.stringify(input)])).x
+ const change={...a,start:"2026-12-10",end:"2026-12-14"}
+ await assert.rejects(plan("move",[change,{...change,id:b.id,version:"2000-01-01"}]))
+ assert.equal((await first("select planned_start from tasks where id=$1",[a.id])).planned_start,null)
+ await assert.rejects(plan("move",[{...change,start:"2026-12-15"}]))
+ await plan("move",[change])
+ const day=(await first("select (now() at time zone 'Europe/Rome')::date::text d")).d
+ assert.equal((await plan("day",{person:ACTOR,day})).sessions.length,2)
+ const rules=[{title:"Controllo ordine",owner:uuid(1),days:2}]
+ await first("select attivita_regole($1,'save',$2)",[COMPANY,JSON.stringify(rules)])
+ const q=await first("select id from quotes limit 1")
+ await db.query("update quotes set status='accettato' where id=$1",[q.id])
+ await db.query("update quotes set status='firmato' where id=$1",[q.id])
+ assert.equal((await first("select count(*)::int n from tasks where source_id=$1",[q.id])).n,1)
+ await db.exec("set test.admin='no'")
+ await assert.rejects(first("select attivita_regole($1,'read')",[COMPANY]))
+ await assert.rejects(timer(uuid(999),"start"))
+})
+
+test("risposte nella stessa attività, destinatari e coda esterna",async t=>{
+ const db=await database();t.after(()=>db.close())
+ await db.exec(`set test.company='${COMPANY}'; set test.admin='yes';set test."user"='${ACTOR}'`)
+ const [a,b]=(await db.query("select id,created_by from tasks where assigned_to=$1",[ACTOR])).rows
+ const parent=crypto.randomUUID()
+ await db.query("insert into task_comments(id,task_id,user_id,content) values ($1,$2,$3,'Nota')",[parent,a.id,ACTOR])
+ const reply=(task,to)=>db.query("insert into task_comments(task_id,user_id,content,reply_to,notify_ids) values ($1,$2,'Risposta',$3,array[$4::uuid])",[task,ACTOR,parent,to])
+ await assert.rejects(reply(b.id,a.created_by))
+ await assert.rejects(reply(a.id,crypto.randomUUID()))
+ await reply(a.id,a.created_by)
+ assert.equal((await db.query("select count(*)::int n from notifications where type='task_mention' and user_id=$1",[a.created_by])).rows[0].n,1)
+ await db.query("select attivita_regole($1,'save',$2)",[COMPANY,JSON.stringify([{title:"Verifica",owner:uuid(1),days:1}])])
+ await db.exec("set test.admin='no';update quotes set status='accettato' where id=(select id from quotes limit 1);set test.admin='yes'")
+ const rules=async action=>(await db.query("select attivita_regole($1,$2) r",[COMPANY,action])).rows[0].r
+ assert.equal((await rules("read")).pending,1)
+ await db.exec("set test.admin='no';update quotes set status='bozza' where status='accettato';set test.admin='yes'")
+ assert.equal((await rules("read")).pending,0)
+ await db.exec("set test.admin='no';update quotes set status='accettato' where id=(select id from quotes limit 1);set test.admin='yes'")
+ assert.equal((await rules("run")).created,1)
+ assert.equal((await rules("run")).created,0)
+})

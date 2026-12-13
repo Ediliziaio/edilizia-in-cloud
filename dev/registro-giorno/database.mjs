@@ -75,6 +75,11 @@ export async function database() {
     alter table campo_rapportini add column descrizione_lavori text generated always as (title) stored,add column order_id uuid,add column created_at timestamptz default now();
     grant select on quotes,tickets,purchase_orders,invoices,ddt_ricezione,campo_rapportini to authenticated;
     ${migration("20291213180000_attivita_coordinamento")}
+ create table task_dependencies(task_id uuid,depends_on_id uuid);
+ grant select on task_dependencies to authenticated;
+ alter table task_comments add primary key(id);
+ create function utente_sola_lettura(uuid) returns boolean language sql as $$select false$$;
+ ${migration("20291213200000_attivita_pianificazione")}
   `);
   return db;
 }

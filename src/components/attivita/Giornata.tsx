@@ -3,9 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useAuth } from "@/contexts/AuthContext";
 import { useDailyHours } from "@/hooks/useDailyHours";
-import { useDashboardTasks } from "@/hooks/useDashboardTasks";
-import { useTaskStatuses } from "@/hooks/useTaskStatuses";
-import { getTaskStatusDefinition } from "@/lib/taskStatuses";
+import { daily } from "@/lib/attivita/operazioni";
+import { giornoRoma } from "@/lib/attivita/squadra";
 import { supabase } from "@/integrations/supabase/client";
 import { campoDayWindow, summarizeCampoTime } from "@/lib/campo/timeSummary";
 import { orePreviste, oreTesto, oraRoma } from "@/lib/attivita/giornata";
@@ -212,40 +211,178 @@ function Presenze({ company, day, person }: Props) {
     </>
   );
 }
-function Scadenze({ person, day, company }: Props) {
-  const tasks = useDashboardTasks("projects");
-  const rows = (tasks.data ?? []).filter(
-    (r) =>
-      r.assigned_to === person && r.due_date && r.due_date.slice(0, 10) <= day,
-  );
-  const { statuses } = useTaskStatuses(company, [
-    ...new Set(rows.map((r) => r.status)),
-  ]);
-  const open = rows.filter(
-    (r) => getTaskStatusDefinition(r.status, statuses).stage !== "done",
-  );
-  if (!tasks.data)
-    return tasks.isError ? <p>Scadenze non disponibili</p> : null;
+function AgendaRegistro({ company, person, day }: Props) {
+  const p = usePermissions(),
+    { user } = useAuth();
+  const agenda =
+    p.canViewMarketingAppointments &&
+    (person === user?.id || p.canViewAllTeamCalendar);
+  const calls =
+    p.canViewCallcenterDashboard && (person === user?.id || p.isAdmin);
+  const q = useQuery({
+    queryKey: [
+      "registro-giornata",
+      "agenda",
+      company,
+      user?.id,
+      person,
+      day,
+      agenda,
+      calls,
+    ],
+    enabled: !p.isLoading && (agenda || calls),
+    gcTime: 0,
+    retry: false,
+    queryFn: async () => {
+      const { start, end } = campoDayWindow(day);
+      const [a, c, h] = await Promise.all([
+        agenda
+          ? supabase
+              .from("appointments")
+              .select("appointment_time,is_completed,cancelled_at")
+              .eq("company_id", company)
+              .eq("assigned_to", person)
+              .eq("appointment_date", day)
+              .eq("is_blocked_slot", false)
+          : null,
+        calls
+          ? supabase
+              .from("call_logs")
+              .select("started_at,duration_sec")
+              .eq("company_id", company)
+              .eq("user_id", person)
+              .gte("started_at", start.toISOString())
+              .lt("started_at", end.toISOString())
+          : null,
+        calls
+          ? supabase
+              .from("human_call_logs")
+              .select("started_at,duration_seconds")
+              .eq("company_id", company)
+              .eq("user_id", person)
+              .gte("started_at", start.toISOString())
+              .lt("started_at", end.toISOString())
+          : null,
+      ]);
+      const rows = (a?.data ?? []).map((x) => ({
+        time: x.appointment_time?.slice(0, 5) ?? "—",
+        label:
+          "Appuntamento · " +
+          (x.cancelled_at
+            ? "annullato"
+            : x.is_completed
+              ? "completato"
+              : "pianificato"),
+      }));
+      for (const x of [
+        ...(c?.data ?? []).map((x) => ({
+          ...x,
+          duration: x.duration_sec,
+          source: "Registro chiamate",
+        })),
+        ...(h?.data ?? []).map((x) => ({
+          ...x,
+          duration: x.duration_seconds,
+          source: "Centralino",
+        })),
+      ]) {
+        if (x.started_at)
+          rows.push({
+            time: oraRoma(x.started_at),
+            label:
+              x.source +
+              " · " +
+              (x.duration == null ? "durata assente" : x.duration + " s"),
+          });
+      }
+      return {
+        rows: rows.sort((x, y) => x.time.localeCompare(y.time)),
+        partial: !!(a?.error || c?.error || h?.error),
+      };
+    },
+  });
+  if (p.isLoading || !(agenda || calls)) return null;
   return (
     <details className="rounded-lg border p-3">
       <summary className="cursor-pointer font-medium">
-        {open.length} attività ancora aperte oggi con scadenza entro il giorno
-        selezionato
+        {[agenda && "Appuntamenti", calls && "Chiamate"]
+          .filter(Boolean)
+          .join(" · ")}{" "}
+        · {q.data?.rows.length ?? "…"}{" "}
+        {q.data?.partial || q.isError ? " · dati incompleti" : ""}
       </summary>
-      {open.map((r) => (
-        <Link
-          key={r.id}
-          to={"/azienda/attivita?vista=progetti&commenti=" + r.id}
-          className="mt-2 flex justify-between gap-2 border-t pt-2 hover:underline"
-        >
-          <span>{r.title}</span>
-          <span className="shrink-0">
-            {r.due_date?.slice(0, 10)} ·{" "}
-            {getTaskStatusDefinition(r.status, statuses).label}
-          </span>
-        </Link>
+      {q.data?.rows.map((r, i) => (
+        <div key={i} className="flex gap-3 border-t py-2">
+          <b>{r.time}</b>
+          {r.label}
+        </div>
       ))}
     </details>
+  );
+}
+function Scadenze({ person, day, company }: Props) {
+  const { user } = useAuth();
+  const q = useQuery({
+    queryKey: ["registro-giornata", "storico", company, user?.id, person, day],
+    queryFn: () => daily(company, person, day),
+    gcTime: 0,
+    retry: false,
+    refetchInterval: 60000,
+  });
+  if (!q.data)
+    return q.isError ? (
+      <button onClick={() => void q.refetch()}>
+        Storico non disponibile · Riprova
+      </button>
+    ) : null;
+  const { open, sessions, available } = q.data;
+  const seconds = sessions.reduce(
+    (n, r) => n + (Date.parse(r.end) - Date.parse(r.start)) / 1000,
+    0,
+  );
+  return (
+    <>
+      {sessions.length > 0 && (
+        <details className="rounded-lg border p-3" open>
+          <summary className="cursor-pointer font-medium">
+            Tempo su attività · {oreTesto(seconds / 3600)}{" "}
+            {sessions.some((r) => r.live) && " · provvisorio"}
+          </summary>
+          {sessions.map((r) => (
+            <p className="mt-1 text-sm" key={r.id}>
+              {oraRoma(r.start)} – {oraRoma(r.end)} · {r.title}
+            </p>
+          ))}
+        </details>
+      )}
+      {available ? (
+        <details className="rounded-lg border p-3">
+          <summary className="cursor-pointer font-medium">
+            {open.length} attività aperte con scadenza entro il giorno scelto ·{" "}
+            {day === giornoRoma(new Date())
+              ? "situazione attuale"
+              : "a fine giornata"}
+          </summary>
+          {open.map((r) => (
+            <Link
+              className="mt-2 flex justify-between gap-2 border-t pt-2 hover:underline"
+              key={r.id}
+              to={"/azienda/attivita?vista=progetti&commenti=" + r.id}
+            >
+              {r.title}
+              <span>
+                {r.due} · {r.status.replaceAll("_", " ")}
+              </span>
+            </Link>
+          ))}
+          <small>Solo schede ancora visibili, con il titolo attuale.</small>
+        </details>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          Nessuno storico delle scadenze disponibile per questa data.
+        </p>
+      )}
+    </>
   );
 }
 type Event = { id: string; created_at: string; label: string };
@@ -267,6 +404,7 @@ export default function Giornata(
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4 text-sm">
       <h3 className="text-base font-semibold">Giornata di {props.name}</h3>
+      <AgendaRegistro {...props} />
       {!p.isLoading && p.canViewPersone && <Presenze {...props} />}
       {!p.isLoading && (p.isAdmin || p.canViewTeamTasks) && (
         <Scadenze {...props} />

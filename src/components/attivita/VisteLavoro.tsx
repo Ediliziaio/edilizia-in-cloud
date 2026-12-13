@@ -384,7 +384,7 @@ export function VisteLavoro({
               {t("Nessuna attività")}
             </p>
           ) : mode === "gantt" ? (
-            <TaskGantt
+            <TaskGantt company={companyId} all={rows} editable={admin&&!readOnly&&!busy}
               statuses={statuses}
               projectId={projectId}
               rows={visible}
@@ -667,7 +667,7 @@ export function VisteLavoro({
                 </div>
               )}
               <TaskContext company={companyId} taskId={selected.id} />
-              <TaskDiscussion key={selected.id} id={selected.id} company={companyId}
+              <TaskDiscussion orderId={selected.order_id} estimate={selected.estimated_hours} disabled={!!selected.completed_at||getTaskStatusDefinition(selected.status,statuses).stage==="blocked"} key={selected.id} id={selected.id} company={companyId}
                 title={selected.title} name={person(selected)} assignee={selected.assigned_to}
                 commentsReadOnly={readOnly} readOnly={readOnly||(!admin&&selected.assigned_to!==userId)} />
             </>
