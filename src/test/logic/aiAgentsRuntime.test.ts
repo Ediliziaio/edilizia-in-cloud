@@ -77,16 +77,21 @@ describe("post-call atomic settlement", () => {
 });
 
 describe("outbound handler rejects false starts", () => {
-  function outbound() {
+  function outbound(lines = [{ elevenlabs_phone_id: "phone", provider: "telnyx" }]) {
     const db = database(q => ({ data: q.table === "ai_agents_v2"
       ? { id: "agent", nome: "Agent", stato: "attivo", elevenlabs_agent_id: "remote" }
-      : q.table === "ai_phone_numbers_v2" ? { elevenlabs_phone_id: "phone", provider: "telnyx" } : null, error: null }));
+      : q.table === "ai_phone_numbers_v2" ? lines : null, error: null }));
     const app = runtime("supabase/functions/initiate-outbound-call/index.ts", db, {
       outboundVoiceRequest, saldoVoce: async () => ({ spendibile: 10, bloccato: false }),
       SOGLIA_MINIMA_CHIAMATA_EUR: 0.1,
     });
     return { db, app, body: { company_id: company, agent_id: "agent", phone_number: "+390000000001", skip_subscription_check: true } };
   }
+  it("requires a choice before contacting a provider with multiple active lines", async () => {
+    const { app, body } = outbound(["first", "second"].map(elevenlabs_phone_id => ({ elevenlabs_phone_id, provider: "telnyx" })));
+    expect((await app.run(body)).status).toBe(400);
+    expect(app.fetch).not.toHaveBeenCalled();
+  });
   it("a provider refusal cannot create a call placeholder or success", async () => {
     const { db, app, body } = outbound();
     app.fetch.mockResolvedValue(response({ success: false }));
