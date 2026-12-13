@@ -91,6 +91,7 @@ export interface VoceImport {
   motivo?: string;
   /** Una riga di contesto quando si importa lo stesso (fattura da completare). */
   nota?: string;
+  numeriSimili?: string[];
   inclusa: boolean;
   xml?: XmlDaImportare;
   /** Documenti emessi contenuti nello stesso file, importati insieme. */
@@ -126,6 +127,49 @@ export function chiaveFattura(contenuto: string, direzione: DirezioneFattura): s
   const id = identitaFattura(contenuto);
   if (!id) return null;
   return direzione === "attiva" ? `E|${chiaveEmessa(id.numero, id.data)}` : chiaveRicevuta(id.cedente, id.numero, id.data);
+}
+
+// Il numero diverso resta un documento distinto. Confrontiamo il corpo solo
+// per ricevute dello stesso giorno e importo, senza leggere di nuovo l’intero lotto.
+function segnalaSomiglianze(voci: VoceImport[], parser: { parseFromString(xml: string, tipo: string): unknown }) {
+  const candidati = new Map<string, VoceImport[]>();
+  for (const v of voci) {
+    if (!v.xml || v.dati?.direzione !== "passiva" || !v.dati.numero || !v.dati.data || !(v.dati.totale > 0)) continue;
+    const k = JSON.stringify([v.dati.data,v.dati.totale]);
+    const gruppo = candidati.get(k) ?? [];
+    gruppo.push(v);
+    candidati.set(k,gruppo);
+  }
+  for (const gruppo of candidati.values()) {
+    if (gruppo.length < 2) continue;
+    const firme = new Map<string, VoceImport[]>();
+    for (const v of gruppo) {
+      const doc = parser.parseFromString(senzaPrefissi(v.xml!.contenuto),"text/xml") as Document | null;
+      if (!doc?.getElementsByTagNameNS) continue;
+      const corpi = doc.getElementsByTagNameNS("*","FatturaElettronicaBody");
+      if (corpi.length !== 1) continue;
+      const corpo = corpi[0];
+      const id = (tag: string) => {
+        const iva = doc.getElementsByTagNameNS("*",tag)[0]?.getElementsByTagNameNS("*","IdFiscaleIVA")[0];
+        const paese = iva?.getElementsByTagNameNS("*","IdPaese")[0]?.textContent?.trim();
+        const codice = iva?.getElementsByTagNameNS("*","IdCodice")[0]?.textContent?.trim();
+        return paese && codice ? [paese,codice] : null;
+      };
+      const a = id("CedentePrestatore"), b = id("CessionarioCommittente");
+      if (!a || !b || !corpo.getElementsByTagNameNS("*","DettaglioLinee").length) continue;
+      const campi = Array.from(corpo.getElementsByTagNameNS("*","*"))
+        .filter(x => !x.childElementCount && !["Numero","NumeroFatturaPrincipale","Attachment"].includes(x.localName))
+        .map(x => [x.parentElement?.localName,x.localName,x.textContent?.trim()]);
+      const k = JSON.stringify([a,b,campi]);
+      const elenco = firme.get(k) ?? [];
+      elenco.push(v);
+      firme.set(k,elenco);
+    }
+    for (const simili of firme.values()) {
+      const numeri = [...new Set(simili.map(v=>v.dati!.numero))];
+      if (numeri.length > 1) for (const v of simili) v.numeriSimili = numeri;
+    }
+  }
 }
 
 /**
@@ -194,6 +238,7 @@ export function costruisciVoci(
     return { id: `xml-${i}`, nome: f.nome, origine: "xml", dati, stato: "pronta", inclusa: true, xml: f };
   });
 
+  segnalaSomiglianze(voci,parser);
   for (const [i, s] of scartati.entries()) {
     voci.push({ id: `scarto-${i}`, nome: s.nome, origine: "xml", dati: null, stato: "errore", motivo: s.motivo, inclusa: false });
   }

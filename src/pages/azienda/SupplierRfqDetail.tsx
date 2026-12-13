@@ -389,8 +389,8 @@ export default function SupplierRfqDetail() {
             ) : (
               <div className="divide-y rounded-md border">
                 {items.map((it, n) => (
-                  <div key={it.id} className="flex items-center gap-2 px-2 py-1.5">
-                    <span className="w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{n + 1}</span>
+                  <div key={it.id} className="flex items-start gap-2 px-2 py-1.5">
+                    <span className="mt-2 w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{n + 1}</span>
                     <CampoVoceRdo campo="descrizione" valore={it.descrizione} disabled={!modificabile} onSave={value=>updateItem.mutateAsync({id:it.id,updates:{descrizione:value}})} />
                     <CampoVoceRdo campo="quantita" valore={Number(it.quantita)} disabled={!modificabile} onSave={value=>updateItem.mutateAsync({id:it.id,updates:{quantita:value}})} />
                     <CampoVoceRdo campo="unita_misura" valore={it.unita_misura ?? "pz"} disabled={!modificabile} onSave={value=>updateItem.mutateAsync({id:it.id,updates:{unita_misura:value}})} />
@@ -450,7 +450,7 @@ export default function SupplierRfqDetail() {
                   <tbody>
                     {items.map((it) => (
                       <tr key={it.id} className="border-b">
-                        <td className="p-2 pl-3">{it.descrizione}{it.misure_testo && <span className="mt-0.5 block whitespace-pre-line text-xs text-muted-foreground">{it.misure_testo}</span>}</td>
+                        <td className="p-2 pl-3"><span className="block whitespace-pre-wrap">{it.descrizione}</span>{it.misure_testo && <span className="mt-0.5 block whitespace-pre-line text-xs text-muted-foreground">{it.misure_testo}</span>}</td>
                         <td className="p-2 text-right text-slate-500">
                           {Number(it.quantita).toLocaleString(intlCampo())} {it.unita_misura ?? tTesto("pz")}
                         </td>

@@ -144,6 +144,7 @@ function CorpoImport({ companyId, partitaIvaAzienda, onChiudi, onImportate, onPd
     });
   }, []);
 
+  const simili = voci.filter(v => v.numeriSimili && v.inclusa);
   const conto = useMemo(() => contaVoci(voci), [voci]);
   // Prima quelle da importare, poi le già presenti, in fondo quelle che non si
   // leggono: su trecento file è l'unico modo di vedere subito cosa conta.
@@ -456,6 +457,10 @@ function CorpoImport({ companyId, partitaIvaAzienda, onChiudi, onImportate, onPd
 
         {fase === "elenco" && (
           <div className="space-y-3">
+            {simili.length > 0 && <p role="status" className="text-sm text-amber-800 dark:text-amber-300">
+              {t("Ricevute con numeri diversi e dati coincidenti. Controlla ordini e consegne prima di importare.")}{" "}
+              {Array.from(new Set(simili.flatMap(v => v.numeriSimili ?? []))).slice(0,8).join(", ")}
+            </p>}
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <Badge variant="default">{t("{incluse} da importare", { incluse: String(documentiInclusi) })}</Badge>
               {conto.daCompletare > 0 && <Badge variant="secondary">{t("{daCompletare} da completare", { daCompletare: String(conto.daCompletare ?? "") })}</Badge>}
@@ -532,6 +537,9 @@ function CorpoImport({ companyId, partitaIvaAzienda, onChiudi, onImportate, onPd
                       </p>
                     )}
                     {v.xml?.firmato && <p className="text-xs text-muted-foreground">{t("File P7M: la firma e l'invio allo SDI non sono stati verificati.")}</p>}
+                    {v.numeriSimili && <p className="text-xs text-amber-800 dark:text-amber-300">
+                      {t("Confronta con la fattura")} {v.numeriSimili.filter(n => n !== v.dati?.numero).slice(0,4).join(", ")}
+                    </p>}
                     {v.nota && !v.documentiXml && <p className="text-xs text-muted-foreground">{v.nota}</p>}
                     {v.motivo && (
                       <p className="text-xs text-destructive">

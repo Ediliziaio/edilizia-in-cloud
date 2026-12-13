@@ -250,7 +250,7 @@ export function CollegamentiFattura({ fatturaId, companyId, puoModificare, numer
       <dt className="text-muted-foreground">DDT</dt>
       <dd className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {ddtVisti.map((d) => (
-          <span key={d.id} className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-1 [overflow-wrap:anywhere]">
+          <span key={d.id} className="inline-flex min-w-0 rounded-md border bg-muted/40 px-1.5 py-0.5 max-w-full flex-wrap items-center gap-1 [overflow-wrap:anywhere]">
             {d.ddt_ricezione_id ? <Link className="underline underline-offset-2" to={percorsoDocumentoGenerale(`/azienda/ddt/${d.ddt_ricezione_id}`, aspettoGenerale?.generaleId)}>{d.numero_ddt}</Link> : d.numero_ddt}
             {d.data_ddt && <span className="text-xs text-muted-foreground">{formatDateShort(d.data_ddt)}</span>}
             {puoModificare && <button type="button" className="text-muted-foreground hover:text-foreground" aria-label={t("Togli DDT {numero_ddt}", { numero_ddt: d.numero_ddt ?? "" })} title={t("Togli")} onClick={() => togliDdt.mutate(d.id)}><X className="h-3 w-3" /></button>}

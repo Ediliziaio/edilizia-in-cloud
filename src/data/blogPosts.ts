@@ -53,6 +53,142 @@ export { FLO_AVATAR };
 
 const blogPostsBase: BlogPost[] = [
 {
+  "id": "eic-20261212-riconciliare-acquisti",
+  "slug": "riconciliare-ordine-ddt-fattura-fornitore",
+  "title": "Come testare un gestionale edile con due consegne parziali",
+  "excerpt": "Collauda un gestionale edile con due DDT, due fatture e un pagamento. Verifica costi, quantità residue e quanto resta da pagare.",
+  "category": "Gestione Cantieri",
+  "tags": [
+    "test gestionale edile",
+    "consegne parziali",
+    "costi commessa"
+  ],
+  "readTime": 11,
+  "coverImage": "/blog/covers/riconciliare-ordine-ddt-fattura-fornitore.jpg",
+  "content": [
+    {
+      "type": "intro",
+      "body": "Per testare un gestionale edile sugli acquisti di cantiere, inserisci un ordine fittizio, due consegne parziali e due fatture. Abbina le righe per commessa e materiale, verifica quantità e prezzi separatamente e contabilizza una sola volta la parte consegnata e fatturata. Dopo una consegna parziale, devi poter leggere insieme tre informazioni: quanto materiale manca, quale costo è già entrato nella commessa e quanto resta da pagare. Se il programma le mescola, un documento registrato correttamente può comunque produrre un margine sbagliato."
+    },
+    {
+      "type": "section",
+      "body": "Il controllo più utile è una prova con una seconda consegna e una fattura che non coincide al centesimo con l’ordine. La prima verifica ti dice se il gestionale sa ricordare il passato della fornitura. La seconda fa emergere come tratta una differenza: la lascia visibile, la attribuisce senza spiegazioni oppure la perde. Puoi fare la stessa prova su un foglio di lavoro, in una demo o in un ambiente di formazione. Non richiede fatture reali, movimenti di magazzino effettivi o invii a fornitori."
+    },
+    {
+      "type": "callout",
+      "body": "L’immagine di copertina è illustrativa e non ritrae una consegna reale."
+    },
+    {
+      "type": "section",
+      "body": "Il cantiere dimostrativo si chiama A. L’ufficio registra l’ordine O-17 per venti confezioni dello stesso materiale a 60 euro l’una. Il valore di riferimento è 1.200 euro. Non aggiungere IVA, sconti, anticipi o variazioni di misure: qui tutti gli importi sono al netto dell’IVA e servono a verificare il flusso interno, non a simulare un documento fiscale. Specifica anche che l’unità è la confezione, non il pezzo contenuto nella confezione. È una differenza piccola solo sulla carta: una conversione sbagliata rende inutile qualsiasi riconciliazione successiva.",
+      "heading": "Imposta un ordine di cui conosci già il risultato"
+    },
+    {
+      "type": "section",
+      "body": "All’inizio il gestionale dovrebbe mostrare venti confezioni ordinate e nessuna ricevuta. I 1.200 euro sono un impegno di acquisto nella convenzione di questa prova. Non c’è ancora un costo da consegna, non c’è un debito risultante da una fattura e non è uscito denaro. Alcuni sistemi mostrano un costo previsto già in questa fase: va bene se l’etichetta lo rende chiaro e quel numero non passa per un costo definitivo. Annotalo prima di continuare. Se non riesci a capire che cosa rappresenta una colonna a ordine appena inserito, chiedi di definirla prima di leggere il margine."
+    },
+    {
+      "type": "section",
+      "body": "Il primo documento di trasporto, D-31, riporta dieci confezioni per il cantiere A. Dopo averlo registrato, chiedi al programma quante confezioni aspetta ancora e da quale ordine. La risposta è dieci su O-17. Il costo provvisorio del consegnato, se la tua vista lo valorizza al prezzo dell’ordine, è 600 euro. Restano 600 euro di materiale ordinato non ancora consegnato. La somma dei due dà ancora 1.200 euro di esposizione prevista per questa fornitura, non 1.800. L’acquisto non è diventato più caro perché esistono due documenti.",
+      "heading": "Registra dieci confezioni, non tutto l’ordine"
+    },
+    {
+      "type": "section",
+      "body": "Il modo più semplice per accorgersi dell’errore è guardare le righe da cui nasce il totale. Prima c’era un ordine da venti confezioni. Dopo la consegna ci sono dieci confezioni in uno stato nuovo e dieci nello stato precedente. Se il prospetto somma ancora tutte le venti ordinate e poi aggiunge le dieci ricevute, descrive trenta confezioni. Non correggere il totale con una rettifica manuale finché non hai capito quale fonte sta alimentando la vista. L’errore tornerebbe con il documento successivo e il collega non saprebbe spiegare da dove nasce."
+    },
+    {
+      "type": "section",
+      "body": "La prima fattura di prova, F-09, vale 600 euro per le dieci confezioni di D-31. Non registra nuovi materiali: documenta economicamente le confezioni già ricevute. Abbina la fattura alle righe del DDT, verifica prezzo e quantità, poi rileggi la commessa. Per la parte consegnata, il costo passa dalla stima da DDT al valore confermato dalla fattura. Rimane 600 euro, non sale a 1.200. Le dieci confezioni non ricevute restano separate. La fattura aperta è 600 euro; finché non simuli un pagamento, l’uscita di cassa resta zero.",
+      "heading": "Abbina la prima fattura senza far ricomparire il costo"
+    },
+    {
+      "type": "section",
+      "body": "Una schermata può mostrare contemporaneamente il totale dei DDT e il totale delle fatture: quei due numeri rispondono a domande diverse. La prova fallisce se il riepilogo usato per il margine li somma per la stessa riga. Fallisce anche se l’abbinamento cancella il riferimento al DDT e non puoi più risalire al luogo della consegna. Per verificare, apri la voce a commessa da 600 euro e chiedi a una seconda persona di ritrovare ordine, consegna e fattura senza usare il registro di chi ha eseguito la prova. Una cifra giusta ma non ricostruibile non basta a chiudere una contestazione interna."
+    },
+    {
+      "type": "section",
+      "body": "Il secondo DDT, D-44, consegna le altre dieci confezioni. Prima della seconda fattura hai ricevuto tutto: l’ordine non ha più un residuo di quantità. A questo punto metà della fornitura è fatturata per 600 euro e metà è ricevuta ma ancora valorizzata provvisoriamente a 600 euro. Poi arriva F-16: dieci confezioni a 60 euro, più 48 euro di trasporto non presenti nell’ordine iniziale. Il totale della nuova fattura è 648 euro. L’ordine resta 1.200 euro, mentre il totale delle due fatture è 1.248 euro.",
+      "heading": "Aggiungi la seconda consegna e una riga inattesa"
+    },
+    {
+      "type": "section",
+      "body": "Per l’esercizio, stabilisci che i 48 euro siano una spesa direttamente riferibile al cantiere A, ma chiedi all’ufficio di confermarlo prima dell’attribuzione. Prima della conferma il sistema dovrebbe lasciarti vedere la riga da decidere; dopo la conferma il costo della fornitura diventa 1.248 euro. La differenza di 48 euro è reale nel caso ipotetico e deve poter essere riletta. Non è lecito far quadrare la schermata alzando il prezzo delle confezioni di nascosto. Il prossimo preventivo allora userebbe un prezzo unitario diverso senza sapere se l’aumento riguarda il materiale oppure il trasporto."
+    },
+    {
+      "type": "section",
+      "body": "Se la spesa non fosse riconosciuta o riguardasse più cantieri, non forzare l’esito di questo esempio. Lasciala in verifica o applica il criterio di ripartizione approvato dall’azienda. Conserva la fattura con il suo totale e distingui il documento ricevuto dalla decisione interna sulle singole righe. Sono due evidenze che possono cambiare in momenti distinti."
+    },
+    {
+      "type": "section",
+      "body": "Ora simula soltanto il pagamento di F-09, pari a 600 euro, senza pagare F-16. Il costo confermato attribuito alla commessa rimane 1.248 euro. Le fatture registrate sommano sempre 1.248 euro. L’importo pagato diventa 600 euro e il residuo da pagare è 648 euro. L’ordine continua a risultare interamente consegnato. Se il costo del cantiere scende quando saldi una fattura, una vista sta leggendo i pagamenti al posto del costo; se lo scadenzario continua a mostrare l’intero debito, il pagamento non ha aggiornato la partita che stai osservando oppure stai leggendo una vista con un filtro diverso.",
+      "heading": "Esegui lo stesso controllo dopo un pagamento"
+    },
+    {
+      "type": "section",
+      "body": "Annota la data a cui stai leggendo i totali. A fine mese può essere corretto vedere un documento ricevuto ma un pagamento non ancora avvenuto. È altrettanto corretto osservare un importo diverso nella settimana successiva. La domanda non è se tutte le schermate mostrano lo stesso numero: è se ciascuna usa la stessa data di riferimento e spiega quale parte del percorso misura. Per evitarlo nella prova, usa il medesimo giorno di lettura e registrazioni ordinate, poi ripeti prima e dopo il pagamento."
+    },
+    {
+      "type": "section",
+      "body": "Dopo l’ordine: 20 confezioni da ricevere, zero consegnate, nessuna fattura. Dopo D-31: 10 da ricevere, 10 consegnate, 600 euro di valore provvisorio da consegna. Dopo F-09: 10 da ricevere, 600 euro di costo fatturato, 600 euro da pagare e nulla pagato. Dopo D-44: nessuna da ricevere, 600 euro fatturati e altri 600 euro ricevuti non fatturati. Dopo F-16 e l’approvazione del trasporto: 1.248 euro di costo confermato, compresi i 48 euro separati. Alla fine, dopo il pagamento: 600 euro pagati e 648 euro ancora aperti.",
+      "heading": "Tieni una riga di controllo per ogni passaggio"
+    },
+    {
+      "type": "section",
+      "body": "Riporta ogni stato accanto all’identificativo del documento che lo ha causato. Aggiungi un campo per scrivere chi ha verificato l’eccezione del trasporto, quando e su quale evidenza. In un sistema semplice può essere un commento con il collegamento alla riga. In un gestionale con esportazione, verifica che il riferimento sopravviva nel file che userà il controllo di gestione. Il test perde valore se il totale corretto compare solo durante la demo e poi l’estrazione obbliga l’ufficio a ricostruire gli incroci."
+    },
+    {
+      "type": "section",
+      "body": "Prima prova: riproponi la stessa copia di D-31. Non inviare e non contabilizzare alcun documento reale. Il risultato atteso è un avviso oppure una verifica prima della conferma, perché il documento e le sue righe sono già stati acquisiti. Duplicare la registrazione non deve produrre un secondo ricevimento per lo stesso DDT o chiudere l’ordine in anticipo. Se il programma non ha una protezione automatica, individua una procedura ripetibile: chi controlla, quale riferimento confronta e dove annota che la copia non va registrata. Non basta dire che l’operatore farà attenzione.",
+      "heading": "Fai due prove negative prima di completare il collaudo"
+    },
+    {
+      "type": "section",
+      "body": "Seconda prova: lascia D-44 associato a un cantiere B di fantasia. L’ordine non prova da solo che il materiale sia arrivato ad A. Anche la sola corrispondenza tra gli importi non risolve il luogo di consegna. Imposta il risultato atteso: la discordanza deve essere visibile e l’attribuzione deve restare da verificare finché non viene chiarita. Se un materiale è stato fisicamente trasferito, spiega il trasferimento con l’evidenza prevista dalla tua procedura. Evita di cambiare il cantiere sul documento soltanto per forzare il pareggio. Rimetti poi la prova nel caso base in cui entrambe le consegne spettano ad A."
+    },
+    {
+      "type": "section",
+      "body": "Una lettura automatica dei documenti è utile se propone quantità, riferimento e prezzo con la possibilità di confrontarli alla fonte. Una cifra pulita estratta dal PDF non dimostra l’abbinamento corretto. Per giudicare l’utilità dell’automazione, guarda soprattutto che cosa accade alle due prove negative. Un documento tranquillo insegna poco; una consegna che punta al cantiere sbagliato mostra se una persona può vedere il dubbio prima che il costo finisca nel posto sbagliato."
+    },
+    {
+      "type": "section",
+      "body": "Tratta come bloccanti il doppio costo, la somma di pagamenti e costi nella vista sbagliata e un trasferimento automatico tra cantieri che non lascia evidenza. Tratta come difetto da risolvere anche l’impossibilità di spiegare perché i 48 euro sono entrati su A. Un clic in più per aprire il DDT, invece, è un problema di usabilità: conta se tocca centinaia di righe, ma non ha lo stesso peso di un consuntivo alterato. Tenere separate le due valutazioni aiuta quando l’interfaccia più veloce non è quella più affidabile.",
+      "heading": "Decidi quali errori sono bloccanti"
+    },
+    {
+      "type": "section",
+      "body": "Ripeti il test con due persone: una registra le consegne, l’altra controlla fatture e costi. Chiedi a entrambe di indicare, senza consultarsi, quante confezioni mancano, quale fattura è aperta e quanto pesa la fornitura nel costo di A. Se le risposte divergono, confronta schermata, filtro e significato dei campi prima di cambiare procedura. Spesso si scopre che una persona legge una vista gestionale provvisoria e l’altra una vista amministrativa per data fattura. Il chiarimento deve restare disponibile anche dopo la prova, sotto forma di descrizione della vista o regola interna consultabile."
+    },
+    {
+      "type": "section",
+      "body": "Mostra al fornitore del software la scheda con l’ordine e i due DDT. Tieni da parte la riga di trasporto e introducila al momento della seconda fattura. Il compito è semplice: arrivare a 1.248 euro a commessa e a 648 euro ancora da pagare dopo il pagamento della sola F-09, con zero confezioni da ricevere e documenti originari rintracciabili. Chiedi di riaprire la commessa a prova ultimata, con un’altra sessione o dopo aver ricaricato la pagina, per distinguere una visualizzazione provvisoria da uno stato salvato. Se c’è un’esportazione destinata all’ufficio, ripeti il controllo anche lì.",
+      "heading": "Porta un solo risultato nella demo del gestionale"
+    },
+    {
+      "type": "section",
+      "body": "Se oggi lavori su più file, esegui lo stesso caso sul foglio attuale e misura quante informazioni devi ridigitare. Tieni distinti il tempo per scrivere una riga e quello per risolvere l’eccezione: nel lavoro reale il secondo può pesare molto più del primo. Non trasformare il risultato di una singola simulazione in una promessa di risparmio. Usalo per decidere che cosa provare con i referenti, quali permessi servono e chi accetterà il nuovo flusso. Il criterio più utile è che il numero giusto sia leggibile senza chiedere a chi lo ha inserito di spiegarlo a voce."
+    },
+    {
+      "type": "section",
+      "body": "Per contestualizzare i documenti puoi partire dalla [guida ai DDT di cantiere](/blog/ddt-cantiere-digitale/) e dalla [pagina sugli ordini di acquisto](/funzionalita/ordini-acquisto/). La prima spiega il documento; la seconda presenta il modulo del sito che ospita questa guida. Il caso numerico qui sopra è un esercizio e non attesta che una funzione o una configurazione specifica abbia superato il test. Prima di adottare un flusso, verifica nello stesso ambiente che useranno l’ufficio e il cantiere."
+    },
+    {
+      "type": "section",
+      "body": "Questo caso isola un solo materiale, un solo fornitore e un solo cantiere destinatario. Non lo usare come esito generale per resi, anticipi, note di credito, ritenute, trasporti comuni o conversioni fra pezzi e confezioni. Aggiungi una variabile alla volta: se introduci un reso, indica quantità e documento attesi prima di verificare il costo; se introduci una seconda commessa, scrivi a chi spettano le righe prima di registrare una fattura unica. Così un errore nuovo non può essere nascosto da una seconda modifica che casualmente lo compensa.",
+      "heading": "Quando serve una prova più ampia"
+    },
+    {
+      "type": "section",
+      "body": "Quando la prova base passa, salva il caso con la data e con la configurazione usata. Dopo un cambio di piano, una migrazione o una nuova regola di importazione degli acquisti, puoi rifarlo senza ricominciare daccapo. Il risultato che deve restare stabile non è la posizione di un pulsante: è la possibilità di spiegare quante confezioni sono state ricevute, quale costo appartiene ad A e perché solo 648 euro devono ancora uscire."
+    }
+  ],
+  "publishedAt": "2026-12-12",
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  }
+},
+{
   "id": "seo-20261117-varianti",
   "slug": "registro-varianti-cantiere-versioni-costi",
   "title": "Registro varianti di cantiere: versioni, quantità e costi",

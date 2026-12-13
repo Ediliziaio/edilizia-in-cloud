@@ -35,6 +35,7 @@ const somma = (rows: Record<string, string | number | null>[], key: string) => {
 };
 const cause: Record<string, string> = {
   calendario: "Calendario o assunzione da completare", giornata_mancante: "Giornata senza registrazione",
+  rapportino_da_consolidare: "Ore di cantiere da consolidare in giornata HR",
   giornata_hr: "Giornata HR da verificare", timbratura_orfana: "Timbratura da consolidare",
   richiesta: "Richiesta HR in attesa", assenza_rapportino: "Ore di cantiere su giornata di assenza",
   rapportino_attesa: "Rapportino in attesa", rapportino_senza_persona: "Ore senza nominativo",
@@ -82,6 +83,7 @@ function costruisciPacchetto(input: InputPacchettoHr): HrExportPackage {
   const notes = [
     "Le anagrafiche riportano i dati attualmente presenti nel profilo. Le registrazioni riguardano il periodo indicato.",
     "Le ore HR e le ore dei cantieri sono fonti distinte: non vanno sommate fra loro.",
+    "Le giornate rilevate dai soli rapportini di cantiere sono riportate con le loro ore, ma senza valore HR: vanno consolidate prima della chiusura del mese.",
     "I campi mancanti restano vuoti. Le causali e i dati segnalati richiedono verifica.",
   ];
   const cfMancanti = people.filter(p => !p.codice_fiscale?.trim()).length;
@@ -97,42 +99,56 @@ function costruisciPacchetto(input: InputPacchettoHr): HrExportPackage {
     const g = cella.giornata;
     if (g && (g.company_id !== companyId || g.profilo_id !== r.persona.id || g.data !== data)) throw new Error("Giornata non coerente con l’azienda o la persona del prospetto.");
     const richieste = cella.richieste.filter(x => x.stato === "approvata");
-    if (!g && !richieste.length && !cella.timbrature.length) continue;
+    // Una giornata con sole ore di cantiere è comunque una giornata lavorata: va nel
+    // prospetto, dichiarata come non consolidata, non taciuta.
+    if (!g && !richieste.length && !cella.timbrature.length && !cella.oreCantiere.length) continue;
     const totale = numero(g?.ore_lavorate), extra = numero(g?.ore_straordinario);
     const valido = totale != null && extra != null && extra <= totale;
     const motivi = anomalieCella(cella, oggi);
     if (!g) motivi.push("Giornata HR da consolidare");
     if (g && !valido) motivi.push("Ore ordinarie o straordinarie da verificare");
     const richiestaSingola = richieste.filter(x => x.data_inizio === data && x.data_fine === data);
+    const arrotonda = (n: number) => Math.round(n * 100) / 100;
+    const cantiereApprovate = arrotonda(cella.oreCantiere.filter(x => !x.pending).reduce((n, x) => n + x.hours, 0));
+    const cantiereAttesa = arrotonda(cella.oreCantiere.filter(x => x.pending).reduce((n, x) => n + x.hours, 0));
     giornate.push({ profiloId: r.persona.id, cognome: r.persona.cognome, nome: r.persona.nome,
       data, ordinarie: valido ? Math.round((totale - extra) * 100) / 100 : null,
       straordinarie: extra, totale, causale: g ? statoPresenzaHr(g.stato).label : richieste.map(x => statoPresenzaHr(x.tipo).label).join(", ") || "Da consolidare",
       oreCausale: richiestaSingola.length === 1 ? numero(richiestaSingola[0].ore_richieste) : null,
-      fonte: g ? "Giornata HR consolidata" : "Da consolidare", verifica: [...new Set(motivi)].join(" · "),
-      registrata: g ? 1 : 0, segnalata: motivi.length ? 1 : 0 });
+      cantiere: cella.oreCantiere.length ? cantiereApprovate : null,
+      cantiereAttesa: cella.oreCantiere.length ? cantiereAttesa : null,
+      fonte: g ? "Giornata HR consolidata" : cella.oreCantiere.length ? "Rilevata dai rapportini di cantiere" : "Da consolidare",
+      verifica: [...new Set(motivi)].join(" · "),
+      registrata: g ? 1 : 0, rilevata: 1, segnalata: motivi.length ? 1 : 0 });
   }
   if (recipient === "consulente" || recipient === "commercialista") {
     const sommaPerPersona = (key: string, label: string): HrExportColumn => ({ ...col(key, label, "number", 18),
-      sumIf: { sourceTable: "Giornate", sourceMatchKey: "profiloId", sourceValueKey: key === "giornate" ? "registrata" : key === "verifiche" ? "segnalata" : key, matchKey: "profiloId" } });
+      sumIf: { sourceTable: "Giornate", sourceMatchKey: "profiloId", sourceValueKey:
+        key === "giornate" ? "registrata" : key === "rilevate" ? "rilevata" : key === "verifiche" ? "segnalata" : key, matchKey: "profiloId" } });
     const riepilogo = fields.map(p => {
       const giorni = giornate.filter(g => g.profiloId === p.profiloId);
       return { profiloId: p.profiloId, cognome: p.cognome, nome: p.nome, codiceFiscale: p.codiceFiscale,
-        giornate: giorni.reduce((n, g) => n + Number(g.registrata), 0), ordinarie: somma(giorni, "ordinarie"),
+        giornate: giorni.reduce((n, g) => n + Number(g.registrata), 0),
+        rilevate: giorni.length, ordinarie: somma(giorni, "ordinarie"),
         straordinarie: somma(giorni, "straordinarie"), totale: somma(giorni, "totale"), verifiche: giorni.reduce((n, g) => n + Number(g.segnalata), 0) };
     });
     tables.push({ name: "Riepilogo", title: "Riepilogo presenze per il periodo", columns: [id, ...nome,
-      col("codiceFiscale", "Codice fiscale", "text", 23), sommaPerPersona("giornate", "Giornate HR"),
+      col("codiceFiscale", "Codice fiscale", "text", 23),
+      sommaPerPersona("rilevate", "Giornate rilevate"), sommaPerPersona("giornate", "Di cui consolidate HR"),
       sommaPerPersona("ordinarie", "Ore ordinarie"), sommaPerPersona("straordinarie", "Straordinari inclusi"),
       sommaPerPersona("totale", "Ore HR totali"), sommaPerPersona("verifiche", "Giornate segnalate")], rows: riepilogo,
-      totalKeys: ["giornate", "ordinarie", "straordinarie", "totale", "verifiche"] });
+      totalKeys: ["rilevate", "giornate", "ordinarie", "straordinarie", "totale", "verifiche"] });
     tables.push({ name: "Giornate", title: "Dettaglio giornaliero delle presenze", columns: [id, ...nome,
       col("data", "Data", "date", 16), col("ordinarie", "Ore ordinarie", "number", 18),
       col("straordinarie", "Straordinari inclusi", "number", 20), col("totale", "Ore HR totali", "number", 18),
       col("causale", "Causale", "text", 22), col("oreCausale", "Ore causale documentate", "number", 23),
-      col("fonte", "Fonte", "text", 26), col("verifica", "Da verificare", "text", 45),
+      col("cantiere", "Ore rilevate dai cantieri", "number", 24),
+      col("cantiereAttesa", "Di cui da approvare", "number", 21),
+      col("fonte", "Fonte", "text", 32), col("verifica", "Da verificare", "text", 45),
       { ...col("registrata", "Giornata HR registrata", "number"), hidden: true },
+      { ...col("rilevata", "Giornata rilevata", "number"), hidden: true },
       { ...col("segnalata", "Giornata segnalata", "number"), hidden: true }], rows: giornate,
-      totalKeys: ["ordinarie", "straordinarie", "totale"] });
+      totalKeys: ["ordinarie", "straordinarie", "totale", "cantiere", "cantiereAttesa"] });
   }
   if (recipient === "cantiere" || recipient === "commercialista") {
     notes.push("Le ore in attesa richiedono approvazione o completamento della valorizzazione nel registro di cantiere.");

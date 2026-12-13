@@ -79,3 +79,18 @@ export function commessaFinale(
   if (proposta) return { orderId: proposta.order_id, confidenza: 0.6, motivo: proposta.motivo };
   return { orderId: ai.orderId, confidenza: ai.confidenza, motivo: null };
 }
+
+/** Le regole sui codici leggono l'intero documento. Il modello riceve solo
+ * un campione e non può risolvere da solo una scelta incompleta. */
+export function coperturaClassificazione(righe: unknown, ordini: readonly unknown[]) {
+  const totale = Array.isArray(righe) ? righe.length : 0;
+  const escluse = Math.max(0, totale - 15);
+  const fuori = Math.max(0, ordini.length - 25);
+  return {
+    righe: Array.isArray(righe) ? righe.slice(0,15) : null,
+    righeEscluse: escluse, ordiniEsclusi: fuori,
+    avviso: escluse || fuori
+      ? "Campione incompleto. Righe escluse " + escluse + ", commesse escluse almeno " + fuori + ". Verifica la proposta."
+      : null,
+  };
+}

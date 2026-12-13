@@ -117,7 +117,11 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
 
   // `?? []` dentro le dipendenze darebbe un array nuovo a ogni render, e i due
   // conti si rifarebbero sempre.
-  const righe = useMemo(() => coda.data?.righe ?? [], [coda.data]);
+  // Le distinte Ri.Ba. non sono «uscite senza documento»: hanno le loro rate e
+  // stanno in «Distinte e addebiti» (11/12/2026).
+  const tutteLeRighe = useMemo(() => coda.data?.righe ?? [], [coda.data]);
+  const righe = useMemo(() => tutteLeRighe.filter((r) => esitoProposta(r) !== "riba"), [tutteLeRighe]);
+  const distinteAltrove = tutteLeRighe.length - righe.length;
   const riepilogo = useMemo(() => riepilogoCoda(righe), [righe]);
   const gruppi = useMemo(() => gruppiRicorrenti(righe), [righe]);
 
@@ -199,7 +203,6 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
     { chiave: "chiudibile", quante: riepilogo.chiudibili, importo: riepilogo.totaleChiudibili },
     { chiave: "piu_candidati", quante: riepilogo.piuCandidati },
     { chiave: "somma_rate", quante: riepilogo.sommaRate },
-    { chiave: "riba", quante: riepilogo.riba, importo: riepilogo.totaleRiba },
     { chiave: "senza_documento", quante: riepilogo.senzaDocumento, importo: riepilogo.totaleSenzaDocumento },
   ];
 
@@ -222,6 +225,12 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
         <p className="text-[11px] text-muted-foreground">
           {t("Soldi usciti dal conto che non risultano pagare niente. Ogni riga è un pagamento che non abbiamo registrato, oppure una fattura che non ci è mai arrivata: in quel caso questo movimento è l'unica traccia che esista. In ordine di importo: si parte dai pezzi grossi.")}
         </p>
+
+        {distinteAltrove > 0 && (
+          <p className="text-[11px] text-muted-foreground">
+            {t("{n} addebiti di distinte Ri.Ba. sono in «Distinte e addebiti», qui sopra.", { n: String(distinteAltrove) })}
+          </p>
+        )}
 
         {/* Quello che la coda dice senza che nessuno apra niente. */}
         <div className="flex flex-wrap gap-1.5">

@@ -1,5 +1,7 @@
+import { verificaPianoRicevuta } from "@/lib/fatturazione/verificaPianoRicevuta";
+import { StatoFatturaChip, type ChipStato } from "./StatoFatturaChip";
 import { useSaldiRicevute } from "@/hooks/useSaldiRicevute";
-import { saldoRicevutaConfermato, statoSaldoRicevuta } from "@/lib/fatturazione/saldoDocumento";
+import { saldoRicevutaConfermato, conflittoPagamento, etichettaPagamento } from "@/lib/fatturazione/saldoDocumento";
 import { PagaRataDialog, type RataDaPagare } from "../scadenzario/PagaRataDialog";
 import { ScadenzaAMano } from "./ScadenzaAMano";
 import { statoConsentePagamentoRata } from "@/lib/fatturazione/rateFornitoriScadenzario";
@@ -24,6 +26,7 @@ import { DialogContentOperativo as DialogContent, SheetContentOperativo as Sheet
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { VerificaFatturaPill } from "@/components/fatturazione/VerificaFatturaPill";
+import { AbbinaPagamentoSegnato } from "@/components/fatturazione/AbbinaPagamentoSegnato";
 import { PagamentoRicevutaCella, TogliSaldoRicevuta, isNotaCreditoRicevuta } from "@/components/fatturazione/PagamentoRicevuta";
 import { ExpensePaymentDialog } from "@/components/orders/ExpensePaymentDialog";
 import { useContabilizzaPerPagare } from "@/hooks/useContabilizzaPerPagare";
@@ -239,7 +242,8 @@ export async function leggiDettaglio(fatturaId: string, companyId: string): Prom
   return {
     riparto,
     rateRegistrate: ((rateRegistrate.data ?? []) as Dettaglio["rateRegistrate"]).filter(r => r.stato !== "stornata"),
-    fattura: { ...f, errore_xml: erroreXml, pagata_il: pagamento.data?.pagata_il ?? f.pagata_il, rate_pagate: pagamento.data?.rate_pagate, rate_totali: pagamento.data?.rate_totali },
+    fattura: { ...f, errore_xml: erroreXml, pagata_il: pagamento.data ? pagamento.data.pagata_il : f.pagata_il,
+      data_segnata: f.pagata_il, rate_pagate: pagamento.data?.rate_pagate, rate_totali: pagamento.data?.rate_totali },
     ordini,
     costo: costo.data
       ? { id: costo.data.id, amount: costo.data.amount ?? null, category: costo.data.category ?? null, commessa: commessaDi(costo.data.orders), ripartito: allocazioni.length > 1,
@@ -440,6 +444,8 @@ function ContenutoRiepilogo({
       return null;
     }
   }, [f]);
+  const verificaPiano = verificaPianoRicevuta(f);
+  const totaleAssente = verificaPiano?.motivo === "totale" || xmlFattura?.totaleDichiarato === false;
   const righeXmlPerChiave = useMemo(() => {
     // Una posizione dell’array senza NumeroLinea non identifica una riga XML.
     const numeri = new Set((Array.isArray(f?.righe) ? f.righe : []).flatMap(r =>
@@ -504,6 +510,18 @@ function ContenutoRiepilogo({
         .join(", ")
     : "";
 
+  const conflittoSaldo = conflittoPagamento(saldoFattura, !!(f?.data_segnata || saldoFattura?.pagata_il))
+    || (!!f?.data_segnata && !saldoFattura?.stornata && Number(f.rate_pagate) < Number(f.rate_totali));
+  const statoPagamentoTesto = etichettaPagamento(saldoFattura, conflittoSaldo);
+  const chipStato: ChipStato[] = f && d ? [
+    ...(permessi.canViewCosts ? [{ chiave: "verifica", tono: fatturaVerificata({ stato: String(f.stato ?? ""), verifica_manuale: f.verifica_manuale ? String(f.verifica_manuale) : null }) ? "ok" as const : "avviso" as const,
+      testo: `${t("Verifica")}: ${fatturaVerificata({ stato: String(f.stato ?? ""), verifica_manuale: f.verifica_manuale ? String(f.verifica_manuale) : null }) ? t("Verificata") : t("Da verificare")}` },
+      { chiave: "costi", tono: d.costo ? "ok" as const : "avviso" as const, testo: `${t("Nei costi")}: ${d.costo ? t("Sì, contabilizzata") : t("Non ancora contabilizzata")}` }] : []),
+    ...(siPagaNelPannello && !nota && !nonSiPaga(String(f.tipo_documento ?? "")) ? [{ chiave: "pagamento", tono: saldata ? "ok" as const : "avviso" as const, testo: `${t("Pagamento")}: ${t(statoPagamentoTesto)}` }] : []),
+    ...(siPagaNelPannello && !nota && !saldata && scadenza?.data ? [{ chiave: "scadenza", tono: scadenza.data.slice(0, 10) < new Date().toISOString().slice(0, 10) ? "critico" as const : "neutro" as const,
+      testo: `${t("Scadenza pagamento")}: ${formatDateShort(scadenza.data)}${scadenza.data.slice(0, 10) < new Date().toISOString().slice(0, 10) ? ` · ${t("Scaduta")}` : ""}` }] : []),
+  ] : [];
+
   return (
     <>
     {vistaCompleta && <FatturaRicevutaCompletaDialog vista={vistaCompleta} onClose={() => setVistaCompleta(null)} onScaricaOriginale={scaricaOriginale} />}
@@ -543,6 +561,7 @@ function ContenutoRiepilogo({
             {f ? <>{nomeTipoDocumento(String(f.tipo_documento ?? ""))} n. {String(f.numero_fattura ?? "—")} · {t("emessa il {data}", { data: formatDateShort(String(f.data_fattura ?? "")) })}
               {f.data_ricezione_sdi ? ` · ${t("arrivata dallo SDI il {data}", { data: formatDateShort(String(f.data_ricezione_sdi)) })}` : ""}</> : t("Caricamento del documento")}
           </SheetDescription>
+          <StatoFatturaChip chip={chipStato} etichetta={t("Stato")} />
         </SheetHeader>
         <div className="commessa-modal-body">
         {isLoading || !f ? (
@@ -746,6 +765,16 @@ function ContenutoRiepilogo({
                   aria-pressed={mostraFornitore} onClick={() => { setContestoVisitato(true); setMostraFornitore(true); }}>{t("Totale fornitore")}</Button>
               </div>
               <div hidden={mostraFornitore} className="space-y-3">
+              {!nonSiPaga(String(f.tipo_documento ?? "")) && (verificaPiano || totaleAssente) && (
+                <div role="status" className="space-y-1 rounded-md border p-3 text-sm">
+                  <strong>{t("Verifica il piano prima di registrare pagamenti")}</strong>
+                  {totaleAssente && <p>{t("Totale non dichiarato o non disponibile. Confronta il riepilogo IVA e gli eventuali acconti.")}</p>}
+                  {verificaPiano?.motivo === "incompleto" && <p>{t("Il piano contiene importi mancanti o non validi.")}</p>}
+                  {verificaPiano?.motivo === "negativo" && <p>{t("Totale negativo su un documento diverso da una nota di credito. Verifica tipo e segno con il fornitore.")}</p>}
+                  {verificaPiano?.motivo === "zero" && <p>{t("Il piano indica zero a fronte di un importo positivo. Controlla quietanze, anticipi e compensazioni.")}</p>}
+                  {verificaPiano?.motivo === "differenza" && <p>{t("Differenza tra totale al netto delle trattenute e piano")}: {formatCurrency(verificaPiano.delta / 100)}. {t("Verifica arrotondamenti e accordi. La differenza non indica il saldo.")}</p>}
+                </div>
+              )}
               {saldoFattura && saldoFattura.dovuto != null && saldoFattura.pagato != null && saldoFattura.residuo != null && <ExpensePaymentSummary totale={Number(saldoFattura.dovuto)} pagato={Number(saldoFattura.pagato)} residuo={Number(saldoFattura.residuo)} />}
               {saldiFattura.isError && <p role="alert" className="text-xs text-destructive">{t("Pagamenti non disponibili.")} <Button variant="link" size="sm" onClick={() => void saldiFattura.refetch()}>{t("Riprova")}</Button></p>}
               {pagamentoCosto.isError && <p role="alert" className="text-xs text-destructive">{t("Pagamenti non disponibili.")} <Button variant="link" size="sm" onClick={() => void pagamentoCosto.refetch()}>{t("Riprova")}</Button></p>}
@@ -766,10 +795,12 @@ function ContenutoRiepilogo({
                 </>}
                 <dt className="text-muted-foreground">{t("Pagamento")}</dt>
                 <dd>
-                  <span>{t(statoSaldoRicevuta(saldoFattura))}</span>
-                  {statoSaldoRicevuta(saldoFattura) === "Pagata" && (saldoFattura?.data_saldo || saldoFattura?.pagata_il) && <span className="ml-2 text-xs text-muted-foreground">{t("Pagata il {data}", { data: formatDateShort(String(saldoFattura.data_saldo || saldoFattura.pagata_il)) })}</span>}
+                  <span>{t(statoPagamentoTesto)}</span>
+                  {conflittoSaldo && <span role="alert" className="block text-amber-800">{t("La data di saldo registrata non coincide con le rate o il residuo. Verifica le prove prima di pagare di nuovo.")}</span>}
+                  {statoPagamentoTesto === "Pagata" && (saldoFattura?.data_saldo || saldoFattura?.pagata_il) && <span className="ml-2 text-xs text-muted-foreground">{t("Pagata il {data}", { data: formatDateShort(String(saldoFattura.data_saldo || saldoFattura.pagata_il)) })}</span>}
                   {puoTogliereSaldo && <div className="mt-1 flex flex-wrap items-center gap-2">
                     <span className="text-xs text-amber-800 dark:text-amber-300">{t("Risulta pagata, ma nessun pagamento è registrato.")}</span>
+                    {companyId && <AbbinaPagamentoSegnato companyId={companyId} fatturaId={String(f.id)} numero={String(f.numero_fattura ?? "")} />}
                     <TogliSaldoRicevuta id={String(f.id)} numero={String(f.numero_fattura ?? "")} tipo={String(f.tipo_documento ?? "")} />
                   </div>}
                   {!nonSiPaga(String(f.tipo_documento ?? "")) && rateRegistrate.length > 0 && <div className="space-y-1">

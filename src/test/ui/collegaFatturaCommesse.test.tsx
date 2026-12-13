@@ -10,7 +10,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   rpc: (f: string, a: unknown) => { stato.rpc(f, a); return Promise.resolve({ data: f === "fattura_voci_merce" ? stato.merce : {}, error: null }); },
   from: (t: string) => {
     const q: Record<string, unknown> = {};
-    Object.assign(q, { select: () => q, eq: () => q, neq: () => q, limit: () => Promise.resolve({data: stato.condiviso ? [{id:"altra"}] : [], error:null}), maybeSingle: () => Promise.resolve({ data: t === "fatture_ricevute" ? { righe: stato.righe, xml_raw: stato.xml } : stato.costo, error: null }),
+    Object.assign(q, { select: () => q, eq: () => q, is:()=>q, order:()=>q, neq: () => Promise.resolve({data: stato.condiviso ? [{id:"altra",tipo_documento:"TD01"}] : [], error:null}), limit:()=>Promise.resolve({data:[],error:null}), maybeSingle: () => Promise.resolve({ data: t === "fatture_ricevute" ? { righe: stato.righe, xml_raw: stato.xml } : stato.costo, error: null }),
       then: (ok: (v: unknown) => unknown) => ok({ data: t === "fattura_ddt" ? stato.legami : [], error: null }) });
     return q;
   },

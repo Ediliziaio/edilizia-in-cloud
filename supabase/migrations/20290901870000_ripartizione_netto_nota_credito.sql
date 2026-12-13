@@ -1,10 +1,15 @@
--- Ripartizione di una fattura al netto delle note di credito collegate.
-create or replace function public.fattura_collega_commesse(p_fattura_id uuid, p_quote jsonb, p_magazzino numeric default 0, p_magazzino_righe jsonb default null::jsonb)
- returns jsonb
- language plpgsql
- security definer
- set search_path to 'public'
-as $function$
+-- Ripartizione al netto delle note di credito collegate.
+-- I suffissi delle funzioni private dipendono dagli OID assegnati alla creazione.
+-- Cambia solo il corpo delle implementazioni, conservando accessi e instradamento.
+do $ripristino$
+declare
+  api regprocedure := 'public.fattura_collega_commesse(uuid,jsonb,numeric,jsonb)'::regprocedure;
+  instradamento text;
+  suffisso text;
+  firma regprocedure;
+  firme regprocedure[];
+  vecchio text;
+  nuovo text := $corpo$
 declare
   f record; v_costo record; v_cost_id uuid; v_base numeric; v_tot numeric; v_n int; v_ordini int; v_quote jsonb; v_altri_documenti int; v_note_collegate int;
   v_mag numeric := greatest(coalesce(p_magazzino, 0), 0);
@@ -113,7 +118,31 @@ begin
                             'company_cost_id', v_cost_id, 'quote', v_n,
                             'magazzino', round(v_mag, 2));
 end
-$function$;
-
-revoke all on function public.fattura_collega_commesse(uuid, jsonb, numeric, jsonb) from public, anon;
-grant execute on function public.fattura_collega_commesse(uuid, jsonb, numeric, jsonb) to authenticated, service_role;
+$corpo$;
+begin
+  select prosrc into strict instradamento from pg_proc where oid = api;
+  suffisso := substring(instradamento from 'private[.]commercial_rls_rpc_([0-9]+)');
+  if suffisso is not null then
+    if position('commercial_guard_rpc_' || suffisso in instradamento) = 0 then
+      raise exception 'Instradamento RPC non riconosciuto per %', api;
+    end if;
+    firme := array[
+      ('private.commercial_raw_rpc_' || suffisso || '(uuid,jsonb,numeric,jsonb)')::regprocedure,
+      ('private.commercial_rls_rpc_' || suffisso || '(uuid,jsonb,numeric,jsonb)')::regprocedure
+    ];
+  elsif instradamento like '%commercial_%' or instradamento not like '%public.fatture_ricevute%' then
+    raise exception 'Implementazione non riconosciuta per %', api;
+  else
+    firme := array[api];
+  end if;
+  foreach firma in array firme loop
+    select prosrc into strict vecchio from pg_proc where oid = firma;
+    if vecchio is distinct from nuovo then
+      execute replace(pg_get_functiondef(firma), vecchio, nuovo);
+      if (select prosrc from pg_proc where oid = firma) is distinct from nuovo then
+        raise exception 'Corpo non aggiornato per %', firma;
+      end if;
+    end if;
+  end loop;
+end
+$ripristino$;

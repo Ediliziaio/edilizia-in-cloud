@@ -14,6 +14,7 @@ export interface TabellaXml {
   dettagliRighe?: CampoXml[][];
 }
 export interface FatturaXmlStampabile {
+  totaleDichiarato?: boolean;
   titolo: string; tipoDocumento: string; numero: string; data: string; valuta: string; cedente: string[]; cliente: string[];
   tabelle: TabellaXml[]; causali: string[]; righeXml: RigaXmlStampabile[];
   riferimenti: TabellaXml[]; datiAggiuntivi: CampoXml[]; riepilogoFiscale?: CampoXml[];
@@ -187,7 +188,7 @@ export function leggiFattureXmlStampabili(xml: string, opzioni: OpzioniFatturaXm
     datiAggiuntivi.push(...campiXml(header, usati), ...campiXml(body, usati, [], true));
     for (const altro of Array.from(d.documentElement.children).filter(e => e !== header && !tutti.includes(e))) datiAggiuntivi.push(...campiXml(altro, usati));
     if (datiAggiuntivi.length) tabelle.push({ titolo: 'Altri dati presenti nel file XML', tipo: 'altri', intestazioni: ['Campo', 'Valore'], righe: datiAggiuntivi.map(c => [c.campo, c.valore]), larghezze: ['*', '*'] });
-    return { titolo: 'Fattura elettronica ' + (n || tipo), tipoDocumento: TIPI[tipo] ?? 'Fattura elettronica', numero: n, data: giorno, valuta: divisa, cedente, cliente, tabelle, causali, righeXml, riferimenti, datiAggiuntivi, riepilogoFiscale };
+    return { totaleDichiarato: !!totale, titolo: 'Fattura elettronica ' + (n || tipo), tipoDocumento: TIPI[tipo] ?? 'Fattura elettronica', numero: n, data: giorno, valuta: divisa, cedente, cliente, tabelle, causali, righeXml, riferimenti, datiAggiuntivi, riepilogoFiscale };
   });
 }
 

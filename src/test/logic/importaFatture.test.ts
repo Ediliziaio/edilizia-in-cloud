@@ -181,3 +181,19 @@ describe("Importa XML o PDF — quello che si vede prima di importare", () => {
     expect(voci[0].motivo).toMatch(/né emessa né ricevuta/);
   });
 });
+
+it("avverte sui corpi coincidenti senza unire documenti e senza segnalare importi uguali di altri fornitori", () => {
+  const voci = costruisciVoci([
+    voceXml("uno.xml", fattura({numero:"1"})),
+    voceXml("due.xml", fattura({numero:"2"})),
+    voceXml("tre.xml", fattura({numero:"3"}).replace("Ponteggio","Materiali")),
+    voceXml("quattro.xml", fattura({numero:"4",cedente:"33333333333"})),
+    voceXml("cinque.xml", fattura({numero:"5"}).replace("</DatiGenerali>", "<DatiOrdineAcquisto><IdDocumento>ODA</IdDocumento></DatiOrdineAcquisto></DatiGenerali>")),
+  ], [], MIA_PIVA, VUOTI, parser);
+  expect(voci.map(v=>v.numeriSimili)).toEqual([["1","2"],["1","2"],undefined,undefined,undefined]);
+  expect(voci.every(v=>v.inclusa && v.stato==="pronta")).toBe(true);
+});
+
+it("l'anteprima rispetta il totale dichiarato a zero", () => {
+  expect(leggiDatiXml(fattura({totale:"0.00"}), MIA_PIVA, parser)?.totale).toBe(0);
+});

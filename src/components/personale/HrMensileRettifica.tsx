@@ -23,7 +23,12 @@ export function HrMensileRettifica({ profiloId, giorno, cella, inizialmenteApert
   const [aperto, setAperto] = useState(inizialmenteAperto);
   const g = cella?.giornata;
   const [stato, setStato] = useState<string>(g?.stato ?? "presente");
-  const [ore, setOre] = useState(g?.ore_lavorate != null ? String(g.ore_lavorate) : "");
+  // Senza giornata consolidata si parte dalle ore già approvate sui cantieri: l'ufficio
+  // conferma quello che il cantiere ha registrato invece di ribatterlo a mano.
+  const oreDaCantiere = (cella?.oreCantiere ?? []).filter(r => !r.pending)
+    .reduce((n, r) => (Math.round(n * 100) + Math.round(r.hours * 100)) / 100, 0);
+  const [ore, setOre] = useState(g?.ore_lavorate != null ? String(g.ore_lavorate)
+    : oreDaCantiere > 0 ? String(oreDaCantiere) : "");
   const [straordinario, setStraordinario] = useState(String(g?.ore_straordinario ?? 0));
   const [entrata, setEntrata] = useState(g?.prima_entrata?.slice(0, 5) ??
     cella?.timbrature.find(p => p.tipo === "entrata")?.ora_evento?.slice(0, 5) ?? "");
@@ -57,7 +62,7 @@ export function HrMensileRettifica({ profiloId, giorno, cella, inizialmenteApert
   };
 
   if (!aperto) return <Button size="sm" variant="outline" onClick={() => setAperto(true)}>
-    {g ? t("Rettifica giornata HR") : t("Registra giornata HR")}
+    {g ? t("Rettifica giornata HR") : oreDaCantiere > 0 ? t("Consolida le ore del cantiere") : t("Registra giornata HR")}
   </Button>;
   const stati = [...new Set([g?.stato ?? "presente", "presente", "assente"])];
   return <form className="space-y-3 rounded-lg border p-3" onSubmit={registra}>

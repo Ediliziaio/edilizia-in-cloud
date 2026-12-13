@@ -277,7 +277,26 @@ async function generateBriefingForUser(supabase: any, d: Destinatario): Promise<
     );
   }
 
-  if (!dati.conContenuto && briefActions.length === 0) {
+  // MCP P1-E, sezione 9: un collegamento AI a livello "proponi" non scrive da
+  // solo — ogni azione finisce in coda per l'approvazione di un
+  // amministratore. Il titolare deve saperlo anche se non apre mai la pagina
+  // "Da approvare": stesso gate di azioniPronte (solo amministratori, è
+  // un dato dell'intera azienda). agente_azioni_riepilogo_giornaliero è
+  // service-role-only apposta: non passa da auth.uid(), quindi non può
+  // essere riusata agente_azioni_lista qui.
+  const riepilogoAgente = d.piano.azioniPronte
+    ? await riepilogoAzioniAgente(supabase, d.company_id)
+    : null;
+  if (riepilogoAgente && riepilogoAgente.inAttesa > 0) {
+    const vecchie = riepilogoAgente.vecchiePiuDi6h;
+    dataParts.push(
+      `Collegamenti AI a livello "proponi" (ultime 24h): ${riepilogoAgente.inAttesa} azioni in attesa di approvazione` +
+      (vecchie > 0 ? `, di cui ${vecchie} in attesa da più di 6 ore` : "") +
+      `. Pagina "Da approvare" nelle impostazioni.`,
+    );
+  }
+
+  if (!dati.conContenuto && briefActions.length === 0 && !(riepilogoAgente && riepilogoAgente.inAttesa > 0)) {
     // Nessun dato da raccontare e nessuna azione: niente briefing, e niente modello.
     return "niente_da_dire";
   }
@@ -413,6 +432,35 @@ async function prepareActionableProposals(supabase: any, t: BriefingInput): Prom
     console.warn("[morning-brief] prepareActionableProposals threw:", e instanceof Error ? e.message : String(e));
   }
   return out;
+}
+
+/**
+ * Riepilogo delle azioni in coda del livello "proponi" (sezione 9 del
+ * masterprompt MP-MCP), ultime 24h. Niente di sensibile nel testo che arriva
+ * al modello: solo conteggi e "da quanto aspetta" (agente_azioni_riepilogo_giornaliero
+ * non restituisce args/esito apposta).
+ */
+async function riepilogoAzioniAgente(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any,
+  companyId: string,
+): Promise<{ inAttesa: number; vecchiePiuDi6h: number } | null> {
+  try {
+    const { data, error } = await supabase.rpc("agente_azioni_riepilogo_giornaliero", {
+      p_company_id: companyId,
+      p_ore: 24,
+    });
+    if (error) {
+      console.warn("[morning-brief] agente_azioni_riepilogo_giornaliero failed:", error.message);
+      return null;
+    }
+    const conteggi = (data?.conteggi ?? {}) as Record<string, number>;
+    const vecchie = (data?.in_attesa_vecchie ?? []) as unknown[];
+    return { inAttesa: conteggi.in_attesa ?? 0, vecchiePiuDi6h: vecchie.length };
+  } catch (e) {
+    console.warn("[morning-brief] riepilogoAzioniAgente threw:", e instanceof Error ? e.message : String(e));
+    return null;
+  }
 }
 
 // 19/10/2026: ripubblicata con approva_rapportini allineato all'approvazione in commessa (_shared/silvioTools.ts).

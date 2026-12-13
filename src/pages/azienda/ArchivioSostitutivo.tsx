@@ -1,3 +1,4 @@
+import { confrontaRicevute } from "@/lib/contabilita/confrontaRicevute";
 import { useState } from "react";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
@@ -37,6 +38,7 @@ interface Source {
   cedente_ragione_sociale?: string;
   sdi_file_xml_url?: string | null;
   xml_url?: string | null;
+  xml_sha256?: string | null;
   tipo?: string;
 }
 export default function ArchivioSostitutivo({
@@ -103,7 +105,7 @@ function ArchiveContent() {
           supabase
             .from("fatture_ricevute" as never)
             .select(
-              "id,numero_fattura,data_fattura,stato,cedente_ragione_sociale,xml_url",
+              "id,numero_fattura,data_fattura,stato,cedente_ragione_sociale,xml_url,xml_sha256",
             )
             .eq("company_id", company!)
             .gte("data_fattura", `${p.anno}-01-01`)
@@ -435,7 +437,34 @@ function ArchiveContent() {
         <p className="mt-3 text-muted-foreground">
           {t("Questa vista non riceve ancora gli esiti del conservatore. Per attestare una conservazione servono ricevuta del servizio, identificativo del pacchetto, data/esito e corrispondenza con i documenti originali. Gli allegati manuali non vengono promossi automaticamente a prove verificate.")}
         </p>
+        {canReadSources && sources.data && <ConfrontoLocale key={company + "-" + p.anno} documenti={sources.data} />}
       </details>
     </div>
   );
+}
+
+function ConfrontoLocale({documenti}:{documenti:(Source & {origin:string})[]}) {
+  const [righe,setRighe]=useState<ReturnType<typeof confrontaRicevute>>([]);
+  const [errore,setErrore]=useState("");
+  const [lettura,setLettura]=useState(false);
+  return <section className="mt-4 space-y-2">
+    <label className="block font-medium">Confronta elenco ricevute JSON sul dispositivo
+      <input className="block mt-2" type="file" accept=".json" disabled={lettura} onChange={async e=>{
+        const file=e.currentTarget.files?.[0];
+        e.currentTarget.value="";
+        setRighe([]); setErrore("");
+        if(!file) return;
+        if(file.size>5*1024*1024){setErrore("Dimensione massima 5 MB.");return;}
+        setLettura(true);
+        try {setRighe(confrontaRicevute(JSON.parse(await file.text()),documenti));}
+        catch(err){setErrore(err instanceof Error && !(err instanceof SyntaxError) ? err.message : "JSON non valido.");}
+        finally{setLettura(false);}
+      }}/>
+    </label>
+    <p>Il confronto usa gli ID dell’anno selezionato. Nessun caricamento o cambio di stato. Per le vendite senza impronta serve la verifica manuale.</p>
+    <p>Usa un elenco di oggetti con documento (ID), origine (acquisti o vendite), pacchetto, ricevuta, data (AAAA-MM-GG), esito (accettato o rifiutato) e sha256.</p>
+    {errore && <p role="alert">{errore}</p>}
+    {!!righe.length && <><p role="status">{righe.length} ricevute lette</p>
+      <ul className="max-h-72 overflow-auto divide-y">{righe.map(r=><li className="py-2 break-all" key={r.chiave}>{r.numero} · {r.data} · {r.pacchetto} · {r.ricevuta} · <strong>{r.stato}</strong></li>)}</ul></>}
+  </section>;
 }

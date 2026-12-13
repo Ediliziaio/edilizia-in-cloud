@@ -85,7 +85,7 @@ describe("serramenti", () => {
 
   it("quello che va in firma le ha sempre", () => {
     expect(leggi("src/components/serramenti/StepPdf.tsx"))
-      .toContain("renderSerramentoBlob({ detail: { ...detail, progetto: perLaFirma(p) }");
+      .toContain("renderSerramentoBlob({ detail: destinazione === \"firma\" ? { ...detail, progetto: perLaFirma(p) } : detail");
   });
 
   it("la pagina del cliente segue la stessa scelta", () => {

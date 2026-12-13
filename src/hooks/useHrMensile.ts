@@ -11,7 +11,7 @@ import { periodoMensile, type PersonaMensile, type TimbraturaMensile } from "@/l
 import { leggiControlloHrMese } from "@/lib/personale/hrConsegnaMensile";
 
 export interface OstacoloHrMensile {
-  tipo: "giornata_hr" | "timbratura_orfana" | "richiesta" | "calendario" | "giornata_mancante" | "assenza_rapportino" | "rapportino_attesa" | "rapportino_senza_persona" | "profilo_ambiguo";
+  tipo: "giornata_hr" | "timbratura_orfana" | "richiesta" | "calendario" | "giornata_mancante" | "rapportino_da_consolidare" | "assenza_rapportino" | "rapportino_attesa" | "rapportino_senza_persona" | "profilo_ambiguo";
   profilo_id: string | null;
   data: string | null;
   record_id: string | null;
@@ -28,7 +28,7 @@ export function useHrMensile(mese: string, options?: { includeHr?: boolean; incl
     queryKey: ["hr-profili-all", companyId, "mensile"],
     enabled,
     queryFn: ({ signal }) => readAllPages<PersonaMensile>((from, to) => supabase.from("hr_profili")
-      .select("id,employee_id,nome,cognome,reparto,sede_id,attivo,data_assunzione,data_cessazione")
+      .select("id,employee_id,nome,cognome,reparto,mansione,sede_id,attivo,data_assunzione,data_cessazione")
       .eq("company_id", companyId!).order("cognome").order("nome").order("id").range(from, to).abortSignal(signal)),
     staleTime: 60_000,
   });

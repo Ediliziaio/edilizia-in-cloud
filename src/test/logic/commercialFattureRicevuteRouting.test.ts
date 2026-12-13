@@ -73,3 +73,28 @@ it('documento o commessa di altra azienda restano esclusi',async()=>{
  await apply();await expect(db.query('select public.fattura_collega_commesse($1,$2::jsonb)',[FB,JSON.stringify([{order_id:OB,importo:100}])])).rejects.toMatchObject({code:'42501'});
  await expect(link([{order_id:OB,importo:100}])).rejects.toMatchObject({code:'42501'});expect(await costs()).toHaveLength(0);
 });
+
+it('applica due volte la ripartizione netta senza sostituire i controlli di accesso', async () => {
+  const net = readFileSync('supabase/migrations/20290901870000_ripartizione_netto_nota_credito.sql','utf8');
+  await apply();
+  await db.exec(`reset role;
+    alter table note_credito_storni add column company_id uuid, add column fattura_id uuid, add column company_cost_id uuid;
+    create function public.e_nota_credito_ricevuta(text) returns boolean language sql as $$select $1='TD04'$$;`);
+  const metadata = () => db.query(`select oid,proacl,prosecdef,proconfig,
+    case when proname='fattura_collega_commesse' then prosrc end as dispatcher
+    from pg_proc where proname in ('fattura_collega_commesse','commercial_raw_rpc_9001','commercial_rls_rpc_9001') order by oid`);
+  const before = await metadata();
+  await db.exec(net);
+  await db.exec(net);
+  expect((await metadata()).rows).toEqual(before.rows);
+  await db.exec('set role authenticated');
+  await expect(link([{order_id:OB,importo:100}])).rejects.toMatchObject({code:'42501'});
+  const cost = (await link()).rows[0].r.company_cost_id;
+  await db.exec('reset role');
+  await db.query('update company_costs set amount=80 where id=$1',[cost]);
+  await db.query("insert into fatture_ricevute(id,company_id,company_cost_id,tipo_documento) values($1,$2,$3,'TD04')",[id(95),A,cost]);
+  await db.query('insert into note_credito_storni(nota_id,company_id,fattura_id,company_cost_id) values($1,$2,$3,$4)',[id(95),A,F,cost]);
+  await db.exec('set role authenticated');
+  await expect(link()).rejects.toMatchObject({code:'22023'});
+  expect((await link([{order_id:O,importo:80}])).rows[0].r.company_cost_id).toBe(cost);
+});

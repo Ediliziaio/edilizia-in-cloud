@@ -4,7 +4,9 @@ set local lock_timeout = '3s';
 create or replace function private.hr_verifica_mese(p_company uuid, p_mese date)
 returns jsonb language sql stable set search_path = public, pg_temp as $$
   with limiti as (
-    select (p_mese + interval '1 month - 1 day')::date fine
+    select (p_mese + interval '1 month - 1 day')::date fine,
+      least((p_mese + interval '1 month - 1 day')::date,
+            (now() at time zone 'Europe/Rome')::date) fine_trascorsa
   ), giornate as (
     select g.id,g.profilo_id,g.data,g.stato,g.anomalia,g.anomalia_motivo,
       g.prima_entrata,g.ultima_uscita,g.ore_lavorate,g.ore_straordinario,g.ore_previste
@@ -16,6 +18,12 @@ returns jsonb language sql stable set search_path = public, pg_temp as $$
     where p.company_id = p_company and (p.attivo or p.data_cessazione is not null)
       and coalesce(p.data_assunzione, p_mese) <= fine
       and coalesce(p.data_cessazione, fine) >= p_mese
+  ), calendario_incompleto as (
+    -- Senza assunzione o giorni lavorativi non si sa quali giornate aspettarsi:
+    -- si segnala la configurazione una volta, non un errore al giorno.
+    select p.id from profili p
+    where p.data_assunzione is null or coalesce(cardinality(p.giorni_lavorativi),0)=0
+      or exists(select 1 from unnest(p.giorni_lavorativi) x where x is null or x not in ('Lun','Mar','Mer','Gio','Ven','Sab','Dom'))
   ), rapportini as (
     select r.id,r.order_id,r.data_lavoro,r.stato,r.presenze,r.presenze_registrate,r.role_type,r.user_id,
       r.ore_lavorate,r.ore_straordinario
@@ -74,18 +82,25 @@ returns jsonb language sql stable set search_path = public, pg_temp as $$
     where r.company_id=p_company and r.stato='in_attesa' and r.data_inizio<=fine and r.data_fine>=p_mese
     union all
     select 'calendario',p.id,greatest(coalesce(p.data_assunzione,p_mese),p_mese),p.id,null
-    from profili p
-    where p.data_assunzione is null or coalesce(cardinality(p.giorni_lavorativi),0)=0
-      or exists(select 1 from unnest(p.giorni_lavorativi) x where x is null or x not in ('Lun','Mar','Mer','Gio','Ven','Sab','Dom'))
+    from profili p where p.id in (select id from calendario_incompleto)
+    union all
+    -- Il giorno coperto da un rapportino attribuito non è «senza registrazione»:
+    -- il lavoro c'è, manca il consolidamento in giornata HR.
+    select 'rapportino_da_consolidare',a.profilo_id,a.data_lavoro,a.id,a.order_id
+    from attribuite a, limiti
+    where a.data_lavoro<=fine_trascorsa
+      and not exists(select 1 from giornate g where g.profilo_id=a.profilo_id and g.data=a.data_lavoro)
     union all
     select 'giornata_mancante',p.id,d::date,null,null
     from profili p cross join limiti
     cross join lateral generate_series(greatest(p_mese,coalesce(p.data_assunzione,p_mese)),
-      least(fine,coalesce(p.data_cessazione,fine)),interval '1 day') d
+      least(fine_trascorsa,coalesce(p.data_cessazione,fine_trascorsa)),interval '1 day') d
     where (array['Dom','Lun','Mar','Mer','Gio','Ven','Sab'])[extract(dow from d)::integer+1]=any(p.giorni_lavorativi)
+      and p.id not in (select id from calendario_incompleto)
       and not exists(select 1 from public.hr_festivita f where f.company_id=p_company
         and (f.data=d::date or (f.ricorrente and to_char(f.data,'MM-DD')=to_char(d,'MM-DD'))))
       and not exists(select 1 from giornate g where g.profilo_id=p.id and g.data=d::date)
+      and not exists(select 1 from attribuite a where a.profilo_id=p.id and a.data_lavoro=d::date)
     union all
     select 'assenza_rapportino',a.profilo_id,a.data_lavoro,a.id,a.order_id
     from attribuite a join giornate g on g.profilo_id=a.profilo_id and g.data=a.data_lavoro
@@ -130,7 +145,6 @@ returns jsonb language sql stable set search_path = public, pg_temp as $$
       and exists(select 1 from giornate) and not exists(select 1 from ostacoli)
   );
 $$;
-
 revoke all on function private.hr_verifica_mese(uuid,date) from public,anon,authenticated;
 
 create or replace function public.hr_verifica_mese(p_company uuid,p_mese date)
