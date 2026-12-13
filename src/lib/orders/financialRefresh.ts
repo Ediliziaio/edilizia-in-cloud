@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 
 // Un commit finanziario aggiorna tutti i lettori dello stesso fatto economico.
 const prefixes = new Set([
+  'costi-ricorrenti', 'costi-ricorrenti-sintesi', 'uscite-stato', 'costs-andamento-base', 'riparto-fatturato',
   'dashboard-billing-kpi', 'top-clienti-fatturato', 'documenti-report-all',
   'contabilita-generale', 'documenti-fiscali', 'invoices', 'invoice', 'invoice-reconciliations',
   'rate-fatture-disponibili', 'rate-fattura-quote', 'rate-piano-da-verificare', 'ritenute-attive-commessa', 'ritenute-garanzia', 'commessa-iva', 'ordine-fatture', 'fattura-ordini', 'order-ritenute-for-invoice', 'order-documenti-for-invoice', 'order-sal-for-invoice',
@@ -37,6 +38,7 @@ const purchasingPrefixes = new Set([
   'oda-pagamenti-riepilogo', 'commessa-impegni-acquisti', 'order-economics-canonical', 'orders',
 ]);
 export function isPurchasingQuery(key: readonly unknown[]) {
+  if (key[0] === "economics" && key[1] === "company-structure") return true;
   if (key[0] === "generale-movimenti-operazione") return ["da-seguire", "acquisti", "ddt", "fatture"].includes(String(key[6]));
   return typeof key[0] === 'string' && purchasingPrefixes.has(key[0]);
 }
