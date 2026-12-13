@@ -15,7 +15,7 @@ function impronta(valore: unknown) {
 }
 
 export function firmaGeometriaComputo(livello: Livello, proposta: Proposta) {
-  const { misureLavorazioni, prezziLavorazioni, dimensionamentoCasa, nome, ...geometria } = proposta;
+  const { misureLavorazioni, prezziLavorazioni, forniturePavimenti, pacchettiLocali, dimensionamentoCasa, nome, ...geometria } = proposta;
   return impronta([livello.fatto, geometria, livello.tetto, livello.riscontroScala, livello.ricalco?.calibrata]);
 }
 
@@ -64,6 +64,7 @@ export function aggiornaVoceStudio(doc: Planimetria, variante: string, modo: Amb
     }
   }
   if (scelte.prezzo !== undefined) {
+    if (r.pavimento?.cambiato) throw new Error("Conferma prima il nuovo materiale in Pavimenti · fornitura, posa e budget.");
     nuovo.prezziLavorazioni = { ...p.prezziLavorazioni };
     if (!scelte.prezzo) delete nuovo.prezziLavorazioni[r.id];
     else {

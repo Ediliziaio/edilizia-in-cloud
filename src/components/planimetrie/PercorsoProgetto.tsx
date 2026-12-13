@@ -1,0 +1,326 @@
+import { Link } from "react-router-dom";
+import {
+  ArrowRight,
+  ClipboardList,
+  Film,
+  Box,
+  ScanLine,
+  Camera,
+  FileText,
+  PencilRuler,
+  Cable,
+  ChevronDown,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { nomiAmbienti } from "@/lib/planimetrie/nomiAmbienti";
+import type { controlloPrimaDellUso } from "../../../shared/planimetrie/verificaDocumento";
+import type { Planimetria } from "../../../shared/planimetrie/modello";
+
+export const obiettivi = ["progetto", "costi", "presentazione"] as const;
+export type Obiettivo = (typeof obiettivi)[number];
+type Passo =
+  | "verifica"
+  | "disegno"
+  | "impianti"
+  | "modello"
+  | "render"
+  | "computo"
+  | "pdf"
+  | "video";
+type Props = {
+  documento: Planimetria;
+  verifica: ReturnType<typeof controlloPrimaDellUso>;
+  confronto?: string;
+  computoPiano?: string;
+  prontoSelezionato?: boolean;
+  obiettivo: Obiettivo;
+  cambia: (o: Obiettivo) => void;
+  azione: (passo: Passo) => void;
+  editor?: string;
+  modello: boolean;
+  costi: boolean;
+  media: boolean;
+  bozza: boolean;
+  variante: boolean;
+  scegliVariante: (id: string) => void;
+  nomeAmbito: string;
+  piano: string;
+  locale?: string;
+  seleziona: (id: string) => void;
+  interni: { id: string; nome: string; unita?: string }[];
+  render?: { pronti: number; attivi: number };
+};
+export function PercorsoProgetto(p: Props) {
+  const t = useT();
+  const verifica = p.verifica;
+  const proposte = new Map(
+    p.documento.livelli.flatMap((l) =>
+      l.proposte.map((v) => [v.id, v.nome] as const),
+    ),
+  );
+  const varianti = proposte.size > 0;
+  const nomi = nomiAmbienti(p.interni);
+  const scelta = p.locale && nomi.get(p.locale);
+  const ambito = scelta || p.piano;
+  const disponibili = p.interni.length > 0;
+  const costi = p.obiettivo === "costi" && p.costi;
+  const presentazione = p.obiettivo === "presentazione" && p.media;
+  const etichette = {
+    verifica: [ScanLine, t("Verifica misure")],
+    disegno: [PencilRuler, t("Progetta e arreda")],
+    impianti: [Cable, t("Impianti")],
+    modello: [Box, t("Esplora in 3D")],
+    render: [Camera, scelta ? t("Render della stanza") : t("Scegli i render")],
+    computo: [ClipboardList, p.computoPiano ? t("Computo PDF della variante") : t("Computo metrico")],
+    pdf: [FileText, t("Fascicolo PDF")],
+    video: [Film, t("Video della casa")],
+  } as const;
+  const percorsi: Record<Obiettivo, Passo[]> = {
+    progetto: [
+      "verifica",
+      "disegno",
+      "impianti",
+      "modello",
+      "render",
+      "computo",
+      "pdf",
+      "video",
+    ],
+    costi: ["verifica", "disegno", "impianti", "computo", "pdf"],
+    presentazione: ["modello", "render", "video", "pdf"],
+  };
+  const attivo = costi ? "costi" : presentazione ? "presentazione" : "progetto";
+  const bloccoCosti = !p.variante || !verifica.ok;
+  const bloccoVista = !verifica.prontoPerRender || p.bozza;
+  const n = verifica.daVerificare.length + verifica.problemi.length;
+  const impedito = (k: Passo) =>
+    k === "computo"
+      ? bloccoCosti || p.bozza
+      : k === "render" || k === "video"
+        ? bloccoVista || !disponibili
+        : k === "modello"
+          ? !p.modello
+          : false;
+  const pronto = p.render && p.render.pronti === p.interni.length;
+  let prossimo: Passo = "modello";
+  let motivo = t(
+    "Controlla la distribuzione degli ambienti prima delle finiture.",
+  );
+  if (p.bozza) {
+    motivo = t(
+      "Salva o annulla le modifiche 3D prima di generare immagini, video o computi.",
+    );
+  } else if (!verifica.prontoPerRender || (costi && !verifica.ok)) {
+    prossimo = verifica.correzioni.length && p.editor ? "disegno" : "verifica";
+    motivo =
+      verifica.problemi[0] ?? t("Ci sono misure del documento da confermare.");
+  } else if (costi) {
+    prossimo = !p.variante
+      ? varianti || !p.editor
+        ? "verifica"
+        : "disegno"
+      : "computo";
+    motivo = p.variante
+      ? t(
+          "Scegli un ambiente per preventivarlo oppure considera tutto il piano o la variante. Il PDF del computo include tutti i piani.",
+        )
+      : varianti
+        ? t("Scegli la variante da computare prima di esportare.")
+        : t(
+            "Crea una variante con le opere previste per calcolare il computo.",
+          );
+  } else if (!p.modello || !disponibili) {
+    prossimo = p.editor ? "disegno" : p.modello ? "modello" : "verifica";
+    motivo = t(
+      "Per le riprese serve un ambiente interno chiuso su questo piano.",
+    );
+  } else if (presentazione) {
+    prossimo = (
+      scelta
+        ? p.prontoSelezionato
+        : pronto ||
+          (p.render && p.render.pronti + p.render.attivi >= p.interni.length)
+    )
+      ? "video"
+      : "render";
+    motivo =
+      prossimo === "render"
+        ? t("Scegli le inquadrature da presentare al cliente.")
+        : t(
+            "Ordina le scene e controlla i dettagli prima di scaricare il video.",
+          );
+  } else if (p.editor && !p.variante) {
+    prossimo = "disegno";
+    motivo = t(
+      "Parti dallo stato attuale e prepara una variante per le modifiche.",
+    );
+  }
+  const mostra = (k: Passo) =>
+    k === "computo"
+      ? p.costi
+      : k === "render" || k === "video"
+        ? p.media
+        : k === "disegno" || k === "impianti"
+          ? !!p.editor
+          : true;
+  function comando(k: Passo, primario = false) {
+    const [Icona, titolo] = etichette[k];
+    const nome =
+      primario && k === "disegno" && verifica.correzioni.length
+        ? t("Correggi il disegno")
+        : titolo;
+    const link =
+      k === "disegno"
+        ? p.editor
+        : k === "impianti" && p.editor
+          ? p.editor + (p.editor.includes("?") ? "&" : "?") + "impianti=1"
+          : undefined;
+    const contenuto = (
+      <>
+        <Icona className="size-4" />
+        {nome}
+        {primario && <ArrowRight className="size-4" />}
+      </>
+    );
+    return (
+      <Button
+        key={k}
+        type="button"
+        className={primario ? "gap-2" : "justify-start gap-2"}
+        size="sm"
+        variant={primario ? "default" : "outline"}
+        asChild={!!link}
+        disabled={impedito(k)}
+        onClick={link ? undefined : () => p.azione(k)}
+      >
+        {link ? <Link to={link}>{contenuto}</Link> : contenuto}
+      </Button>
+    );
+  }
+  return (
+    <section
+      aria-label={t("Guida al progetto")}
+      className="rounded-xl border bg-card p-3 sm:p-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div
+          role="group"
+          aria-label={t("Obiettivo")}
+          className="flex flex-wrap gap-1 rounded-lg bg-muted p-1"
+        >
+          {obiettivi
+            .filter(
+              (o) => o === "progetto" || (o === "costi" ? p.costi : p.media),
+            )
+            .map((o) => (
+              <Button
+                key={o}
+                size="sm"
+                variant="ghost"
+                aria-pressed={o === attivo}
+                className={o === attivo ? "bg-background shadow-sm" : ""}
+                onClick={() => p.cambia(o)}
+              >
+                {o === "progetto"
+                  ? t("Progettare")
+                  : o === "costi"
+                    ? t("Preventivare")
+                    : t("Presentare")}
+              </Button>
+            ))}
+        </div>
+        {costi && varianti && !p.variante && (
+          <select
+            aria-label={t("Variante per il computo")}
+            className="max-w-full rounded-lg border bg-background p-2 text-sm"
+            value=""
+            disabled={p.bozza}
+            onChange={(e) => p.scegliVariante(e.target.value)}
+          >
+            <option value="" disabled>
+              {t("Scegli una variante")}
+            </option>
+            {[...proposte].map(([id, nome]) => (
+              <option key={id} value={id}>
+                {nome}
+              </option>
+            ))}
+          </select>
+        )}
+        {disponibili && (!costi || p.variante) && (
+          <select
+            aria-label={costi ? t("Ambiente da preventivare") : t("Ambiente per 3D e riprese")}
+            className="max-w-full rounded-lg border bg-background p-2 text-sm"
+            value={scelta ? p.locale : ""}
+            onChange={(e) => p.seleziona(e.target.value)}
+          >
+            <option value="">
+              {t("Tutti gli ambienti")} · {p.piano}
+            </option>
+            {[...nomi].map(([id, nome]) => (
+              <option key={id} value={id}>
+                {nome}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      <div className="my-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-60">
+          <h3 className="break-words text-sm font-semibold">
+            {p.nomeAmbito} · {ambito}
+          </h3>
+          <p className="mt-1 text-sm text-muted-foreground" aria-live="polite">
+            {motivo}
+          </p>
+          {p.media && !costi && disponibili && p.render && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              {t("Render AI del piano")} · {p.render.pronti}/{p.interni.length}{" "}
+              {t("ambienti pronti")} · {p.render.attivi} {t("in corso")}
+            </p>
+          )}
+          {n > 0 && (
+            <p className="text-xs text-amber-800 dark:text-amber-300">
+              {n} {t("controlli aperti per il computo e il PDF definitivo")}
+            </p>
+          )}
+        </div>
+        {costi && p.computoPiano && !bloccoCosti && !p.bozza && <Button asChild size="sm">
+          <Link to={p.computoPiano}><ClipboardList className="size-4"/>{t("Apri computo del piano")}</Link>
+        </Button>}
+        {costi && p.confronto && !p.bozza && (
+          <Button asChild size="sm" variant="outline">
+            <Link to={p.confronto}>
+              {t("Confronta opere e costi del piano")}
+            </Link>
+          </Button>
+        )}
+        {!(costi && !p.variante && varianti && verifica.ok) &&
+          !impedito(prossimo) &&
+          comando(prossimo, !(prossimo === "computo" && p.computoPiano))}
+      </div>
+      <details className="border-t pt-2" key={attivo}>
+        <summary className="cursor-pointer text-sm font-medium">
+          {t("Altre azioni")}
+          <ChevronDown className="ml-1 inline size-4" />
+        </summary>
+        <nav
+          aria-label={t("Fasi del progetto")}
+          className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
+        >
+          {percorsi[attivo]
+            .filter((k) => mostra(k) && (k !== prossimo || impedito(k)))
+            .map((k) => comando(k))}
+        </nav>
+        {scelta && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            {t(
+              "La stanza selezionata orienta il 3D, le riprese e la proposta economica. Il fascicolo e il computo riguardano il progetto.",
+            )}
+          </p>
+        )}
+      </details>
+    </section>
+  );
+}

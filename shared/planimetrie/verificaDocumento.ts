@@ -130,6 +130,8 @@ export function controlloPrimaDellUso(doc: Planimetria, uso: UsoPlanimetria) {
       correzioni.push({descrizione:`${livello.nome} · riscontra la scala del modello nell’editor.`, livelloId:livello.id});
     }
   }
+  const daVerificare = verificheDelDocumento(doc).filter((v) => !verificaConfermata(doc, v));
+  const prontoPerRender = !correzioni.length && !daVerificare.length;
   if (uso === "pdf" || uso === "computo") {
     for (const livello of doc.livelli) for (const proposta of livello.proposte) for (const intervento of proposta.interventiEdilizi ?? []) {
       const controlli = controlliTecniciInterventoEdilizio(intervento, proposta);
@@ -139,9 +141,8 @@ export function controlloPrimaDellUso(doc: Planimetria, uso: UsoPlanimetria) {
       });
     }
   }
-  const daVerificare = verificheDelDocumento(doc).filter((v) => !verificaConfermata(doc, v));
   const problemi = correzioni.map(c=>c.descrizione);
-  return { ok: !problemi.length && !daVerificare.length, uso, problemi, correzioni, daVerificare };
+  return { ok: !problemi.length && !daVerificare.length, uso, problemi, correzioni, daVerificare, prontoPerRender };
 }
 
 export function esigiVerificaDocumento(doc: Planimetria, uso: UsoPlanimetria): void {

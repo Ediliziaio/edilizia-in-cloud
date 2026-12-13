@@ -35,7 +35,7 @@ export function ComputoStudioInCommessa({ companyId, orderId, bozzaId, generale,
   const percorso = copia ? percorsoComputoCommessa(orderId, copia.id) : null;
   const destinazione = percorso && (generale ?? ordine.data) ? `${percorso}&scheda=cantiere&vista-cantiere=computi` : percorso;
   const porta = async () => {
-    if (inCorso.current || !puoSalvare) return;
+    if (inCorso.current || !puoSalvare || !user?.id || isLoading || !computi) return;
     inCorso.current = true;
     setSalvando(true);
     setErrore("");
@@ -47,6 +47,7 @@ export function ComputoStudioInCommessa({ companyId, orderId, bozzaId, generale,
       if (pianta.riga.company_id !== companyId) throw new Error(t("Planimetria non disponibile per questa azienda."));
       const sorgente = pianta.versione.numero === f.versione ? pianta.versione : await caricaVersione(f.planimetriaId, f.versione);
       const voci = vociPerCommessaDallaVariante(cloud.bozza, sorgente.documento);
+      if (!voci.length) throw new Error(t("Non ci sono voci da trasferire in commessa."));
       const esito = await salva.mutateAsync({ voci, file:[], totaleDocumento:null, titolo:cloud.bozza.titolo,
         origine:"variante-planimetria", fonteVariante:{...f,bozzaId} });
       toast.success(esito.riusato ? t("Il computo è già aggiornato") : t("Computo trasferito in commessa"));
@@ -55,9 +56,10 @@ export function ComputoStudioInCommessa({ companyId, orderId, bozzaId, generale,
   };
   return <div className="flex flex-wrap items-center gap-2">
     {destinazione && !ordine.isLoading && <Button asChild size="sm" variant="outline"><Link to={destinazione}>{t("Apri il computo in commessa")}</Link></Button>}
-    {puoSalvare && <Button size="sm" variant={copia ? "ghost" : "outline"} disabled={salvando || isLoading} onClick={() => void porta()}>
+    {puoSalvare && <Button size="sm" variant={copia ? "ghost" : "outline"} disabled={salvando || isLoading || !computi || !user?.id} onClick={() => void porta()}>
       {salvando ? t("Trasferimento…") : copia ? t("Trasferisci aggiornamento") : t("Porta la bozza in commessa")}
     </Button>}
+    {!isLoading && !computi && <p role="alert">{t("Elenco computi non disponibile. Ricarica prima di trasferire.")}</p>}
     {errore && <p role="alert" className="text-xs text-destructive">{errore}</p>}
   </div>;
 }

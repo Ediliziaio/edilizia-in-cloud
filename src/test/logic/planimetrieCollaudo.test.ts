@@ -192,6 +192,7 @@ describe("«Prima e dopo»: stesso totale dello studio della variante", () => {
     const descrizioni = r.stanze.flatMap((s) => s.lavori.map((l) => l.descrizione));
     expect(descrizioni).toContain("Rimozione di un serramento (con la parete demolita)");
     expect(descrizioni).not.toContain("Chiusura di un vano (porta o finestra tolta)");
-    expect(euro(2642.4)).toBe("2.642 €");
+    expect(euro(2642)).toBe("2.642 €");
+    expect(euro(2642.4)).toBe("2.642,40 €");
   });
 });

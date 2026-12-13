@@ -1,3 +1,5 @@
+import { cacheSerie, riusaVista } from "./cacheSerie";
+import { esitoSessione, presaInCarico } from "./esitoSessione";
 import { esigiVerificaDocumento } from "../../../../shared/planimetrie/verificaDocumento.ts";
 import { applicaMaterialiProgetto, materialiDellaStanza } from "../../../../shared/planimetrie/materialiProgetto.ts";
 import { preparaMaterialiStanza } from "@/lib/render/roomMaterialsBoard";
@@ -12,7 +14,7 @@ import { preparaMaterialiStanza } from "@/lib/render/roomMaterialsBoard";
 import { supabase } from "@/integrations/supabase/client";
 import { DEFAULT_STANZA_CONFIG } from "@/components/render-stanza/StanzaConfigForm";
 import { caricaFotogramma } from "@/components/planimetrie/Vista3DPigra";
-import { pianteDaPlanimetria, vistaInternaArredata } from "@/lib/planimetrie/tred";
+import { vistaInternaArredata } from "@/lib/planimetrie/tred";
 import { configPerApertureInquadrate, riferimentiFotogramma } from "./configFotogramma";
 import { uploadRenderOriginal } from "@/lib/render/renderStorage";
 import { getEdgeFunctionAuthHeaders, resolveEdgeFunctionErrorMessage } from "@/modules/render/lib/edgeFunctionClient";
@@ -34,8 +36,8 @@ export interface LavoroRender {
 }
 
 /** Stanze × idee, nell'ordine: prima tutte le stanze con la prima idea, poi la seconda… */
-export function lavoriDaFare(stanze: Array<{ id: string; nome: string; livelloId?: string }>, idee: IdeaPronta[]): LavoroRender[] {
-  return idee.flatMap((idea) => stanze.map((s) => ({ chiave: `${s.id}:${idea.id}`, localeId: s.id, localeNome: s.nome, idea, ...(s.livelloId ? { livelloId: s.livelloId } : {}) })));
+export function lavoriDaFare(stanze: Array<{ id: string; nome: string; livelloId?: string; piano?:string }>, idee: IdeaPronta[]): LavoroRender[] {
+  return idee.flatMap((idea) => stanze.map((s) => ({ chiave: JSON.stringify([s.livelloId,s.id,idea.id]), localeId: s.id, localeNome: s.piano ? s.nome+" · "+s.piano : s.nome, idea, ...(s.livelloId ? { livelloId: s.livelloId } : {}) })));
 }
 
 /** La configurazione del render: quella predefinita, il tipo di stanza dalla destinazione, poi l'idea. */
@@ -46,6 +48,7 @@ export function configPerStanza(destinazione: string, idea: IdeaPronta, nota?: s
   return extra ? { ...c, note_libere: `${c.note_libere}\n${extra}` } : c;
 }
 
+type Fotogramma = Awaited<ReturnType<Awaited<ReturnType<typeof caricaFotogramma>>>>;
 export interface ContestoSerie {
   companyId: string;
   userId: string;
@@ -59,6 +62,12 @@ export interface ContestoSerie {
   qualita_render?: "standard" | "alta";
 }
 
+// Il dialogo crea un contesto per lancio. Nessun riuso fra serie o aziende.
+const serie = new WeakMap<ContestoSerie, {
+  piano: ReturnType<typeof cacheSerie>;
+  vista: ReturnType<typeof riusaVista<Fotogramma>>;
+}>();
+
 /**
  * Avvia un render e ritorna l'id della sessione appena la funzione l'ha preso in carico (o ha
  * superato il tempo del gateway: allora il render va avanti e si controlla dalla sessione).
@@ -69,18 +78,29 @@ export async function avviaRenderStanza(contesto: ContestoSerie, lavoro: LavoroR
   const livelloId = lavoro.livelloId ?? contesto.livelloId;
   const livello = contesto.documento.livelli.find((l) => l.id === livelloId);
   const propostaQui = contesto.ambito.startsWith("progetto:") && livello?.proposte.some((p) => `progetto:${p.id}` === contesto.ambito);
+  if (!livello || (contesto.ambito !== "fatto" && !contesto.documento.livelli.some(l => l.proposte.some(p => "progetto:" + p.id === contesto.ambito)))) {
+    throw new Error("Piano o variante non disponibili. Riapri la pianta.");
+  }
   const ctx: ContestoSerie = { ...contesto, livelloId, ambito: contesto.ambito === "fatto" || propostaQui ? contesto.ambito : "fatto" };
   const vincoli = vincoliDellaStanza(ctx.documento, { livello_id: ctx.livelloId, ambito: ctx.ambito, locale_id: lavoro.localeId });
   if (!vincoli) throw new Error("Stanza non trovata nella pianta.");
   const propostaId = ctx.ambito.startsWith("progetto:") ? ctx.ambito.slice("progetto:".length) : undefined;
-  const piante = pianteDaPlanimetria(ctx.documento, { livelloId: ctx.livelloId, propostaId, materialiAmbito: contesto.ambito });
+  let cache = serie.get(contesto);
+  if (!cache) {
+    cache = { piano: cacheSerie(ctx.documento, contesto.ambito), vista: riusaVista<Fotogramma>() };
+    serie.set(contesto, cache);
+  }
+  const piante = cache.piano(ctx.livelloId, propostaId);
   const pianta = ctx.ambito === "fatto" ? piante.fatto : piante.progetto;
   const locale3D = pianta.locali.find((l) => l.id === lavoro.localeId);
   if (!locale3D) throw new Error("Stanza non trovata nel 3D.");
 
-  const cattura = await caricaFotogramma();
+
   const vista = ctx.ambito === "fatto" ? "fatto" : "progetto";
-  const f = await cattura({ pianta, localeId: lavoro.localeId, telecamera: vistaInternaArredata(pianta, lavoro.localeId, { vista }), vista, larghezza: 1536, altezza: 1024 });
+  const f = await cache.vista(JSON.stringify([livelloId, ctx.ambito, lavoro.localeId]), async () => {
+    const cattura = await caricaFotogramma();
+    return cattura({ pianta, localeId: lavoro.localeId, telecamera: vistaInternaArredata(pianta, lavoro.localeId, { vista }), vista, larghezza: 1536, altezza: 1024 });
+  });
 
   const ora = Date.now();
   const casuale = Math.random().toString(36).slice(2, 7);
@@ -125,23 +145,22 @@ export async function avviaRenderStanza(contesto: ContestoSerie, lavoro: LavoroR
     body: { session_id: sid, config: { ...config, planimetria: rif }, target_width: 1536, target_height: 1024 },
     headers,
   });
-  if (errFn || risposta?.error) {
+  if (errFn || !presaInCarico(risposta, sid)) {
     const msg = await resolveEdgeFunctionErrorMessage({ error: errFn, data: risposta, fallback: "Render non avviato" });
     if (!/idle timeout|timeout limit|150s/i.test(msg)) throw new Error(fraseErroreRender(msg));
   }
   return sid;
 }
 
-export type StatoLavoro = "in_coda" | "preparo" | "in_corso" | "pronto" | "fallito";
+export type StatoLavoro = "in_coda" | "preparo" | "in_corso" | "pronto" | "fallito" | "fermato";
 
-export async function statoSessioni(ids: string[]): Promise<Map<string, { stato: StatoLavoro; url?: string; errore?: string }>> {
+export async function statoSessioni(ids: string[], companyId: string): Promise<Map<string, { stato: StatoLavoro; url?: string; errore?: string }>> {
   const out = new Map<string, { stato: StatoLavoro; url?: string; errore?: string }>();
-  if (!ids.length) return out;
-  const { data } = await supabase.from("render_stanza_sessions").select("id, status, result_urls, error_message").in("id", ids);
+  if (!ids.length || !companyId) return out;
+  const { data,error } = await supabase.from("render_stanza_sessions").select("id, status, result_urls, error_message").eq("company_id",companyId).in("id", ids);
+  if(error)throw error;
   for (const r of (data ?? []) as Array<{ id: string; status: string; result_urls: string[] | null; error_message: string | null }>) {
-    if (r.status === "completed" && r.result_urls?.[0]) out.set(r.id, { stato: "pronto", url: r.result_urls[0] });
-    else if (r.status === "failed") out.set(r.id, { stato: "fallito", errore: r.error_message?.includes("insufficient_credits") ? "Crediti finiti" : "Non riuscito (credito restituito)" });
-    else out.set(r.id, { stato: "in_corso" });
+    out.set(r.id, esitoSessione(r));
   }
   return out;
 }

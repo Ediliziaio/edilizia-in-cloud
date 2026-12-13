@@ -8,7 +8,7 @@
  */
 import * as THREE from "three";
 import { costruisciScena, scenaEdificio, metadatiFotogramma, type PianoPer3D, type MetadatiFotogramma, type PiantaPer3D, type Scena3D, type Telecamera3D, type Vista3D } from "@/lib/planimetrie/tred";
-import { adattaAmbiente, attendiTexture, cameraPerFotogramma, creaGruppo, liberaGruppo, preparaAmbiente } from "./scenaThree";
+import { applicaTelecamera, adattaAmbiente, attendiTexture, cameraPerFotogramma, creaGruppo, liberaGruppo, preparaAmbiente } from "./scenaThree";
 import { creaAspetto, finestraPerLuce } from "./aspetto";
 import type { OpzioniAspetto } from "@/lib/planimetrie/tred/aspettoOpzioni";
 import { posizioniArrediInquadrati } from "@/lib/planimetrie/tred/inquadraturaArredi";
@@ -67,7 +67,12 @@ export function catturaVistaProgetto(r: RichiestaVistaProgetto & { localeId?: st
   return disegnaFotogramma(r);
 }
 
-async function disegnaFotogramma(r: RichiestaVistaProgetto & { localeId?: string }) {
+type Ripresa = (canvas: HTMLCanvasElement, disegna: (vista: Telecamera3D) => void) => Promise<void>;
+export async function riprendiStanza(r: RichiestaFotogramma, ripresa: Ripresa) {
+  return disegnaFotogramma({...r, aspetto:undefined}, ripresa);
+}
+
+async function disegnaFotogramma(r: RichiestaVistaProgetto & { localeId?: string }, ripresa?: Ripresa) {
   const larghezza = r.larghezza ?? 1024;
   const altezza = r.altezza ?? 768;
   const vista = r.vista ?? "progetto";
@@ -99,6 +104,11 @@ async function disegnaFotogramma(r: RichiestaVistaProgetto & { localeId?: string
     } else {
       renderer.render(scene, camera);
     }
+    if (ripresa) await ripresa(canvas, vista => {
+      if (renderer.getContext().isContextLost()) throw Error("Memoria grafica insufficiente. Prova con meno scene.");
+      applicaTelecamera(camera, vista);
+      renderer.render(scene, camera);
+    });
     return await new Promise<Blob>((ok, ko) => canvas.toBlob((b) => (b ? ok(b) : ko(new Error("Immagine non creata."))), "image/png"));
   } finally {
     aspetto?.libera();

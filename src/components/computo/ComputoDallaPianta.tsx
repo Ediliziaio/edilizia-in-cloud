@@ -1,3 +1,4 @@
+import { SceltaLavorazioniPianta } from "./SceltaLavorazioniPianta";
 import { lazy, Suspense, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { FileText, ListChecks, Map, RefreshCcw } from "lucide-react";
@@ -9,7 +10,8 @@ import { usePlanimetria, useVersionePlanimetria, type VersionePlanimetria } from
 import { percorsiPlanimetrie } from "@/lib/planimetrie/render/percorsi";
 import { formatCurrency } from "@/lib/formatters";
 import { calcolaVoce, type VoceEditor } from "@/lib/computo/editorNativo";
-import { confrontaComputoConPianta, gruppiMisureDallaPianta, importoProposto, misureDalProgetto, tipiDaQuotare, vociDallaPianta, type MisuraPropostaDallaPianta, type OrigineComputoPianta } from "@/lib/computo/computoDallaPianta";
+import { confrontaComputoConPianta, misureDalProgetto, righeOpere, vociDallaPianta, type MisuraPropostaDallaPianta, type OrigineComputoPianta } from "@/lib/computo/computoDallaPianta";
+import { tipiDaCercare } from "@/lib/planimetrie/prezziProposti";
 import { useFontiPrezzi } from "@/lib/planimetrie/fontiPrezzi";
 import { usePermissions } from "@/hooks/usePermissions";
 import { esigiVerificaDocumento } from "../../../shared/planimetrie/verificaDocumento";
@@ -96,9 +98,13 @@ export default function ComputoDallaPianta({ origine, voci, companyId, modifica,
   const permessi = usePermissions();
   const vedePrezzi = permessi.canViewPreventivi;
   const documentoPrezzi = bozzaPerConfronto ?? piantaAzienda?.versione.documento;
-  const tipiPrezzi = useMemo(() => {
-    try { return documentoPrezzi ? tipiDaQuotare(documentoPrezzi, origine) : []; } catch { return []; }
-  }, [documentoPrezzi, origine]);
+  // La geometria dello studio è la stessa per la ricerca prezzi e per le misure.
+  const opere = useMemo(() => {
+    try {
+      return documentoPrezzi && origine.propostaId ? righeOpere(documentoPrezzi, origine.livelloId, origine.propostaId) : undefined;
+    } catch { return undefined; } // La lettura sottostante riporta l'errore nel pannello.
+  }, [documentoPrezzi, origine.livelloId, origine.propostaId]);
+  const tipiPrezzi = useMemo(() => opere ? tipiDaCercare(opere) : [], [opere]);
   const { fonti: fontiCaricate } = useFontiPrezzi(companyId, tipiPrezzi, vedePrezzi);
   const fonti = vedePrezzi ? fontiCaricate : null;
   const leggiPropostaChat = useCallback((proposta: { documento: Planimetria; applicabile: boolean } | null) => {
@@ -116,12 +122,12 @@ export default function ComputoDallaPianta({ origine, voci, companyId, modifica,
         : numeroRaggruppamento ? [] : undefined;
       return {
         numero: versione.numero, titolo: riga.titolo,
-        confronto: confrontaComputoConPianta(voci, misureDalProgetto(documento, origine, fonti), bozzaPerConfronto ? versione.numero + 1 : versione.numero, precedenti),
+        confronto: confrontaComputoConPianta(voci, misureDalProgetto(documento, origine, fonti, opere), bozzaPerConfronto ? versione.numero + 1 : versione.numero, precedenti),
       };
     } catch (e) {
       return { errore: e instanceof Error ? e.message : "Le misure della pianta sono da verificare." };
     }
-  }, [attendeVersioneSalvata, bozzaPerConfronto, documentoStorico, fonti, numeroRaggruppamento, origine, piantaAzienda, voci]);
+  }, [attendeVersioneSalvata, bozzaPerConfronto, documentoStorico, fonti, opere, numeroRaggruppamento, origine, piantaAzienda, voci]);
   const confronto = dati?.confronto;
   const numeroVersione = dati?.numero;
   const daAggiornare = Boolean(confronto?.haMisureDaAggiornare);
@@ -133,12 +139,12 @@ export default function ComputoDallaPianta({ origine, voci, companyId, modifica,
   const novitaDisegno = useMemo(() => chiaviPrecedenti
     ? disponibili.filter(m => !chiaviPrecedenti.has(m.chiave)) : undefined, [chiaviPrecedenti, disponibili]);
   const cambiaVersione = aperto && (dati?.numero !== revisioneAperta || vociAperte !== voci || disegnoAperto !== attiva?.documento);
-  const scelteValide = disponibili.filter(p => scelte.has(p.chiave));
   const variazioni = new Set(confronto?.variazioni.map(r => r.prima.id));
   const vociScelte = confronto?.voci.map((v, i) => !attiva && variazioni.has(v.id) && !aggiornamenti.has(v.id) ? voci[i] : v);
   const ciSonoAggiornamenti = Boolean(vociScelte?.some((v, i) => v !== voci[i]));
   const lavoroInBozza = !!attiva || !!bozzaPerConfronto;
   const misurePerConferma = lavoroInBozza ? novitaDisegno ?? [] : disponibili;
+  const scelteValide = misurePerConferma.filter(p => scelte.has(p.chiave));
   const confrontoInAggiornamento = bozzaPerConfronto !== attiva?.documento;
   const disegnoLaCuiBaseECambiata = !!attiva && attiva.base.numero !== versioneLetta?.numero;
   const puoConfermareDisegno = !!(conSalvataggioCongiunto && computoSalvato && attiva && !confrontoInAggiornamento &&
@@ -336,7 +342,7 @@ export default function ComputoDallaPianta({ origine, voci, companyId, modifica,
               const b = calcolaVoce(dopo);
               return <li key={prima.id} className="grid gap-2 p-3 text-sm">
                 <label className="flex items-start gap-2 break-words font-medium">
-                  {modifica && !lavoroInBozza && <Checkbox checked={aggiornamenti.has(prima.id)} onCheckedChange={valore => setAggiornamenti(aperti => {
+                  {modifica && !lavoroInBozza && <Checkbox disabled={attesa || cambiaVersione} checked={aggiornamenti.has(prima.id)} onCheckedChange={valore => setAggiornamenti(aperti => {
                     const nuovi = new Set(aperti);
                     if (valore === true) nuovi.add(prima.id);
                     else nuovi.delete(prima.id);
@@ -348,12 +354,12 @@ export default function ComputoDallaPianta({ origine, voci, companyId, modifica,
                   <div className="rounded-md bg-muted/50 p-2">
                     <dt className="text-xs text-muted-foreground">{t("Prima")}</dt>
                     <dd className="font-medium">{a.quantita === null ? "—" : `${numero.format(a.quantita)} ${unitaVisibile(prima.unita)}`}</dd>
-                    {a.importo !== null && <dd className="text-xs text-muted-foreground">{formatCurrency(a.importo)}</dd>}
+                    {vedePrezzi && a.importo !== null && <dd className="text-xs text-muted-foreground">{formatCurrency(a.importo)}</dd>}
                   </div>
                   <div className="rounded-md bg-blue-50 p-2">
                     <dt className="text-xs text-blue-900">{t("Dopo")}</dt>
                     <dd className="font-semibold">{b.quantita === null ? "—" : `${numero.format(b.quantita)} ${unitaVisibile(prima.unita)}`}</dd>
-                    {b.importo !== null && <dd className="text-xs text-blue-900">{formatCurrency(b.importo)}</dd>}
+                    {vedePrezzi && b.importo !== null && <dd className="text-xs text-blue-900">{formatCurrency(b.importo)}</dd>}
                   </div>
                 </dl>
               </li>;
@@ -364,23 +370,8 @@ export default function ComputoDallaPianta({ origine, voci, companyId, modifica,
             <p className="font-medium">{t("Controlla queste misure nel computo")}</p>
             <ul className="mt-1 space-y-1">{confronto.daVerificare.map(({ voce, misura, motivo }) => <li key={`${voce.id}:${misura.id}`}>{voce.descrizione} · {motivo}</li>)}</ul>
           </div>}
-          {modifica && !!misurePerConferma.length && <fieldset className="space-y-1 rounded-md border p-2.5">
-            <legend className="px-1 text-sm font-medium">{t("Misure da aggiungere")}</legend>
-            {gruppiMisureDallaPianta(misurePerConferma).map(({ prima, misure, quantita }) => <label key={prima.chiave} className="flex min-h-9 items-center gap-2 text-sm">
-              <Checkbox checked={misure.every(m => scelte.has(m.chiave))} onCheckedChange={valore => setScelte(precedenti => {
-                const nuove = new Set(precedenti);
-                for (const misura of misure) {
-                  if (valore === true) nuove.add(misura.chiave);
-                  else nuove.delete(misura.chiave);
-                }
-                return nuove;
-              })} />
-              <span className="min-w-0 flex-1 break-words">{prima.nome} · {prima.riferimento}{misure.some(m => m.origine === "stimata") && ` ${t("· Stima")}`}
-                {prima.prezzo && <span className="block text-xs text-muted-foreground">{formatCurrency(prima.prezzo.importo)}/{unitaVisibile(prima.unita)} · {prima.prezzo.fonte}</span>}</span>
-              <span className="shrink-0 text-right tabular-nums">{quantita === null ? t("Da quantificare") : `${numero.format(quantita)} ${unitaVisibile(prima.unita)}`}
-                {quantita !== null && prima.prezzo && <span className="block text-xs text-muted-foreground">{formatCurrency(importoProposto(quantita, prima.prezzo)!)}</span>}</span>
-            </label>)}
-          </fieldset>}
+          {modifica && !!misurePerConferma.length && <SceltaLavorazioniPianta misure={misurePerConferma}
+            scelte={scelte} setScelte={setScelte} prezzi={vedePrezzi} bloccata={attesa || cambiaVersione}/>}
         </>}
         <DialogFooter>
           <Button type="button" variant="outline" disabled={attesa} onClick={() => setAperto(false)}>{lavoroInBozza ? t("Torna al progetto") : t("Chiudi")}</Button>

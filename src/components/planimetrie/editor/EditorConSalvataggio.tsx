@@ -44,9 +44,11 @@ interface Props {
   tornaDopoSalvataggio?: string;
   /** La pianta da aprire; senza, una pianta vuota. */
   iniziale?: Planimetria;
+  impiantiIniziali?: boolean;
   livelloIniziale?: string;
   propostaIniziale?: string;
   vistaIniziale?: Vista;
+  verificaIniziale?: string;
   muroIniziale?: string;
   /** Pianta già salvata: si aggiunge una versione. Senza: si crea al primo salvataggio. */
   planimetriaId?: string;
@@ -79,10 +81,11 @@ export function EditorConSalvataggio({
   indietro,
   tornaDopoSalvataggio,
   iniziale,
+  impiantiIniziali,
   livelloIniziale,
   propostaIniziale,
   vistaIniziale,
-  muroIniziale,
+  verificaIniziale, muroIniziale,
   planimetriaId,
   versioneAttesa,
   titoloProposto = "",
@@ -135,7 +138,7 @@ export function EditorConSalvataggio({
   const permessi = usePermissions();
   const { solaLettura, canViewPreventivi, canEditPreventivi } = permessi;
   const puoModificareDisegno = !solaLettura && (nelComputo?.modifica ?? true);
-  const { user } = useAuth();
+  const { user, effectiveCompany } = useAuth();
   const [conflitto, setConflitto] = useState<string | null>(null);
   const versioneBase = useRef(versioneAttesa);
   const [versioneSalvata, setVersioneSalvata] = useState(versioneAttesa);
@@ -205,10 +208,35 @@ export function EditorConSalvataggio({
     bottoneAnteprima3D.current?.focus({ preventScroll: true });
   };
 
+  const apriCosti = async (destinazione: "studio" | "computo", idPianta: string, versione: number, contestoSalvato: typeof contesto.current) => {
+    const fonte = { planimetriaId: idPianta, versione, varianteId: contestoSalvato.ambito.slice(9) };
+    if (destinazione === "computo" && canEditPreventivi && user) {
+      try {
+        const { id } = await apriComputoDaVariante(companyId, user.id, fonte, permessi);
+        navigate(`/azienda/marketing/preventivi/computo?${new URLSearchParams({ bozza: id, esistente: "1", fase: "3" })}`);
+        return;
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : tr("Il computo della variante non è disponibile."));
+      }
+    }
+    navigate(percorsoVariantePlanimetria(fonte, { studio: true, livello: contestoSalvato.livelloId }));
+  };
+
   const salva = async (destinazione?: "studio" | "computo") => {
     if (!documento.current || salvataggioInCorso.current || !puoModificareDisegno || anteprimaChat || conflitto) return;
     salvataggioInCorso.current = true;
     setSalvando(true);
+    // Riaprire il computo della stessa versione non deve creare una nuova versione né una seconda bozza.
+    if (destinazione && !onSalvata && planimetriaId && versioneBase.current && !modificata &&
+        contesto.current.ambito.startsWith("progetto:") && JSON.stringify(documento.current) === salvataNellEditor.current) {
+      try {
+        await apriCosti(destinazione, planimetriaId, versioneBase.current, contesto.current);
+      } finally {
+        salvataggioInCorso.current = false;
+        setSalvando(false);
+      }
+      return;
+    }
     const fonte = documento.current;
     let daSalvare = fonte;
     const ambitoSalvato = contesto.current;
@@ -277,17 +305,7 @@ export function EditorConSalvataggio({
         return;
       }
       if (destinazione && ambitoSalvato.ambito.startsWith("progetto:")) {
-        const fonte = { planimetriaId: esito.id, versione: esito.versione, varianteId: ambitoSalvato.ambito.slice(9) };
-        if (destinazione === "computo" && canEditPreventivi && user) {
-          try {
-            const { id } = await apriComputoDaVariante(companyId, user.id, fonte, permessi);
-            navigate(`/azienda/marketing/preventivi/computo?${new URLSearchParams({ bozza: id, esistente: "1", fase: "3" })}`);
-            return;
-          } catch (error) {
-            toast.error(error instanceof Error ? error.message : tr("Il computo della variante non è disponibile."));
-          }
-        }
-        navigate(percorsoVariantePlanimetria(fonte, { studio: true, livello: ambitoSalvato.livelloId }));
+        await apriCosti(destinazione, esito.id, esito.versione, ambitoSalvato);
         return;
       }
       if (tornaDopoSalvataggio && tornaDopoSalvataggio !== percorsiPlanimetrie.elenco) {
@@ -382,8 +400,8 @@ export function EditorConSalvataggio({
 
       {sopra}
 
-      <EditorPlanimetria companyId={companyId} planimetriaId={planimetriaId} className={nelComputo ? "quote-wizard-ai-project-canvas h-[min(56dvh,575px)] min-h-[440px]" : "min-h-0 flex-1"} piantaIniziale={iniziale} livelloIniziale={livelloIniziale} propostaIniziale={propostaIniziale}
-        muroIniziale={muroIniziale} vistaIniziale={vistaIniziale}
+      <EditorPlanimetria impiantiIniziali={impiantiIniziali} companyId={companyId} planimetriaId={planimetriaId} className={nelComputo ? "quote-wizard-ai-project-canvas h-[min(56dvh,575px)] min-h-[440px]" : "min-h-0 flex-1"} piantaIniziale={iniziale} livelloIniziale={livelloIniziale} propostaIniziale={propostaIniziale}
+        verificaIniziale={verificaIniziale} muroIniziale={muroIniziale} vistaIniziale={vistaIniziale}
         memoriaVista={planimetriaId && !nelComputo ? "planimetria-vista:" + companyId + ":" + planimetriaId : undefined}
         onChange={suCambio} onContesto={cambiaContesto} onAnteprimaChat={cambiaStatoChat} ricalco={ricalcoEditor} sorgenteDocumento={sorgenteDocumento}
         ambitoComputo={nelComputo?.ambitoComputo} inSilvio={nelComputo?.inSilvio} onSelezione={nelComputo?.onSelezione} controlli={nelComputo?.controlli}
@@ -391,6 +409,13 @@ export function EditorConSalvataggio({
         anteprima3DAperta={affiancata3D} onChiudiAnteprima3D={chiudiAffiancata3D}
         onApri3DCompleto={apri3DCompleto}
         consentiListinoChat={canViewPreventivi} consentiComputoChat={!nelComputo && canEditPreventivi && !!user}
+        passaggioCosti={effectiveCompany?.id === companyId && !nelComputo && !onSalvata && puoModificareDisegno && canViewPreventivi && canEditPreventivi && user ? {
+          blocco: conflitto ? "Ricarica la versione aggiornata prima di continuare."
+            : salvando ? "Salvataggio in corso…"
+            : nuova && !titolo.trim() ? "Torna alla pianta e dai un nome al progetto prima di continuare."
+            : undefined,
+          continua: destinazione => void salva(destinazione),
+        } : undefined}
         onSalvaDaChat={!nelComputo && (!nuova || titolo.trim()) && !salvando ? destinazione => void salva(destinazione) : undefined}
         onVisteChat={(tipo, documento, vista, propostaId, livelloId) => {
           if (tipo === "3d") setAffiancata3D(true);

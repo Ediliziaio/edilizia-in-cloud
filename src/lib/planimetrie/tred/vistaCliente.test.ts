@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cameraPerFotogramma } from "@/components/planimetrie/tred/scenaThree";
 import { OrthographicCamera, Vector3 } from "three";
 import { isolaAmbienteCliente } from "./ambienteVistaCliente";
-import { preparaVistaCliente } from "./vistaCliente";
+import { cameraConfronto, preparaVistaCliente } from "./vistaCliente";
 import { scenaConVarianti } from "./variantiRender";
 import { proietta } from "./telecamera";
 import { pianteDaPlanimetria } from "./adattatore";
@@ -164,4 +164,23 @@ describe("Viste per il cliente", () => {
       expect(profonditaMinima).toBeGreaterThan(0);
     }
   });
+});
+
+it("inquadra sia la stanza che la pianta intera con la stessa camera",()=>{
+  const base=pianteDaPlanimetria(BILOCALE_DA_RISTRUTTURARE).fatto;
+  for(const tipo of ["alto","spaccato"] as const){
+    const scene=[undefined,"l2"].map(localeId=>preparaVistaCliente(base,{tipo,vista:"fatto",localeId,aspetto:1.5}).scena);
+    const camera=cameraConfronto(scene,tipo,1.5);
+    for(const scena of scene){
+      let estremo=0;
+      for(const m of scena.mesh){
+        if(m.id==="terreno")continue;
+        for(let i=0;i<m.posizioni.length;i+=3){
+          const p=proietta(camera,1.5,[m.posizioni[i],m.posizioni[i+1],m.posizioni[i+2]]);
+          estremo=Math.max(estremo,Math.abs(p.x),Math.abs(p.y));
+        }
+      }
+      expect(estremo).toBeLessThan(1);
+    }
+  }
 });

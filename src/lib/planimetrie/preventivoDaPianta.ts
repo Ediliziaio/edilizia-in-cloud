@@ -5,13 +5,22 @@
  */
 import type { GenereLavoro, RiepilogoLavori } from "./primaEDopo";
 
+/** Prezzo unitario in euro. Non interpretare il punto decimale come separatore delle migliaia. */
+export function leggiPrezzoEuro(testo: string): number | null {
+  const v = testo.trim();
+  if (!/^(?:\d{1,9}(?:[.,]\d{1,2})?|\d{1,3}(?:\.\d{3}){1,2},\d{1,2})$/.test(v)) return null;
+  return Number(v.includes(",") ? v.replace(/\./g, "").replace(",", ".") : v);
+}
+
 export interface RigaProposta {
   chiave: string;
   stanza: string;
-  genere: GenereLavoro;
+  genere: GenereLavoro | "lavorazione";
+  fase?: string;
+  stimata?: boolean;
   nome: string;
   quantita: number;
-  unita: "mq" | "ml" | "pz" | "mc";
+  unita: "mq" | "ml" | "pz" | "mc" | "kg" | "l" | "a corpo";
   prezzo: number;
   /** Arredi e cambi d'uso non hanno un prezzo: di serie restano fuori. */
   inclusa: boolean;
@@ -34,10 +43,10 @@ export function righeDaLavori(l: RiepilogoLavori): RigaProposta[] {
 /** Il payload di save_quote_items_atomic: una riga per lavoro, il nome con la stanza davanti. */
 export function itemsPreventivo(righe: RigaProposta[], ivaPercento: number) {
   return righe.filter((r) => r.inclusa && r.quantita > 0).map((r, i) => {
-    const opera = r.genere === "demolizione" || r.genere === "costruzione" || r.genere === "serramenti";
+    const opera = r.genere === "lavorazione" || r.genere === "posa" || r.genere === "demolizione" || r.genere === "costruzione" || r.genere === "serramenti";
     return {
       name: `${r.stanza} — ${r.nome}`.slice(0, 250),
-      description: `Dalla pianta: ${r.stanza}`,
+      description: r.fase ? [r.stanza,r.fase,r.stimata ? "Quantità stimata" : ""].filter(Boolean).join(" · ") : `Dalla pianta: ${r.stanza}`,
       quantity: r.quantita,
       unit_price: Math.round(r.prezzo * 100) / 100,
       vat_rate: ivaPercento,
@@ -51,4 +60,4 @@ export function itemsPreventivo(righe: RigaProposta[], ivaPercento: number) {
   });
 }
 
-export const totaleRighe = (righe: RigaProposta[]) => Math.round(righe.filter((r) => r.inclusa).reduce((t, r) => t + r.quantita * r.prezzo, 0) * 100) / 100;
+export const totaleRighe = (righe: RigaProposta[]) => righe.filter((r) => r.inclusa).reduce((t, r) => t + Math.round(r.quantita * r.prezzo * 100), 0) / 100;

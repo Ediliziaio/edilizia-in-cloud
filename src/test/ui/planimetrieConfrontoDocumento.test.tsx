@@ -1,3 +1,8 @@
+import { MemoryRouter } from "react-router-dom";
+import { StatoVerificaDocumento } from "@/components/planimetrie/ControlloPrimaDellUso";
+import { creaInterventoEdilizio } from "../../../shared/planimetrie/interventiEdilizi.ts";
+import bilocale from "../../../shared/planimetrie/esempi/bilocale.json";
+import type { Planimetria } from "../../../shared/planimetrie/modello.ts";
 import { useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -92,4 +97,37 @@ it("mostra lo scarto del contorno e il ritaglio, applica la nuova scala soltanto
   const salvato = salva.mock.calls[0][0];
   expect(salvato.livelli[0].riscontroScala).toMatchObject({ stato: "confermata_su_locale", asse: "x", distanzaCm: 400, localeId: locale.id });
   expect(verificheDelDocumento(salvato).every(v => !v.conferma)).toBe(true);
+});
+
+it("distingue i controlli tecnici del computo dai vincoli del render", () => {
+  const d = structuredClone(bilocale) as unknown as Planimetria;
+  const piano = d.livelli[0];
+  piano.proposte = [{ ...structuredClone(piano.fatto), id: "p", nome: "Proposta", interventiEdilizi: [creaInterventoEdilizio("risanamento", "i")] }];
+  render(<StatoVerificaDocumento documento={d} />);
+  expect(screen.getByText("Render AI: pronto")).toBeVisible();
+  expect(screen.getByText("Vista 3D: pronto")).toBeVisible();
+  expect(screen.getByText("Computo: da verificare")).toBeVisible();
+  expect(screen.getByText("PDF definitivo: da verificare")).toBeVisible();
+});
+
+it("porta al controllo preciso, mantiene la quota mentre si cerca e rifiuta input vuoti", () => {
+  const d = bagnoDaVerificare();
+  const salva = vi.fn();
+  const { unmount } = render(<MemoryRouter><StatoVerificaDocumento documento={d} modifica="/editor?muro=vecchio&extra=1" /></MemoryRouter>);
+  const link = screen.getByRole("link", { name: /Vano porta/ }) as HTMLAnchorElement;
+  const params = new URL(link.href).searchParams;
+  expect(params.get("verifica")).toBe("lettura-2");
+  expect(params.get("extra")).toBe("1");
+  expect(params.has("muro")).toBe(false);
+  unmount();
+  render(<QueryClientProvider client={new QueryClient()}><ConfrontoDocumentoPianta documento={d} verificaIniziale="lettura-2" onAggiorna={salva} /></QueryClientProvider>);
+  expect(screen.getByLabelText("Controllo selezionato")).toHaveValue("lettura-2");
+  fireEvent.click(screen.getByText("Applica quota e conferma"));
+  expect(screen.getByText(/Inserisci una misura in centimetri/)).toBeVisible();
+  fireEvent.click(screen.getByText("87 cm"));
+  fireEvent.change(screen.getByLabelText("Cerca controllo"), { target: { value: "profondità" } });
+  expect(screen.getByLabelText(/Quota verificata in cm/)).toHaveValue("87");
+  fireEvent.click(screen.getByText(/Prossimo da verificare/));
+  expect(screen.getByLabelText("Controllo selezionato")).toHaveValue("lettura-3");
+  expect(salva).not.toHaveBeenCalled();
 });

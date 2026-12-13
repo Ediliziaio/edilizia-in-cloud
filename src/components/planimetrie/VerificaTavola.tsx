@@ -86,6 +86,7 @@ export function VerificaTavola({documento,livello,ambito,planimetriaId,versione,
   const aperture=stato.aperture.flatMap((a,i)=>a.stato!=="da_demolire" ? [{a,nome:`${NOMI_APERTURE[a.tipo]} ${i+1}`}] : []);
   const vaniDaConfermare=aperture.filter(({a})=>aperturaDaVerificare(a) && stato.muri.some(m=>m.id===a.muroId && m.stato!=="da_demolire"));
   const stimate=vaniDaConfermare.length;
+  const prossima = vaniDaConfermare[0];
   const selezione=modifica ? {tipo:modifica.tipo,id:modifica.oggetto.id} : null;
   const muro=modifica?.tipo==="apertura" ? stato.muri.find(m=>m.id===modifica.oggetto.muroId) : undefined;
   const rilievo = modifica?.tipo === "apertura" && rilievoPrecedente(modifica.oggetto,stato,
@@ -419,6 +420,14 @@ export function VerificaTavola({documento,livello,ambito,planimetriaId,versione,
           </li>)}
         </ul>
         {sezione==="apertura" && stimate>0 && <p className="mt-2 px-1 text-xs text-muted-foreground">{tr("{stimate} aperture con misure da verificare", { stimate: String(stimate ?? "") })}</p>}
+        {prossima && sezione==="apertura" && <div className="mt-2 space-y-1 rounded-lg bg-amber-50 p-3 text-xs text-amber-950">
+          <p>{tr("Confronta le misure con il rilievo prima di confermarle.")}</p>
+          <Button size="sm" type="button" className="h-auto max-w-full whitespace-normal" variant="outline"
+            disabled={pendente || !!gesto || !!modifica}
+            onClick={()=>scegli({tipo:"apertura",id:prossima.a.id})}>
+            {tr("Verifica apertura")} · {prossima.nome} · {fmt.format(prossima.a.larghezza)} × {fmt.format(prossima.a.altezza)} cm
+          </Button>
+        </div>}
         {puoScrivere && sezione==="apertura" && stimate>1 && <details className="mt-2 rounded-lg border p-2 text-xs">
           <summary className="cursor-pointer font-medium">{tr("Conferma più vani dal rilievo")}</summary>
           <p className="my-2">{tr("Confronta larghezza, altezza, distanza dall’inizio della parete e davanzale con il rilievo. Le misure effettive del serramento si inseriscono su ciascuna apertura.")}</p>

@@ -1,3 +1,4 @@
+import { tipiDaCercare } from "@/lib/planimetrie/prezziProposti";
 import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { idComputoValido, percorsoComputoNativo } from "@/lib/computo/percorsiComputo";
@@ -59,7 +60,7 @@ export default function ComputoPreventivo() {
       if (!piantaId || !idComputoValido(piantaId) || !livelloId || livelloId.length > 250 || (propostaId !== null && (!propostaId || propostaId.length > 250))) {
         throw new Error("Scegli il piano dalla scheda della planimetria.");
       }
-      const [{ caricaPlanimetria }, { idComputoDallaPianta, misureDalProgetto, tipiDaQuotare, vociDallaPianta }, { esigiVerificaDocumento }, { caricaFontiPrezzi }] = await Promise.all([
+      const [{ caricaPlanimetria }, { idComputoDallaPianta, misureDalProgetto, righeOpere, vociInizialiDaPianta }, { esigiVerificaDocumento }, { caricaFontiPrezzi }] = await Promise.all([
         import("@/lib/planimetrie/archivio"), import("@/lib/computo/computoDallaPianta"), import("../../../../shared/planimetrie/verificaDocumento"),
         import("@/lib/planimetrie/fontiPrezzi"),
       ]);
@@ -73,9 +74,10 @@ export default function ComputoPreventivo() {
           ...collegamento, titolo: riga.titolo.slice(0, 160), versione: versione.numero,
         };
         // Le voci nascono quotate come nello studio della variante, per chi vede gli importi.
-        const fonti = propostaId && permessi.canViewPreventivi
-          ? await caricaFontiPrezzi(effectiveCompany!.id, tipiDaQuotare(versione.documento, piantaOrigine)) : null;
-        const proposte = propostaId ? vociDallaPianta(misureDalProgetto(versione.documento, piantaOrigine, fonti).filter(m => m.chiavePrecedente), versione.numero) : [];
+        const opere = propostaId ? righeOpere(versione.documento, livelloId, propostaId) : undefined;
+        const fonti = opere && permessi.canViewPreventivi
+          ? await caricaFontiPrezzi(effectiveCompany!.id, tipiDaCercare(opere)) : null;
+        const proposte = propostaId ? vociInizialiDaPianta(misureDalProgetto(versione.documento, piantaOrigine, fonti, opere), versione.numero) : [];
         if (proposte.length > 5000) throw new Error("Apri un piano con un massimo di 5.000 lavorazioni per computo.");
         const contesto = await contestoComputoDaPianta(effectiveCompany.id, riga, versione.documento, permessi);
         return { idComputo, bozza: { ...contesto, contestoPiantaAcquisito: true as const, piantaOrigine, titolo: `Lavori — ${riga.titolo}`.slice(0, 160),

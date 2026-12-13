@@ -12,7 +12,7 @@ export function vociPerCommessaDallaVariante(bozza: BozzaComputo, documento: Pla
   return bozza.voci.filter(v=>!v.opzionale).map((v): VoceImportata=>{
     const riga = righe.get(v.id);
     const {quantita,prezzo} = calcolaVoce(v);
-    const sospesa = v.daQuantificare || !!riga?.quantificazioneSospesa;
+    const sospesa = v.daQuantificare || !!riga?.quantificazioneSospesa || !!riga?.riscontroScaduto;
     const prezzoValido = prezzo!==null && prezzo>=0;
     const chiave = v.chiavePlanimetria;
     const dallaPianta = !sospesa && chiave && riga?.chiave===chiave && v.misure.length===1 && quantita!==null
@@ -24,6 +24,7 @@ export function vociPerCommessaDallaVariante(bozza: BozzaComputo, documento: Pla
       detrazione:v.detrazione || (quantita ?? 0)<0,
       avvisi:[
         ...(sospesa || quantita===null ? ["Quantità da completare"] : []),
+        ...(riga?.riscontroScaduto ? ["Riscontro della misura scaduto"] : []),
         ...(riga?.quantificazioneSospesa ? [riga.criterio] : []),
         ...(prezzoValido ? [] : ["Prezzo da inserire"]),
       ],

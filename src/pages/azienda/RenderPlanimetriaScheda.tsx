@@ -1,3 +1,8 @@
+import { percorsoNuovoComputoDallaPianta } from "@/lib/computo/percorsiComputo";
+import { OffertaVariante } from "@/components/planimetrie/OffertaVariante";
+import { PercorsoProgetto, obiettivi } from "@/components/planimetrie/PercorsoProgetto";
+import { controlloPrimaDellUso } from "../../../shared/planimetrie/verificaDocumento";
+import {coperturaRender,chiaveStanza} from "@/lib/planimetrie/render/copertura";
 import { FabbisognoMateriali } from "@/components/planimetrie/FabbisognoMateriali";
 import { StatoVerificaDocumento } from "@/components/planimetrie/ControlloPrimaDellUso";
 import { useControlloPrimaDellUso } from "@/hooks/useVerificaPlanimetria";
@@ -66,6 +71,7 @@ function moduloEsterno(p: { elementi?: Array<{ tipo: string }> }) {
 const svgUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 
 const UrbanisticaDialog = lazy(() => import("@/components/planimetrie/UrbanisticaDialog").then(m => ({ default: m.UrbanisticaDialog })));
+const VideoCasaDialog = lazy(() => import("@/components/planimetrie/VideoCasaDialog"));
 const RenderCasaDialog = lazy(() => import("@/components/planimetrie/editor/RenderCasaDialog"));
 const StudioCanaliTavola = lazy(() => import("@/components/planimetrie/StudioCanaliTavola").then(m => ({ default: m.StudioCanaliTavola })));
 
@@ -78,7 +84,7 @@ export default function RenderPlanimetriaScheda() {
   const galleriaDi = params.get("galleria");
   const chiudiGalleria = () => setParams((p) => { const n = new URLSearchParams(p); n.delete("galleria"); return n; }, { replace: true });
   const permessi = usePermissions();
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, user } = useAuth();
   const corrente = usePlanimetria(id);
   const numeroRichiesto = Number(params.get("versione"));
   const storico = Number.isSafeInteger(numeroRichiesto) && numeroRichiesto > 0 && numeroRichiesto !== corrente.data?.versione.numero;
@@ -115,7 +121,8 @@ export default function RenderPlanimetriaScheda() {
   });
   const collegamenti = useCollegamentiPiante(data?.riga.company_id, data ? [data.riga] : [], accessiCollegamenti(permessi));
   const [gestisciCollegamenti, setGestisciCollegamenti] = useState<{ tipo?: TipoCollegamento } | null>(null);
-  const { data: renders = [] } = useRenderDellaPianta(id);
+  const renderQuery = useRenderDellaPianta(id);
+  const renders = renderQuery.data ?? [];
   const documento = data?.versione.documento;
   const [bozza3D, setBozza3D] = useState<{ id: string; versione: number; documento: Planimetria } | null>(null);
   const bozzaInterni = bozza3D?.id === id && bozza3D.versione === data?.versione.numero ? bozza3D.documento : null;
@@ -130,7 +137,7 @@ export default function RenderPlanimetriaScheda() {
   const percorsoEditor = percorsiPlanimetrie.modifica(id, livelloId ?? undefined, ambito, params.get("muro") ?? undefined);
   const { primaDi, dialogo: controlloUso } = useControlloPrimaDellUso(documento, percorsoEditor);
   const setLivelloId = (v: string) => setParams((p) => { const n = new URLSearchParams(p); n.set("livello", v); n.delete("locale"); n.delete("muro"); n.delete("apertura"); return n; }, { replace: true });
-  const setAmbito = (v: string) => setParams((p) => { const n = new URLSearchParams(p); n.set("ambito", v); n.delete("muro"); n.delete("apertura"); return n; }, { replace: true });
+  const setAmbito = (v: string) => setParams((p) => { const n = new URLSearchParams(p); n.set("ambito", v); n.delete("locale"); n.delete("muro"); n.delete("apertura"); return n; }, { replace: true });
   const dettaglioDaAncora = ["#nuova-costruzione","#materiali-progetto","#prima-e-dopo","#stanze","#verifiche","#unita","#abachi","#render-fatti"].includes(hash);
   const sezioneRichiesta=params.get("sezione");
   const tavolaHvac = documento?.letturaDocumento?.verifiche?.some((v) => v.id === "hvac-rete") === true;
@@ -182,6 +189,7 @@ export default function RenderPlanimetriaScheda() {
   const riscontro = sezioneFascicolo === "verifiche" ? params.get("riscontro") : null;
   const [apriUrbanistica, setApriUrbanistica] = useState(!!sezioneFascicolo && ["urbanistica","pratiche","verifiche","tavole","esodo"].includes(sezioneFascicolo));
   const formatoDaLink = params.get("esporta");
+  const [videoCasa, apriVideoCasa] = useState(false);
   const [esporta, setEsporta] = useState(false);
   const [prospetti, setProspetti] = useState(false);
   const [esterni, setEsterni] = useState(false);
@@ -229,34 +237,12 @@ export default function RenderPlanimetriaScheda() {
     } catch { return undefined; }
   }, [documento, livello, ambito, soloTavola, urlTavola]);
 
-  const renderPerLocale = useMemo(() => {
-    const conta = new Map<string, number>();
-    for (const r of renders) {
-      if (r.status !== "completed" || !r.planimetria?.locale_id) continue;
-      conta.set(r.planimetria.locale_id, (conta.get(r.planimetria.locale_id) ?? 0) + 1);
-    }
-    return conta;
-  }, [renders]);
+  const controlloViste = useMemo(()=>documento ? controlloPrimaDellUso(documento,"computo") : null,[documento]);
+  const copertura = useMemo(() => documento && data && renderQuery.data && !renderQuery.isError ? coperturaRender(documento,data.versione.numero,ambito,renders) : null,
+    [documento,data?.versione.numero,ambito,renders,renderQuery.isError]);
   const completati = renders.filter((r) => r.status === "completed" && r.result_urls?.[0]);
-  // tutti i render di ogni stanza, i più recenti per primi (per la galleria della stanza)
-  const renderPerStanza = useMemo(() => {
-    const m = new Map<string, Array<{ id: string; url: string; salvato: boolean; creato: string }>>();
-    for (const r of [...completati].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))) {
-      const k = r.planimetria?.locale_id;
-      if (!k) continue;
-      m.set(k, [...(m.get(k) ?? []), { id: r.id, url: r.result_urls![0], salvato: !!r.saved_to_gallery, creato: r.created_at }]);
-    }
-    return m;
-  }, [completati]);
-  // l'ultimo render fatto per ogni stanza: la scheda mostra quello, invece dello schema, appena c'è
-  const ultimoPerLocale = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const r of [...completati].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))) {
-      const k = r.planimetria?.locale_id;
-      if (k && r.planimetria?.versione === data?.versione.numero && r.planimetria?.ambito === ambitoGeometria && (r.planimetria?.materiali_ambito ?? r.planimetria?.ambito) === ambito && !m.has(k)) m.set(k, r.result_urls![0]);
-    }
-    return m;
-  }, [completati, data?.versione.numero, ambito, ambitoGeometria]);
+  const mancanti=stanze.filter(v=>!copertura?.attuali.has(chiaveStanza(livello!.id,v.locale.id)));
+  const pronte=stanze.length-mancanti.length;
   // la sezione delle unità c'è solo con due appartamenti o più (condomini, bifamiliari)
   const piuUnita = useMemo(() => {
     if (!documento) return false;
@@ -285,10 +271,32 @@ export default function RenderPlanimetriaScheda() {
 
   const nomeAmbito=ambito==="fatto" ? "Stato di fatto" : ambiti.find(a=>a.chiave===ambito)?.nome ?? "Variante";
   const puoChat=permessi.canViewRenderAi && data.riga.company_id===effectiveCompany?.id;
-  const puoRenderLocale = fotorealisticoDisponibile() && stanzeEdificio.some(eAmbienteInterno);
-  const apriRenderStanze = (aperto: boolean) => setParams(p => {
+  const puoRenderLocale = puoChat && fotorealisticoDisponibile() && stanzeEdificio.some(eAmbienteInterno);
+  const interniPiano = (geometria3D?.locali ?? []).filter(eAmbienteInterno);
+  const ambienteAttivo=interniPiano.find(s=>s.id===selezionato);
+  const obiettivo=obiettivi.find(o=>o===params.get("obiettivo")) ?? "progetto";
+  const conVariante=ambito.startsWith("progetto:");
+  const scegliVariante=(v:string)=>setParams(p=>{
+          const n=new URLSearchParams(p);
+          const destinazione=[livello,...documento.livelli].find(l=>l.proposte.some(proposta=>proposta.id===v));
+          if(destinazione)n.set("livello",destinazione.id);
+          n.set("ambito","progetto:"+v);
+          n.delete("muro");
+          n.delete("apertura");
+          const conservaAmbiente=destinazione?.id===livello.id && destinazione.proposte.find(pr=>pr.id===v)?.locali.some(l=>l.id===ambienteAttivo?.id);
+          if(!conservaAmbiente)n.delete("locale");
+          return n;
+        },{replace:true});
+  const pianoConfronto=conVariante ? [livello,...documento.livelli].find(l=>l.proposte.some(v=>"progetto:"+v.id===ambito)) : undefined;
+  const queryConfronto=new URLSearchParams(params);
+  queryConfronto.delete("studio");
+  queryConfronto.set("sezione","dettagli");
+  if(pianoConfronto) queryConfronto.set("livello",pianoConfronto.id);
+  if(pianoConfronto?.id!==livello.id)for(const campo of ["locale","muro","apertura"])queryConfronto.delete(campo);
+  const apriComputo=formatoDaLink==="computo-pdf" && !!permessi.canViewPreventivi && !storico && conVariante && !bozzaInterni;
+  const apriRenderStanze = (aperto: boolean, casa = false) => setParams(p => {
     const n = new URLSearchParams(p);
-    if (aperto) n.set("renderStanze", "1");
+    if (aperto) n.set("renderStanze", casa ? "casa" : "1");
     else n.delete("renderStanze");
     return n;
   }, { replace: true });
@@ -343,9 +351,9 @@ export default function RenderPlanimetriaScheda() {
       </header>
 
       {controlloUso}
-      {puoRenderLocale && params.get("renderStanze") === "1" && <Suspense fallback={<p role="status">{t("Apro i render delle stanze…")}</p>}>
+      {puoRenderLocale && !bozzaInterni && controlloViste?.prontoPerRender && ["1","casa"].includes(params.get("renderStanze") ?? "") && <Suspense fallback={<p role="status">{t("Apro i render delle stanze…")}</p>}>
         <RenderCasaDialog key={data.versione.numero + ":" + ambito} documento={documento} vista={ambito === "fatto" ? "fatto" : "progetto"}
-          propostaId={ambito.startsWith("progetto:") ? ambito.slice(9) : undefined} modo="foto:render" soloInterni
+          propostaId={ambito.startsWith("progetto:") ? ambito.slice(9) : undefined} modo="foto:render" soloInterni={params.get("renderStanze") !== "casa"}
           archivio={{ planimetriaId: id, versione: data.versione.numero, ambito, serie: "stanze" }} onChiudi={() => apriRenderStanze(false)} />
       </Suspense>}
       {apriUrbanistica && <Suspense fallback={<p role="status" className="text-sm text-muted-foreground">{t("Apro il fascicolo urbanistico…")}</p>}><UrbanisticaDialog key={data.versione.numero} documento={documento} planimetriaId={id} companyId={data.riga.company_id}
@@ -359,6 +367,46 @@ export default function RenderPlanimetriaScheda() {
           if (sezioneFascicolo || salvato) setParams(p=>{const n=new URLSearchParams(p); if (salvato) n.delete("versione"); n.delete("fascicolo"); n.delete("unita"); n.delete("riscontro"); n.delete("livelloRiscontro"); return n;},{replace:true});
         }} /></Suspense>}
 
+      {scheda==="pianta" && !storico && controlloViste && <PercorsoProgetto
+        verifica={controlloViste}
+        computoPiano={pianoConfronto?.id===livello.id && !sola && permessi.canEditPreventivi && permessi.canViewRenderAi
+          ? percorsoNuovoComputoDallaPianta(id,livello.id,ambito.slice(9)) : undefined}
+        confronto={pianoConfronto?"?"+queryConfronto.toString()+"#prima-e-dopo":undefined}
+        prontoSelezionato={ambienteAttivo && !!copertura && (copertura.attuali.has(chiaveStanza(livello.id,ambienteAttivo.id))||copertura.inCorso.has(chiaveStanza(livello.id,ambienteAttivo.id)))}
+        documento={documento} obiettivo={obiettivo} piano={livello.nome} nomeAmbito={nomeAmbito}
+        modello={puoAprire3D} editor={sola?undefined:percorsoEditor}
+        variante={conVariante} scegliVariante={scegliVariante}
+        costi={!!permessi.canViewPreventivi} media={!!puoChat} bozza={!!bozzaInterni}
+        interni={interniPiano} locale={ambienteAttivo?.id}
+        render={copertura?{
+          pronti:interniPiano.filter(s=>copertura.attuali.has(chiaveStanza(livello.id,s.id))).length,
+          attivi:interniPiano.filter(s=>copertura.inCorso.has(chiaveStanza(livello.id,s.id))).length,
+        }:undefined}
+        cambia={o=>setParams(p=>{const n=new URLSearchParams(p);n.set("obiettivo",o);return n;},{replace:true})}
+        seleziona={localeId=>cambiaVistaPianta(vistaPianta,{livelloId:livello.id,localeId})}
+        azione={passo=>{
+          switch(passo){
+            case "verifica": return vaiAllaScheda("verifica");
+            case "modello": return primaDi("3d",()=>cambiaVistaPianta("3d"));
+            case "video": return primaDi("3d",()=>apriVideoCasa(true));
+            case "render": return primaDi("render",()=>ambienteAttivo?setSerie(ambienteAttivo.id):puoRenderLocale?apriRenderStanze(true,true):setSerie(""));
+            case "computo": return primaDi("computo",()=>setParams(p=>{const n=new URLSearchParams(p);n.set("esporta","computo-pdf");return n;}));
+            case "pdf": return setEsporta(true);
+          }
+        }}
+      />}
+      {scheda==="pianta" && obiettivo==="costi" && !storico && !bozzaInterni && permessi.canViewPreventivi && pianoConfronto && (
+        <OffertaVariante key={JSON.stringify([data.riga.company_id,id,data.versione.numero,pianoConfronto.id,ambienteAttivo?.id])}
+          documento={documento} variante={ambito.slice(9)} livello={pianoConfronto.id}
+          locale={pianoConfronto.id===livello.id ? ambienteAttivo?.id : undefined}
+          titolo={data.riga.titolo} versione={data.versione.numero} pianta={id} cliente={data.riga.contact_id}
+          mostraMargini={permessi.canViewCosts && permessi.canViewMargins}
+          modifica={!!permessi.canEditPreventivi && !sola} verificato={!!controlloViste?.ok}
+          verifica={()=>vaiAllaScheda("verifica")} scegli={scegliVariante} />
+      )}
+      {videoCasa && puoChat && !storico && !bozzaInterni && <Suspense fallback={<p role="status">{t("Preparo il percorso…")}</p>}>
+        <VideoCasaDialog memoria={user?.id ? JSON.stringify([user.id,data.riga.company_id,id,data.versione.numero,ambito,...(ambienteAttivo?[livello.id,ambienteAttivo.id]:[])]) : undefined} key={JSON.stringify([user?.id,data.riga.company_id,id,data.versione.numero,ambito,livello.id])} documento={documento} ambito={ambito} livello={livello.id} locale={selezionato} chiudi={()=>apriVideoCasa(false)}/>
+      </Suspense>}
       <div className="flex flex-wrap items-end gap-3" aria-label={t("Contesto della planimetria")}>
         {documento.livelli.length>1 && <label className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
           <span>{t("Piano")}</span><UniformSelect value={livello.id} onChange={e=>setLivelloId(e.target.value)} className="h-9">
@@ -372,9 +420,11 @@ export default function RenderPlanimetriaScheda() {
         </label>}
         {scheda === "pianta" && <AccessoAbachiPianta documento={documento} livelloId={livello.id} ambito={ambitoGeometria}
           nomeContesto={`${livello.nome} · ${ambitoGeometria === "fatto" ? "Stato di fatto" : nomeAmbito}`} />}
-        {puoRenderLocale && <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => apriRenderStanze(true)}>
+        {puoRenderLocale && <Button type="button" variant="outline" size="sm" className="gap-1.5" disabled={!!bozzaInterni} onClick={() => primaDi("render",()=>apriRenderStanze(true))}>
           <ImageIcon className="size-4" />{t("Render tutte le stanze")}
         </Button>}
+        {puoRenderLocale && <Button type="button" variant="outline" size="sm" disabled={!!bozzaInterni} onClick={()=>primaDi("render",()=>apriRenderStanze(true,true))}>{t("Render intera casa")}</Button>}
+        {puoChat && !storico && stanzeEdificio.some(eAmbienteInterno) && <Button type="button" size="sm" disabled={!!bozzaInterni} onClick={()=>primaDi("3d",()=>apriVideoCasa(true))}>{t("Video della casa")}</Button>}
         {(elencoVersioni.data?.length ?? 0)>1 && <UniformSelect className="ml-auto h-9" aria-label={t("Versione della planimetria")} value={data.versione.numero} onChange={e=>apriVersione(e.target.value)}>
           {elencoVersioni.data?.map(v=><option key={v.numero} value={v.numero}>{t("Versione {n}", { n: v.numero })}{v.numero===corrente.data?.versione.numero ? ` ${t("· corrente")}` : ""}</option>)}
         </UniformSelect>}
@@ -440,9 +490,9 @@ export default function RenderPlanimetriaScheda() {
           const n = new URLSearchParams(p); n.delete("versione"); n.delete("esporta"); n.set("ambito", "progetto:" + id); return n;
         }, { replace: true }); }}
         key={`esporta:${ambito}:${data.versione.numero}:${formatoDaLink ?? ""}`}
-        aperto={esporta || formatoDaLink === "fascicolo" || formatoDaLink === "pdf"}
+        aperto={esporta || apriComputo || formatoDaLink === "fascicolo" || formatoDaLink === "pdf"}
         percorsoVerifiche={percorsoEditor}
-        formatoIniziale={formatoDaLink === "pdf" ? "pdf" : undefined}
+        formatoIniziale={apriComputo ? "computo-pdf" : formatoDaLink === "pdf" ? "pdf" : undefined}
         onChiudi={() => { setEsporta(false); if (params.has("esporta")) setParams((p) => { const n = new URLSearchParams(p); n.delete("esporta"); return n; }, { replace: true }); }}
         documento={documento}
         titolo={data.riga.titolo}
@@ -465,6 +515,8 @@ export default function RenderPlanimetriaScheda() {
         ambito={ambito}
         stanze={stanze.map((v) => ({ id: v.locale.id, nome: v.locale.nome, destinazione: v.locale.destinazione }))}
         stanzeEdificio={documento.livelli.length > 1 ? stanzeEdificio : undefined}
+        copertura={copertura}
+        ricontrolla={()=>void renderQuery.refetch()}
         soloStanza={serie || null}
       />
 
@@ -488,7 +540,7 @@ export default function RenderPlanimetriaScheda() {
             aperto={!!galleriaDi && !!st}
             onChiudi={chiudiGalleria}
             nomeStanza={st?.nome ?? "Stanza"}
-            render={galleriaDi ? renderPerStanza.get(galleriaDi) ?? [] : []}
+            render={galleriaDi ? copertura?.gallerie.get(chiaveStanza(livello.id,galleriaDi)) ?? [] : []}
             nuovoRender={galleriaDi ? percorsiPlanimetrie.renderStanza(id, galleriaDi, { livelloId: livello.id, ambito: ambitoGeometria, materialiAmbito: ambito, versione:data.versione.numero, torna:params.get("torna") }) : "#"}
           />
         );
@@ -560,13 +612,19 @@ export default function RenderPlanimetriaScheda() {
               {t("L'AI parte dalla stanza com'è nella pianta (vista 3D o una tua foto), ne rispetta misure, porte e finestre, e la veste con lo stile che scegli. In circa 1–2 minuti hai il risultato.")}
             </p>
           </div>
-          {!storico && stanze.length > 1 && (
-            <Button size="sm" className="gap-1.5 max-md:w-full" onClick={() => primaDi("render", () => setSerie(""))}>
+          {!storico && (stanze.length > 1 || (stanze.length>0 && stanzeEdificio.length>1)) && (
+            <Button size="sm" className="gap-1.5 max-md:w-full" disabled={!!bozzaInterni} onClick={() => primaDi("render", () => setSerie(""))}>
               <Sparkles className="h-4 w-4" />
               {t("Render di tutte le stanze")}
             </Button>
           )}
         </div>
+        {renderQuery.isError&&<p role="alert">Render non disponibili. <Button type="button" variant="outline" size="sm" onClick={()=>void renderQuery.refetch()}>Riprova</Button></p>}
+        {copertura&&stanze.length>0&&<div className="space-y-2 rounded-xl border bg-card p-4">
+          <div className="flex flex-wrap justify-between gap-2 text-sm"><strong>{livello.nome} · {nomeAmbito}</strong><span>{pronte} / {stanze.length} stanze con render aggiornato · v{data.versione.numero}</span></div>
+          <progress className="block h-2 w-full accent-primary" aria-label="Stanze con render aggiornato" value={pronte} max={stanze.length}/>
+          {mancanti.length>0&&<p className="text-xs text-muted-foreground">Da completare · {mancanti.map(v=>v.locale.nome+(copertura?.inCorso.has(chiaveStanza(livello.id,v.locale.id))?" (in elaborazione)":"")).join(" · ")}</p>}
+        </div>}
         {stanze.length === 0 ? (
           <Card className="border-dashed">
             <CardContent className="p-6 text-center text-sm text-muted-foreground">
@@ -576,8 +634,9 @@ export default function RenderPlanimetriaScheda() {
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 max-md:gap-2.5">
             {stanze.map((v) => {
-              const fatti = renderPerLocale.get(v.locale.id) ?? 0;
-              const ultimo = ultimoPerLocale.get(v.locale.id);
+              const chiave=chiaveStanza(livello.id,v.locale.id)
+              const fatti = copertura?.gallerie.get(chiave)?.length ?? 0;
+              const ultimo = copertura?.attuali.get(chiave);
               const porte = v.aperture.filter((a) => a.tipo === "porta").length;
               const finestre = v.aperture.filter((a) => a.tipo === "finestra" || a.tipo === "portafinestra").length;
               const stimata = v.locale.stimata || v.aperture.some((a) => a.stimata);
@@ -622,7 +681,7 @@ export default function RenderPlanimetriaScheda() {
                           {fatti > 0 ? t("Nuovo render") : t("Fai il render")}
                         </Link>
                       </Button>
-                      <Button variant="outline" size="sm" className="gap-1.5" onClick={() => primaDi("render", () => setSerie(v.locale.id))} aria-label={t("Più stili insieme")} title={t("Più stili insieme")}>
+                      <Button variant="outline" size="sm" className="gap-1.5" disabled={!!bozzaInterni} onClick={() => primaDi("render", () => setSerie(v.locale.id))} aria-label={t("Più stili insieme")} title={t("Più stili insieme")}>
                         <Sparkles className="h-4 w-4" />
                         <span className="max-xl:hidden">{t("Più stili")}</span>
                       </Button>
@@ -671,7 +730,7 @@ export default function RenderPlanimetriaScheda() {
                 <img loading="lazy" src={r.result_urls![0]} alt={t("Render di {nome}", { nome: r.planimetria?.locale_nome ?? t("una stanza") })} className="aspect-[4/3] w-full object-cover transition-transform group-hover:scale-[1.02]" />
                 <div className="flex items-center gap-1.5 px-2 py-1.5 text-xs">
                   <ImageIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1"><span className="block truncate">{r.planimetria?.locale_nome ?? t("Stanza")}</span>{r.planimetria?.versione !== data.versione.numero ? <span className="text-[10px] text-amber-700">{t("Versione precedente")}</span> : r.planimetria?.ambito !== ambito ? <span className="text-[10px] text-muted-foreground">{t("Altro stato della pianta")}</span> : null}</span>
+                  <span className="min-w-0 flex-1"><span className="block truncate">{r.planimetria?.locale_nome ?? t("Stanza")} · {documento.livelli.find(l=>l.id===r.planimetria?.livello_id)?.nome ?? t("Piano non disponibile")}</span>{r.planimetria?.versione !== data.versione.numero ? <span className="text-[10px] text-amber-700">{t("Versione")} {r.planimetria?.versione}</span> : (r.planimetria?.materiali_ambito ?? r.planimetria?.ambito) !== ambito ? <span className="text-[10px] text-muted-foreground">{t("Altro stato della pianta")}</span> : null}</span>
                   {r.planimetria?.partenza === "vista_3d" && <span className="ml-auto shrink-0 text-muted-foreground">{t("dal 3D")}</span>}
                 </div>
               </Link>
