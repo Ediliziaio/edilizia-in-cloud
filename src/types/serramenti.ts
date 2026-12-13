@@ -611,7 +611,7 @@ export const SR_PERCORSO_DEFAULT: SrPercorsoCliente = {
     },
     {
       nome: "Posa", icona: "montaggio",
-      step: ["Programmazione cantiere", "Protezione ambienti", "Montaggio e regolazioni", "Collaudo finale e documenti"],
+      step: ["Programmazione e protezione degli ambienti", "Montaggio e regolazioni", "Collaudo finale e documenti"],
     },
   ],
 };
@@ -879,8 +879,8 @@ export const SR_PDF_PAGES_META: SrPdfPageMeta[] = [
   },
   {
     id: "allegato_tecnico",
-    label: "Allegato tecnico",
-    descrizione: "Composizione serramenti (foto + scheda tecnica).",
+    label: "Composizione dell’offerta",
+    descrizione: "Serramenti con disegni, misure, caratteristiche e quantità.",
     obbligatoria: true,
   },
   // La proposta economica segue sempre l'allegato tecnico (regola del

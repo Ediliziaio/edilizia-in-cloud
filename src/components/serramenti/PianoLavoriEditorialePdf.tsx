@@ -73,7 +73,7 @@ export function PianoLavoriEditorialePdf({ fasi, colore, foto }: { fasi: SrPerco
           {gruppo.map((fase, j) => renderFase(fase, r * 2 + j, colonna))}
         </View>;
     })}
-    {foto?.illustrativa && foto.fasi.some(Boolean) && <Text style={{ fontSize: 7, color: "#64748B", lineHeight: 1.3 }}>
+    {foto?.illustrativa && (foto.personalizzata || foto.fasi.some(Boolean)) && <Text style={{ fontSize: 7, color: "#64748B", lineHeight: 1.3 }}>
       Immagini generate a scopo illustrativo: non rappresentano prodotti specifici o lavori realizzati dall'azienda.
     </Text>}
   </View>;
