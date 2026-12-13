@@ -1,3 +1,4 @@
+import type { PromoteNoMatchResult } from "@/hooks/warehouse/useBatchScannerEntries";
 import { movementLayout, movementHeader, movementTitle, movementIcon } from "./movementLayout";
 /**
  * CaricoRapidoSheet — wizard 2-step per il carico merce rapido via scansione.
@@ -119,7 +120,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
   const permissions = usePermissions();
-  const canWrite = !permissions.isLoading && permissions.canEditWarehouse;
+  const canWrite = !permissions.isLoading && !permissions.solaLettura && permissions.canEditWarehouse;
   const canViewCosts = !permissions.isLoading && permissions.canViewCosts;
   const queryClient = useQueryClient();
   // BUG FIX (mobile UX): useWarehouses(true) faceva INNER JOIN con
@@ -254,7 +255,8 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
   const [productPhotos, setProductPhotos] = useState<File[]>([]);
   const [entries, setEntries] = useState<BatchScanEntry[]>(() => initialStockItem ? [rigaMovimentoIniziale(initialStockItem, canViewCosts)] : []);
   const costAmount = entries.reduce((sum, entry) => sum + Math.round((entry.purchasePrice ?? 0) * entry.quantity * 100) / 100, 0);
-  const costProblem = registerCost && (!canViewCosts ? t("Non hai il permesso di registrare costi.") : !/^\d{4}-\d{2}-\d{2}$/.test(costDate) ? t("Indica la data del costo.") : entries.some(e => e.purchasePrice == null || !Number.isFinite(e.purchasePrice) || e.purchasePrice < 0) ? t("Indica il prezzo d’acquisto di ogni articolo per registrare il costo.") : costAmount <= 0 && entries.length > 0 ? t("Il costo deve avere un imponibile maggiore di zero.") : null);
+  const invalidPrice = canViewCosts && entries.some(e => e.purchasePrice != null && (!Number.isFinite(e.purchasePrice) || e.purchasePrice < 0));
+  const costProblem = invalidPrice ? t("Verifica i prezzi d’acquisto.") : registerCost && (!canViewCosts ? t("Non hai il permesso di registrare costi.") : !/^\d{4}-\d{2}-\d{2}$/.test(costDate) ? t("Indica la data del costo.") : entries.some(e => e.purchasePrice == null || !Number.isFinite(e.purchasePrice) || e.purchasePrice < 0) ? t("Indica il prezzo d’acquisto di ogni articolo per registrare il costo.") : costAmount <= 0 && entries.length > 0 ? t("Il costo deve avere un imponibile maggiore di zero.") : null);
   const balances = useMovementBalances(companyId, entries.flatMap((entry) => entry.stockItemId ? [entry.stockItemId] : []), step === "review");
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [partialResult, setPartialResult] = useState<import("@/hooks/warehouse/useBatchCarico").BatchCaricoResult | null>(null);
@@ -270,7 +272,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
   const [createPrefillBarcode, setCreatePrefillBarcode] = useState<string | undefined>();
   const [createPending, setCreatePending] = useState(false);
   const createResolverRef = useRef<
-    | ((value: { stockItemId: string; itemName: string; trackingMode: "fungible" | "serialized" } | null) => void)
+    | ((value: PromoteNoMatchResult | null) => void)
     | null
   >(null);
 
@@ -339,11 +341,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
     setCreatePrefillBarcode(rawCode);
     setCreatePrefillSerials(hint?.serials && hint.serials.length >= 2 ? hint.serials : undefined);
     setCreateDialogOpen(true);
-    return new Promise<{
-      stockItemId: string;
-      itemName: string;
-      trackingMode: "fungible" | "serialized";
-    } | null>((resolve) => {
+    return new Promise<PromoteNoMatchResult | null>((resolve) => {
       createResolverRef.current = resolve;
     });
   };
@@ -353,6 +351,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
     description?: string;
     quantity: number;
     unit_cost: number;
+    unita_misura?: string;
     vat_rate: number;
     supplier_id?: string;
     section_id?: string;
@@ -363,21 +362,24 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
     requires_warranty?: boolean;
     default_warranty_months?: number | null;
   }) {
-    if (!effectiveCompany?.id) return;
+    if (!effectiveCompany?.id || !warehouseId || !canProceedToScan || createPending) return;
     setCreatePending(true);
     try {
       const { data: inserted, error } = await supabase
         .from("warehouse_stock")
         .insert({
           company_id: effectiveCompany.id,
+          warehouse_id: warehouseId,
+          unita_misura: data.unita_misura || "pz",
           name: data.name,
           description: data.description ?? null,
           // quantity iniziale: 0 — il carico aggiungerà la qty scansionata.
           quantity: 0,
-          unit_cost: data.unit_cost,
+          unit_cost: canViewCosts ? data.unit_cost : 0,
+          prezzo_da_definire: !canViewCosts || data.unit_cost === 0,
           vat_rate: data.vat_rate,
           supplier_id: data.supplier_id ?? null,
-          section_id: data.section_id ?? null,
+          section_id: sectionId ?? null,
           min_stock_level: data.min_stock_level,
           barcode: data.barcode ?? null,
           internal_code: data.internal_code ?? null,
@@ -398,6 +400,8 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
       createResolverRef.current?.({
         stockItemId: inserted.id,
         itemName: inserted.name,
+        unitOfMeasure: data.unita_misura || "pz",
+        purchasePrice: canViewCosts && data.unit_cost > 0 ? data.unit_cost : undefined,
         trackingMode,
       });
       createResolverRef.current = null;
@@ -571,7 +575,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
   async function handleConfirm() {
     if (!warehouseId) return;
     if (!canWrite || commitInFlight.current || batchCarico.isPending) return;
-    const invalid = validaRigheUscita(entries) || (entries.some((e) => e.purchasePrice != null && (!Number.isFinite(e.purchasePrice) || e.purchasePrice < 0)) ? t("Verifica i prezzi d’acquisto.") : null);
+    const invalid = validaRigheUscita(entries);
     if (invalid || costProblem) { setSubmitError(invalid || costProblem); return; }
     commitInFlight.current = true;
     setSubmitError(null);
@@ -610,7 +614,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
       const result = await batchCarico.mutateAsync({
         warehouseId,
         supplierId: supplierId ?? null,
-        entries,
+        entries: canViewCosts ? entries : entries.map((entry): BatchScanEntry => ({ ...entry, purchasePrice: undefined })),
         notes: mergedNotes || undefined,
         sectionId: sectionId ?? null,
         companyCost: registerCost && canViewCosts ? { date: costDate, category: costCategory, vat_rate: Number(costVat), is_paid: costPaid } : undefined,
@@ -774,6 +778,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
               }
             }}
             mode="carico"
+            canViewCosts={canViewCosts}
             contextLabel={
               scannerContextLabel
             }
@@ -797,6 +802,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
           onSave={handleSaveNewItem}
           isPending={createPending}
           canViewCosts={canViewCosts}
+          fromReceipt
           prefillBarcode={createPrefillBarcode}
           prefillSupplierId={supplierId}
           prefillSerials={createPrefillSerials}

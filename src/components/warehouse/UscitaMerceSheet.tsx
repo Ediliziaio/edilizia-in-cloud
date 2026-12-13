@@ -142,7 +142,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
   const companyId = effectiveCompany?.id;
   const register = useRegisterUscita();
   const permissions = usePermissions();
-  const canWrite = !permissions.isLoading && permissions.canEditWarehouse;
+  const canWrite = !permissions.isLoading && !permissions.solaLettura && permissions.canEditWarehouse;
   const commitInFlight = useRef(false);
   const [outcomeUnknown, setOutcomeUnknown] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -504,7 +504,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
           onOpenChange={(v) => {
             if (!v) setStep("context");
           }}
-          mode="carico"
+          mode="scarico"
           contextLabel={contextLabel}
           allowedOrderItems={destTipo === "cantiere" && allowedOrderItems.length > 0 ? allowedOrderItems : undefined}
           initialEntries={entries}

@@ -62,6 +62,8 @@ interface StockItemDialogProps {
   editingItem?: StockItem | null;
   isPending?: boolean;
   canViewCosts?: boolean;
+  /** Quantità, zona e costo aziendale sono gestiti dal carico in corso. */
+  fromReceipt?: boolean;
   /** Pre-compila il barcode (es. quando si crea articolo da una scansione no-match). */
   prefillBarcode?: string;
   /** Pre-compila il fornitore (utile dal flow scan). */
@@ -82,6 +84,7 @@ function StockItemDialogSession({
   editingItem,
   isPending,
   canViewCosts = true,
+  fromReceipt = false,
   prefillBarcode,
   prefillSupplierId,
   prefillSerials,
@@ -169,7 +172,7 @@ function StockItemDialogSession({
     onSave({
       name: name.trim(),
       description: description.trim() || undefined,
-      quantity: Number(quantity),
+      quantity: fromReceipt ? 0 : Number(quantity),
       unit_cost: Number(unitCost),
       ...(!editingItem ? { unita_misura: trackingMode === "serialized" ? "pz" : unit.trim() || "pz" } : {}),
       vat_rate: vatRate,
@@ -247,7 +250,7 @@ function StockItemDialogSession({
             {editingItem && <p className="text-xs text-muted-foreground">{t("L’unità della scheda si conserva per mantenere coerenti i movimenti.")}</p>}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
+            {!fromReceipt && <div className="space-y-2">
               <Label>{editingItem ? t("Giacenza") : t("Giacenza iniziale")}</Label>
               <Input
                 type="number"
@@ -262,7 +265,7 @@ function StockItemDialogSession({
                   {t("Da {prima} a {dopo}: diventa una rettifica nei movimenti.", { prima: editingItem.quantity, dopo: Number(quantity) || 0 })}
                 </p>
               )}
-            </div>
+            </div>}
             {canViewCosts && <div className="space-y-2">
               <Label>{t("Costo Unitario (€)")}</Label>
               <div className="relative">
@@ -323,7 +326,7 @@ function StockItemDialogSession({
             />
           </div>
 
-          {sections.length > 0 && (
+          {!fromReceipt && sections.length > 0 && (
             <div className="space-y-2">
               <Label>{t("Zona Magazzino")}</Label>
               <Select
@@ -442,7 +445,7 @@ function StockItemDialogSession({
           </Accordion>
 
           {/* Cost registration toggle - only for new items */}
-          {canViewCosts && isCreating && (
+          {!fromReceipt && canViewCosts && isCreating && (
             <div className="border rounded-lg p-3 space-y-3 bg-muted/30">
               <div className="flex items-center gap-2">
                 <Checkbox

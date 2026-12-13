@@ -59,6 +59,7 @@ button.warehouse-metric:focus-visible { outline: 2px solid white; outline-offset
   .warehouse-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .warehouse-metric { padding: .5rem; }
   .warehouse-metric strong { font-size: 1rem; }
+  .warehouse-metric:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .warehouse-metric:nth-child(odd)::before { display: none; }
 }
 

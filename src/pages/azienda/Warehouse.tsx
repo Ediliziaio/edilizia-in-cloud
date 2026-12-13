@@ -1,3 +1,5 @@
+import { INVENTORY_METRIC_LABELS } from "@/lib/magazzino/filtriInventario";
+import { InventoryPresets } from "@/components/warehouse/InventoryPresets";
 import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { useAuth } from "@/contexts/AuthContext";
 import { useScopedStorage } from "@/hooks/warehouse/useScopedStorage";
@@ -217,16 +219,6 @@ const ORDER_METRIC_LABELS: Record<WarehouseOrderMetricKey, string> = {
   da_ordinare: "Da Ordinare",
 };
 
-const INVENTORY_METRIC_LABELS: Record<WarehouseInventoryMetricKey, string> = {
-  inventory_value: "Valore inventario",
-  stock_items: "Articoli a stock",
-  low_stock: "Sotto scorta",
-  incoming_7d: "In arrivo",
-  missing_cost: "Senza costo",
-  non_fatturate: "Arrivata, non fatturata",
-  non_tornano: "Bolla e fattura non tornano",
-};
-
 const LocalWarehouseShell = import.meta.env.DEV ? lazy(() => import("../../../dev/magazzino-local/LocalWarehouseShell")) : null;
 export default function Warehouse() {
   const t = useT();
@@ -239,6 +231,7 @@ export default function Warehouse() {
 }
 
 function WarehousePage() {
+  const { user } = useAuth();
   const t = useT();
   const navigate = useNavigate();
   // «Gestisci magazzini» (creare, zone, magazzinieri assegnati) è
@@ -247,7 +240,7 @@ function WarehousePage() {
   const gestisceMagazzini = permissions.isAdmin;
   const canViewCosts = permissions.canViewCosts && !permissions.isLoading;
   const [searchParams] = useSearchParams();
-  const isReadOnly = searchParams.get("commercialistaMode") === "1" || permissions.isLoading || !permissions.canEditWarehouse;
+  const isReadOnly = searchParams.get("commercialistaMode") === "1" || permissions.isLoading || permissions.solaLettura || !permissions.canEditWarehouse;
   const workflowReadOnly = isReadOnly || !permissions.canEditOrders;
   const {
     items,
@@ -361,10 +354,15 @@ function WarehousePage() {
   const [metricsDialogOpen, setMetricsDialogOpen] = useState(false);
   const [prelievoSettingsOpen, setPrelievoSettingsOpen] = useState(false);
   const [selectedMaterialMetricId, setSelectedMaterialMetricId] = useState<string>("");
-  const metricStorageKey = effectiveCompany?.id
+  const legacyMetricKey = effectiveCompany?.id
     ? `warehouse-metric-preferences:${effectiveCompany.id}`
     : null;
 
+  const metricStorageKey = legacyMetricKey && user?.id ? `${legacyMetricKey}:${user.id}` : null;
+  const permittedMetrics = ALL_INVENTORY_METRICS.filter(key => {
+    if (CONTROLLI_BOLLE_METRICS.includes(key)) return puoControlliBolle;
+    return canViewCosts || (key !== "inventory_value" && key !== "missing_cost");
+  });
   const [metricPreferences, setMetricPreferences] = useScopedStorage<MetricPreferences>(metricStorageKey, DEFAULT_METRIC_PREFERENCES, (raw) => {
       const parsed = JSON.parse(raw) as Partial<MetricPreferences>;
       return {
@@ -376,13 +374,14 @@ function WarehousePage() {
             ALL_INVENTORY_METRICS.includes(key as WarehouseInventoryMetricKey),
           );
           // chi aveva scelto solo riquadri tolti non deve ritrovarsi senza numeri
+          if (parsed.inventory?.length === 0 && parsed.controlliBolle) return [];
           if (!scelti || scelti.length === 0) return DEFAULT_INVENTORY_METRICS;
           return parsed.controlliBolle ? scelti : [...scelti, ...CONTROLLI_BOLLE_METRICS.filter((k) => !scelti.includes(k))];
         })(),
         materialCards: Array.isArray(parsed.materialCards) ? parsed.materialCards : [],
         controlliBolle: true,
       };
-  });
+  }, undefined, legacyMetricKey ?? undefined);
 
   const materialMetricCards = useMemo(
     () =>
@@ -406,7 +405,7 @@ function WarehousePage() {
       else next.add(itemId);
       return next;
     });
-  }, []);
+  }, [setSelectedItemIds]);
 
   // Le query a freddo restituiscono array vuoti con identità diversa: il
   // perimetro dipende dalle righe visibili, non dall’identità dell’array.
@@ -457,7 +456,7 @@ function WarehousePage() {
         handleStatusChange(itemId, newStatus as OrderItemStatus);
       }
     }
-  }, [workflowReadOnly, selectedItemIds, handleBatchSectionChange, filteredItems, handleStatusChange]);
+  }, [workflowReadOnly, selectedItemIds, setSelectedItemIds, handleBatchSectionChange, filteredItems, handleStatusChange]);
 
   // M9 — wrapper single-item per il dropdown sezione mobile
   const handleSingleSectionChange = useCallback((itemId: string, sectionId: string | null) => {
@@ -938,13 +937,16 @@ function WarehousePage() {
       </Dialog>
 
       <Dialog open={metricsDialogOpen} onOpenChange={setMetricsDialogOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+        <DialogContent struttura="scorrevole" className="sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>{t("Personalizza card magazzino")}</DialogTitle>
             <DialogDescription>
               {t("Mostra solo le metriche utili e aggiungi card dedicate alla giacenza dei singoli materiali.")}
             </DialogDescription>
           </DialogHeader>
+
+          <InventoryPresets permitted={permittedMetrics} selected={metricPreferences.inventory}
+            onChange={inventory => setMetricPreferences(current => ({ ...current, inventory }))} />
 
           <div className="grid gap-5 py-2 lg:grid-cols-2">
             <section className="space-y-3">
@@ -954,7 +956,7 @@ function WarehousePage() {
               </div>
               <div className="space-y-2">
                 {DEFAULT_ORDER_METRICS.map((metric) => (
-                  <Label key={metric} className="flex items-center gap-3 rounded-md border p-3 text-sm">
+                  <Label key={metric} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm sm:min-h-9">
                     <Checkbox
                       checked={metricPreferences.order.includes(metric)}
                       onCheckedChange={() => toggleOrderMetric(metric)}
@@ -971,8 +973,8 @@ function WarehousePage() {
                 <p className="text-xs text-muted-foreground">{t("Metriche sintetiche su giacenze e valore.")}</p>
               </div>
               <div className="space-y-2">
-                {ALL_INVENTORY_METRICS.map((metric) => (
-                  <Label key={metric} className="flex items-center gap-3 rounded-md border p-3 text-sm">
+                {permittedMetrics.map((metric) => (
+                  <Label key={metric} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm sm:min-h-9">
                     <Checkbox
                       checked={metricPreferences.inventory.includes(metric)}
                       onCheckedChange={() => toggleInventoryMetric(metric)}
