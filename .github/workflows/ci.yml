@@ -658,9 +658,8 @@ jobs:
   typecheck:
     name: TypeScript check
     runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
-    # 08/12/2026: un tsc rimasto appeso per oltre 30 minuti ha tenuto ferma la coda di main
-    # (le esecuzioni su main non si annullano a vicenda). Di solito dura 8-11 minuti.
-    timeout-minutes: 20
+    # Due passaggi sequenziali per contenere la memoria delle cache semantiche.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
 
@@ -683,8 +682,11 @@ jobs:
       # un contenitore vuoto (files: [] + references). Senza --build TypeScript
       # non segue i rimandi e compila ZERO file: il job era verde per
       # costruzione e ha lasciato passare 1.542 errori di tipo.
+      - name: Verifica equivalenza diagnostica TypeScript
+        run: node --test scripts/typecheck-parte.test.mjs
       - name: Controllo tipi (con cricchetto)
         env:
+          TYPECHECK_PARTI: "2"
           TYPECHECK_DIAGNOSTICS_FILE: typecheck-diagnostics.log
         run: bun run typecheck:ci
 

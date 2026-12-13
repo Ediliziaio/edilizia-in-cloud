@@ -91,9 +91,25 @@ function prendiTurno() {
 /** Esegue tsc e restituisce le righe di errore. tsc esce con 2 se ne trova.
  *  TYPECHECK_OUTPUT_FILE riusa l'output di una corsa gia' fatta: serve a
  *  provare lo script senza rifare venti minuti di compilazione. */
+function controllaInDuePassaggi() {
+  const risultati = ["app", "test"].map(parte => {
+    const esito = JSON.parse(execFileSync(process.execPath,
+      ["--max-old-space-size=14336", "scripts/typecheck-parte.mjs", parte],
+      { cwd: RADICE, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"] }));
+    console.log(`TypeScript ${parte}: ${esito.verificati} di ${esito.totale} file`);
+    return esito;
+  });
+  const [app, test] = risultati;
+  if (app.elenco !== test.elenco || app.verificati + test.verificati !== app.totale) {
+    throw new Error("Elenco dei file TypeScript incompleto o modificato tra i passaggi");
+  }
+  return app.output + test.output;
+}
+
 function eseguiTsc() {
   const gia = process.env.TYPECHECK_OUTPUT_FILE;
   if (gia) return readFileSync(gia, "utf8");
+  if (process.env.TYPECHECK_PARTI === "2") return controllaInDuePassaggi();
   try {
     execFileSync(
       process.execPath,
