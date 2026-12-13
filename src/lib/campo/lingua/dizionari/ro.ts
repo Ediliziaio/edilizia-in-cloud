@@ -73103,5 +73103,6 @@ const dizionario: Dizionario = {
   "Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.": "Verifică accesul, legitimațiile, bunurile de restituit și sarcinile viitoare. Data încetării nu dezactivează contul.",
   "Il profilo è cambiato. Riaprilo prima di salvare.": "Profilul s-a modificat. Redeschide-l înainte de salvare.",
   "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "Crearea profilului nu confirmă aptitudinea pentru post. Verifică contractul, documentele și instruirea.",
+  "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "Verifică plățile în scadențar înainte de a modifica starea.",
 };
 export default dizionario;

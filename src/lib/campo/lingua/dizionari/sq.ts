@@ -73083,5 +73083,6 @@ const dizionario: Dizionario = {
   "Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.": "Kontrollo akseset, kartat, sendet për kthim dhe detyrat e ardhshme. Data e largimit nuk çaktivizon llogarinë.",
   "Il profilo è cambiato. Riaprilo prima di salvare.": "Profili ka ndryshuar. Rihape para ruajtjes.",
   "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "Krijimi i profilit nuk konfirmon aftësinë për punën. Kontrollo kontratën, dokumentet dhe trajnimin.",
+  "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "Kontrollo pagesat në kalendarin e afateve para ndryshimit të statusit.",
 };
 export default dizionario;

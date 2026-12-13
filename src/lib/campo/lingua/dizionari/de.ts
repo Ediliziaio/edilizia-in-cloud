@@ -72791,5 +72791,6 @@ const dizionario: Dizionario = {
   "Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.": "Zugänge, Ausweise, Rückgaben und künftige Aufgaben prüfen. Das Austrittsdatum deaktiviert das Konto nicht.",
   "Il profilo è cambiato. Riaprilo prima di salvare.": "Das Profil wurde geändert. Öffnen Sie es vor dem Speichern erneut.",
   "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "Das Profil bestätigt keine Eignung für die Tätigkeit. Vertrag, Unterlagen und Schulungen prüfen.",
+  "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "Prüfen Sie die Zahlungen im Fälligkeitskalender, bevor Sie den Status ändern.",
 };
 export default dizionario;

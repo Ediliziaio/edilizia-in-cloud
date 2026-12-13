@@ -72791,5 +72791,6 @@ const dizionario: Dizionario = {
   "Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.": "راجع صلاحيات الدخول والبطاقات والعهد المطلوب إرجاعها والمهام المقبلة. تاريخ الانتهاء لا يلغي الحساب.",
   "Il profilo è cambiato. Riaprilo prima di salvare.": "تم تغيير الملف. أعد فتحه قبل الحفظ.",
   "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "إنشاء الملف لا يؤكد الأهلية للعمل. راجع العقد والمستندات والتدريب.",
+  "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "راجع المدفوعات في جدول الاستحقاقات قبل تغيير الحالة.",
 };
 export default dizionario;

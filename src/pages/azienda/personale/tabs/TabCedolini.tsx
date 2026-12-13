@@ -427,6 +427,9 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
       const { data, error } = await supabase.from("hr_cedolini").update({ stato })
         .eq("company_id", companyId).eq("id", id).eq("stato", current.stato!)
         .eq("documento_id", doc.id).select("id").maybeSingle();
+      if (error?.code === "P0001" && /Acconto presente|Storna il pagamento|Scadenza stipendiale/.test(error.message)) {
+        throw new Error(t("Controlla i pagamenti nello scadenzario prima di cambiare lo stato."));
+      }
       if (error || !data) throw new Error(t("Verifica il dipendente e i cedolini già presenti nel periodo."));
     },
     onSettled: () => {
