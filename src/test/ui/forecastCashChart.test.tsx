@@ -9,11 +9,11 @@ vi.mock("recharts", () => {
     ResponsiveContainer: ({ children }: { children: ReactNode }) => (
       <div>{children}</div>
     ),
-    ComposedChart: () => <div data-testid="chart" />,
-    Area: Nothing,
+    ComposedChart: ({ children }: { children: ReactNode }) => <svg data-testid="chart">{children}</svg>,
+    Area: ({ type }: { type: string }) => <path data-testid="Area" data-curve={type} />,
     Bar: Nothing,
     CartesianGrid: Nothing,
-    Line: Nothing,
+    Line: ({ type }: { type: string }) => <path data-testid="Line" data-curve={type} />,
     ReferenceDot: Nothing,
     ReferenceLine: Nothing,
     Tooltip: Nothing,
@@ -73,6 +73,9 @@ describe("cash chart visual hierarchy", () => {
       screen.getByRole("button", { name: "Confronta senza stime" }),
     ).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("Senza stime")).toBeVisible();
+    for (const series of ["Area", "Line"]) {
+      expect(screen.getByTestId(series)).toHaveAttribute("data-curve", "monotoneX");
+    }
     fireEvent.click(
       screen.getByRole("button", { name: "Mostra entrate e uscite" }),
     );

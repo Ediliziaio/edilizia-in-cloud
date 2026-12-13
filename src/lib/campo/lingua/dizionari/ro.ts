@@ -73245,5 +73245,8 @@ const dizionario: Dizionario = {
   "Inserisci un importo positivo e una data nel periodo.": "Introdu o sumă pozitivă și o dată din interval.",
   "Aggiungi una spesa al piano filtrato. Nessuna scadenza verrà salvata.": "Adaugă o cheltuială în planul filtrat. Nu se salvează nicio scadență.",
   "Entrate meno uscite nel periodo. Solo movimenti collegati a una commessa.": "Intrări minus ieșiri în perioada selectată. Doar mișcări asociate unei lucrări.",
+  "Scorri a sinistra": "Derulează la stânga",
+  "Scorri a destra": "Derulează la dreapta",
+  "Data attesa": "Data așteptată",
 };
 export default dizionario;

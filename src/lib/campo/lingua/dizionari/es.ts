@@ -72933,5 +72933,8 @@ const dizionario: Dizionario = {
   "Inserisci un importo positivo e una data nel periodo.": "Introduce un importe positivo y una fecha dentro del período.",
   "Aggiungi una spesa al piano filtrato. Nessuna scadenza verrà salvata.": "Añade un gasto al plan filtrado. No se guardará ningún vencimiento.",
   "Entrate meno uscite nel periodo. Solo movimenti collegati a una commessa.": "Entradas menos salidas del período. Solo movimientos vinculados a una obra.",
+  "Scorri a sinistra": "Desplazar a la izquierda",
+  "Scorri a destra": "Desplazar a la derecha",
+  "Data attesa": "Fecha esperada",
 };
 export default dizionario;

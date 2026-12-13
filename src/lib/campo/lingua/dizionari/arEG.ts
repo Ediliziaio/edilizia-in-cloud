@@ -72933,5 +72933,8 @@ const dizionario: Dizionario = {
   "Inserisci un importo positivo e una data nel periodo.": "أدخل مبلغًا موجبًا وتاريخًا ضمن الفترة.",
   "Aggiungi una spesa al piano filtrato. Nessuna scadenza verrà salvata.": "أضف مصروفًا للخطة المفلترة. لن يتم حفظ أي استحقاق.",
   "Entrate meno uscite nel periodo. Solo movimenti collegati a una commessa.": "المقبوضات ناقص المدفوعات خلال الفترة. الحركات المرتبطة بمشروع فقط.",
+  "Scorri a sinistra": "تمرير لليسار",
+  "Scorri a destra": "تمرير لليمين",
+  "Data attesa": "التاريخ المتوقع",
 };
 export default dizionario;

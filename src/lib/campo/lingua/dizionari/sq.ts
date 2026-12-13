@@ -73225,5 +73225,8 @@ const dizionario: Dizionario = {
   "Inserisci un importo positivo e una data nel periodo.": "Vendos një shumë pozitive dhe një datë brenda periudhës.",
   "Aggiungi una spesa al piano filtrato. Nessuna scadenza verrà salvata.": "Shto një shpenzim në planin e filtruar. Nuk do të ruhet asnjë afat.",
   "Entrate meno uscite nel periodo. Solo movimenti collegati a una commessa.": "Hyrjet minus daljet gjatë periudhës. Vetëm lëvizjet e lidhura me një projekt.",
+  "Scorri a sinistra": "Lëviz majtas",
+  "Scorri a destra": "Lëviz djathtas",
+  "Data attesa": "Data e pritshme",
 };
 export default dizionario;

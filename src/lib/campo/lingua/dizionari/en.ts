@@ -72933,5 +72933,8 @@ const dizionario: Dizionario = {
   "Inserisci un importo positivo e una data nel periodo.": "Enter a positive amount and a date within the period.",
   "Aggiungi una spesa al piano filtrato. Nessuna scadenza verrà salvata.": "Add an expense to the filtered plan. No due date will be saved.",
   "Entrate meno uscite nel periodo. Solo movimenti collegati a una commessa.": "Inflows minus outflows for this period. Only transactions linked to a project.",
+  "Scorri a sinistra": "Scroll left",
+  "Scorri a destra": "Scroll right",
+  "Data attesa": "Expected date",
 };
 export default dizionario;

@@ -72933,5 +72933,8 @@ const dizionario: Dizionario = {
   "Inserisci un importo positivo e una data nel periodo.": "Geben Sie einen positiven Betrag und ein Datum im Zeitraum ein.",
   "Aggiungi una spesa al piano filtrato. Nessuna scadenza verrà salvata.": "Fügen Sie dem gefilterten Plan eine Ausgabe hinzu. Es wird keine Fälligkeit gespeichert.",
   "Entrate meno uscite nel periodo. Solo movimenti collegati a una commessa.": "Einzahlungen abzüglich Auszahlungen im Zeitraum. Nur auftragsbezogene Vorgänge.",
+  "Scorri a sinistra": "Nach links scrollen",
+  "Scorri a destra": "Nach rechts scrollen",
+  "Data attesa": "Erwartetes Datum",
 };
 export default dizionario;
