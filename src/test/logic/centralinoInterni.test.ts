@@ -76,3 +76,36 @@ it("blocca codici fuori reparto, ambigui e non numerici", () => {
   ])
     expect(() => validate(invalid)).toThrow();
 });
+
+import { fishRetryConsent } from "../../../supabase/functions/_shared/fishActionConsent";
+it("richiede una domanda distinta e il consenso al secondo collega", () => {
+  const ask = {
+    role: "assistant",
+    content: "Vuole che provi con un altro collega?",
+  };
+  const yes = { role: "user", content: "Sì, grazie." };
+  expect(fishRetryConsent([ask, yes])).toBe(true);
+  expect(fishRetryConsent([ask, { ...yes, final: false }])).toBe(false);
+  expect(
+    fishRetryConsent([{ ...ask, content: "Vuole un richiamo?" }, yes]),
+  ).toBe(false);
+  for (const content of [
+    "no",
+    "sì ma non ora",
+    "sì, solo Marco",
+    "non confermo",
+    "",
+  ])
+    expect(fishRetryConsent([ask, { ...yes, content }])).toBe(false);
+});
+it("distingue la prenotazione dalla conversazione e non le conta due volte", () => {
+  const team = statoInterni(
+    [row("1"), row("2"), row("3")],
+    new Set(["1"]),
+    now,
+    new Set(["1", "2"]),
+  );
+  expect(team.filter((c) => c.inAttesa).map((c) => c.user_id)).toEqual(["2"]);
+  expect(team.filter((c) => c.inChiamata).map((c) => c.user_id)).toEqual(["1"]);
+  expect(team.filter((c) => c.libero).map((c) => c.user_id)).toEqual(["3"]);
+});

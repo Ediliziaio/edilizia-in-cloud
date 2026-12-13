@@ -12,6 +12,8 @@ import {
 } from "@/components/ui/select";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 export type OperatorRules = {
+  routingRetry: boolean;
+  routingTicketOwner: boolean;
   routingStrategy: string;
   routingExtensions: Record<string, string>;
   routingDepartment: string;
@@ -63,6 +65,42 @@ export function FishOperatorRules({
       aria-label={t("Reparto e orari del passaggio")}
     >
       <div>
+        <div className="mb-4 divide-y rounded-lg border px-3">
+          <div className="flex items-center justify-between gap-4 py-3">
+            <div>
+              <Label htmlFor="ticket-owner">
+                Prima il responsabile del ticket
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                Se la pratica è verificata e il responsabile è libero nel
+                reparto, ha precedenza. Un interno richiesto resta vincolante.
+              </p>
+            </div>
+            <Switch
+              id="ticket-owner"
+              checked={value.routingTicketOwner}
+              disabled={disabled}
+              onCheckedChange={(routingTicketOwner) =>
+                onChange({ routingTicketOwner })
+              }
+            />
+          </div>
+          <div className="flex items-center justify-between gap-4 py-3">
+            <div>
+              <Label htmlFor="routing-retry">Prova un secondo collega</Label>
+              <p className="text-xs text-muted-foreground">
+                Solo se il primo segna la chiamata come persa entro due minuti e
+                il cliente accetta. Mai per un interno specifico.
+              </p>
+            </div>
+            <Switch
+              id="routing-retry"
+              checked={value.routingRetry}
+              disabled={disabled}
+              onCheckedChange={(routingRetry) => onChange({ routingRetry })}
+            />
+          </div>
+        </div>
         <Label htmlFor="fish-department">{t("Nome del reparto")}</Label>
         <Input
           id="fish-department"

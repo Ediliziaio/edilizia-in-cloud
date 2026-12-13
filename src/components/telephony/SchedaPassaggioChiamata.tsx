@@ -35,9 +35,9 @@ interface Passaggio {
   contesto_ai?:HandoffContext|null;
 }
 
-type HandoffContext={provider?:string;identity_verified?:boolean;ticket?:{id:string;reference:string;subject:string;status:string}|null;next_step?:string};
+type HandoffContext={attempt?:number;ticket_owner?:boolean;provider?:string;identity_verified?:boolean;ticket?:{id:string;reference:string;subject:string;status:string}|null;next_step?:string};
 export function FishHandoffDetails({context}:{context:HandoffContext}){
-  const t = useT();return <div className="space-y-2 rounded border border-emerald-200 bg-emerald-50/50 p-3 text-xs"><p className="font-medium">{context.identity_verified?t("Nome e indirizzo verificati"):t("Identità da verificare con il cliente")}</p>{context.identity_verified && context.ticket && <Link className="block underline" to={`/azienda/assistenza/${context.ticket.id}`}>{context.ticket.reference} · {context.ticket.subject}</Link>}{context.next_step && <p><b>{t("Prossimo passo:")}</b> {context.next_step}</p>}</div>;}
+  const t = useT();return <div className="space-y-2 rounded border border-emerald-200 bg-emerald-50/50 p-3 text-xs"><p className="font-medium">{context.attempt===2 && <span className="block">Secondo tentativo autorizzato</span>}{context.ticket_owner && <span className="block">Sei il responsabile della pratica</span>}{context.identity_verified?t("Nome e indirizzo verificati"):t("Identità da verificare con il cliente")}</p>{context.identity_verified && context.ticket && <Link className="block underline" to={`/azienda/assistenza/${context.ticket.id}`}>{context.ticket.reference} · {context.ticket.subject}</Link>}{context.next_step && <p><b>{t("Prossimo passo:")}</b> {context.next_step}</p>}</div>;}
 
 /** Da quanto sta squillando, in parole. */
 function daQuanto(iso: string, t: ReturnType<typeof useT>): string {
@@ -145,7 +145,7 @@ function SchedaOperatore({companyId,userId}:{companyId:string;userId:string}) {
           <p className="text-sm font-semibold leading-tight">{passaggio.contesto_ai?.provider==="fish_audio" && passaggio.stato==="risposto"?t("Chiamata in corso"):t("Ti stanno passando una chiamata")}</p>
           <p className="text-xs text-muted-foreground">{daQuanto(passaggio.creato_il, t)}</p>
         </div>
-        {!(passaggio.contesto_ai?.provider==="fish_audio" && passaggio.stato==="risposto") && <button
+        {passaggio.contesto_ai?.provider!=="fish_audio" && <button
           onClick={() => chiudi("persa")}
           className="rounded p-1 text-muted-foreground hover:bg-muted"
           aria-label={t("Chiudi la scheda")}

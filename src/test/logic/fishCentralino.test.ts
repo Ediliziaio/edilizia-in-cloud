@@ -342,3 +342,43 @@ describe("Selezione della linea Fish", () => {
     expect(db.rpc).not.toHaveBeenCalled();
   });
 });
+
+it("verifica il consenso al secondo passaggio sulla sessione e nasconde il recapito", async () => {
+  const configured = {...agent,tools_config:{...agent.tools_config,system_tools:{transfer_number:true},fish:{routing:"first_available",routing_retry:true}}};
+  const db=database(table=>({data:table==="ai_fish_agents"?binding:configured,error:null}));
+  db.rpc.mockImplementation(async name=>({data:name==="fish_route_operator"
+    ? {trovato:true,numero_operatore:binding.transfer_destinations[0].phone_number,destinazione:"Operatore"}
+    : {count:0},error:null}));
+  const answer={role:"user",content:"No"};
+  const handler=createFishToolHandler(deps(db,vi.fn(async()=>reply({
+    agent_id:"fish-A",source:"phone",status:"active",caller_number:"+390000000002",
+    items:[{role:"agent",content:"Vuole che provi con un altro collega?"},answer]
+  }))));
+  const request=async()=>handler(new Request("https://local",{method:"POST",
+    headers:{"X-Eic-Fish-Token":await fishDerivedToken(secret,"fish-A")},
+    body:JSON.stringify({agent_id:"fish-A",session_id:"s",tool:"passa_a_operatore",
+      parameters:{riassunto:"Supporto",secondo_tentativo:"si"}})}));
+  expect(await (await request()).json()).toMatchObject({trovato:false});
+  expect(db.rpc).not.toHaveBeenCalled();
+  answer.content="Sì";
+  const result=await (await request()).json();
+  expect(result).toMatchObject({trovato:true,destinazione:"Operatore"});
+  expect(result).not.toHaveProperty("numero_operatore");
+  expect(db.rpc).toHaveBeenCalledWith("fish_route_operator",expect.objectContaining({
+    p_company:"company-A",p_context:expect.objectContaining({retry_confirmed:true})
+  }));
+});
+
+it("richiede la memoria per instradare la pratica e limita il secondo tentativo al reparto",()=>{
+ const settings={...agent.tools_config,system_tools:{transfer_number:true},
+   fish:{routing:"first_available",routing_ticket_owner:true,routing_retry:true}};
+ const build=(memory:boolean)=>fishAgentConfig({...agent,tools_config:{...settings,
+   edilizia_tools:{...settings.edilizia_tools,memoria_pratica:{enabled:memory}}}},
+   binding,"https://backend.example.com",secret,[]);
+ expect(()=>build(false)).toThrow(/Ricorda le pratiche/);
+ const enabled=build(true);
+ expect(enabled.prompt.system_prompt).toContain("Vuole che provi con un altro collega?");
+ expect(enabled.prompt.system_prompt).toContain("ticket_id verificato");
+ settings.fish.routing_retry=false;
+ expect(build(true).prompt.system_prompt).not.toContain("Vuole che provi con un altro collega?");
+});

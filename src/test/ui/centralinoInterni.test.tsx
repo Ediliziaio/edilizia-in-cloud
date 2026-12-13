@@ -26,6 +26,8 @@ vi.mock("@/hooks/useUnifiedAgents", () => ({
           system_tools: { transfer_number: true },
           fish: {
             routing: "first_available",
+            routing_retry: true,
+            routing_ticket_owner: true,
             routing_extensions: { a: "201", b: "202" },
           },
         },
@@ -101,4 +103,17 @@ it("non mostra azioni se la rubrica fallisce", () => {
   show();
   expect(screen.getByRole("alert")).toBeVisible();
   expect(screen.queryByText("Chiama")).toBeNull();
+});
+
+it("mostra le regole del reparto solo per chiamate generiche", () => {
+  show();
+  expect(screen.getByText(/Secondo tentativo con consenso/)).toHaveTextContent(
+    "nessuna alternativa libera",
+  );
+  expect(screen.getByText(/responsabile di un ticket/)).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Prova interno"), {
+    target: { value: "201" },
+  });
+  expect(screen.queryByText(/Secondo tentativo con consenso/)).toBeNull();
+  expect(screen.getByRole("status")).toHaveTextContent("Ada");
 });

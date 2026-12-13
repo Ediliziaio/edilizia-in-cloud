@@ -15,6 +15,7 @@ export function statoInterni(
   rows: Presenza[],
   active: Set<string>,
   now: number,
+  pending = new Set<string>(),
 ) {
   const counts = new Map<string, number>();
   for (const row of rows) {
@@ -31,6 +32,7 @@ export function statoInterni(
       const telefono = numeroInterno(r.telefono);
       const vivo = Date.parse(r.ultimo_segnale) > now - 180000;
       const occupato =
+        pending.has(r.user_id) ||
         active.has(r.user_id) ||
         (!!r.occupato_fino_a && Date.parse(r.occupato_fino_a) >= now);
       const duplicato = (counts.get(telefono) ?? 0) > 1;
@@ -39,7 +41,11 @@ export function statoInterni(
         : duplicato
           ? "Numero condiviso"
           : occupato
-            ? "Occupato"
+            ? active.has(r.user_id)
+              ? "In conversazione"
+              : pending.has(r.user_id)
+                ? "Passaggio in attesa"
+                : "Occupato"
             : !r.disponibile
               ? "In pausa"
               : !vivo
@@ -55,6 +61,8 @@ export function statoInterni(
         disponibile: r.disponibile,
         vivo,
         occupato,
+        inChiamata: active.has(r.user_id),
+        inAttesa: pending.has(r.user_id) && !active.has(r.user_id),
         duplicato,
         stato,
         libero: stato === "Libero",
@@ -70,6 +78,8 @@ export function statoInterni(
 }
 export type Interno = ReturnType<typeof statoInterni>[number];
 export type Reparto = {
+  routing_retry?: boolean;
+  routing_ticket_owner?: boolean;
   routing?: string;
   routing_member_ids?: string[] | null;
   routing_department?: string;
