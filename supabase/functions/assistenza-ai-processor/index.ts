@@ -145,7 +145,10 @@ Deno.serve(async (req) => {
     if (seen.error) throw seen.error;
     if (seen.data) return skip();
     const rule = detectTopic(m.content_text ?? "", m.message_type);
-    const auto = mode === "safe" && automaticTopic(rule, m.content_text ?? "");
+    const auto =
+      mode === "safe" &&
+      m.message_type === "text" &&
+      automaticTopic(rule, m.content_text ?? "");
     const topic =
       rule ?? (await classify(supabase, company, id, m.content_text));
     const claim = await supabase.rpc("wa_assistenza_registra", {
@@ -155,6 +158,16 @@ Deno.serve(async (req) => {
     });
     if (claim.error) throw claim.error;
     if (claim.data !== true || !auto) return skip();
+    const snapshot = await supabase
+      .from("wa_assistenza_turni")
+      .update({
+        response_text: replies[topic],
+        response_version: "2026-12-13.1",
+      })
+      .eq("company_id", company)
+      .eq("message_id", id)
+      .eq("state", "pending");
+    if (snapshot.error) throw snapshot.error;
     const finish = async (state: string, outbound_id: string | null = null) => {
       const result = await supabase
         .from("wa_assistenza_turni")

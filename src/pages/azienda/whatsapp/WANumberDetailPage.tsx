@@ -4,7 +4,8 @@
 // resta in vista con la protezione delle modifiche non salvate, sezioni nell'ordine in cui si cercano e parole di tutti i
 // giorni. Il salvataggio UNISCE le impostazioni operative a quelle già nel database (vedi unisciImpostazioniOperative).
 
-import { CustomerCarePanel, CustomerCareQueue } from "@/components/whatsapp/CustomerCarePanel";
+import { CustomerCareQueue } from "@/components/whatsapp/CustomerCareDesk";
+import { CustomerCarePanel } from "@/components/whatsapp/CustomerCarePanel";
 import { careMode, type CareMode } from "../../../../shared/whatsapp/customerCare";
 import { useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";

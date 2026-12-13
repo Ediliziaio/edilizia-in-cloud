@@ -8,10 +8,11 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, it, expect, vi } from "vitest";
-import {
-  CustomerCarePanel,
-  CustomerCareQueue,
-} from "@/components/whatsapp/CustomerCarePanel";
+import { CustomerCarePanel } from "@/components/whatsapp/CustomerCarePanel";
+import { CustomerCareQueue } from "@/components/whatsapp/CustomerCareDesk";
+vi.mock("@/hooks/whatsapp/useWhatsAppNumbers", () => ({
+  useWhatsAppNumbers: () => ({ data: [] as never[] }),
+}));
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
 afterEach(() => {
@@ -42,8 +43,24 @@ it("mostra l’argomento e il titolare aggiornato senza confondere il saluto con
     last_id: "m1",
   };
   rpc
-    .mockResolvedValueOnce({ data: [{ ...row, ownership: "free" }] })
-    .mockResolvedValue({ data: [{ ...row, ownership: "mine" }] });
+    .mockResolvedValueOnce({
+      data: {
+        admin: true,
+        total: 1,
+        urgent: 1,
+        late: 0,
+        rows: [{ ...row, ownership: "free" }],
+      },
+    })
+    .mockResolvedValue({
+      data: {
+        admin: true,
+        total: 1,
+        urgent: 1,
+        late: 0,
+        rows: [{ ...row, ownership: "mine" }],
+      },
+    });
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
@@ -53,14 +70,13 @@ it("mostra l’argomento e il titolare aggiornato senza confondere il saluto con
   );
   fireEvent.click(await screen.findByText("Prendi in carico"));
   await waitFor(() =>
-    expect(rpc).toHaveBeenCalledWith("wa_assistenza_coda_admin", {
+    expect(rpc).toHaveBeenCalledWith("wa_care_desk", {
       p_line: "l1",
-      p_last: "m1",
-      p_close: "t1",
+      p_args: { last: "m1", ticket: "t1" },
       p_action: "take",
     }),
   );
   expect(await screen.findByText("In carico a te")).toBeVisible();
-  expect(screen.getByText("reclamo")).toBeVisible();
+  expect(screen.getByText("reclamo", { selector: "strong" })).toBeVisible();
   expect(screen.getByText("Rimetti in coda")).toBeVisible();
 });

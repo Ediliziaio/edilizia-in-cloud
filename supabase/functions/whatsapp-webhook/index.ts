@@ -112,7 +112,7 @@ Deno.serve(async (req) => {
     );
     await logRoutingError(supabase, {
       error_kind: "payload_malformed",
-      payload_excerpt: bodyText.substring(0, 500),
+      payload_excerpt: "[evento WhatsApp omesso]",
       error_detail: errorMsg,
     });
     return new Response(

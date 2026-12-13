@@ -1,4 +1,5 @@
-import { wantsStop } from "../../../../shared/whatsapp/customerCare.ts";
+import { detectTopic, wantsStop } from "../../../../shared/whatsapp/customerCare.ts";
+import { WhatsAppReservationError } from "../reservationError.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import type { InboundContext } from "../types.ts";
 import { messaggioGiaRicevuto, persistInboundMessage } from "./_shared.ts";
@@ -15,19 +16,33 @@ export async function handleAssistenza(
 ): Promise<void> {
   const { waNumber, extracted, senderPhone } = ctx;
 
+  const stop = isStopMessage(extracted.content) || wantsStop(extracted.content ?? "");
+  // Independent of the CRM write and of contact resolution. The insert trigger is a second path.
+  const consent = await supabase.rpc("wa_care_consent", {
+    p_company: waNumber.company_id, p_phone: senderPhone, p_stop: stop,
+  });
+  if (consent.error) console.error("wa_care_consent", consent.error.code);
+  ctx = { ...ctx, extracted: { ...extracted, metadata: {
+    ...extracted.metadata, care_intake: stop ? "stop" : "message",
+    care_rule: detectTopic(extracted.content ?? "", extracted.messageType),
+  } } };
+
   if (await messaggioGiaRicevuto(supabase, ctx)) return;
 
   const contact = await resolveOrCreateContact(supabase, senderPhone, waNumber.company_id, {
     tipo: "cliente_prospect",
     stato: "nuovo",
     source: "whatsapp_assistenza",
-    firstMessage: extracted.content,
+    firstMessage: undefined,
     profileName: ctx.senderName,
   });
 
   // Il messaggio si salva anche senza contatto: prima andava perso.
   const messageId = await persistInboundMessage(supabase, ctx, { contactId: contact?.id ?? null });
 
+  if (!messageId && ctx.msg.id && !(await messaggioGiaRicevuto(supabase, ctx))) {
+    throw new WhatsAppReservationError("care_inbound_store_unavailable");
+  }
   if (!contact) {
     console.error(
       JSON.stringify({
@@ -47,7 +62,7 @@ export async function handleAssistenza(
     await markOptOut(supabase, contact.id);
     return;
   }
-  if (contact.opt_out || contact.optout_whatsapp || !messageId) return;
+  if (consent.error || consent.data !== true || contact.opt_out || contact.optout_whatsapp || !messageId) return;
 
   await avvisaAutomazioni(supabase, ctx, contact.id, messageId);
 

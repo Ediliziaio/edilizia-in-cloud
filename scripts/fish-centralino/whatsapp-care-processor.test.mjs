@@ -77,7 +77,7 @@ async function simulate(opts = {}) {
               : {
                   company_id: "a",
                   from_phone: "393401234567",
-                  message_type: "text",
+                  message_type: opts.media ?? "text",
                   content_text: opts.text ?? "Mi conferma il sopralluogo?",
                   created_at: new Date(
                     Date.now() - (opts.age ?? 0),
@@ -147,7 +147,9 @@ test("Invio solo da testo controllato al mittente registrato", async () => {
   assert.equal(sends.length, 1);
   assert.equal(sends[0].to, "393401234567");
   assert.match(sends[0].text, /serve conferma/);
-  assert.equal(updates[0].state, "sent");
+  assert.equal(updates.at(-1).state, "sent");
+  assert.equal(updates[0].response_text, sends[0].text);
+  assert.ok(updates[0].response_version);
   const unknown = await simulate({ text: "Mi sa dire qualcosa?" });
   assert.equal(unknown.claims[0].p_topic, "verifica");
   assert.equal(unknown.sends.length, 0);
@@ -172,7 +174,7 @@ test("Un errore non genera altre risposte", async () => {
   const { sends, status, updates } = await simulate({ failure: true });
   assert.equal(status, 502);
   assert.equal(sends.length, 1);
-  assert.equal(updates[0].state, "failed");
+  assert.equal(updates.at(-1).state, "failed");
 });
 
 test("Anche una classificazione valida da sola non abilita l’invio", async () => {
@@ -191,4 +193,12 @@ test("Servizio di classificazione non disponibile, la richiesta resta all’uffi
   });
   assert.equal(result.claims[0].p_topic, "verifica");
   assert.equal(result.sends.length, 0);
+});
+
+test("Audio e immagini con didascalia restano in verifica manuale", async () => {
+  for (const media of ["audio", "image", "video", "document"]) {
+    const result = await simulate({ media, text: "Quanto costa?" });
+    assert.equal(result.claims[0].p_auto, false);
+    assert.equal(result.sends.length, 0);
+  }
 });
