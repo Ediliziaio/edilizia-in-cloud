@@ -68,6 +68,7 @@ test("support journey: real SQL identity, ticket/appointment transactions, retri
     await db.exec(`
       create function get_my_company_id() returns uuid language sql as $$select public.get_effective_company_id()$$;
       create function has_role(uuid,text) returns boolean language sql as $$select $1='${AG}'::uuid$$;
+ create function public.e_amministratore_di(uuid) returns boolean language sql as $$select $1=public.get_my_company_id() and public.has_role(auth.uid(),'company_admin')$$;
       create function utente_sola_lettura(uuid) returns boolean language sql as $$select false$$;
       create function calendar_booking_slots(uuid,date,uuid) returns text[] language sql as $$select array['10:00','12:00']$$;
       create function calendar_booking_candidates(uuid,date,time,uuid) returns table(user_id uuid) language sql as $$select case when $3='10:00' then '${AG}'::uuid else '${B}'::uuid end$$;

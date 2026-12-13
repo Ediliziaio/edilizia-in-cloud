@@ -11,12 +11,12 @@ alter table public.centralino_assistenza_config enable row level security;
 revoke all on public.centralino_assistenza_config from public,anon,authenticated;
 grant select on public.centralino_assistenza_config to authenticated, service_role;
 create policy centralino_assistenza_admin on public.centralino_assistenza_config for select to authenticated using
- (company_id=public.get_my_company_id() and public.has_role(auth.uid(),'company_admin') and not public.utente_bloccato());
+ (company_id=public.get_my_company_id() and public.e_amministratore_di(company_id) and not public.utente_bloccato());
 
 create function public.centralino_assistenza_save(p_company uuid,p_agent uuid,p_assign boolean,p_triage boolean,p_change boolean,p_template uuid,p_revision uuid)
 returns void language plpgsql security definer set search_path='' as $$
 begin
- if not coalesce(p_company=public.get_my_company_id() and public.has_role(auth.uid(),'company_admin')
+ if not coalesce(p_company=public.get_my_company_id() and public.e_amministratore_di(p_company)
    and not public.utente_bloccato() and not public.utente_sola_lettura(p_company),false) then raise exception 'Accesso negato'; end if;
  perform 1 from public.ai_agents_v2 where company_id=p_company and id=p_agent and tools_config#>>'{fish,flow_id}'='support_appointment' for update;
  if not found then raise exception 'Assistente non valido'; end if;
