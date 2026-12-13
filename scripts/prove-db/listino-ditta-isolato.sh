@@ -129,12 +129,15 @@ SQL
   done
   cat <<'SQL'
 alter function private.commercial_rls_rpc_731(uuid,jsonb,numeric,jsonb) security invoker;
+create function public.commercial_guard_rpc_731(uuid,jsonb,numeric,jsonb) returns jsonb language sql security definer set search_path='' as $$
+  select private.commercial_raw_rpc_731($1,$2,$3,$4)
+$$;
 create function public.fattura_collega_commesse(uuid,jsonb,numeric,jsonb) returns jsonb language plpgsql security invoker set search_path='' as $$
 begin
   if private.commercial_rpc_restricted(null::uuid,array[$1]) then
     return private.commercial_rls_rpc_731($1,$2,$3,$4);
   end if;
-  return private.commercial_raw_rpc_731($1,$2,$3,$4);
+  return public.commercial_guard_rpc_731($1,$2,$3,$4);
 end $$;
 revoke all on function public.fattura_collega_commesse(uuid,jsonb,numeric,jsonb) from public;
 grant execute on function public.fattura_collega_commesse(uuid,jsonb,numeric,jsonb) to authenticated;
@@ -145,7 +148,7 @@ SQL
 do $$ begin
   if (select to_jsonb(p) from pg_proc p where proname='fattura_collega_commesse') is distinct from (select stato from prima)
     or (select count(*) from pg_proc where proname in ('commercial_rls_rpc_731','commercial_raw_rpc_731') and position('v_note_collegate' in prosrc)>0)<>2
-    or not exists(select from private.commercial_rpc_versions where original_definition like '%v_note_collegate%')
+    or not exists(select from private.commercial_rpc_versions where original_definition='prima')
   then raise exception 'Alterazione dei permessi o aggiornamento incompleto'; end if;
 end $$;
 rollback;
