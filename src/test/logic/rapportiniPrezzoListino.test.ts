@@ -122,7 +122,7 @@ beforeAll(async () => {
     alter table public.appalto_tariffe_commessa add column company_id uuid default '${C}';`);
   const collegamento = readFileSync(resolve("supabase/migrations/20290901340000_listino_committente_prezzo_senza_collegamento.sql"), "utf8");
   await db.exec(collegamento.slice(collegamento.indexOf("CREATE OR REPLACE FUNCTION private.nome_voce_normale"), collegamento.indexOf("-- La voce generale")));
-  await db.exec(readFileSync(resolve("supabase/migrations/20290902111000_prezzo_commessa_unita_e_ambiguita.sql"), "utf8"));
+  await db.exec(readFileSync(resolve("supabase/migrations/20291213111000_prezzo_commessa_unita_e_ambiguita.sql"), "utf8"));
   await db.exec(`create trigger trg_rapportino_costo_manodopera before update on public.campo_rapportini
     for each row execute function public.fn_rapportino_costo_manodopera()`);
 }, 30_000);

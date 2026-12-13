@@ -97,12 +97,12 @@ begin
         and v.costo = v_att.costo and v.attivo and v.valid_from = v_att.valid_from
         and v.valid_to is not distinct from v_att.valid_to for update;
       if not found then
-        raise exception using errcode = '40001', message = 'Modifica del costo non autorizzata o versione superata.';
+        raise exception using errcode = 'PT409', message = 'Modifica del costo non autorizzata o versione superata.';
       end if;
     end if;
     if r ? 'atteso' and (v_att.id is distinct from (r#>>'{atteso,id}')::uuid
                        or v_att.costo is distinct from (r#>>'{atteso,costo}')::numeric) then
-      raise exception using errcode = '40001', message = 'Il prezzo è cambiato. Annulla le modifiche, aggiorna il listino e verifica i nuovi prezzi.';
+      raise exception using errcode = 'PT409', message = 'Il prezzo è cambiato. Annulla le modifiche, aggiorna il listino e verifica i nuovi prezzi.';
     end if;
 
     -- Il primo prezzo della ditta già fissato DOPO la data: il nuovo si ferma il giorno prima (2).

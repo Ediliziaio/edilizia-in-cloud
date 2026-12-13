@@ -23,7 +23,7 @@ create table orders(id uuid,company_id uuid,status text);
 create table order_external_teams(phase_id uuid, external_team_id uuid, order_id uuid, costo_origine text);
 insert into subappaltatori values ('00000000-0000-0000-0000-000000000002',auth.uid(),'Beta'),('00000000-0000-0000-0000-000000000003',gen_random_uuid(),'Altra');
 insert into tariffe_aziendali(id,company_id) values ('00000000-0000-0000-0000-000000000004',auth.uid());
-\i supabase/migrations/20290902110000_listino_ditta_atomico.sql
+\i supabase/migrations/20291213110000_listino_ditta_atomico.sql
 grant usage on schema auth to authenticated;
 grant select,insert,update,delete on all tables in schema public to authenticated;
 alter table tariffe_aziendali enable row level security;
@@ -104,3 +104,51 @@ rollback;
 SQL
 } | sql
 echo 'OK collisioni ricavi tra fatture native e importate, aziende, note, bozze, annullamento e scarto'
+
+# La migrazione pendente delle quote deve conservare i due percorsi di accesso.
+# Si collauda la sostituzione del corpo, senza invocare fatture nelle tabelle ridotte.
+quote=supabase/migrations/20290901870000_ripartizione_netto_nota_credito.sql
+precedente=supabase/migrations/20281201100000_super_admin_dentro_registra_i_costi.sql
+{
+  echo 'begin;'
+  sed -n '/^create or replace function public.fattura_collega_commesse(/,/^\$function\$;/p' "$precedente"
+  cat "$quote" "$quote"
+  cat <<'SQL'
+do $$ begin
+  if not exists(select from pg_proc where proname='fattura_collega_commesse' and prosecdef and position('v_note_collegate' in prosrc)>0)
+  then raise exception 'Manca il corpo aggiornato sulla funzione nativa'; end if;
+end $$;
+rollback;
+begin;
+create table private.commercial_rpc_versions(signature text, implementation text, original_definition text);
+insert into private.commercial_rpc_versions values ('fattura_collega_commesse(uuid,jsonb,numeric,jsonb)','conditional_invoker','prima');
+SQL
+  for modo in raw rls; do
+    sed -n '/^create or replace function public.fattura_collega_commesse(/,/^\$function\$;/p' "$precedente" |
+      sed "s/public.fattura_collega_commesse/private.commercial_${modo}_rpc_731/"
+  done
+  cat <<'SQL'
+alter function private.commercial_rls_rpc_731(uuid,jsonb,numeric,jsonb) security invoker;
+create function public.fattura_collega_commesse(uuid,jsonb,numeric,jsonb) returns jsonb language plpgsql security invoker set search_path='' as $$
+begin
+  if private.commercial_rpc_restricted(null::uuid,array[$1]) then
+    return private.commercial_rls_rpc_731($1,$2,$3,$4);
+  end if;
+  return private.commercial_raw_rpc_731($1,$2,$3,$4);
+end $$;
+revoke all on function public.fattura_collega_commesse(uuid,jsonb,numeric,jsonb) from public;
+grant execute on function public.fattura_collega_commesse(uuid,jsonb,numeric,jsonb) to authenticated;
+create temporary table prima as select to_jsonb(p) as stato from pg_proc p where proname='fattura_collega_commesse';
+SQL
+  cat "$quote" "$quote"
+  cat <<'SQL'
+do $$ begin
+  if (select to_jsonb(p) from pg_proc p where proname='fattura_collega_commesse') is distinct from (select stato from prima)
+    or (select count(*) from pg_proc where proname in ('commercial_rls_rpc_731','commercial_raw_rpc_731') and position('v_note_collegate' in prosrc)>0)<>2
+    or not exists(select from private.commercial_rpc_versions where original_definition like '%v_note_collegate%')
+  then raise exception 'Alterazione dei permessi o aggiornamento incompleto'; end if;
+end $$;
+rollback;
+SQL
+} | sql
+echo 'OK aggiornamento quote ripetibile, funzione pubblica, privilegi e registro'
