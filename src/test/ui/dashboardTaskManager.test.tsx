@@ -284,3 +284,13 @@ it("rimuovere la commessa dalla bozza mantiene l’attività generale", async ()
   fireEvent.click(screen.getByRole("button", { name: "Crea attività" }));
   await waitFor(() => expect(state.calls.find(c => c.method === "insert")?.args[0]).toMatchObject({ order_id: null, activity_scope: "generale" }));
 });
+
+it("mostra il carico anche quando tutte le attività sono in attesa", () => {
+  state.role = "company_admin";
+  state.tasks = [task("blocked", { status: "in_attesa", estimated_hours: 4, assignee: { first_name: "Mara", last_name: "Rossi" } })];
+  render(<MemoryRouter><TeamTaskPulse compact /></MemoryRouter>);
+  expect(screen.getByText("Carico delle attività aperte")).toBeTruthy();
+  expect(screen.getByText("Mara Rossi")).toBeTruthy();
+  expect(screen.getByText("Ore previste").nextElementSibling?.textContent).toBe("4");
+  expect(screen.getByText("Ore registrate").nextElementSibling?.textContent).toBe("—");
+});

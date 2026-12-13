@@ -50,16 +50,19 @@ export function OpportunitiesPage({scope='lavorazione'}:{scope?:OpportunityScope
  const soon=tenders.filter(t=>t.deadline_date&&t.deadline_date>=today&&t.deadline_date<=afterDays(today,7)&&!['presentata','concluse'].includes(opportunityPhase(t,participations.get(t.id)))).length;
  const checks=data.requirements.filter(r=>activeIds.has(r.participation_id)&&requirementOpen(r)).length;
  const activeFilters=[...params].filter(([key,value])=>filterNames[key]&&value&&(key!=='fase_opportunita'||!!phase)&&(key!=='esito_archivio'||archived)&&(key!=='responsabile'||canFilterOwner));
- const total=tenders.reduce((sum,t)=>sum+Number(t.base_amount),0);
+ const known=tenders.filter(t=>Number(t.base_amount)>0);
+ const total=known.reduce((sum,t)=>sum+Math.round(Number(t.base_amount)*100),0)/100;
+ const saved=new Set(data.preferences.filter(p=>p.state==='saved').map(p=>p.tender_id));
  const stats=[{label:scope==='disponibili'?'Da valutare':working?'Gare attive':'Archiviate',value:String(tenders.length),color:'#4285d0'},
-  {label:'Valore a base di gara',value:money(total),color:'#9a6dcc'},
+  {label:known.length===tenders.length?'Valore a base di gara':`Base nota · ${known.length} su ${tenders.length}`,value:known.length?money(total):'—',color:'#9a6dcc'},
   {label:archived?'Esiti registrati':'In scadenza · 7 giorni',value:String(archived?tenders.filter(t=>archiveStatus(t,participations.get(t.id))==='esito').length:soon),color:'#d99026'},
-  {label:scope==='disponibili'?'Salvate':archived?'Scadute · mai avviate':'Verifiche aperte',value:String(scope==='disponibili'?tenders.filter(t=>data.preferences.some(p=>p.tender_id===t.id&&p.state==='saved')).length:archived?tenders.filter(t=>archiveStatus(t,participations.get(t.id))==='scaduta').length:checks),color:'#d26150'}];
+  {label:scope==='disponibili'?'Salvate':archived?'Scadute · mai avviate':'Verifiche aperte',value:String(scope==='disponibili'?tenders.filter(t=>saved.has(t.id)).length:archived?tenders.filter(t=>archiveStatus(t,participations.get(t.id))==='scaduta').length:checks),color:'#d26150'}];
  const emptyHref=archived?'/azienda/gare':'/azienda/gare/cerca';
  const emptyAction=archived?'Le mie gare':'Cerca gare';
 
  return <div className="ga-portfolio-page">
   <div className="ga-portfolio-stats" aria-label="Riepilogo delle gare filtrate">{stats.map(stat=><div key={stat.label} style={{borderLeftColor:stat.color}}><strong>{stat.value}</strong><span>{stat.label}</span></div>)}</div>
+  {working&&<TodayActions compact/>}
   <div className="ga-portfolio-toolbar">
    {working?<div className="ga-portfolio-views" role="group" aria-label="Vista gare">
     <button type="button" aria-pressed={view==='pipeline'} onClick={()=>set('vista_opportunita','pipeline')}><Columns3 size={15}/>Pipeline</button>

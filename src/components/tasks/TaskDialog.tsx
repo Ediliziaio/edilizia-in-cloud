@@ -1,6 +1,6 @@
 import { useUfficiAttivi } from "@/hooks/useUffici";
 import type { TablesInsert } from "@/integrations/supabase/types";
-import { useMemo, useState, useEffect, useRef, useId } from "react";
+import { useMemo, useState, useRef, useId } from "react";
 import { useDialogFocusReturn } from "@/hooks/useDialogFocusReturn";
 import {
   Dialog,
@@ -11,7 +11,16 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+  AlertDialogAction,
+} from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -45,7 +54,7 @@ import {
 } from "lucide-react";
 import { TaskTemplatePicker } from "./TaskTemplatePicker";
 import { TaskOrderLink } from "./TaskOrderLink";
-import { addDays, format } from "date-fns";
+import { addDays, format, parseISO } from "date-fns";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
@@ -77,6 +86,7 @@ const RECURRENCE_OPTIONS = [
 ];
 
 interface TaskData {
+  updated_at?: string | null;
   ufficio_id?: string | null;
   completed_at?: string | null;
   activity_scope?: "generale" | "ufficio" | "cantiere";
@@ -245,10 +255,21 @@ function inferTitleFromText(text: string) {
   return sentence.length > 110 ? `${sentence.slice(0, 107)}...` : sentence;
 }
 
-export function TaskDialog({
+export function TaskDialog(props: TaskDialogProps) {
+  const { effectiveCompany, user } = useAuth();
+  if (!props.open) return null;
+  return (
+    <TaskEditor
+      key={[effectiveCompany?.id, user?.id, props.task?.id ?? "new"].join(":")}
+      {...props}
+    />
+  );
+}
+
+function TaskEditor({
   open,
   onOpenChange,
-  task,
+  task: sourceTask,
   onSaved,
   defaultCategory,
   defaultOrderId,
@@ -268,6 +289,8 @@ export function TaskDialog({
   const taskQueryClient = useQueryClient();
   const { effectiveCompany, user, profile } = useAuth();
   const companyId = effectiveCompany?.id;
+  // La bozza e la versione da confrontare devono provenire dalla stessa apertura.
+  const [task] = useState(sourceTask);
   const isEditing = !!task?.id;
   const {
     onlyAssigned: onlyAssignedCrm,
@@ -275,126 +298,78 @@ export function TaskDialog({
     solaLettura: officeReadOnly,
     canViewOrders,
     canEditOrders,
+    canViewMarketingContacts,
+    canViewMarketingOpportunities,
   } = usePermissions();
-  // Mobile: titolo, note, a chi, priorità, scadenza, stato (in modifica) e i
-  // collegamenti. Modelli, assistente AI, checklist iniziale, categoria e
-  // stima ore restano al desktop: si aggiungono anche dopo, dal dettaglio.
   const isMobile = useIsMobile();
 
-  const [title, setTitle] = useState("");
-  const [notes, setNotes] = useState("");
-  const [status, setStatus] = useState("da_fare");
-  const [priority, setPriority] = useState("normale");
-  const [dueDate, setDueDate] = useState<Date | undefined>();
-  const [assignedTo, setAssignedTo] = useState<string>("");
-  const [officeId, setOfficeId] = useState("");
-  const offices = useUfficiAttivi(open ? companyId : null);
-  const [orderId, setOrderId] = useState<string>("");
-  const [stockItemId, setStockItemId] = useState<string>("");
-  const [costId, setCostId] = useState<string>("");
-  const [contactId, setContactId] = useState<string>("");
-  const [opportunityId, setOpportunityId] = useState<string>("");
-  const onlyAssigned = onlyAssignedCrm && !(orderId || defaultOrderId) && !!(contactId || opportunityId || defaultContactId || task?.contact_id);
-  const [ticketId, setTicketId] = useState<string>("");
-  const [category, setCategory] = useState("generale");
-  const [estimatedHours, setEstimatedHours] = useState("");
+  const [title, setTitle] = useState(task?.title ?? "");
+  const [notes, setNotes] = useState(task?.notes ?? "");
+  const [status, setStatus] = useState(task?.status || "da_fare");
+  const [priority, setPriority] = useState(task?.priority || "normale");
+  const [dueDate, setDueDate] = useState(() =>
+    task?.due_date ? parseISO(task.due_date) : undefined,
+  );
+  const [officeId, setOfficeId] = useState(task?.ufficio_id ?? "");
+  const offices = useUfficiAttivi(companyId);
+  const [orderId, setOrderId] = useState(
+    task?.order_id || (!isEditing && defaultOrderId) || "",
+  );
+  const [stockItemId, setStockItemId] = useState(
+    task?.stock_item_id || (!isEditing && defaultStockItemId) || "",
+  );
+  const [costId, setCostId] = useState(
+    task?.cost_id || (!isEditing && defaultCostId) || "",
+  );
+  const [contactId, setContactId] = useState(
+    task?.contact_id || (!isEditing && defaultContactId) || "",
+  );
+  const [opportunityId, setOpportunityId] = useState(
+    task?.opportunity_id || (!isEditing && defaultOpportunityId) || "",
+  );
+  const onlyAssigned =
+    onlyAssignedCrm &&
+    !(orderId && orderId !== "none") &&
+    [contactId, opportunityId].some((id) => !!id && id !== "none");
+  const [selectedAssignee, setAssignedTo] = useState(
+    task?.assigned_to || (!isEditing && defaultAssignedTo) || "",
+  );
+  const assignedTo = onlyAssigned
+    ? (isEditing ? task?.assigned_to : user?.id) || ""
+    : selectedAssignee;
+  const ticketId = task?.ticket_id || (!isEditing && defaultTicketId) || "";
+  const [category, setCategory] = useState(
+    task?.category || defaultCategory || "generale",
+  );
+  const [estimatedHours, setEstimatedHours] = useState(
+    task?.estimated_hours?.toString() ?? "",
+  );
   const [initialChecklistItems, setInitialChecklistItems] = useState<string[]>(
     [],
   );
   const [checklistDraft, setChecklistDraft] = useState("");
   const [aiBrief, setAiBrief] = useState("");
-  const [advancedOpen, setAdvancedOpen] = useState(true);
-  const [isRecurring, setIsRecurring] = useState(false);
-  const [recurrenceRule, setRecurrenceRule] = useState<string>("none");
-  const [recurrenceEndDate, setRecurrenceEndDate] = useState<
-    Date | undefined
-  >();
+  const [advancedOpen, setAdvancedOpen] = useState(
+    isEditing ||
+      !!(
+        task?.notes ||
+        task?.is_recurring ||
+        task?.ufficio_id ||
+        task?.estimated_hours != null
+      ),
+  );
+  const [isRecurring, setIsRecurring] = useState(task?.is_recurring ?? false);
+  const [recurrenceRule, setRecurrenceRule] = useState(
+    task?.recurrence_rule ?? "none",
+  );
+  const [recurrenceEndDate, setRecurrenceEndDate] = useState(() =>
+    task?.recurrence_end_date ? parseISO(task.recurrence_end_date) : undefined,
+  );
   const [saving, setSaving] = useState(false);
   const { statuses: statusOptions } = useTaskStatuses(
     companyId,
     [status].filter(Boolean),
   );
-
-  useEffect(() => {
-    setOfficeId(task?.ufficio_id ?? "");
-    if (isEditing && task) {
-      // Reset the bounded form snapshot when the selected entity changes.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setTitle(task.title);
-      setNotes(task.notes || "");
-      setStatus(task.status);
-      setPriority(task.priority);
-      setDueDate(task.due_date ? new Date(task.due_date) : undefined);
-      setAssignedTo(task.assigned_to || "");
-      setOrderId(task.order_id || "");
-      setStockItemId(task.stock_item_id || "");
-      setCostId(task.cost_id || "");
-      setContactId(task.contact_id || "");
-      setOpportunityId(task.opportunity_id || "");
-      setTicketId(task.ticket_id || "");
-      setCategory(task.category);
-      setEstimatedHours(
-        task.estimated_hours != null ? String(task.estimated_hours) : "",
-      );
-      setInitialChecklistItems([]);
-      setChecklistDraft("");
-      setAiBrief("");
-      setAdvancedOpen(true);
-      setIsRecurring(task.is_recurring ?? false);
-      setRecurrenceRule(task.recurrence_rule ?? "none");
-      setRecurrenceEndDate(
-        task.recurrence_end_date
-          ? new Date(task.recurrence_end_date)
-          : undefined,
-      );
-    } else {
-      setTitle(task?.title || "");
-      setNotes(task?.notes || "");
-      setStatus(task?.status || "da_fare");
-      setPriority(task?.priority || "normale");
-      setDueDate(task?.due_date ? new Date(task.due_date) : undefined);
-      setAssignedTo(
-        task?.assigned_to ||
-          defaultAssignedTo ||
-          (onlyAssigned && user?.id ? user.id : ""),
-      );
-      setOrderId(task?.order_id || defaultOrderId || "");
-      setStockItemId(task?.stock_item_id || defaultStockItemId || "");
-      setCostId(task?.cost_id || defaultCostId || "");
-      setContactId(task?.contact_id || defaultContactId || "");
-      setOpportunityId(task?.opportunity_id || defaultOpportunityId || "");
-      setTicketId(task?.ticket_id || defaultTicketId || "");
-      setCategory(task?.category || defaultCategory || "generale");
-      setEstimatedHours(
-        task?.estimated_hours != null ? String(task.estimated_hours) : "",
-      );
-      setInitialChecklistItems([]);
-      setChecklistDraft("");
-      setAiBrief("");
-      setAdvancedOpen(false);
-      setIsRecurring(task?.is_recurring ?? false);
-      setRecurrenceRule(task?.recurrence_rule ?? "none");
-      setRecurrenceEndDate(
-        task?.recurrence_end_date
-          ? new Date(task.recurrence_end_date)
-          : undefined,
-      );
-    }
-  }, [
-    task,
-    open,
-    defaultCategory,
-    defaultOrderId,
-    defaultStockItemId,
-    defaultCostId,
-    defaultContactId,
-    defaultOpportunityId,
-    defaultTicketId,
-    defaultAssignedTo,
-    onlyAssigned,
-    user?.id,
-    isEditing,
-  ]);
 
   // FIX: filtro ruoli staff per escludere customer/referrer
   const { data: assignableUsers = [] } = useCompanyStaffUsers(
@@ -409,7 +384,8 @@ export function TaskDialog({
       map.set(user.id, {
         id: user.id,
         // Senza nome nel profilo: «Me stesso» intero, nella lingua di chi guarda.
-        first_name: profile?.first_name || (profile?.last_name ? "Me" : t("Me stesso")),
+        first_name:
+          profile?.first_name || (profile?.last_name ? "Me" : t("Me stesso")),
         last_name: profile?.last_name || (profile?.first_name ? "stesso" : ""),
       });
     }
@@ -469,7 +445,7 @@ export function TaskDialog({
         lower.includes(full)
       );
     });
-    if (matchedAssignee) setAssignedTo(matchedAssignee.id);
+    if (!onlyAssigned && matchedAssignee) setAssignedTo(matchedAssignee.id);
 
     toast.success(t("Bozza attività compilata"));
   };
@@ -478,7 +454,9 @@ export function TaskDialog({
     const value = checklistDraft.trim();
     if (!value) return;
     if (initialChecklistItems.length >= MAX_INITIAL_CHECKLIST_ITEMS) {
-      toast.error(t("Massimo {n} elementi checklist", { n: MAX_INITIAL_CHECKLIST_ITEMS }));
+      toast.error(
+        t("Massimo {n} elementi checklist", { n: MAX_INITIAL_CHECKLIST_ITEMS }),
+      );
       return;
     }
     setInitialChecklistItems((items) => [...items, value]);
@@ -497,68 +475,99 @@ export function TaskDialog({
     );
   };
 
-  const { data: stockItems = [] } = useQuery({
-    queryKey: queryKeys.taskLookups.stock(companyId),
+  const stockQuery = useQuery({
+    queryKey: [...queryKeys.taskLookups.stock(companyId), user?.id],
     queryFn: async () => {
       if (!companyId) return [];
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("warehouse_stock")
         .select("id, name, description")
         .eq("company_id", companyId)
         .order("name")
         .limit(100);
+      if (error) throw error;
       return data || [];
     },
-    enabled: open && !!companyId && category === "magazzino",
+    enabled:
+      open &&
+      advancedOpen &&
+      !!companyId &&
+      !!user?.id &&
+      category === "magazzino",
   });
 
-  const { data: costs = [] } = useQuery({
-    queryKey: queryKeys.taskLookups.costs(companyId),
+  const costsQuery = useQuery({
+    queryKey: [...queryKeys.taskLookups.costs(companyId), user?.id],
     queryFn: async () => {
       if (!companyId) return [];
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("company_costs")
         .select("id, name, amount")
         .eq("company_id", companyId)
         .order("created_at", { ascending: false })
         .limit(100);
+      if (error) throw error;
       return data || [];
     },
-    enabled: open && !!companyId && category === "costi",
+    enabled:
+      open && advancedOpen && !!companyId && !!user?.id && category === "costi",
   });
 
-  const { data: contacts = [] } = useQuery({
-    queryKey: queryKeys.taskLookups.contacts(companyId),
+  const contactsQuery = useQuery({
+    queryKey: [...queryKeys.taskLookups.contacts(companyId), user?.id],
     queryFn: async () => {
       if (!companyId) return [];
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("marketing_contacts")
         .select("id, first_name, last_name, email")
         .eq("company_id", companyId)
         .order("first_name")
         .limit(100);
+      if (error) throw error;
       return data || [];
     },
     // Il collegamento si può mettere a QUALUNQUE attività: anche una nata
     // dall'aggiunta rapida, che non ha categoria.
-    enabled: open && !!companyId,
+    enabled:
+      open &&
+      advancedOpen &&
+      !!companyId &&
+      !!user?.id &&
+      canViewMarketingContacts,
   });
 
-  const { data: opportunities = [] } = useQuery({
-    queryKey: queryKeys.taskLookups.opportunities(companyId),
+  const opportunitiesQuery = useQuery({
+    queryKey: [...queryKeys.taskLookups.opportunities(companyId), user?.id],
     queryFn: async () => {
       if (!companyId) return [];
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("marketing_opportunities")
         .select("id, name, value, contact_id")
         .eq("company_id", companyId)
         .is("deleted_at", null)
         .order("created_at", { ascending: false })
         .limit(100);
+      if (error) throw error;
       return data || [];
     },
-    enabled: open && !!companyId,
+    enabled:
+      open &&
+      advancedOpen &&
+      !!companyId &&
+      !!user?.id &&
+      canViewMarketingOpportunities,
   });
+
+  const stockItems = stockQuery.data ?? [];
+  const costs = costsQuery.data ?? [];
+  const contacts = contactsQuery.data ?? [];
+  const opportunities = opportunitiesQuery.data ?? [];
+  const lookupErrors = [
+    stockQuery,
+    costsQuery,
+    contactsQuery,
+    opportunitiesQuery,
+  ].filter((query) => query.isEnabled && query.isError);
 
   const handleSave = async () => {
     if (savingRef.current) return;
@@ -566,7 +575,15 @@ export function TaskDialog({
       toast.error(t("Inserisci un titolo"));
       return;
     }
-    if (!companyId || !user) return;
+    if (!companyId || !user || officeReadOnly) return;
+    if (
+      onlyAssigned &&
+      assignedTo !== user.id &&
+      (!isEditing || assignedTo !== task?.assigned_to)
+    ) {
+      toast.error(t("Assegna a te questa attività prima di salvare."));
+      return;
+    }
     const normalizedEstimatedHours = estimatedHours.trim()
       ? Number(estimatedHours.replace(",", "."))
       : null;
@@ -592,37 +609,57 @@ export function TaskDialog({
       let contattoDellOpportunita: string | null = null;
       const oppScelta =
         opportunityId && opportunityId !== "none" ? opportunityId : null;
-      if (oppScelta && (!contactId || contactId === "none")) {
+      if (
+        oppScelta &&
+        canViewMarketingOpportunities &&
+        (!contactId || contactId === "none")
+      ) {
         const inElenco = (
           opportunities as { id: string; contact_id?: string | null }[]
         ).find((o) => o.id === oppScelta);
         contattoDellOpportunita = inElenco?.contact_id ?? null;
         if (!contattoDellOpportunita) {
-          const { data } = await supabase
+          const { data, error } = await supabase
             .from("marketing_opportunities")
             .select("contact_id")
+            .eq("company_id", companyId)
+            .is("deleted_at", null)
             .eq("id", oppScelta)
             .maybeSingle();
+          if (error || !data)
+            throw new Error(t("Verifica il collegamento all’opportunità."));
           contattoDellOpportunita =
             (data as { contact_id?: string | null } | null)?.contact_id ?? null;
         }
       }
 
       const links = collegamentiAttivita(
-        { contactId, opportunityId, orderId, stockItemId, costId, ticketId: ticketId || defaultTicketId },
+        {
+          contactId,
+          opportunityId,
+          orderId,
+          stockItemId,
+          costId,
+          ticketId,
+        },
         contattoDellOpportunita,
       );
       const previousOrderId = task?.order_id ?? null;
-      const newOfficeLink = !!links.order_id && links.order_id !== previousOrderId &&
+      const newOfficeLink =
+        !!links.order_id &&
+        links.order_id !== previousOrderId &&
         (!task?.activity_scope || task.activity_scope === "generale");
-      const activityScope = (!isEditing ? defaultActivityScope : undefined) ??
+      const activityScope =
+        (!isEditing ? defaultActivityScope : undefined) ??
         (newOfficeLink ? "ufficio" : undefined);
       const payload: Omit<TablesInsert<"tasks">, "created_by"> = {
         ...(activityScope ? { activity_scope: activityScope } : {}),
         company_id: companyId,
         title: title.trim(),
         notes: notes.trim() || null,
-        ...buildTaskStatusUpdate(status, statusOptions),
+        ...(isEditing && task?.status === status
+          ? { status }
+          : buildTaskStatusUpdate(status, statusOptions)),
         priority,
         due_date: dueDate ? format(dueDate, "yyyy-MM-dd") : null,
         ufficio_id: officeId || null,
@@ -640,12 +677,20 @@ export function TaskDialog({
       };
 
       if (isEditing && task?.id) {
-        const { error } = await supabase
+        let write = supabase
           .from("tasks")
-          .update(payload)
+          .update({ ...payload, updated_at: new Date().toISOString() })
           .eq("id", task.id)
           .eq("company_id", companyId!);
+        if (task.updated_at) write = write.eq("updated_at", task.updated_at);
+        const { data, error } = await write.select("id").maybeSingle();
         if (error) throw error;
+        if (!data)
+          throw new Error(
+            t(
+              "Attività modificata o non più disponibile. Ricarica prima di riprovare.",
+            ),
+          );
         const changes = Object.fromEntries(
           Object.entries(payload).filter(
             ([key, value]) => (task as any)[key] !== value,
@@ -684,7 +729,9 @@ export function TaskDialog({
           .select("id, title")
           .single();
         if (error) throw error;
-        if (createdTask?.id && checklistItems.length > 0) {
+        if (!createdTask?.id)
+          throw new Error(t("Creazione dell’attività non confermata."));
+        if (checklistItems.length > 0) {
           const { error: checklistError } = await supabase
             .from("task_checklist_items")
             .insert(
@@ -727,10 +774,25 @@ export function TaskDialog({
   };
 
   const handleDelete = async () => {
-    if (savingRef.current || !task?.id) return;
+    if (savingRef.current || !task?.id || !companyId || !user || officeReadOnly)
+      return;
     savingRef.current = true;
     setSaving(true);
     try {
+      let write = supabase
+        .from("tasks")
+        .delete()
+        .eq("id", task.id)
+        .eq("company_id", companyId!);
+      if (task.updated_at) write = write.eq("updated_at", task.updated_at);
+      const { data, error } = await write.select("id").maybeSingle();
+      if (error) throw error;
+      if (!data)
+        throw new Error(
+          t(
+            "Attività modificata o non più disponibile. Ricarica prima di riprovare.",
+          ),
+        );
       await logTaskActivity({
         companyId,
         userId: user?.id,
@@ -741,12 +803,7 @@ export function TaskDialog({
         beforeSnapshot: task as any,
         importance: "high",
       });
-      const { error } = await supabase
-        .from("tasks")
-        .delete()
-        .eq("id", task.id)
-        .eq("company_id", companyId!);
-      if (error) throw error;
+
       toast.success(t("Attività eliminata"));
       onSaved();
       onOpenChange(false);
@@ -761,628 +818,799 @@ export function TaskDialog({
 
   return (
     <>
-    <Dialog open={open} onOpenChange={(next) => { if (!savingRef.current) onOpenChange(next); }}>
-      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
-        <fieldset disabled={saving} aria-busy={saving} className="contents">
-        <DialogHeader>
-          <div className="flex items-start justify-between gap-2 pr-6">
-            <div>
-              <DialogTitle>
-                {isEditing ? t("Modifica Attività") : t("Nuova Attività")}
-              </DialogTitle>
-              <DialogDescription className="sr-only">
-                {isEditing
-                  ? t("Modifica i dettagli dell'attività")
-                  : t("Compila i campi per creare una nuova attività")}
-              </DialogDescription>
-            </div>
-            {!isEditing && !isMobile && (
-              <TaskTemplatePicker
-                currentTitle={title}
-                currentNotes={notes}
-                currentStatus={status}
-                currentPriority={priority}
-                currentCategory={category}
-                currentEstimatedHours={
-                  estimatedHours
-                    ? Number(estimatedHours.replace(",", "."))
-                    : null
-                }
-                currentChecklistItems={initialChecklistItems}
-                statusOptions={statusOptions}
-                onApply={(tpl) => {
-                  if (tpl.title) setTitle(tpl.title);
-                  if (tpl.notes) setNotes(tpl.notes);
-                  if (tpl.status) setStatus(tpl.status);
-                  setPriority(tpl.priority);
-                  setCategory(tpl.category);
-                  if (tpl.estimated_hours != null)
-                    setEstimatedHours(String(tpl.estimated_hours));
-                  if (tpl.checklist_items)
-                    setInitialChecklistItems(tpl.checklist_items);
-                }}
-              />
-            )}
-          </div>
-        </DialogHeader>
-
-        <div className="grid gap-3 py-1 max-sm:py-0">
-          {!isEditing && !isMobile && (
-            <div className="flex items-start gap-2 rounded-lg bg-primary/5 p-1.5">
-              <Label htmlFor="task-ai-brief" className="sr-only">{t("Assistente AI")}</Label>
-              <Textarea
-                id="task-ai-brief"
-                value={aiBrief}
-                onChange={(e) => setAiBrief(e.target.value)}
-                placeholder="A parole: «Luigi, montaggio finestre domani, 4 ore»"
-                rows={1}
-                className="min-h-9 resize-none bg-background py-2 text-sm"
-                maxLength={800}
-              />
-              <Button type="button" className="h-9 shrink-0 gap-1.5" onClick={applySmartDraft}>
-                <Sparkles className="h-4 w-4" />
-                {t("Compila")}
-              </Button>
-            </div>
-          )}
-
-          <div className="space-y-2">
-            <Label htmlFor="title">{t("Titolo *")}</Label>
-            {!isEditing && defaultActivityScope === "ufficio" && (
-              <p className="text-xs text-primary">
-                {t("Attività d’ufficio · collegata alla commessa corrente")}
-              </p>
-            )}
-            <Input
-              required
-              id="title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder={t("Es. Ordinare prodotto X")}
-              maxLength={200}
-              autoFocus={isMobile && !isEditing}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="notes">{t("Note")}</Label>
-            <Textarea
-              id="notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder={t("Dettagli aggiuntivi...")}
-              rows={2}
-              maxLength={1000}
-              className="max-sm:min-h-[60px]"
-            />
-          </div>
-
-          {!isEditing && !isMobile && (
-            <div className="space-y-2">
-              <Label className="flex items-center gap-1.5">
-                <ListChecks className="h-3.5 w-3.5 text-muted-foreground" />
-                {t("Checklist iniziale")}
-              </Label>
-              <div className="rounded-md border bg-muted/20 p-2">
-                {initialChecklistItems.length > 0 && (
-                  <div className="mb-2 space-y-1.5">
-                    {initialChecklistItems.map((item, index) => (
-                      <div
-                        key={`checklist-${index}`}
-                        className="flex items-center gap-2 rounded-md bg-background px-2 py-1.5"
-                      >
-                        <span aria-hidden="true" className="h-4 w-4 shrink-0 rounded-sm border border-primary" />
-                        <Input
-                          aria-label={t("Elemento checklist {n}", { n: index + 1 })}
-                          value={item}
-                          onChange={(e) =>
-                            updateInitialChecklistItem(index, e.target.value)
-                          }
-                          className="h-7 border-0 bg-transparent px-1 text-sm shadow-none focus-visible:ring-0"
-                          maxLength={200}
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                          aria-label={t("Rimuovi elemento checklist {n}", { n: index + 1 })}
-                          onClick={() => removeInitialChecklistItem(index)}
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className="flex gap-2">
-                  <div className="flex h-9 items-center pl-2">
-                    <span aria-hidden="true" className="h-4 w-4 shrink-0 rounded-sm border border-primary opacity-50" />
-                  </div>
-                  <Input
-                    id="initial-checklist-item"
-                    aria-label={t("Testo del nuovo elemento checklist")}
-                    value={checklistDraft}
-                    onChange={(e) => setChecklistDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        addInitialChecklistItem();
-                      }
-                    }}
-                    placeholder={t("Aggiungi elemento checklist...")}
-                    className="h-9"
-                    maxLength={200}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    className="h-9 w-9 shrink-0"
-                    aria-label={t("Aggiungi elemento alla checklist")}
-                    onClick={addInitialChecklistItem}
-                    disabled={!checklistDraft.trim()}
-                  >
-                    <Plus className="h-4 w-4" />
-                  </Button>
-                </div>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!savingRef.current) onOpenChange(next);
+        }}
+      >
+        <DialogContent struttura="scorrevole" className="sm:max-w-2xl">
+          <DialogHeader>
+            <div className="flex items-start justify-between gap-2 pr-6">
+              <div>
+                <DialogTitle>
+                  {isEditing ? t("Modifica Attività") : t("Nuova Attività")}
+                </DialogTitle>
+                <DialogDescription className="sr-only">
+                  {isEditing
+                    ? t("Modifica i dettagli dell'attività")
+                    : t("Compila i campi per creare una nuova attività")}
+                </DialogDescription>
               </div>
-            </div>
-          )}
-
-          <div className="space-y-2">
-            <Label htmlFor={`${fieldId}-assignee`}>{t("Assegna a")}</Label>
-            {/* Mobile: basta il menu qui sotto (dentro ci sono «Nessuno», te e il team). */}
-            <div className="hidden sm:grid grid-cols-3 gap-2">
-              <Button
-                type="button"
-                variant={assignMode === "me" ? "default" : "outline"}
-                className="gap-1.5"
-                aria-pressed={assignMode === "me"}
-                onClick={() => setAssignMode("me")}
-                disabled={!user?.id}
-              >
-                <User className="h-4 w-4" />
-                {t("Per me")}
-              </Button>
-              <Button
-                type="button"
-                variant={assignMode === "team" ? "default" : "outline"}
-                className="gap-1.5"
-                aria-pressed={assignMode === "team"}
-                onClick={() => setAssignMode("team")}
-                disabled={onlyAssigned || teamAssigneeOptions.length === 0}
-              >
-                <Users className="h-4 w-4" />
-                {t("Persona")}
-              </Button>
-              <Button
-                type="button"
-                variant={assignMode === "unassigned" ? "default" : "outline"}
-                className="gap-1.5"
-                aria-pressed={assignMode === "unassigned"}
-                onClick={() => setAssignMode("unassigned")}
-                disabled={onlyAssigned}
-              >
-                <UserX className="h-4 w-4" />
-                {t("Da assegnare")}
-              </Button>
-            </div>
-            <Select
-              value={assignedTo || "none"}
-              onValueChange={setAssignedTo}
-              disabled={onlyAssigned}
-            >
-              <SelectTrigger id={`${fieldId}-assignee`}>
-                <SelectValue placeholder={t("Nessun assegnatario")} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">{t("Nessuno")}</SelectItem>
-                {assigneeOptions.map((u) => (
-                  <SelectItem key={u.id} value={u.id}>
-                    {u.first_name} {u.last_name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor={`${fieldId}-office`}>{t("Area / Ufficio")}</Label>
-            <Select value={officeId || "none"} onValueChange={value => { setOfficeId(value === "none" ? "" : value); setAssignedTo("none"); }}>
-              <SelectTrigger id={`${fieldId}-office`}><SelectValue /></SelectTrigger>
-              <SelectContent><SelectItem value="none">{t("Attività individuale")}</SelectItem>
-                {(offices.data ?? []).filter(o => officeAdmin || o.membri.includes(user?.id ?? "")).map(o => <SelectItem key={o.id} value={o.id}>{o.nome}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            {offices.isError && <p role="alert">{t("Impossibile caricare le aree. Riprova prima di assegnare.")}</p>}
-            {isEditing && officeId && !officeReadOnly && !task?.completed_at && (!task?.assigned_to || task?.assigned_to === user?.id) &&
-              <Button type="button" variant="outline" onClick={async () => {
-                const { error } = await supabase.rpc("attivita_prendi_in_carico" as never, { p_task: task?.id, p_rilascia: !!task?.assigned_to } as never);
-                if (error) toast.error(error.message); else { onSaved(); onOpenChange(false); }
-              }}>{task?.assigned_to ? t("Rilascia all’area") : t("Me ne occupo io")}</Button>}
-            {officeId && <p className="text-xs text-muted-foreground">{t("Condivisa con l’area nei limiti dei permessi. Senza persona assegnata è disponibile per la presa in carico.")}</p>}
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:block sm:space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 max-sm:contents">
-              <div className="space-y-2">
-                <Label htmlFor={`${fieldId}-priority`}>{t("Priorità")}</Label>
-                <Select value={priority} onValueChange={setPriority}>
-                  <SelectTrigger id={`${fieldId}-priority`}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {PRIORITIES.map((p) => (
-                      <SelectItem key={p.value} value={p.value}>
-                        {t(p.label)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2 max-sm:hidden">
-                <Label htmlFor={`${fieldId}-category`}>{t("Categoria")}</Label>
-                <Select
-                  value={category}
-                  onValueChange={(v) => {
-                    setCategory(v);
-                    setStockItemId("");
-                    setCostId("");
-                    setContactId("");
-                    setOpportunityId("");
+              {!isEditing && !isMobile && (
+                <TaskTemplatePicker
+                  currentTitle={title}
+                  currentNotes={notes}
+                  currentStatus={status}
+                  currentPriority={priority}
+                  currentCategory={category}
+                  currentEstimatedHours={
+                    estimatedHours
+                      ? Number(estimatedHours.replace(",", "."))
+                      : null
+                  }
+                  currentChecklistItems={initialChecklistItems}
+                  statusOptions={statusOptions}
+                  onApply={(tpl) => {
+                    setAdvancedOpen(true);
+                    if (tpl.title) setTitle(tpl.title);
+                    if (tpl.notes) setNotes(tpl.notes);
+                    if (tpl.status) setStatus(tpl.status);
+                    setPriority(tpl.priority);
+                    setCategory(tpl.category);
+                    if (tpl.estimated_hours != null)
+                      setEstimatedHours(String(tpl.estimated_hours));
+                    if (tpl.checklist_items)
+                      setInitialChecklistItems(tpl.checklist_items);
                   }}
-                >
-                  <SelectTrigger id={`${fieldId}-category`}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {CATEGORIES.map((c) => (
-                      <SelectItem key={c.value} value={c.value}>
-                        {t(c.label)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div
-                className={cn(
-                  "space-y-2",
-                  !isEditing && "max-sm:hidden",
-                  "max-sm:order-last",
-                )}
-              >
-                <Label htmlFor={`${fieldId}-status`}>{isEditing ? t("Stato") : t("Stato iniziale")}</Label>
-                <Select value={status} onValueChange={setStatus}>
-                  <SelectTrigger id={`${fieldId}-status`}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {statusOptions.map((s) => (
-                      <SelectItem key={s.value} value={s.value}>
-                        {t(s.label)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+                />
+              )}
             </div>
+          </DialogHeader>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 max-sm:contents">
+          <fieldset
+            disabled={saving || officeReadOnly}
+            aria-busy={saving}
+            className="contents"
+          >
+            <div className="grid gap-3 py-1 max-sm:py-0">
               <div className="space-y-2">
-                <Label htmlFor={`${fieldId}-due`}>{t("Scadenza")}</Label>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button id={`${fieldId}-due`}
-                      variant="outline"
-                      className={cn(
-                        "w-full justify-start text-left font-normal",
-                        !dueDate && "text-muted-foreground",
-                      )}
-                    >
-                      <CalendarDays className="mr-2 h-4 w-4" />
-                      {dueDate
-                        ? format(dueDate, "dd/MM/yyyy")
-                        : isMobile
-                          ? t("Data")
-                          : t("Seleziona data")}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar
-                      mode="single"
-                      selected={dueDate}
-                      onSelect={setDueDate}
-                      locale={dateFnsCampo()}
-                    />
-                  </PopoverContent>
-                </Popover>
-              </div>
-
-              <div className="space-y-2 max-sm:hidden">
-                <Label
-                  htmlFor="estimated-hours"
-                  className="flex items-center gap-1.5"
-                >
-                  <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-                  {t("Stima ore")}
-                </Label>
+                <Label htmlFor="title">{t("Titolo *")}</Label>
+                {!isEditing && defaultActivityScope === "ufficio" && (
+                  <p className="text-xs text-primary">
+                    {t("Attività d’ufficio · collegata alla commessa corrente")}
+                  </p>
+                )}
                 <Input
-                  id="estimated-hours"
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  step="0.25"
-                  value={estimatedHours}
-                  onChange={(e) => setEstimatedHours(e.target.value)}
-                  placeholder={t("Es. 2.5")}
+                  required
+                  id="title"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder={t("Es. Ordinare prodotto X")}
+                  maxLength={200}
+                  autoFocus={!isEditing}
+                  onKeyDown={(event) => {
+                    if (
+                      !isEditing &&
+                      event.key === "Enter" &&
+                      !event.nativeEvent.isComposing &&
+                      !event.repeat
+                    ) {
+                      event.preventDefault();
+                      void handleSave();
+                    }
+                  }}
                 />
               </div>
-            </div>
-          </div>
 
-          {(canViewOrders || task?.order_id || defaultOrderId) && (
-            <TaskOrderLink
-              companyId={companyId}
-              value={orderId}
-              onChange={setOrderId}
-              disabled={saving || officeReadOnly || !canEditOrders}
-              fixed={!!defaultOrderId || (!!task?.order_id && task.activity_scope !== undefined && task.activity_scope !== "generale")}
-            />
-          )}
-
-          <div className="rounded-md border bg-muted/20">
-            <button
-              type="button"
-              className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left"
-              aria-expanded={advancedOpen}
-              onClick={() => setAdvancedOpen((value) => !value)}
-            >
-              <span className="flex items-center gap-2 text-sm font-medium">
-                <Link2 className="h-4 w-4 text-muted-foreground" />
-                {t("Collegamenti e opzioni")}
-              </span>
-              <ChevronDown
-                className={cn(
-                  "h-4 w-4 text-muted-foreground transition-transform",
-                  advancedOpen && "rotate-180",
-                )}
-              />
-            </button>
-          </div>
-
-          {advancedOpen && (
-            <div className="space-y-4 rounded-md border p-3">
-              {/* Ripetizione */}
-              <div className="space-y-2 border rounded-md p-3 bg-muted/20">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor={`${fieldId}-recurring`} className="flex items-center gap-1.5 cursor-pointer">
-                    <RefreshCw className="h-3.5 w-3.5 text-muted-foreground" />
-                    {t("Ripetizione")}
-                  </Label>
-                  <button
+              <div className="space-y-2">
+                <Label htmlFor={`${fieldId}-assignee`}>{t("Assegna a")}</Label>
+                {/* Mobile: basta il menu qui sotto (dentro ci sono «Nessuno», te e il team). */}
+                <div className="hidden sm:grid grid-cols-3 gap-2">
+                  <Button
                     type="button"
-                    role="switch"
-                    id={`${fieldId}-recurring`}
-                    aria-checked={isRecurring}
-                    onClick={() => setIsRecurring((v) => !v)}
-                    className={cn(
-                      "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors",
-                      isRecurring ? "bg-primary" : "bg-input",
-                    )}
+                    variant={assignMode === "me" ? "default" : "outline"}
+                    className="gap-1.5"
+                    aria-pressed={assignMode === "me"}
+                    onClick={() => setAssignMode("me")}
+                    disabled={!user?.id}
                   >
-                    <span
-                      className={cn(
-                        "pointer-events-none inline-block h-4 w-4 rounded-full bg-background shadow-lg transition-transform",
-                        isRecurring ? "translate-x-4" : "translate-x-0",
-                      )}
-                    />
-                  </button>
+                    <User className="h-4 w-4" />
+                    {t("Per me")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={assignMode === "team" ? "default" : "outline"}
+                    className="gap-1.5"
+                    aria-pressed={assignMode === "team"}
+                    onClick={() => setAssignMode("team")}
+                    disabled={onlyAssigned || teamAssigneeOptions.length === 0}
+                  >
+                    <Users className="h-4 w-4" />
+                    {t("Persona")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={
+                      assignMode === "unassigned" ? "default" : "outline"
+                    }
+                    className="gap-1.5"
+                    aria-pressed={assignMode === "unassigned"}
+                    onClick={() => setAssignMode("unassigned")}
+                    disabled={onlyAssigned}
+                  >
+                    <UserX className="h-4 w-4" />
+                    {t("Da assegnare")}
+                  </Button>
                 </div>
-                {isRecurring && (
-                  <div className="grid grid-cols-2 gap-3 pt-1">
-                    <div className="space-y-1">
-                      <Label htmlFor={`${fieldId}-recurrence-rule`} className="text-xs text-muted-foreground">
-                        {t("Ogni")}
+                <Select
+                  value={assignedTo || "none"}
+                  onValueChange={setAssignedTo}
+                  disabled={onlyAssigned}
+                >
+                  <SelectTrigger id={`${fieldId}-assignee`}>
+                    <SelectValue placeholder={t("Nessun assegnatario")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">{t("Nessuno")}</SelectItem>
+                    {assigneeOptions.map((u) => (
+                      <SelectItem key={u.id} value={u.id}>
+                        {u.first_name} {u.last_name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label htmlFor={`${fieldId}-priority`}>{t("Priorità")}</Label>
+                  <Select value={priority} onValueChange={setPriority}>
+                    <SelectTrigger id={`${fieldId}-priority`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PRIORITIES.map((p) => (
+                        <SelectItem key={p.value} value={p.value}>
+                          {t(p.label)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor={`${fieldId}-due`}>{t("Scadenza")}</Label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        id={`${fieldId}-due`}
+                        variant="outline"
+                        className={cn(
+                          "w-full justify-start text-left font-normal",
+                          !dueDate && "text-muted-foreground",
+                        )}
+                      >
+                        <CalendarDays className="mr-2 h-4 w-4" />
+                        {dueDate
+                          ? format(dueDate, "dd/MM/yyyy")
+                          : isMobile
+                            ? t("Data")
+                            : t("Seleziona data")}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={dueDate}
+                        onSelect={setDueDate}
+                        locale={dateFnsCampo()}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                </div>
+              </div>
+              {(canViewOrders || task?.order_id || defaultOrderId) && (
+                <TaskOrderLink
+                  companyId={companyId}
+                  value={orderId}
+                  onChange={setOrderId}
+                  disabled={saving || officeReadOnly || !canEditOrders}
+                  fixed={
+                    !!defaultOrderId ||
+                    (!!task?.order_id &&
+                      task.activity_scope !== undefined &&
+                      task.activity_scope !== "generale")
+                  }
+                />
+              )}
+
+              <div className="rounded-md border bg-muted/20">
+                <button
+                  type="button"
+                  className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left"
+                  aria-expanded={advancedOpen}
+                  onClick={() => setAdvancedOpen((value) => !value)}
+                >
+                  <span className="flex items-center gap-2 text-sm font-medium">
+                    <Link2 className="h-4 w-4 text-muted-foreground" />
+                    {t("Collegamenti e opzioni")}
+                  </span>
+                  <ChevronDown
+                    className={cn(
+                      "h-4 w-4 text-muted-foreground transition-transform",
+                      advancedOpen && "rotate-180",
+                    )}
+                  />
+                </button>
+              </div>
+
+              {advancedOpen && (
+                <div className="space-y-4 rounded-md border p-3">
+                  {!isEditing && !isMobile && (
+                    <div className="flex items-start gap-2 rounded-lg bg-primary/5 p-1.5">
+                      <Label htmlFor="task-ai-brief" className="sr-only">
+                        {t("Assistente AI")}
+                      </Label>
+                      <Textarea
+                        id="task-ai-brief"
+                        value={aiBrief}
+                        onChange={(e) => setAiBrief(e.target.value)}
+                        placeholder="A parole: «Luigi, montaggio finestre domani, 4 ore»"
+                        rows={1}
+                        className="min-h-9 resize-none bg-background py-2 text-sm"
+                        maxLength={800}
+                      />
+                      <Button
+                        type="button"
+                        className="h-9 shrink-0 gap-1.5"
+                        onClick={applySmartDraft}
+                      >
+                        <Sparkles className="h-4 w-4" />
+                        {t("Compila")}
+                      </Button>
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <Label htmlFor="notes">{t("Note")}</Label>
+                    <Textarea
+                      id="notes"
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder={t("Dettagli aggiuntivi...")}
+                      rows={2}
+                      maxLength={1000}
+                      className="max-sm:min-h-[60px]"
+                    />
+                  </div>
+
+                  {!isEditing && (
+                    <div className="space-y-2">
+                      <Label className="flex items-center gap-1.5">
+                        <ListChecks className="h-3.5 w-3.5 text-muted-foreground" />
+                        {t("Checklist iniziale")}
+                      </Label>
+                      <div className="rounded-md border bg-muted/20 p-2">
+                        {initialChecklistItems.length > 0 && (
+                          <div className="mb-2 space-y-1.5">
+                            {initialChecklistItems.map((item, index) => (
+                              <div
+                                key={`checklist-${index}`}
+                                className="flex items-center gap-2 rounded-md bg-background px-2 py-1.5"
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="h-4 w-4 shrink-0 rounded-sm border border-primary"
+                                />
+                                <Input
+                                  aria-label={t("Elemento checklist {n}", {
+                                    n: index + 1,
+                                  })}
+                                  value={item}
+                                  onChange={(e) =>
+                                    updateInitialChecklistItem(
+                                      index,
+                                      e.target.value,
+                                    )
+                                  }
+                                  className="h-7 border-0 bg-transparent px-1 text-sm shadow-none focus-visible:ring-0"
+                                  maxLength={200}
+                                />
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                                  aria-label={t(
+                                    "Rimuovi elemento checklist {n}",
+                                    { n: index + 1 },
+                                  )}
+                                  onClick={() =>
+                                    removeInitialChecklistItem(index)
+                                  }
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        <div className="flex gap-2">
+                          <div className="flex h-9 items-center pl-2">
+                            <span
+                              aria-hidden="true"
+                              className="h-4 w-4 shrink-0 rounded-sm border border-primary opacity-50"
+                            />
+                          </div>
+                          <Input
+                            id="initial-checklist-item"
+                            aria-label={t("Testo del nuovo elemento checklist")}
+                            value={checklistDraft}
+                            onChange={(e) => setChecklistDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                addInitialChecklistItem();
+                              }
+                            }}
+                            placeholder={t("Aggiungi elemento checklist...")}
+                            className="h-9"
+                            maxLength={200}
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="h-9 w-9 shrink-0"
+                            aria-label={t("Aggiungi elemento alla checklist")}
+                            onClick={addInitialChecklistItem}
+                            disabled={!checklistDraft.trim()}
+                          >
+                            <Plus className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <Label htmlFor={`${fieldId}-office`}>
+                      {t("Area / Ufficio")}
+                    </Label>
+                    <Select
+                      value={officeId || "none"}
+                      onValueChange={(value) => {
+                        setOfficeId(value === "none" ? "" : value);
+                        setAssignedTo("none");
+                      }}
+                    >
+                      <SelectTrigger id={`${fieldId}-office`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">
+                          {t("Attività individuale")}
+                        </SelectItem>
+                        {(offices.data ?? [])
+                          .filter(
+                            (o) =>
+                              officeAdmin || o.membri.includes(user?.id ?? ""),
+                          )
+                          .map((o) => (
+                            <SelectItem key={o.id} value={o.id}>
+                              {o.nome}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                    {offices.isError && (
+                      <p role="alert">
+                        {t(
+                          "Impossibile caricare le aree. Riprova prima di assegnare.",
+                        )}
+                      </p>
+                    )}
+                    {isEditing &&
+                      officeId &&
+                      !officeReadOnly &&
+                      !task?.completed_at &&
+                      (!task?.assigned_to ||
+                        task?.assigned_to === user?.id) && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={async () => {
+                            const { error } = await supabase.rpc(
+                              "attivita_prendi_in_carico" as never,
+                              {
+                                p_task: task?.id,
+                                p_rilascia: !!task?.assigned_to,
+                              } as never,
+                            );
+                            if (error) toast.error(error.message);
+                            else {
+                              onSaved();
+                              onOpenChange(false);
+                            }
+                          }}
+                        >
+                          {task?.assigned_to
+                            ? t("Rilascia all’area")
+                            : t("Me ne occupo io")}
+                        </Button>
+                      )}
+                    {officeId && (
+                      <p className="text-xs text-muted-foreground">
+                        {t(
+                          "Condivisa con l’area nei limiti dei permessi. Senza persona assegnata è disponibile per la presa in carico.",
+                        )}
+                      </p>
+                    )}
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="space-y-2">
+                      <Label htmlFor={`${fieldId}-category`}>
+                        {t("Categoria")}
                       </Label>
                       <Select
-                        value={recurrenceRule}
-                        onValueChange={setRecurrenceRule}
+                        value={category}
+                        onValueChange={(v) => {
+                          setCategory(v);
+                          setStockItemId("");
+                          setCostId("");
+                          setContactId("");
+                          setOpportunityId("");
+                        }}
                       >
-                        <SelectTrigger id={`${fieldId}-recurrence-rule`} className="h-8 text-sm">
+                        <SelectTrigger id={`${fieldId}-category`}>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {RECURRENCE_OPTIONS.filter(
-                            (o) => o.value !== "none",
-                          ).map((o) => (
-                            <SelectItem key={o.value} value={o.value}>
-                              {t(o.label)}
+                          {CATEGORIES.map((c) => (
+                            <SelectItem key={c.value} value={c.value}>
+                              {t(c.label)}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="space-y-1">
-                      <Label htmlFor={`${fieldId}-recurrence-end`} className="text-xs text-muted-foreground">
-                        {t("Termina il (opz.)")}
+
+                    <div className="space-y-2">
+                      <Label htmlFor={`${fieldId}-status`}>
+                        {isEditing ? t("Stato") : t("Stato iniziale")}
                       </Label>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button id={`${fieldId}-recurrence-end`}
-                            variant="outline"
-                            size="sm"
-                            className={cn(
-                              "w-full justify-start font-normal h-8 text-sm",
-                              !recurrenceEndDate && "text-muted-foreground",
-                            )}
-                          >
-                            <CalendarDays className="mr-1.5 h-3.5 w-3.5" />
-                            {recurrenceEndDate
-                              ? format(recurrenceEndDate, "dd/MM/yy")
-                              : t("Nessuna fine")}
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
-                          <Calendar
-                            mode="single"
-                            selected={recurrenceEndDate}
-                            onSelect={setRecurrenceEndDate}
-                            locale={dateFnsCampo()}
-                          />
-                          {recurrenceEndDate && (
-                            <div className="p-2 border-t">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="w-full text-xs"
-                                onClick={() => setRecurrenceEndDate(undefined)}
-                              >
-                                {t("Rimuovi data fine")}
-                              </Button>
-                            </div>
-                          )}
-                        </PopoverContent>
-                      </Popover>
+                      <Select value={status} onValueChange={setStatus}>
+                        <SelectTrigger id={`${fieldId}-status`}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {statusOptions.map((s) => (
+                            <SelectItem key={s.value} value={s.value}>
+                              {t(s.label)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label
+                        htmlFor="estimated-hours"
+                        className="flex items-center gap-1.5"
+                      >
+                        <Clock className="h-3.5 w-3.5 text-muted-foreground" />
+                        {t("Stima ore")}
+                      </Label>
+                      <Input
+                        id="estimated-hours"
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        step="0.25"
+                        value={estimatedHours}
+                        onChange={(e) => setEstimatedHours(e.target.value)}
+                        placeholder={t("Es. 2.5")}
+                      />
                     </div>
                   </div>
-                )}
-              </div>
+                  {lookupErrors.length > 0 && (
+                    <div role="alert" className="text-sm text-destructive">
+                      {t("Alcuni collegamenti non sono disponibili.")}
+                      <Button
+                        variant="link"
+                        type="button"
+                        onClick={() =>
+                          lookupErrors.forEach((query) => void query.refetch())
+                        }
+                      >
+                        {t("Riprova")}
+                      </Button>
+                    </div>
+                  )}
+                  {/* Ripetizione */}
+                  <div className="space-y-2 border rounded-md p-3 bg-muted/20">
+                    <div className="flex items-center justify-between">
+                      <Label
+                        htmlFor={`${fieldId}-recurring`}
+                        className="flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5 text-muted-foreground" />
+                        {t("Ripetizione")}
+                      </Label>
+                      <button
+                        type="button"
+                        role="switch"
+                        id={`${fieldId}-recurring`}
+                        aria-checked={isRecurring}
+                        onClick={() => setIsRecurring((v) => !v)}
+                        className={cn(
+                          "relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors",
+                          isRecurring ? "bg-primary" : "bg-input",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "pointer-events-none inline-block h-4 w-4 rounded-full bg-background shadow-lg transition-transform",
+                            isRecurring ? "translate-x-4" : "translate-x-0",
+                          )}
+                        />
+                      </button>
+                    </div>
+                    {isRecurring && (
+                      <div className="grid grid-cols-2 gap-3 pt-1">
+                        <div className="space-y-1">
+                          <Label
+                            htmlFor={`${fieldId}-recurrence-rule`}
+                            className="text-xs text-muted-foreground"
+                          >
+                            {t("Ogni")}
+                          </Label>
+                          <Select
+                            value={recurrenceRule}
+                            onValueChange={setRecurrenceRule}
+                          >
+                            <SelectTrigger
+                              id={`${fieldId}-recurrence-rule`}
+                              className="h-8 text-sm"
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {RECURRENCE_OPTIONS.filter(
+                                (o) => o.value !== "none",
+                              ).map((o) => (
+                                <SelectItem key={o.value} value={o.value}>
+                                  {t(o.label)}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1">
+                          <Label
+                            htmlFor={`${fieldId}-recurrence-end`}
+                            className="text-xs text-muted-foreground"
+                          >
+                            {t("Termina il (opz.)")}
+                          </Label>
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <Button
+                                id={`${fieldId}-recurrence-end`}
+                                variant="outline"
+                                size="sm"
+                                className={cn(
+                                  "w-full justify-start font-normal h-8 text-sm",
+                                  !recurrenceEndDate && "text-muted-foreground",
+                                )}
+                              >
+                                <CalendarDays className="mr-1.5 h-3.5 w-3.5" />
+                                {recurrenceEndDate
+                                  ? format(recurrenceEndDate, "dd/MM/yy")
+                                  : t("Nessuna fine")}
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent
+                              className="w-auto p-0"
+                              align="start"
+                            >
+                              <Calendar
+                                mode="single"
+                                selected={recurrenceEndDate}
+                                onSelect={setRecurrenceEndDate}
+                                locale={dateFnsCampo()}
+                              />
+                              {recurrenceEndDate && (
+                                <div className="p-2 border-t">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="w-full text-xs"
+                                    onClick={() =>
+                                      setRecurrenceEndDate(undefined)
+                                    }
+                                  >
+                                    {t("Rimuovi data fine")}
+                                  </Button>
+                                </div>
+                              )}
+                            </PopoverContent>
+                          </Popover>
+                        </div>
+                      </div>
+                    )}
+                  </div>
 
-              {category === "magazzino" && (
-                <div className="space-y-2">
-                  <Label htmlFor={`${fieldId}-stock`}>{t("Articolo magazzino")}</Label>
-                  <Select value={stockItemId} onValueChange={setStockItemId}>
-                    <SelectTrigger id={`${fieldId}-stock`}>
-                      <SelectValue placeholder={t("Seleziona articolo")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">{t("Nessuno")}</SelectItem>
-                      {stockItems.map((s) => (
-                        <SelectItem key={s.id} value={s.id}>
-                          {s.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  {category === "magazzino" && (
+                    <div className="space-y-2">
+                      <Label htmlFor={`${fieldId}-stock`}>
+                        {t("Articolo magazzino")}
+                      </Label>
+                      <Select
+                        value={stockItemId}
+                        onValueChange={setStockItemId}
+                      >
+                        <SelectTrigger id={`${fieldId}-stock`}>
+                          <SelectValue placeholder={t("Seleziona articolo")} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">{t("Nessuno")}</SelectItem>
+                          {stockItems.map((s) => (
+                            <SelectItem key={s.id} value={s.id}>
+                              {s.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+
+                  {category === "costi" && (
+                    <div className="space-y-2">
+                      <Label htmlFor={`${fieldId}-cost`}>
+                        {t("Costo collegato")}
+                      </Label>
+                      <Select value={costId} onValueChange={setCostId}>
+                        <SelectTrigger id={`${fieldId}-cost`}>
+                          <SelectValue placeholder={t("Seleziona costo")} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">{t("Nessuno")}</SelectItem>
+                          {costs.map((c) => (
+                            <SelectItem key={c.id} value={c.id}>
+                              {c.name} (€{c.amount})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+
+                  {canViewMarketingContacts && (
+                    <div className="space-y-2">
+                      <Label htmlFor={`${fieldId}-contact`}>
+                        {t("Contatto collegato")}
+                      </Label>
+                      <Select value={contactId} onValueChange={setContactId}>
+                        <SelectTrigger id={`${fieldId}-contact`}>
+                          <SelectValue placeholder={t("Seleziona contatto")} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">{t("Nessuno")}</SelectItem>
+                          {contacts.map((c: any) => (
+                            <SelectItem key={c.id} value={c.id}>
+                              {c.first_name} {c.last_name || ""}{" "}
+                              {c.email ? `(${c.email})` : ""}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                  {canViewMarketingOpportunities && (
+                    <div className="space-y-2">
+                      <Label htmlFor={`${fieldId}-opportunity`}>
+                        {t("Opportunità collegata")}
+                      </Label>
+                      <Select
+                        value={opportunityId}
+                        onValueChange={setOpportunityId}
+                      >
+                        <SelectTrigger id={`${fieldId}-opportunity`}>
+                          <SelectValue
+                            placeholder={t("Seleziona opportunità")}
+                          />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">{t("Nessuna")}</SelectItem>
+                          {opportunities.map((o: any) => (
+                            <SelectItem key={o.id} value={o.id}>
+                              {o.name} {o.value > 0 ? `(€${o.value})` : ""}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
                 </div>
               )}
 
-              {category === "costi" && (
-                <div className="space-y-2">
-                  <Label htmlFor={`${fieldId}-cost`}>{t("Costo collegato")}</Label>
-                  <Select value={costId} onValueChange={setCostId}>
-                    <SelectTrigger id={`${fieldId}-cost`}>
-                      <SelectValue placeholder={t("Seleziona costo")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">{t("Nessuno")}</SelectItem>
-                      {costs.map((c) => (
-                        <SelectItem key={c.id} value={c.id}>
-                          {c.name} (€{c.amount})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+              {/* v8.6.113 — Custom fields task. Visibile solo in editing. */}
+              {isEditing && task?.id && (
+                <div className="pt-3 border-t">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
+                    {t("Campi personalizzati")}
+                  </p>
+                  <EntityCustomFieldsSection
+                    entityType="task"
+                    entityId={task.id}
+                  />
                 </div>
               )}
-
-              <div className="space-y-2">
-                <Label htmlFor={`${fieldId}-contact`}>{t("Contatto collegato")}</Label>
-                <Select value={contactId} onValueChange={setContactId}>
-                  <SelectTrigger id={`${fieldId}-contact`}>
-                    <SelectValue placeholder={t("Seleziona contatto")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">{t("Nessuno")}</SelectItem>
-                    {contacts.map((c: any) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.first_name} {c.last_name || ""}{" "}
-                        {c.email ? `(${c.email})` : ""}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor={`${fieldId}-opportunity`}>{t("Opportunità collegata")}</Label>
-                <Select value={opportunityId} onValueChange={setOpportunityId}>
-                  <SelectTrigger id={`${fieldId}-opportunity`}>
-                    <SelectValue placeholder={t("Seleziona opportunità")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">{t("Nessuna")}</SelectItem>
-                    {opportunities.map((o: any) => (
-                      <SelectItem key={o.id} value={o.id}>
-                        {o.name} {o.value > 0 ? `(€${o.value})` : ""}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
             </div>
-          )}
-
-          {/* v8.6.113 — Custom fields task. Visibile solo in editing. */}
-          {isEditing && task?.id && (
-            <div className="pt-3 border-t">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
-                {t("Campi personalizzati")}
-              </p>
-              <EntityCustomFieldsSection entityType="task" entityId={task.id} />
-            </div>
-          )}
-        </div>
-
-        </fieldset>
-        <DialogFooter className="sticky -bottom-6 z-10 -mx-6 -mb-6 border-t bg-background px-6 py-3 max-sm:-bottom-4 max-sm:-mx-4 max-sm:-mb-4 max-sm:px-4 gap-2">
-          {isEditing && (
+          </fieldset>
+          <DialogFooter className="gap-2">
+            {isEditing && !officeReadOnly && (
+              <Button
+                variant="destructive"
+                onClick={() => setDeleteConfirmOpen(true)}
+                disabled={saving}
+                className="sm:mr-auto"
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                {t("Elimina")}
+              </Button>
+            )}
             <Button
-              variant="destructive"
-              onClick={() => setDeleteConfirmOpen(true)}
+              variant="outline"
+              onClick={() => onOpenChange(false)}
               disabled={saving}
-              className="sm:mr-auto"
             >
-              <Trash2 className="h-4 w-4 mr-2" />
-              {t("Elimina")}
+              {t("Annulla")}
             </Button>
-          )}
-          <Button
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={saving}
-          >
-            {t("Annulla")}
-          </Button>
-          <Button onClick={handleSave} disabled={saving || !title.trim()}>
-            {saving
-              ? t("Salvataggio...")
-              : isEditing
-                ? isMobile
-                  ? t("Salva")
-                  : t("Salva modifiche")
-                : t("Crea attività")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-    <AlertDialog open={deleteConfirmOpen} onOpenChange={(next) => { if (!savingRef.current) setDeleteConfirmOpen(next); }}>
-      <AlertDialogContent {...deleteFocusReturn}>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("Eliminare l’attività?")}</AlertDialogTitle>
-          <AlertDialogDescription>{t("L’attività «{titolo}» verrà eliminata definitivamente.", { titolo: task?.title ?? "" })}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={saving}>{t("Annulla")}</AlertDialogCancel>
-          <AlertDialogAction onClick={handleDelete} disabled={saving} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-            {saving ? t("Eliminazione...") : t("Elimina definitivamente")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+            <Button
+              onClick={handleSave}
+              disabled={saving || officeReadOnly || !title.trim()}
+            >
+              {saving
+                ? t("Salvataggio...")
+                : isEditing
+                  ? isMobile
+                    ? t("Salva")
+                    : t("Salva modifiche")
+                  : t("Crea attività")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <AlertDialog
+        open={deleteConfirmOpen}
+        onOpenChange={(next) => {
+          if (!savingRef.current) setDeleteConfirmOpen(next);
+        }}
+      >
+        <AlertDialogContent {...deleteFocusReturn}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("Eliminare l’attività?")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("L’attività «{titolo}» verrà eliminata definitivamente.", {
+                titolo: task?.title ?? "",
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={saving}>
+              {t("Annulla")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={saving}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {saving ? t("Eliminazione...") : t("Elimina definitivamente")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

@@ -45,6 +45,7 @@ const menu = (p: Permissions) => buildSettingsGroups(p.isAdmin, p, piano, false)
  */
 const DIFFERENZE_NOTE: Record<string, string> = {
   branding: "il menu mostra Marchio e colori solo all'amministratore, la rotta lo apre a chi ha «Personalizzazione» (decisione aperta)",
+  "da-approvare": "per ora solo admin (12/12/2026): la rotta chiede «Integrazioni» ma con un controllo solo-admin (agente_azione_decidi); il menu segue lo stesso, isAdmin",
 };
 
 /** Pagine con una rotta e nessuna voce di menu, e perché. */

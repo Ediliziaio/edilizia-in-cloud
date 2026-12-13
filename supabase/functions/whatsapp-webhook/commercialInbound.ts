@@ -1,5 +1,6 @@
 import {resolveCommercialInboundMessage,commercialMessageColumns} from '../_shared/commercialMessaging.ts';
 import type {InboundContext} from './types.ts';
+import {wantsStop} from "../../../shared/whatsapp/customerCare.ts";
 import {isStopMessage} from './handlers/_contact.ts';
 import {WhatsAppReservationError} from './reservationError.ts';
 /** Returns true when the private/unresolved channel is fully handled, before any legacy AI/contact side effects. */
@@ -13,6 +14,11 @@ export async function handleCommercialMetaInbound(db:any,ctx:InboundContext):Pro
  return true;
 }
 async function deliverCommercialInboundEvent(db:any,ctx:InboundContext,channel:Awaited<ReturnType<typeof resolveCommercialInboundMessage>>,messageId:string){
- if(isStopMessage(ctx.extracted.content)){const stop=await db.rpc('commercial_message_optout',{p_company_id:ctx.waNumber.company_id,p_phone:ctx.senderPhone});if(stop.error)throw new WhatsAppReservationError('commercial_optout_unavailable');return;}
+ const careStop=ctx.waNumber.purpose==='assistenza' && (isStopMessage(ctx.extracted.content)||wantsStop(ctx.extracted.content??''));
+ if(careStop){
+  const block=await db.rpc('wa_care_consent',{p_company:ctx.waNumber.company_id,p_phone:ctx.senderPhone,p_stop:true});
+  if(block.error)throw new WhatsAppReservationError('care_optout_unavailable');
+ }
+ if(isStopMessage(ctx.extracted.content)||careStop){const stop=await db.rpc('commercial_message_optout',{p_company_id:ctx.waNumber.company_id,p_phone:ctx.senderPhone});if(stop.error)throw new WhatsAppReservationError('commercial_optout_unavailable');return;}
  if(!channel.quarantined&&channel.contactId){const event=await db.from('automation_trigger_events').upsert({id:messageId,company_id:ctx.waNumber.company_id,trigger_event:'whatsapp_message_received',entity_id:channel.contactId,entity_type:'contact',...commercialMessageColumns(channel.scope),payload:{provider:'meta',channel:'whatsapp',message_id:messageId,wa_message_id:ctx.msg.id,wa_number_id:ctx.waNumber.id,message:ctx.extracted.content,legacy_events:['whatsapp_received','customer_replied']}},{onConflict:'id',ignoreDuplicates:true});if(event.error)throw new WhatsAppReservationError('commercial_event_store_unavailable');}
 }

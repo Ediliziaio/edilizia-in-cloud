@@ -57,7 +57,8 @@ import {
 } from '@/lib/sicurezza/bulkDocumenti';
 import { extractDurcExpiryFromPdf } from '@/lib/sicurezza/durcExpiry';
 import BulkDocumentiUploadDialog from './subappaltatore/BulkDocumentiUploadDialog';
-import { ContrattiSubappalto, LavoriSubappaltatore, chiaviContratti, useContrattiSubappaltatore, type ContrattoCompleto } from '@/components/subappaltatori/ContrattiSubappalto';
+import { chiaviContratti, useContrattiSubappaltatore } from '@/hooks/useContrattiSubappaltatore';
+import { ContrattiSubappalto, LavoriSubappaltatore, type ContrattoCompleto } from '@/components/subappaltatori/ContrattiSubappalto';
 import { parseDecimalIT } from '@/lib/parseDecimalIT';
 import { OperaiSubappaltatore } from '@/components/subappaltatori/OperaiSubappaltatore';
 import { IncarichiCantiere } from '@/components/sicurezza/IncarichiCantiere';

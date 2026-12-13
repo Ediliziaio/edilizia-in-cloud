@@ -122,11 +122,13 @@ export async function salvaAvanzamentoDelGiorno(p: {
   origine: OrigineAvanzamento;
   documentoId: string;
   righe: RigaDelGiorno[];
+  verifica?: ReadonlyMap<string, { prima: number; altrove: number }>;
 }): Promise<EsitoAvanzamento> {
   const { data, error } = await cliente.rpc("avanzamento_del_giorno_salva", {
     p_order: p.orderId, p_data: p.data, p_origine: p.origine, p_documento: p.documentoId,
     p_righe: p.righe.map((r) => ({
       ...(r.sottofase_id ? { sottofase_id: r.sottofase_id } : {}),
+      ...(r.sottofase_id && p.verifica?.has(r.sottofase_id) ? { verifica: p.verifica.get(r.sottofase_id) } : {}),
       ...(r.fase_id ? { fase_id: r.fase_id } : {}),
       ...(r.quantita == null ? {} : { quantita: r.quantita }),
       ...(r.percentuale == null ? {} : { percentuale: r.percentuale }),

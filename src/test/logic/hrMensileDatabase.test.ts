@@ -180,3 +180,63 @@ it("il prospetto personale segue solo le ore, le attività e le richieste del pr
     expect(JSON.stringify(riaperto)).not.toMatch(/Altra persona|2001-09-28|costo|160/);
   } finally { await db.close(); }
 }, 90_000);
+
+// §11 del collaudo 12/12/2026: le verifiche del mese non devono inventare errori.
+// Le ore di un rapportino senza giornata HR vanno segnalate una volta sola, come
+// lavoro da consolidare; i giorni non ancora trascorsi non sono buchi.
+it("segnala il rapportino da consolidare e non pretende i giorni futuri", async () => {
+  const db = await setup();
+  try {
+    await db.exec("reset role; delete from hr_giornate; set role authenticated");
+    const ostacoli = (await stato(db)).ostacoli;
+    expect(ostacoli).toContainEqual(expect.objectContaining({
+      tipo: "rapportino_da_consolidare", profilo_id: persona, record_id: rapporto,
+    }));
+    expect(ostacoli.filter(o => o.tipo === "giornata_mancante")).toEqual([]);
+
+    const futuro = "20000000-0000-4000-8000-000000000001";
+    const oggi = (await db.query<{ d: string }>(
+      "select (now() at time zone 'Europe/Rome')::date::text d")).rows[0].d;
+    const mesePresente = `${oggi.slice(0, 7)}-01`;
+    await db.exec(`reset role; insert into hr_profili(id,company_id,attivo,data_assunzione,giorni_lavorativi,nome,cognome)
+      values('${futuro}','${azienda}',true,'${mesePresente}',
+        array['Lun','Mar','Mer','Gio','Ven','Sab','Dom'],'Futura','Rossi'); set role authenticated`);
+    const presente = await db.query<{ esito: { ostacoli: { tipo: string; profilo_id: string; data: string }[] } }>(
+      "select hr_verifica_mese($1,$2) esito", [azienda, mesePresente]);
+    const mancanti = presente.rows[0].esito.ostacoli
+      .filter(o => o.tipo === "giornata_mancante" && o.profilo_id === futuro);
+    // Tutti i giorni fino a oggi sono buchi veri; nessuno oltre oggi.
+    expect(mancanti.length).toBeGreaterThan(0);
+    expect(mancanti.filter(o => o.data > oggi)).toEqual([]);
+  } finally { await db.close(); }
+}, 90_000);
+
+it("attribuisce le ore al membro di squadra su due cantieri e segue rettifica, rimozione e annullamento", async () => {
+  const db = await setup();
+  try {
+    const sql = readFileSync("supabase/migrations/20290730100000_hr_registro_mensile_economia.sql", "utf8");
+    const start = sql.indexOf("create or replace function public.campo_mie_ore(");
+    const end = sql.indexOf("revoke all on function public.campo_mie_ore", start);
+    expect(start).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(start);
+    await db.exec(`reset role; ${sql.slice(start, end)}
+      insert into orders values('${assuntoDopo}','${azienda}',null,'Milano');
+      update campo_rapportini set user_id='${assuntoDopo}',ore_lavorate=12,
+        presenze='[{"employee_id":"${dipendente}","ore":4}]',
+        presenze_registrate='[{"employee_id":"${dipendente}","ore":4,"costo":80}]';
+      insert into campo_rapportini(id,company_id,order_id,user_id,role_type,data_lavoro,stato,ore_lavorate,presenze)
+        values(gen_random_uuid(),'${azienda}','${assuntoDopo}','${assuntoDopo}','employee','${giorno}','inviato',12,
+        '[{"employee_id":"${dipendente}","ore":4}]');
+      set role authenticated;`);
+    const leggi = async () => (await db.query<{r:unknown}>("select campo_mie_ore($1) r",[mese])).rows[0].r;
+    expect(await leggi()).toMatchObject({totale_approvate:4,totale_da_approvare:4,
+      giorni:[{giorno,approvate:4,da_approvare:4,cantieri:["Milano","Rossi"]}]});
+    await db.exec(`update campo_rapportini set presenze='[{"employee_id":"${dipendente}","ore":3}]' where stato='inviato'`);
+    expect(await leggi()).toMatchObject({totale_approvate:4,totale_da_approvare:3});
+    await db.exec("update campo_rapportini set presenze='[]' where stato='inviato'");
+    expect(await leggi()).toMatchObject({totale_approvate:4,totale_da_approvare:0});
+    await db.exec("update campo_rapportini set annullato_at=now() where stato='approvato'");
+    expect(await leggi()).toMatchObject({totale_approvate:0,totale_da_approvare:0});
+    expect((await db.query("select ore_lavorate::text ore from hr_giornate")).rows).toEqual([{ore:"8"}]);
+  } finally { await db.close(); }
+}, 90_000);

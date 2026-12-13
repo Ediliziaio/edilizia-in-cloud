@@ -61,7 +61,7 @@ function ambiente(tabelle: Record<string, Row[]>) {
       let inserimento: Row | null = null;
       const risultati = (): Row[] => {
         if (inserimento) {
-          const riga = { updated_at: new Date().toISOString(), ...inserimento, id: "nuovo-rapportino" };
+          const riga: Row = { annullato_at: null, updated_at: new Date().toISOString(), ...inserimento, id: "nuovo-rapportino" };
           (tabelle[tabella] ??= []).push(riga);
           writes(tabella, riga);
           return [riga];

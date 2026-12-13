@@ -186,3 +186,15 @@ it("richiede un retry se due incassi consecutivi impediscono entrambi i CAS dell
   expect(documento()).toMatchObject({ sdi_stato: "NS", stato: "pagata", importo_pagato: 100 });
   expect(log("notifica_sdi")).toHaveLength(1);
 });
+
+it("82 · una seconda consegna della stessa ricevuta firmata conserva documento, data e importi", async () => {
+  expect((await notifica("invio-1", "RC")).status).toBe(200);
+  const prima = structuredClone(documento());
+  expect(prima).toMatchObject({ stato: "consegnata", sdi_stato: "RC", sdi_data_consegna: expect.any(String) });
+  expect((await notifica("invio-1", "RC")).status).toBe(200);
+  expect(db.tabelle.documenti_fiscali).toEqual([prima]);
+  expect(db.tabelle.warehouse_movements ?? []).toHaveLength(0);
+  expect(db.tabelle.company_costs ?? []).toHaveLength(0);
+  // Ogni ricezione conserva la propria traccia tecnica.
+  expect(log("notifica_sdi")).toHaveLength(2);
+});

@@ -1,3 +1,4 @@
+import { ascoltaCalendario } from "@/lib/programmazione/aggiornaCalendario";
 import { SiteAnalytics } from "@/components/SiteAnalytics";
 import { FinancialRefreshBridge } from "@/components/orders/FinancialRefreshBridge";
 import { Fragment, Suspense, useEffect, useRef, useState } from "react";
@@ -447,6 +448,11 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+if (typeof window !== "undefined") {
+  const smetti = ascoltaCalendario(queryClient);
+  if (import.meta.hot) import.meta.hot.dispose(smetti);
+}
 
 // 2026-05-27 (PWA/offline audit): persister IndexedDB per query critiche
 // (dashboard, cantieri, clienti, appointments). Senza, F5 senza rete →

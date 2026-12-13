@@ -99,8 +99,8 @@ describe("articolo a corpo con più prodotti di magazzino", () => {
     )], new Map([["corpo", { unita: "a corpo" }]])).get("corpo")!;
     expect(c.posati).toBe(0);
     expect(c.altreUnita.size).toBe(0);
-    expect(c.componenti.get("Cemento 32.5|sacco")).toEqual({ quantita: 110, unita: "sacco" });
-    expect(c.componenti.get("Malta premiscelata|sacco")).toEqual({ quantita: 78, unita: "sacco" });
+    expect(c.componenti.get("s-cem|sacco")).toEqual({ nome: "Cemento 32.5", quantita: 110, unita: "sacco" });
+    expect(c.componenti.get("s-mal|sacco")).toEqual({ nome: "Malta premiscelata", quantita: 78, unita: "sacco" });
   });
 
   it("lo stesso prodotto dell'articolo conta come posato", () => {
@@ -147,4 +147,28 @@ describe("quali rapportini contano (09/12/2026)", () => {
   it("il cantiere conta anche gli inviati, mai i rifiutati", () => {
     expect(consumiPerArticolo(righe, articoli, STATI_DICHIARATI).get("r")!.posati).toBe(14);
   });
+});
+
+it("esclude il rapporto annullato anche se lo stato è rimasto approvato", () => {
+  const annullato = { ...r("approvato", { order_item_id: "cem", quantita: 20 }), annullato_at: "2026-12-13" };
+  expect(consumiPerArticolo([annullato], unita).size).toBe(0);
+  expect(consumiPerArticolo([annullato], unita, STATI_DICHIARATI).size).toBe(0);
+});
+
+it("non sottrae chilogrammi dai sacchi se la riga storica usa unita_misura", () => {
+  const rapporto = r("approvato", { order_item_id: "cem", quantita: "2,5", unita_misura: "kg" });
+  const uso = consumiPerArticolo([rapporto], unita).get("cem");
+  expect(uso?.posati).toBe(0);
+  expect(uso?.altreUnita.get("kg")).toBe(2.5);
+});
+
+it("32/94 · confezioni e conf. coincidono, un nome uguale non fonde articoli e un cambio nome non raddoppia i componenti", () => {
+  const base = { order_item_id: "corpo", stock_item_id: "A", nome: "Tasselli", quantita: 2, unita: "conf." };
+  const c = consumiPerArticolo([r("approvato", base, { ...base, stock_item_id: "B" },
+    { ...base, nome: "Tasselli lunghi", unita: "confezioni" }, { ...base, unita: "pz" })], unita).get("corpo")!;
+  expect(c.componenti.size).toBe(3);
+  expect(c.componenti.get("A|confezione")?.quantita).toBe(4);
+  expect(c.componenti.get("B|confezione")?.quantita).toBe(2);
+  expect(c.componenti.get("A|pz")?.quantita).toBe(2);
+  expect(c.posati).toBe(0);
 });

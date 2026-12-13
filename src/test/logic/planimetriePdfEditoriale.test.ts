@@ -189,3 +189,31 @@ describe("PDF editoriali nativi", () => {
     expect(JSON.stringify(d)).toBe(prima);
   });
 });
+
+it("raccoglie scelte e note per finitura nella sola variante, con campi riapribili",async()=>{
+  const d=dati();
+  const piano=d.documento.livelli[0];
+  const proposta={...structuredClone(piano.fatto),id:"prova",nome:"Rovere"};
+  proposta.locali.forEach(l=>{l.finiture={pavimento:"Rovere naturale",pareti:"Bianco",soffitto:"Avorio"};});
+  piano.proposte=[proposta];
+  d.ambito="progetto:prova";
+  const {dati:bytes}=await esportaPresentazioneCliente(d);
+  const pdf=await PDFDocument.load(bytes);
+  const form=pdf.getForm();
+  expect(form.getFields()).toHaveLength(proposta.locali.length*6);
+  const nome="v9-finitura-1";
+  expect(form.getDropdown(nome).getSelected()).toEqual(["Da decidere"]);
+  form.getDropdown(nome).select("Chiedo modifica");
+  form.getTextField(nome+"-note").setText("Preferisco il rovere chiaro.");
+  const widgets=pdf.getPages().flatMap(p=>p.node.Annots()?.asArray().filter(a=>
+    (pdf.context.lookup(a) as PDFDict).get(PDFName.of("Subtype"))?.toString()==="/Widget") ?? []);
+  expect(widgets).toHaveLength(form.getFields().length);
+  const esempio=await pdf.save();
+  const riaperto=await PDFDocument.load(esempio);
+  expect(riaperto.getForm().getDropdown(nome).getSelected()).toEqual(["Chiedo modifica"]);
+  expect(riaperto.getForm().getTextField(nome+"-note").getText()).toBe("Preferisco il rovere chiaro.");
+  const pagine=await leggi(bytes);
+  const schede=pagine.filter(p=>p.testo.includes("Scelte delle finiture")&&p.testo.includes("PREFERENZA"));
+  expect(schede.length).toBeGreaterThan(0);
+  margini(schede,9);
+});

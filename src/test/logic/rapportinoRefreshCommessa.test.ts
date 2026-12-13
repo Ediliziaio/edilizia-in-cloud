@@ -82,3 +82,40 @@ it.each([
   expect(refreshRapportinoFromOrderEvent(qc, "c", "o", row)).toBe(false);
   expect(spy).not.toHaveBeenCalled(); qc.clear();
 });
+
+it("aggiorna rendiconti e autonomia alla ricezione del rapportino nella sola azienda interessata", () => {
+  const qc = new QueryClient();
+  const proprie = [["rendiconti-giornalieri","o"], ["rendiconto-giornaliero","r","o","c"],
+    ["rendiconti-azienda","c","2026-01-01"], ["consumi-materiali","scorta","c","s"]];
+  const altre = [["rendiconti-giornalieri","altro"], ["rendiconto-giornaliero","r","altro","c"],
+    ["rendiconto-giornaliero","r","o","altra"], ["rendiconti-azienda","altra"],
+    ["consumi-materiali","scorta","altra","s"]];
+  [...proprie,...altre].forEach(k => qc.setQueryData(k, []));
+  refreshRapportinoFromOrderEvent(qc,"c","o",{event_type:"reportino_cantiere",company_id:"c",order_id:"o"});
+  for(const k of proprie) expect(qc.getQueryState(k)?.isInvalidated).toBe(true);
+  for(const k of altre) expect(qc.getQueryState(k)?.isInvalidated).toBe(false);
+  qc.clear();
+});
+
+it("il rapporto aggiorna calendario, registro aziendale e singola commessa una volta senza cambiare azienda", () => {
+  const qc = new QueryClient();
+  const interne = [["commesse-rapportini","c"],["campo-mie-ore","c","u","2026-12"],["daily-hours","c",undefined],["daily-hours","c","o"],
+    ["hr-labor-reconciliation","c"],["hr-month-closure","c"],["campo-presenze-rapportini","c","u"]];
+  const esterne = [...interne.map(k=>[k[0],"altra",...k.slice(2)]),["daily-hours","c","altro"]];
+  [...interne,...esterne].forEach(k=>qc.setQueryData(k,[]));
+  refreshWorkQueries(qc,"o","c");
+  interne.forEach(k=>expect(qc.getQueryState(k)?.isInvalidated).toBe(true));
+  esterne.forEach(k=>expect(qc.getQueryState(k)?.isInvalidated).toBe(false));
+  qc.clear();
+});
+
+it("aggiorna ore della commessa e promemoria dell'operaio della sola azienda interessata", () => {
+  const qc = new QueryClient();
+  const qui = [["hr-commessa-ore","o","c","u"], ["campo-rapportini-sospesi","u","c"], ["campo-rapportini-da-compilare","u","c"]];
+  const fuori = [["hr-commessa-ore","o","altra","u"], ["hr-commessa-ore","altro","c","u"], ["campo-rapportini-sospesi","u","altra"]];
+  [...qui,...fuori].forEach(k => qc.setQueryData(k, []));
+  refreshRapportinoFromOrderEvent(qc,"c","o",{event_type:"reportino_cantiere",company_id:"c",order_id:"o"});
+  for (const k of qui) expect(qc.getQueryState(k)?.isInvalidated, String(k)).toBe(true);
+  for (const k of fuori) expect(qc.getQueryState(k)?.isInvalidated, String(k)).toBe(false);
+  qc.clear();
+});

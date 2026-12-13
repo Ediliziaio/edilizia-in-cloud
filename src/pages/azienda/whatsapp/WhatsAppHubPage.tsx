@@ -7,6 +7,7 @@ import { useWhatsAppAccess } from "@/hooks/useWhatsAppAccess";
 // scope nell'area marketing del superadmin — richiesta esplicita di Florin.
 // Il tenant (/azienda/whatsapp) resta invariato con tutti e 5 i tab.
 
+import { CareInbox } from "@/components/whatsapp/CustomerCareDesk";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WhatsAppMultiNumeroTab } from "@/components/whatsapp-multi/WhatsAppMultiNumeroTab";
 import TemplatesPage from "./TemplatesPage";
@@ -21,7 +22,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { AvvisoSoloDaComputer } from "@/components/mobile/SoloDaComputer";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-const ALL_TABS = ["numeri", "regia", "automazioni", "attivita", "template", "broadcast", "notifiche"] as const;
+const ALL_TABS = ["numeri", "assistenza", "regia", "automazioni", "attivita", "template", "broadcast", "notifiche"] as const;
 const MARKETING_TABS = ["numeri", "template", "broadcast"] as const;
 type WhatsAppHubTab = typeof ALL_TABS[number];
 
@@ -50,6 +51,7 @@ export default function WhatsAppHubPage() {
     return (
       <div className="space-y-3">
         <h1 className="text-lg font-bold">{isAdminContext ? t("WhatsApp Marketing") : "WhatsApp"}</h1>
+        {!isAdminContext && <CareInbox />}
         <AvvisoSoloDaComputer titolo={t("Numeri, regia AI, modelli e invii WhatsApp si impostano da computer o tablet")} />
       </div>
     );
@@ -65,10 +67,11 @@ export default function WhatsAppHubPage() {
       <Tabs value={tab} onValueChange={onChangeTab} className="w-full">
         <h1 className="mb-4 text-xl font-bold tracking-tight">{isAdminContext ? t("WhatsApp Marketing") : "WhatsApp"}</h1>
         {/* Schede larghe quanto il testo (erano colonne uguali su 768px). */}
-        <TabsList className="mb-4">
+        <TabsList className="mb-4 flex h-auto flex-wrap justify-start">
           {/* Parole di tutti i giorni (09/10/2026): «Modelli» e «Invii di massa» al posto di «Template» e «Broadcast».
               Gli indirizzi (?tab=template, ?tab=broadcast) non cambiano. */}
           <TabsTrigger value="numeri">{t("Numeri")}</TabsTrigger>
+          {!isAdminContext && <TabsTrigger value="assistenza">Assistenza clienti</TabsTrigger>}
           {!isAdminContext && <TabsTrigger value="regia" title={t("Regia operativa dei cantieri")}>{t("Regia")}</TabsTrigger>}
           {!isAdminContext && <TabsTrigger value="automazioni">{t("Automazioni")}</TabsTrigger>}
           {!isAdminContext && <TabsTrigger value="attivita">{t("Attività AI")}</TabsTrigger>}
@@ -77,6 +80,7 @@ export default function WhatsAppHubPage() {
           {!isAdminContext && <TabsTrigger value="notifiche">{t("Notifiche")}</TabsTrigger>}
         </TabsList>
 
+        {!isAdminContext && <TabsContent value="assistenza"><CareInbox /></TabsContent>}
         <TabsContent value="numeri" className="mt-0">
           <fieldset disabled={!isAdminContext && !access.configure}><WhatsAppMultiNumeroTab /></fieldset>
         </TabsContent>

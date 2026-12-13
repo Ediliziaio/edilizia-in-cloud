@@ -159,7 +159,7 @@ describe("le schede dell'hub", () => {
   it("«Modelli» e «Invii di massa» al posto di «Template» e «Broadcast»", () => {
     monta(<WhatsAppHubPage />);
     const schede = screen.getAllByRole("tab").map((t) => t.textContent);
-    expect(schede).toEqual(["Numeri", "Regia", "Automazioni", "Attività AI", "Modelli", "Invii di massa", "Notifiche"]);
+    expect(schede).toEqual(["Numeri", "Assistenza clienti", "Regia", "Automazioni", "Attività AI", "Modelli", "Invii di massa", "Notifiche"]);
     expect(screen.queryByRole("tab", { name: /Template|Broadcast/ })).toBeNull();
     // Niente «Tab …» davanti al nome della scheda per il lettore di schermo.
     expect(screen.getByRole("tab", { name: "Modelli" })).toBeTruthy();

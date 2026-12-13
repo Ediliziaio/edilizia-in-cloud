@@ -1,3 +1,4 @@
+import { useVoiceLines } from "@/lib/centralinoLines";
 import { useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,11 +14,13 @@ interface VoiceAgent {
   id: string;
   nome: string;
   tipo: string;
+  tools_config?: {voice_provider?:string;fish?:{flow_id?:string}};
   stato: string;
   elevenlabs_agent_id: string | null;
 }
 
 interface AiCallButtonProps {
+  callback?: {id:string; updated_at:string};
   /** Numero da chiamare (E.164 o nazionale). Obbligatorio se manca contactId. */
   phone?: string | null;
   /** Se passato, l'edge function risolve il numero dal contatto e rispetta l'opt-out. */
@@ -41,6 +44,7 @@ interface AiCallButtonProps {
  * ai_agents_v2 (quelli creati dalla pagina Agenti AI).
  */
 export function AiCallButton({
+  callback,
   phone,
   contactId,
   contactName,
@@ -62,13 +66,13 @@ export function AiCallButton({
   const [calling, setCalling] = useState(false);
   const attempt = useRef<{ target: string; key: string } | null>(null);
 
-  const { data: agents = [], isLoading } = useQuery({
+  const { data: available = [], isLoading } = useQuery({
     queryKey: ["voice-agents-for-call", companyId],
     enabled: !!companyId && open,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("ai_agents_v2" as never)
-        .select("id, nome, tipo, stato, elevenlabs_agent_id")
+        .select("id, nome, tipo, stato, elevenlabs_agent_id, tools_config")
         .eq("company_id", companyId!)
         .in("tipo", ["vocale", "campagna"])
         .eq("stato", "attivo")
@@ -78,6 +82,12 @@ export function AiCallButton({
     },
   });
 
+  const agents=callback ? available.filter(a=>a.tools_config?.voice_provider==="fish_audio" && a.tools_config?.fish?.flow_id==="sales_outbound") : available;
+  const [lineId,setLineId]=useState("");
+  const lines=useVoiceLines(open && !!agentId);
+  const fish=agents.find(a=>a.id===agentId)?.tools_config?.voice_provider==="fish_audio";
+  const choices=(lines.data||[]).filter(l=>l.agent_id===agentId && (fish?l.fish:l.eleven));
+  const selected=choices.find(l=>l.line_id===lineId) || (!lineId && choices.length===1 ? choices[0] : undefined);
   const noTarget = !phone && !contactId;
 
   const handleCall = async () => {
@@ -88,7 +98,13 @@ export function AiCallButton({
     setCalling(true);
     try {
       const body: Record<string, unknown> = { agent_id: agentId };
-      const target = JSON.stringify([companyId, agentId, contactId, phone]);
+      if(selected) body.line_id=selected.line_id;
+      if(callback){
+        body.callback_id=callback.id;
+        body.callback_version=callback.updated_at;
+        body.expected_phone=phone;
+      }
+      const target = JSON.stringify([companyId, agentId, contactId, phone,selected?.line_id]);
       if (attempt.current?.target !== target) attempt.current = { target, key: crypto.randomUUID() };
       body.idempotency_key = attempt.current.key;
       body.company_id = companyId;
@@ -108,7 +124,11 @@ export function AiCallButton({
         );
       }
       const { data, error } = await supabase.functions.invoke("initiate-outbound-call", { body });
-      if (error) throw error;
+      if (error) {
+        const response=error.context;
+        const reason=response instanceof Response ? await response.clone().json().catch(():null=>null) : null;
+        throw new Error(reason?.error || t("Errore nell'avvio della chiamata"));
+      }
       if ((data as { error?: string })?.error) throw new Error((data as { error?: string }).error);
       toast.success((data as { message?: string })?.message || t("Chiamata AI avviata"));
       attempt.current = null;
@@ -156,10 +176,10 @@ export function AiCallButton({
               </div>
             ) : agents.length === 0 ? (
               <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
-                {t("Nessun agente vocale attivo. Creane uno in Agenti AI e collega un numero nella tab Telefonia.")}
+                {callback?t("Richiami commerciali e opportunità")+" · "+t("Crea assistente"):t("Nessun agente vocale attivo. Creane uno in Agenti AI e collega un numero nella tab Telefonia.")}
               </p>
             ) : (
-              <Select value={agentId} onValueChange={setAgentId}>
+              <><Select value={agentId} onValueChange={id=>{setAgentId(id);setLineId("")}}>
                 <SelectTrigger><SelectValue placeholder={t("Seleziona agente…")} /></SelectTrigger>
                 <SelectContent>
                   {agents.map((a) => (
@@ -167,11 +187,16 @@ export function AiCallButton({
                   ))}
                 </SelectContent>
               </Select>
+              {agentId && (lines.isError ? <p role="alert">{t("Verifica linee non riuscita")}</p> :
+                choices.length ? <select aria-label={t("Numero di uscita AI")} className="mt-2 h-11 w-full rounded-md border bg-background px-2" value={selected?.line_id || ""} onChange={e=>setLineId(e.target.value)}>
+                <option value="">{t("Scegli la linea di uscita")}</option>
+                {choices.map(l=><option key={l.line_id} value={l.line_id}>{l.numero}</option>)}</select>
+                : <p className="text-sm">{lines.isPending?t("Verifico le linee…"):fish?t("Nessuna linea abilitata in uscita"):t("Verifica della linea precedente alla chiamata")}</p>)}</>
             )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>{t("Annulla")}</Button>
-            <Button onClick={handleCall} disabled={calling || !agentId || agents.length === 0}>
+            <Button onClick={handleCall} disabled={calling || (callback && !selected) || lines.isError || lines.isPending || (!selected && (fish || !!lineId || choices.length>0)) || !agentId || agents.length === 0}>
               {calling && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               {t("Avvia chiamata")}
             </Button>

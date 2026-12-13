@@ -79,8 +79,9 @@ it("da telefono carica la finestra d'importazione solo quando viene aperta", asy
   render(<MemoryRouter initialEntries={["/azienda/marketing/preventivi"]}><Preventivi /></MemoryRouter>);
   expect(screen.getByTestId("unified-list")).toBeVisible();
   expect(state.montaImportazione).not.toHaveBeenCalled();
-  fireEvent.keyDown(screen.getByRole("button", { name: "Azioni preventivi" }), { key: "Enter" });
-  fireEvent.click(screen.getByRole("menuitem", { name: "Computo metrico" }));
+  fireEvent.click(screen.getByRole("button", { name: "Nuovo" }));
+  expect(state.montaImportazione).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Computo metrico" }));
   expect(await screen.findByRole("button", { name: "Seleziona il file del computo" })).toBeVisible();
   expect(state.montaImportazione).toHaveBeenCalledWith(true, null);
 });

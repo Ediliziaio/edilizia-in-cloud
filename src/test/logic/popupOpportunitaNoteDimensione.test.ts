@@ -49,7 +49,7 @@ describe("un posto solo: gli Appunti", () => {
     expect(sorgente).not.toContain("oppNotes");
     expect(sorgente).not.toContain("notes: oppNotes");
     // il salvataggio dell'opportunità non tocca il campo notes
-    const salvataggio = sorgente.slice(sorgente.indexOf("updateOpp.mutate({"), sorgente.indexOf("onSuccess: async () => {"));
+    const salvataggio = sorgente.slice(sorgente.indexOf("const proposta:"), sorgente.indexOf("if (canEditContact && finalContactId"));
     expect(salvataggio).not.toMatch(/\bnotes:/);
   });
 

@@ -1,3 +1,4 @@
+import { carattereControlloCF } from "../../../supabase/functions/_shared/italianFiscalValidation";
 import { describe, expect, it } from "vitest";
 import { abbinaPersona, differenzeElenco, differenzeUnilav, leggiElencoDipendenti, leggiUnilav, type ProfiloPerContratti } from "@/lib/paghe/lettoreUnilav";
 
@@ -83,8 +84,14 @@ describe("elenco dipendenti", () => {
 
 describe("abbinamento", () => {
   const profili = [profilo(), profilo({ id: "p2", cognome: "NEZIRI", nome: "KLODIAN", codice_fiscale: "NZRKDN88H29Z100U" }), profilo({ id: "p3", cognome: "NURA", nome: "ALEKSANDER", codice_fiscale: null })];
-  it("per codice fiscale", () => expect(abbinaPersona({ codiceFiscale: "NZRKDN88H29Z100U", nome: "?" }, profili)).toMatchObject({ per: "codice_fiscale", profilo: { id: "p2" } }));
-  it("per nome, anche con cognome e nome invertiti", () => expect(abbinaPersona({ nome: "ROSARIO DE ROSA" }, profili)).toMatchObject({ per: "nome", profilo: { id: "p1" } }));
-  it("un refuso nel nome (KOLDIAN) si abbina ma lo si dichiara", () => expect(abbinaPersona({ nome: "NEZIRI KOLDIAN" }, profili)).toMatchObject({ per: "nome_simile", profilo: { id: "p2" } }));
+  it("per codice fiscale soltanto se valido e univoco", () => {
+    const cf = "TSTNNA90A41H501" + carattereControlloCF("TSTNNA90A41H501");
+    const persona = { ...profili[1], codice_fiscale: cf };
+    const doc = { codiceFiscale: cf, nome: "?" };
+    expect(abbinaPersona(doc, [persona])).toMatchObject({ per: "codice_fiscale", profilo: { id: "p2" } });
+    expect(abbinaPersona(doc, [persona, { ...persona, id: "altro" }])).toBeNull();
+  });
+  it("non abbina il solo nome", () => expect(abbinaPersona({ nome: "ROSARIO DE ROSA" }, profili)).toBeNull());
+  it("non abbina un nome simile", () => expect(abbinaPersona({ nome: "NEZIRI KOLDIAN" }, profili)).toBeNull());
   it("uno sconosciuto resta senza abbinamento", () => expect(abbinaPersona({ nome: "BIANCHI MARIO" }, profili)).toBeNull());
 });

@@ -34,24 +34,25 @@ const db = supabase as any;
 
 const chiaveBrowser = (companyId: string) => `warehouse-purchase-list:${companyId}`;
 
-export function useAcquistiAMano(companyId: string, readOnly: boolean) {
+export function useAcquistiAMano(companyId: string, solaLettura: boolean, mostraCosti = true) {
   const qc = useQueryClient();
-  const queryKey = ["acquisti-a-mano", companyId];
+  const queryKey = mostraCosti ? ["acquisti-a-mano", companyId] : ["acquisti-a-mano", companyId, "quantita"];
 
-  const { data: voci = [], isLoading } = useQuery({
+  const { data: voci = [], isLoading, isError, refetch } = useQuery({
     queryKey,
     enabled: !!companyId,
     queryFn: async (): Promise<ManualPurchaseItem[]> => {
       const { data, error } = await db
         .from("acquisti_a_mano")
-        .select("*")
+        .select(mostraCosti ? "*" : "id,company_id,nome,quantita,supplier_id,warehouse_id,stato,ordinato_il,arrivo_il,priorita,entro_il,completato")
         .eq("company_id", companyId)
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return ((data ?? []) as RigaAcquistoAMano[]).map(daRiga);
+      return ((data ?? []) as RigaAcquistoAMano[]).map(r => daRiga(mostraCosti ? r : {...r, costo_unitario:0, aliquota_iva:0, note:""}));
     },
   });
 
+  const readOnly = solaLettura || !mostraCosti || isError || isLoading;
   const scrivi = useCallback(
     async (prima: ManualPurchaseItem[], dopo: ManualPurchaseItem[]) => {
       const { aggiunte, cambiate, tolte } = differenze(prima, dopo);
@@ -131,5 +132,5 @@ export function useAcquistiAMano(companyId: string, readOnly: boolean) {
     })();
   }, [companyId, isLoading, qc, readOnly, voci]);
 
-  return { voci, setVoci, isLoading };
+  return { voci, setVoci, isLoading, isError, refetch };
 }

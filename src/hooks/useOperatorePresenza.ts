@@ -1,3 +1,4 @@
+import { statoInterni } from "@/lib/centralinoInterni";
 /**
  * useOperatorePresenza — "sono al pezzo, passatemi pure le chiamate".
  *
@@ -31,65 +32,41 @@ export function useOperatorePresenza() {
   const queryClient = useQueryClient();
   const [salvataggio, setSalvataggio] = useState(false);
 
-  // La mia riga: interruttore e numero su cui squillare.
-  const mia = useQuery({
-    queryKey: ["presenza-mia", companyId, user?.id],
-    enabled: !!companyId && !!user?.id,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("operatori_presenza")
-        .select("telefono, disponibile, ultimo_segnale, occupato_fino_a")
-        .eq("company_id", companyId!)
-        .eq("user_id", user!.id)
-        .maybeSingle();
-      if (error) {
-        console.error("[presenza] lettura fallita:", error.message);
-        return null;
-      }
-      return data;
-    },
-  });
-
+  const mia = useMiaPresenza();
   // Chi altro è libero: serve a capire se si può staccare senza lasciare
   // scoperto il telefono.
   const liberi = useQuery({
-    queryKey: ["operatori-liberi", companyId],
-    enabled: !!companyId,
-    refetchInterval: 60_000,
+    queryKey: ["operatori-liberi", companyId, user?.id],
+    enabled: !!companyId && !!user?.id,
+    refetchInterval: 15_000,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("operatori_presenza")
-        .select("user_id, telefono, disponibile, ultimo_segnale, occupato_fino_a, profiles!operatori_presenza_user_id_fkey(first_name, last_name, email)")
-        .eq("company_id", companyId!)
-        .eq("disponibile", true);
-      if (error) {
-        console.error("[presenza] elenco fallito:", error.message);
-        return [];
-      }
-      const adesso = Date.now();
-      return (data ?? [])
-        .map((r) => {
-          const p = (r.profiles ?? {}) as { first_name?: string; last_name?: string; email?: string };
-          const vivo = new Date(r.ultimo_segnale as string).getTime() > adesso - 3 * 60_000;
-          const occupato = r.occupato_fino_a ? new Date(r.occupato_fino_a as string).getTime() > adesso : false;
-          return {
-            user_id: r.user_id as string,
-            nome: [p.first_name, p.last_name].filter(Boolean).join(" ").trim() || p.email || "Collega",
-            telefono: (r.telefono as string | null) ?? null,
-            // "Disponibile" non basta: senza battito recente non c'è, e con una
-            // chiamata appena passata è occupato.
-            libero: vivo && !occupato && !!r.telefono,
-            occupato,
-            vivo,
-          };
-        })
-        .sort((a, b) => Number(b.libero) - Number(a.libero) || a.nome.localeCompare(b.nome));
+      const [presence, busy] = await Promise.all([
+        supabase
+          .from("operatori_presenza")
+          .select(
+            "user_id, telefono, disponibile, ultimo_segnale, occupato_fino_a, ultimo_passaggio_at, profiles!operatori_presenza_user_id_fkey(first_name, last_name, email)",
+          )
+          .eq("company_id", companyId!),
+        supabase
+          .from("passaggi_chiamata")
+          .select("operatore_id")
+          .eq("company_id", companyId!)
+          .eq("stato", "risposto")
+          .is("chiuso_il", null)
+          .eq("contesto_ai->>provider", "fish_audio"),
+      ]);
+      if (presence.error || busy.error) throw presence.error || busy.error;
+      return statoInterni(
+        presence.data ?? [],
+        new Set((busy.data ?? []).map((r) => r.operatore_id ?? "")),
+        Date.now(),
+      );
     },
   });
 
   const segnala = useCallback(
     async (disponibile: boolean, telefono?: string | null) => {
-      if (!companyId) return;
+      if (!companyId || !user?.id) throw Error("Sessione non disponibile.");
       const { error } = await supabase.rpc("segnala_presenza_operatore", {
         p_company_id: companyId,
         p_disponibile: disponibile,
@@ -97,7 +74,7 @@ export function useOperatorePresenza() {
       });
       if (error) throw new Error(error.message);
     },
-    [companyId],
+    [companyId, user?.id],
   );
 
   /** Accende o spegne la disponibilità, salvando anche il numero. */
@@ -115,25 +92,9 @@ export function useOperatorePresenza() {
     [segnala, queryClient],
   );
 
-  // Battito: solo mentre sono disponibile.
   const sonoDisponibile = !!mia.data?.disponibile;
-  useEffect(() => {
-    if (!sonoDisponibile || !companyId) return;
-    let vivo = true;
-    const battito = () => {
-      if (!vivo) return;
-      // Il battito NON manda il numero: così non sovrascrive con null quello
-      // già salvato (la funzione SQL tiene il vecchio se non ne arriva uno).
-      segnala(true).catch((e) => console.warn("[presenza] battito fallito:", e?.message ?? e));
-    };
-    battito();
-    const id = window.setInterval(battito, BATTITO_MS);
-    return () => {
-      vivo = false;
-      window.clearInterval(id);
-    };
-  }, [sonoDisponibile, companyId, segnala]);
-
+  const team = liberi.isError ? [] : (liberi.data ?? []);
+  const me = team.find((r) => r.user_id === user?.id);
   return {
     disponibile: sonoDisponibile,
     telefono: (mia.data?.telefono as string | null) ?? "",
@@ -141,6 +102,65 @@ export function useOperatorePresenza() {
     caricamento: mia.isLoading,
     salvataggio,
     impostaDisponibilita,
-    colleghi: liberi.data ?? [],
+    companyId,
+    colleghi: team.filter((r) => r.disponibile),
+    team,
+    mioId: user?.id,
+    me,
+    errorePersonale: mia.isError,
+    ricaricaPresenza: mia.refetch,
+    errore: liberi.isError,
+    inAttesa: liberi.isPending,
+    aggiorna: liberi.refetch,
   };
+}
+
+function useMiaPresenza() {
+  const companyId = useEffectiveCompanyId();
+  const { user } = useAuth();
+  // La mia riga: interruttore e numero su cui squillare.
+  return useQuery({
+    queryKey: ["presenza-mia", companyId, user?.id],
+    enabled: !!companyId && !!user?.id,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("operatori_presenza")
+        .select("telefono, disponibile, ultimo_segnale, occupato_fino_a")
+        .eq("company_id", companyId!)
+        .eq("user_id", user!.id)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+// Una sola istanza nel guscio aziendale, anche quando si esce dalla pagina Telefono.
+export function useBattitoCentralino() {
+  const company = useEffectiveCompanyId();
+  const { user, isImpersonating } = useAuth();
+  const mia = useMiaPresenza();
+  const { refetch } = mia;
+  const enabled = !!mia.data?.disponibile;
+  useEffect(() => {
+    if (!enabled || !company || !user?.id || isImpersonating) return;
+    let closed = false;
+    async function beat() {
+      try {
+        const { data, error } = await supabase.rpc(
+          "centralino_battito" as never,
+          { p_company: company } as never,
+        );
+        if (!closed && !error && !data) void refetch();
+      } catch {
+        /* Senza rete la disponibilità scade sul server. */
+      }
+    }
+    void beat();
+    const timer = window.setInterval(beat, BATTITO_MS);
+    return () => {
+      closed = true;
+      window.clearInterval(timer);
+    };
+  }, [company, user?.id, enabled, isImpersonating, refetch]);
 }

@@ -1,3 +1,4 @@
+import { copertureFinitureLocali } from "./superficiFiniture.ts";
 /**
  * Fabbisogno di materiali dalla pianta (23/11/2026): dai m² delle stanze a quanto
  * comprare — litri di pittura, scatole di pavimento, sacchi di colla e stucco,
@@ -132,7 +133,7 @@ export function mqScatolaDa(descrizione: string | undefined, predefinito: number
   return arrotonda(pezzi * a * b, 2);
 }
 
-type Stanza = { id: string; nome: string; destinazione: string; pavimento?: string; rivestimento?: boolean; metriBattiscopa: number; profilo: ProfiloBattiscopa | null; profiloScelto: boolean;
+type Stanza = { copertoMq?: number; sfridoLocale?: number; id: string; nome: string; destinazione: string; pavimento?: string; rivestimento?: string; metriBattiscopa: number; profilo: ProfiloBattiscopa | null; profiloScelto: boolean;
   m: { pareti: number; soffitto: number; pavimento: number; rivestimento: number; perimetro: number; radianteMq: number; tuboRadianteM: number } };
 
 function stanzeDellAmbito(p: Planimetria, ambito: string): Stanza[] {
@@ -141,10 +142,31 @@ function stanzeDellAmbito(p: Planimetria, ambito: string): Stanza[] {
   const propostaId = ambito.startsWith("progetto:") ? ambito.slice("progetto:".length) : null;
   const locali = new Map<string, Omit<Stanza, "id" | "m">>();
   for (const livello of p.livelli) {
-    const stato: StatoPianta = (propostaId && livello.proposte.find((x) => x.id === propostaId)) || livello.fatto;
+    const proposta = livello.proposte.find(x => x.id === propostaId);
+    if (propostaId && !proposta) continue;
+    const stato: StatoPianta = proposta ?? livello.fatto;
+    const coperto = new Map(copertureFinitureLocali(stato.superficiFiniture ?? [], stato).map(c=>[c.localeId,c.pavimentoMq]));
     for (const l of statoConMateriali(stato, materiali).locali) {
-      locali.set(l.id, { nome: l.nome, destinazione: l.destinazione, pavimento: l.finiture?.pavimento, rivestimento: !!l.finiture?.rivestimento,
+      const scelta = proposta?.forniturePavimenti?.[l.id];
+      const pacchetto = proposta?.pacchettiLocali?.[l.id];
+      const scarto = pacchetto?.voci?.includes("fornitura") ? pacchetto.sfrido / 100 : undefined;
+      locali.set(l.id, { copertoMq: scelta || scarto !== undefined ? coperto.get(l.id) : undefined, sfridoLocale: scelta && scelta.materiale === l.finiture?.pavimento ? scelta.sfrido / 100 : scarto, nome: l.nome, destinazione: l.destinazione, pavimento: l.finiture?.pavimento, rivestimento: l.finiture?.rivestimento?.materiale,
         metriBattiscopa: misuraPosaBattiscopa(l, stato).metri, profilo: battiscopaEffettivo(l), profiloScelto: !!l.finiture?.battiscopa });
+    }
+  }
+  const occorrenze = new Map<string,number>();
+  for (const locale of locali.values()) occorrenze.set(locale.nome,(occorrenze.get(locale.nome)??0)+1);
+  const progressivo = new Map<string,number>();
+  for (const livello of p.livelli) {
+    const stato = propostaId ? livello.proposte.find(x => x.id === propostaId) : livello.fatto;
+    if (!stato) continue;
+    for (const l of stato.locali) {
+      const info = locali.get(l.id);
+      if (!info || (occorrenze.get(l.nome)??0)<2) continue;
+      const base = [livello.nome,l.nome,l.unita].filter(Boolean).join(" · ");
+      const n = (progressivo.get(base)??0)+1;
+      progressivo.set(base,n);
+      info.nome = base+(n>1 ? " ("+n+")" : "");
     }
   }
   const per = new Map<string, Stanza>();
@@ -157,7 +179,7 @@ function stanzeDellAmbito(p: Planimetria, ambito: string): Stanza[] {
     const s = per.get(id) ?? { id, ...info, m: { pareti: 0, soffitto: 0, pavimento: 0, rivestimento: 0, perimetro: 0, radianteMq: 0, tuboRadianteM: 0 } };
     if (k.misura === "pareti_nette_mq") s.m.pareti = v.valore;
     else if (k.misura === "soffitto_mq") s.m.soffitto = v.valore;
-    else if (k.misura === "pavimento_mq") s.m.pavimento = v.valore;
+    else if (k.misura === "pavimento_mq") s.m.pavimento = Math.max(0, v.valore - (s.copertoMq ?? 0));
     else if (k.misura === "rivestimento_mq") s.m.rivestimento = v.valore;
     else if (k.misura === "perimetro_ml") s.m.perimetro = v.valore;
     else if (k.misura === "radiante_mq") s.m.radianteMq = v.valore;
@@ -178,7 +200,8 @@ function tramezziNuovi(p: Planimetria, ambito: string): Array<{ nome: string; mq
 }
 
 /** Quali lavori e in quali stanze: senza scelta, tutti i lavori in tutte le stanze. */
-export interface SceltaFabbisogno { fasi?: readonly FaseFabbisogno[]; stanze?: readonly string[] }
+export type MisurePavimenti = ReadonlyMap<string,{posa?:number;fornitura?:number}>;
+export interface SceltaFabbisogno { misurePavimenti?: MisurePavimenti; fasi?: readonly FaseFabbisogno[]; stanze?: readonly string[] }
 
 /** Le stanze dell'ambito, per sceglierle; `toccata` = nuova o cambiata rispetto allo stato di fatto. */
 export function stanzeFabbisogno(p: Planimetria, ambito: string): Array<{ id: string; nome: string; toccata: boolean }> {
@@ -187,7 +210,7 @@ export function stanzeFabbisogno(p: Planimetria, ambito: string): Array<{ id: st
   const progetto = new Map(propostaId ? p.livelli.flatMap((l) => l.proposte.find((x) => x.id === propostaId)?.locali ?? []).map((l) => [l.id, l]) : []);
   return stanzeDellAmbito(p, ambito).map((s) => {
     const prima = fatto.get(s.id), dopo = progetto.get(s.id);
-    const toccata = !!propostaId && (!prima || !dopo || JSON.stringify(prima.contorno) !== JSON.stringify(dopo.contorno)
+    const toccata = !!propostaId && !!dopo && (p.livelli.some(l=>l.proposte.find(v=>v.id===propostaId)?.pacchettiLocali?.[s.id]?.voci?.length) || !prima || JSON.stringify(prima.contorno) !== JSON.stringify(dopo.contorno)
       || JSON.stringify(prima.finiture ?? null) !== JSON.stringify(dopo.finiture ?? null) || prima.destinazione !== dopo.destinazione);
     return { id: s.id, nome: s.nome, toccata };
   });
@@ -196,10 +219,14 @@ export function stanzeFabbisogno(p: Planimetria, ambito: string): Array<{ id: st
 export function fabbisognoMateriali(p: Planimetria, ambito: string, ipotesi: Partial<IpotesiFabbisogno> = {}, scelta: SceltaFabbisogno = {}): RigaFabbisogno[] {
   const h = { ...IPOTESI_FABBISOGNO, ...ipotesi };
   const stanze = stanzeDellAmbito(p, ambito).filter((s) => !scelta.stanze || scelta.stanze.includes(s.id));
+  for (const stanza of stanze) {
+    const posa = scelta.misurePavimenti?.get(stanza.id)?.posa;
+    if (posa !== undefined) stanza.m.pavimento = posa;
+  }
   const righe: RigaFabbisogno[] = [];
   const riga = (r: Omit<RigaFabbisogno, "quantita" | "stanze" | "fase"> & { stanze: Array<{ nome: string; valore: number }> }, decimali = 1) => {
     const quantita = arrotonda(r.stanze.reduce((t, s) => t + s.valore, 0), decimali);
-    if (quantita > 0) righe.push({ ...r, fase: FASE_DI[r.id] ?? "finiture", quantita, stanze: r.stanze.filter((s) => s.valore > 0).map((s) => ({ ...s, valore: arrotonda(s.valore, decimali) })) });
+    if (quantita > 0) righe.push({ ...r, fase: FASE_DI[r.id.split(":")[0]] ?? "finiture", quantita, stanze: r.stanze.filter((s) => s.valore > 0).map((s) => ({ ...s, valore: arrotonda(s.valore, decimali) })) });
   };
   const confezioni = (q: number, misura: number, nome: (n: number) => string) => {
     const numero = Math.ceil(q / misura - 1e-9);
@@ -242,44 +269,65 @@ export function fabbisognoMateriali(p: Planimetria, ambito: string, ipotesi: Par
   const piastrelle = conTipo.filter((x) => x.tipo === "piastrelle");
   const legno = conTipo.filter((x) => x.tipo === "legno");
   const flottante = conTipo.filter((x) => x.tipo === "flottante");
-  const conSfrido = (x: (typeof conTipo)[number]) => x.s.m.pavimento * (1 + (x.spina ? h.sfridoPavimentoSpina : h.sfridoPavimento));
+  const notaSfridi = (xs: typeof conTipo) => xs.some(x => scelta.misurePavimenti?.has(x.s.id))
+    ? "Quantità dal computo con riscontri manuali. Verifica le misure e lo sfrido di ciascuna stanza."
+    : xs.some(x => x.s.sfridoLocale !== undefined)
+    ? "Sfrido per ambiente · " + xs.map(x => x.s.nome + " " + fmt(100 * (x.s.sfridoLocale ?? (x.spina ? h.sfridoPavimentoSpina : h.sfridoPavimento)), 2) + "%").join(", ")
+    : null;
+  const conSfrido = (x: (typeof conTipo)[number]) => scelta.misurePavimenti?.get(x.s.id)?.fornitura ?? x.s.m.pavimento * (1 + (x.s.sfridoLocale ?? (x.spina ? h.sfridoPavimentoSpina : h.sfridoPavimento)));
   const mqScatola = (xs: typeof conTipo) => mqScatolaDa(xs.find((x) => x.s.pavimento)?.s.pavimento, h.mqScatola);
   const dedotti = (xs: typeof conTipo) => xs.some((x) => x.dedotto) ? " Tipo dedotto dalla stanza dove la finitura non è scritta." : "";
 
-  if (piastrelle.length) {
-    const mq = piastrelle.reduce((t, x) => t + conSfrido(x), 0), scatola = mqScatola(piastrelle);
-    riga({ id: "pavimento_piastrelle", materiale: "Pavimento in piastrelle (gres, marmo, cotto…)", unita: "m²",
-      confezioni: confezioni(mq, scatola, (n) => `${n} ${n === 1 ? "scatola" : "scatole"} da ${fmt(scatola, 2)} m²`),
-      come: `m² posati + ${Math.round(h.sfridoPavimento * 100)}% di sfrido (${Math.round(h.sfridoPavimentoSpina * 100)}% a spina o in diagonale).${dedotti(piastrelle)}`,
-      stanze: piastrelle.map((x) => ({ nome: x.s.nome, valore: conSfrido(x) })) });
+  // Una confezione può coprire più locali soltanto a parità di finitura.
+  function gruppi<T>(xs: T[], materiale: (x:T)=>string|undefined) {
+    const perFinitura = new Map<string,T[]>();
+    for (const x of xs) {
+      const chiave = materiale(x)?.trim() ?? "";
+      const gruppo = perFinitura.get(chiave) ?? [];
+      gruppo.push(x);
+      perFinitura.set(chiave,gruppo);
+    }
+    return [...perFinitura];
+  }
+  const vociPavimento = [
+    [piastrelle, "pavimento_piastrelle", "Pavimento in piastrelle (gres, marmo, cotto…)"],
+    [legno, "pavimento_legno", "Parquet"],
+    [flottante, "pavimento_flottante", "Pavimento flottante (laminato, vinilico)"],
+  ] as const;
+  for (const [famiglia, codice, generico] of vociPavimento) {
+    const perFinitura=gruppi(famiglia,x=>x.s.pavimento);
+    for(const [finitura,xs] of perFinitura) {
+      const mq=xs.reduce((t,x)=>t+conSfrido(x),0);
+      const scatola=mqScatola(xs);
+      const unita=codice==="pavimento_piastrelle"?["scatola","scatole"]:["pacco","pacchi"];
+      riga({
+        id:perFinitura.length===1 ? codice : codice+":"+finitura,
+        materiale:finitura || generico, unita:"m²",
+        confezioni:confezioni(mq,scatola,n=>n+" "+unita[n===1?0:1]+" da "+fmt(scatola,2)+" m²"),
+        come:(notaSfridi(xs) ?? `m² posati + ${fmt(100*h.sfridoPavimento,2)}% di sfrido (${fmt(100*h.sfridoPavimentoSpina,2)}% a spina o in diagonale).${dedotti(xs)}`)
+          +(codice==="pavimento_flottante"?" Aggiungi il materassino per gli stessi m².":""),
+        stanze:xs.map(x=>({nome:x.s.nome,valore:conSfrido(x)})),
+      },2);
+    }
   }
   if (legno.length) {
-    const mq = legno.reduce((t, x) => t + conSfrido(x), 0), scatola = mqScatola(legno);
-    riga({ id: "pavimento_legno", materiale: "Parquet", unita: "m²",
-      confezioni: confezioni(mq, scatola, (n) => `${n} ${n === 1 ? "pacco" : "pacchi"} da ${fmt(scatola, 2)} m²`),
-      come: `m² posati + ${Math.round(h.sfridoPavimento * 100)}% di sfrido (${Math.round(h.sfridoPavimentoSpina * 100)}% a spina).${dedotti(legno)}`,
-      stanze: legno.map((x) => ({ nome: x.s.nome, valore: conSfrido(x) })) });
     const kg = legno.reduce((t, x) => t + x.s.m.pavimento * h.collaParquetKgMq, 0);
     riga({ id: "colla_parquet", materiale: "Colla per parquet", unita: "kg",
       confezioni: confezioni(kg, h.secchioCollaParquetKg, (n) => `${n} ${n === 1 ? "secchio" : "secchi"} da ${h.secchioCollaParquetKg} kg`),
       come: `${fmt(h.collaParquetKgMq)} kg/m² sui m² posati`,
       stanze: legno.map((x) => ({ nome: x.s.nome, valore: x.s.m.pavimento * h.collaParquetKgMq })) });
   }
-  if (flottante.length) {
-    const mq = flottante.reduce((t, x) => t + conSfrido(x), 0);
-    riga({ id: "pavimento_flottante", materiale: "Pavimento flottante (laminato, vinilico)", unita: "m²",
-      confezioni: confezioni(mq, h.mqScatola, (n) => `${n} ${n === 1 ? "pacco" : "pacchi"} da ${fmt(h.mqScatola, 2)} m²`),
-      come: `m² posati + ${Math.round(h.sfridoPavimento * 100)}% di sfrido; aggiungi il materassino per gli stessi m²`,
-      stanze: flottante.map((x) => ({ nome: x.s.nome, valore: conSfrido(x) })) });
-  }
 
-  // Rivestimenti (bagni, cucine) in piastrelle.
-  const conRiv = stanze.filter((s) => s.m.rivestimento > 0);
-  if (conRiv.length) riga({ id: "rivestimento", materiale: "Rivestimento in piastrelle", unita: "m²",
-    confezioni: confezioni(conRiv.reduce((t, s) => t + s.m.rivestimento * (1 + h.sfridoRivestimento), 0), h.mqScatola,
-      (n) => `${n} ${n === 1 ? "scatola" : "scatole"} da ${fmt(h.mqScatola, 2)} m²`),
-    come: `m² di parete piastrellata + ${Math.round(h.sfridoRivestimento * 100)}% di sfrido`,
-    stanze: conRiv.map((s) => ({ nome: s.nome, valore: s.m.rivestimento * (1 + h.sfridoRivestimento) })) });
+  const conRiv = stanze.filter(s=>s.m.rivestimento>0);
+  const rivestimenti = gruppi(conRiv,s=>s.rivestimento);
+  for (const [materiale,locali] of rivestimenti) {
+    const scatola=mqScatolaDa(materiale,h.mqScatola);
+    const misure=locali.map(s=>({nome:s.nome,valore:s.m.rivestimento*(1+h.sfridoRivestimento)}));
+    riga({id:rivestimenti.length===1?"rivestimento":"rivestimento:"+materiale,
+      materiale:materiale?"Rivestimento · "+materiale:"Rivestimento in piastrelle",unita:"m²",
+      confezioni:confezioni(misure.reduce((t,s)=>t+s.valore,0),scatola,n=>`${n} ${n===1?"scatola":"scatole"} da ${fmt(scatola,2)} m²`),
+      come:`m² di parete piastrellata + ${Math.round(h.sfridoRivestimento*100)}% di sfrido`,stanze:misure},2);
+  }
 
   // Colla e stucco per tutto quello che è piastrellato (pavimenti e rivestimenti).
   const posa = [...piastrelle.map((x) => ({ nome: x.s.nome, mq: x.s.m.pavimento, kg: h.collaPiastrelleKgMq })),

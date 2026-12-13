@@ -48,3 +48,13 @@ describe("Spostamento della cucina nella variante", () => {
     expect(studioVariante(documento,id).cucineDaRivedere).toEqual(["Piano terra"]);
   });
 });
+
+it("mantiene una sola posa e una sola fornitura nella nuova cucina",async()=>{
+  const {configuraPavimento}=await import("@/lib/planimetrie/fornituraPavimento");
+  const {documento,id}=spostaCucina(casa(),richiesta);
+  documento.livelli[0].proposte[0].locali.find(l=>l.id==="sala")!.finiture={pavimento:"Gres",pavimentoSpecifico:true};
+  const posa=studioVariante(documento,id).righe.filter(r=>r.pavimento);
+  expect(posa).toHaveLength(1);
+  const dopo=configuraPavimento(documento,id,posa[0],{sfrido:10,materiale:35,posa:15});
+  expect(studioVariante(dopo,id).righe.filter(r=>r.pavimento).map(r=>r.quantita)).toEqual([14,15.4]);
+});

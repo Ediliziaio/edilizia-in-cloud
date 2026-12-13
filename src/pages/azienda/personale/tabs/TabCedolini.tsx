@@ -1,3 +1,4 @@
+import { bloccaContestoBozza, verificaCollegamentoPaghe } from "@/lib/personale/bozzaPaghe";
 import { useState } from "react";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { HrPager } from "@/components/hr/HrPager";
@@ -68,6 +69,7 @@ const STATO_LABELS: Record<string, string> = {
 
 interface CedolinoForm {
   profilo_id: string;
+  employee_id: string;
   employee_name: string;
   mese: string;
   anno: string;
@@ -81,6 +83,7 @@ interface CedolinoForm {
 
 const emptyForm = (): CedolinoForm => ({
   profilo_id: "",
+  employee_id: "",
   employee_name: "",
   mese: String(new Date().getMonth() + 1),
   anno: String(new Date().getFullYear()),
@@ -110,7 +113,7 @@ export function TabCedolini(periodo: PeriodoIniziale = {}) {
   };
   return <div className="mt-4 space-y-4"><div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white p-2"><nav aria-label={t("Sezioni paghe")} className="flex flex-wrap gap-1">
     {([['cedolini','Cedolini'],['versamenti','F24 e Cassa Edile'],['benefit','Benefit e rimborsi'],['registers','TFR e welfare']] as const).map(([key,label])=><Button key={key} size="sm" aria-pressed={view===key} variant={view===key?'default':'ghost'} disabled={key!=='cedolini'&&key!=='versamenti'&&(!permissions.isAdmin||permissions.isLoading)} onClick={()=>cambiaScheda(key)}>{label}</Button>)}
-  </nav><SelettorePeriodo periodo={per} onChange={setPer} conTutti={conTutti} /></div>{view==='cedolini'?<CedoliniArchivio anno={per.anno} mese={per.mese} />:view==='versamenti'?<VersamentiPaghe anno={per.anno} mese={per.mese} />:<PagheWorkspace key={view} area={view} month={`${per.anno}-${per.mese.padStart(2,'0')}`}/>}</div>;
+  </nav><SelettorePeriodo periodo={per} onChange={setPer} conTutti={conTutti} /></div>{view==='cedolini'?<CedoliniArchivio key={effectiveCompany?.id} anno={per.anno} mese={per.mese} />:view==='versamenti'?<VersamentiPaghe anno={per.anno} mese={per.mese} />:<PagheWorkspace key={view} area={view} month={`${per.anno}-${per.mese.padStart(2,'0')}`}/>}</div>;
 }
 
 /** F24 del consulente e Cassa Edile: i versamenti che nascono dalle paghe, in una scheda a parte. */
@@ -174,25 +177,22 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
     enabled: !!companyId && !isRestricted,
   });
   const docPerCedolino = new Map(documenti.filter((d) => d.cedolino_id).map((d) => [d.cedolino_id!, d]));
-  const caricamentiDaPubblicare = [...new Set(documenti.filter((d) => d.per_dipendente && !d.pubblicato_at && d.caricamento_id).map((d) => d.caricamento_id!))];
-  const daPubblicare = documenti.filter((d) => d.per_dipendente && !d.pubblicato_at).length;
-
   const pubblicaMutation = useMutation({
-    mutationFn: async () => {
-      for (const id of caricamentiDaPubblicare) {
-        const { error } = await supabase.rpc("paghe_pubblica" as never, { p_caricamento: id } as never);
-        if (error) throw new Error(error.message);
+    mutationFn: async (ids: string[]) => {
+      if (!companyId || !canEdit || !permissions.isAdmin || documentsError || !ids.length) throw new Error();
+      const { data, error } = await supabase.rpc("hr_pubblica_selezione_paghe" as never, {
+        p_company: companyId, p_anno: Number(filterYear),
+        p_mese: filterMese === "tutti" ? null : Number(filterMese), p_documenti: ids,
+      } as never);
+      if (error || data !== ids.length) throw new Error();
+    },
+    onSuccess: () => toast.success(t("Documenti pubblicati")),
+    onError: () => toast.error(t("Pubblicazione non riuscita. Riprova tra poco.")),
+    onSettled: () => {
+      for (const queryKey of [["paghe-documenti", companyId], ["cedolini", companyId], ["my-cedolini"], ["my-documenti-paghe"]]) {
+        void queryClient.invalidateQueries({ queryKey });
       }
     },
-    onSuccess: () => {
-      toast.success(t("Buste paga pubblicate: i dipendenti hanno ricevuto l'avviso"));
-      queryClient.invalidateQueries({ queryKey: ["paghe-documenti", companyId] });
-      queryClient.invalidateQueries({ queryKey: ["cedolini", companyId] });
-      // Il titolare che è anche dipendente vede subito la sua busta in «Il mio stato».
-      queryClient.invalidateQueries({ queryKey: ["my-cedolini"] });
-      queryClient.invalidateQueries({ queryKey: ["my-documenti-paghe"] });
-    },
-    onError: () => toast.error(t("Pubblicazione non riuscita. Riprova tra poco.")),
   });
 
   const apri = async (documentoId: string) => {
@@ -238,6 +238,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
   const [isFetchingOre, setIsFetchingOre] = useState(false);
 
   const autoFetchOre = async () => {
+    if (!canEdit || isFetchingOre || bloccaContestoBozza(form)) return;
     if (!companyId) {
       toast.error(t("Azienda non disponibile"));
       return;
@@ -301,14 +302,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
       // cui ha calcolato: vanno nelle note, perché un cedolino che non dice su
       // cosa è stato calcolato non è verificabile da nessuno.
       const employeeId = match[0].employee_id;
-      if (!employeeId) {
-        setForm((f) => ({ ...f, note: f.note ? `${f.note}\n${oreLine}` : oreLine }));
-        toast.warning(t("Recuperate {totalOre} ore, ma il lordo non si può calcolare", { totalOre: totalOre.toFixed(1) }), {
-          description: t("{employee_name} non è collegato a un'anagrafica dipendente: inseriscilo a mano.", { employee_name: String(form.employee_name ?? "") }),
-        });
-        return;
-      }
-
+      verificaCollegamentoPaghe(form.employee_id, employeeId);
       const { data: calcolo, error: calcErr } = await supabase.rpc("cedolino_calcola" as never, {
         p_employee_id: employeeId,
         p_anno: anno,
@@ -357,6 +351,8 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
             : t("Ipotesi e ore nelle note. Da far verificare al consulente."),
         },
       );
+    } catch {
+      toast.error(t("Errore nel recupero dei profili"));
     } finally {
       setIsFetchingOre(false);
     }
@@ -399,23 +395,15 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
       if (trovati.length > 1) {
         throw new Error(`Più dipendenti corrispondono a "${form.employee_name.trim()}": scrivi nome e cognome completi.`);
       }
-      const employeeId = trovati[0].employee_id as string;
+      const employeeId = verificaCollegamentoPaghe(form.employee_id, trovati[0].employee_id);
 
-      const { error } = await supabase.from("hr_cedolini").insert({
-        company_id: companyId,
-        employee_id: employeeId,
-        mese: parseInt(form.mese),
-        anno: parseInt(form.anno),
-        lordo,
-        contributi_dipendente: contributiDipendente,
-        contributi_datore: contributiDatore,
-        ritenute_irpef: ritenuteIrpef,
-        netto: contributiDipendente==null||ritenuteIrpef==null?null:Math.round((lordo - contributiDipendente - ritenuteIrpef) * 100) / 100,
-        stato: "bozza",
-        generation_method: "manual",
-        note: form.note.trim() || null,
+      const { error } = await supabase.rpc("hr_bozza_paghe" as never, {
+        p_company: companyId, p_profilo: form.profilo_id, p_employee: employeeId,
+        p_mese: Number(form.mese), p_anno: Number(form.anno), p_lordo: lordo,
+        p_dipendente: contributiDipendente, p_datore: contributiDatore,
+        p_irpef: ritenuteIrpef, p_note: form.note.trim() || null,
       } as never);
-      if (error) throw new Error(error.message || error.details || error.hint || "Errore");
+      if (error) throw new Error(t("Verifica il dipendente e i cedolini già presenti nel periodo."));
     },
     onSuccess: () => {
       toast.success(t("Prospetto interno salvato in bozza: non è una busta paga validata"));
@@ -430,17 +418,23 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
     mutationFn: async ({ id, stato }: { id: string; stato: string }) => {
       if (!canEdit) throw new Error("Operazione non consentita");
       if (!companyId) throw new Error("Azienda non disponibile");
-      if (stato!=='bozza' && (documentsError || !docPerCedolino.has(id))) throw new Error("Collega prima il PDF originale del consulente: un prospetto interno non può essere emesso o pagato");
-      const { error } = await supabase
-        .from("hr_cedolini")
-        .update({ stato })
-        .eq("id", id)
-        .eq("company_id", companyId);
-      if (error) throw new Error(error.message || error.details || error.hint || "Errore");
+      const current = cedolini.find(row => row.id === id);
+      const doc = docPerCedolino.get(id);
+      if (!current || !doc || documentsError || current.documento_id !== doc.id ||
+          current.employee_id !== doc.employee_id || doc.tipo !== "cedolino" || !doc.per_dipendente) {
+        throw new Error(t("Verifica il dipendente e i cedolini già presenti nel periodo."));
+      }
+      const { data, error } = await supabase.from("hr_cedolini").update({ stato })
+        .eq("company_id", companyId).eq("id", id).eq("stato", current.stato!)
+        .eq("documento_id", doc.id).select("id").maybeSingle();
+      if (error?.code === "P0001" && /Acconto presente|Storna il pagamento|Scadenza stipendiale/.test(error.message)) {
+        throw new Error(t("Controlla i pagamenti nello scadenzario prima di cambiare lo stato."));
+      }
+      if (error || !data) throw new Error(t("Verifica il dipendente e i cedolini già presenti nel periodo."));
     },
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["cedolini", companyId] });
-      // Lo stato del cedolino muove anche la consegna del PDF (trigger nel database).
+      // Il ritorno in bozza ritira anche il PDF.
       queryClient.invalidateQueries({ queryKey: ["paghe-documenti", companyId] });
     },
     onError: (err: Error) => toast.error(err.message),
@@ -472,8 +466,13 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
   const years = [...new Set([filterYear, ...Array.from({ length: 5 }, (_, i) => String(new Date().getFullYear() - i))])].sort().reverse();
   const testoCerca = cerca.trim().toLowerCase();
   // Una riga per dipendente e mese: importi (se il cedolino è leggibile) e tutti i suoi documenti.
+  const perProfilo = new Map(profiliNomi.map(p => [p.id, p]));
+  const perDipendente = new Map<string, typeof profiliNomi[number] | null>();
+  for (const p of profiliNomi) {
+    if (p.employee_id) perDipendente.set(p.employee_id, perDipendente.has(p.employee_id) ? null : p);
+  }
   const nomeDi = (employeeId?: string | null, profiloId?: string | null) => {
-    const p = profiliNomi.find((x) => (employeeId && x.employee_id === employeeId) || (profiloId && x.id === profiloId));
+    const p = profiloId ? perProfilo.get(profiloId) : employeeId ? perDipendente.get(employeeId) : null;
     return p ? `${p.cognome ?? ""} ${p.nome ?? ""}`.trim() : "";
   };
   const mappaRighe = new Map<string, { key: string; nome: string; mese: number | null; anno: number | null; cedolino: any | null; docs: DocumentoPaghe[] }>();
@@ -493,6 +492,11 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
   const righePaghe = [...mappaRighe.values()]
     .filter((r) => (filterMese === "tutti" || r.mese === Number(filterMese)) && (!testoCerca || r.nome.toLowerCase().includes(testoCerca)))
     .sort((a, b) => (b.mese ?? 0) - (a.mese ?? 0) || a.nome.localeCompare(b.nome));
+  const inizio = Math.min(page, Math.max(0, Math.ceil(righePaghe.length / 20) - 1)) * 20;
+  const pagina = righePaghe.slice(inizio, inizio + 20);
+  const selezione = pagina.flatMap(r => r.docs)
+    .filter(d => d.per_dipendente && d.hr_profilo_id && !d.pubblicato_at && d.caricamento_id);
+  const daPubblicare = selezione.length;
   const documentiAziendaVisibili = documentiAzienda.filter((d) => filterMese === "tutti" || d.mese === Number(filterMese));
 
   // Render gated DOPO tutti gli hook → Rules of Hooks rispettate (i ristretti
@@ -532,10 +536,14 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
         </div>
       </div>
 
-      {daPubblicare > 0 && canEdit && permissions.isAdmin && !documentsError && (
+      {daPubblicare > 0 && !isLoading && !isError && canEdit && permissions.isAdmin && !documentsError && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          <span>{t("{daPubblicare} documenti per i dipendenti sono salvati ma non ancora pubblicati: i dipendenti non li vedono.", { daPubblicare: String(daPubblicare ?? "") })}</span>
-          <Button size="sm" onClick={() => pubblicaMutation.mutate()} disabled={pubblicaMutation.isPending}>
+          <span>{t("Documenti da pubblicare in questa pagina · {n}", { n: String(daPubblicare) })}</span>
+          <Button size="sm" onClick={() => {
+            if (window.confirm(t("Pubblicare i documenti di questa pagina? Totale {n}", { n: String(daPubblicare) }))) {
+              pubblicaMutation.mutate(selezione.map(d => d.id));
+            }
+          }} disabled={pubblicaMutation.isPending}>
             {pubblicaMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Send className="h-4 w-4 mr-1" />}{t("Pubblica ora")}
           </Button>
         </div>
@@ -570,7 +578,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
               </TableRow>
             </TableHeader>
             <TableBody>
-              {righePaghe.slice(Math.min(page, Math.max(0, Math.ceil(righePaghe.length / 20) - 1)) * 20, (Math.min(page, Math.max(0, Math.ceil(righePaghe.length / 20) - 1)) + 1) * 20).map((r) => {
+              {pagina.map((r) => {
                 const c = r.cedolino;
                 const doc = (c ? docPerCedolino.get(c.id) : undefined) ?? r.docs.find((d) => d.tipo === "cedolino");
                 const importo = (v: number | null | undefined) => (v == null ? <span className="text-muted-foreground">—</span> : formatCurrency(v));
@@ -605,7 +613,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
                         : <span className="inline-flex items-center gap-1 text-muted-foreground"><Clock className="h-3.5 w-3.5" />{t("Non ancora aperta")}</span>}
                     </TableCell>
                     <TableCell>
-                      {c && (canEdit && !!doc ? (
+                      {c && (canEdit && !!doc && doc.id === c.documento_id && doc.cedolino_id === c.id && doc.per_dipendente ? (
                         <Select disabled={updateStatoMutation.isPending || documentsError} value={c.stato} onValueChange={(v) => updateStatoMutation.mutate({ id: c.id, stato: v })}>
                           <SelectTrigger className="h-9 text-base md:h-7 md:text-xs w-24 p-1">
                             <SelectValue />
@@ -654,9 +662,9 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
           <div className="space-y-3 py-2">
             <div className="space-y-1">
               <Label>{t("Dipendente *")}</Label>
-              <Select disabled={peopleQuery.isLoading || peopleQuery.isError} value={form.profilo_id} onValueChange={(id) => {
+              <Select disabled={peopleQuery.isLoading || peopleQuery.isError || bloccaContestoBozza(form) || isFetchingOre || createMutation.isPending} value={form.profilo_id} onValueChange={(id) => {
                 const person = peopleQuery.data?.find((p) => p.id === id);
-                if (person) setForm((p) => ({ ...p, profilo_id: id, employee_name: `${person.nome} ${person.cognome}` }));
+                if (person?.employee_id) setForm((p) => ({ ...p, profilo_id: id, employee_id: person.employee_id!, employee_name: `${person.nome} ${person.cognome}` }));
               }}><SelectTrigger aria-label={t("Dipendente del cedolino")}><SelectValue placeholder={t("Seleziona dipendente")} /></SelectTrigger>
                 <SelectContent>{(peopleQuery.data || []).map((p) => <SelectItem key={p.id} value={p.id}>{p.nome} {p.cognome} · {p.matricola || p.id.slice(0, 8)}{!p.attivo ? ` ${t("· Storico")}` : ""}</SelectItem>)}</SelectContent>
               </Select>
@@ -665,7 +673,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label>{t("Mese")}</Label>
-                <Select value={form.mese} onValueChange={(v) => setForm((p) => ({ ...p, mese: v }))}>
+                <Select disabled={bloccaContestoBozza(form) || isFetchingOre || createMutation.isPending} value={form.mese} onValueChange={(v) => setForm((p) => ({ ...p, mese: v }))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {MESI.map((m, i) => (
@@ -676,7 +684,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
               </div>
               <div className="space-y-1">
                 <Label>{t("Anno")}</Label>
-                <Select value={form.anno} onValueChange={(v) => setForm((p) => ({ ...p, anno: v }))}>
+                <Select disabled={bloccaContestoBozza(form) || isFetchingOre || createMutation.isPending} value={form.anno} onValueChange={(v) => setForm((p) => ({ ...p, anno: v }))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {years.map((y) => <SelectItem key={y} value={y}>{y}</SelectItem>)}
@@ -691,7 +699,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
               size="sm"
               className="w-full text-xs"
               onClick={autoFetchOre}
-              disabled={isFetchingOre}
+              disabled={!canEdit || isFetchingOre || createMutation.isPending || bloccaContestoBozza(form)}
             >
               {isFetchingOre ? (
                 <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" aria-hidden="true" />
@@ -704,21 +712,21 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label>{t("Lordo (€) *")}</Label>
-                <Input type="number" min="0" step="0.01" value={form.lordo} onChange={(e) => setForm((p) => ({ ...p, lordo: e.target.value }))} placeholder="0.00" />
+                <Input disabled={!form.employee_id || isFetchingOre || createMutation.isPending} type="number" min="0" step="0.01" value={form.lordo} onChange={(e) => setForm((p) => ({ ...p, lordo: e.target.value }))} placeholder="0.00" />
               </div>
               <div className="space-y-1">
                 <Label>{t("Contributi dip. (€)")}</Label>
-                <Input type="number" min="0" step="0.01" value={form.contributi_dipendente} onChange={(e) => setForm((p) => ({ ...p, contributi_dipendente: e.target.value }))} placeholder="0.00" />
+                <Input disabled={!form.employee_id || isFetchingOre || createMutation.isPending} type="number" min="0" step="0.01" value={form.contributi_dipendente} onChange={(e) => setForm((p) => ({ ...p, contributi_dipendente: e.target.value }))} placeholder="0.00" />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label>{t("Ritenute IRPEF (€)")}</Label>
-                <Input type="number" min="0" step="0.01" value={form.ritenute_irpef} onChange={(e) => setForm((p) => ({ ...p, ritenute_irpef: e.target.value }))} placeholder="0.00" />
+                <Input disabled={!form.employee_id || isFetchingOre || createMutation.isPending} type="number" min="0" step="0.01" value={form.ritenute_irpef} onChange={(e) => setForm((p) => ({ ...p, ritenute_irpef: e.target.value }))} placeholder="0.00" />
               </div>
               <div className="space-y-1">
                 <Label>{t("Contributi datore (€)")}</Label>
-                <Input type="number" min="0" step="0.01" value={form.contributi_datore} onChange={(e) => setForm((p) => ({ ...p, contributi_datore: e.target.value }))} placeholder="0.00" />
+                <Input disabled={!form.employee_id || isFetchingOre || createMutation.isPending} type="number" min="0" step="0.01" value={form.contributi_datore} onChange={(e) => setForm((p) => ({ ...p, contributi_datore: e.target.value }))} placeholder="0.00" />
               </div>
             </div>
             <div className="flex items-center justify-between bg-muted/50 rounded-lg p-3">
@@ -732,7 +740,8 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>{t("Annulla")}</Button>
-            <Button onClick={() => createMutation.mutate()} disabled={createMutation.isPending}>
+            <Button variant="outline" disabled={isFetchingOre || createMutation.isPending} onClick={() => setForm(emptyForm())}>{t("Azzera")}</Button>
+            <Button onClick={() => createMutation.mutate()} disabled={!canEdit || isFetchingOre || createMutation.isPending}>
               {createMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : t("Salva prospetto in bozza")}
             </Button>
           </DialogFooter>

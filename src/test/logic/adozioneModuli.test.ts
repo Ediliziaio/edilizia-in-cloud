@@ -103,9 +103,10 @@ describe("modelli per settore", () => {
 describe("la copia di scorta e la libreria dicono le stesse cose", () => {
   const sql = readFileSync(
     resolve(__dirname, "../../../supabase/migrations/20290826160000_moduli_cantiere_libreria_proposta.sql"), "utf8");
-  const codiciSql = [...sql.matchAll(/^\('([a-z0-9_]+)', '(rapportino|verbale)'/gm)].map(m => ({ codice: m[1], tipo: m[2] }));
+  const settori = readFileSync(resolve(__dirname, "../../../supabase/migrations/20291213214000_modelli_rapportino_interventi.sql"), "utf8");
+  const codiciSql = [...(sql + settori).matchAll(/^\('([a-z0-9_]+)', '(rapportino|verbale)'/gm)].map(m => ({ codice: m[1], tipo: m[2] }));
 
-  it("la migrazione semina dodici modelli", () => expect(codiciSql).toHaveLength(12));
+  it("le migrazioni inseriscono quattordici modelli", () => expect(codiciSql).toHaveLength(14));
   it("ogni modello della libreria ha la sua copia di scorta, e viceversa", () => {
     const scorta = [...PRESET_RAPPORTINO.map(p => ({ codice: p.id, tipo: "rapportino" })),
                     ...PRESET_VERBALE.map(p => ({ codice: p.id, tipo: "verbale" }))];

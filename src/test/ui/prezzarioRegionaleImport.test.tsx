@@ -285,9 +285,11 @@ describe("Importazione regionale: selezione e categorie", () => {
     expect(options).toEqual({ onConflict: "id", ignoreDuplicates: true });
     expect(rows[0]).toMatchObject({
       prezzo_vendita: 0.18,
-      costo_interno: 0.15,
+      // Il riferimento regionale non è il costo effettivo aziendale.
+      costo_interno: null,
+      prezzo_costo: null,
       unita_fatturazione: "kg",
-      custom_field_values: { _prezzario: { capitolo_nome: "A · Opere edili" } },
+      custom_field_values: { _prezzario: { capitolo_nome: "A · Opere edili", prezzo_originale: 150 } },
     });
   });
   it("se il secondo lotto fallisce, aggiorna il listino e riprende solo la voce rimasta", async () => {

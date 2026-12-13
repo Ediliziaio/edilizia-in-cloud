@@ -1,3 +1,5 @@
+import { format } from "date-fns";
+import { aggiornaSaldi } from "@/lib/magazzino/aggiornaSaldi";
 /**
  * «Arrivata merce» — registrare un arrivo in un gesto solo.
  *
@@ -64,7 +66,7 @@ interface RigaOda {
 }
 
 function oggiIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return format(new Date(), "yyyy-MM-dd");
 }
 
 export function OdaArrivoMerceSheet({
@@ -350,7 +352,7 @@ export function OdaArrivoMerceSheet({
       queryClient.invalidateQueries({ queryKey: queryKeys.purchaseOrders.items(odaId) });
       queryClient.invalidateQueries({ queryKey: ["oda-arrivo-righe", odaId] });
       queryClient.invalidateQueries({ queryKey: ["ddt-ricezione", odaId] });
-      queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.all });
+      aggiornaSaldi(queryClient, companyId);
       if (testata?.order_id) {
         queryClient.invalidateQueries({ queryKey: queryKeys.orders.detail(testata.order_id) });
       }
@@ -395,7 +397,7 @@ export function OdaArrivoMerceSheet({
       setRichiestaPendente(false);
       void queryClient.invalidateQueries({ queryKey: ["oda-arrivo-righe", odaId] });
       void queryClient.invalidateQueries({ queryKey: queryKeys.purchaseOrders.all });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.all });
+      aggiornaSaldi(queryClient, companyId);
       toast.success("Ricezione precedente verificata. L'ordine e il magazzino sono stati aggiornati.");
       chiudi(false);
     },
@@ -614,7 +616,8 @@ export function OdaArrivoMerceSheet({
           void queryClient.invalidateQueries({ queryKey: queryKeys.purchaseOrders.detail(odaId) });
           void queryClient.invalidateQueries({ queryKey: queryKeys.purchaseOrders.items(odaId) });
           void queryClient.invalidateQueries({ queryKey: ["ddt-ricezione", odaId] });
-          void queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.all });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.purchaseOrders.all });
+          aggiornaSaldi(queryClient, companyId);
           chiudi(false);
         }} /> : corpo}</div>
         {!modalitaDdt && !isLoading && daRicevere.length > 0 && <div className="shrink-0 border-t pt-3">{azioneRegistra}</div>}

@@ -471,4 +471,8 @@ export const ISTRUZIONI_PIATTAFORMA = `Sei collegato all'AREA SUPERADMIN di Edil
 - Azioni su aziende e piani (chiedono conferma): crea_azienda, cambia_stato_azienda, proroga_prova, cambia_piano, regala_piano, aggiungi_crediti_ai.
 - CRM, calendario ed email del superadmin: usa gli strumenti di contatti/opportunità/attività con company="piattaforma".
 - Gestionale di un'azienda cliente: gli stessi strumenti con company=<nome o UUID dell'azienda>.
+- Chat di assistenza ricevute dai clienti EiC: assistenza_leggi, assistenza_risposte_pronte, assistenza_rispondi,
+  assistenza_chiudi/assistenza_riapri, assistenza_priorita, assistenza_crea_task (apre un'attività sul CRM piattaforma).
+- Automazioni, CRM avanzato, marketing e vendita (sposta_opportunita, prossime_azioni, rapporto_vendite, …) funzionano
+  anche con company="piattaforma": sono le vendite e il marketing di Edilizia in Cloud stessa (prove in corso, demo).
 Prima di ogni azione che cambia piani, stato, crediti o crea un'azienda, riepiloga cosa farai e chiedi conferma.`;

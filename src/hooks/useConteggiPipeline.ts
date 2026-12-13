@@ -1,3 +1,4 @@
+import {useTaskStatuses} from "@/hooks/useTaskStatuses";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -32,6 +33,8 @@ async function leggiConteggi<T extends { order_id: string | null }>(
 const NESSUNA_RIGA: ConteggioPipeline = { total: 0, done: 0 };
 
 export function useConteggiPipeline(azienda: string, ordini: OrderWithDetails[], pronto: boolean) {
+  const {statuses}=useTaskStatuses(azienda);
+  const chiuse=statuses.filter(s=>s.stage==="done").map(s=>s.value);
   const ids = useMemo(() => ordini.map(ordine => ordine.id).sort(), [ordini]);
   const enabled = pronto && !!azienda && ids.length > 0;
   const { data: fasi, isError: erroreFasi } = useQuery({
@@ -46,7 +49,7 @@ export function useConteggiPipeline(azienda: string, ordini: OrderWithDetails[],
     faseCompletata), "Fasi della pipeline", 20_000, signal),
   });
   const { data: task, isError: erroreTask } = useQuery({
-    queryKey: [TASK_UFFICIO_PIPELINE, azienda, ids],
+    queryKey: [TASK_UFFICIO_PIPELINE, azienda, ids,chiuse],
     enabled,
     staleTime: 30_000,
     retry: false,
@@ -54,7 +57,7 @@ export function useConteggiPipeline(azienda: string, ordini: OrderWithDetails[],
       supabase.from("tasks").select("order_id, status")
         .eq("company_id", azienda).eq("activity_scope", "ufficio").in("order_id", batch).order("id")
         .range(from, to).abortSignal(readSignal),
-    riga => riga.status === "completata"), "Task d’ufficio della pipeline", 20_000, signal),
+    riga => chiuse.includes(riga.status)), "Task d’ufficio della pipeline", 20_000, signal),
   });
 
   return useMemo(() => {

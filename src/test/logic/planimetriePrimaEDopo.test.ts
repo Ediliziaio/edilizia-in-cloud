@@ -69,7 +69,12 @@ describe("prima e dopo: i lavori dalla pianta", () => {
     const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII="), (c) => c.charCodeAt(0));
     const { doc, propostaId } = progetto();
     const dati = await pdfPrimaEDopo({ titolo: "Casa Rossi — è così", prima: png, dopo: png, lavori: lavoriDaPianta(doc, doc.livelli[0].id, propostaId) });
-    expect((await PDFDocument.load(dati)).getPageCount()).toBeGreaterThanOrEqual(2);
+    const definitivo = await PDFDocument.load(dati);
+    expect(definitivo.getPageCount()).toBeGreaterThanOrEqual(2);
+    expect(definitivo.getTitle()).not.toContain("BOZZA");
+    const bozza = await PDFDocument.load(await pdfPrimaEDopo({ titolo: "Casa", prima: png, dopo: png, lavori: lavoriDaPianta(doc, doc.livelli[0].id, propostaId), bozza: true }));
+    expect(bozza.getTitle()).toContain("BOZZA");
+    expect(bozza.getPageCount()).toBe(definitivo.getPageCount());
   });
 });
 
@@ -107,4 +112,17 @@ describe("avanzamento lavori (SAL dalla pianta)", () => {
     expect(validaPlanimetria({ ...doc, lavoriFatti: { [propostaId]: ["Cucina|x|mq"] } }).ok).toBe(true);
     expect(validaPlanimetria({ ...doc, lavoriFatti: { [propostaId]: [3] } }).ok).toBe(false);
   });
+});
+
+it("conta anche le forniture senza prezzo e ignora spunte obsolete", () => {
+  const { doc, propostaId } = progetto();
+  const r = lavoriDaPianta(doc, doc.livelli[0].id, propostaId);
+  const s = r.stanze.find(s => s.totale > 0)!;
+  const l = s.lavori.find(l => l.importo > 0)!;
+  const extra = { ...l, descrizione: "Fornitura a parte", importo: 0 };
+  const misto = { ...r, totale: l.importo, stanze: [{ ...s, totale: l.importo, lavori: [l, extra] }] };
+  const fatti = new Set(["vecchia", chiaveLavoro(s.stanza, l)]);
+  expect(avanzamento(misto, fatti)).toMatchObject({ percento: 100, percentoLavori: 50, completati: 1, totali: 2 });
+  fatti.add(chiaveLavoro(s.stanza, extra));
+  expect(avanzamento({ ...r, totale: 0, stanze: [{ ...s, totale: 0, lavori: [extra] }] }, fatti)).toMatchObject({ percentoLavori: 100, completati: 1, totali: 1 });
 });

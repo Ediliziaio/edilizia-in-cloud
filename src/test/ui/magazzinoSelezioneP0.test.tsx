@@ -4,11 +4,11 @@ import { MemoryRouter } from "react-router-dom";
 import WarehouseStockTab from "@/components/warehouse/WarehouseStockTab";
 
 const state = vi.hoisted(() => ({
-  stock: Array.from({ length: 51 }, (_, i) => ({ id: `item-${i}`, name: `Articolo ${i}`, quantity: 10.5, quantity_reserved: 2, quantity_available: 8.5, unit_cost: 10, min_stock_level: 0, section_id: null as null, supplier_id: null as null })),
-  empty: [] as never[], missing: false, error: false, writable: true, costs: true, refetch: vi.fn(), csv: vi.fn(),
+  stock: Array.from({ length: 51 }, (_, i) => ({ id: `item-${i}`, name: `Articolo ${i}`, internal_code: `SKU-${i}`, quantity: 10.5, quantity_reserved: 2, quantity_available: 8.5, unit_cost: 10, min_stock_level: 0, section_id: null as null, supplier_id: null as null })),
+  azienda:"demo", empty: [] as never[], missing: false, error: false, writable: true, costs: true, refetch: vi.fn(), csv: vi.fn(),
 }));
 vi.mock("@/lib/csvExport", () => ({ exportToCSV: (...args: unknown[]) => state.csv(...args) }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "demo" } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: state.azienda } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditWarehouse: state.writable, canViewCosts: state.costs, isLoading: false }) }));
 vi.mock("@/hooks/useWarehouses", () => ({ useWarehouses: () => ({ defaultWarehouse: null as null }) }));
 vi.mock("@/hooks/useWarehouseSections", () => ({ useWarehouseSections: () => ({ sections: state.empty }) }));
@@ -31,10 +31,25 @@ vi.mock("@/components/warehouse/UscitaMerceSheet", () => ({ UscitaMerceSheet: ({
 vi.mock("@/components/tasks/LinkedTasks", () => ({ LinkedTasks: (): null => null }));
 vi.mock("@/components/warehouse/InventoryAuditDialog", () => ({ default: (): null => null }));
 
-beforeEach(() => { localStorage.clear(); state.missing = false; state.error = false; state.writable = true; state.costs = true; state.refetch.mockClear(); state.csv.mockClear(); });
+beforeEach(() => { state.azienda="demo"; localStorage.clear(); state.missing = false; state.error = false; state.writable = true; state.costs = true; state.refetch.mockClear(); state.csv.mockClear(); });
 const mount = () => render(<MemoryRouter><WarehouseStockTab /></MemoryRouter>);
 
 describe("Selezione ed errori inventario P0", () => {
+  it("mantiene leggibile il nome completo e apre il dettaglio anche per nomi lunghi", () => {
+    const original = state.stock[0].name;
+    const name = "Caldaia a condensazione 24 kW con valvola di sicurezza e kit di montaggio";
+    try {
+      state.stock[0].name = name;
+      mount();
+      const button = screen.getByRole("button", { name: "Apri dettaglio " + name });
+      expect(button.getAttribute("title")).toBe(name);
+      fireEvent.click(button);
+      expect(screen.getByTestId("dettaglio-articolo-aperto")).toBeTruthy();
+    } finally {
+      state.stock[0].name = original;
+    }
+  });
+
   it("seleziona soltanto la pagina visibile e annulla la selezione passando alla successiva", () => {
     mount();
     fireEvent.click(screen.getByRole("checkbox", { name: "Seleziona tutti gli articoli di questa pagina" }));
@@ -109,8 +124,8 @@ it("apre le giacenze anche prima che la query restituisca il primo array", () =>
 describe("Giacenze semplificate: accesso alle funzioni e colonne", () => {
   it("parte dalle informazioni essenziali senza togliere selezione e dettaglio", () => {
     mount();
-    // 26/11/2026: una riga per articolo con i riferimenti in colonna; il magazzino solo se ce n'è più d'uno.
-    expect(screen.getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["", "Articolo", "Codice", "Giacenza", "Impegnato", "Disponibile", "In arrivo", "Valore totale", "Fornitore", "Stato", "Azioni"]);
+    expect(screen.getByText("SKU-0").closest("td")).toHaveTextContent("Articolo 0");
+    expect(screen.getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["", "Articolo", "Giacenza", "Impegnato", "Disponibile", "In arrivo", "Valore totale", "Stato", "Azioni"]);
     fireEvent.click(screen.getByRole("button", { name: "Apri dettaglio Articolo 0" }));
     expect(screen.getByTestId("dettaglio-articolo-aperto")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Carico" })).toBeNull();
@@ -130,7 +145,7 @@ describe("Giacenze semplificate: accesso alle funzioni e colonne", () => {
     fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Scorta minima" }));
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     expect(await screen.findByRole("columnheader", { name: "Scorta minima" })).toBeTruthy();
-    expect(JSON.parse(localStorage.getItem("warehouse-columns:v3:demo:current")!)).toEqual(["code", "zone", "incoming", "total_value", "supplier", "threshold"]);
+    expect(JSON.parse(localStorage.getItem("warehouse-columns:v3:demo:current")!)).toEqual(["incoming", "total_value", "threshold"]);
     unmount(); mount();
     expect(screen.getByRole("columnheader", { name: "Scorta minima" })).toBeTruthy();
   });
@@ -181,4 +196,13 @@ it("Preleva articolo usa l’uscita completa anche quando il libero globale è z
     expect(await screen.findByTestId("uscita-aperta")).toHaveTextContent("Articolo 0");
     expect(screen.queryByText("Scarico Magazzino")).toBeNull();
   } finally { state.stock[0].quantity_available = previous; }
+});
+
+it("il cambio di azienda azzera la selezione precedente anche con gli stessi risultati in memoria",()=>{
+  const vista=mount();
+  fireEvent.click(screen.getByRole("checkbox",{name:"Seleziona tutti gli articoli di questa pagina"}));
+  expect(screen.getByText("50 selezionati in questa pagina")).toBeTruthy();
+  state.azienda="altra";
+  vista.rerender(<MemoryRouter><WarehouseStockTab /></MemoryRouter>);
+  expect(screen.queryByText(/selezionati in questa pagina/)).toBeNull();
 });

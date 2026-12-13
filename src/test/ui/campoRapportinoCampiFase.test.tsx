@@ -47,7 +47,9 @@ vi.mock("@/components/campo/FirmaPad", () => ({ FirmaPad: ({ label, onChange }: 
 vi.mock("@/lib/campo/rapportinoAssignment", () => ({ hasRapportinoAssignment: async () => true }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), loading: vi.fn(), warning: vi.fn() } }));
 vi.mock("@tanstack/react-query", () => ({
-  useQuery: ({ queryKey }: { queryKey: string[] }) => ({ data:
+  useQuery: ({ queryKey }: { queryKey: string[] }) => ({
+    isSuccess: queryKey[0] === "campo-quantita-sottofasi",
+    data: queryKey[0] === "campo-quantita-sottofasi" ? new Map() :
     queryKey[0] === "campo-articoli-commessa-rapportino" ? [] :
     queryKey[0] === "campo-rapportino-cantiere" ? { order_code: "C-123", description: "Ristrutturazione Via Roma" } :
     queryKey[0] === "campo-fasi-commessa" ? state.fasi :
@@ -98,9 +100,6 @@ const campo = (p: Partial<CampoModulo> = {}): CampoModulo => ({
   chi: "tutti", ditte: "tutti", quando: "sempre", livello: "rapportino", stampa: "interno", ...p,
 });
 const conCampi = (...campi: CampoModulo[]): ModuloSchema => ({ ...SCHEMA_COME_OGGI, campi });
-const spenti = (...b: Array<keyof ModuloSchema["blocchi"]>): ModuloSchema => ({
-  ...SCHEMA_COME_OGGI, blocchi: { ...SCHEMA_COME_OGGI.blocchi, ...Object.fromEntries(b.map(x => [x, false])) },
-});
 const ore = () => screen.getByLabelText("Ore ordinarie su questo cantiere");
 const compilaOre = () => fireEvent.change(ore(), { target: { value: "8" } });
 const invia = () => fireEvent.click(screen.getByRole("button", { name: "Invia rapportino" }));

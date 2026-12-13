@@ -29,21 +29,21 @@ export function MagazzinoVisteSwitch({
       <Tabs value={gruppoAttivo} onValueChange={(v) => onGruppo(v as GruppoMagazzino)} className="min-w-0">
         {/* Telefono: tutte su una riga, colonne uguali (prima due colonne: con tre gruppi il
             terzo andava a capo — collaudo 23/11/2026). */}
-        <TabsList className="flex h-auto w-full max-w-full justify-start gap-1 rounded-xl p-1 max-sm:grid max-sm:grid-flow-col max-sm:auto-cols-fr sm:w-fit">
+        <TabsList className="flex h-auto w-full max-w-full flex-wrap justify-start gap-1 rounded-none bg-transparent p-0 sm:w-fit">
           {gruppi.map((g) => (
-            <TabsTrigger key={g.key} value={g.key} className="shrink-0 px-3 text-[13px] max-sm:min-h-9 max-sm:px-1.5 sm:text-sm">
+            <TabsTrigger key={g.key} value={g.key} className="shrink-0 rounded-none border-b-2 border-transparent px-3 py-2 text-sm data-[state=active]:border-blue-600 data-[state=active]:bg-transparent data-[state=active]:text-blue-700 data-[state=active]:shadow-none max-sm:px-2">
               {t(g.label)}
             </TabsTrigger>
           ))}
         </TabsList>
       </Tabs>
       {sottoViste.length > 1 && (
-        <div role="group" aria-label={t("Vista")} className="flex flex-wrap gap-1">
+        <div role="group" aria-label={t("Vista")} className="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
           {sottoViste.map((v) => (
             <Button
               key={v.key}
               size="sm"
-              variant={vista === v.key ? "secondary" : "ghost"}
+              variant={vista === v.key ? "outline" : "ghost"}
               aria-pressed={vista === v.key}
               className="h-7 px-2.5 text-xs"
               onClick={() => onVista(v.key)}

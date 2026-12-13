@@ -208,6 +208,17 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
+      - name: Payment workflows, bank pagination, invoice links and cover logo
+        run: |
+          node --test scripts/edge-registry-retry.test.mjs
+          node scripts/qa-pagamenti.mjs
+          bunx vitest run --maxWorkers=2 --testTimeout=60000 \
+            src/test/security/postmerge*.test.ts \
+            src/test/ui/{distintaRiferimenti,distintaDaAllegato,pagamentiSegnatiDaSistemare,bankMovementWorkspace,collegaUscitaAFattura,attivitaAnteprima}.test.tsx \
+            src/test/logic/{pagamentiSegnatiLogica,filtriUscite,timbroImpresaPreventivo}.test.ts \
+            src/test/logic/logoCopertinaScala.test.tsx
+      - name: Finance, accounting and invoice classification regressions
+        run: npm run test:finance
       - name: Configurable contracts, Cassa, minute balances and document history
         run: bun run test:personale-contratti
       - run: bunx vitest run src/test/logic/campoAssignments.test.ts src/test/logic/forecastDataset.test.ts src/test/logic/saltedgeHandlers.test.ts src/test/ui/employeeAccountSelector.test.tsx src/test/logic/protectedBankRequests.test.ts src/test/ui/createUserWizardPermessi.test.tsx src/test/security/bankBalancesPermissions.test.ts src/test/logic/employeeAccountLinking.test.ts src/test/ui/tesoreriaSaldoAggiornato.test.tsx src/test/ui/tesoreriaFattureInterne.test.tsx src/test/ui/tesoreriaErrorePersistente.test.tsx src/test/logic/permissionsRegistryParity.test.ts src/test/logic/staffPermissionsEdgeParity.test.ts --maxWorkers=2
@@ -647,9 +658,8 @@ jobs:
   typecheck:
     name: TypeScript check
     runs-on: ${{ vars.EIC_RUNNER || 'ubuntu-latest' }}
-    # 08/12/2026: un tsc rimasto appeso per oltre 30 minuti ha tenuto ferma la coda di main
-    # (le esecuzioni su main non si annullano a vicenda). Di solito dura 8-11 minuti.
-    timeout-minutes: 20
+    # I due processi sequenziali condividono il limite dell’intero job.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 

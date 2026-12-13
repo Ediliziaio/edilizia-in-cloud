@@ -181,3 +181,44 @@ describe("Importa XML o PDF — quello che si vede prima di importare", () => {
     expect(voci[0].motivo).toMatch(/né emessa né ricevuta/);
   });
 });
+
+it("avverte sui corpi coincidenti senza unire documenti e senza segnalare importi uguali di altri fornitori", () => {
+  const voci = costruisciVoci([
+    voceXml("uno.xml", fattura({numero:"1"})),
+    voceXml("due.xml", fattura({numero:"2"})),
+    voceXml("tre.xml", fattura({numero:"3"}).replace("Ponteggio","Materiali")),
+    voceXml("quattro.xml", fattura({numero:"4",cedente:"33333333333"})),
+    voceXml("cinque.xml", fattura({numero:"5"}).replace("</DatiGenerali>", "<DatiOrdineAcquisto><IdDocumento>ODA</IdDocumento></DatiOrdineAcquisto></DatiGenerali>")),
+  ], [], MIA_PIVA, VUOTI, parser);
+  expect(voci.map(v=>v.numeriSimili)).toEqual([["1","2"],["1","2"],undefined,undefined,undefined]);
+  expect(voci.every(v=>v.inclusa && v.stato==="pronta")).toBe(true);
+});
+
+it("l'anteprima rispetta il totale dichiarato a zero", () => {
+  expect(leggiDatiXml(fattura({totale:"0.00"}), MIA_PIVA, parser)?.totale).toBe(0);
+});
+
+it("anteprima massiva con 1000 XML distinti, 100 copie rinominate e secondo import completo", () => {
+  const file = Array.from({ length: 1000 }, (_, i) =>
+    voceXml("ricevuta-" + i + ".xml", fattura({ numero: "QA-" + (10000 + i) })));
+  const lotto = [...file, ...file.slice(0, 100).map((v, i) => voceXml("copia-" + i + ".xml", v.contenuto))];
+  const prima = costruisciVoci(lotto, [], MIA_PIVA, VUOTI, parser);
+  expect(prima.filter(v => v.inclusa)).toHaveLength(1000);
+  const conFile = new Set(file.map(v => chiaveFattura(v.contenuto, "passiva")!));
+  expect(conFile.size).toBe(1000);
+  const dopo = costruisciVoci(lotto, [], MIA_PIVA, { conFile, senzaFile: new Set<string>() }, parser);
+  expect(dopo.some(v => v.inclusa)).toBe(false);
+  expect(dopo.some(v => v.stato === "errore")).toBe(false);
+}, 90000);
+
+it("distingue file con prezzo o firma diversi dalle copie identiche dello stesso lotto", () => {
+  const file = voceXml("prima.xml", fattura());
+  const firmata = { ...file, firmato: new Uint8Array([1, 2]) };
+  const voci = costruisciVoci([
+    file, { ...file, nome: "copia.xml" }, voceXml("altra.xml", fattura({ totale: "1320.00" })),
+    firmata, { ...firmata, firmato: new Uint8Array([1, 2]) }, { ...firmata, firmato: new Uint8Array([1, 3]) },
+  ], [], MIA_PIVA, VUOTI, parser);
+  expect(voci.map(puoSpuntare)).toEqual([true, false, true, true, false, true]);
+  expect(contaVoci(voci)).toMatchObject({ duplicate: 2, importabili: 4, incluse: 4 });
+  expect(voci[1].nota).toContain("prima.xml");
+});

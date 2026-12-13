@@ -1142,7 +1142,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                   <div className="mt-0.5 flex justify-end">
                     {isDdt && !isTrash ? (
                       <span className={cn("text-[11px]", doc.ddt_fatturato ? "text-emerald-600" : "text-amber-600")}>
-                        {doc.ddt_fatturato ? tr("Fatturato") : doc.ddt_fattura_id ? tr("Bozza collegata") : tr("Da fatturare")}
+                        {doc.ddt_fatturato ? tr("Fatturato") : doc.ddt_fattura_id ? tr("Da fatturare · Bozza collegata") : tr("Da fatturare")}
                       </span>
                     ) : (
                       <StatoSaldoDocumento documento={doc} className="px-1.5 py-0 text-[10px] [&>svg]:hidden" />
@@ -1251,7 +1251,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                         {isDdt && !isTrash ? (
                           <div className="flex flex-wrap items-center gap-1"><StatoSaldoDocumento documento={doc} className="text-[10px]"/>
                           <Badge className={cn("text-[10px]", ddtFatturato ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200" : "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200")}>
-                            {ddtFatturato ? tr("✓ Fatturato") : doc.ddt_fattura_id ? tr("Bozza collegata") : tr("⏳ Da fatturare")}
+                            {ddtFatturato ? tr("✓ Fatturato") : doc.ddt_fattura_id ? tr("Da fatturare · Bozza collegata") : tr("⏳ Da fatturare")}
                           </Badge></div>
                         ) : doc.origine !== "importata" && faseSdi(doc) ? (
                           // Fattura elettronica: la fase SDI, e accanto l'incasso

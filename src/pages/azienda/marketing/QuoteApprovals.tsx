@@ -1,3 +1,6 @@
+import { leggiPagine, simulaSconto } from "@/lib/preventivi/hubAnalisi";
+import { useRegolePrezzo } from "@/hooks/useRegolePrezzo";
+import { SilvioPreventivi } from "@/components/marketing/preventivi/SilvioPreventivi";
 import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
@@ -10,7 +13,6 @@ import {
   ExternalLink,
   Send,
   XCircle,
-  Percent,
   TrendingDown,
   Inbox,
   Eye,
@@ -82,6 +84,10 @@ interface QuoteApproval {
 }
 
 interface QuoteInfo {
+  subtotal:number|null;
+  totale_costo_interno:number|null;
+  totale_overhead:number|null;
+  prezzo_manuale:number|null;
   id: string;
   quote_number: string;
   client_name: string | null;
@@ -102,17 +108,18 @@ export default function QuoteApprovals() {
   const sconti = useApprovaScontiAuthorization();
   const isAdmin = permissions.canApproveDiscounts && sconti.approva;
 
-  const { data: approvals = [], isLoading } = useQuery({
+  const {data:regole}=useRegolePrezzo(isAdmin?companyId:null);
+  const minimo=regole?.margineMinimoPct??15, obiettivo=regole?.margineObiettivoPct??25;
+  const { data: approvals = [], isLoading, isError } = useQuery({
     queryKey: ["quote-approvals", companyId],
-    enabled: !!companyId,
+    enabled: !!companyId && isAdmin,
     queryFn: async () => {
-      const { data, error } = await supabase
+      const data = await leggiPagine((from,to)=>supabase
         .from("quote_approvals")
         .select("*")
         .eq("company_id", companyId!)
         .order("requested_at", { ascending: false })
-        .limit(200);
-      if (error) throw error;
+        .order("id").range(from,to));
       return data as QuoteApproval[];
     },
   });
@@ -122,18 +129,18 @@ export default function QuoteApprovals() {
     [approvals]
   );
 
-  const { data: quotes = [] } = useQuery({
-    queryKey: ["quote-approvals-quotes", quoteIds],
-    enabled: quoteIds.length > 0,
+  const { data: quotes = [], isError: errorePreventivi } = useQuery({
+    queryKey: ["quote-approvals-quotes", companyId, quoteIds],
+    enabled: !!companyId && isAdmin && quoteIds.length > 0,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("quotes")
-        .select(
-          "id, quote_number, client_name, title, total, salesperson_id, commission_amount_snapshot"
-        )
-        .eq("company_id", companyId!)
-        .in("id", quoteIds);
-      if (error) throw error;
+      const data:QuoteInfo[]=[];
+      for(let i=0;i<quoteIds.length;i+=100){
+        const result=await supabase.from("quotes")
+          .select("id, quote_number, client_name, title, total, salesperson_id, commission_amount_snapshot, subtotal, totale_costo_interno, totale_overhead, prezzo_manuale")
+          .eq("company_id",companyId!).is("deleted_at",null).in("id",quoteIds.slice(i,i+100));
+        if(result.error)throw result.error;
+        data.push(...result.data);
+      }
       return data as QuoteInfo[];
     },
   });
@@ -148,7 +155,7 @@ export default function QuoteApprovals() {
 
   const { data: salespeopleList = [] } = useQuery({
     queryKey: ["salespeople-for-approvals", companyId],
-    enabled: !!companyId,
+    enabled: !!companyId && isAdmin,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("salespeople")
@@ -177,7 +184,7 @@ export default function QuoteApprovals() {
     });
   }, [approvals, quotesById, spFilter]);
 
-  const pending = approvalsFiltered.filter((a) => a.decision === null);
+  const pending = approvalsFiltered.filter((a) => a.decision === null).reverse();
   const decided = approvalsFiltered.filter((a) => a.decision !== null);
 
   // KPI computati
@@ -194,12 +201,12 @@ export default function QuoteApprovals() {
     const approvedOnes = decided.filter(
       (a) =>
         (a.decision === "approved" || a.decision === "counter_proposed") &&
-        a.sconto_autorizzato_pct !== null
+        (a.decision==="approved" || a.sconto_autorizzato_pct != null)
     );
     if (approvedOnes.length === 0) return null;
     return (
       approvedOnes.reduce(
-        (s, a) => s + (a.sconto_autorizzato_pct ?? 0),
+        (s, a) => s + (a.sconto_autorizzato_pct ?? a.sconto_richiesto_pct),
         0
       ) / approvedOnes.length
     );
@@ -246,8 +253,9 @@ export default function QuoteApprovals() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["quote-approvals", companyId] });
+      qc.invalidateQueries({ queryKey: ["report-preventivi", companyId] });
       qc.invalidateQueries({
-        queryKey: ["quote-approvals-quotes", quoteIds],
+        queryKey: ["quote-approvals-quotes", companyId, quoteIds],
       });
       qc.invalidateQueries({ queryKey: ["quote-approvals-pending-count", companyId] });
       toast.success(t("Decisione registrata"));
@@ -347,26 +355,26 @@ export default function QuoteApprovals() {
         <TableCell className="text-right">
           <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-orange-100 dark:bg-orange-950/30 text-orange-700 dark:text-orange-300 text-xs font-semibold tabular-nums">
             <TrendingDown className="h-3 w-3" />
-            {a.sconto_richiesto_pct.toFixed(1)}%
+            {a.sconto_richiesto_pct.toLocaleString("it-IT",{maximumFractionDigits:2})}%
           </div>
           {a.decision === "counter_proposed" && a.sconto_autorizzato_pct != null && (
             <div className="text-[10px] text-blue-600 dark:text-blue-400 mt-0.5 tabular-nums">
-              → {a.sconto_autorizzato_pct.toFixed(1)}%
+              → {a.sconto_autorizzato_pct.toLocaleString("it-IT",{maximumFractionDigits:2})}%
             </div>
           )}
         </TableCell>
         <TableCell className="text-right">
-          {a.margine_stimato_pct != null ? (
+          {permissions.canViewMargins && a.margine_stimato_pct != null ? (
             <span
               className={`text-xs tabular-nums font-medium ${
-                a.margine_stimato_pct < 15
+                a.margine_stimato_pct < minimo
                   ? "text-red-600"
-                  : a.margine_stimato_pct < 25
+                  : a.margine_stimato_pct < obiettivo
                   ? "text-orange-600"
                   : "text-emerald-600"
               }`}
             >
-              {a.margine_stimato_pct.toFixed(1)}%
+              {a.margine_stimato_pct.toLocaleString("it-IT",{maximumFractionDigits:2})}%
             </span>
           ) : (
             <span className="text-muted-foreground/50 text-xs">—</span>
@@ -409,9 +417,10 @@ export default function QuoteApprovals() {
               className="border-orange-500 text-orange-600 gap-1 bg-orange-50 dark:bg-orange-950/30"
             >
               <Clock className="h-3 w-3" />
-              {t("Pending")}
+              {t("In attesa")}
             </Badge>
           )}
+          {isPending && <div className="mt-1 text-[11px] text-muted-foreground">{new Date(a.requested_at).toLocaleDateString("it-IT")}</div>}
           {a.decided_at && (
             <div className="text-[10px] text-muted-foreground mt-0.5">
               {format(new Date(a.decided_at), "dd MMM yy", { locale: dateFnsCampo() })}
@@ -440,7 +449,7 @@ export default function QuoteApprovals() {
                   title={t("Contro-proposta")}
                 >
                   <Send className="h-3 w-3 mr-1" />
-                  {t("Contro")}
+                  {t("Contro-proposta")}
                 </Button>
                 <Button
                   size="sm"
@@ -473,7 +482,7 @@ export default function QuoteApprovals() {
                         </Link>
                       </DropdownMenuItem>
                     )}
-                    {q?.commission_amount_snapshot != null && (
+                    {permissions.canViewMargins && q?.commission_amount_snapshot != null && (
                       <>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem disabled className="text-xs">{t("Provv. teorica: {commission_amount_snapshot}", { commission_amount_snapshot: formatCurrency(q.commission_amount_snapshot) })}</DropdownMenuItem>
@@ -572,8 +581,8 @@ export default function QuoteApprovals() {
           </div>
           {a.decision === "approved" && <Badge className="bg-emerald-600 hover:bg-emerald-600 gap-1 text-[10px]"><Check className="h-3 w-3" />OK</Badge>}
           {a.decision === "rejected" && <Badge variant="destructive" className="gap-1 text-[10px]"><XCircle className="h-3 w-3" />KO</Badge>}
-          {a.decision === "counter_proposed" && <Badge className="bg-blue-600 hover:bg-blue-600 gap-1 text-[10px]"><Send className="h-3 w-3" />{t("Contro")}</Badge>}
-          {isPending && <Badge variant="outline" className="border-orange-500 text-orange-600 gap-1 text-[10px] bg-orange-50"><Clock className="h-3 w-3" />{t("Pending")}</Badge>}
+          {a.decision === "counter_proposed" && <Badge className="bg-blue-600 hover:bg-blue-600 gap-1 text-[10px]"><Send className="h-3 w-3" />{t("Contro-proposta")}</Badge>}
+          {isPending && <Badge variant="outline" className="border-orange-500 text-orange-600 gap-1 text-[10px] bg-orange-50"><Clock className="h-3 w-3" />{t("In attesa")}</Badge>}
         </div>
 
         <div className="grid grid-cols-3 gap-2 text-xs">
@@ -584,20 +593,20 @@ export default function QuoteApprovals() {
           <div>
             <p className="text-[9px] uppercase text-muted-foreground">{t("Sconto")}</p>
             <p className="font-semibold text-orange-700 tabular-nums">
-              {a.sconto_richiesto_pct.toFixed(1)}%
+              {a.sconto_richiesto_pct.toLocaleString("it-IT",{maximumFractionDigits:2})}%
               {a.decision === "counter_proposed" && a.sconto_autorizzato_pct != null && (
-                <span className="text-blue-600"> → {a.sconto_autorizzato_pct.toFixed(1)}%</span>
+                <span className="text-blue-600"> → {a.sconto_autorizzato_pct.toLocaleString("it-IT",{maximumFractionDigits:2})}%</span>
               )}
             </p>
           </div>
           <div>
             <p className="text-[9px] uppercase text-muted-foreground">{t("Margine")}</p>
             <p className={`font-semibold tabular-nums ${
-              a.margine_stimato_pct == null ? "text-muted-foreground" :
-              a.margine_stimato_pct < 15 ? "text-red-600" :
-              a.margine_stimato_pct < 25 ? "text-orange-600" : "text-emerald-600"
+              !permissions.canViewMargins || a.margine_stimato_pct == null ? "text-muted-foreground" :
+              a.margine_stimato_pct < minimo ? "text-red-600" :
+              a.margine_stimato_pct < obiettivo ? "text-orange-600" : "text-emerald-600"
             }`}>
-              {a.margine_stimato_pct != null ? `${a.margine_stimato_pct.toFixed(1)}%` : "—"}
+              {permissions.canViewMargins && a.margine_stimato_pct != null ? `${a.margine_stimato_pct.toLocaleString("it-IT",{maximumFractionDigits:2})}%` : "—"}
             </p>
           </div>
         </div>
@@ -615,7 +624,7 @@ export default function QuoteApprovals() {
             </Button>
             <Button size="sm" variant="outline" className="h-8 text-xs"
               onClick={() => openDecide(a, "counter")} disabled={isThisRowPending}>
-              <Send className="h-3 w-3 mr-1" />{t("Contro")}
+              <Send className="h-3 w-3 mr-1" />{t("Contro-proposta")}
             </Button>
             <Button size="sm" variant="outline" className="h-8 text-xs text-destructive border-destructive/30"
               onClick={() => openDecide(a, "reject")} disabled={isThisRowPending}>
@@ -639,25 +648,25 @@ export default function QuoteApprovals() {
     );
   };
 
+  const quote=dialog.approval?quotesById.get(dialog.approval.quote_id):undefined;
+  const costo=quote?.totale_costo_interno && permissions.canViewMargins?quote.totale_costo_interno+(quote.totale_overhead??0):null;
+  const base=quote?.prezzo_manuale||!quote?.subtotal||quote.total==null||Math.abs(quote.total-(dialog.approval?.importo_preventivo??0))>0.01?0:quote.subtotal;
+  const confronto=simulaSconto(base,costo,dialog.mode==="counter"?counterPct:counterMax);
+  if(isError||errorePreventivi)return <p role="alert">{t("Errore nel caricamento dei dati")}</p>;
   return (
     <TooltipProvider delayDuration={200}>
-    <div className="space-y-5 max-sm:space-y-3">
+    <div className="space-y-3">
       {/* Header — telefono: il titolo lo dice già la scheda in alto; resta il filtro. */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-3 max-sm:hidden">
-          <div className="h-10 w-10 rounded-lg bg-orange-100 dark:bg-orange-950/40 flex items-center justify-center shrink-0">
-            <Percent className="h-5 w-5 text-orange-600" />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-              {t("Approvazioni sconto")}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {t("Valuta le richieste dei commerciali · margine e provvigione in chiaro")}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 max-sm:w-full">
+        <h1 className="text-xl font-bold tracking-tight">{t("Approvazioni sconto")}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <SilvioPreventivi contesto={[
+            t("In attesa")+" · "+pending.length+" · "+formatCurrency(pendingValue),
+            ...pending.slice(0,5).map(a => [
+              quotesById.get(a.quote_id)?.quote_number ?? "—",
+              a.requested_at.slice(0,10), a.sconto_richiesto_pct + "%", formatCurrency(a.importo_preventivo)
+            ].join(" · "))
+          ].join("\n")} domande={["Quali richieste devo valutare prima?","Come confronto due sconti?"]}/>
           <Select value={spFilter} onValueChange={setSpFilter}>
             <SelectTrigger className="w-[200px] h-9 max-sm:w-full">
               <SelectValue placeholder={t("Tutti i commerciali")} />
@@ -676,30 +685,30 @@ export default function QuoteApprovals() {
       </div>
 
       {/* KPI hero — telefono: i quattro numeri su una riga, senza icone né note. */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 max-sm:grid-cols-4 max-sm:gap-1.5">
-        <Card className="overflow-hidden border-l-4 border-l-orange-500">
-          <CardContent className="p-4 max-sm:px-2 max-sm:py-1.5">
+      {approvalsFiltered.length>0&&<div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+        <Card className="overflow-hidden border-l-2 border-l-orange-500">
+          <CardContent className="px-3 py-2">
             <div className="flex items-center justify-between">
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide max-sm:truncate max-sm:text-[11px]">
                 {t("In attesa")}
               </p>
               <Clock className="h-4 w-4 text-orange-500 max-sm:hidden" />
             </div>
-            <p className="text-2xl font-bold mt-1.5 max-sm:mt-0 max-sm:text-lg">{pending.length}</p>
+            <p className="text-lg font-semibold max-sm:mt-0 max-sm:text-lg">{pending.length}</p>
             <p className="text-xs text-muted-foreground mt-0.5 truncate max-sm:hidden">
               {pendingValue > 0 ? formatCurrency(pendingValue) + " da decidere" : t("nessuna richiesta")}
             </p>
           </CardContent>
         </Card>
-        <Card className="overflow-hidden border-l-4 border-l-emerald-500">
-          <CardContent className="p-4 max-sm:px-2 max-sm:py-1.5">
+        <Card className="overflow-hidden border-l-2 border-l-emerald-500">
+          <CardContent className="px-3 py-2">
             <div className="flex items-center justify-between">
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide max-sm:truncate max-sm:text-[11px]">
                 {t("Approvate")}
               </p>
               <Check className="h-4 w-4 text-emerald-500 max-sm:hidden" />
             </div>
-            <p className="text-2xl font-bold mt-1.5 max-sm:mt-0 max-sm:text-lg">
+            <p className="text-lg font-semibold max-sm:mt-0 max-sm:text-lg">
               {approvedCount + counterCount}
             </p>
             <p className="text-xs text-muted-foreground mt-0.5 max-sm:hidden">
@@ -709,15 +718,15 @@ export default function QuoteApprovals() {
             </p>
           </CardContent>
         </Card>
-        <Card className="overflow-hidden border-l-4 border-l-red-500">
-          <CardContent className="p-4 max-sm:px-2 max-sm:py-1.5">
+        <Card className="overflow-hidden border-l-2 border-l-red-500">
+          <CardContent className="px-3 py-2">
             <div className="flex items-center justify-between">
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide max-sm:truncate max-sm:text-[11px]">
                 {t("Rifiutate")}
               </p>
               <XCircle className="h-4 w-4 text-red-500 max-sm:hidden" />
             </div>
-            <p className="text-2xl font-bold mt-1.5 max-sm:mt-0 max-sm:text-lg">{rejectedCount}</p>
+            <p className="text-lg font-semibold max-sm:mt-0 max-sm:text-lg">{rejectedCount}</p>
             <p className="text-xs text-muted-foreground mt-0.5 max-sm:hidden">
               {approvalRate !== null
                 ? t("{approvalRate}% approval rate", { approvalRate: String(approvalRate ?? "") })
@@ -725,17 +734,17 @@ export default function QuoteApprovals() {
             </p>
           </CardContent>
         </Card>
-        <Card className="overflow-hidden border-l-4 border-l-primary">
-          <CardContent className="p-4 max-sm:px-2 max-sm:py-1.5">
+        <Card className="overflow-hidden border-l-2 border-l-primary">
+          <CardContent className="px-3 py-2">
             <div className="flex items-center justify-between">
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide max-sm:truncate max-sm:text-[11px]">
                 {t("Sconto")}<span className="max-sm:hidden"> {t("medio autorizzato")}</span>
               </p>
               <TrendingDown className="h-4 w-4 text-primary max-sm:hidden" />
             </div>
-            <p className="text-2xl font-bold mt-1.5 tabular-nums max-sm:mt-0 max-sm:text-lg">
+            <p className="text-lg font-semibold tabular-nums max-sm:mt-0 max-sm:text-lg">
               {avgApprovedDiscount !== null
-                ? `${avgApprovedDiscount.toFixed(1)}%`
+                ? `${avgApprovedDiscount.toLocaleString("it-IT",{maximumFractionDigits:2})}%`
                 : "—"}
             </p>
             <p className="text-xs text-muted-foreground mt-0.5 max-sm:hidden">
@@ -744,7 +753,7 @@ export default function QuoteApprovals() {
             </p>
           </CardContent>
         </Card>
-      </div>
+      </div>}
 
       {/* Tabs (persistenti in URL ?status=) */}
       <Tabs value={subTab} onValueChange={setSubTab}>
@@ -779,7 +788,7 @@ export default function QuoteApprovals() {
               <Inbox className="h-10 w-10 mx-auto mb-3 text-muted-foreground/40" />
               <p className="font-medium">{t("Nessuna richiesta in attesa")}</p>
               <p className="text-sm text-muted-foreground mt-1">
-                {t("Ottimo! Tutte le richieste sono state evase.")}
+                {t("Valuta le richieste dei commerciali · margine e provvigione in chiaro")}
               </p>
             </div>
           ) : (
@@ -849,7 +858,7 @@ export default function QuoteApprovals() {
                   </span>{" "}
                   {t("· richiesto")}{" "}
                   <strong className="text-orange-600">
-                    {dialog.approval.sconto_richiesto_pct.toFixed(1)}%
+                    {dialog.approval.sconto_richiesto_pct.toLocaleString("it-IT",{maximumFractionDigits:2})}%
                   </strong>{" "}
                   {t("su")} {formatCurrency(dialog.approval.importo_preventivo)}
                 </>
@@ -857,11 +866,19 @@ export default function QuoteApprovals() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
+            {dialog.mode!=="reject" && (confronto?<section className="space-y-2 rounded-xl border bg-muted/40 p-3 text-sm" aria-live="polite">
+              <div className="flex justify-between"><span>{t("Imponibile")}</span><b>{formatCurrency(base)} → {formatCurrency(confronto.netto)}</b></div>
+              <div className="flex justify-between"><span>{t("Sconto")}</span><b>{formatCurrency(base-confronto.netto)}</b></div>
+              {confronto.utile!=null&&costo!=null&&<div className="flex justify-between"><span>{t("Margine")}</span><b>{formatCurrency(base-costo)} → {formatCurrency(confronto.utile)}</b></div>}
+              {confronto.margine!=null?<p className={confronto.margine<minimo?"text-red-700":confronto.margine<obiettivo?"text-amber-700":"text-teal-700"}>{t("Margine")} {confronto.margine.toLocaleString("it-IT",{maximumFractionDigits:1})}% · {t("Minimo")} {minimo}% · {t("Obiettivo")} {obiettivo}%</p>:<p>{t("Margine")} —</p>}
+              {permissions.canViewMargins&&quote?.commission_amount_snapshot!=null&&<p>{t("Provvigione")} · {formatCurrency(quote.commission_amount_snapshot)} ({t("Preventivo")})</p>}
+            </section>:<p className="text-sm text-muted-foreground">{t("Simulazione non disponibile")}</p>)}
             {dialog.mode === "counter" && (
               <div>
+                <input type="range" min="0" max={counterMax} step="0.01" value={Number.isFinite(counterPct)?counterPct:0} onChange={e=>setCounterPct(Number(e.target.value))} aria-label={t("Sconto")} className="my-2 w-full accent-orange-600"/>
                 <Label>
                   {t("Sconto autorizzato (%) ·")}{" "}
-                  <span className="text-xs text-muted-foreground font-normal">{t("range 0 – {counterMax}%", { counterMax: counterMax.toFixed(1) })}</span>
+                  <span className="text-xs text-muted-foreground font-normal">{t("range 0 – {counterMax}%", { counterMax: counterMax.toLocaleString("it-IT",{maximumFractionDigits:2}) })}</span>
                 </Label>
                 <Input
                   type="number"
@@ -879,7 +896,7 @@ export default function QuoteApprovals() {
                   className={counterInvalid ? "border-red-400 focus-visible:ring-red-400" : ""}
                 />
                 {counterInvalid && (
-                  <p className="text-[11px] text-red-600 mt-1">{t("Inserisci un valore tra 0 e {counterMax}%", { counterMax: counterMax.toFixed(1) })}</p>
+                  <p className="text-[11px] text-red-600 mt-1">{t("Inserisci un valore tra 0 e {counterMax}%", { counterMax: counterMax.toLocaleString("it-IT",{maximumFractionDigits:2}) })}</p>
                 )}
               </div>
             )}

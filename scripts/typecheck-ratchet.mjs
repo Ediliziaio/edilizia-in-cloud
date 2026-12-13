@@ -167,11 +167,32 @@ function avvisaSeCartellaIndietro() {
   } catch { /* fuori da un repo, o senza origin: non è compito di questo script dirlo */ }
 }
 
+// Accetta le diagnosi solo quando entrambe le letture sono complete e identiche.
+// Se un worker esaurisce la memoria non viene prodotto alcun artefatto parziale.
+function controllaPartizioni() {
+  const parti = [0, 1].map(indice => {
+    console.log(`TypeScript, parte ${indice + 1} di 2`);
+    const output = execFileSync(process.execPath, [
+      "--max-old-space-size=14336", join(RADICE, "scripts/typecheck-partition.mjs"), String(indice),
+    ], { cwd: RADICE, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+    return JSON.parse(output);
+  });
+  const [a, b] = parti;
+  if (!a.firma || a.firma !== b.firma || a.totale !== b.totale ||
+      !(a.totale > 0) || a.verificati + b.verificati !== a.totale)
+    throw Error("Controllo TypeScript incompleto o sorgenti cambiati durante la verifica");
+  const output = a.testo + b.testo;
+  if (/^error TS\d+:/m.test(output) || (output && !/^.+?\(\d+,\d+\): error TS\d+:/m.test(output)))
+    throw Error(output);
+  console.log(`Verificati ${a.totale} file con due processi consecutivi`);
+  return output;
+}
+
 avvisaSeCartellaIndietro();
 
 const libera = process.env.TYPECHECK_OUTPUT_FILE ? () => {} : prendiTurno();
 let output;
-try { output = eseguiTsc(); } finally { libera(); }
+try { output = process.env.TYPECHECK_OUTPUT_FILE || AGGIORNA ? eseguiTsc() : controllaPartizioni(); } finally { libera(); }
 // Persist diagnostics only after the compiler completed; failed/OOM runs above
 // must never produce a reusable artifact or a misleading zero-error baseline.
 if (process.env.TYPECHECK_DIAGNOSTICS_FILE) {

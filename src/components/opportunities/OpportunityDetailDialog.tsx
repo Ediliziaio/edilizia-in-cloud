@@ -1,5 +1,8 @@
+import { queryKeys } from "@/lib/queryKeys";
+import { gruppoPreventivo } from "@/lib/quotes/riepilogoPreventivi";
+import { regioneDaProvincia } from "@/lib/geo/provinceRegioni";
 import { commercialValueVisible } from '@/lib/commercial/access';
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -9,7 +12,7 @@ import { useUpdateOpportunity, useDeleteOpportunity, useCompanyStaff, useCompany
 import {
   useOpportunityCustomFields, useContactCustomFields,
   useContactFieldValues, useOpportunityFieldValues,
-  useUpdateContact, useUpsertContactFieldValues, useUpsertOpportunityFieldValues,
+  useUpdateContact, useUpsertOpportunityFieldValues,
 } from "@/hooks/useOpportunityDetailData";
 import { useIsPlatformCrm } from "@/hooks/useIsPlatformCrm";
 import { ServizioAedixFields } from "./ServizioAedixFields";
@@ -40,7 +43,9 @@ import {
   Target, AlertTriangle, ChevronDown, Trophy, MessageCircle, ExternalLink, History, Printer,
   ClipboardCheck,
 } from "lucide-react";
-import { useUpdateOpportunityMutation } from "@/hooks/useSalesOS";
+import { CustomFieldInput } from "@/components/shared/CustomFieldInput";
+import { serializeFieldValue } from "@/lib/custom-fields/values";
+import { verifica, vuoto, regole } from "@/lib/custom-fields/anagrafica";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
 import { toast } from "sonner";
@@ -62,7 +67,10 @@ import { SopralluoghiVendita } from "@/components/sopralluoghi/SopralluoghiVendi
 import { cleanPhone } from "@/lib/contactUtils";
 import { QuickContactSendDialog, type QuickSendChannel } from "@/components/contacts/QuickContactSendDialog";
 import { ContactActivityRegister } from "@/components/contacts/ContactActivityRegister";
-import { LogCallButton } from "@/components/marketing/LogCallButton";
+import { EsitoOpportunita, type ModalitaEsito } from "./EsitoOpportunita";
+import { oraRoma, richiamo, regolaCampo, visibili } from "./regolePopup";
+import { ModelloOpportunita } from "./ModelloOpportunita";
+import { Clock3, Copy, PhoneOutgoing } from "lucide-react";
 import { getAddedTags, getRemovedTags, normalizeTagList } from "@/lib/marketingTags";
 import { useSoftphoneOptional } from "@/components/telephony/SoftphoneProvider";
 import { NotaModificabile } from "@/components/marketing/NotaModificabile";
@@ -97,19 +105,26 @@ const SELECT_TRIGGER_CLS =
 // Il commerciale fa il sopralluogo dal telefono: la scheda c'è anche lì.
 const MOBILE_TABS = new Set<string>(["details", "registro", "notes", "sopralluoghi"]);
 
-export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stages, initialTab, canEdit = true }: Props) {
+export function OpportunityDetailDialog(props: Props) {
+  const { effectiveCompany, user, viewAsUserId } = useAuth();
+  if (!props.open || !props.opportunity || props.opportunity.company_id !== effectiveCompany?.id) return null;
+  return <SchedaOpportunita key={[effectiveCompany?.id, user?.id, viewAsUserId, props.opportunity.id].join(":")} {...props} />;
+}
+
+function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab, canEdit = true }: Props) {
   const tr = useT();
   const navigate = useNavigate();
   // Rotte relative al contesto: dall'hub admin si resta su /admin/marketing
   // (prima si finiva su /azienda/* perdendo il PlatformCompanyProvider).
   const routePrefix = useMarketingRoutePrefix();
-  const { effectiveCompany, user } = useAuth();
+  const { effectiveCompany, user, viewAsUserId } = useAuth();
   const companyId = effectiveCompany?.id;
   const isPlatformCrm = useIsPlatformCrm();
   const permissions = usePermissions();
   const { isFeatureEnabled } = useFeatureFlags();
-  const baseEditOpportunity = canEdit && permissions.canEditMarketingOpportunities;
+  const baseEditOpportunity = canEdit && !permissions.isLoading && !permissions.loadError && !permissions.solaLettura && permissions.canEditMarketingOpportunities;
   const canEditOpportunity = baseEditOpportunity && opportunity?.commercial_access?.edit !== false;
+  const canEditContact = canEditOpportunity && permissions.canEditMarketingContacts;
   const canAssignOpportunity = baseEditOpportunity && opportunity?.commercial_access?.assign !== false;
   const canMoveOpportunity = baseEditOpportunity && opportunity?.commercial_access?.move !== false;
   const canDeleteOpportunity = baseEditOpportunity && opportunity?.commercial_access?.delete !== false;
@@ -123,6 +138,34 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
   };
   const queryClient = useQueryClient();
   const softphone = useSoftphoneOptional();
+  const [dialogo,setDialogo] = useState<{modo:ModalitaEsito;azione:string;data:string} | null>(null);
+  const [modello,setModello] = useState(false);
+  const [uscita,setUscita] = useState<null | string>(null);
+  const [bozza,setBozza] = useState(false);
+  const puoGestire = !viewAsUserId && canEditOpportunity && !!(permissions.isAdmin || permissions.canEditSettingsCustomization) && baseEditOpportunity;
+  const vedeAgenda = !!(permissions.isAdmin || permissions.canViewMarketingAppointments);
+  const vedePreventivi = !isPlatformCrm && (permissions.isAdmin || permissions.canViewPreventivi);
+  const vedeAttivita = permissions.isAdmin || permissions.canViewMarketingActivities;
+  const puoChiamare = !viewAsUserId && !!softphone && canEditOpportunity;
+  const {data:centralino} = useQuery({
+    queryKey:["opp-telefono",companyId,user?.id,viewAsUserId],
+    enabled:!!companyId && puoChiamare && !!opportunity.marketing_contacts?.phone,
+    staleTime:60000,retry:false,
+    queryFn:async()=>{
+      const {data,error}=await supabase.rpc("centralino_lines" as never,{p_company:companyId} as never);
+      return !error && Array.isArray(data) && (data as {browser:boolean}[]).some(line=>line.browser===true);
+    },
+  });
+  const {data:telefonate}=useQuery({
+    queryKey:["opp-telefonate",companyId,user?.id,viewAsUserId,opportunity.contact_id],
+    enabled:!!companyId && !!opportunity.contact_id && !!(permissions.canViewMarketingContacts || permissions.isAdmin),
+    queryFn:async()=>{
+      const leggi=()=>supabase.from("call_logs").select("started_at",{count:"exact"}).eq("company_id",companyId!).eq("contact_id",opportunity.contact_id).order("started_at",{ascending:false}).limit(1);
+      const [tutte,risposte]=await Promise.all([leggi(),leggi().eq("outcome","answered")]);
+      if(tutte.error || risposte.error) throw tutte.error || risposte.error;
+      return {totale:tutte.count,ultima:tutte.data?.[0]?.started_at,risposte:risposte.count,risposta:risposte.data?.[0]?.started_at};
+    },
+  });
   const updateOpp = useUpdateOpportunity();
   const deleteOpp = useDeleteOpportunity();
   // I nomi da assegnare sono quelli dell'azienda a cui appartiene l'opportunità.
@@ -133,31 +176,31 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
   const addNote = useAddOpportunityNote();
   const { data: pipelines = [] } = usePipelines();
 
-  const { data: oppCustomFields = [] } = useOpportunityCustomFields();
-  const { data: contactFieldValues = [] } = useContactFieldValues(opportunity?.contact_id || null);
-  const { data: contactCustomFieldDefs = [] } = useContactCustomFields();
-  // Gli appuntamenti dell'opportunità (e del contatto) per la stampa A4.
+  const definizioni = useOpportunityCustomFields();
+  const definizioniAzienda = definizioni.data ?? [];
+  const { data: contactFieldValues = [], isError:erroreValoriContatto, isLoading:leggeValoriContatto } = useContactFieldValues(opportunity?.contact_id || null);
+  const { data: contactCustomFieldDefs = [], isError:erroreDefContatto } = useContactCustomFields();
+  // Gli appuntamenti dell'opportunità per la stampa A4.
   const { data: appuntamentiScheda = [] } = useQuery({
-    queryKey: ["opportunita-appuntamenti-stampa", opportunity?.id, opportunity?.contact_id],
-    enabled: open && !!opportunity?.id && !!companyId,
+    queryKey: ["opportunita-appuntamenti-stampa", opportunity?.id, opportunity?.contact_id,companyId,user?.id,viewAsUserId],
+    enabled: open && vedeAgenda && !!opportunity?.id && !!companyId,
     staleTime: 60_000,
     queryFn: async () => {
-      const filtro = opportunity?.contact_id
-        ? `opportunity_id.eq.${opportunity.id},contact_id.eq.${opportunity.contact_id}`
-        : `opportunity_id.eq.${opportunity.id}`;
+      const filtro = `opportunity_id.eq.${opportunity.id}`;
       const { data, error } = await supabase
         .from("appointments")
-        .select("appointment_date, appointment_time, appointment_end_time, title, appointment_type, status, formatted_address, meeting_url, assigned_to, description")
+        .select("is_completed, appointment_date, appointment_time, appointment_end_time, title, appointment_type, status, formatted_address, meeting_url, assigned_to, description")
         .eq("company_id", companyId!)
         .or(filtro)
-        .order("appointment_date", { ascending: true });
+        .order("appointment_date", { ascending: true }).order("appointment_time",{ascending:true});
       if (error) return [];
       return data ?? [];
     },
   });
-  const { data: oppFieldValues = [] } = useOpportunityFieldValues(opportunity?.id || null);
+  const lettura = useOpportunityFieldValues(opportunity.id);
+  const oppFieldValues = lettura.data ?? [];
   const updateContact = useUpdateContact();
-  const upsertContactFields = useUpsertContactFieldValues();
+
   const upsertOppFields = useUpsertOpportunityFieldValues();
 
   // «Creato il … da …»: chi l'ha inserita e da quale fonte. Le liste (kanban,
@@ -200,49 +243,110 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
       ].filter(Boolean).join(" ")
     : "";
 
-  const [tab, setTab] = useState<Tab>("details");
+  const [tabScelta, cambiaTab] = useState<Tab>((initialTab as Tab) || "details");
+  const tab = (tabScelta==="appointments" && !vedeAgenda) || (tabScelta==="activities" && !vedeAttivita) || (tabScelta==="quotes" && !vedePreventivi) ? "details" : tabScelta;
+  const [agendaAperta,setAgendaAperta]=useState(initialTab==="appointments");
+  const [bozzaAgenda,setBozzaAgenda]=useState(false);
+  const [prenotando,setPrenotando]=useState(false);
+  function setTab(key:Tab){
+    if ((key==="appointments" && !vedeAgenda) || (key==="activities" && !vedeAttivita) || (key==="quotes" && !vedePreventivi)) return;
+    if(key==="appointments")setAgendaAperta(true);
+    cambiaTab(key);
+  }
   const [hideEmpty, setHideEmpty] = useState(false);
   // «Prossima azione» occupava un blocco intero: ora è una riga, si apre solo se serve.
   const [prossimaAperta, setProssimaAperta] = useState(false);
+  const [tuttoStorico,setTuttoStorico] = useState(false);
   const [newNote, setNewNote] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   // Contact fields
-  const [contactFirstName, setContactFirstName] = useState("");
-  const [contactLastName, setContactLastName] = useState("");
-  const [contactEmail, setContactEmail] = useState("");
-  const [contactPhone, setContactPhone] = useState("");
+  const [contactFirstName, setContactFirstName] = useState<string>(opportunity.marketing_contacts?.first_name || "");
+  const [contactLastName, setContactLastName] = useState<string>(opportunity.marketing_contacts?.last_name || "");
+  const [contactEmail, setContactEmail] = useState<string>(opportunity.marketing_contacts?.email || "");
+  const [contactPhone, setContactPhone] = useState<string>(opportunity.marketing_contacts?.phone || "");
   // Popup invio rapido SMS/WhatsApp/Email al contatto (senza navigare via).
   const [quickSend, setQuickSend] = useState<{ open: boolean; channel: QuickSendChannel }>({ open: false, channel: "whatsapp" });
-  const [contactCity, setContactCity] = useState("");
-  // Indirizzo/provincia/regione: STESSI campi del contatto (marketing_contacts),
-  // non duplicati. Cambiando città, il trigger DB enrich_marketing_contact_geo
-  // ricalcola provincia e regione in automatico dal dataset comuni.
-  const [contactAddress, setContactAddress] = useState("");
-  const [contactProvince, setContactProvince] = useState("");
-  const [contactRegion, setContactRegion] = useState("");
-  const [contactCustomValues, setContactCustomValues] = useState<Record<string, string>>({});
+  const geo=useQuery({
+    queryKey:["opp-geo",companyId,user?.id,viewAsUserId,opportunity.contact_id],
+    enabled:!!opportunity.contact_id && !!companyId && !!opportunity.marketing_contacts &&
+      ["city","address","province","region"].some(key=>opportunity.marketing_contacts[key]===undefined),
+    queryFn:async()=>{
+      const {data,error}=await supabase.from("marketing_contacts").select("address,city,province,region")
+        .eq("company_id",companyId!).eq("id",opportunity.contact_id).single();
+      if(error)throw error;
+      return data;
+    },
+  });
+  const [baseContatto]=useState(opportunity.marketing_contacts);
+  const baseGeo=geo.data ?? baseContatto;
+  const [cityEdit,setContactCity]=useState<string>();
+  const [addressEdit,setContactAddress]=useState<string>();
+  const [provinceEdit,setContactProvince]=useState<string>();
+  const [regionEdit,setContactRegion]=useState<string>();
+  const contactCity=cityEdit ?? baseGeo?.city ?? "";
+  const contactAddress=addressEdit ?? baseGeo?.address ?? "";
+  const contactProvince=provinceEdit ?? baseGeo?.province ?? "";
+  const contactRegion=regionEdit ?? (baseGeo?.region || regioneDaProvincia(contactProvince) || "");
+  function cambiaProvincia(testo:string){
+    const sigla=testo.toUpperCase();
+    setContactProvince(sigla);
+    setContactRegion(regioneDaProvincia(sigla) ?? "");
+  }
+  const [campiContattoEdit,setCampiContattoEdit]=useState<Record<string,string>>({});
+  const contactCustomValues = {...Object.fromEntries(contactFieldValues.map(v => [v.field_id, v.value ?? ""])),...campiContattoEdit};
+  const campiCondivisi = contactCustomFieldDefs.filter(c=>c.company_id===companyId && !c.deleted_at && c.object_type==="contact" && c.field_type!=="file" &&
+    (permissions.canViewMarketingContacts || permissions.isAdmin) && !(regole(c).soloAdmin && !permissions.isAdmin) && regole(c).mostraCRM!==false);
 
   // Servizio AEDIX venduto (solo CRM di piattaforma) + conversione a cliente-servizio
-  const [productLineId, setProductLineId] = useState<string | null>(null);
-  const [packageId, setPackageId] = useState<string | null>(null);
+  const [productLineId, setProductLineId] = useState<string | null>(opportunity.product_line_id || null);
+  const [packageId, setPackageId] = useState<string | null>(opportunity.package_id || null);
   const [convertiOpen, setConvertiOpen] = useState(false);
 
   // Opportunity fields
-  const [name, setName] = useState("");
-  const [stageId, setStageId] = useState("");
+  const [name, setName] = useState<string>(opportunity.name || "");
+  const [stageId, setStageId] = useState<string>(opportunity.stage_id || "");
   // La pipeline si può cambiare dalla scheda: prima «Sequenza» era una casella
   // grigia e l'unico modo per passare da una pipeline all'altra non esisteva.
-  const [pipelineId, setPipelineId] = useState("");
-  const [status, setStatus] = useState("open");
-  const [value, setValue] = useState("");
-  const [source, setSource] = useState("");
-  const [assignedTo, setAssignedTo] = useState("");
-  const [followerId, setFollowerId] = useState("");
-  const [callCenterId, setCallCenterId] = useState("");
-  const [companyName, setCompanyName] = useState("");
-  const [oppTags, setOppTags] = useState<string[]>([]);
-  const [oppCustomValues, setOppCustomValues] = useState<Record<string, string>>({});
+  const [pipelineId, setPipelineId] = useState<string>(opportunity.pipeline_id || "");
+  const [status, setStatus] = useState<string>(opportunity.status || "open");
+  const [value, setValue] = useState<string>(commercialValueVisible(opportunity) ? String(opportunity.value ?? 0) : "");
+  const [source, setSource] = useState<string>(opportunity.source || "");
+  const [assignedTo, setAssignedTo] = useState<string>(opportunity.assigned_to || "");
+  const [followerId, setFollowerId] = useState<string>(opportunity.follower_id || "");
+  const [callCenterId, setCallCenterId] = useState<string>(opportunity.call_center_id || "");
+  const [companyName, setCompanyName] = useState<string>(opportunity.company_name || "");
+  const [oppTags, setOppTags] = useState<string[]>(opportunity.tags || []);
+  const [modifiche, setModifiche] = useState<Record<string, string>>({});
+  const oppCustomValues = { ...Object.fromEntries(oppFieldValues.map(v => [v.field_id, v.value ?? ""])), ...modifiche };
+  const [scadenza, setScadenza] = useState<string>(opportunity.expected_close_date ?? "");
+  const [probabilita, setProbabilita] = useState<string>(String(opportunity.probability ?? ""));
+  const promemoria=useQuery({
+    queryKey:["opp-promemoria",companyId,user?.id,viewAsUserId,opportunity.id],
+    enabled:!!companyId,
+    queryFn:async()=>{
+      const {data,error}=await supabase.from("marketing_opportunities").select("next_action,next_action_date")
+        .eq("company_id",companyId!).eq("id",opportunity.id).single();
+      if(error)throw error;
+      return data;
+    }
+  });
+  const [ultimaAzione,setUltimaAzione]=useState<{next_action:string;next_action_date:string} | null>(null);
+  const corrente=ultimaAzione ?? promemoria.data ?? opportunity;
+  const [testoBozza,setAzione]=useState<string>();
+  const [dataBozza,setDataAzione]=useState<string>();
+  const azione:string=testoBozza ?? corrente.next_action ?? "";
+  const dataAzione:string=dataBozza ?? corrente.next_action_date ?? "";
+  const oppCustomFields=definizioniAzienda.filter(c=>!regolaCampo(c).pipeline || regolaCampo(c).pipeline===pipelineId);
+  const campiVisibili=visibili(oppCustomFields,oppCustomValues,stageId);
+  const preferenza=oppCustomValues[campiVisibili.find(c=>c.name.trim().toLowerCase()==="quando chiamare")?.id??""] || contactCustomValues[campiCondivisi.find(c=>c.name.trim().toLowerCase()==="quando chiamare")?.id??""] || "";
+  const [salvataggio, setSalvataggio] = useState(false);
+  const blocco = useRef(false);
+  const [errore, setErrore] = useState("");
+  const [iniziale] = useState(opportunity);
+  const versione = useRef({ statoAtteso: iniziale.status, faseAttesa: iniziale.stage_id });
+  const versioneScheda = useRef<string | undefined>(iniziale.updated_at);
+  const [faseInAttesa, setFaseInAttesa] = useState("");
 
   // Sales OS state
   const [showLostDialog, setShowLostDialog] = useState(false);
@@ -257,14 +361,12 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
   // contano i valori salvati sull'opportunità; una volta aperta, quelli scritti
   // lì (anche vuoti: cancellare una nota deve restare cancellato).
   const [motivoToccato, setMotivoToccato] = useState(false);
-  const updateOpportunity = useUpdateOpportunityMutation();
+
   const { motivi: motiviPerdita } = useLossReasons();
   const motivoCategoriaAttuale = motivoToccato ? lostCategory : (opportunity?.lost_reason_category || "");
   const motivoDettaglioAttuale = motivoToccato ? lostReason : (opportunity?.lost_reason || opportunity?.loss_reason || "");
-  // La scheda resta montata e cambia solo l'opportunità: senza questo il motivo
-  // scelto sulla precedente si ritrovava sulla successiva (Elena, Ener Italia,
-  // 02/10/2026: «mi rimane in memoria anche per il cliente successivo»).
   const azzeraMotivoPerdita = () => {
+    setFaseInAttesa("");
     setLostCategory("");
     setLostReason("");
     setCompetitorWon("");
@@ -272,11 +374,6 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
     setMotivoToccato(false);
     riprendiSalvataggio.current = false;
   };
-  useEffect(() => {
-    azzeraMotivoPerdita();
-    setShowLostDialog(false);
-     
-  }, [opportunity?.id]);
   // Il motivo che risulta scritto adesso: prima quello appena scelto, poi
   // quello salvato (lost_reason e la vecchia loss_reason delle importazioni).
   // La scheda si monta anche senza opportunità (nessuna card aperta): il
@@ -297,16 +394,12 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
   const [newContactPhone, setNewContactPhone] = useState("");
   const [pendingContactId, setPendingContactId] = useState<string | null>(null);
 
-  // Track synced IDs to prevent infinite loops
-  const lastSyncedContactFieldsRef = useRef<string>("");
-  const lastSyncedOppFieldsRef = useRef<string>("");
-
   // Fetch contacts for change contact combobox
   // Catena commerciale: la commessa nata da questo deal (via preventivo
   // convertito) e l'eventuale preventivo accettato non ancora convertito.
   const { data: catena } = useQuery({
     queryKey: ["opportunita-catena", opportunity?.id],
-    enabled: !!opportunity?.id && open,
+    enabled: !!opportunity?.id && open && vedePreventivi,
     staleTime: 30_000,
     queryFn: async () => {
       const [commessaRes, accettatoRes] = await Promise.all([
@@ -368,94 +461,77 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
     enabled: !!companyId && changingContact,
   });
 
-  useEffect(() => {
-    if (opportunity) {
-      const contact = opportunity.marketing_contacts;
-      setContactFirstName(contact?.first_name || "");
-      setContactLastName(contact?.last_name || "");
-      setContactEmail(contact?.email || "");
-      setContactPhone(contact?.phone || "");
-      setContactCity(contact?.city || "");
-      setContactAddress(contact?.address || "");
-      setContactProvince(contact?.province || "");
-      setContactRegion(contact?.region || "");
-      setName(opportunity.name || "");
-      setStageId(opportunity.stage_id || "");
-      setPipelineId(opportunity.pipeline_id || "");
-      setStatus(opportunity.status || "open");
-      setValue(commercialValueVisible(opportunity) ? String(opportunity.value ?? 0) : "");
-      setSource(opportunity.source || "");
-      setAssignedTo(opportunity.assigned_to || "");
-      setFollowerId(opportunity.follower_id || "");
-      setCallCenterId(opportunity.call_center_id || "");
-      setCompanyName(opportunity.company_name || "");
-      setOppTags(opportunity.tags || []);
-      setProductLineId(opportunity.product_line_id || null);
-      setPackageId(opportunity.package_id || null);
-      setTab((initialTab as Tab) || "details");
-      setNewNote("");
-      setChangingContact(false);
-      setShowNewContactForm(false);
-      setPendingContactId(null);
-      lastSyncedContactFieldsRef.current = "";
-      lastSyncedOppFieldsRef.current = "";
+  const recapitoMail = useDebounce((showNewContactForm ? newContactEmail : contactEmail).trim().toLowerCase(), 450);
+  const recapitoTel = useDebounce((showNewContactForm ? newContactPhone : contactPhone).trim(), 450);
+  const duplicati = useQuery({
+    queryKey:["opp-duplicati",companyId,user?.id,viewAsUserId,recapitoMail,recapitoTel,opportunity.contact_id,showNewContactForm],
+    enabled:!!companyId && canEditContact && !pendingContactId && (permissions.isAdmin || permissions.canViewMarketingContacts) &&
+      (recapitoMail.includes("@") || recapitoTel.replace(/\D/g,"").length >= 7),
+    queryFn:async()=>{
+      const cerca = () => {
+        const q = supabase.from("marketing_contacts").select("id").eq("company_id",companyId!).is("deleted_at",null).limit(2);
+        return !showNewContactForm && opportunity.contact_id ? q.neq("id",opportunity.contact_id) : q;
+      };
+      const numeri = [...new Set([recapitoTel,recapitoTel.replace(/[ ()-]/g,"")])];
+      const esiti = await Promise.all([
+        recapitoMail.includes("@") ? cerca().ilike("email",recapitoMail.replace(/[\\%_]/g,"\\$&")) : null,
+        recapitoTel.replace(/\D/g,"").length >= 7 ? cerca().in("phone",numeri) : null,
+      ]);
+      for (const r of esiti) if (r?.error) throw r.error;
+      return esiti.some(r=>r?.data?.length);
+    },
+  });
+  const {data:prossimoCompito}=useQuery({
+    queryKey:[...queryKeys.tasks.all,"opp-scadenza",companyId,user?.id,viewAsUserId,opportunity.id],
+    enabled:!!companyId && vedeAttivita,
+    queryFn:async()=>{
+      const {data,error}=await supabase.from("tasks").select("title,due_date")
+        .eq("company_id",companyId!).eq("opportunity_id",opportunity.id).neq("status","completata")
+        .order("due_date",{ascending:true,nullsFirst:false}).limit(1).maybeSingle();
+      if(error)throw error;
+      return data;
     }
-  }, [opportunity, initialTab]);
-
-  // Auto-sync: merge contact tags into opportunity if missing (safety net)
-  // Guard: only write if there are actually missing tags to avoid unnecessary DB writes
-  const lastSyncedTagsRef = useRef<string>("");
-  useEffect(() => {
-    if (!opportunity || !open || !companyId || !canEditOpportunity) return;
-    const contact = opportunity.marketing_contacts;
-    if (!contact?.tags?.length) return;
-    const oppTagsCurrent = normalizeTagList(opportunity.tags || []);
-    const contactTags = normalizeTagList(contact.tags);
-    const missing = getAddedTags(contactTags, oppTagsCurrent);
-    if (missing.length === 0) return;
-    // Prevent duplicate syncs for the same opportunity
-    const syncKey = `${opportunity.id}-${missing.sort().join(",")}`;
-    if (lastSyncedTagsRef.current === syncKey) return;
-    lastSyncedTagsRef.current = syncKey;
-    const merged = normalizeTagList([...oppTagsCurrent, ...contactTags]);
-    setOppTags(merged);
-    supabase
-      .from("marketing_opportunities")
-      .update({ tags: merged, updated_at: new Date().toISOString() })
-      .eq("id", opportunity.id)
-      .eq("company_id", companyId)
-      .then(() => {
-        queryClient.invalidateQueries({ queryKey: ["marketing-opportunities"] });
-      });
-  }, [opportunity?.id, open, queryClient, companyId, canEditOpportunity]);
-
-  // Sync contact custom field values - with guard to prevent infinite loop
-  useEffect(() => {
-    const serialized = JSON.stringify(contactFieldValues);
-    if (serialized === lastSyncedContactFieldsRef.current) return;
-    lastSyncedContactFieldsRef.current = serialized;
-    const map: Record<string, string> = {};
-    contactFieldValues.forEach((v: any) => { map[v.field_id] = v.value || ""; });
-    setContactCustomValues(map);
-  }, [contactFieldValues]);
-
-  // Sync opportunity custom field values - with guard to prevent infinite loop
-  useEffect(() => {
-    const serialized = JSON.stringify(oppFieldValues);
-    if (serialized === lastSyncedOppFieldsRef.current) return;
-    lastSyncedOppFieldsRef.current = serialized;
-    const map: Record<string, string> = {};
-    oppFieldValues.forEach((v: any) => { map[v.field_id] = v.value || ""; });
-    setOppCustomValues(map);
-  }, [oppFieldValues]);
-
+  });
+  const {data:propostaAperta}=useQuery({
+    queryKey:["quotes_by_contact",opportunity.contact_id,companyId,"opp-scadenza",user?.id,viewAsUserId,opportunity.id],
+    enabled:!!companyId && vedePreventivi && !!opportunity.contact_id,
+    queryFn:async()=>{
+      const {data,error}=await supabase.from("quotes").select("quote_number,status,expires_at,sent_at,viewed_at")
+        .eq("company_id",companyId!).eq("opportunity_id",opportunity.id).eq("contact_id",opportunity.contact_id)
+        .is("deleted_at",null).order("expires_at",{ascending:true,nullsFirst:false}).order("created_at",{ascending:false});
+      if(error)throw error;
+      return data?.find(q=>gruppoPreventivo(q.status)==="aperti") ?? null;
+    }
+  });
+  const [avvisoChiusura, setAvvisoChiusura] = useState("");
+  const chiaveBozza = ["eic","bozza",companyId,user?.id,viewAsUserId,opportunity.id,opportunity.contact_id].join(":");
+  const contenutoBozza = {name,newNote,modifiche,testoBozza,dataBozza,versione:iniziale.updated_at};
+  const [recuperabile,setRecuperabile] = useState<typeof contenutoBozza|null>(() => {
+    if (!user?.id || !canEditOpportunity || viewAsUserId) return null;
+    try {
+      const d = JSON.parse(sessionStorage.getItem(chiaveBozza) || "null");
+      return d && d.versione === iniziale.updated_at && typeof d.name === "string" && typeof d.newNote === "string" &&
+        d.modifiche && Object.values(d.modifiche).every(v=>typeof v==="string") ? d : null;
+    } catch { return null; }
+  });
+  function eliminaBozza(){
+    try { sessionStorage.removeItem(chiaveBozza); } catch { /* archivio non disponibile */ }
+    setRecuperabile(null);
+  }
+  function recuperaBozza(){
+    if(!recuperabile || !canEditOpportunity)return;
+    setName(recuperabile.name); setNewNote(recuperabile.newNote);
+    setModifiche(recuperabile.modifiche); setAzione(recuperabile.testoBozza); setDataAzione(recuperabile.dataBozza);
+    setBozza(true); setRecuperabile(null);
+    if(recuperabile.newNote)setTab("notes");
+  }
   // "now" catturato una volta al mount (lazy init) → niente Date.now() impuro in
   // render per il badge "ferma da Xgg". Va prima dell'early return (regole Hook).
   const [nowMs] = useState(() => Date.now());
 
   if (!opportunity) return null;
 
-  const contact = opportunity.marketing_contacts;
+  const contact = iniziale.marketing_contacts;
   const fullName = contact ? `${contact.first_name || ""} ${contact.last_name || ""}`.trim() : opportunity.name;
   const cityPart = contact?.city ? ` - ${contact.city}` : "";
   const pipelineName = pipelines.find((p: any) => p.id === opportunity.pipeline_id)?.name || "";
@@ -464,12 +540,70 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
   const fasiDellaPipelineScelta = (pipelines.find((p: any) => p.id === pipelineId)?.marketing_pipeline_stages ?? []) as Array<{ id: string; name: string; auto_status?: string | null }>;
   const fasiDisponibili = fasiDellaPipelineScelta.length > 0 ? fasiDellaPipelineScelta : stages;
 
-  const isSaving = updateOpp.isPending || updateContact.isPending || upsertContactFields.isPending || upsertOppFields.isPending;
-
-  const handleSave = async () => {
-    if (!canEditOpportunity && (canAssignOpportunity||canMoveOpportunity)) {
-      const changes={...(canAssignOpportunity?{assigned_to:assignedTo||null,follower_id:followerId||null,call_center_id:callCenterId||null}:{}),...(canMoveOpportunity?{stage_id:stageId,pipeline_id:pipelineId||opportunity.pipeline_id}:{})};
-      updateOpp.mutate({id:opportunity.id,...changes},{onSuccess:()=>onOpenChange(false)});return;
+  const isSaving = prenotando || salvataggio || updateOpp.isPending || updateContact.isPending || upsertOppFields.isPending;
+  const modificata = bozzaAgenda || bozza || testoBozza!==undefined || dataBozza!==undefined || !!newNote.trim() || !!pendingContactId || showNewContactForm || motivoToccato ||
+    !!Object.keys(campiContattoEdit).length || !!Object.keys(modifiche).length || [stageId,pipelineId,status,assignedTo,callCenterId,followerId,source,productLineId,packageId]
+    .some((v,i)=>(v||"")!==([iniziale.stage_id,iniziale.pipeline_id,iniziale.status,iniziale.assigned_to,iniziale.call_center_id,iniziale.follower_id,iniziale.source,iniziale.product_line_id,iniziale.package_id][i]||"")) ||
+    JSON.stringify(oppTags)!==JSON.stringify(iniziale.tags||[]);
+  const lascia=(url="")=>{
+    if(blocco.current || prenotando)return;
+    if(modificata){setUscita(url);return}
+    onOpenChange(false);
+    if(url)navigate(url);
+  };
+  const chiudi=()=>lascia();
+  const contattoStabile=!!opportunity.contact_id && !pendingContactId && !showNewContactForm && opportunity.contact_id===iniziale.contact_id;
+  const registra=canEditOpportunity && !!user?.id && !viewAsUserId && contattoStabile && !isSaving && !promemoria.isError && !promemoria.isLoading;
+  const apriEsito=(modo:ModalitaEsito)=>{
+    if(testoBozza!==undefined || dataBozza!==undefined){toast.info(tr("Salva prima la modifica alla prossima azione."));return}
+    setDialogo({modo,azione,data:dataAzione});
+  };
+  const handleSave = async (confermata = false) => {
+    if(bozzaAgenda){
+      setTab("appointments");
+      toast.info(tr("Prenota o scarta la bozza dell’appuntamento prima di aggiornare."));
+      return;
+    }
+    if(newNote.trim()){
+      setTab("notes");
+      toast.info(tr("Salva o cancella l’appunto in corso prima di aggiornare."));
+      return;
+    }
+    if (blocco.current) return;
+    blocco.current = true;
+    setSalvataggio(true);
+    setErrore("");
+    try {
+      if (confermata !== true && iniziale.status === "open" && ["won","lost","abandoned"].includes(status)) {
+        const attive = vedeAttivita ? await supabase.from("tasks").select("id",{count:"exact",head:true})
+          .eq("company_id",companyId!).eq("opportunity_id",opportunity.id).neq("status","completata") : null;
+        const avvisi = [
+          attive?.error ? tr("Attività non verificabili") : attive?.count ? tr("Attività aperte")+" · "+attive.count : "",
+          prossimo ? tr("Appuntamento in programma") : "",
+          richiamo(azione) ? tr("Richiamo ancora aperto") : "",
+        ].filter(Boolean);
+        if(avvisi.length){ setAvvisoChiusura(avvisi.join(" · ")); return; }
+      }
+      await salva();
+    } catch (e) {
+      setErrore(tr("Salvataggio incompleto. Alcune modifiche potrebbero essere già salvate. Controlla e riprova.") + (e instanceof Error ? " " + e.message : ""));
+    } finally {
+      blocco.current = false;
+      setSalvataggio(false);
+    }
+  };
+  const salva = async () => {
+    if (!canEditOpportunity && (canAssignOpportunity || canMoveOpportunity)) {
+      const changes = {
+        ...(canAssignOpportunity ? {assigned_to: assignedTo || null, follower_id: followerId || null, call_center_id: callCenterId || null} : {}),
+        ...(canMoveOpportunity ? {stage_id:stageId, pipeline_id:pipelineId || opportunity.pipeline_id} : {}),
+      };
+      const delta = Object.fromEntries(Object.entries(changes).filter(([k, v]) => v !== (iniziale[k] ?? null)));
+      if (Object.keys(delta).length) await updateOpp.mutateAsync({
+        id: opportunity.id, ...delta, aggiornamentoAtteso: versioneScheda.current, statoAtteso: iniziale.status, faseAttesa: iniziale.stage_id,
+      });
+      onOpenChange(false);
+      return;
     }
     if (!canEditOpportunity) {
       toast.error(tr("Non hai i permessi per modificare opportunità"));
@@ -479,7 +613,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
       toast.error(tr("Inserisci il nome dell'opportunità"));
       return;
     }
-    if (contact && !pendingContactId && !showNewContactForm && !contactFirstName.trim()) {
+    if (canEditContact && contact && !pendingContactId && !showNewContactForm && !contactFirstName.trim()) {
       toast.error(tr("Il nome del contatto non può restare vuoto"));
       return;
     }
@@ -495,6 +629,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
     const motivoCategoria = motivoCategoriaAttuale || null;
     const motivoDettaglio = motivoDettaglioAttuale || null;
     if ((status === "lost" || status === "abandoned") && !motivoCategoria && !motivoDettaglio) {
+      setMotivoToccato(true);
       setPendingLostStatus(status);
       riprendiSalvataggio.current = true;
       setShowLostDialog(true);
@@ -505,8 +640,26 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
       toast.error(tr("Il valore economico deve essere un numero positivo"));
       return;
     }
+    if (definizioni.isError || lettura.isError || definizioni.isLoading || lettura.isLoading) return;
+    const problema = verifica(campiVisibili.filter(c => c.field_type !== "file"), oppCustomValues);
+    if (problema) { setHideEmpty(false); setTab("details"); setErrore(problema); return; }
+    const daScrivere=campiCondivisi.filter(c=>c.id in campiContattoEdit);
+    if(daScrivere.length){
+      const erroreCampo=verifica(daScrivere,campiContattoEdit);
+      if(erroreCampo){setErrore(erroreCampo);return;}
+      if(!canEditContact || !contattoStabile || erroreValoriContatto || erroreDefContatto || leggeValoriContatto){
+        setErrore(tr("Controlla il contatto prima di salvare i campi condivisi."));return;
+      }
+    }
+    const percentuale = probabilita === "" ? null : Number(probabilita);
+    if (percentuale !== null && (!Number.isInteger(percentuale) || percentuale < 0 || percentuale > 100)) {
+      setErrore(tr("Inserisci una probabilità intera tra 0 e 100.")); return;
+    }
+    if (showNewContactForm && (!canEditContact || !newContactName.trim() || !(newContactEmail.trim() || newContactPhone.trim()))) {
+      setErrore(tr("Per creare il contatto indica il nome e almeno un recapito.")); return;
+    }
     // Handle new contact creation if pending
-    let finalContactId = pendingContactId || opportunity.contact_id;
+    let finalContactId = pendingContactId || iniziale.contact_id;
 
     if (showNewContactForm && newContactName.trim()) {
       const nameParts = newContactName.trim().split(" ");
@@ -527,52 +680,38 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
 
       if (error) { toast.error(error.message); return; }
       finalContactId = newContact.id;
+      handleSelectExistingContact({...newContact, first_name:firstName, last_name:lastName, email:newContactEmail, phone:newContactPhone});
     }
 
-    // 2. Update contact base fields if changed (only if not changing contact)
-    if (!pendingContactId && !showNewContactForm && contact && (
-      contactFirstName.trim() !== (contact.first_name || "") ||
-      contactLastName.trim() !== (contact.last_name || "") ||
-      contactEmail !== (contact.email || "") ||
-      contactPhone !== (contact.phone || "") ||
-      contactCity !== (contact.city || "") ||
-      contactAddress !== ((contact as any).address || "") ||
-      contactProvince !== ((contact as any).province || "") ||
-      contactRegion !== ((contact as any).region || "")
-    )) {
-      updateContact.mutate({
-        id: contact.id,
-        first_name: contactFirstName.trim(),
-        last_name: contactLastName.trim() || null,
-        email: contactEmail.trim().toLowerCase() || null,
-        phone: contactPhone.trim() ? cleanPhone(contactPhone) : null,
-        city: contactCity || null,
-        address: contactAddress.trim() || null,
-        province: contactProvince.trim() || null,
-        region: contactRegion || null,
-      });
+    if (canEditContact && !pendingContactId && !showNewContactForm && contact) {
+      const cambiamenti: Record<string, string | null> = {};
+      const campo = (chiave: string, testo: string, normalizzato = testo.trim()) => {
+        if (testo !== (contact[chiave] ?? "")) cambiamenti[chiave] = normalizzato || null;
+      };
+      campo("first_name", contactFirstName);
+      campo("last_name", contactLastName);
+      campo("email", contactEmail, contactEmail.trim().toLowerCase());
+      campo("phone", contactPhone, contactPhone.trim() ? cleanPhone(contactPhone) : "");
+      for(const [key,val] of Object.entries({city:cityEdit,address:addressEdit,province:provinceEdit,region:regionEdit})){
+        if(val!==undefined && val.trim()!==(baseGeo?.[key]??"")) cambiamenti[key]=val.trim()||null;
+      }
+      if (Object.keys(cambiamenti).length) {
+        await updateContact.mutateAsync({ id: contact.id, ...cambiamenti });
+      }
     }
 
-    // 3. Upsert contact custom field values
-    const contactFieldsToUpsert = Object.entries(contactCustomValues)
-      .filter(([fieldId, val]) => {
-        const original = contactFieldValues.find((v: any) => v.field_id === fieldId);
-        return (original?.value || "") !== val;
-      })
-      .map(([field_id, value]) => ({ contact_id: finalContactId, field_id, value: value || null }));
-    if (contactFieldsToUpsert.length) upsertContactFields.mutate(contactFieldsToUpsert);
+    if(daScrivere.length){
+      const {data,error}=await supabase.from("marketing_contact_field_values").upsert(
+        daScrivere.map(c=>({contact_id:iniziale.contact_id,field_id:c.id,value:campiContattoEdit[c.id] || null})),
+        {onConflict:"contact_id,field_id"}).select("field_id");
+      if(error || data?.length!==daScrivere.length)throw new Error(tr("Campi del contatto non confermati"));
+      void queryClient.invalidateQueries({queryKey:queryKeys.customFields.all});
+    }
+    const righe = campiVisibili.filter(c => c.field_type !== "file" && c.id in modifiche)
+      .map(c => ({ opportunity_id: opportunity.id, field_id:c.id, value:modifiche[c.id] || null }));
+    if (righe.length) await upsertOppFields.mutateAsync(righe);
 
-    // 4. Upsert opportunity custom field values
-    const oppFieldsToUpsert = Object.entries(oppCustomValues)
-      .filter(([fieldId, val]) => {
-        const original = oppFieldValues.find((v: any) => v.field_id === fieldId);
-        return (original?.value || "") !== val;
-      })
-      .map(([field_id, value]) => ({ opportunity_id: opportunity.id, field_id, value: value || null }));
-    if (oppFieldsToUpsert.length) upsertOppFields.mutate(oppFieldsToUpsert);
-
-    // 1. Update opportunity (toast + close on success)
-    updateOpp.mutate({
+    const proposta: Record<string, unknown> = {
       id: opportunity.id,
       name: name.trim(), ...(canMoveOpportunity?{stage_id:stageId}:{}), status,
       // Spostamento in un'altra pipeline: senza questo la fase cambierebbe ma
@@ -582,31 +721,44 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
       source: source || null,
       ...(canAssignOpportunity ? { assigned_to: assignedTo || null, follower_id: followerId || null, call_center_id: callCenterId || null } : {}),
       company_name: companyName || null,
-      ...(status === "lost" ? { lost_reason_category: motivoCategoria, lost_reason: motivoDettaglio } : {}),
+      ...((status === "lost" || status === "abandoned") && motivoToccato ? {
+        lost_reason_category: motivoCategoria, lost_reason: motivoDettaglio, loss_reason: motivoDettaglio, competitor_won:competitorWon || null
+      } : {}),
+      expected_close_date: scadenza || null, probability: percentuale, ...(testoBozza!==undefined || dataBozza!==undefined ? {next_action: azione || null, next_action_date: dataAzione || null} : {}),
       tags: normalizeTagList(oppTags),
       contact_id: finalContactId,
       // Solo il CRM di piattaforma ha queste colonne valorizzate; per le aziende
       // clienti restano quelle che erano (null).
       ...(isPlatformCrm ? { product_line_id: productLineId, package_id: packageId } : {}),
-    }, {
-      onSuccess: async () => {
-        // Bidirectional tag sync: added tags → contact, removed tags → contact
-        const originalTags = normalizeTagList(opportunity.tags || []);
-        const savedTags = normalizeTagList(oppTags);
-        const addedTags = getAddedTags(savedTags, originalTags);
-        const removedTags = getRemovedTags(originalTags, savedTags);
-
-        if (addedTags.length > 0) {
-          await syncTagsToContact(finalContactId, addedTags, companyId);
-        }
-        for (const tag of removedTags) {
-          await removeTagFromContact(finalContactId, tag, companyId);
-        }
-        toast.success(tr("Opportunità aggiornata con successo"));
-        onOpenChange(false);
-      },
-      onError: (e: any) => toast.error(e.message || tr("Errore durante il salvataggio")),
-    });
+    };
+    // Non riscrivere valori rimasti invariati dopo un aggiornamento di un collega.
+    const delta = Object.fromEntries(Object.entries(proposta).filter(([k,v]) =>
+      k !== "id" && JSON.stringify(v) !== JSON.stringify(iniziale[k] ?? (k === "tags" ? [] : null))));
+    if (testoBozza!==undefined || dataBozza!==undefined) {
+      delta.next_action=azione || null;
+      delta.next_action_date=dataAzione || null;
+    }
+    if (delta.status === "lost") {
+      delta.lost_reason_category = motivoCategoria;
+      delta.lost_reason = motivoDettaglio;
+    }
+    if (Object.keys(delta).length) {
+      await updateOpp.mutateAsync({ id: opportunity.id, ...delta, aggiornamentoAtteso: versioneScheda.current, ...versione.current });
+      // Se la sincronizzazione dei tag fallisce, un secondo tentativo parte dallo stato confermato.
+      versioneScheda.current = undefined;
+      versione.current = { statoAtteso: status, faseAttesa: stageId };
+      void queryClient.invalidateQueries({queryKey:["sales-os"]});
+    }
+    if (canEditContact && finalContactId && delta.tags) {
+      const prima = normalizeTagList(iniziale.tags || []);
+      const dopo = normalizeTagList(oppTags);
+      const aggiunti = getAddedTags(dopo, prima);
+      if (aggiunti.length) await syncTagsToContact(finalContactId, aggiunti, companyId);
+      for (const tag of getRemovedTags(prima, dopo)) await removeTagFromContact(finalContactId, tag, companyId);
+    }
+    eliminaBozza();
+    toast.success(tr("Opportunità aggiornata con successo"));
+    onOpenChange(false);
   };
 
   // Sales OS: intercetta status → lost/abandoned per mostrare dialog motivo
@@ -649,11 +801,11 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
 
   const handleAddNote = () => {
     if (!newNote.trim()) return;
-    if (!canEditOpportunity) {
+    if (!canEditContact) {
       toast.error(tr("Non hai i permessi per aggiungere appunti"));
       return;
     }
-    addNote.mutate({ opportunityId: opportunity.id, contactId: opportunity.contact_id, content: newNote.trim() }, { onSuccess: () => setNewNote("") });
+    addNote.mutate({ opportunityId: opportunity.id, contactId: opportunity.contact_id, content: newNote.trim() }, { onSuccess: () => { setNewNote(""); eliminaBozza(); } });
   };
 
   const handleSelectExistingContact = (c: any) => {
@@ -671,36 +823,6 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
     setShowNewContactForm(false);
   };
 
-  const renderCustomField = (field: any, values: Record<string, string>, setValues: (v: Record<string, string>) => void) => {
-    const val = values[field.id] || "";
-    if (hideEmpty && !val && tab === "details") return null;
-
-    const onChange = (newVal: string) => setValues({ ...values, [field.id]: newVal });
-
-    return (
-      <div key={field.id} className="space-y-1">
-        <Label className="text-xs text-muted-foreground">{field.name}</Label>
-        {field.field_type === "select" ? (
-          <Select value={val || "none"} onValueChange={(v) => onChange(v === "none" ? "" : v)}>
-            <SelectTrigger className="h-10 sm:h-8 text-sm"><SelectValue placeholder={tr("Seleziona...")} /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">—</SelectItem>
-              {(field.options || []).map((opt: string) => <SelectItem key={opt} value={opt}>{opt}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        ) : field.field_type === "number" ? (
-          <Input value={val} onChange={(e) => onChange(e.target.value)} type="number" className="h-10 sm:h-8 text-sm" />
-        ) : field.field_type === "date" ? (
-          <Input value={val} onChange={(e) => onChange(e.target.value)} type="date" className="h-10 sm:h-8 text-sm" />
-        ) : field.field_type === "textarea" ? (
-          <Textarea value={val} onChange={(e) => onChange(e.target.value)} rows={2} className="text-sm" />
-        ) : (
-          <Input value={val} onChange={(e) => onChange(e.target.value)} className="h-10 sm:h-8 text-sm" />
-        )}
-      </div>
-    );
-  };
-
   // Una nota sola: il registro (marketing_contact_notes), con data e autore.
   // Gli archivi erano due — c'era anche il campo della scheda
   // (marketing_opportunities.notes), che riempiono i flussi automatici: moduli,
@@ -709,7 +831,9 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
   // vuoto, così qui si conta e si legge un posto solo — comprese le 11.330
   // opportunità importate da GHL, che sembravano senza note.
   const totaleNote = notes.length;
-  const ultimaNotaRegistro = (notes as any[])[0] ?? null;
+  const pertinenti=notes.filter(n=>!n.opportunity_id || n.opportunity_id===opportunity.id);
+  const elencate=tuttoStorico ? notes : pertinenti;
+  const ultimaNotaRegistro=pertinenti[0] ?? null;
 
   // La scheda in formato A4 (si stampa con il bottone «Stampa» o con Ctrl/Cmd+P).
   const schedaStampa = costruisciSchedaStampa({
@@ -719,7 +843,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
       nome: contactFirstName, cognome: contactLastName, email: contactEmail, telefono: contactPhone,
       indirizzo: contactAddress, citta: contactCity, provincia: contactProvince, regione: contactRegion,
     },
-    campiContatto: contactCustomFieldDefs as Array<{ id: string; name: string; field_type?: string | null }>,
+    campiContatto: campiCondivisi as Array<{ id: string; name: string; field_type?: string | null }>,
     valoriContatto: contactCustomValues,
     pipeline: (pipelines as Array<{ id: string; name: string }>).find((p) => p.id === pipelineId)?.name ?? "",
     fase: stages.find((st) => st.id === stageId)?.name ?? "",
@@ -731,12 +855,12 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
     azienda: companyName,
     fonte: source,
     etichette: oppTags,
-    campiOpportunita: oppCustomFields as Array<{ id: string; name: string; field_type?: string | null }>,
+    campiOpportunita: campiVisibili as Array<{ id: string; name: string; field_type?: string | null }>,
     valoriOpportunita: oppCustomValues,
-    probabilita: opportunity.probability ?? null,
-    chiusuraPrevista: opportunity.expected_close_date ?? null,
-    prossimaAzione: opportunity.next_action ?? null,
-    dataProssimaAzione: opportunity.next_action_date ?? null,
+    probabilita: probabilita === "" ? null : Number(probabilita),
+    chiusuraPrevista: scadenza ?? null,
+    prossimaAzione: azione ?? null,
+    dataProssimaAzione: dataAzione ?? null,
     motivoPerdita: motivoPerditaScritto,
     note: (notes as any[]).map((n) => ({
       created_at: n.created_at,
@@ -748,34 +872,90 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
 
   const sidebarTabs: { key: Tab; label: string; mobileLabel?: string; icon: React.ReactNode; enabled: boolean }[] = [
     { key: "details", label: tr("Dettagli dell'opportunità"), mobileLabel: tr("Dettagli"), icon: <FileText className="h-4 w-4" />, enabled: true },
-    { key: "appointments", label: tr("Prenota/aggiorna appuntamento"), mobileLabel: tr("Appuntamento"), icon: <CalendarDays className="h-4 w-4" />, enabled: true },
+    { key: "appointments", label: tr("Prenota/aggiorna appuntamento"), mobileLabel: tr("Appuntamento"), icon: <CalendarDays className="h-4 w-4" />, enabled: vedeAgenda },
     { key: "registro", label: tr("Registro attività"), mobileLabel: tr("Registro"), icon: <History className="h-4 w-4" />, enabled: true },
-    { key: "activities", label: tr("Attività"), icon: <Activity className="h-4 w-4" />, enabled: true },
+    { key: "activities", label: tr("Attività"), icon: <Activity className="h-4 w-4" />, enabled: vedeAttivita },
     { key: "notes", label: totaleNote ? tr("Appunti ({n})", { n: totaleNote }) : tr("Appunti"), mobileLabel: totaleNote ? tr("Appunti {n}", { n: totaleNote }) : tr("Appunti"), icon: <StickyNote className="h-4 w-4" />, enabled: true },
     { key: "documents", label: tr("Documenti"), icon: <Folder className="h-4 w-4" />, enabled: true },
     // Nel CRM di piattaforma non si fanno preventivi con i preventivatori: niente scheda.
-    ...(isPlatformCrm ? [] : [{ key: "quotes" as Tab, label: tr("Preventivi"), icon: <FileText className="h-4 w-4" />, enabled: true }]),
+    ...(!vedePreventivi ? [] : [{ key: "quotes" as Tab, label: tr("Preventivi"), icon: <FileText className="h-4 w-4" />, enabled: true }]),
     // Sopralluoghi nelle Vendite (piano sopralluoghi, lotto 3): commerciale e tecnico della trattativa.
     ...(isPlatformCrm || !isFeatureEnabled("surveys_module") || !permissions.canViewSopralluoghi ? [] : [{ key: "sopralluoghi" as Tab, label: tr("Sopralluoghi"), icon: <ClipboardCheck className="h-4 w-4" />, enabled: true }]),
   ];
 
   const searchTrimmed = contactSearch.trim();
+  const [oggi,ora] = oraRoma(nowMs);
+  const prossimo = vedeAgenda && contattoStabile && appuntamentiScheda.find(a=>!a.is_completed &&
+    !["annullato","completato","cancelled","canceled"].includes(a.status || "") &&
+    (a.appointment_date>oggi || (a.appointment_date===oggi && (a.appointment_end_time || a.appointment_time || "23:59").slice(0,5)>=ora)));
+  const recapito = [contactAddress,contactCity,contactProvince].filter(Boolean).join(", ");
+  const prossimaVisita = prossimo && <button type="button" className="w-full text-left rounded-xl border border-blue-200 bg-blue-50 text-blue-900 p-3 text-sm dark:bg-blue-950 dark:text-blue-100" onClick={()=>setTab("appointments")}>
+    <span className="flex items-center gap-2 text-xs font-semibold"><CalendarDays className="h-4 w-4"/>{tr("Prossimo appuntamento")}</span>
+    <strong className="block my-1 break-words">{prossimo.title || tr("Appuntamento")}</strong>
+    {prossimo.appointment_date.split("-").reverse().join("/")} · {prossimo.appointment_time?.slice(0,5) || tr("Ora da definire")}
+    <span className="block text-xs mt-1">{nomiStaff.get(prossimo.assigned_to || "")}</span>
+  </button>;
+  const orario=richiamo(azione) ? azione.split(" · ")[1] : "";
+  const scaduta=!!dataAzione && (dataAzione<oggi || (dataAzione===oggi && !!orario && orario<ora));
+  const impegni = [
+    ...(prossimo && !azione ? [{tab:"appointments" as const, data:prossimo.appointment_date, titolo:prossimo.title || tr("Appuntamento")}] : []),
+    ...(vedeAttivita && prossimoCompito ? [{tab:"activities" as const, data:prossimoCompito.due_date?.slice(0,10), titolo:prossimoCompito.title}] : []),
+    ...(vedePreventivi && propostaAperta && contattoStabile ? [{tab:"quotes" as const, data:propostaAperta.expires_at?.slice(0,10),
+      titolo:[tr(propostaAperta.viewed_at?"Ricontatta il cliente sul preventivo":propostaAperta.sent_at?"Verifica preventivo":"Prepara preventivo"),propostaAperta.quote_number].filter(Boolean).join(" ")}] : []),
+  ].sort((a,b)=>(a.data || "9999").localeCompare(b.data || "9999"));
+  const banner = <div className={cn("flex items-center flex-wrap gap-2 rounded-xl border p-3 mb-4",scaduta?"bg-destructive/5 border-destructive/30":"bg-orange-50 border-orange-200 dark:bg-orange-950/30")}>
+    <Clock3 className={cn("w-5 h-5", scaduta ? "text-destructive" : "text-orange-700")}/>
+    <div className="flex-1 min-w-[145px] max-sm:basis-[80%] text-sm">
+      <div className={cn("text-xs font-semibold mb-1",scaduta?"text-destructive":"text-orange-800 dark:text-orange-200")}>
+        {scaduta ? tr("In ritardo") : richiamo(azione) ? tr("Da richiamare") : tr("Prossima azione")}
+        {dataAzione && " · "+(dataAzione===oggi?tr("Oggi"):dataAzione.split("-").reverse().join("/"))}
+        {orario && " "+tr("alle")+" "+orario}
+      </div>
+      <strong className="break-words">{richiamo(azione)?[fullName,azione.split(" · ")[2] && tr("Chi richiama")+" · "+azione.split(" · ")[2]].filter(Boolean).join("  /  "):azione || impegni[0]?.titolo || tr("Nessuna attività pianificata")}</strong>
+    </div>
+    {!azione && impegni[0] && <Button variant="outline" size="sm" className={impegni[0].data && impegni[0].data<oggi?"text-destructive":"text-primary"} onClick={()=>setTab(impegni[0].tab)}>
+      {tr("Apri")}{impegni[0].data && " · "+impegni[0].data.split("-").reverse().join("/")}
+    </Button>}
+    {registra && <>
+      {richiamo(azione)&&<Button size="sm" variant="ghost" className="text-emerald-700 dark:text-emerald-300" onClick={()=>apriEsito("complete")}>{tr("Fatto")}</Button>}
+      <Button size="sm" variant="outline" onClick={()=>apriEsito("schedule")}>{tr(richiamo(azione)?"Sposta":"Pianifica richiamo")}</Button>
+      <Button size="sm" onClick={()=>apriEsito("log")}>{tr("Registra esito")}</Button>
+    </>}
+    {(azione || impegni.length>1) && impegni.length>0 && <div className="flex flex-wrap gap-2 w-full">
+      {impegni.slice(azione?0:1).map(i=><button type="button" key={i.tab} className={cn("text-xs text-left rounded-md border bg-background px-2 py-1.5 break-words",
+        i.data && i.data<oggi ? "text-destructive border-destructive/30":"text-primary border-blue-200")} onClick={()=>setTab(i.tab)}>
+        {i.data && i.data<oggi && tr("In ritardo")+" · "}{i.titolo}{i.data && " · "+i.data.split("-").reverse().join("/")} ↗
+      </button>)}
+    </div>}
+    {promemoria.isError && <Button variant="outline" onClick={()=>void promemoria.refetch()}>{tr("Richiamo non verificato · Riprova")}</Button>}
+  </div>;
+  const copiaNumero = <button className="ml-auto text-primary flex items-center gap-1 text-xs" onClick={async()=>{
+    try{await navigator.clipboard.writeText(contactPhone);toast.success(tr("Numero copiato"))}
+    catch{toast.error(tr("Seleziona il numero e copialo manualmente."))}
+  }}><Copy className="w-3 h-3"/>{tr("Copia")}</button>;
+  const azioni = contattoStabile && <div className={cn("grid gap-1.5 [&>button]:px-2 [&>button]:text-xs",contactPhone && puoChiamare && centralino?"grid-cols-2":"grid-cols-[1fr_1.25fr_0.7fr]")}>
+    {contactPhone && puoChiamare && centralino && <Button size="sm" variant="outline" disabled={softphone?.status!=="idle"} onClick={()=>softphone?.startCall(contactPhone,{name:fullName,contactId:opportunity.contact_id})}><Phone className="h-4 w-4"/>{tr("Chiama")}</Button>}
+    {canEditOpportunity && !viewAsUserId && contactEmail && <Button size="sm" variant="outline" onClick={()=>setQuickSend({open:true,channel:"email"})}><Mail className="h-4 w-4"/>{tr("Email")}</Button>}
+    {canEditOpportunity && !viewAsUserId && contactPhone && <><Button size="sm" variant="outline" onClick={()=>setQuickSend({open:true,channel:"whatsapp"})}><MessageCircle className="h-4 w-4"/>WhatsApp</Button>
+    <Button size="sm" variant="outline" onClick={()=>setQuickSend({open:true,channel:"sms"})}>SMS</Button></>}
+    {registra && <Button size="sm" variant="outline" className={cn("col-span-full w-full text-primary",(tab==="details"||tab==="activities")&&"max-lg:hidden")} onClick={()=>apriEsito("log")}><PhoneOutgoing className="h-4 w-4"/>{tr("Registra chiamata")}</Button>}
+  </div>;
 
   return (
     <>
     {open && <OpportunityPrintSheet scheda={schedaStampa} />}
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={o => { if (!o) chiudi(); }}>
       {/* Altezza FISSA su desktop (21/09/2026): con sm:h-auto il pop-up si
           stringeva e si allungava a ogni sezione — Note e Attività corte,
           Dettagli lunga — e la barra laterale saltava. Ora ogni sezione scorre
           dentro lo stesso riquadro. Su telefono resta a tutto schermo. */}
-      <DialogContent className="w-screen h-[100dvh] max-w-none max-h-[100dvh] rounded-none sm:w-full sm:max-w-5xl sm:h-[min(88vh,880px)] sm:max-h-[92vh] sm:rounded-lg flex flex-col p-0 gap-0 [&>button]:hidden">
+      <DialogContent className="w-screen h-[100dvh] max-w-none max-h-[100dvh] rounded-none sm:w-[96vw] sm:max-w-[1190px] overflow-hidden sm:h-[min(88vh,880px)] sm:max-h-[92vh] sm:rounded-lg flex flex-col p-0 gap-0 [&>button]:hidden">
         {/* Header */}
         <div className="sticky top-0 z-10 bg-background px-3 sm:px-6 pt-3 sm:pt-5 pb-2 sm:pb-3 border-b sm:border-b-0">
           <div className="flex flex-wrap items-start gap-2 pr-1">
             <button
               type="button"
-              onClick={() => onOpenChange(false)}
+              onClick={chiudi}
               className="sm:hidden shrink-0 -ml-1 mt-0.5 h-9 w-9 inline-flex items-center justify-center rounded-full hover:bg-muted active:bg-muted/70 transition-colors"
               aria-label={tr("Chiudi")}
             >
@@ -784,7 +964,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <DialogTitle className="text-[15px] sm:text-lg font-semibold leading-tight truncate max-w-full">
-                  <span className="hidden sm:inline">{tr("Modifica")} "</span>{fullName}{cityPart}<span className="hidden sm:inline">"</span>
+                  {name || fullName} <Badge variant="secondary">{tr(STATUS_OPTIONS.find(s=>s.value===status)?.label ?? status)}</Badge>
                 </DialogTitle>
                 {/* SALES OS: Badge opportunità ferma */}
                 {(() => {
@@ -798,70 +978,14 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                 })()}
               </div>
               <DialogDescription className="hidden sm:block text-xs text-muted-foreground mt-0.5">
-                {tr("Aggiorna dettagli, attività, appunti e appuntamenti dell'opportunità.")}
+                {[fullName+cityPart,pipelineName,source,canSeeValue&&value?Number(value).toLocaleString("it-IT",{style:"currency",currency:"EUR"}):""].filter(Boolean).join(" · ")}
               </DialogDescription>
             </div>
-            {/* Trigger rapidi contatto: chiama (centralino) · email · whatsapp */}
-            {opportunity.contact_id && (
-              // Mobile: chiama, scrivi, registra chiamata e appuntamento a icona;
-              // «Preventivo» riempie il resto della riga.
-              <div className="flex items-center gap-0.5 shrink-0 mt-1 w-full overflow-x-auto scrollbar-none [&>*]:shrink-0 sm:mt-0 sm:w-auto sm:overflow-visible max-sm:gap-1">
-                {contactPhone && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (softphone) softphone.startCall(contactPhone, { name: fullName, contactId: opportunity.contact_id });
-                      else window.open(`tel:${contactPhone}`, "_self");
-                    }}
-                    className="tap-compact h-9 w-9 sm:h-8 sm:w-8 inline-flex items-center justify-center rounded-md text-muted-foreground hover:bg-emerald-50 hover:text-emerald-600 transition-colors"
-                    aria-label={tr("Chiama contatto")}
-                    title={tr("Chiama {contactPhone}", { contactPhone: String(contactPhone ?? "") })}
-                  >
-                    <Phone className="h-4 w-4" />
-                  </button>
-                )}
-                {contactEmail && (
-                  <button
-                    type="button"
-                    onClick={() => setQuickSend({ open: true, channel: "email" })}
-                    className="tap-compact h-9 w-9 sm:h-8 sm:w-8 inline-flex items-center justify-center rounded-md text-muted-foreground hover:bg-violet-50 hover:text-violet-600 transition-colors"
-                    aria-label={tr("Invia email")}
-                    title={tr("Email a {contactEmail}", { contactEmail: String(contactEmail ?? "") })}
-                  >
-                    <Mail className="h-4 w-4" />
-                  </button>
-                )}
-                {contactPhone && (
-                  <button
-                    type="button"
-                    onClick={() => setQuickSend({ open: true, channel: "whatsapp" })}
-                    className="tap-compact h-9 w-9 sm:h-8 sm:w-8 inline-flex items-center justify-center rounded-md text-muted-foreground hover:bg-emerald-50 hover:text-emerald-600 transition-colors"
-                    aria-label={tr("Invia SMS o WhatsApp")}
-                    title={tr("Invia SMS o WhatsApp")}
-                  >
-                    <MessageCircle className="h-4 w-4" />
-                  </button>
-                )}
-                <LogCallButton
-                  companyId={companyId}
-                  contactId={opportunity.contact_id}
-                  userId={user?.id}
-                  opportunityId={opportunity.id}
-                  className="h-9 sm:h-8 tap-compact max-sm:w-9 max-sm:!border-0 max-sm:bg-transparent max-sm:px-0 max-sm:text-muted-foreground"
-                />
-                {/* Mobile: l'appuntamento a icona, la scheda «Appuntamento» non sta nella fila. */}
-                <button
-                  type="button"
-                  onClick={() => setTab("appointments")}
-                  className="tap-compact sm:hidden h-9 w-9 inline-flex items-center justify-center rounded-md text-muted-foreground active:bg-muted"
-                  aria-label={tr("Appuntamento")}
-                >
-                  <CalendarDays className="h-4 w-4" />
-                </button>
-                <span className="mx-0.5 hidden sm:block h-5 w-px bg-border" aria-hidden />
+            <div className="flex gap-2 items-center max-sm:w-full">
+                {vedeAgenda && <Button size="sm" variant="outline" onClick={()=>setTab("appointments")}><CalendarDays className="w-4 h-4"/>{tr("Appuntamento")}</Button>}
                 {/* Crea preventivo direttamente dal deal — link contatto/opportunità preservato.
                     Non nel CRM di piattaforma: lì si vendono servizi, non preventivi di cantiere. */}
-                {!isPlatformCrm && (
+                {vedePreventivi && (permissions.isAdmin || permissions.canEditPreventivi) && contattoStabile && canEditOpportunity && (
                   <NewPreventivoMenu
                     opportunityId={opportunity.id}
                     contactId={opportunity.contact_id ?? null}
@@ -871,7 +995,6 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                   />
                 )}
               </div>
-            )}
             {/* Solo da computer: sul telefono non serve e ruba spazio. Solo l'icona, il nome sta nel suggerimento. */}
             <Button
               type="button"
@@ -886,7 +1009,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
             </Button>
             <button
               type="button"
-              onClick={() => onOpenChange(false)}
+              onClick={chiudi}
               className="hidden sm:inline-flex shrink-0 h-8 w-8 items-center justify-center rounded-md hover:bg-muted transition-colors"
               aria-label={tr("Chiudi")}
             >
@@ -897,11 +1020,10 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
 
         <Separator />
 
-        <div className="flex flex-col sm:flex-row flex-1 min-h-0">
-          {/* Sidebar — vertical su desktop, tabs orizzontali su mobile */}
-          <div className="sm:w-[200px] sm:border-r border-b sm:border-b-0 bg-muted/20 py-1 sm:py-2 shrink-0 overflow-x-auto sm:overflow-x-visible">
-            <div className="flex sm:flex-col gap-0.5 sm:gap-0 px-1 sm:px-0 scrollbar-none">
-              {sidebarTabs.map((t) => (
+        <div className="flex flex-col flex-1 min-h-0">
+          <div className="border-b shrink-0 overflow-x-auto">
+            <div className="flex px-3 sm:justify-between min-w-max">
+              {sidebarTabs.filter(t=>t.enabled).map((t) => (
                 <button
                   key={t.key}
                   onClick={() => {
@@ -910,11 +1032,11 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                   }}
                   // Mobile: tre schede a tutta larghezza (Dettagli, Registro,
                   // Appunti); le altre sette scorrevano di lato fuori schermo.
-                  className={`shrink-0 sm:w-full flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 text-xs whitespace-nowrap sm:whitespace-normal transition-colors text-left rounded-lg sm:rounded-none tap-compact max-sm:flex-1 max-sm:justify-center max-sm:py-2 ${
+                  className={`shrink-0 flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 text-xs whitespace-nowrap sm:whitespace-normal transition-colors text-left rounded-lg sm:rounded-none tap-compact max-sm:flex-1 max-sm:justify-center max-sm:py-2 ${
                     MOBILE_TABS.has(t.key) ? "" : "max-sm:hidden"
                   } ${
                     tab === t.key
-                      ? "bg-primary/10 text-primary font-medium sm:border-r-2 sm:border-primary border-b-2 sm:border-b-0 border-primary"
+                      ? "bg-primary/10 text-primary font-medium border-b-2 border-primary"
                       : "text-muted-foreground hover:bg-muted/50"
                   } ${!t.enabled ? "opacity-50" : ""}`}
                   aria-label={t.label}
@@ -922,21 +1044,33 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                 >
                   <span className="max-sm:hidden">{t.icon}</span>
                   <span className="leading-tight sm:hidden">{t.mobileLabel || t.label}</span>
-                  <span className="leading-tight hidden sm:inline">{t.label}</span>
+                  <span className="leading-tight hidden sm:inline">{t.key==="details"?tr("Riepilogo"):t.key==="appointments"?tr("Appuntamenti"):t.key==="registro"?tr("Cronologia"):t.label}</span>
                 </button>
               ))}
             </div>
           </div>
 
           {/* Content */}
-          <ScrollArea className="flex-1">
-            <div className="p-4 sm:p-5">
+          <div className="flex flex-1 min-h-0">
+          <ScrollArea key={tab} className={cn("flex-1 min-w-0",tab==="appointments" && contattoStabile && !!companyId && "hidden")}>
+            <div className="px-4 pt-3 lg:hidden">
+              {contactPhone && <div className="flex items-center text-sm mb-2 gap-2"><Phone className="h-4 w-4"/>{contactPhone}{copiaNumero}</div>}
+              {azioni}
+              {tab==="details" && <div className="mt-2">{prossimaVisita}</div>}
+            </div>
+            {recuperabile && !modificata && <div className="mx-4 mt-3 rounded-lg border p-3 flex flex-wrap items-center gap-2 text-sm">{tr("Bozza disponibile in questa scheda del browser")}
+              <Button size="sm" onClick={recuperaBozza}>{tr("Ripristina")}</Button>
+              <Button size="sm" variant="outline" onClick={eliminaBozza}>{tr("Elimina bozza")}</Button>
+            </div>}
+            {duplicati.data && tab==="details" && <p role="status" className="mx-4 mt-3 p-2 text-sm rounded-lg bg-orange-50 text-orange-900">{tr("Possibile duplicato. Un altro contatto usa questo telefono o questa email. Controlla prima di salvare.")}</p>}
+            {(tab==="details"||tab==="activities")&&<div className="px-4 sm:px-5 pt-4 -mb-5">{banner}</div>}
+            <div className="p-4 sm:p-5" ref={element => { if (element) element.inert = isSaving; }}>
               {tab === "details" && (
-                <div className="space-y-5 sm:space-y-6 max-lg:flex max-lg:flex-col max-lg:gap-4 max-lg:space-y-0 sm:max-lg:gap-6">
+                <div onChangeCapture={()=>setBozza(true)} className="flex flex-col gap-5">
                   {/* Contatto Dettagli — telefono e tablet: in fondo (prima vengono
                       fase, valore e prossima azione); sul telefono solo nome, email e
                       telefono, l'anagrafica completa è nella scheda contatto. */}
-                  <div className="max-lg:order-3">
+                  <details className="order-3 rounded-xl border p-4"><summary className="cursor-pointer font-semibold text-sm mb-2">{tr("Dati del contatto")} · {fullName}</summary>
                     <div className="flex items-center justify-between mb-2.5 sm:mb-3 gap-2">
                       <h3 className="text-sm font-semibold">{tr("Contatto")}</h3>
                       <label className="flex items-center gap-1.5 text-[11px] sm:text-xs text-muted-foreground cursor-pointer shrink-0 max-sm:hidden">
@@ -957,7 +1091,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                               {!pendingContactId && opportunity.contact_id ? (
                                 <button
                                   type="button"
-                                  onClick={() => { navigate(`${routePrefix}/contatti/${opportunity.contact_id}`); onOpenChange(false); }}
+                                  onClick={() => { lascia(`${routePrefix}/contatti/${opportunity.contact_id}`); }}
                                   className="group/clink inline-flex items-center gap-1 min-w-0 text-left hover:text-primary transition-colors"
                                   title={tr("Apri scheda contatto")}
                                 >
@@ -978,7 +1112,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                                 setShowNewContactForm(false);
                                 setPendingContactId(null);
                               }}
-                              aria-label={tr("Cambia contatto")}
+                              disabled={!canEditContact || bozzaAgenda || prenotando || !!Object.keys(campiContattoEdit).length} title={bozzaAgenda ? tr("Completa o scarta la bozza di appuntamento prima di cambiare contatto") : undefined} aria-label={tr("Cambia contatto")}
                             >
                               <RefreshCw className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
                               <span className="hidden sm:inline text-xs">{tr("Cambia")}</span>
@@ -1071,15 +1205,16 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                         </div>
                       )}
 
+                      <fieldset disabled={!canEditContact || !!pendingContactId} className="space-y-2 min-w-0">
                       {contact && !pendingContactId && !showNewContactForm && (
                         <div className="grid grid-cols-2 gap-2 max-sm:hidden">
                           <div className="space-y-1">
                             <Label className="text-xs text-muted-foreground">{tr("Nome")}</Label>
-                            <Input value={contactFirstName} onChange={(e) => setContactFirstName(e.target.value)} disabled={!canEditOpportunity} className="h-10 sm:h-8 text-sm" />
+                            <Input value={contactFirstName} onChange={(e) => setContactFirstName(e.target.value)} disabled={!canEditContact} className="h-10 sm:h-8 text-sm" />
                           </div>
                           <div className="space-y-1">
                             <Label className="text-xs text-muted-foreground">{tr("Cognome")}</Label>
-                            <Input value={contactLastName} onChange={(e) => setContactLastName(e.target.value)} disabled={!canEditOpportunity} className="h-10 sm:h-8 text-sm" />
+                            <Input value={contactLastName} onChange={(e) => setContactLastName(e.target.value)} disabled={!canEditContact} className="h-10 sm:h-8 text-sm" />
                           </div>
                         </div>
                       )}
@@ -1104,71 +1239,21 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                         </div>
                       )}
 
-                      {(!hideEmpty || contactAddress) && !showNewContactForm && (
-                        <div className="space-y-1 max-sm:hidden">
-                          <Label htmlFor="opp-contatto-indirizzo" className="text-xs text-muted-foreground">{tr("Indirizzo")}</Label>
-                          <CampoIndirizzo
-                            id="opp-contatto-indirizzo"
-                            value={contactAddress}
-                            onChange={setContactAddress}
-                            onScegli={(a) => {
-                              setContactAddress(a.via);
-                              if (a.citta) setContactCity(a.citta);
-                              // Provincia nuova: la regione si svuota e la ricalcola il trigger dalla provincia.
-                              if (a.provincia && a.provincia !== contactProvince.trim().toUpperCase()) {
-                                setContactProvince(a.provincia);
-                                setContactRegion("");
-                              }
-                            }}
-                            placeholder={tr("Via e numero civico")}
-                            className="h-10 sm:h-8 text-sm"
-                          />
-                        </div>
-                      )}
-
-                      {(!hideEmpty || contactCity) && !showNewContactForm && (
-                        <div className="space-y-1 max-sm:hidden">
-                          <Label className="text-xs text-muted-foreground">{tr("Città")}</Label>
-                          <Input value={contactCity} onChange={(e) => setContactCity(e.target.value)} className="h-10 sm:h-8 text-sm" />
-                          <p className="text-[10px] text-muted-foreground">{tr("Provincia e regione si compilano da sole dalla città.")}</p>
-                        </div>
-                      )}
-
-                      {(!hideEmpty || contactProvince || contactRegion) && !showNewContactForm && (
-                        <div className="grid grid-cols-2 gap-2 max-sm:hidden">
-                          <div className="space-y-1">
-                            <Label className="text-xs text-muted-foreground">{tr("Provincia")}</Label>
-                            <Input value={contactProvince} onChange={(e) => setContactProvince(e.target.value)} placeholder={tr("Es: RM")} className="h-10 sm:h-8 text-sm" />
-                          </div>
-                          <div className="space-y-1">
-                            <Label className="text-xs text-muted-foreground">{tr("Regione")}</Label>
-                            <Select value={contactRegion || "__none__"} onValueChange={(v) => setContactRegion(v === "__none__" ? "" : v)}>
-                              <SelectTrigger className="h-10 sm:h-8 text-sm"><SelectValue placeholder="—" /></SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="__none__">—</SelectItem>
-                                {REGION_OPTIONS.map((r) => (
-                                  <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </div>
-                      )}
+                      </fieldset>
                     </div>
-                  </div>
-
-                  <Separator className="max-lg:hidden" />
+                  </details>
 
                   {/* Opportunità Dettagli */}
-                  <div className="max-lg:order-1">
-                    <h3 className="text-sm font-semibold mb-2.5 sm:mb-3">{tr("Opportunità")}</h3>
+                  <div className="order-1">
+                    <h3 className="text-sm font-semibold mb-2.5 sm:mb-3">{tr("Trattativa")}</h3>
                     <div className="space-y-2.5 sm:space-y-3">
-                      <div className="space-y-1">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      <div className="space-y-1 col-span-2">
                         <Label className="text-xs text-muted-foreground">{tr("Nome opportunità")}</Label>
-                        <Input value={name} onChange={(e) => setName(e.target.value)} className="h-10 sm:h-8 text-sm" />
+                        <Input disabled={!canEditOpportunity} value={name} onChange={(e) => setName(e.target.value)} className="h-10 sm:h-8 text-sm" />
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
                         {/* Mobile no: la sequenza (pipeline) si cambia dal computer. */}
                         <div className="space-y-1 max-sm:hidden">
                           <Label className="text-xs text-muted-foreground">{tr("Sequenza")}</Label>
@@ -1176,11 +1261,14 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                             <Select
                               value={pipelineId}
                               onValueChange={(nuovaPipeline) => {
-                                setPipelineId(nuovaPipeline);
+
                                 // Cambiando pipeline la fase vecchia non esiste più:
                                 // si parte dalla prima della nuova.
                                 const fasi = (pipelines.find((p: any) => p.id === nuovaPipeline)?.marketing_pipeline_stages ?? []) as Array<{ id: string; name: string; auto_status?: string | null }>;
                                 const prima = fasi[0];
+                                if (!prima) return toast.error(tr("Questa sequenza non ha fasi."));
+                                if (!canEditOpportunity && ["lost", "abandoned"].includes(inferOpportunityStatusFromStage(prima, "open"))) return toast.error(tr("Serve il permesso di modifica per indicare il motivo della perdita."));
+                                setPipelineId(nuovaPipeline);
                                 if (prima) {
                                   setStageId(prima.id);
                                   setStatus(inferOpportunityStatusFromStage(prima, "open"));
@@ -1203,14 +1291,17 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                         <div className="space-y-1">
                           <Label className="text-xs text-muted-foreground">{tr("Fase")}</Label>
                           <Select disabled={!canMoveOpportunity} value={stageId} onValueChange={(newStageId) => {
-                            setStageId(newStageId);
+
                             // Auto-update status based on stage's auto_status
                             const targetStage = fasiDisponibili.find((s) => s.id === newStageId);
                             const statoDellaFase = inferOpportunityStatusFromStage(targetStage, "open");
                             // Una fase persa/abbandonata chiede subito il motivo, come il menu Stato.
                             if (statoDellaFase === "lost" || statoDellaFase === "abandoned") {
+                              if (!canEditOpportunity) return toast.error(tr("Serve il permesso di modifica per indicare il motivo della perdita."));
+                              setFaseInAttesa(newStageId);
                               apriMotivoPerdita(statoDellaFase);
                             } else {
+                              setStageId(newStageId);
                               setStatus(statoDellaFase);
                             }
                           }}>
@@ -1220,13 +1311,12 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                             </SelectContent>
                           </Select>
                         </div>
-                      </div>
 
                       {/* Stato e valore affiancati anche su telefono: due campi corti. */}
-                      <div className="grid grid-cols-2 gap-3">
+
                         <div className="space-y-1">
                           <Label className="text-xs text-muted-foreground">{tr("Stato")}</Label>
-                          <Select value={status} onValueChange={handleStatusChange}>
+                          <Select disabled={!canEditOpportunity} value={status} onValueChange={handleStatusChange}>
                             <SelectTrigger className={SELECT_TRIGGER_CLS}><SelectValue /></SelectTrigger>
                             <SelectContent>
                               {STATUS_OPTIONS.map((s) => (
@@ -1265,7 +1355,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                         </div>
                       )}
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div className="space-y-1">
                           <Label className="text-xs text-muted-foreground">{tr("Venditore")}</Label>
                           <Select disabled={!canAssignOpportunity} value={salespeople.some((s: any) => s.id === assignedTo) ? assignedTo : "none"} onValueChange={(v) => setAssignedTo(v === "none" ? "" : v)}>
@@ -1276,8 +1366,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                             </SelectContent>
                           </Select>
                         </div>
-                        {/* Mobile no: follower e call center si assegnano dal computer. */}
-                        <div className="space-y-1 max-sm:hidden">
+                        <div className="space-y-1">
                           <Label className="text-xs text-muted-foreground">{tr("Follower")}</Label>
                           <Select disabled={!canAssignOpportunity} value={staff.some((s: any) => s.id === followerId) ? followerId : "none"} onValueChange={(v) => setFollowerId(v === "none" ? "" : v)}>
                             <SelectTrigger className={SELECT_TRIGGER_CLS}><SelectValue placeholder={tr("Nessuno")} /></SelectTrigger>
@@ -1287,7 +1376,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                             </SelectContent>
                           </Select>
                         </div>
-                        <div className="space-y-1 max-sm:hidden">
+                        <div className="space-y-1">
                           <Label className="text-xs text-muted-foreground">{tr("Call Center")}</Label>
                           <Select disabled={!canAssignOpportunity} value={callCenterUsers.some((s: any) => s.id === callCenterId) ? callCenterId : "none"} onValueChange={(v) => setCallCenterId(v === "none" ? "" : v)}>
                             <SelectTrigger className={SELECT_TRIGGER_CLS}><SelectValue placeholder={tr("Nessuno")} /></SelectTrigger>
@@ -1299,22 +1388,86 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                         </div>
                       </div>
 
+                      {contact && !showNewContactForm && (
+                        <fieldset disabled={!canEditContact || !!pendingContactId || geo.isLoading || geo.isError} className="min-w-0 border-t pt-3 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="text-sm font-semibold">{tr("Indirizzo del contatto")}</h3>
+                            <span className="text-xs text-muted-foreground">{tr("Anagrafica condivisa")}</span>
+                          </div>
+                          <div className="grid grid-cols-2 sm:grid-cols-[1.7fr_1.2fr_0.8fr_1.2fr] gap-3">
+                            <div className="space-y-1 col-span-2 sm:col-span-1 min-w-0">
+                              <Label htmlFor="opp-contatto-indirizzo" className="text-xs text-muted-foreground">{tr("Indirizzo")}</Label>
+                              <CampoIndirizzo id="opp-contatto-indirizzo" value={contactAddress} onChange={setContactAddress}
+                                onScegli={(a)=>{
+                                  setContactAddress(a.via);
+                                  if(a.citta)setContactCity(a.citta);
+                                  if(a.provincia)cambiaProvincia(a.provincia);
+                                }}
+                                placeholder={tr("Via e numero civico")} className="h-10 sm:h-9 text-sm"/>
+                            </div>
+                            <div className="space-y-1">
+                              <Label htmlFor="opp-city" className="text-xs text-muted-foreground">{tr("Città")}</Label>
+                              <Input id="opp-city" value={contactCity} onChange={e=>setContactCity(e.target.value)} className="h-10 sm:h-9 text-sm"/>
+                            </div>
+                            <div className="space-y-1">
+                              <Label htmlFor="opp-province" className="text-xs text-muted-foreground">{tr("Provincia")}</Label>
+                              <Input id="opp-province" value={contactProvince} onChange={e=>cambiaProvincia(e.target.value)} placeholder={tr("Es: RM")} className="h-10 sm:h-9 text-sm"/>
+                            </div>
+                            <div className="space-y-1 col-span-2 sm:col-span-1 min-w-0">
+                              <Label htmlFor="opp-region" className="text-xs text-muted-foreground">{tr("Regione")}</Label>
+                              <Select disabled={!canEditContact || !!pendingContactId || geo.isLoading || geo.isError} value={contactRegion || "__none__"} onValueChange={v=>setContactRegion(v==="__none__"?"":v)}>
+                                <SelectTrigger id="opp-region" className="h-10 sm:h-9 text-sm"><SelectValue placeholder="—"/></SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="__none__">—</SelectItem>
+                                  {REGION_OPTIONS.map(r=><SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          </div>
+                        </fieldset>
+                      )}
+                      {geo.isError && <p role="alert" className="text-sm">{tr("Indirizzo non disponibile")} <Button variant="outline" size="sm" onClick={()=>void geo.refetch()}>{tr("Riprova")}</Button></p>}
+
+                      {contattoStabile && (erroreDefContatto || erroreValoriContatto) && <p role="alert">{tr("Campi del contatto non disponibili")}</p>}
+                      {contattoStabile && campiCondivisi.length>0 && <details className="border-t pt-3" open={campiCondivisi.length<=4 || undefined}>
+                        <summary className="cursor-pointer text-sm font-semibold">{tr("Campi del contatto")} · {campiCondivisi.length}</summary>
+                        <p className="text-xs text-muted-foreground mt-1">{tr("Le modifiche valgono per tutte le opportunità di questo contatto.")}</p>
+                        <div className="grid gap-3 sm:grid-cols-2 mt-3">{campiCondivisi.map(c=>
+                          <CustomFieldInput key={c.id} fieldId={c.id} label={c.name} type={c.field_type}
+                            options={c.options} helpText={c.help_text} required={!!c.is_required}
+                            disabled={!canEditContact || isSaving || leggeValoriContatto || erroreDefContatto || erroreValoriContatto}
+                            value={contactCustomValues[c.id] ?? ""}
+                            onChange={v=>setCampiContattoEdit(prev=>({...prev,[c.id]:serializeFieldValue(v)}))}/>)}</div>
+                      </details>}
+                      {[...new Set(campiVisibili.map(c=>regolaCampo(c).modello||""))].map(gruppo=><div key={gruppo} className="border-t pt-4 space-y-3">
+                        <h3 className="font-semibold text-sm">{gruppo || tr("Campi dell’azienda")}</h3>
+                      <div className="grid sm:grid-cols-2 gap-3">
+                        {campiVisibili.filter(c=>(regolaCampo(c).modello||"")===gruppo).map(c => hideEmpty && !c.is_required && vuoto(oppCustomValues[c.id]) ? null :
+                          <CustomFieldInput key={c.id} fieldId={c.id} label={/^indirizzo (del )?cantiere$/i.test(c.name)?tr("Indirizzo"):c.name} type={c.field_type}
+                            options={c.options} helpText={c.help_text} required={c.is_required}
+                            disabled={!canEditOpportunity || isSaving || lettura.isLoading || lettura.isError}
+                            value={oppCustomValues[c.id] ?? ""}
+                            onChange={v => setModifiche(prev => ({...prev, [c.id]:serializeFieldValue(v)}))} />)}
+                      </div>
+                      </div>)}
+                      {puoGestire && <Button size="sm" variant="outline" disabled={definizioni.isLoading||definizioni.isError} onClick={()=>setModello(true)}><Settings2 className="h-4 w-4"/>{tr("Modelli e campi")}</Button>}
+                      <details className="space-y-3"><summary className="cursor-pointer font-medium text-sm">{tr("Azienda, provenienza e appunti")}</summary>
                       {/* Mobile no: azienda, fonte, etichette e campi personalizzati sono da scrivania;
                           gli appunti hanno la loro scheda. */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-sm:hidden">
                         <div className="space-y-1">
                           <Label className="text-xs text-muted-foreground">{tr("Nome dell'azienda")}</Label>
-                          <Input value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="h-10 sm:h-8 text-sm" />
+                          <Input disabled={!canEditOpportunity} value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="h-10 sm:h-8 text-sm" />
                         </div>
                         <div className="space-y-1">
                           <Label className="text-xs text-muted-foreground">{tr("Fonte dell'opportunità")}</Label>
-                          <Input value={source} onChange={(e) => setSource(e.target.value)} className="h-10 sm:h-8 text-sm" />
+                          <Input disabled={!canEditOpportunity} value={source} onChange={(e) => setSource(e.target.value)} className="h-10 sm:h-8 text-sm" />
                         </div>
                       </div>
 
                       <div className="space-y-1 max-sm:hidden">
                         <Label className="text-xs text-muted-foreground">{tr("Etichette")}</Label>
-                        <TagSelector selectedTags={oppTags} onTagsChange={setOppTags} />
+                        <fieldset disabled={!canEditOpportunity}><TagSelector selectedTags={oppTags} onTagsChange={v => { if (canEditOpportunity) setOppTags(v); }} /></fieldset>
                       </div>
 
                       <div className="space-y-1 max-sm:hidden">
@@ -1351,20 +1504,15 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                         )}
                       </div>
 
-                      {/* Custom opportunity fields */}
-                      <div className="space-y-2.5 sm:space-y-3 max-sm:hidden">
-                        {oppCustomFields.map((field: any) =>
-                          renderCustomField(field, oppCustomValues, setOppCustomValues)
-                        )}
-                      </div>
+                      </details>
                     </div>
                   </div>
 
-                  <Separator className="max-lg:hidden" />
+
 
                   {/* SALES OS: Avanzamento Commerciale — telefono e tablet: subito
                       dopo l'opportunità; sul telefono senza riquadro colorato. */}
-                  <Card className="border-primary/20 bg-primary/5 max-lg:order-2 max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none">
+                  <Card className="border-primary/20 bg-primary/5 order-2 max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none">
                     <CardHeader className="pb-3 pt-4 px-4 max-sm:px-0 max-sm:pt-0 max-sm:pb-2">
                       <CardTitle className="text-sm font-medium flex items-center gap-2">
                         <Target className="h-4 w-4 text-primary" />
@@ -1383,46 +1531,14 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                               <span className="text-destructive">*</span>
                             )}
                           </Label>
-                          {/* Salvataggio al BLUR, non a ogni tasto: onChange su
-                              type=date/number sparava una mutation per battitura
-                              (digitare "100" = 3 update + 3 giri di invalidazioni
-                              sull'infinite query). onBlur committa il valore finale. */}
-                          <Input
-                            type="date"
-                            defaultValue={opportunity.expected_close_date ?? ""}
-                            className="h-10 sm:h-8 text-sm"
-                            onBlur={(e) => {
-                              const v = e.target.value || null;
-                              if (v === (opportunity.expected_close_date ?? null)) return;
-                              updateOpportunity.mutate({
-                                id: opportunity.id,
-                                data: { expected_close_date: v },
-                              });
-                            }}
-                          />
+                          <Input type="date" disabled={!canEditOpportunity} value={scadenza} onChange={e => setScadenza(e.target.value)} className="h-10 sm:h-8 text-sm" />
                         </div>
                         <div className="space-y-1">
                           <Label className="text-xs text-muted-foreground max-sm:flex max-sm:h-4 max-sm:items-center">
                             {tr("Probabilità %")}<span className="max-sm:hidden"> {tr("(override)")}</span>
                           </Label>
-                          <Input
-                            type="number"
-                            min="0"
-                            max="100"
-                            placeholder={tr("Auto da stage")}
-                            defaultValue={opportunity.probability ?? ""}
-                            className="h-10 sm:h-8 text-sm"
-                            onBlur={(e) => {
-                              const raw = e.target.value ? parseInt(e.target.value) : null;
-                              // Clamp 0-100: il min/max HTML non vale per i valori digitati.
-                              const val = raw === null ? null : Math.max(0, Math.min(100, raw));
-                              if (val === (opportunity.probability ?? null)) return;
-                              updateOpportunity.mutate({
-                                id: opportunity.id,
-                                data: { probability: val },
-                              });
-                            }}
-                          />
+                          <Input type="number" min="0" max="100" placeholder={tr("Auto da stage")} disabled={!canEditOpportunity}
+                            value={probabilita} onChange={e => setProbabilita(e.target.value)} className="h-10 sm:h-8 text-sm" />
                         </div>
                       </div>
 
@@ -1440,7 +1556,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                           <span className="underline shrink-0">{tr("Apri")}</span>
                         </button>
                       )}
-                      {!catena?.commessa && catena?.preventivoAccettato && opportunity.status === "open" && (
+                      {vedePreventivi && !catena?.commessa && catena?.preventivoAccettato && status === "open" && (
                         <div className="flex items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40 px-2.5 py-2 text-xs text-amber-800 dark:text-amber-300">
                           <span>
                             {tr("Il preventivo {numero} è stato accettato: questo deal è ancora aperto.", { numero: catena.preventivoAccettato.quote_number ?? "" })}
@@ -1450,13 +1566,12 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                             size="sm"
                             variant="outline"
                             className="h-6 text-xs shrink-0"
-                            disabled={updateOpportunity.isPending || !canEditOpportunity}
+                            disabled={isSaving || !canEditOpportunity}
                             onClick={() => {
                               const faseVinta = fasiDisponibili?.find((st) => st.auto_status === "won");
-                              updateOpportunity.mutate({
-                                id: opportunity.id,
-                                data: { status: "won", ...(faseVinta ? { stage_id: faseVinta.id } : {}) },
-                              });
+                              setStatus("won");
+                              if (faseVinta && canMoveOpportunity) setStageId(faseVinta.id);
+                              toast.info(tr("Premi Aggiorna per confermare la vittoria."));
                             }}
                           >
                             {tr("Segna come vinta")}
@@ -1504,7 +1619,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
 
                     </CardContent>
                   </Card>
-                  <div className="max-lg:order-4 border-t pt-3">
+                  <div className="order-2 border-t pt-3" hidden={richiamo(corrente.next_action || "")}>
                     {/* Prossima azione + data: una riga sola, si apre al tocco */}
                     <div className="space-y-1">
                       <button
@@ -1515,8 +1630,8 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                         <AlertTriangle className="h-3 w-3 shrink-0 text-yellow-500" />
                         <span className="shrink-0">{tr("Prossima azione")}</span>
                         <span className="min-w-0 flex-1 truncate text-foreground">
-                          {opportunity.next_action || <span className="text-muted-foreground">{tr("da aggiungere")}</span>}
-                          {opportunity.next_action_date ? ` · ${opportunity.next_action_date}` : ""}
+                          {azione || <span className="text-muted-foreground">{tr("da aggiungere")}</span>}
+                          {dataAzione ? ` · ${dataAzione}` : ""}
                         </span>
                         <ChevronDown className={`h-3 w-3 shrink-0 transition-transform ${prossimaAperta ? "rotate-180" : ""}`} />
                       </button>
@@ -1524,32 +1639,10 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                         <>
                           <Textarea
                             placeholder={tr("Es: Inviare preventivo, Chiamare per follow-up...")}
-                            defaultValue={opportunity.next_action ?? ""}
-                            className="text-sm min-h-[60px] resize-none"
-                            onBlur={(e) =>
-                              updateOpportunity.mutate({
-                                id: opportunity.id,
-                                data: { next_action: e.target.value || null },
-                              })
-                            }
-                          />
-                          <Input
-                            type="date"
-                            defaultValue={opportunity.next_action_date ?? ""}
-                            placeholder={tr("Data scadenza azione")}
-                            className="mt-1 h-10 sm:h-8 text-sm"
-                            // onBlur come gli altri campi (commit 5c9c21b9d): con
-                            // onChange ogni keystroke della data lanciava una
-                            // mutation (anche valori parziali/vuoti → null).
-                            onBlur={(e) => {
-                              const v = e.target.value || null;
-                              if (v === (opportunity.next_action_date ?? null)) return;
-                              updateOpportunity.mutate({
-                                id: opportunity.id,
-                                data: { next_action_date: v },
-                              });
-                            }}
-                          />
+                            disabled={!canEditOpportunity} value={azione} onChange={e => setAzione(e.target.value)}
+                            className="text-sm min-h-[60px] resize-none" />
+                          <Input type="date" disabled={!canEditOpportunity} value={dataAzione}
+                            onChange={e => setDataAzione(e.target.value)} className="mt-1 h-10 sm:h-8 text-sm" />
                         </>
                       )}
                     </div>
@@ -1574,7 +1667,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                   </div>
                   <div className="flex gap-2">
                     <Textarea
-                      placeholder={tr("Scrivi un appunto...")}
+                      disabled={!canEditContact || addNote.isPending} placeholder={tr("Scrivi un appunto...")}
                       value={newNote}
                       onChange={(e) => setNewNote(e.target.value)}
                       rows={2}
@@ -1585,7 +1678,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                     <Button
                       size="sm"
                       onClick={handleAddNote}
-                      disabled={addNote.isPending || !newNote.trim() || !canEdit || !permissions.canEditMarketingContacts}
+                      disabled={addNote.isPending || !newNote.trim() || !canEditContact}
                       title={!permissions.canEditMarketingContacts ? (permissions.solaLettura ? tr("Sei in sola lettura") : tr("Non hai il permesso di modifica")) : undefined}
                       className="self-end"
                     >
@@ -1593,16 +1686,19 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                     </Button>
                   </div>
                   <Separator className="max-sm:hidden" />
-                  {notes.length === 0 ? (
+                  {pertinenti.length < totaleNote && <Button variant="outline" size="sm" onClick={()=>setTuttoStorico(v=>!v)}>
+                    {tuttoStorico ? tr("Nascondi le altre opportunità") : tr("Mostra anche gli appunti delle altre opportunità")}
+                  </Button>}
+                  {elencate.length === 0 ? (
                     <p className="text-sm text-muted-foreground text-center py-6 max-sm:py-3 max-sm:text-[13px]">{tr("Nessun appunto")}</p>
                   ) : (
                     <div className="space-y-3">
-                      {notes.map((note: any) => (
+                      {elencate.map((note: any) => (
                         <NotaModificabile
                           key={note.id}
                           nota={note}
                           className="p-3 rounded-lg border bg-muted/20"
-                          puoModificare={puoModificareNota(note, chiModificaNote)}
+                          puoModificare={canEditContact && puoModificareNota(note, chiModificaNote)}
                           intestazione={
                             <div className="flex items-center gap-2 mb-1">
                             {note.opportunity_id === opportunity.id ? (
@@ -1621,17 +1717,11 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                 </div>
               )}
 
-              {tab === "appointments" && (
-                <OpportunityAppointmentTab
-                  contactId={opportunity.contact_id}
-                  companyId={companyId!}
-                  opportunityId={opportunity.id}
-                  contactName={fullName}
-                />
-              )}
+              {tab === "appointments" && (!contattoStabile || !companyId) && <p>{tr("Salva il contatto prima di prenotare.")}</p>}
 
-              {tab === "activities" && (
+              {tab === "activities" && vedeAttivita && (
                 <LinkedTasks
+                  editable={canEditOpportunity}
                   opportunityId={opportunity.id}
                   category="opportunita"
                   companyId={companyId}
@@ -1647,12 +1737,13 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                 />
               )}
 
-              {tab === "activities" && (
+              {tab === "activities" && vedeAttivita && (
                 <LinkedRendersList contactId={opportunity.contact_id} opportunityId={opportunity.id} />
               )}
 
               {tab === "registro" && (
                 <ContactActivityRegister
+                  popupOpportunita={opportunity.id} includiPreventivi={vedePreventivi}
                   companyId={companyId}
                   contactId={opportunity.contact_id}
                   phone={contactPhone}
@@ -1670,7 +1761,7 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
                 <SopralluoghiVendita companyId={companyId} contactId={opportunity.contact_id} opportunityId={opportunity.id} />
               )}
 
-              {tab === "quotes" && opportunity.contact_id && companyId && (
+              {tab === "quotes" && vedePreventivi && opportunity.contact_id && companyId && (
                 <OpportunityQuotesTab
                   contactId={opportunity.contact_id}
                   companyId={companyId}
@@ -1679,16 +1770,54 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
               )}
             </div>
           </ScrollArea>
+          {agendaAperta && companyId && contattoStabile && vedeAgenda && <div hidden={tab!=="appointments"} className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-5">
+            <OpportunityAppointmentTab contactId={opportunity.contact_id} companyId={companyId} opportunityId={opportunity.id}
+              contactName={fullName} gestisciModelli={puoGestire} canEdit={canEditOpportunity && !viewAsUserId} onDirty={setBozzaAgenda} onBooking={setPrenotando}
+              indirizzoOpportunita={oppFieldValues.find(v=>v.field_id===campiVisibili.find(c=>/^indirizzo( (del )?cantiere)?$/i.test(c.name))?.id)?.value || ""}
+              settore={campiVisibili.map(c=>regolaCampo(c).modello).find(Boolean)}/>
+          </div>}
+          <aside className="hidden lg:block w-[326px] border-l bg-muted/30 p-4 space-y-4 overflow-y-auto">
+            <div className="rounded-xl border border-orange-200 dark:border-orange-900 bg-background p-4 space-y-3 text-sm">
+              <div className="-mx-4 -mt-4 flex items-center gap-3 rounded-t-xl border-b border-orange-200 bg-orange-50 px-4 py-3 dark:border-orange-900 dark:bg-orange-950/50">
+                <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-orange-600 text-sm font-bold text-white">
+                  {fullName.split(/\s+/).slice(0, 2).map((parte: string) => parte[0]).join("").toUpperCase()}
+                </span>
+                <h3 className="min-w-0 break-words text-base font-semibold text-orange-900 dark:text-orange-100">{fullName}</h3>
+              </div>
+              {contactPhone && <div className="flex gap-2 items-center"><Phone className="w-4 h-4"/>{contactPhone}{copiaNumero}</div>}
+              {contactEmail && <div className="flex gap-2 items-center text-xs break-all"><Mail className="w-4 h-4"/>{contactEmail}</div>}
+              {contattoStabile && recapito && <a className="block text-xs text-primary hover:underline break-words" target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(recapito)}`}>{recapito} ↗</a>}
+              <dl className="text-xs space-y-1.5">
+                {[[tr("Quando chiamare"),preferenza],[tr("Venditore"),nomiStaff.get(assignedTo)],[tr("Call center"),nomiStaff.get(callCenterId)],[tr("Follower"),nomiStaff.get(followerId)]].map(([label,v])=>v && <div key={label} className="flex justify-between gap-2"><dt className="text-muted-foreground">{label}</dt><dd className="font-medium break-words text-right">{v}</dd></div>)}
+              </dl>
+              {azioni}
+              {contattoStabile && <button className="text-xs font-semibold text-primary" onClick={()=>lascia(`${routePrefix}/contatti/${opportunity.contact_id}`)}>{tr("Apri scheda contatto")} ↗</button>}
+            </div>
+            {prossimaVisita}
+            {telefonate && <div className="rounded-xl border bg-background p-4 text-xs space-y-2">
+              <h3 className="font-semibold text-sm">{tr("Chiamate del contatto")}</h3>
+              <p>{telefonate.totale} {tr("tentativi")} · {telefonate.risposte} {tr("risposte")}</p>
+              {telefonate.ultima && <p>{tr("Ultima chiamata")} · {format(new Date(telefonate.ultima),"dd/MM HH:mm")}</p>}
+              {telefonate.risposta && <p>{tr("Ultima risposta")} · {format(new Date(telefonate.risposta),"dd/MM HH:mm")}</p>}
+            </div>}
+            <button type="button" className="block rounded-xl border bg-background p-4 text-left w-full space-y-2" onClick={()=>setTab("notes")}>
+              <strong className="text-sm">{tr("Ultimo appunto")}</strong>
+              {ultimaNotaRegistro && <p className="text-xs text-muted-foreground">{ultimaNotaRegistro.opportunity_id?tr("Opportunità"):tr("Contatto")} · {format(new Date(ultimaNotaRegistro.created_at),"dd/MM/yyyy")}</p>}
+              <p className="text-sm line-clamp-4 break-words">{ultimaNotaRegistro?.content || tr("Aggiungi appunto")}</p>
+            </button>
+            {vedePreventivi && contattoStabile && <Button variant="outline" className="w-full text-blue-700 border-blue-200 dark:text-blue-200" onClick={()=>setTab("quotes")}><FileText className="w-4 h-4"/>{catena?.preventivoAccettato?.quote_number || tr("Preventivi collegati")}</Button>}
+          </aside>
+          </div>
         </div>
 
-        <Separator className={cn(tab !== "details" && "max-sm:hidden")} />
+        <Separator className={cn(tab !== "details" && "max-sm:hidden", tab === "appointments" && "hidden")} />
 
         {/* Footer — mobile: solo sui Dettagli; su Registro e Appunti «Aggiorna»
             sembrava salvare l'appunto. */}
-        <div className={cn("flex items-center justify-between gap-2 px-3 sm:px-6 py-2.5 sm:py-3 bg-background pb-safe sm:pb-3", tab !== "details" && "max-sm:hidden")}>
+        <div className={cn("flex items-center justify-between gap-2 px-3 sm:px-6 py-2.5 sm:py-3 bg-background pb-safe sm:pb-3", tab !== "details" && "max-sm:hidden", tab === "appointments" && "hidden")}>
           <div className="hidden sm:flex items-center gap-3 min-w-0">
             <button
-              onClick={() => { navigate("/azienda/impostazioni/campi-personalizzati"); onOpenChange(false); }}
+              hidden={!puoGestire} onClick={() => lascia("/azienda/impostazioni/campi-personalizzati")}
               className="text-xs text-primary hover:underline flex items-center gap-1 shrink-0"
             >
               <Settings2 className="h-3.5 w-3.5" />
@@ -1700,13 +1829,15 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
               {testoCreazione}
             </span>
           </div>
+          {(definizioni.isError || lettura.isError) && <div role="alert" className="text-xs">Campi non disponibili <Button size="sm" onClick={() => {void definizioni.refetch();void lettura.refetch();}}>Riprova</Button></div>}
+          {errore && <p role="alert" className="text-xs text-destructive">{errore}</p>}
           <div className="flex items-center gap-1.5 sm:gap-2 ml-auto max-sm:ml-0 max-sm:flex-1">
-            <Button variant="ghost" size="icon" onClick={handleDelete} disabled={deleteOpp.isPending || !canDeleteOpportunity} className="h-10 w-10 sm:h-9 sm:w-9 text-destructive hover:text-destructive shrink-0" aria-label={tr("Elimina opportunità")}>
+            <Button variant="ghost" size="icon" onClick={handleDelete} disabled={isSaving || deleteOpp.isPending || !canDeleteOpportunity} className="h-10 w-10 sm:h-9 sm:w-9 text-destructive hover:text-destructive shrink-0" aria-label={tr("Elimina opportunità")}>
               <Trash2 className="h-4 w-4" />
             </Button>
             {/* Mobile no: c'è la freccia in alto. */}
-            <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="h-10 sm:h-9 px-3 sm:px-4 max-sm:hidden">{tr("Annulla")}</Button>
-            <Button size="sm" onClick={handleSave} disabled={isSaving || !(canEditOpportunity||canAssignOpportunity||canMoveOpportunity)} className="h-10 sm:h-9 px-4 max-sm:flex-1">
+            <Button variant="outline" size="sm" onClick={chiudi} className="h-10 sm:h-9 px-3 sm:px-4 max-sm:hidden">{tr("Annulla")}</Button>
+            <Button size="sm" onClick={()=>void handleSave()} disabled={prenotando || isSaving || definizioni.isError || lettura.isError || definizioni.isLoading || lettura.isLoading || !(canEditOpportunity||canAssignOpportunity||canMoveOpportunity)} className="h-10 sm:h-9 px-4 max-sm:flex-1">
               {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               {tr("Aggiorna")}
             </Button>
@@ -1715,6 +1846,28 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
       </DialogContent>
     </Dialog>
 
+    {avvisoChiusura && <AlertDialog open onOpenChange={v=>{if(!v)setAvvisoChiusura("")}}>
+      <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{tr("Ci sono impegni da controllare")}</AlertDialogTitle>
+      <AlertDialogDescription>{avvisoChiusura}. {tr("Chiudere la trattativa lascia invariati questi impegni.")}</AlertDialogDescription></AlertDialogHeader>
+      <AlertDialogFooter><AlertDialogCancel>{tr("Torna alla scheda")}</AlertDialogCancel><AlertDialogAction onClick={()=>{setAvvisoChiusura("");void handleSave(true)}}>{tr("Chiudi comunque")}</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
+    </AlertDialog>}
+    {uscita!==null && <AlertDialog open onOpenChange={v=>{if(!v)setUscita(null)}}>
+      <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{tr("Modifiche non salvate")}</AlertDialogTitle>
+      <AlertDialogDescription>{tr("Uscendo perderai le modifiche alla scheda e gli appunti non salvati.")}</AlertDialogDescription></AlertDialogHeader>
+      {canEditOpportunity && user?.id && !viewAsUserId && !bozzaAgenda && !Object.keys(campiContattoEdit).length && (newNote.trim() || name!==iniziale.name || Object.keys(modifiche).length>0 || testoBozza!==undefined || dataBozza!==undefined) &&
+        <div className="text-sm space-y-2"><p>{tr("Puoi conservare solo nome opportunità, campi personalizzati, appunto e prossima azione in questa scheda del browser.")}</p>
+          <Button variant="outline" onClick={()=>{
+            try { sessionStorage.setItem(chiaveBozza,JSON.stringify(contenutoBozza)); }
+            catch {toast.error(tr("Impossibile conservare la bozza."));return;}
+            onOpenChange(false); if(uscita)navigate(uscita);
+          }}>{tr("Conserva bozza ed esci")}</Button></div>}
+      <AlertDialogFooter><AlertDialogCancel>{tr("Continua a modificare")}</AlertDialogCancel><AlertDialogAction onClick={()=>{eliminaBozza();onOpenChange(false);if(uscita)navigate(uscita)}}>{tr("Esci senza salvare")}</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
+    </AlertDialog>}
+    {modello && puoGestire && companyId && <ModelloOpportunita azienda={companyId} campi={definizioniAzienda} pipeline={pipelineId} fasi={fasiDisponibili} chiudi={()=>setModello(false)}/>}
+    {dialogo && canEditOpportunity && contattoStabile && companyId && <EsitoOpportunita modo={dialogo.modo} azienda={companyId} opportunita={opportunity.id} contatto={opportunity.contact_id}
+      nome={fullName} telefono={contactPhone} azione={dialogo.azione} data={dialogo.data} preferenza={preferenza} incaricati={nomiStaff}
+      proposto={callCenterId || assignedTo || user?.id || ""} chiudi={()=>setDialogo(null)}
+      conferma={(next_action,next_action_date)=>{versioneScheda.current=undefined;setUltimaAzione({next_action,next_action_date});setDialogo(null)}}/>}
     {isPlatformCrm && (
       <ConvertiClienteServizioDialog
         opportunity={{ ...opportunity, product_line_id: productLineId, package_id: packageId }}
@@ -1779,41 +1932,19 @@ export function OpportunityDetailDialog({ opportunity, open, onOpenChange, stage
           </Button>
           <Button
             variant="destructive"
-            disabled={!lostCategory || updateOpportunity.isPending || !canEditOpportunity}
+            disabled={!lostCategory || isSaving || !canEditOpportunity}
             onClick={() => {
               if (!lostCategory || !canEditOpportunity) return;
-              updateOpportunity.mutate(
-                {
-                  id: opportunity.id,
-                  data: {
-                    status: pendingLostStatus as string,
-                    lost_reason: lostReason || null,
-                    // Anche la colonna legacy: automazioni (opportunita.loss_reason)
-                    // e report vecchi leggono quella.
-                    loss_reason: lostReason || null,
-                    lost_reason_category: lostCategory,
-                    competitor_won: competitorWon || null,
-                  },
-                },
-                {
-                  onSuccess: () => {
-                    setStatus(pendingLostStatus!);
-                    setShowLostDialog(false);
-                    if (riprendiSalvataggio.current) {
-                      // Motivo scritto dopo «Aggiorna»: si completa il salvataggio (fase e altri campi).
-                      riprendiSalvataggio.current = false;
-                      void handleSave();
-                      return;
-                    }
-                    toast.success(tr("Opportunità aggiornata"));
-                  },
-                }
-              );
+              setStatus(pendingLostStatus || "lost");
+              if (faseInAttesa) setStageId(faseInAttesa);
+              setFaseInAttesa("");
+              setShowLostDialog(false);
+              if (riprendiSalvataggio.current) {
+                riprendiSalvataggio.current = false;
+                void handleSave();
+              } else toast.info(tr("Premi Aggiorna per salvare il motivo."));
             }}
           >
-            {updateOpportunity.isPending ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : null}
             {tr("Conferma perdita")}
           </Button>
         </DialogFooter>

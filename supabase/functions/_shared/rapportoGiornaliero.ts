@@ -19,3 +19,16 @@ export function eRapportoCliente(r: RigaRapporto): boolean {
 export function giornalieroDelGiorno<T extends RigaRapporto>(righe: readonly T[] | null | undefined): T | null {
   return (righe ?? []).find((r) => !eRapportoCliente(r)) ?? null;
 }
+
+// Una lettura limitata non prova che non ci siano altri giornalieri.
+// undefined richiede verifica, null significa che il giornaliero manca davvero.
+export const limiteRapportiGiorno = 5;
+export function giornalieroVerificato<T extends RigaRapporto & { annullato_at?: unknown }>(
+  righe: readonly T[] | null | undefined,
+): T | null | undefined {
+  if (!Array.isArray(righe) || righe.length >= limiteRapportiGiorno) return undefined;
+  const giornalieri = righe.filter(r => !eRapportoCliente(r));
+  const attivi = giornalieri.filter(r => r.annullato_at == null);
+  if (!giornalieri.length) return null;
+  return attivi.length === 1 ? attivi[0] : undefined;
+}

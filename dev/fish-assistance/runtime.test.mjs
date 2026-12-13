@@ -143,13 +143,14 @@ test("returning caller adds a note to the selected existing ticket and links thi
     await ctx.lab.close();
   }
 });
-test("a real calendar conflict at confirmation retains the ticket and offers another day", async () => {
+test("a real calendar conflict at confirmation retains the ticket and requires fresh confirmation of a free alternative", async () => {
   const ctx = await open("collision");
   try {
     await saveTicket(ctx);
     await chooseSlot(ctx);
+    const ticket = ctx.state.ticket.id;
     await ctx.say("Sì, confermo");
-    assert.equal(ctx.state.session.phase, "day");
+    assert.equal(ctx.state.session.phase, "slot");
     assert.equal(ctx.state.appointment, null);
     assert.ok(ctx.state.ticket.id);
     assert.equal(ctx.state.activity.reason, "booking");
@@ -158,6 +159,15 @@ test("a real calendar conflict at confirmation retains the ticket and offers ano
         .rows[0].n,
       1,
     );
+    assert.ok(ctx.state.session.suggestions.includes("Altro giorno"));
+    await ctx.say(ctx.state.session.suggestions[0]);
+    assert.equal(ctx.state.session.phase, "appointment_confirmation");
+    assert.equal(ctx.state.appointment, null);
+    await ctx.say("Sì, confermo");
+    assert.equal(ctx.state.session.phase, "done");
+    assert.equal(ctx.state.ticket.id, ticket);
+    assert.ok(ctx.state.appointment.id);
+    assert.equal(ctx.state.activity.stage, "scheduled");
   } finally {
     await ctx.lab.close();
   }

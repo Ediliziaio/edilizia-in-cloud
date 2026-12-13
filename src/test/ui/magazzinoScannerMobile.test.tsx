@@ -69,3 +69,19 @@ it("a scanner chiuso non apre la fotocamera e al nuovo ingresso riparte senza un
   const {rerender} = render(<BatchBarcodeScanner open={false} onOpenChange={vi.fn()} mode="lookup" />); expect(state.camera).toBeNull();
   rerender(<BatchBarcodeScanner open onOpenChange={vi.fn()} mode="lookup" />); expect(state.camera?.manualMode).toBe(false);
 });
+
+it("distingue il prelievo libero dal carico e limita i prezzi alla ricezione autorizzata", () => {
+  const props = { open: true, onOpenChange: vi.fn(), initialEntries: [{ ...entry(), purchasePrice: 18 }] };
+  const { rerender } = render(<BatchBarcodeScanner {...props} mode="scarico" canViewCosts />);
+  expect(screen.getByText("Uscita merce")).toBeTruthy();
+  expect(screen.queryByLabelText(/Prezzo d'acquisto/)).toBeNull();
+  rerender(<BatchBarcodeScanner {...props} mode="carico" />);
+  expect(screen.queryByLabelText(/Prezzo d'acquisto/)).toBeNull();
+  rerender(<BatchBarcodeScanner {...props} mode="carico" canViewCosts />);
+  const price = screen.getByLabelText(/Prezzo d'acquisto/);
+  expect(price).toHaveValue("18");
+  fireEvent.change(price, { target: { value: "12,5x" } });
+  expect(screen.getByRole("button", { name: /Conferma/ })).toBeDisabled();
+  fireEvent.change(price, { target: { value: "12,50" } });
+  expect(screen.getByRole("button", { name: /Conferma/ })).toBeEnabled();
+});

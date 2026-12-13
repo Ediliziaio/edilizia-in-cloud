@@ -1,7 +1,7 @@
 import { changeFormControl } from "@/test/helpers/changeFormControl";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ModuliCantiereConfig } from "@/components/settings/ModuliCantiereConfig";
+import { ModuliCantiereConfig, type StatoModulo } from "@/components/settings/ModuliCantiereConfig";
 import { SCHEMA_COME_OGGI, type CampoModulo, type ModuloSchema } from "../../../supabase/functions/_shared/moduliCantiere";
 import type { CampoRegistro } from "@/lib/custom-fields/registroCampi";
 
@@ -395,4 +395,85 @@ describe("Quando si usa questo modulo", () => {
   it("dice quale regola vince", () => {
     expect(within(apri()).getByText(/Vince la regola più precisa/)).toBeInTheDocument();
   });
+});
+
+it("nelle impostazioni integrate il telefono può provare un modello senza salvarlo", () => {
+  stato.mobile = true;
+  render(<ModuliCantiereConfig tipo="rapportino" onStato={vi.fn()} />);
+  expect(screen.getByText("Dati di esempio")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"In ufficio"}));
+  expect(screen.getByText(/Operatore di esempio/)).toBeInTheDocument();
+  expect(stato.salva).not.toHaveBeenCalled();
+});
+
+it("riordina le voci del verbale senza perdere le precedenti e prepara un unico salvataggio", async () => {
+  stato.verbale = [modulo({id:"v1",tipo:"verbale", nome:"Consegna",schema:{...SCHEMA_COME_OGGI,voci:["Vetri","Maniglie"]}})];
+  let prepara: (()=>unknown) | undefined;
+  render(<ModuliCantiereConfig tipo="verbale" onStato={s=>{prepara=s.prepara;}} />);
+  fireEvent.click(screen.getByRole("button",{name:"Apri il modello Consegna"}));
+  expect(screen.getByRole("button",{name:"Sposta su la voce 1"})).toBeDisabled();
+  fireEvent.click(screen.getByRole("button",{name:"Sposta su la voce 2"}));
+  expect(screen.getByLabelText("Voce 1")).toHaveValue("Maniglie");
+  await waitFor(()=>expect(prepara?.()).toMatchObject({id:"v1",tipo:"verbale",schema:{voci:["Maniglie","Vetri"]}}));
+  expect(stato.salva).not.toHaveBeenCalled();
+});
+
+it("aggiorna l’anteprima laterale sulla bozza e conserva la vista senza salvare", () => {
+  render(<ModuliCantiereConfig tipo="rapportino" onStato={vi.fn()} />);
+  const lato = within(screen.getByRole("complementary", { name: "Anteprima" }));
+  expect(lato.getByText("Collante · 3 sacchi")).toBeVisible();
+  fireEvent.click(lato.getByRole("button", { name: "In ufficio" }));
+  const materiali = screen.getByRole("switch", { name: "Materiali" });
+  fireEvent.click(materiali);
+  expect(lato.queryByText("Collante · 3 sacchi")).toBeNull();
+  expect(lato.getByRole("button", { name: "In ufficio" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(materiali);
+  expect(lato.getByText("Collante · 3 sacchi")).toBeVisible();
+  expect(stato.salva).not.toHaveBeenCalled();
+});
+
+it("confronta il modulo precedente con la bozza e prova le ore senza scrivere", () => {
+  render(<ModuliCantiereConfig tipo="rapportino" onStato={vi.fn()} />);
+  const lato = within(screen.getByRole("complementary", { name: "Anteprima" }));
+  fireEvent.change(lato.getByLabelText("Ore di prova"), {target:{value:"6.5"}});
+  fireEvent.change(lato.getByLabelText("Lavori di prova"), {target:{value:"Posa telai"}});
+  fireEvent.click(screen.getByRole("switch", {name:"Materiali"}));
+  fireEvent.click(lato.getByRole("button", {name:"Prima"}));
+  expect(lato.getByText("Collante · 3 sacchi")).toBeVisible();
+  fireEvent.click(lato.getByRole("button", {name:"Bozza"}));
+  expect(lato.queryByText("Collante · 3 sacchi")).toBeNull();
+  fireEvent.click(lato.getByRole("button", {name:"In ufficio"}));
+  expect(lato.getByText("6.5")).toBeVisible();
+  expect(lato.getByText("Posa telai")).toBeVisible();
+  fireEvent.click(lato.getByRole("button", {name:"Ripristina esempio"}));
+  expect(lato.getByText("8")).toBeVisible();
+  expect(lato.queryByText("Collante · 3 sacchi")).toBeNull();
+  expect(stato.salva).not.toHaveBeenCalled();
+});
+
+it("trascina i campi della bozza mantenendo gli archiviati e segnala il campo attivo", () => {
+  conModello({campi:[campo(),campo({chiave:"metri",etichetta:"Metri"}),campo({chiave:"old",archiviato:true})]});
+  let prepara: (()=>unknown) | undefined;
+  render(<ModuliCantiereConfig tipo="rapportino" onStato={s=>{prepara=s.prepara;}} />);
+  const maniglie = screen.getAllByTitle("Trascina per spostare il campo");
+  fireEvent.dragStart(maniglie[0], {dataTransfer:{setData:vi.fn()}});
+  fireEvent.dragOver(maniglie[1]);
+  fireEvent.drop(maniglie[1]);
+  expect(screen.getByLabelText("Nome del campo 1")).toHaveValue("Metri");
+  expect(prepara?.()).toMatchObject({schema:{campi:[{chiave:"metri"},{chiave:"pezzi"},{chiave:"old",archiviato:true}]}});
+  expect(screen.getByRole("complementary",{name:"Anteprima"}).querySelector('[data-evidenza="true"]')).toHaveTextContent("Pezzi posati");
+  expect(stato.salva).not.toHaveBeenCalled();
+});
+
+it("la guida prepara il modello aperto e rifiuta una bozza superata", () => {
+  conModello({ campi: [campo()] });
+  const ricevi = vi.fn<(stato: StatoModulo) => void>();
+  render(<ModuliCantiereConfig tipo="rapportino" onStato={ricevi} />);
+  const statoOra = () => ricevi.mock.calls.at(-1)![0];
+  const prima = statoOra().guida!()!;
+  const campi = [...prima.schema.campi, campo({chiave:"note",etichetta:"Note aggiuntive",tipo:"text"})];
+  act(() => { expect(prima.aggiorna({...prima.schema, campi})).toBe(true); });
+  expect(statoOra().prepara()?.schema.campi).toEqual(campi);
+  expect(prima.aggiorna(prima.schema)).toBe(false);
+  expect(stato.salva).not.toHaveBeenCalled();
 });

@@ -68,3 +68,14 @@ it("conta fasi e task d’ufficio per commessa e aggiorna entrambi dopo le modif
   }));
   client.clear();
 });
+
+it("sincronizza Ufficio, viste personali, progetti e registro anche se lo spostamento non invia order_id", async () => {
+  const client = new QueryClient();
+  const keys = [["commessa-fasi-ufficio","a","riepilogo"],["commessa-fasi-ufficio","b"],["tasks","dashboard","personal"],["tasks","dashboard","projects"],["registro-giornata","oggi"]];
+  for (const key of keys) client.setQueryData(key, []);
+  await invalidateOfficeWorkspace(client, "a");
+  expect(keys.map(key => client.getQueryState(key)?.isInvalidated)).toEqual([true,false,true,true,true]);
+  await invalidateOfficeWorkspace(client);
+  expect(keys.every(key => client.getQueryState(key)?.isInvalidated)).toBe(true);
+  client.clear();
+});

@@ -1,3 +1,6 @@
+import { lavoriDelLocale } from "./lavoriLocale";
+import { nomiAmbienti } from "@/lib/planimetrie/nomiAmbienti";
+import { mqConSfrido, posaSpostamento } from "./fornituraPavimento";
 import { misuraSuperficiFiniture, copertureFinitureLocali, righeComputoSuperficiFiniture } from "../../../shared/planimetrie/superficiFiniture";
 import { computaInterventiEdilizi } from "../../../shared/planimetrie/interventiEdilizi";
 import { DISPOSITIVI_SICUREZZA, misuraDotazione } from "../../../shared/planimetrie/accessoriParete.ts";
@@ -52,6 +55,7 @@ export interface RigaStudio {
   /** «m³» solo per le voci della nuova costruzione (scavi, calcestruzzi). */
   unita: "m²" | "m³" | "cad" | "m" | "a corpo" | "kg" | "l";
   quantita: number | null;
+  pavimento?: { materiale: string; tipo: "posa" | "fornitura"; sfrido?: number; soloPosa?: boolean; cambiato?: boolean };
   criterio: string;
   chiave?: string;
   stimata: boolean;
@@ -572,6 +576,7 @@ export function studioVariante(doc: Planimetria, variante: string | null, modoIm
         const residua = q ? Math.max(0, q.valore - detrazione) : undefined;
         if (residua !== undefined && residua < .005) continue;
         righe.push({
+          ...(campo === "pavimento" && typeof finitura === "string" ? { pavimento: { tipo: "posa" as const, materiale: finitura } } : {}),
           id: `${loc.id}-${campo}`, livelloId: piano.id, piano: piano.nome, fase: "Finiture", gruppo: etichettaGruppo(nomeGruppo(loc)),
           descrizione: campo === "pavimento" ? `Posa pavimento · ${loc.nome}` : `Rivestimento · ${loc.nome}`,
           unita:"m²", quantita: residua !== undefined && !scalaNonCalibrata ? arrotonda(residua) : null, ...(detrazione ? {} : {chiave}),
@@ -621,6 +626,13 @@ export function studioVariante(doc: Planimetria, variante: string | null, modoIm
     }
     righe.push(...indotte, ...accessoriNelComputo(piano, p), ...impiantiNelComputo(doc, piano, p, scalaNonCalibrata, mappa, modoImpianti, spostamenti.misureBagni), ...radianteNelComputo(piano, p, scalaNonCalibrata, modoImpianti),
       ...verificheBilocaliNelComputo(piano, p));
+    if (p.pacchettiLocali) {
+      const nomi = nomiAmbienti(ambienti);
+      for (const loc of ambienti.filter(eAmbienteInterno)) {
+        righe.push(...lavoriDelLocale(piano,p,loc,nomi.get(loc.id)??loc.nome,etichettaGruppo(nomeGruppo(loc)),
+          mappa,scalaNonCalibrata,copertureEsplicite.get(loc.id)?.pavimentoMq ?? 0,righe));
+      }
+    }
   }
   if (eNuovaCostruzione(doc)) aggiungiNuovaCostruzione(doc, variante, righe);
   const prezzi = new Map(doc.livelli.map(p => [p.id, p.proposte.find(pr => pr.id === variante)?.prezziLavorazioni]));
@@ -628,7 +640,8 @@ export function studioVariante(doc: Planimetria, variante: string | null, modoIm
     const p = livello.proposte.find(p => p.id === variante);
     return applicaMisure && p?.misureLavorazioni ? [[livello.id, { firma: firmaGeometriaComputo(livello, p), misure: p.misureLavorazioni }] as const] : [];
   }));
-  const righeConPrezzi = righe.map(r => {
+  const forniture = new Map(doc.livelli.map(p => [p.id, p.proposte.find(pr => pr.id === variante)?.forniturePavimenti]));
+  const valorizza = (r: RigaStudio) => {
     // Un riscontro di scala pendente consente la lettura grafica, mai la valorizzazione.
     const lettura = r.quantita === null && r.criterio === SCALA_DA_RISCONTRARE && r.chiave ? mappa[r.chiave]?.valore : undefined;
     if (lettura !== undefined) r = { ...r, quantitaIndicativa: arrotonda(lettura) };
@@ -636,17 +649,68 @@ export function studioVariante(doc: Planimetria, variante: string | null, modoIm
     if (riscontro) r = applicaRiscontroStudio(r, riscontro.misure[chiaveMisuraStudio(r, modoImpianti)], riscontro.firma);
     const importi = prezzi.get(r.livelloId);
     const prezzo = importi && Object.hasOwn(importi, r.id) ? importi[r.id] : undefined;
-    return prezzo?.unita === r.unita ? { ...r, prezzo } : r;
+    return prezzo?.unita === r.unita && !r.pavimento?.cambiato ? { ...r, prezzo } : r;
+  };
+  const locali = new Map(doc.livelli.map(piano => {
+    const proposta = piano.proposte.find(p => p.id === variante);
+    return [piano.id, { proposta, nomi: nomiAmbienti(proposta?.locali ?? []), perId: new Map(proposta?.locali.map(l => [l.id,l])) }];
+  }));
+  const righeConPrezzi = righe.flatMap((r): RigaStudio[] => {
+    const id = r.riferimento?.id;
+    const piano = locali.get(r.livelloId);
+    const locale = id ? piano?.perId.get(id) : undefined;
+    if (locale?.finiture?.pavimento && piano?.proposta && r.unita === "m²" &&
+        posaSpostamento(piano.proposta, locale.id, r.id)) {
+      r = { ...r, pavimento: { tipo: "posa", materiale: locale.finiture.pavimento } };
+    }
+    const nome = locale && piano?.nomi.get(locale.id);
+    if (r.pavimento && locale && nome && nome !== locale.nome) {
+      r = { ...r, descrizione: r.descrizione === "Posa pavimento · " + locale.nome
+        ? "Posa pavimento · " + nome : r.descrizione + " · " + nome };
+    }
+    const scelta = id && forniture.get(r.livelloId)?.[id];
+    if (!scelta && id && r.pavimento?.tipo === "posa" && piano?.proposta?.pacchettiLocali?.[id]?.voci.includes("fornitura")) {
+      return [valorizza({ ...r, pavimento: { ...r.pavimento, soloPosa: true } })];
+    }
+    if (!scelta || !r.pavimento || !id) return [valorizza(r)];
+    const { materiale } = r.pavimento;
+    const cambiato = scelta.materiale !== materiale;
+    const posa = valorizza({ ...r, pavimento: { materiale, tipo: "posa", sfrido: scelta.sfrido, cambiato } });
+    const quantita = posa.quantita === null || posa.riscontroScaduto ? null : mqConSfrido(posa.quantita, scelta.sfrido);
+    const fornitura = valorizza({
+      id: `${id}-fornitura-pavimento`, fase: r.fase, piano: r.piano, livelloId: r.livelloId,
+      gruppo: r.gruppo, riferimento: r.riferimento, unita: "m²", quantita,
+      pavimento: { materiale, tipo: "fornitura", sfrido: scelta.sfrido, cambiato },
+      descrizione: `Fornitura pavimento · ${materiale} · ${nome ?? r.descrizione}`,
+      criterio: (quantita === null ? "Misura di posa da verificare" : `${italiano(posa.quantita!)} m² × (1 + ${italiano(scelta.sfrido)}%)`)
+        + (cambiato ? " · Materiale cambiato, riconfermare i prezzi" : ""),
+      stimata: posa.stimata, quantificazioneSospesa: quantita === null,
+    });
+    return [posa, fornitura];
   });
   return { unita: unitaDellEdificio(doc,ambito), comuni:arrotonda(comuni), esterniComuni:arrotonda(esterniComuni), senzaUnita:arrotonda(senzaUnita), muriMq:arrotonda(muriMq),
     scalaIncerta, sovrapposti, righe: righeConPrezzi, bagni, cucine, paretiDaRiscontrare, bagniDaRivedere:[...bagniDaRivedere], cucineDaRivedere:[...cucineDaRivedere] };
+}
+
+/** Trasferisce solo le misure verificate della variante. Non propaga prezzi né riscontri scaduti. */
+export function riscontriPavimenti(doc: Planimetria, ambito: string) {
+  const misure = new Map<string,{posa?:number;fornitura?:number}>();
+  if (!ambito.startsWith("progetto:")) return misure;
+  const id = ambito.slice(9);
+  if (!doc.livelli.some(l => l.proposte.some(p => p.id === id && p.misureLavorazioni))) return misure;
+  for (const r of studioVariante(doc,id).righe) {
+    if (!r.pavimento || !r.riferimento || !r.misuraConfermata || r.riscontroScaduto || r.quantita === null) continue;
+    const k = r.riferimento.id;
+    misure.set(k, { ...misure.get(k), [r.pavimento.tipo]: r.quantita });
+  }
+  return misure;
 }
 
 export function importiLavorazioni(righe: RigaStudio[]) {
   const valorizzate = righe.filter(r => r.quantita !== null && r.prezzo?.unita === r.unita);
   return {
     importo: valorizzate.length ? arrotonda(valorizzate.reduce((s, r) => s + arrotonda(r.quantita! * r.prezzo!.importo), 0)) : null,
-    daQuotare: righe.filter(r => !r.prezzo).length,
+    daQuotare: righe.filter(r => r.prezzo?.unita !== r.unita).length,
     daMisurare: righe.filter(r => r.quantita === null).length,
   };
 }
@@ -763,7 +827,7 @@ export function computoStudio(fonte: FonteStudio, titolo: string, righe: RigaStu
       ...(r.aParte ? { opzionale: true } : {}),
       // Il ponteggio della parte S del prezzario è un costo della sicurezza: non soggetto a ribasso.
       ...(eVoceDellaSicurezza(r.prezzo?.tariffa) ? { sicurezza: true } : {}),
-      noteMisure:r.stimata ? "Quantità indicativa. Verifica le misure di riferimento." : "",
+      noteMisure:r.pavimento?.cambiato ? "Materiale cambiato. Riconfermare i prezzi." : r.stimata ? "Quantità indicativa. Verifica le misure di riferimento." : "",
     })),
       // Gli oneri della sicurezza della previsione (impianto di cantiere, dispositivi, coordinamento).
       ...(stimaSicurezza ? vociDellaSicurezza(righe, righe.some((r) => NUMERO_CAPITOLO.test(r.gruppo)) ? "01 Opere provvisionali" : "Oneri della sicurezza") : []),
@@ -783,6 +847,7 @@ export function computoStudioRevisionato(nuovo: BozzaComputo, precedente: BozzaC
       const quantitaManuale = !sospese.has(v.id) && (p.daQuantificare !== base.daQuantificare || p.unita !== base.unita
         || calcolaVoce(p).quantita !== calcolaVoce(base).quantita);
       const nota = quantitaManuale ? NOTA_QUANTITA_RIPRESA : "";
+      if (v.noteMisure === "Materiale cambiato. Riconfermare i prezzi.") return v;
       const prezzoNuovo = !!v.prezzo && (v.prezzo !== base.prezzo || v.fonte !== base.fonte || v.tariffa !== base.tariffa);
       // Il costo della bozza di prima vale se qualcuno l'ha scritto a mano; se no resta quello stimato ora.
       return {...v, ...(prezzoNuovo ? {} : { prezzo:p.prezzo, fonte:p.fonte, tariffa:p.tariffa }), costo:p.costo !== base.costo ? p.costo : v.costo, sicurezza:p.sicurezza,

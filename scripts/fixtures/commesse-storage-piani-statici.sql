@@ -495,11 +495,14 @@ do $qa150_owner$ begin
  execute format('set local role %I',current_setting('eic_qa150.owner_role'));
 end $qa150_owner$;
 
+-- Mantieni il timeout per singola identità. Tutti gli attori, incluso il caso
+-- anonimo, attraversano la stessa matrice nella stessa transazione.
+select replace($qa_command$
 do $all_sources$
 declare actor uuid;s record;action text;company uuid;depth int;seen text[];old jsonb;fresh jsonb;values_old jsonb;expected boolean;n int:=0;nv int:=0;seeded_types int;
 begin
  select count(distinct source_type) into seeded_types from qa150_sources where seeded;
- for actor in select id from public.profiles where id::text like '83330000-%' union all select null::uuid loop
+ actor:=__qa_actor__::uuid;
   perform set_config('request.jwt.claim.sub',coalesce(actor::text,''),true);
   for s in select * from qa150_sources order by source_type,source_id loop
    foreach action in array array['view','view_values','create','edit','delete','select','insert','update','invalid',null] loop
@@ -520,9 +523,12 @@ begin
     end loop;
    end loop;
   end loop;
- end loop;
  raise notice 'PASS QA150 all sources: % exact JSON decisions; % action/value intersections; % seeded source types plus missing/unsupported sources',n,nv,seeded_types;
 end $all_sources$;
+$qa_command$, '__qa_actor__', quote_nullable(id))
+from (select id from public.profiles where id::text like '83330000-%' union all select null::uuid) qa_actors
+\gexec
+
 
 do $lookup$
 declare s record;tab text;old jsonb;fresh jsonb;company_key boolean;n int:=0;kind text;company uuid;old_scope jsonb;

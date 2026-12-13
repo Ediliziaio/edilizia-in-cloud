@@ -19,6 +19,7 @@ const SEZIONI: Array<{ key: string; titolo: string }> = [
   { key: "quadratura_aziende", titolo: "Scadenzario che non torna con la banca (Ri.Ba.)" },
   { key: "completezza_aziende", titolo: "Completezza degli acquisti: cosa manca, e se sta crescendo" },
   { key: "contabilita_salute", titolo: "Contabilità generale ferma, in errore o bloccata" },
+  { key: "rate_coperte_aperte", titolo: "Rate dei fornitori pagate dalla banca ma ancora da pagare" },
   { key: "dunning_fermo", titolo: "Aziende in mancato pagamento SENZA solleciti" },
   { key: "cron_silenti", titolo: "Cron giornalieri che non girano da 26 ore" },
   { key: "http_errori_24h", titolo: "Errori HTTP dei cron (ultime 24h)" },
@@ -243,6 +244,22 @@ export async function statoPiattaforma(
   } catch (errContabilita) {
     (vitali as Record<string, unknown>)["contabilita_salute"] = [
       { problema: "impossibile controllare la contabilità generale", dettaglio: (errContabilita as Error).message },
+    ];
+  }
+
+  // Rate pagate dalla banca e ancora «da pagare» (11/12/2026): da `20290901800000` lo stato
+  // della rata si calcola dalle prove, quindi qui non dovrebbe esserci niente. Una riga vuol dire
+  // una strada nuova che scrive lo stato senza passare dalle prove: il debito verso i fornitori
+  // risulta più alto del vero (su un'impresa cliente erano 196.000 €).
+  try {
+    const { data: rate, error: errRate } = await supabase.rpc("ops_rate_coperte_ma_aperte");
+    if (errRate) throw new Error(errRate.message);
+    if (Array.isArray(rate) && rate.length > 0) {
+      (vitali as Record<string, unknown>)["rate_coperte_aperte"] = rate;
+    }
+  } catch (errRate) {
+    (vitali as Record<string, unknown>)["rate_coperte_aperte"] = [
+      { azienda: "impossibile controllare le rate dei fornitori", dettaglio: (errRate as Error).message },
     ];
   }
 

@@ -13,7 +13,7 @@ import { controlloUnitaMisura, messaggioUnitaMancanti } from "../_shared/prezzar
  * service-role (RLS bypassata) per scrivere nelle tabelle condivise.
  *
  * Idempotente per (regione, anno, COALESCE(versione,'')): se la fonte esiste,
- * riusa l'id e CANCELLA capitoli+voci esistenti (re-import pulito). La fonte
+ * richiede una nuova versione senza sostituire i riferimenti precedenti. La fonte
  * resta in stato 'bozza' — la pubblicazione è un'azione separata, non qui.
  *
  * Body (contratto):
@@ -124,7 +124,12 @@ Deno.serve(async (req: Request) => {
     const urlFonte = typeof fonteIn?.url_fonte === "string" && fonteIn.url_fonte.trim() !== "" ? fonteIn.url_fonte.trim() : null;
     const licenza = typeof fonteIn?.licenza === "string" && fonteIn.licenza.trim() !== "" ? fonteIn.licenza.trim() : null;
 
-    // ── 3. Upsert FONTE su (regione, anno, COALESCE(versione,'')) ─────────────
+    if (regione === "Centro Italia · Cratere sisma 2016" &&
+        (anno !== 2026 || !versione || !licenza || urlFonte !== "https://sisma2016.gov.it/puc-2026/")) {
+      return errorResponse("Indicare fonte ufficiale, versione e autorizzazione al riuso del PUC 2026.", 400, corsHeaders);
+    }
+
+    // ── 3. Nuova FONTE su (regione, anno, COALESCE(versione,'')) ─────────────
     // PostgREST non sa eseguire COALESCE nel filtro, quindi distinguo a mano il
     // caso versione=null (IS NULL) da versione valorizzata (eq).
     let fonteQuery = supabaseAdmin
@@ -141,27 +146,7 @@ Deno.serve(async (req: Request) => {
     const nowIso = new Date().toISOString();
 
     if (esistente?.id) {
-      // Re-import pulito: riusa l'id, aggiorna i metadati (stato NON toccato →
-      // la pubblicazione è un'azione separata), poi cancella capitoli+voci.
-      fonteId = esistente.id as string;
-      const { error: updErr } = await supabaseAdmin
-        .from("prezzario_fonte")
-        .update({
-          nome,
-          url_fonte: urlFonte,
-          licenza,
-          created_by: userId,
-          updated_at: nowIso,
-        })
-        .eq("id", fonteId);
-      if (updErr) throw updErr;
-
-      // Cancella prima le voci, poi i capitoli (cascade coprirebbe comunque, ma
-      // l'ordine esplicito evita ambiguità su capitolo_id ON DELETE SET NULL).
-      const { error: delVociErr } = await supabaseAdmin.from("prezzario_voce").delete().eq("fonte_id", fonteId);
-      if (delVociErr) throw delVociErr;
-      const { error: delCapErr } = await supabaseAdmin.from("prezzario_capitolo").delete().eq("fonte_id", fonteId);
-      if (delCapErr) throw delCapErr;
+      return errorResponse("Edizione già presente. Scegli una nuova versione per conservare lo storico.", 409, corsHeaders);
     } else {
       const { data: nuova, error: insErr } = await supabaseAdmin
         .from("prezzario_fonte")

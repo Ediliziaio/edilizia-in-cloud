@@ -5,6 +5,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface WebCallButtonProps {
   phone?: string | null;
+  onDial?: () => void;
   name?: string | null;
   contactId?: string | null;
   label?: string;
@@ -20,6 +21,7 @@ interface WebCallButtonProps {
  */
 export function WebCallButton({
   phone,
+  onDial,
   name,
   contactId,
   label = "Chiama",
@@ -35,6 +37,7 @@ export function WebCallButton({
 
   const onClick = () => {
     if (!phone) return;
+    onDial?.();
     if (softphone) softphone.startCall(phone, { name: name ?? undefined, contactId: contactId ?? undefined });
     else window.open(`tel:${phone}`, "_self");
   };

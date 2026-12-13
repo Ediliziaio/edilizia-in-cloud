@@ -67,7 +67,9 @@ vi.mock("@/components/campo/FirmaPad", () => ({ FirmaPad: ({ label, onChange }: 
 vi.mock("@/lib/campo/rapportinoAssignment", () => ({ hasRapportinoAssignment: async () => true }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), loading: vi.fn(), warning: vi.fn() } }));
 vi.mock("@tanstack/react-query", () => ({
-  useQuery: ({ queryKey }: { queryKey: string[] }) => ({ data:
+  useQuery: ({ queryKey }: { queryKey: string[] }) => ({
+    isSuccess: queryKey[0] === "campo-quantita-sottofasi",
+    data: queryKey[0] === "campo-quantita-sottofasi" ? new Map() :
     queryKey[0] === "campo-articoli-commessa-rapportino" ? [] :
     queryKey[0] === "campo-rapportino-cantiere" ? { order_code: "C-123", description: "Ristrutturazione Via Roma" } :
     queryKey[0] === "campo-fasi-commessa" ? state.fasi :

@@ -12,7 +12,7 @@ export function riepilogoMensile(righe: RigaMensile[], oggi: string) {
     if (valore == null || !Number.isFinite(Number(valore)) || Number(valore) < 0) incompleto = true;
     else ore += Number(valore);
   }
-  return { persone: righe.length, giornate, verifiche, oreHr: incompleto ? null : ore };
+  return { persone: righe.length, giornate, verifiche, oreHr: incompleto || !giornate ? null : ore };
 }
 
 export function riepilogoOreCantiere(righe: DailyHoursLine[], nonAttribuite: DailyHoursUnassigned[]) {

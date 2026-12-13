@@ -1,3 +1,4 @@
+import { leggiQuantitaNonNegativa } from "@/lib/magazzino/quantitaMovimento";
 /**
  * BatchBarcodeScanner — scanner continuo per carico/scarico/ODA.
  *
@@ -113,7 +114,7 @@ export interface BatchScanEntry {
   ambiguous?: boolean;
 }
 
-export type BatchScanMode = "carico" | "oda_receive" | "lookup";
+export type BatchScanMode = "carico" | "scarico" | "oda_receive" | "lookup";
 
 /** v8.6.121 — Tetto difensivo alla coda scansioni (in pratica resta ~0-1). */
 const MAX_SCAN_QUEUE = 25;
@@ -123,6 +124,7 @@ interface BatchBarcodeScannerProps {
   onOpenChange: (open: boolean) => void;
   /** Carico libero o ricezione vincolata a un'ODA. */
   mode: BatchScanMode;
+  canViewCosts?: boolean;
   /** Etichetta di contesto mostrata in header (es. "Fornitore: ACME"). */
   contextLabel?: string;
   /** Supplier ID per disambiguare lookup (cascata pref. stesso supplier). */
@@ -132,7 +134,7 @@ interface BatchBarcodeScannerProps {
   /** Solo modalità oda_receive: filtra/valida scansioni contro queste righe. */
   allowedOdaItems?: Array<{ stockItemId: string | null; odaItemId: string; qtyPending: number }>;
   /**
-   * mode='carico' (scarico verso ordine): valida che ogni scansione corrisponda
+   * mode='scarico': valida che ogni scansione corrisponda
    * a un articolo presente nelle righe ordine, e che la qty residua non sia
    * gia completa. Se l'articolo non e in ordine -> toast warning + audio errore
    * (l'entry NON viene aggiunta). Se la qty e completa -> stop.
@@ -175,6 +177,8 @@ interface BatchBarcodeScannerProps {
     stockItemId: string;
     itemName: string;
     trackingMode: "fungible" | "serialized";
+    unitOfMeasure?: string;
+    purchasePrice?: number;
   } | null>;
   /** mode='lookup': filtra la tabella sul risultato trovato. */
   onLookupFilter?: (stockItemId: string | undefined) => void;
@@ -203,6 +207,7 @@ function BatchBarcodeScannerSession({
   open,
   onOpenChange,
   mode,
+  canViewCosts = false,
   contextLabel,
   supplierId,
   supplierUsesGs1,
@@ -280,7 +285,7 @@ function BatchBarcodeScannerSession({
       const max = allowedOdaItems?.find(row => row.odaItemId === pendingOda)?.qtyPending ?? Infinity;
       return Math.max(0, max - entries.filter(entry => entry.odaItemId === pendingOda).reduce((sum, entry) => sum + entry.quantity, 0));
     }
-    if (mode === "carico" && allowedOrderItems) {
+    if (mode === "scarico" && allowedOrderItems) {
       const max = allowedOrderItems.find(row => row.stockItemId === lookupResult.stockItemId)?.qtyRequired ?? Infinity;
       return Math.max(0, max - entries.filter(entry => entry.stockItemId === lookupResult.stockItemId).reduce((sum, entry) => sum + entry.quantity, 0));
     }
@@ -484,13 +489,13 @@ function BatchBarcodeScannerSession({
           return;
         }
 
-        // Validazione mode='carico' (scarico verso ordine): se allowedOrderItems
+        // Validazione mode='scarico': se allowedOrderItems
         // e fornito, controlliamo il match con le righe ordine.
         // Pattern uguale a oda_receive (linea sotto): warning + accept-as-extra.
         // Non bloccante perche righe ordine possono avere stock_item_id NULL
         // (non ancora linkate a magazzino) -> falso negativo possibile.
         // Il magazziniere ha sempre l'ultima parola.
-        if (mode === "carico" && allowedOrderItems) {
+        if (mode === "scarico" && allowedOrderItems) {
           const allowed = allowedOrderItems.find((a) => a.stockItemId === resolvedItemId);
           if (!allowed) {
             // v8.6.104 — GLS-STYLE: niente toast intermedio. Solo audio + entry
@@ -562,6 +567,7 @@ function BatchBarcodeScannerSession({
     },
     [
       open,
+      tr,
       userPaused,
       isConfirming,
       allowedOdaItems,
@@ -605,6 +611,7 @@ function BatchBarcodeScannerSession({
     onCameraError: () => setManualMode(true),
   });
 
+  const invalidPrice = mode === "carico" && canViewCosts && entries.some(e => e.purchasePrice != null && (!Number.isFinite(e.purchasePrice) || e.purchasePrice < 0));
   const { canConfirm, handleConfirm } = useBatchScannerSubmit({
     mode,
     entries,
@@ -650,7 +657,7 @@ function BatchBarcodeScannerSession({
         setCreatingForUuid(null);
       }
     },
-    [entries, onRequestCreateItem, promoteNoMatch, triggerFlash],
+    [entries, onRequestCreateItem, promoteNoMatch, triggerFlash, tr],
   );
 
   /**
@@ -691,7 +698,7 @@ function BatchBarcodeScannerSession({
     } finally {
       setCreatingForUuid(null);
     }
-  }, [entries, onRequestCreateItem, promoteNoMatch, triggerFlash]);
+  }, [entries, onRequestCreateItem, promoteNoMatch, triggerFlash, tr]);
 
   const cameraSizeClass = manualMode ? "shrink-0" : scannerPaused ? "h-28 sm:h-40 shrink-0 [@media(max-height:600px)]:!h-24" : "h-[clamp(120px,31dvh,300px)] sm:h-64 shrink-0 [@media(max-height:600px)]:!h-24";
 
@@ -710,7 +717,7 @@ function BatchBarcodeScannerSession({
                   ? tr("Cerca articolo")
                   : mode === "oda_receive"
                     ? tr("Ricezione da ODA")
-                    : allowedOrderItems ? tr("Prelievo per commessa") : tr("Carico con scanner")}
+                    : mode === "scarico" ? (allowedOrderItems ? tr("Prelievo per commessa") : tr("Uscita merce")) : tr("Carico con scanner")}
               </span>
             </SheetTitle>
             <div className="flex items-center gap-1.5">
@@ -866,7 +873,7 @@ function BatchBarcodeScannerSession({
         {/* Progress bar ordine — visibile solo se allowedOrderItems fornito.
             Mostra a colpo d'occhio quante unita restano da scansionare per
             ogni articolo della commessa. Update live ad ogni scan. */}
-        {mode === "carico" && allowedOrderItems && allowedOrderItems.length > 0 && (
+        {mode === "scarico" && allowedOrderItems && allowedOrderItems.length > 0 && (
           <div className="shrink-0 border-b bg-muted/30 px-3 py-2 space-y-1.5 max-h-[35vh] overflow-y-auto">
             <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">
               {tr("Avanzamento ordine")}
@@ -997,14 +1004,14 @@ function BatchBarcodeScannerSession({
               )}
               {entries.map((entry) => {
                 // BUG FIX (audit v8.6.103): l'incremento manuale [+] bypassava
-                // la validation allowedOrderItems per mode='carico'. Ora il
+                // la validation allowedOrderItems per mode='scarico'. Ora il
                 // check tiene conto della qty residua sia per oda_receive sia
                 // per carico verso ordine.
                 let canIncrement = true;
                 if (mode === "oda_receive" && entry.odaItemId && allowedOdaItems) {
                   const max = allowedOdaItems.find((item) => item.odaItemId === entry.odaItemId)?.qtyPending ?? Infinity;
                   canIncrement = entry.quantity + 1 <= max;
-                } else if (mode === "carico" && allowedOrderItems) {
+                } else if (mode === "scarico" && allowedOrderItems) {
                   const allowed = allowedOrderItems.find((a) => a.stockItemId === entry.stockItemId);
                   if (allowed) {
                     // Conto le quantita gia presenti su questo stockItemId
@@ -1020,7 +1027,7 @@ function BatchBarcodeScannerSession({
                 <EntryRow
                   key={entry.clientUuid}
                   entry={entry}
-                  showPrice={mode === "carico"}
+                  showPrice={mode === "carico" && canViewCosts}
                   onPriceChange={(p) => updateEntryPrice(entry.clientUuid, p)}
                   onIncrement={() => updateEntryQty(entry.clientUuid, +1)}
                   onDecrement={() => updateEntryQty(entry.clientUuid, -1)}
@@ -1072,6 +1079,7 @@ function BatchBarcodeScannerSession({
                 </AlertDescription>
               </Alert>
             )}
+            {invalidPrice && <p role="alert" className="text-sm text-destructive">{tr("Verifica i prezzi d’acquisto.")}</p>}
             {invalidSerializedCount > 0 && (
               <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
@@ -1098,7 +1106,7 @@ function BatchBarcodeScannerSession({
               <Button
                 type="button"
                 onClick={() => { if (!lookupResultRef.current && !lookupInFlightRef.current && !scanQueueRef.current.length && creatingForUuid === null) handleConfirm(); }}
-                disabled={!canConfirm || !!lookupResult || lookup.isPending || creatingForUuid !== null}
+                disabled={!canConfirm || invalidPrice || !!lookupResult || lookup.isPending || creatingForUuid !== null}
                 className="min-w-0 flex-[2] h-14 sm:h-11 text-sm font-semibold whitespace-normal leading-tight shadow-lg"
               >
                 {isConfirming ? (
@@ -1332,15 +1340,15 @@ function EntryRow({
               <Input
                 type="text"
                 inputMode="decimal"
-                defaultValue={entry.purchasePrice != null ? String(entry.purchasePrice) : ""}
+                defaultValue={Number.isFinite(entry.purchasePrice) ? String(entry.purchasePrice) : ""}
+                aria-invalid={Number.isNaN(entry.purchasePrice)}
                 onChange={(e) => {
                   const raw = e.target.value.trim().replace(",", ".");
                   if (raw === "") {
                     onPriceChange?.(undefined);
                     return;
                   }
-                  const n = parseFloat(raw);
-                  onPriceChange?.(Number.isFinite(n) && n >= 0 ? n : undefined);
+                  onPriceChange?.(leggiQuantitaNonNegativa(raw) ?? Number.NaN);
                 }}
                 placeholder="—"
                 className="h-11 w-24 pl-5 text-base tabular-nums"

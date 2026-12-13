@@ -3,9 +3,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ rpc: vi.fn(), edita: true, contratto: [] as unknown[], prodotti: [{ id: "p1", name: "Sacco cemento", quantity: 55 }] as unknown[] }));
+const m = vi.hoisted(() => ({ rpc: vi.fn(), edita: true, contratto: [] as unknown[], prodotti: [{ id: "p1", name: "Sacco cemento", quantity_available: 55 }] as unknown[] }));
 vi.mock("@/integrations/supabase/client", () => {
-  const prodotti = { select: () => prodotti, eq: () => prodotti, gt: () => prodotti, order: () => prodotti, limit: async () => ({ data: m.prodotti, error: null as unknown }) };
+  const prodotti = { select: () => prodotti, eq: () => prodotti, gt: () => prodotti, order: () => prodotti, range: async (da: number, a: number) => ({ data: m.prodotti.slice(da, a + 1), error: null as unknown }) };
   const fornitori = { select: () => fornitori, eq: () => fornitori, order: async () => ({ data: [] as unknown[], error: null as unknown }) };
   const contratto = { select: () => contratto, eq: () => contratto, limit: async () => ({ data: m.contratto, error: null as unknown }) };
   return { supabase: { rpc: m.rpc, from: (t: string) => (t === "warehouse_stock" ? prodotti : t === "order_items" ? contratto : fornitori) } };
@@ -19,15 +19,20 @@ import { MaterialiDaRegolarizzare } from "@/components/orders/materiali/Material
 const apri = () => render(<QueryClientProvider client={new QueryClient()}><MaterialiDaRegolarizzare orderId="o" /></QueryClientProvider>);
 const riga = { rapportino_id: "r", chiave: "sacco cemento|2.5", data_lavoro: "2026-11-03", nome: "Sacco cemento", quantita: 2.5, unita: "sacco", fornitore: null as string | null, provenienza: "magazzino" };
 
-afterEach(() => { cleanup(); m.rpc.mockReset(); m.edita = true; m.contratto = []; m.prodotti = [{ id: "p1", name: "Sacco cemento", quantity: 55 }]; });
+afterEach(() => { cleanup(); m.rpc.mockReset(); m.edita = true; m.contratto = []; m.prodotti = [{ id: "p1", name: "Sacco cemento", quantity_available: 55 }]; });
 
-it("propone il prodotto con lo stesso nome e i pezzi interi, poi scarica", async () => {
+it("non arrotonda il consumo e richiede i pezzi realmente prelevati", async () => {
   m.rpc.mockImplementation(async (f: string) => ({ data: f === "materiali_da_regolarizzare" ? [riga] : 1, error: null }));
   apri();
   fireEvent.click(await screen.findByRole("checkbox", { name: "Scegli Sacco cemento" }));
   fireEvent.click(screen.getByRole("button", { name: "Scarica dal magazzino" }));
   await screen.findByText(/55 disponibili/);
-  expect(screen.getByRole("textbox", { name: "Pezzi di Sacco cemento" })).toHaveValue("3");
+  const input = screen.getByRole("textbox", { name: "Pezzi di Sacco cemento" });
+  expect(input).toHaveValue("2.5");
+  expect(screen.getByRole("button", { name: "Scarica" })).toBeDisabled();
+  fireEvent.change(input, { target: { value: "56" } });
+  expect(screen.getByRole("button", { name: "Scarica" })).toBeDisabled();
+  fireEvent.change(input, { target: { value: "3" } });
   fireEvent.click(screen.getByRole("button", { name: "Scarica" }));
   await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("materiali_scarica_magazzino", {
     p_order_id: "o", p_righe: [{ rapportino_id: "r", chiave: "sacco cemento|2.5", stock_item_id: "p1", quantita: 3 }],
@@ -93,7 +98,8 @@ it("propone la riga del contratto, e la porta nello scarico", async () => {
   // Nel dialogo la decisione si legge, non si ripete: l'avviso sta una volta sola, nell'elenco.
   await screen.findByText(/Va sulla riga del contratto/);
 
-  await screen.findByText(/55 disponibili/);  // il prodotto si propone solo quando il magazzino ha risposto
+  await screen.findByText(/55 disponibili/);
+  fireEvent.change(screen.getByRole("textbox", { name: "Pezzi di Sacco cemento" }), { target: { value: "3" } });
 
   fireEvent.click(screen.getByRole("button", { name: "Scarica" }));
   await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("materiali_scarica_magazzino", expect.objectContaining({
@@ -150,7 +156,7 @@ it("niente avviso se il contratto non lo prevedeva", async () => {
 
 // Col solo nome identico il materiale restava senza prodotto e l'ufficio lo cercava a mano.
 it("riconosce il prodotto anche quando il nome non è identico", async () => {
-  m.prodotti = [{ id: "p9", name: "Pannello polistirene EPS 100", quantity: 40 }];
+  m.prodotti = [{ id: "p9", name: "Pannello polistirene EPS 100", quantity_available: 40 }];
   m.rpc.mockImplementation(async (f: string) => ({
     data: f === "materiali_da_regolarizzare" ? [{ ...riga, rapportino_id: "r2", chiave: "pannelli|30", nome: "pannelli in polistirene", quantita: 30, unita: "pannello" }] : 1,
     error: null,
@@ -163,4 +169,67 @@ it("riconosce il prodotto anche quando il nome non è identico", async () => {
   await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("materiali_scarica_magazzino", expect.objectContaining({
     p_righe: [expect.objectContaining({ stock_item_id: "p9" })],
   })));
+});
+
+it("non sceglie il primo deposito quando lo stesso prodotto è presente in due magazzini", async () => {
+  m.prodotti = ["Centrale", "Cantiere A"].map(name => ({
+    id: name, name: riga.nome, quantity_available: 8, unita_misura: "pz", warehouses: { name },
+  }));
+  m.rpc.mockImplementation(async (f: string) => ({
+    data: f === "materiali_da_regolarizzare" ? [{ ...riga, quantita: 2, chiave: "sacco cemento|2" }] : 1, error: null,
+  }));
+  apri();
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Scegli Sacco cemento" }));
+  fireEvent.click(screen.getByRole("button", { name: "Scarica dal magazzino" }));
+  fireEvent.focus(screen.getByRole("textbox", { name: "Cerca il prodotto per Sacco cemento" }));
+  const cantiere = await screen.findByRole("button", { name: /Cantiere A/ });
+  expect(screen.getByRole("button", { name: "Scarica" })).toBeDisabled();
+  fireEvent.click(cantiere);
+  fireEvent.click(screen.getByRole("button", { name: "Scarica" }));
+  await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("materiali_scarica_magazzino", expect.objectContaining({
+    p_righe: [expect.objectContaining({ stock_item_id: "Cantiere A", quantita: 2 })],
+  })));
+});
+
+it("trova il prodotto anche oltre i primi mille articoli disponibili", async () => {
+  m.prodotti = Array.from({ length: 1001 }, (_, i) => ({
+    id: String(i), name: i === 1000 ? riga.nome : "Articolo " + i, quantity_available: 8,
+  }));
+  m.rpc.mockImplementation(async (f: string) => ({
+    data: f === "materiali_da_regolarizzare" ? [riga] : 1, error: null,
+  }));
+  apri();
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Scegli Sacco cemento" }));
+  fireEvent.click(screen.getByRole("button", { name: "Scarica dal magazzino" }));
+  await screen.findByText(/8 disponibili/);
+});
+
+it("somma i prelievi per lo stesso articolo prima di confermare più rapportini", async () => {
+  const righe = ["prima", "seconda"].map(rapportino_id => ({
+    ...riga, rapportino_id, chiave: "sacco cemento|30", quantita: 30,
+  }));
+  m.rpc.mockImplementation(async (f: string) => ({
+    data: f === "materiali_da_regolarizzare" ? righe : 1, error: null,
+  }));
+  apri();
+  for (const scelta of await screen.findAllByRole("checkbox", { name: "Scegli Sacco cemento" })) {
+    fireEvent.click(scelta);
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Scarica dal magazzino" }));
+  await screen.findAllByText(/55 disponibili/);
+  const scarica = screen.getByRole("button", { name: "Scarica" });
+  expect(scarica).toBeDisabled();
+  fireEvent.change(screen.getAllByRole("textbox", { name: "Pezzi di Sacco cemento" })[1], { target: { value: "25" } });
+  expect(scarica).toBeEnabled();
+});
+
+it("per la fornitura del cliente non propone né costo aziendale né scarico", async () => {
+  m.rpc.mockImplementation(async (f: string) => ({
+    data: f === "materiali_da_regolarizzare" ? [{ ...riga, provenienza: "cliente" }] : [], error: null,
+  }));
+  apri();
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Scegli Sacco cemento" }));
+  expect(screen.getByRole("button", { name: "Scarica dal magazzino" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Crea bolla di entrata" })).toBeDisabled();
+  expect(screen.queryByLabelText(/Prezzo al/)).toBeNull();
 });

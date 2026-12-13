@@ -127,6 +127,7 @@ export async function loadForecastDataset(
   companyId: string,
   today: string,
   client: ReadClient,
+  horizon: 180 | 365 = 180,
 ): Promise<ForecastDataset> {
   if (!companyId)
     throw new Error("Seleziona un’azienda per vedere il previsionale.");
@@ -214,12 +215,12 @@ export async function loadForecastDataset(
       build: () =>
         scoped(
           "company_costs",
-          "id,name,amount,vat_rate,due_date,is_paid,order_id,category,purchase_order_id,recurrence,recurrence_auto,recurrence_end_date,supplier_id,order_external_team_id,supplier:suppliers(vat_rate)",
+          "id,name,annullato_il,cost_type,amount,vat_rate,due_date,is_paid,order_id,category,purchase_order_id,recurrence,recurrence_auto,recurrence_end_date,supplier_id,order_external_team_id,supplier:suppliers(vat_rate)",
           // Lo storico delle spese pagate serve solo per: ricorrenze (la spesa madre), ODA già
           // diventati spesa, e occorrenze vicine a oggi da non ripetere. Il resto non cambia il piano.
         ).or(
           // 15/11/2026: tutte le spese madri ricorrenti, non solo quelle con la generazione accesa
-          `is_paid.eq.false,is_paid.is.null,recurrence_auto.eq.true,recurrence.neq.once,purchase_order_id.not.is.null,due_date.gte.${moveDay(today, -7)}`,
+          `annullato_il.not.is.null,is_paid.eq.false,is_paid.is.null,recurrence_auto.eq.true,recurrence.neq.once,purchase_order_id.not.is.null,due_date.gte.${moveDay(today, -7)}`,
         ),
     },
     {
@@ -241,7 +242,7 @@ export async function loadForecastDataset(
       build: () =>
         scoped(
           "fatture_ricevute",
-          "id,cedente_ragione_sociale,cedente_piva,numero_fattura,data_fattura,tipo_documento,stato,storico_esterno,pagata_il,company_cost_id,purchase_order_id,piano_pagamento,netto_a_pagare,totale_documento,ritenuta_importo,ritenuta_aliquota",
+          "id,cedente_ragione_sociale,cedente_piva,numero_fattura,data_fattura,tipo_documento,stato,storico_esterno,pagata_il,company_cost_id,purchase_order_id,piano_pagamento,netto_a_pagare,totale_documento,trattenuta_garanzia,riepilogo_iva,ritenuta_importo,ritenuta_aliquota,ritenuta_tipo,ritenuta_causale",
         )
           .gte("data_fattura", moveDay(today, -400))
           .or("company_cost_id.is.null,ritenuta_importo.gt.0"),
@@ -347,7 +348,7 @@ export async function loadForecastDataset(
       key: "f24Ritenute",
       label: "F24 delle ritenute",
       build: () =>
-        scoped("f24_entries", "id,anno,mese,tributo_code,stato")
+        scoped("f24_entries", "id,anno,mese,tributo_code,stato,importo")
           .in("tributo_code", ["1001", "1040", "DM10"])
           .neq("stato", "annullato")
           .gte("anno", String(year - 1)),
@@ -498,6 +499,19 @@ export async function loadForecastDataset(
       }
     })(),
   ]);
+  if (s.supplierInstallments.some(r => r.stato !== "pagata" && r.stato !== "stornata")) {
+    try {
+      const rate = await readForecastPages<{id:string; residuo:number|null}>(() =>
+        client.rpc("scadenzario_rate_fornitori",{p_company_id:companyId}).order("id"));
+      const residui = new Map(rate.map(r => [r.id,r.residuo]));
+      const aperte = s.supplierInstallments.filter(r => r.stato !== "pagata" && r.stato !== "stornata" && r.importo != null);
+      const incompleti = new Set(aperte.filter(r => residui.get(r.id) == null).map(r => r.company_cost_id));
+      if (incompleti.size) issues.push("Residui fornitori da verificare");
+      for (const r of aperte) if (!incompleti.has(r.company_cost_id)) r.residuo = residui.get(r.id);
+    } catch {
+      issues.push("Residui dello scadenzario fornitori");
+    }
+  }
   Object.assign(s, scadenzeCanonicheForecast(s.deadlines, s.invoices));
   // Le righe della funzione sono piatte: la commessa torna nell'oggetto `order` come prima.
   s.installments = (s.installments as unknown as Array<Record<string, unknown>>).map((r) =>
@@ -529,6 +543,7 @@ export async function loadForecastDataset(
     s,
     today,
     1 - RITENUTA_BONIFICO_PARLANTE / (1 + IVA_SCORPORO_BANCA),
+    horizon,
   );
   return {
     companyId,

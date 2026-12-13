@@ -51,7 +51,9 @@ describe("Una sottoscrizione per commessa, condivisa fra header e diario", () =>
   });
   it("il segnale transazionale rilegge rapportini del capo e avanzamento senza divulgare il payload", async () => {
     const qc = client();
-    const keys = [["campo-rapportini-ordine", "o", "capo", "c", "cantiere"], ["campo-fasi-commessa", "o"], ["orders", "detail", "o"]];
+    const keys = [["hr-commessa-ore", "o", "c"], ["appalto-rendiconto", "o"], ["appalto-rendiconto", "azienda-giornalieri", "c"],
+      ["rendiconti-azienda", "c"], ["rendiconto-giornaliero", "r", "o", "c"], ["marginalita-widget", "c"],
+      ["campo-rapportini-ordine", "o", "capo", "c", "cantiere"], ["campo-fasi-commessa", "o"], ["orders", "detail", "o"]];
     keys.forEach(key => qc.setQueryData(key, []));
     qc.setQueryData(["campo-rapportini-ordine", "estranea", "capo", "c", "cantiere"], []); attach(qc);
     state.channels[0].callbacks.get("commessa_campo_sync")!({ new: { company_id: "c", order_id: "o", revisione: 2 }, old: {} });

@@ -1,3 +1,4 @@
+import { esitoSessione, presaInCarico } from "@/lib/planimetrie/render/esitoSessione";
 import { ControlloUsoBloccato } from "@/components/planimetrie/ControlloPrimaDellUso";
 import { controlloPrimaDellUso, esigiVerificaDocumento } from "../../../shared/planimetrie/verificaDocumento.ts";
 import { applicaMaterialiProgetto, materialiDellaStanza, descrizionePavimento, PROFILI_PROGETTO, COLORI_INFISSI_PROGETTO } from "../../../shared/planimetrie/materialiProgetto.ts";
@@ -139,16 +140,18 @@ function EditorRenderStanza() {
   const [puntini, setPuntini] = useState(0);
   const [risultato, setRisultato] = useState<string | null>(null);
   const [salvato, setSalvato] = useState(false);
+  const ciclo = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const orologio = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const fermaAttesa = useCallback(() => {
+    ciclo.current++;
     if (timer.current) clearTimeout(timer.current);
     if (orologio.current) clearInterval(orologio.current);
     timer.current = null;
     orologio.current = null;
   }, []);
-  useEffect(() => fermaAttesa, [fermaAttesa]);
+  useEffect(() => fermaAttesa, [fermaAttesa, companyId, id]);
   const immagine = partenza === "foto" ? foto : fotogramma?.png;
   useEffect(() => {
     const url = immagine ? URL.createObjectURL(immagine) : null;
@@ -199,6 +202,7 @@ function EditorRenderStanza() {
 
   const controlla = useCallback((sid: string) => {
     fermaAttesa();
+    const token = ciclo.current;
     let giri = 0;
     let secondi = 0;
     orologio.current = setInterval(() => {
@@ -211,15 +215,24 @@ function EditorRenderStanza() {
         fermaAttesa();
         setInCorso(false);
         setPasso(2);
-        toast.error(t("Il render ci sta mettendo troppo: riprova tra qualche minuto."));
+        toast.error(t("Esito non confermato. Controlla la galleria e il saldo prima di richiedere un altro render."));
         return;
       }
-      const { data: s } = await supabase.from("render_stanza_sessions").select("status, result_urls, error_message").eq("id", sid).single();
+      const { data: s } = await supabase.from("render_stanza_sessions").select("status, result_urls, error_message").eq("company_id", companyId!).eq("id", sid).single();
+      if (token !== ciclo.current) return;
       const r = s as { status: string; result_urls: string[] | null; error_message: string | null } | null;
-      if (r?.status === "completed" && r.result_urls?.[0]) {
+      const esito = r && esitoSessione(r);
+      if (esito?.stato === "pronto") {
+        const visibile = await preloadImage(esito.url);
+        if (token !== ciclo.current) return;
         fermaAttesa();
-        await preloadImage(r.result_urls[0]);
-        setRisultato(r.result_urls[0]);
+        if (!visibile) {
+          setInCorso(false);
+          setPasso(2);
+          toast.warning(t("Render completato ma immagine non disponibile. Riaprila dalla galleria prima di rigenerare."));
+          return;
+        }
+        setRisultato(esito.url);
         setInCorso(false);
         setPasso(4);
         queryClient.invalidateQueries({ queryKey: chiaviRenderPianta.dellaPianta(id) });
@@ -227,13 +240,13 @@ function EditorRenderStanza() {
         queryClient.invalidateQueries({ queryKey: ["render-credits", companyId] });
         return;
       }
-      if (r?.status === "failed") {
+      if (r && esito?.stato === "fallito") {
         fermaAttesa();
         setInCorso(false);
         setPasso(2);
         const errore = r.error_message ?? "";
         const esitoControllo = /^(?:Il render non rispetta la pianta|Il render ha un’inquadratura|Il controllo di porte, finestre)/.test(errore);
-        toast.error(esitoControllo || errore.includes("insufficient_credits") ? fraseErroreRender(errore) : t("Il render non è riuscito: il credito è stato restituito. Riprova."));
+        toast.error(esitoControllo || errore.includes("insufficient_credits") ? fraseErroreRender(errore) : t(esito.errore));
         return;
       }
       timer.current = setTimeout(giro, ATTESE[Math.min(giri++, ATTESE.length - 1)]);
@@ -253,7 +266,7 @@ function EditorRenderStanza() {
       esigiVerificaDocumento(data.versione.documento, "render");
       const scelteInquadrate = partenza === "vista_3d" && fotogramma ? configPerApertureInquadrate(config, fotogramma.metadati) : config;
       const configRender = await preparaMaterialiStanza(applicaMaterialiProgetto({ ...scelteInquadrate, eccezioni_materiali_progetto: { pavimento: eccezionePavimento } }, materiali), companyId);
-      let sid = sessione;
+      // Una rigenerazione conserva i risultati della sessione precedente.
       const rif: PlanimetriaNelRender = {
         planimetria_id: id,
         versione: data.versione.numero,
@@ -266,53 +279,45 @@ function EditorRenderStanza() {
         ...(partenza === "vista_3d" && fotogramma ? riferimentiFotogramma(fotogramma.metadati) : {}),
         pianta_path: null,
       };
-      if (!sid) {
-        const ora = Date.now();
-        const estensione = sorgente.name.split(".").pop() || "jpg";
-        const { storagePath } = await uploadRenderOriginal({ bucket: "stanza-originals", path: `${companyId}/${ora}_original.${estensione}`, file: sorgente });
-        // La pianta della stanza, coi nomi in inglese che il prompt usa. Se non si carica,
-        // il render parte lo stesso con misure e aperture scritte.
-        try {
-          const png = await pngDaSvg(svgPiantaStanza(vincoli, { lingua: "en" }));
-          const percorso = `${companyId}/${ora}_pianta.png`;
-          const { error: errPianta } = await supabase.storage.from("stanza-originals").upload(percorso, png, { contentType: "image/png", upsert: true });
-          if (!errPianta) rif.pianta_path = percorso;
-        } catch { /* si va avanti senza disegno */ }
-        const { data: nuova, error: errSessione } = await supabase
-          .from("render_stanza_sessions")
-          .insert({
-            company_id: companyId,
-            created_by: user.id,
-            status: "pending",
-            original_photo_url: storagePath,
-            config: { ...configRender, planimetria: rif } as never,
-          })
-          .select("id")
-          .single();
-        if (errSessione || !nuova) throw new Error(t("Render non avviato: riprova."));
-        sid = (nuova as { id: string }).id;
-        setSessione(sid);
-      } else {
-        const { data: vecchia } = await supabase.from("render_stanza_sessions").select("config").eq("id", sid).single();
-        rif.pianta_path = ((vecchia as { config?: { planimetria?: PlanimetriaNelRender } } | null)?.config?.planimetria?.pianta_path) ?? null;
-        const { error: errAggiornamento } = await supabase
-          .from("render_stanza_sessions")
-          .update({ config: { ...configRender, planimetria: rif } as never, status: "pending", result_urls: null, error_message: null })
-          .eq("id", sid);
-        if (errAggiornamento) throw new Error(t("Non riesco a salvare la vista e le impostazioni della stanza. Riprova."));
-      }
+      const ora = Date.now();
+      const estensione = sorgente.name.split(".").pop() || "jpg";
+      const { storagePath } = await uploadRenderOriginal({ bucket: "stanza-originals", path: `${companyId}/${ora}_original.${estensione}`, file: sorgente });
+      // La pianta della stanza, coi nomi in inglese che il prompt usa. Se non si carica,
+      // il render parte lo stesso con misure e aperture scritte.
+      try {
+        const png = await pngDaSvg(svgPiantaStanza(vincoli, { lingua: "en" }));
+        const percorso = `${companyId}/${ora}_pianta.png`;
+        const { error: errPianta } = await supabase.storage.from("stanza-originals").upload(percorso, png, { contentType: "image/png", upsert: true });
+        if (!errPianta) rif.pianta_path = percorso;
+      } catch { /* si va avanti senza disegno */ }
+      const { data: nuova, error: errSessione } = await supabase
+        .from("render_stanza_sessions")
+        .insert({
+          company_id: companyId,
+          created_by: user.id,
+          status: "pending",
+          original_photo_url: storagePath,
+          config: { ...configRender, planimetria: rif } as never,
+        })
+        .select("id")
+        .single();
+      if (errSessione || !nuova) throw new Error(t("Render non avviato: riprova."));
+      const sid = (nuova as { id: string }).id;
+      setSessione(sid);
 
       const dim = anteprima ? await dimensioniImmagine(anteprima) : null;
       setPreparo(false);
       setPasso(3);
       setTrascorsi(0);
       controlla(sid);
+      const tokenInvio = ciclo.current;
       const headers = await getEdgeFunctionAuthHeaders();
       const { data: risposta, error: errFn } = await supabase.functions.invoke("generate-room-render", {
         body: { session_id: sid, config: { ...configRender, planimetria: rif }, ...(dim ? { target_width: dim.w, target_height: dim.h } : {}) },
         headers,
       });
-      if (errFn || risposta?.error) {
+      if (tokenInvio !== ciclo.current) return;
+      if (errFn || !presaInCarico(risposta, sid)) {
         const msg = await resolveEdgeFunctionErrorMessage({ error: errFn, data: risposta, fallback: t("Render non avviato") });
         if (/idle timeout|timeout limit|150s/i.test(msg)) return; // il render va avanti: si continua a controllare
         fermaAttesa();
@@ -330,12 +335,12 @@ function EditorRenderStanza() {
   }, [anteprima, companyId, config, eccezionePavimento, controlla, data, fermaAttesa, foto, fotogramma, id, inCorso, livelloId, materiali, materialiAmbito, partenza, scelta, sessione, user, vincoli, t]);
 
   const salvaInGalleria = async () => {
-    if (!sessione) return;
-    const { error: e } = await supabase
+    if (!sessione || !companyId || !risultato) return;
+    const { data: salvata, error: e } = await supabase
       .from("render_stanza_sessions")
       .update({ saved_to_gallery: true, config_summary: { tipo_stanza: config.tipo_stanza, stile_target: config.stile_target, intensita: config.intensita, stanza: vincoli?.locale.nome } })
-      .eq("id", sessione);
-    if (e) {
+      .eq("company_id", companyId).eq("id", sessione).eq("status", "completed").select("id").maybeSingle();
+    if (e || !salvata) {
       toast.error(t("Non salvato: riprova."));
       return;
     }

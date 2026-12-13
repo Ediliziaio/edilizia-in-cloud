@@ -43,3 +43,11 @@ describe("rapportini letti dai documenti", () => {
     });
   });
 });
+
+it("porta i materiali non identificati in righe verificabili se la configurazione lo consente", () => {
+  const g = giornoDaLetto({ data: "2026-10-27", descrizione: "Posa", fasi: [], mezzi: [], persone: [], note: null,
+    meteo: null, materiali: [{ nome: "Malta", quantita: 2.5, order_item_id: null }] }, "giorno", true);
+  expect(g.materiali).toEqual({ libero_giorno_0: "2,5" });
+  expect(g.materiali_liberi).toEqual({ libero_giorno_0: { nome: "Malta", unita: "" } });
+  expect(g.note).toBe("");
+});

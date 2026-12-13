@@ -13118,6 +13118,7 @@ export type Database = {
           assigned_to: string | null
           booking_email: string | null
           booking_member_calendar_id: string | null
+          booking_outbox_managed: boolean
           booking_reminders_handled: boolean
           calendar_id: string | null
           cancelled_at: string | null
@@ -13886,6 +13887,7 @@ export type Database = {
       }
       article_families: {
         Row: {
+          acquisto_origine: Json | null
           attivo: boolean | null
           categoria_id: string | null
           codice: string | null
@@ -13931,6 +13933,7 @@ export type Database = {
           vertical: string
         }
         Insert: {
+          acquisto_origine?: Json | null
           attivo?: boolean | null
           categoria_id?: string | null
           codice?: string | null
@@ -13976,6 +13979,7 @@ export type Database = {
           vertical: string
         }
         Update: {
+          acquisto_origine?: Json | null
           attivo?: boolean | null
           categoria_id?: string | null
           codice?: string | null
@@ -17166,6 +17170,7 @@ export type Database = {
           created_at: string
           currency: string
           current_balance: number | null
+          distyra_completa_al: string | null
           display_name: string | null
           external_account_id: string
           iban: string | null
@@ -17187,6 +17192,7 @@ export type Database = {
           created_at?: string
           currency?: string
           current_balance?: number | null
+          distyra_completa_al?: string | null
           display_name?: string | null
           external_account_id: string
           iban?: string | null
@@ -17208,6 +17214,7 @@ export type Database = {
           created_at?: string
           currency?: string
           current_balance?: number | null
+          distyra_completa_al?: string | null
           display_name?: string | null
           external_account_id?: string
           iban?: string | null
@@ -52080,6 +52087,7 @@ export type Database = {
       }
       fatture_ricevute: {
         Row: {
+          saldo_da_rate_il: string | null
           aggancio_oda_manuale: boolean
           ai_classificata_at: string | null
           ai_classify_model: string | null
@@ -52167,6 +52175,7 @@ export type Database = {
           xml_url: string | null
         }
         Insert: {
+          saldo_da_rate_il?: string | null
           aggancio_oda_manuale?: boolean
           ai_classificata_at?: string | null
           ai_classify_model?: string | null
@@ -52254,6 +52263,7 @@ export type Database = {
           xml_url?: string | null
         }
         Update: {
+          saldo_da_rate_il?: string | null
           aggancio_oda_manuale?: boolean
           ai_classificata_at?: string | null
           ai_classify_model?: string | null
@@ -78101,6 +78111,7 @@ export type Database = {
       }
       marketing_custom_fields: {
         Row: {
+          anagrafica: Json
           company_id: string
           created_at: string
           deleted_at: string | null
@@ -78117,6 +78128,7 @@ export type Database = {
           section: string
         }
         Insert: {
+          anagrafica?: Json
           company_id: string
           created_at?: string
           deleted_at?: string | null
@@ -78133,6 +78145,7 @@ export type Database = {
           section?: string
         }
         Update: {
+          anagrafica?: Json
           company_id?: string
           created_at?: string
           deleted_at?: string | null
@@ -108022,6 +108035,7 @@ export type Database = {
       }
       rapportino_materiali_regolarizzati: {
         Row: {
+          quantita_netta: number | null
           chiave: string
           ddt_ricezione_id: string | null
           fatto_da: string | null
@@ -108031,6 +108045,7 @@ export type Database = {
           rapportino_id: string
         }
         Insert: {
+          quantita_netta?: number | null
           chiave: string
           ddt_ricezione_id?: string | null
           fatto_da?: string | null
@@ -108040,6 +108055,7 @@ export type Database = {
           rapportino_id: string
         }
         Update: {
+          quantita_netta?: number | null
           chiave?: string
           ddt_ricezione_id?: string | null
           fatto_da?: string | null
@@ -108735,6 +108751,7 @@ export type Database = {
       }
       rate_fornitori: {
         Row: {
+          stato_prima_prove: string | null
           company_cost_id: string
           company_id: string
           created_at: string
@@ -108754,6 +108771,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          stato_prima_prove?: string | null
           company_cost_id: string
           company_id: string
           created_at?: string
@@ -108773,6 +108791,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          stato_prima_prove?: string | null
           company_cost_id?: string
           company_id?: string
           created_at?: string
@@ -159313,6 +159332,10 @@ export type Database = {
         Args: { p_id: string; p_richiesta?: string }
         Returns: boolean
       }
+      annulla_saldo_fattura_ricevuta_con_banca: {
+        Args: { p_id: string; p_richiesta?: string }
+        Returns: boolean
+      }
       annulla_stato_attivita: {
         Args: {
           p_completata_il: string
@@ -159600,6 +159623,22 @@ export type Database = {
       attivita_conta_come_lavoro: {
         Args: { p_autore: string; p_tipo: string }
         Returns: boolean
+      }
+      registro_accesso: { Args: { p_company: string }; Returns: boolean }
+      registro_configura: {
+        Args: { p_company: string; p_salva?: boolean; p_destinatario?: string | null; p_giornaliero?: boolean }
+        Returns: Json
+      }
+      attivita_registro_giorno: {
+        Args: {
+          p_company: string
+          p_day: string
+          p_person?: string | null
+          p_area?: string
+          p_search?: string
+          p_offset?: number
+        }
+        Returns: Json
       }
       attivita_prendi_in_carico: {
         Args: { p_rilascia?: boolean; p_task: string }
@@ -167357,6 +167396,18 @@ export type Database = {
         }
         Returns: Json
       }
+      listino_da_ricezione: {
+        Args: {
+          p_company: string
+          p_documento: string
+          p_dopo?: string | null
+          p_fonte: string
+          p_impronta?: string | null
+          p_riga?: string | null
+          p_tipo: string
+        }
+        Returns: Json
+      }
       listino_modello_installa: {
         Args: {
           p_company_id: string
@@ -168420,6 +168471,20 @@ export type Database = {
           p_riga: string
         }
         Returns: Json
+      }
+      costi_fase_ddt_diretto: {
+        Args: { p_order_id: string }
+        Returns: { acquisto: string; quantita: number; importo: number }[]
+      }
+      saldi_materiali_cantiere: {
+        Args: { p_order_id: string }
+        Returns: {
+          riga: string
+          consegnati: number
+          usati: number
+          rientrati: number
+          disponibili: number | null
+        }[]
       }
       materiali_da_regolarizzare: {
         Args: { p_order_id: string }
@@ -171570,6 +171635,17 @@ export type Database = {
       }
       registra_saldo_fattura_ricevuta: {
         Args: { p_data?: string; p_id: string; p_richiesta: string }
+        Returns: Json
+      }
+      registra_saldo_fattura_ricevuta_con_conto: {
+        Args: {
+          p_conto_banca?: string | null
+          p_conto_liquidita?: string | null
+          p_data: string | null
+          p_id: string
+          p_metodo: string
+          p_richiesta: string
+        }
         Returns: Json
       }
       registra_sessione_app: {
@@ -176940,6 +177016,10 @@ export type Database = {
           p_request_id: string
         }
         Returns: Json
+      }
+      warehouse_salva_scheda_articolo: {
+        Args: { p_company_id: string; p_id: string; p_articolo: Json; p_costo?: Json; p_vista?: Json }
+        Returns: string
       }
       warehouse_rettifica_giacenza: {
         Args: {

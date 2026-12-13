@@ -25,7 +25,7 @@ import { toDataUrl } from "@/lib/serramenti/pdfImageUtils";
 import { leggiAnalisiIntervento, SCENARI_ESISTENTI } from "@/lib/serramenti/analisiIntervento";
 import { disegniDelPreventivo, type DisegnoPdf, type RigaPerDisegno } from "@/lib/serramenti/disegniPerPdf";
 import { blocchiAccesi, fotoDeiBlocchi, fotoDellePagine } from "@/lib/pdf/fotoBlocchi";
-import { caricaFotoPianoLavori, type FotoPianoLavoriPdf } from "@/lib/serramenti/fotoPianoLavoriPdf";
+import { caricaFotoStudioSr, caricaFotoPianoLavori, type FotoPianoLavoriPdf } from "@/lib/serramenti/fotoPianoLavoriPdf";
 import { immaginiCatalogoPdf } from "@/lib/serramenti/immaginiCatalogoPdf";
 import { memoriaCatalogoPdf, type MemoriaCatalogo } from "@/lib/serramenti/memoriaCatalogoPdf";
 import { immaginePrincipale, type ImmagineCatalogo } from "@/lib/listino/immaginiCatalogo";
@@ -106,6 +106,7 @@ export interface SerramentoPdfLineaPagina {
 
 export interface SerramentoPdfEnriched {
   fotoConfrontoStandard?: string | null;
+  fotoStudio?: import("@/lib/serramenti/fotoPianoLavoriPdf").FotoStudioSr;
   fotoPianoLavori?: FotoPianoLavoriPdf | null;
   detail: SrProgettoDetail;
   template?: SrTemplatePdfRow | null;
@@ -740,6 +741,8 @@ async function enrichForPdf(opts: SerramentoPdfPayload): Promise<SerramentoPdfEn
     inlinedCoverImage,
     lineeDedicate,
     mostraSconti,
+    fotoStudio,
+    fotoPianoLavori,
     fotoBlocchi,
     fotoPagine,
   ] = await Promise.all([
@@ -751,8 +754,10 @@ async function enrichForPdf(opts: SerramentoPdfPayload): Promise<SerramentoPdfEn
     caricaLineeDedicate(companyId, detail, memo),
     mostraScontiNelPdf(companyId, memo),
     // Le foto dei blocchi accesi (come è fatto un serramento, protezione…).
+    caricaFotoStudioSr(template),
+    caricaFotoPianoLavori(template),
     fotoDeiBlocchi("serramenti", template?.pdf_blocchi, blocchiAccesi(normalizePdfPagesOrder(template?.pdf_pages_order ?? null))),
-    fotoDellePagine("serramenti", template?.pdf_blocchi, ["percorso", "confronto", "cta", "proposta", "allegato", "dettagli", "investimento"]),
+    fotoDellePagine("serramenti", template?.pdf_blocchi, ["confronto", "cta", "proposta", "allegato", "dettagli", "investimento"]),
   ]);
 
   // Applica i data URL pre-caricati ai rispettivi oggetti
@@ -842,7 +847,8 @@ async function enrichForPdf(opts: SerramentoPdfPayload): Promise<SerramentoPdfEn
     detail,
     fotoConfrontoStandard: await toDataUrl(SCENARI_ESISTENTI[leggiAnalisiIntervento(prog.analisi_intervento)?.esistente ?? "altro"].immagine),
     disegni,
-    fotoPianoLavori: await caricaFotoPianoLavori(template),
+    fotoStudio,
+    fotoPianoLavori,
     accessoriFamilies,
     template: inlinedTemplate,
     company: inlinedCompany,

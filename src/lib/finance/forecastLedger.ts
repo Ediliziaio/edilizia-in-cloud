@@ -1,3 +1,5 @@
+import { dateRicorrenti } from "../../../supabase/functions/_shared/ricorrenzeCosti.ts";
+import { verificaPianoRicevuta } from "../fatturazione/verificaPianoRicevuta.ts";
 /** Cash amounts are integer cents. Dates are local calendar days, never UTC durations. */
 export type Money = number | string | null;
 export type ForecastCategory =
@@ -101,6 +103,8 @@ export interface InvoiceRow {
   credited_invoice_id?: string | null;
 }
 export interface CostRow {
+  annullato_il?: string | null;
+  cost_type?: string | null;
   id: string;
   name: string;
   amount: Money;
@@ -142,6 +146,7 @@ export interface CostWithholdingRow {
  * quattro RiBa sono quattro uscite in quattro mesi, non una sola alla prima.
  */
 export interface SupplierInstallmentRow {
+  residuo?: Money;
   id: string;
   company_cost_id: string;
   numero: number;
@@ -332,7 +337,11 @@ export interface ReceivedInvoiceRow {
   netto_a_pagare: Money | null;
   totale_documento: Money | null;
   ritenuta_importo: Money | null;
+  trattenuta_garanzia?: Money;
+  riepilogo_iva?: unknown;
   ritenuta_aliquota?: Money | null;
+  ritenuta_tipo?: string | null;
+  ritenuta_causale?: string | null;
   cedente_piva?: string | null;
 }
 const NOTE_CREDITO_RICEVUTE = ["TD04", "TD08", "passive_credit_note"];
@@ -468,6 +477,8 @@ export interface ForecastSources {
   taxes: TaxRow[];
   /** F24 1001, 1040 e DM10 registrati in qualunque stato: il loro mese non si stima. */
   f24Ritenute?: {
+    id?: string;
+    importo?: Money;
     anno: number | null;
     mese: number | null;
     tributo_code: string | null;
@@ -721,16 +732,45 @@ export function resolveOpeningBalance(
   return { cents: null, source: "nessuna", updatedAt: null };
 }
 
+// Ripartisce solo la differenza, comprese le quote già chiuse nel piano.
+// L'ordine di ingresso determina a quali rate assegnare i centesimi residui.
+function completaImporti(rate: readonly { importo?: Money }[], totale: number, warnings: Set<string>) {
+  const importi = rate.map(r => r.importo == null || String(r.importo).trim() === "" ? null : toCents(r.importo));
+  const mancanti = importi.filter(x => x == null).length;
+  const residuo = totale - importi.reduce<number>((sum, x) => sum + (x ?? 0), 0);
+  if (residuo < 0 || (!mancanti && residuo > 0) || importi.some(x => x != null && x < 0))
+    warnings.add("Alcuni piani di pagamento differiscono dal totale di riferimento. Verifica gli importi indicati, le ritenute e gli storni.");
+  if (!mancanti) return importi.map(x => x ?? 0);
+  const base = Math.floor(Math.max(0, residuo) / mancanti);
+  let extra = Math.max(0, residuo) % mancanti;
+  return importi.map(x => x ?? (base + (extra-- > 0 ? 1 : 0)));
+}
+
 /** Exact links identify duplicates. Sharing a job is never enough to discard a payment. */
 export function buildForecastLedger(
   s: ForecastSources,
   today: string,
   withholdingFactor = 1,
+  horizon: 180 | 365 = 180,
 ): {
   movements: ForecastMovement[];
   collected: ForecastMovement[];
   warnings: string[];
 } {
+  const ultimoGiorno = moveDay(today, horizon - 1);
+  const escluse = s.costs.filter(c => c.annullato_il);
+  const annullate = new Set(escluse.map(c => c.id));
+  // Una rata annullata occupa ancora la chiave della generazione automatica.
+  const chiaveRata = (c: CostRow, giorno: string | null) =>
+    JSON.stringify([c.order_id ?? null, c.name, giorno]);
+  const rateAnnullate = new Set(escluse.filter(c => c.recurrence === "once")
+    .map(c => chiaveRata(c, c.due_date ?? null)));
+  if (annullate.size) s = {...s,
+    costs:s.costs.filter(c=>!annullate.has(c.id)),
+    deadlines:s.deadlines.filter(d=>!d.cost_id || !annullate.has(d.cost_id)),
+  };
+  const collegamentoCosto = (c: CostRow) =>
+    "/azienda/costi?tab=" + (c.cost_type === "fixed" ? "spese-fisse" : "spese-variabili") + "&costo=" + encodeURIComponent(c.id);
   const movements: ForecastMovement[] = [];
   const collected: ForecastMovement[] = [];
   const warnings = new Set<string>();
@@ -1104,11 +1144,9 @@ export function buildForecastLedger(
         (r) => r.stato !== "pagata" && r.stato !== "stornata",
       );
       const vat = c.vat_rate ?? c.supplier?.vat_rate;
-      // Una rata senza importo: la sua parte del lordo del costo, alla pari con
-      // le altre. Capita quando l'XML non lo dice; di solito lo dice.
-      const quotaSenzaImporto = Math.round(
-        grossCents(c.amount, vat) / rate.length,
-      );
+      const ordinate = [...rate].sort((a,b) => a.numero - b.numero || a.id.localeCompare(b.id));
+      const quote = completaImporti(ordinate, grossCents(c.amount, vat), warnings);
+      const importi = new Map(ordinate.map((r,i) => [r.id, quote[i]]));
       // Le rate chiuse assorbono già una parte dei pagamenti. Il resto degli
       // acconti sulla spesa riduce le prime rate aperte, senza sottrarlo due volte.
       let acconti = Math.max(
@@ -1119,7 +1157,7 @@ export function buildForecastLedger(
             .reduce(
               (tot, r) =>
                 tot +
-                (r.importo != null ? toCents(r.importo) : quotaSenzaImporto),
+                importi.get(r.id)!,
               0,
             ),
       );
@@ -1129,9 +1167,10 @@ export function buildForecastLedger(
           a.numero - b.numero,
       )) {
         const lordoRata =
-          r.importo != null ? toCents(r.importo) : quotaSenzaImporto;
-        const compensato = Math.min(acconti, lordoRata);
-        acconti -= compensato;
+          importi.get(r.id)!;
+        // Il residuo dello scadenzario incorpora già banca, anticipi e prima nota.
+        const compensato = r.residuo != null ? Math.max(0, lordoRata - toCents(r.residuo)) : Math.min(acconti, lordoRata);
+        acconti = Math.max(0, acconti - compensato);
         const riba = r.metodo === "riba";
         const nota =
           r.stato === "avvisata"
@@ -1159,7 +1198,7 @@ export function buildForecastLedger(
           // senza data, come una spesa senza scadenza
           date: r.scadenza ?? c.due_date,
           source: riba ? "RiBa fornitore" : "Rata fornitore",
-          href: "/azienda/costi",
+          href: collegamentoCosto(c),
           sourceCategory: c.category ?? null,
           orderId: c.order_id,
           // Una richiamata non ha più una data certa: è una stima.
@@ -1202,7 +1241,7 @@ export function buildForecastLedger(
         ),
         date: c.due_date,
         source: "Spesa registrata",
-        href: "/azienda/costi",
+        href: collegamentoCosto(c),
         sourceCategory: c.category ?? null,
         orderId: c.order_id,
         estimated: vat == null,
@@ -1227,10 +1266,13 @@ export function buildForecastLedger(
     if (c.supplier_id) pushTo(costsBySupplier, c.supplier_id, c);
   }
   const alreadyRegistered = (mother: CostRow, date: string, cents: number) => {
+    if (rateAnnullate.has(chiaveRata(mother, date))) return true;
     const near = (c: CostRow) => {
       const day = validDay(c.due_date);
       return (
-        c.id !== mother.id && !!day && Math.abs(daysBetween(day, date)) <= 3
+        c.id !== mother.id && !!day && Math.abs(daysBetween(day, date)) <= 3 &&
+        (c.order_id ?? null) === (mother.order_id ?? null) &&
+        (!c.supplier_id || !mother.supplier_id || c.supplier_id === mother.supplier_id)
       );
     };
     return (
@@ -1246,55 +1288,6 @@ export function buildForecastLedger(
         ))
     );
   };
-  const occurrences = (c: CostRow, base: string): string[] => {
-    const limit = moveDay(today, 120);
-    const dates: string[] = [];
-    if (c.recurrence === "weekly") {
-      const first = Math.max(1, Math.ceil(daysBetween(base, today) / 7));
-      for (let n = first; ; n++) {
-        const date = moveDay(base, n * 7);
-        if (date > limit) break;
-        dates.push(date);
-      }
-      return dates;
-    }
-    const step =
-      c.recurrence === "monthly"
-        ? 1
-        : c.recurrence === "quarterly"
-          ? 3
-          : c.recurrence === "yearly"
-            ? 12
-            : 0;
-    if (!step) return dates;
-    const anchor = calendarDate(base);
-    const now = calendarDate(today);
-    const elapsed =
-      (now.getFullYear() - anchor.getFullYear()) * 12 +
-      now.getMonth() -
-      anchor.getMonth();
-    for (
-      let offset = Math.max(step, Math.floor(elapsed / step) * step);
-      ;
-      offset += step
-    ) {
-      const last = new Date(
-        anchor.getFullYear(),
-        anchor.getMonth() + offset + 1,
-        0,
-      ).getDate();
-      const date = dayKey(
-        new Date(
-          anchor.getFullYear(),
-          anchor.getMonth() + offset,
-          Math.min(anchor.getDate(), last),
-        ),
-      );
-      if (date > limit) break;
-      dates.push(date);
-    }
-    return dates;
-  };
   for (const c of s.costs) {
     const base = validDay(c.due_date);
     // 15/11/2026: ogni spesa ricorrente, anche senza la generazione automatica. Una spesa
@@ -1302,7 +1295,7 @@ export function buildForecastLedger(
     // su Demo 2 affitto, carburante e software non comparivano da dicembre in poi.
     if (!c.recurrence || c.recurrence === "once" || !base) continue;
     const cents = grossCents(c.amount, c.vat_rate ?? c.supplier?.vat_rate);
-    for (const date of occurrences(c, base)) {
+    for (const date of dateRicorrenti(base,c.recurrence,today,ultimoGiorno)) {
       if (c.recurrence_end_date && date > c.recurrence_end_date) break;
       if (date < today || alreadyRegistered(c, date, cents)) continue;
       add({
@@ -1314,7 +1307,8 @@ export function buildForecastLedger(
         cents,
         date,
         source: "Stima ricorrenza",
-        href: "/azienda/costi",
+        orderId: c.order_id,
+        href: collegamentoCosto(c),
         sourceCategory: c.category ?? null,
         estimated: true,
         note: "Occorrenza futura prevista dalla ricorrenza, non ancora registrata.",
@@ -1354,12 +1348,23 @@ export function buildForecastLedger(
     // Anche quando è già pagata, la fattura sostituisce la stima dell'ordine:
     // altrimenti il previsionale ripropone un'uscita già sostenuta.
     if (f.pagata_il) continue;
+    const controllo = verificaPianoRicevuta(f);
+    if (controllo) {
+      const motivo = controllo.motivo === "zero" ? "piano a zero con importo positivo"
+        : controllo.motivo === "negativo" ? "totale negativo da verificare"
+        : controllo.motivo === "differenza" ? "piano diverso dal totale al netto delle trattenute"
+        : "importi incompleti";
+      warnings.add(`Fattura ${f.numero_fattura || f.id} · ${f.cedente_ragione_sociale || "Fornitore"} · ${motivo}. Verifica il documento prima di usare la previsione.`);
+    }
+    if (controllo?.motivo === "negativo") continue;
     const netto = toCents(f.netto_a_pagare ?? f.totale_documento ?? 0);
     const piano =
       Array.isArray(f.piano_pagamento) && f.piano_pagamento.length
-        ? f.piano_pagamento
+        ? f.piano_pagamento.map(r => r ?? { scadenza: null, importo: null })
         : [{ scadenza: null, importo: null }];
-    const quota = Math.round(netto / piano.length);
+    const quote = completaImporti(piano, netto, warnings);
+    if (piano.some(r => !r.pagata_il && !validDay(r.scadenza)))
+      warnings.add("Alcune fatture da registrare hanno rate senza scadenza certa. Verifica le uscite senza data.");
     const fornitore = f.cedente_ragione_sociale || "Fornitore";
     const dittaInCommessa = pivaDitteDaPagare.has(soloCifre(f.cedente_piva));
     const ordineConCosto =
@@ -1374,7 +1379,7 @@ export function buildForecastLedger(
         counterparty: fornitore,
         category: "fornitori",
         direction: "out",
-        cents: r.importo != null ? toCents(r.importo) : quota,
+        cents: quote[i],
         date: validDay(r.scadenza),
         source: riba
           ? "RiBa da fattura da registrare"
@@ -1390,46 +1395,74 @@ export function buildForecastLedger(
       });
     });
   }
-  // Ritenuta d'acconto dei professionisti: F24 codice 1040 il 16 del mese dopo il pagamento. Stimata
-  // dalla prima scadenza della fattura, finché non c'è l'F24 registrato di quel mese.
   const f24Registrati = (codice: string) =>
     new Set(
       [...s.taxes, ...(s.f24Ritenute ?? [])]
         .filter((t) => t.tributo_code === codice && t.anno && t.mese)
         .map((t) => `${t.anno}-${t.mese}`),
     );
-  const f24Ritenute = f24Registrati("1040");
-  for (const f of s.receivedInvoices ?? []) {
+  // L'elenco fiscale comprende anche gli F24 ancora da pagare già presenti in taxes.
+  // Una registrazione copre solo i propri centesimi, una volta per identificativo.
+  const coperto1040 = new Map<string, number>();
+  const visti1040 = new Set<string>();
+  for (const t of [...s.taxes, ...(s.f24Ritenute ?? [])]) {
+    if (t.tributo_code !== "1040" || !t.anno || !t.mese || ("stato" in t && t.stato === "annullato")) continue;
+    if (t.id && visti1040.has(t.id)) continue;
+    if (t.id) visti1040.add(t.id);
+    const mese = t.anno + "-" + String(t.mese).padStart(2, "0");
+    // Con le vecchie letture senza importo conserviamo la soppressione prudenziale.
+    const cent = t.importo == null ? Infinity : Math.max(0, toCents(t.importo));
+    coperto1040.set(mese, (coperto1040.get(mese) ?? 0) + cent);
+  }
+  for (const f of [...(s.receivedInvoices ?? [])].sort((a,b) => a.id.localeCompare(b.id))) {
     if (!(Number(f.ritenuta_importo) > 0) || f.storico_esterno) continue;
-    if (["rifiutata", "annullata", "scartata"].includes(f.stato ?? ""))
-      continue;
-    if (NOTE_CREDITO_RICEVUTE.includes(f.tipo_documento ?? "")) continue;
-    const piano = Array.isArray(f.piano_pagamento) ? f.piano_pagamento : [];
-    const pagata =
-      f.pagata_il ??
-      piano.map((r) => ("pagata_il" in r ? r.pagata_il : null)).find(Boolean) ??
-      null;
-    const base = validDay(pagata ?? piano[0]?.scadenza ?? f.data_fattura);
-    if (!base) continue;
-    const date = sediciDelMeseDopo(base);
-    // Una scadenza passata non si stima: o l'F24 è stato pagato fuori dal gestionale, o va registrato.
-    if (date < today) continue;
-    // Nell'F24 il mese delle ritenute è quello in cui sono state trattenute (il pagamento), non la scadenza.
-    const [y, m] = base.split("-").map(Number);
-    if (f24Ritenute.has(`${y}-${m}`)) continue;
-    add({
-      id: `f24-1040:${f.id}`,
-      description: `F24 1040 · ritenuta d'acconto ${f.cedente_ragione_sociale ?? ""} (fattura ${f.numero_fattura ?? ""})`,
-      counterparty: "Erario",
-      category: "fisco",
-      direction: "out",
-      cents: toCents(f.ritenuta_importo),
-      date,
-      source: "Ritenuta d'acconto da versare",
-      href: "/azienda/contabilita-fiscale",
-      estimated: true,
-      note: "La ritenuta trattenuta al professionista si versa con F24 il 16 del mese dopo il pagamento.",
-    });
+    if (["rifiutata", "annullata", "scartata", "eliminata"].includes(f.stato ?? "")) continue;
+    if (NOTE_CREDITO_RICEVUTE.includes(f.tipo_documento ?? "") || AUTOFATTURE_RICEVUTE.includes(f.tipo_documento ?? "")) continue;
+    // Non assimilare i contributi previdenziali a ritenute di lavoro autonomo.
+    if (f.ritenuta_tipo && !["RT01","RT02"].includes(f.ritenuta_tipo)) continue;
+    const piano = Array.isArray(f.piano_pagamento) ? f.piano_pagamento.map(r => r ?? { scadenza: null, importo: null }) : [];
+    const totale = toCents(f.ritenuta_importo);
+    const pesi = piano.map(r => toCents(r.importo));
+    const somma = pesi.reduce((a,b) => a+b,0);
+    const ripartibile = piano.length > 1 && pesi.every(x => x > 0)
+      && (f.netto_a_pagare == null || somma === toCents(f.netto_a_pagare))
+      && piano.every(r => validDay(r.pagata_il) || validDay(r.scadenza));
+    const quote = new Map<string, number>();
+    if (ripartibile) {
+      // Stima pro rata sul netto, con arrotondamento cumulativo. Il saldo
+      // di testata non sostituisce le date di pagamento delle singole rate.
+      let cumulato = 0, assegnato = 0;
+      piano.forEach((r,i) => {
+        cumulato += pesi[i];
+        const target = Math.round(totale * cumulato / somma);
+        const periodo = (validDay(r.pagata_il) || validDay(r.scadenza))!.slice(0,7);
+        quote.set(periodo,(quote.get(periodo) ?? 0) + target - assegnato);
+        assegnato = target;
+      });
+    } else {
+      if (piano.length > 1)
+        warnings.add("Ritenuta con piano rate incompleto o incoerente. Verifica il mese e la quota prima di usare la stima F24.");
+      const base = validDay(f.pagata_il) || validDay(piano[0]?.pagata_il) ||
+        validDay(piano[0]?.scadenza) || validDay(f.data_fattura);
+      if (base) quote.set(base.slice(0,7),totale);
+    }
+    for (const [mese, quota] of quote) {
+      const date = sediciDelMeseDopo(mese + "-01");
+      if (date < today) continue;
+      const coperto = coperto1040.get(mese) ?? 0;
+      coperto1040.set(mese,Math.max(0,coperto-quota));
+      if (quota <= coperto) continue;
+      add({
+        id: "f24-1040:" + f.id + (quote.size > 1 ? ":" + mese : ""),
+        description: `F24 1040 · ritenuta d'acconto ${f.cedente_ragione_sociale ?? ""} (fattura ${f.numero_fattura ?? ""})`,
+        counterparty: "Erario", category: "fisco", direction: "out",
+        cents: quota - coperto, date, source: "Ritenuta d'acconto da versare",
+        href: "/azienda/contabilita-fiscale", estimated: true,
+        note: ripartibile
+          ? "Stima proporzionale alle rate nette. Verifica base imponibile, causale e data di ogni pagamento."
+          : "Stima da verificare con il piano di pagamento e il tributo effettivo.",
+      });
+    }
   }
 
   // Ritenute di garanzia (01/11/2026): soldi trattenuti oggi che tornano allo svincolo. Attiva = il
@@ -1859,10 +1892,11 @@ export function buildForecastLedger(
     if (toCents(e.net_salary) <= 0 && toCents(e.gross_salary) <= 0) continue;
     // Il subappaltatore non ha stipendio: lo paga la sua fattura (decisione del 15/11/2026).
     if ((e.role_type ?? "").trim().toLowerCase() === "subappaltatore") continue;
-    for (let offset = 0; offset < 4; offset++) {
+    for (let offset = 0; offset <= 12; offset++) {
       const month = calendarDate(`${today.slice(0, 7)}-01`);
       month.setMonth(month.getMonth() + offset);
       const date = paydayIn(month.getFullYear(), month.getMonth() + 1);
+      if (date > ultimoGiorno) break;
       if (
         date < today ||
         (e.data_assunzione || e.data_inizio_lavoro || e.created_at || "").slice(

@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { loadMaterialCoverage, loadUnmappedPurchaseOrders } from "@/hooks/useMaterialProcurement";
-import { pendingMaterials, procurementLines, prezzoAcquistoDaDefinire, type ProcurementItem } from "./materialProcurement";
+import { CAMPI_MATERIALE_ODA, pendingMaterials, procurementLines, prezzoAcquistoDaDefinire, type ProcurementItem } from "./materialProcurement";
 import { logger } from "@/utils/logger";
 import { verificaDelMateriale } from "@/lib/distinta/verificaAcquisto";
 import type { OrigineRiga } from "@/lib/distinta/generaDistinta";
@@ -47,7 +47,7 @@ export async function createMaterialPurchaseOrder(input: {
     const current: ProcurementItem[] = [];
     for (let start = 0; start < ids.length; start += 100) {
       const { data, error } = await supabase.from("order_items")
-        .select("id, name, quantity, purchase_price, prezzo_da_definire, prezzo_fonte, vat_rate, supplier_id, stock_item_id, warehouse_supply_quantity, status, posizioni, unita_misura, origini, product_code, riferimento, specifiche, measure_status, misure_preventivo, misure_da_ordinare, axis_selections, orders!inner(company_id)")
+        .select(CAMPI_MATERIALE_ODA)
         .eq("order_id", orderId).eq("orders.company_id", companyId).in("id", ids.slice(start, start + 100));
       if (error) throw error;
       const articoli = (data ?? []) as unknown as (ProcurementItem & { origini: unknown })[];

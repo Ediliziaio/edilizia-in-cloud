@@ -63,15 +63,21 @@ export const chiaviRenderPianta = {
 };
 
 export async function elencaRenderDellaPianta(companyId: string, planimetriaId: string): Promise<RenderDellaPianta[]> {
-  const { data, error } = await supabase
-    .from("render_stanza_sessions" as never)
-    .select("id, status, result_urls, created_at, saved_to_gallery, planimetria:config->planimetria" as never)
-    .eq("company_id" as never, companyId as never)
-    .eq("config->planimetria->>planimetria_id" as never, planimetriaId as never)
-    .order("created_at", { ascending: false })
-    .limit(60);
-  if (error) throw new Error("Render della pianta non disponibili: riprova tra qualche secondo.");
-  return (data ?? []) as unknown as RenderDellaPianta[];
+  const rows: RenderDellaPianta[]=[];
+  const size=200;
+  for(let offset=0;;offset+=size){
+    const { data, error } = await supabase
+      .from("render_stanza_sessions" as never)
+      .select("id, status, result_urls, created_at, saved_to_gallery, planimetria:config->planimetria" as never)
+      .eq("company_id" as never, companyId as never)
+      .eq("config->planimetria->>planimetria_id" as never, planimetriaId as never)
+      .order("created_at", { ascending:false }).order("id",{ascending:false})
+      .range(offset,offset+size-1);
+    if(error)throw new Error("Render della pianta non disponibili: riprova tra qualche secondo.");
+    const page=(data??[]) as unknown as RenderDellaPianta[];
+    rows.push(...page);
+    if(page.length<size)return rows;
+  }
 }
 
 export function useRenderDellaPianta(planimetriaId: string | null | undefined) {
@@ -119,6 +125,6 @@ export function fraseErroreRender(messaggio: string): string {
   if (/insufficient_credits|crediti/i.test(m)) return "Crediti render finiti: ricaricali per continuare.";
   if (/API_KEY|non configurata|invalid api key|incorrect api key|401|unauthorized/i.test(m)) return "Il servizio di render non è collegato bene: avvisa l'assistenza, non è un problema della tua pianta.";
   if (/rate.?limit|429|overload|quota/i.test(m)) return "Il servizio di render è molto richiesto in questo momento: riprova fra un minuto.";
-  if (/timeout|timed out|idle|150s/i.test(m)) return "Il render sta impiegando più del solito: riprova fra poco, il credito non viene addebitato se non arriva.";
+  if (/timeout|timed out|idle|150s/i.test(m)) return "Il render sta impiegando più del solito. Controlla la galleria e il saldo prima di richiedere un altro render.";
   return m || "Render non avviato: riprova.";
 }

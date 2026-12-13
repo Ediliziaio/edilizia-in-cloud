@@ -1,19 +1,16 @@
 import { useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useServiceStatus } from './useServiceStatus';
 import { Button } from '@/components/ui/button';
 import { useWorkspace } from '../WorkspaceContext';
 
 // Long-running jobs reuse the user's current access token in memory.
 export function GareJobSession() {
-  const { api, member } = useWorkspace();
-  const status = useQuery({
-    queryKey: ['gare', member.company_id, 'ai-status'],
-    queryFn: () => api.ai<{ available: boolean }>('status'),
-    staleTime: 15_000,
-    refetchInterval: 60_000,
-    retry: false,
-  });
+  const { api } = useWorkspace();
+  const status = useServiceStatus('monitor');
+  const reachable = status.isSuccess;
   useEffect(() => {
+    // Il rinnovo mantiene le sessioni dei job attivi anche quando il modello è in pausa.
+    if (!reachable) return;
     let pending = false;
     async function renew() {
       if (pending) return;
@@ -29,7 +26,7 @@ export function GareJobSession() {
     void renew();
     const interval = window.setInterval(renew, 45_000);
     return () => window.clearInterval(interval);
-  }, [api]);
+  }, [api, reachable]);
   if (!status.isError && status.data?.available !== false) return null;
 
   return (

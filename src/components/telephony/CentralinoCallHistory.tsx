@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import {WebCallButton} from "./WebCallButton";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { Bot, ChevronRight, PhoneIncoming, PhoneOutgoing, Search, Loader2, UserRound, FileText, Volume2 } from "lucide-react";
@@ -37,13 +38,13 @@ export function CentralinoCallHistory(props: HistoryProps) {
 
 function CompanyCallHistory({ companyId, contactId, customerId, phone, compact = false, agentOptions }: HistoryProps & { companyId: string | null }) {
   const tr = useT();
-  const {isAdmin,canViewOrders}=usePermissions();
+  const {isAdmin,canViewOrders,canViewMarketingAiAgent,solaLettura}=usePermissions();
   const cache=useQueryClient();
   const [limit,setLimit]=useState(100);
   const [params, setParams] = useSearchParams();
   const usesUrlFilters = !compact && !!agentOptions;
   const filters = usesUrlFilters ? centralinoHistoryFilters(params) : {};
-  const calls=useCentralinoCalls({contactId,customerId,phone,...filters},limit);
+
   const [search,setSearch]=useState("");
   const [localKind,setLocalKind]=useState("all");
   const kind = usesUrlFilters ? filters.kind || "all" : localKind;
@@ -62,23 +63,43 @@ function CompanyCallHistory({ companyId, contactId, customerId, phone, compact =
       return next;
     }, { replace: true });
   }
-  function changeKind(value: string) {
+  function changeKind(value: string,reset=false) {
     if (!usesUrlFilters) { setLocalKind(value); return; }
     setLimit(100);
     setParams(previous => {
       const next = new URLSearchParams(previous);
+      next.set("tab","chiamate");
+      if(reset){next.delete("esito");next.delete("oggi");}
       if (value === "all") next.delete("tipo");
       else next.set("tipo", value);
       if (value !== "ai") for (const key of ["agente", "agentId", "agent"]) next.delete(key);
       return next;
     }, { replace: true });
   }
-  const [outcome,setOutcome]=useState("all");
-  const hasFilters = kind !== "all" || outcome !== "all" || !!search.trim();
+  const [localOutcome,setLocalOutcome]=useState("all");
+  const outcome=usesUrlFilters && params.get("esito")==="missed" ? "missed":localOutcome;
+  function setOutcome(value:string){
+    setLimit(100);
+    setLocalOutcome(value);
+    if(usesUrlFilters) setParams(old=>{
+      const next=new URLSearchParams(old);
+      if(value==="missed") next.set("esito","missed");
+      else next.delete("esito");
+      return next;
+    },{replace:true});
+  }
+  const [debounced,setDebounced]=useState("");
+  useEffect(()=>{
+    const timer=setTimeout(()=>setDebounced(search.trim()),250);
+    return ()=>clearTimeout(timer);
+  },[search]);
+  const today=usesUrlFilters && params.get("oggi")==="1";
+  const calls=useCentralinoCalls({contactId,customerId,phone,...filters,...(usesUrlFilters?{search:debounced,outcome,today}:{})},limit);
+  const hasFilters = today || kind !== "all" || outcome !== "all" || !!search.trim();
   function resetFilters() {
     setSearch("");
-    setOutcome("all");
-    changeKind("all");
+    setLocalOutcome("all");
+    changeKind("all",true);
   }
   const [selected,setSelected]=useState<CentralinoCall|null>(null);
   const [partySearch,setPartySearch]=useState("");
@@ -103,8 +124,8 @@ function CompanyCallHistory({ companyId, contactId, customerId, phone, compact =
     const result=await callFishAgent<{parties:{id:string;kind:string;name:string;phone:string|null}[]}>(companyId!,"","search_call_parties",{query:partySearch.trim()});
     return result.parties;
   }});
-  const rows=(calls.data || []).filter(c=>(kind==="all" || kind===c.kind) && (outcome==="all" || (outcome==="missed"?["Senza risposta","Occupato"].includes(callStatus(c.status)):callStatus(c.status)===outcome)) && `${c.number || ""} ${c.name} ${c.who} ${c.summary || ""}`.toLocaleLowerCase("it").includes(search.trim().toLocaleLowerCase("it")));
-  async function associate(party:any){if(!selected || !companyId)return;setSaving(true);try{await callFishAgent(companyId,selected.agentId || "","associate_call",{kind:selected.kind,call_id:selected.id,contact_id:party.kind==="contact"?party.id:null,customer_id:party.kind==="customer"?party.id:null});selectCall(null);await cache.invalidateQueries({queryKey:["centralino-calls",companyId]});toast.success(tr("Chiamata associata all’anagrafica."));}catch(e){toast.error(e instanceof Error?e.message:tr("Associazione non riuscita"));}finally{setSaving(false);}}
+  const rows=usesUrlFilters ? calls.data || [] : (calls.data || []).filter(c=>(kind==="all" || kind===c.kind) && (outcome==="all" || (outcome==="missed"?["Senza risposta","Occupato"].includes(callStatus(c.status)):callStatus(c.status)===outcome)) && `${c.number || ""} ${c.name} ${c.who} ${c.summary || ""}`.toLocaleLowerCase("it").includes(search.trim().toLocaleLowerCase("it")));
+  async function associate(party:{kind:string;id:string}){if(!selected || !companyId)return;setSaving(true);try{await callFishAgent(companyId,selected.agentId || "","associate_call",{kind:selected.kind,call_id:selected.id,contact_id:party.kind==="contact"?party.id:null,customer_id:party.kind==="customer"?party.id:null});selectCall(null);await cache.invalidateQueries({queryKey:["centralino-calls",companyId]});toast.success(tr("Chiamata associata all’anagrafica."));}catch(e){toast.error(e instanceof Error?e.message:tr("Associazione non riuscita"));}finally{setSaving(false);}}
   async function recording() {
     if (!selected || !companyId) return;
     const attempt = ++recordingAttempt.current;
@@ -147,7 +168,7 @@ function CompanyCallHistory({ companyId, contactId, customerId, phone, compact =
         <div className="grid grid-cols-2 gap-2 lg:flex lg:flex-wrap lg:items-center">
           <div className={cn(RICERCA_BARRA, "col-span-2 max-lg:w-full")}>
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input aria-label={tr("Cerca nello storico chiamate")} value={search} onChange={event => setSearch(event.target.value)}
+            <Input aria-label={tr("Cerca nello storico chiamate")} value={search} onChange={event => {setLimit(100);setSearch(event.target.value)}}
               placeholder={tr("Cerca numero, cliente o riepilogo…")} className="h-8 pl-8 text-xs" />
           </div>
           {agentOptions && (
@@ -178,6 +199,10 @@ function CompanyCallHistory({ companyId, contactId, customerId, phone, compact =
               <SelectItem value="Fallita">{tr("Fallite")}</SelectItem>
             </SelectContent>
           </Select>
+          {usesUrlFilters && <Button variant={today?"secondary":"outline"} size="sm" aria-pressed={today} onClick={()=>{
+            setLimit(100);
+            setParams(old=>{const next=new URLSearchParams(old);if(today)next.delete("oggi");else next.set("oggi","1");return next},{replace:true});
+          }}>{tr("Solo oggi")}</Button>}
           {hasFilters && <Button variant="ghost" size="sm" className={BOTTONE_SECONDARIO} onClick={resetFilters}>{tr("Azzera filtri")}</Button>}
         </div>
       </div>
@@ -219,7 +244,9 @@ function CompanyCallHistory({ companyId, contactId, customerId, phone, compact =
       </div>
     )}
     {!compact && (calls.data?.length || 0)>=limit && <Button variant="outline" onClick={()=>setLimit(n=>n+100)}>{tr("Carica altre chiamate")}</Button>}
-    <Dialog open={!!selected} onOpenChange={open=>{if(!open)selectCall(null);}}><DialogContent className="eic-workspace-dialog max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-2xl"><DialogHeader><DialogTitle>{selected?.name || selected?.number || tr("Dettaglio chiamata")}</DialogTitle><DialogDescription className="sr-only">{tr("Anagrafica, registrazione e trascrizione della chiamata.")}</DialogDescription></DialogHeader>{selected && <div className="space-y-5"><p className="text-sm text-muted-foreground">{selected.number} · {tr(callStatus(selected.status))} · {duration(selected.seconds)}</p><div className="rounded-xl border p-4"><p className="mb-2 flex items-center gap-2 text-sm font-semibold"><UserRound className="h-4 w-4"/>{tr("Anagrafica")}</p>{selected.customerId?<Link className="text-sm underline" to={`/azienda/clienti/${selected.customerId}`}>{tr("Apri scheda cliente")}</Link>:selected.contactId?<Link className="text-sm underline" to={`/azienda/marketing/contatti/${selected.contactId}${compact ? "" : "?pannello=chiamate"}`}>{tr("Apri scheda contatto")}</Link>:<p className="text-sm text-muted-foreground">{tr("Numero non associato. I numeri duplicati richiedono una scelta manuale.")}</p>}{isAdmin && <div className="mt-4 space-y-2"><Input aria-label={tr("Cerca contatto o cliente da associare")} value={partySearch} onChange={e=>setPartySearch(e.target.value)} placeholder={tr("Cerca nome o numero per associare…")}/>{parties.isError && <p role="alert" className="text-xs text-destructive">{parties.error.message}</p>}{parties.data?.map((p:any)=><Button key={`${p.kind}-${p.id}`} variant="ghost" className="h-auto w-full justify-start whitespace-normal text-left" disabled={saving} onClick={()=>associate(p)}>{p.kind==="customer"?tr("Cliente"):tr("Contatto")} · {p.name || p.phone}</Button>)}</div>}</div><div className="rounded-xl border p-4"><h3 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Volume2 className="h-4 w-4"/>{tr("Registrazione")}</h3>{selected.audio?<audio ref={audio} controls preload="none" src={selected.audio} className="w-full"/>:(selected.provider==="fish_audio" || selected.elevenLabsId) && !tracks.length?<Button variant="outline" onClick={recording} disabled={audioBusy}>{audioBusy?tr("Caricamento…"):selected.provider==="fish_audio"?tr("Verifica registrazione Fish"):tr("Carica registrazione")}</Button>:tracks.length?null:<p className="text-sm text-muted-foreground">{tr("Registrazione non disponibile.")}</p>}{tracks.map((t, index)=><div key={t.role} className="mt-3"><p className="mb-1 text-xs text-muted-foreground">{t.role==="agent"?tr("Agente"):t.role==="user"?tr("Chiamante"):t.role==="recording"?tr("Chiamata"):tr("Operatore")}</p><audio ref={index===0?audio:undefined} controls preload="none" src={t.url} className="w-full"/></div>)}</div>{callback && <div className="rounded-lg border border-sky-200 bg-sky-50/60 p-3 dark:bg-sky-950/20"><p className="text-sm font-semibold">{tr("Richiamo confermato")}</p><Link className="mt-1 inline-block text-sm underline" to={centralinoCallbackHref(callback.id, agentOptions ? params : undefined)}>{tr("Apri richiamo")}</Link></div>}{(selected.caller || selected.called || typeof selected.cost === "number" || selected.sentiment) && <dl className="grid grid-cols-1 gap-2 rounded-lg border p-3 text-sm sm:grid-cols-2">
+    <Dialog open={!!selected} onOpenChange={open=>{if(!open)selectCall(null);}}><DialogContent className="eic-workspace-dialog max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-2xl"><DialogHeader><DialogTitle>{selected?.name || selected?.number || tr("Dettaglio chiamata")}</DialogTitle><DialogDescription className="sr-only">{tr("Anagrafica, registrazione e trascrizione della chiamata.")}</DialogDescription></DialogHeader>{selected && <div className="space-y-5"><p className="text-sm text-muted-foreground">{selected.number} · {tr(callStatus(selected.status))} · {duration(selected.seconds)}</p>
+    {selected.number && !solaLettura && (isAdmin || canViewMarketingAiAgent) && <WebCallButton onDial={()=>selectCall(null)} phone={selected.number} name={selected.name} contactId={selected.contactId} label="Richiama"/>}
+    <div className="rounded-xl border p-4"><p className="mb-2 flex items-center gap-2 text-sm font-semibold"><UserRound className="h-4 w-4"/>{tr("Anagrafica")}</p>{selected.customerId?<Link className="text-sm underline" to={`/azienda/clienti/${selected.customerId}`}>{tr("Apri scheda cliente")}</Link>:selected.contactId?<Link className="text-sm underline" to={`/azienda/marketing/contatti/${selected.contactId}${compact ? "" : "?pannello=chiamate"}`}>{tr("Apri scheda contatto")}</Link>:<p className="text-sm text-muted-foreground">{tr("Numero non associato. I numeri duplicati richiedono una scelta manuale.")}</p>}{isAdmin && <div className="mt-4 space-y-2"><Input aria-label={tr("Cerca contatto o cliente da associare")} value={partySearch} onChange={e=>setPartySearch(e.target.value)} placeholder={tr("Cerca nome o numero per associare…")}/>{parties.isError && <p role="alert" className="text-xs text-destructive">{parties.error.message}</p>}{parties.data?.map(p=><Button key={`${p.kind}-${p.id}`} variant="ghost" className="h-auto w-full justify-start whitespace-normal text-left" disabled={saving} onClick={()=>associate(p)}>{p.kind==="customer"?tr("Cliente"):tr("Contatto")} · {p.name || p.phone}</Button>)}</div>}</div><div className="rounded-xl border p-4"><h3 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Volume2 className="h-4 w-4"/>{tr("Registrazione")}</h3>{selected.audio?<audio ref={audio} controls preload="none" src={selected.audio} className="w-full"/>:(selected.provider==="fish_audio" || selected.elevenLabsId) && !tracks.length?<Button variant="outline" onClick={recording} disabled={audioBusy}>{audioBusy?tr("Caricamento…"):selected.provider==="fish_audio"?tr("Verifica registrazione Fish"):tr("Carica registrazione")}</Button>:tracks.length?null:<p className="text-sm text-muted-foreground">{tr("Registrazione non disponibile.")}</p>}{tracks.map((t, index)=><div key={t.role} className="mt-3"><p className="mb-1 text-xs text-muted-foreground">{t.role==="agent"?tr("Agente"):t.role==="user"?tr("Chiamante"):t.role==="recording"?tr("Chiamata"):tr("Operatore")}</p><audio ref={index===0?audio:undefined} controls preload="none" src={t.url} className="w-full"/></div>)}</div>{callback && <div className="rounded-lg border border-sky-200 bg-sky-50/60 p-3 dark:bg-sky-950/20"><p className="text-sm font-semibold">{tr("Richiamo confermato")}</p><Link className="mt-1 inline-block text-sm underline" to={centralinoCallbackHref(callback.id, agentOptions ? params : undefined)}>{tr("Apri richiamo")}</Link></div>}{(selected.caller || selected.called || typeof selected.cost === "number" || selected.sentiment) && <dl className="grid grid-cols-1 gap-2 rounded-lg border p-3 text-sm sm:grid-cols-2">
       {selected.caller && <div><dt className="text-xs text-muted-foreground">{tr("Chiamante")}</dt><dd>{selected.caller}</dd></div>}
       {selected.called && <div><dt className="text-xs text-muted-foreground">{tr("Chiamato")}</dt><dd>{selected.called}</dd></div>}
       {typeof selected.cost === "number" && <div><dt className="text-xs text-muted-foreground">{tr("Costo")}</dt><dd>{new Intl.NumberFormat(intlCampo(),{style:"currency",currency:"EUR",maximumFractionDigits:4}).format(selected.cost)}</dd></div>}

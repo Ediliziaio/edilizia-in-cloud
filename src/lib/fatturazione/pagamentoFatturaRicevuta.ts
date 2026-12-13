@@ -35,10 +35,10 @@ export function pagamentoDaMostrare(f: Record<string, unknown> | null | undefine
   if (!f) return null;
   const piano = Array.isArray(f.piano_pagamento) ? (f.piano_pagamento as Record<string, unknown>[]) : [];
   const rate = piano.map((r) => ({
-    scadenza: typeof r.scadenza === "string" ? r.scadenza : null,
-    importo: num(r.importo),
-    metodo: etichettaModalitaPagamento(r.modalita),
-    pagataIl: typeof r.pagata_il === "string" ? r.pagata_il : null,
+    scadenza: typeof r?.scadenza === "string" ? r.scadenza : null,
+    importo: num(r?.importo),
+    metodo: etichettaModalitaPagamento(r?.modalita),
+    pagataIl: typeof r?.pagata_il === "string" ? r.pagata_il : null,
   }));
   const ritenuta = num(f.ritenuta_importo);
   const out: PagamentoDaMostrare = {

@@ -7,6 +7,7 @@
  * niente somiglianze — se non c'e' un match esatto, non si suggerisce niente.
  */
 
+import { unitaCompatibili } from "@/lib/prezzario/confronto";
 import { round2 } from "@/lib/listino/analisiPrezzo";
 
 export interface VoceListinoFornitore {
@@ -67,17 +68,18 @@ export function prezzoNetto(prezzo: number, scontoPct: number): number {
  */
 export function trovaVoce(
   voci: VoceListinoFornitore[],
-  riga: { codice?: string | null; descrizione: string },
+  riga: { codice?: string | null; descrizione: string; unita?: string | null },
 ): VoceListinoFornitore | null {
+  const compatibili = voci.filter(v => !riga.unita || !v.unita || unitaCompatibili(riga.unita, v.unita));
   const cod = normalizza(riga.codice);
   if (cod) {
-    const perCodice = voci.filter((v) => normalizza(v.codice) === cod);
+    const perCodice = compatibili.filter((v) => normalizza(v.codice) === cod);
     if (perCodice.length === 1) return perCodice[0];
-    if (perCodice.length > 1) return null;
+    if (perCodice.length > 1 || voci.some(v => normalizza(v.codice) === cod)) return null;
   }
   const desc = normalizza(riga.descrizione);
   if (!desc) return null;
-  const perDescrizione = voci.filter((v) => normalizza(v.descrizione) === desc);
+  const perDescrizione = compatibili.filter((v) => normalizza(v.descrizione) === desc);
   return perDescrizione.length === 1 ? perDescrizione[0] : null;
 }
 
@@ -85,6 +87,7 @@ export function trovaVoce(
 export function parseImporto(s: string): number {
   const pulito = (s ?? "").replace(/[€\s]/g, "");
   if (!pulito) return NaN;
+  if (!/^[+-]?(?:\d+(?:[.,]\d+)?|\d{1,3}(?:\.\d{3})+,\d+|\d{1,3}(?:,\d{3})+\.\d+)$/.test(pulito)) return NaN;
   let normalizzato = pulito;
   const virgola = pulito.lastIndexOf(",");
   const punto = pulito.lastIndexOf(".");
@@ -147,12 +150,19 @@ export function parseVociIncollate(testo: string): RisultatoIncolla {
       voce = { codice: celle[0] || null, descrizione: celle[1], unita: null, prezzo: parseImporto(celle[2]), sconto_pct: 0 };
     } else if (celle.length === 4) {
       voce = { codice: celle[0] || null, descrizione: celle[1], unita: celle[2] || null, prezzo: parseImporto(celle[3]), sconto_pct: 0 };
-    } else if (celle.length >= 5) {
-      const sconto = parseImporto(celle[4]);
+    } else if (celle.length > 5) {
+      scartate.push({ riga, motivo: "Più di cinque colonne. Controlla il formato." });
+      continue;
+    } else if (celle.length === 5) {
+      const sconto = parseImporto(celle[4].replace(/%$/, ""));
+      if (!Number.isFinite(sconto) || sconto < 0 || sconto > 100) {
+        scartate.push({ riga, motivo: "Sconto non valido. Usa un valore da 0 a 100%." });
+        continue;
+      }
       voce = {
         codice: celle[0] || null, descrizione: celle[1], unita: celle[2] || null,
         prezzo: parseImporto(celle[3]),
-        sconto_pct: Number.isFinite(sconto) ? Math.min(Math.max(sconto, 0), 100) : 0,
+        sconto_pct: sconto,
       };
     } else {
       scartate.push({ riga, motivo: "Servono almeno due colonne: descrizione e prezzo." });

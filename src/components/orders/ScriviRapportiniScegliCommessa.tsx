@@ -8,14 +8,13 @@
  */
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Hammer, NotebookPen, Truck } from "lucide-react";
+import { NotebookPen } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { ScegliLavoroDocumento, type DestinazioneDocumento, type ContestoDocumento } from "./ScegliLavoroDocumento";
 import { RapportiniUfficio } from "@/components/orders/RapportiniUfficio";
 import type { TipoRapportinoUfficio } from "@/lib/campo/rapportiniUfficio";
 import { usePermissions } from "@/hooks/usePermissions";
-import { PILLOLA, PILLOLA_ATTIVA, PILLOLA_SPENTA, RIGA_PILLOLE } from "@/lib/ui/pillole";
+import { TipoRapportino } from "./TipoRapportino";
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -48,28 +47,7 @@ export function ScriviRapportiniScegliCommessa({ className, contestoIniziale }: 
         <NotebookPen className="h-3.5 w-3.5" />{t("Scrivi rapportini")}
       </Button>
       <ScegliLavoroDocumento open={scelta} onOpenChange={setScelta} titolo={t("Scrivi rapportini")} trasporti={tipo === "trasporti"} contestoIniziale={contestoIniziale} onContinua={continua}>
-          <div className="space-y-1.5">
-            <Label>{t("Che cosa scrivi")}</Label>
-            <div role="radiogroup" aria-label={t("Tipo di rapportino")} className={RIGA_PILLOLE}>
-              {([
-                { v: "lavori" as const, icona: Hammer, etichetta: t("Lavori"), nome: t("Rapportino lavori"), sotto: t("Lavori, ore, mezzi e materiali della giornata") },
-                { v: "trasporti" as const, icona: Truck, etichetta: t("Solo trasporti"), nome: t("Rapportino trasporti"),
-                  sotto: canViewCosts ? t("Ogni giorno un viaggio: carico, scarico, mezzo, DDT, km") : t("Serve il permesso Costi o Acquisti") },
-              ]).map(({ v, icona: Icona, etichetta, nome, sotto }) => (
-                <button key={v} type="button" role="radio" aria-checked={tipo === v} aria-label={nome} title={sotto}
-                  disabled={v === "trasporti" && !canViewCosts} onClick={() => setTipo(v)}
-                  className={cn(PILLOLA, "disabled:cursor-not-allowed disabled:opacity-60", tipo === v ? PILLOLA_ATTIVA : PILLOLA_SPENTA)}>
-                  <Icona className="mr-1 inline h-3 w-3" />{etichetta}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {tipo === "trasporti"
-                ? t("Ogni giorno un viaggio: carico, scarico, mezzo, DDT, km")
-                : t("Lavori, ore, mezzi e materiali della giornata")}
-              {!canViewCosts && tipo !== "trasporti" && <span className="ml-1 text-amber-700">{t("I trasporti servono il permesso Costi o Acquisti.")}</span>}
-            </p>
-          </div>
+        <TipoRapportino tipo={tipo} onChange={setTipo} trasporti={canViewCosts} />
       </ScegliLavoroDocumento>
       {/* La finestra della commessa, col suo bottone nascosto: si apre da qui. */}
       {commessa && (

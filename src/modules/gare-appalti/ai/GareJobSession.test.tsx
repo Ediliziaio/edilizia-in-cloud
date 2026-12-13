@@ -37,6 +37,7 @@ it('se il servizio manca mostra il collegamento in attesa e permette una nuova v
   mount();
   await settle();
   expect(document.querySelector('[role="status"]')?.textContent).toContain('Elaborazioni automatiche da collegare');
+  expect(mock.ai.mock.calls.some(([route]) => route === 'renew')).toBe(false);
   mock.ai.mockResolvedValue({ available: true });
   act(() => document.querySelector<HTMLButtonElement>('button')!.click());
   await settle();

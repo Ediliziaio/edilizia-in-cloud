@@ -19,6 +19,7 @@
  * Vedi docs/superpowers/specs/2026-06-20-prezzari-regionali-design.md
  */
 import { useMemo, useState } from "react";
+import { matricePuc, puc, riferimentiEsterni } from "@/lib/prezzario/puc";
 import Papa from "papaparse";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -234,7 +235,9 @@ export default function PrezzariRegionali() {
     setAiTroncato(false); // l'anteprima ora proviene da un file, non dall'AI
     setFileName(file.name);
     try {
-      const matrix = await fileToMatrix(file);
+      const testoPuc = file.name.toLowerCase().endsWith(".txt");
+      if (testoPuc !== (form.regione === puc.regione)) throw new Error("Per il PUC seleziona la fonte dedicata e carica il testo AT-RU-PR con layout.");
+      const matrix = testoPuc ? matricePuc(await file.text()) : await fileToMatrix(file);
       // Adapter regionale: alias header AGGIUNTIVI oltre all'autodetect generico.
       const preset = pickAdapter(form.regione);
       const parsed = parsePrezzarioRegionale(matrix, {
@@ -311,6 +314,7 @@ export default function PrezzariRegionali() {
       const anno = Number(form.anno);
       if (!form.regione) throw new Error("Regione obbligatoria.");
       if (!Number.isFinite(anno) || anno <= 0) throw new Error("Anno non valido.");
+      if (form.regione === puc.regione && (!form.licenza.trim() || anno !== 2026 || !form.versione.trim() || form.url_fonte !== puc.url_fonte)) throw new Error("Verifica edizione PUC 2026, fonte, versione e autorizzazione al riuso.");
       if (!form.nome.trim()) throw new Error("Nome fonte obbligatorio.");
 
       const { data, error } = await supabase.functions.invoke<ImportResponse>("prezzario-import", {
@@ -402,7 +406,7 @@ export default function PrezzariRegionali() {
       {/* Riepilogo: quante fonti per stato e quante regioni hanno un prezzario pubblicato. */}
       {fonti && fonti.length > 0 && (() => {
         const pubblicate = fonti.filter((f: PrezzarioFonte) => f.stato === "pubblicato");
-        const regioniCoperte = new Set(pubblicate.map((f: PrezzarioFonte) => f.regione)).size;
+        const regioniCoperte = new Set(pubblicate.map((f: PrezzarioFonte) => f.regione).filter(r=>r!==puc.regione)).size;
         const kpi = [
           { etichetta: "Pubblicati", valore: pubblicate.length, dettaglio: "visibili alle aziende" },
           { etichetta: "Regioni coperte", valore: `${regioniCoperte}/${REGIONI_ITALIANE.length}`, dettaglio: "con almeno un prezzario pubblicato" },
@@ -425,12 +429,19 @@ export default function PrezzariRegionali() {
       {/* Guardrail legale */}
       <Alert>
         <AlertCircle className="h-4 w-4" />
-        <AlertTitle>Solo prezzari regionali ufficiali</AlertTitle>
+        <AlertTitle>Solo prezzari pubblici autorizzati</AlertTitle>
         <AlertDescription>
-          Carica esclusivamente prezzari regionali ufficiali (pubblici) con attribuzione fonte e anno.
+          Carica esclusivamente prezzari ufficiali con diritti di riutilizzo verificati, con attribuzione fonte e anno.
           Non caricare aggregati commerciali (DEI, ecc.). Indica sempre la licenza/fonte.
         </AlertDescription>
       </Alert>
+
+      <details className="rounded-lg border p-4 text-sm">
+        <summary className="cursor-pointer font-medium">Altre fonti ufficiali e prezzari specialistici</summary>
+        {riferimentiEsterni.map(([nome,url,nota]) => <p key={url} className="mt-3"><a className="font-medium underline" href={url} target="_blank" rel="noopener noreferrer">{nome}</a> · {nota}</p>)}
+        <p className="my-3">Per il PUC esporta il PDF delle risorse in testo UTF-8 mantenendo il layout con <code>pdftotext -layout</code>. Controlla in anteprima voci escluse, unità e descrizioni. Registra la licenza prima di importare.</p>
+        <Button type="button" variant="outline" disabled={parsing || importMutation.isPending || aiExtractMutation.isPending} onClick={() => {setForm(puc); setResult(null); setFileName(null); setParseError(null); setAiTroncato(false);}}>Prepara PUC 2026</Button>
+      </details>
 
       {/* Form fonte + upload */}
       {/* Caricamento da file e da AI affiancati su schermo largo. */}
@@ -448,12 +459,12 @@ export default function PrezzariRegionali() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-1.5">
               <Label htmlFor="regione">Regione *</Label>
-              <Select value={form.regione} onValueChange={(v) => set("regione", v)}>
+              <Select value={form.regione} onValueChange={(v) => {setResult(null); setFileName(null); setForm(v === puc.regione ? puc : {...(form.regione === puc.regione ? EMPTY_FORM : form), regione:v});}}>
                 <SelectTrigger id="regione">
                   <SelectValue placeholder="Seleziona regione" />
                 </SelectTrigger>
                 <SelectContent>
-                  {REGIONI_ITALIANE.map((r) => (
+                  {[...REGIONI_ITALIANE,puc.regione].map((r) => (
                     <SelectItem key={r} value={r}>{r}</SelectItem>
                   ))}
                 </SelectContent>
@@ -524,10 +535,10 @@ export default function PrezzariRegionali() {
                 ) : (
                   <FileSpreadsheet className="mr-2 h-4 w-4" />
                 )}
-                {parsing ? "Analisi in corso…" : "Carica Excel/CSV"}
+                {parsing ? "Analisi in corso…" : form.regione === puc.regione ? "Carica TXT PUC" : "Carica Excel/CSV"}
                 <input
                   type="file"
-                  accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  accept=".txt,.csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                   className="hidden"
                   onChange={handleFile}
                   disabled={parsing}

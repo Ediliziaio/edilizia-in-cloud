@@ -166,8 +166,7 @@ function SerramentiPagesOrderEditorImpl({ value, onChange, blocchi, onBlocchi, c
       {/* Intro + reset */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="text-xs text-muted-foreground">
-          {t("Trascina per riordinare. Tocca l'occhio per mostrare/nascondere una pagina. La")} <strong>{t("cover")}</strong> {t("è sempre la prima e non riordinabile. Le pagine con le immagini dei prodotti stanno sempre prima dell'")}<strong>{t("allegato tecnico")}</strong>{t(", e la")}{" "}
-          <strong>{t("proposta economica")}</strong> {t("subito dopo: se le sposti, tornano lì.")}
+          {t("Trascina le pagine per riordinarle. Usa l’occhio per mostrarle o nasconderle. La copertina resta all’inizio. Le immagini dei prodotti precedono la composizione dell’offerta, seguita dalla proposta economica.")}
         </div>
         <Button
           size="sm"

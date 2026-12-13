@@ -1,3 +1,4 @@
+import { AnalisiSuRichiesta } from "./CatalogoAnalisi";
 import { Fragment, lazy, Suspense, useMemo, useRef, useState } from "react";
 import { ArrowRight, Calculator, CalendarDays, ChevronDown, Download, Layers, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -515,6 +516,9 @@ function ContenutoAnalisi(props: Props & { versioneSelezionata: string; onRevisi
                     {onListino && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void esegui(async () => aggiorna(await onListino(corrente.voce)))}>{tr("Usa costo dal listino")}</Button>}
                   </>}
                 </div>}
+                {onSave && corrente && !risorse.length && !busy && <AnalisiSuRichiesta key={corrente.voce.id}
+                  unita={corrente.voce.unita ?? ""} quantita={corrente.voce.quantita ?? 0}
+                  codice={corrente.voce.codice} onUsa={(_, righe) => aggiorna(righe)} />}
                 {onSave && corrente && contestoStima && fornitoreAperto === corrente.voce.id && <Suspense fallback={<p role="status" className="text-xs">{tr("Apro i fornitori…")}</p>}>
                   <ListinoFornitoreAnalisi companyId={contestoStima.companyId} onAggiungi={risorsa => {
                     if (busy || risorse.length >= 120) return;

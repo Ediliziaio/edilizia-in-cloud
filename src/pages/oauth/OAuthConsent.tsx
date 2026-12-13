@@ -12,7 +12,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Bot, Building2, Check, Crown, Loader2, ShieldCheck, Sparkles, X } from "lucide-react";
+import { Bot, Building2, Check, Crown, ListChecks, Loader2, ShieldCheck, Sparkles, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -127,14 +127,14 @@ export default function OAuthConsent() {
         ? await supabase.rpc("mcp_oauth_upsert_grant_piattaforma" as never, {
           p_client_id: dettagli.clientId,
           p_livello: livello,
-          p_invii: livello === "operativo" && invii,
+          p_invii: livello !== "consulente" && invii,
           p_client_name: dettagli.clientName,
         } as never)
         : await supabase.rpc("mcp_oauth_upsert_grant" as never, {
           p_client_id: dettagli.clientId,
           p_company_id: companyId,
           p_livello: livello,
-          p_invii: amministratore && livello === "operativo" && invii,
+          p_invii: amministratore && livello !== "consulente" && invii,
           p_client_name: dettagli.clientName,
         } as never);
       if (errGrant) throw new Error(errGrant.message);
@@ -290,7 +290,9 @@ export default function OAuthConsent() {
                     aria-pressed={attivo}
                   >
                     <div className="flex items-center gap-2">
-                      {l.id === "operativo" ? <Sparkles className="h-4 w-4 text-primary" /> : <Bot className="h-4 w-4 text-primary" />}
+                      {l.id === "operativo" ? <Sparkles className="h-4 w-4 text-primary" />
+                        : l.id === "proponi" ? <ListChecks className="h-4 w-4 text-primary" />
+                        : <Bot className="h-4 w-4 text-primary" />}
                       <span className="text-sm font-semibold">{l.titolo}</span>
                       {attivo && <Check className="ml-auto h-4 w-4 text-primary" />}
                     </div>
@@ -308,7 +310,7 @@ export default function OAuthConsent() {
             </p>
           )}
 
-          {amministratore && livello === "operativo" && (
+          {amministratore && livello !== "consulente" && (
             <label className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3 dark:bg-amber-950/20">
               <input
                 type="checkbox"
@@ -319,7 +321,9 @@ export default function OAuthConsent() {
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-medium">Permetti invii reali e strumenti a pagamento</span>
                 <span className="block text-xs text-muted-foreground">
-                  Manda email, follow-up e solleciti veri e usa gli strumenti con costo AI. Spento di serie.
+                  {livello === "proponi"
+                    ? "Anche gli invii finiscono in coda da approvare: non parte nulla senza un tuo clic."
+                    : "Manda email, follow-up e solleciti veri e usa gli strumenti con costo AI."} Spento di serie.
                 </span>
               </span>
             </label>

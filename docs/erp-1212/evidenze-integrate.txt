@@ -1,0 +1,165 @@
+CICLO SQL SUPERATO - ricevuti 100, consumati 30, residui 70, costo scarico 600
+RIFIUTO RIPETUTO E PROTEZIONE PREZZO MANUALE SUPERATI
+RETTIFICHE MAGAZZINO SUPERATE - 30, nota, 20, 15, due annullamenti, saldo 100
+SALDO CANTIERE SUPERATO - previsti 100, consegnati 50, posati 20, residuo 30, correzione 35, annullamento 50
+CANTIERE DIRETTO SUPERATO - 50 ricevuti in commessa senza creare scorta centrale
+FATTURA SENZA ORDINE SUPERATA - nessun carico alla lettura, 50 dopo conferma, trasporto escluso
+LISTINO DA FATTURA ACCOMPAGNATORIA SUPERATO - costo 10, replay senza duplicazione
+TRASFERIMENTO SUPERATO - 100 iniziali, 30 trasferiti, 20 usati, 70 in sede e 10 in cantiere, 11 respinti, 10 restituiti, totale 80
+PERMESSI SUPERATI - lettore e dipendente esterno respinti dalla RPC dei saldi
+INVENTARIO SUPERATO - conteggio 97 su 100, doppia conferma, unico scarico di 3, fotografia obsoleta respinta
+INSUFFICIENTE SUPERATO - richiesta 101 su 100 respinta senza effetti parziali
+DEPOSITI SUPERATO - 100 iniziali, 70 alla partenza e 30 a destinazione anche dopo retry
+CANTIERI SUPERATO - rettifica obsoleta bloccata, 70 centrali, 18 in A e 12 in B
+PERDITE SUPERATO - due smaltiti per danno e due smarriti, causali conservate nei conteggi, saldo 96
+MULTIPLO SUPERATO - 15 m e 8 kg, doppia approvazione, modifica a 6 kg, due voci, piano e stock centrale invariati
+RAPIDO SUPERATO - 95 riservati su 100, scarico di 6 respinto e ricevuta decimale da 5.75 a 3.75
+Rollback verificato su 14 tabelle e indicatori schema.
+PASS ricezione: retry condiviso e proposta obsoleta; 2 ricezioni, 4 m, 2 movimenti
+PASS fatture: due imputazioni concorrenti, una quota di 3 m sulla ricezione da 4 m
+PASS DDT reale: retry condiviso e residuo obsoleto; 2 consegne, 2 m, 2 movimenti
+PASS autonoma-prima: il secondo ingresso è stato respinto, 1 m e 1 movimento
+PASS ddt-prima: il secondo ingresso è stato respinto, 1 m e 1 movimento
+PASS registri: DDT 2 m, reso 1 m, ricezione 1 m; ricalcolo conserva 2 m e rifiuta resi anomali
+PASS legacy: possibile duplicato blocca ricalcolo e ricezione senza cambiare quantità o movimenti
+PASS quota documentale: il collegamento DDT non incrementa contatore o giacenza
+PASS saldo storico ambiguo: ricalcolo e ricezione bloccati, dati preservati
+PASS fingerprint: unità, movimento, stock e destinazione invalidano anteprima a quantità invariata
+PASS fingerprint: scansioni e saldi compensati invalidano anteprima
+test_fattura_parziale_non_valorizza_il_residuo (test_autonomous_invoice.FatturaDemo) ... ok
+test_lettore_e_azienda_esterna_non_possono_collegare_fattura (test_autonomous_invoice.FatturaDemo) ... ok
+test_nota_credito_parziale_non_crea_movimenti (test_autonomous_invoice.FatturaDemo) ... ok
+test_periodo_chiuso_non_rivaluta_movimento (test_autonomous_invoice.FatturaDemo) ... ok
+test_ricezione_fattura_retry_senza_duplicati (test_autonomous_invoice.FatturaDemo) ... ok
+test_01_same_request_concurrent_uses_one_carico (test_autonomous_invoice_concurrency.FatturaConcorrenza) ... ok
+test_02_competing_receipts_respect_shared_residual (test_autonomous_invoice_concurrency.FatturaConcorrenza) ... ok
+test_03_reconciliation_plan_race_applies_once (test_autonomous_invoice_concurrency.FatturaConcorrenza) ... ok
+test_04_reservation_and_issue_share_lock_order_and_residual (test_autonomous_invoice_concurrency.FatturaConcorrenza) ... ok
+test_due_fatture_non_superano_ricezione (test_autonomous_invoice_concurrency.FatturaConcorrenza) ... ok
+Ran 10 tests in 12.394s
+OK
+PASS browser webkit 375px
+PASS browser chromium 1280px
+PASS fingerprint: cambio fra due origini reso valide invalida anteprima
+PASS preview/ddt: nuova ricezione invalida il piano precedente; 1 m e 1 movimento
+PASS preview/goods: nuova ricezione invalida il piano precedente; 1 m e 1 movimento
+PASS movimento rapido: null, zero e negativo respinti, un solo scarico concorrente da 6 su 10 e saldo 4
+stesso numero normalizzato, inserimenti riusciti: 1
+stesso numero in anno diverso consentito: True
+PASS riferimento documentale: stessa fattura ammessa; altra fattura e seconda valorizzazione respinte; un solo movimento
+PASS cantiere XML: ordine 100, una consegna 100, una valorizzazione 1000, consumo e bozza 30, residuo 70, centrale invariato
+PASS listino browser: una scheda da 10, saldo invariato dopo i due replay
+PASS consumo anticipato: saldo -30 prima della conferma DDT, poi 70 con la stessa bozza e senza ulteriori carichi
+PASS cantiere XML: ordine 100, una consegna 100, una valorizzazione 1000, consumo e bozza 30, residuo 70, centrale invariato
+PASS costi fase: lettore e dipendente esterno esclusi, ordine parziale escluso, ripristino senza duplicati
+PREZZI ordine, valorizzazione DDT, importo della bozza [200.0, 220.0, 0.0] costo di fase 220.0
+PASS una fattura XML, due DDT e retry: 4 m, due movimenti, costo medio 25, due valorizzazioni
+
+Prova aggiuntiva delle provenienze
+ORIGINI SUPERATO - 15 acquistati, 7 cliente, 3 da verificare, tre righe, nessuna movimentazione implicita, scarico cliente respinto
+Rollback verificato su 14 tabelle e indicatori schema.
+
+Suite estesa
+ Test Files  358 passed (358)
+      Tests  4367 passed | 2 skipped (4369)
+   Duration  428.49s (transform 101.09s, setup 36.01s, import 417.02s, tests 365.94s, environment 315.50s)
+
+Prove mirate UI e saldi
+ Test Files  4 passed (4)
+      Tests  40 passed (40)
+   Duration  14.78s (transform 2.30s, setup 513ms, import 4.06s, tests 3.67s, environment 4.88s)
+
+Calcolo economico aggiornato
+ Test Files  7 passed (7)
+      Tests  70 passed (70)
+   Duration  15.78s (transform 1.35s, setup 665ms, import 5.83s, tests 551ms, environment 6.09s)
+
+Importazione XML prima della correzione, 1100 selezionate invece di 1000
+Gruppo importazione dopo la correzione
+ Test Files  4 passed (4)
+      Tests  113 passed (113)
+   Duration  16.98s (transform 1.14s, setup 440ms, import 4.88s, tests 7.09s, environment 3.19s)
+
+ESLint e diagnostica TypeScript mirata, 54 file in src, esito 0
+src/components/ddt/ConsegneDDTCard.tsx 0
+src/components/fatturazione/CollegaFatturaCommesseDialog.tsx 0
+src/components/fatturazione/CollegaRicezioneAutonomaFattura.tsx 0
+src/components/fatturazione/ImportaFattureDialog.tsx 0
+src/components/orders/CorreggiRapportino.tsx 0
+src/components/orders/RapportiniUfficio.tsx 0
+src/components/orders/materiali/MaterialiDaRegolarizzare.tsx 0
+src/components/orders/materiali/MaterialiPerFase.tsx 0
+src/components/orders/materiali/PianoAcquistiComputo.tsx 0
+src/hooks/campo/useMaterialiGiaUsati.ts 0
+src/hooks/useConsumiMateriali.ts 0
+src/hooks/useCostiMaterialiFasi.ts 0
+src/hooks/useMaterialiPerFase.ts 0
+src/hooks/usePianoAcquistiComputo.ts 0
+src/integrations/supabase/types.ts 0
+src/lib/acquisti/ordinaDalFabbisogno.ts 0
+src/lib/campo/rapportiniUfficio.ts 0
+src/lib/campo/rapportinoMaterials.ts 0
+src/lib/distinta/collegaArticoli.ts 0
+src/lib/distinta/consumiMateriali.ts 0
+src/lib/distinta/pianoAcquisti.ts 0
+src/lib/distinta/rapportiniApprovati.ts 0
+src/lib/fatturazione/importaFatture.ts 0
+src/lib/orders/createMaterialPurchaseOrder.ts 0
+src/lib/orders/financialRefresh.ts 0
+src/lib/orders/materialProcurement.ts 0
+src/lib/orders/refreshRapportinoQueries.ts 0
+src/pages/azienda/fatturazione/DocumentiFiscaliList.tsx 0
+src/pages/campo/CampoRapportino.tsx 0
+src/test/logic/consumiMateriali.test.ts 0
+src/test/logic/importaFatture.test.ts 0
+src/test/logic/materialProcurement.test.ts 0
+src/test/logic/ordinaDalFabbisogno.test.ts 0
+src/test/logic/pianoAcquistiComputo.test.ts 0
+src/test/logic/rapportiniDaDocumento.test.ts 0
+src/test/logic/rapportinoFirmaFineLavori.test.ts 0
+src/test/ui/campoRapportinoMaterials.test.tsx 0
+src/test/ui/collegaFatturaCommesse.test.tsx 0
+src/test/ui/edili/listinoPerCapitoloNelSelettore.test.tsx 0
+src/test/ui/edili/scegliListinoRigaEsistente.test.tsx 0
+src/test/ui/materialiPerFase.test.tsx 0
+src/test/ui/materialiScaricoMagazzino.test.tsx 0
+src/test/ui/rapportiniPendingFilter.test.tsx 0
+src/test/ui/rapportiniUfficio.test.tsx 0
+src/components/listino/MaterialeRicevutoListino.tsx 0
+src/lib/campo/listinoRapportino.ts 0
+src/lib/orders/costiFaseDdt.ts 0
+src/test/logic/costiFaseDdt.test.ts 0
+src/test/logic/erpBenchmark.test.ts 0
+src/test/logic/listinoMaterialiRicevuti.test.ts 0
+src/test/logic/listinoRapportino.test.ts 0
+src/test/logic/rientriRapportinoSql.test.ts 0
+src/test/logic/saldiCantiere.test.ts 0
+src/test/ui/materialeRicevutoListino.test.tsx 0
+
+Tutti i file di test modificati e nuovi
+ Test Files  22 passed (22)
+      Tests  276 passed (276)
+   Duration  95.92s (transform 11.14s, setup 2.48s, import 33.74s, tests 35.03s, environment 17.75s)
+
+Build finale
+✓ 11822 modules transformed.
+✓ built in 2m 19s
+precache  23 entries (189.70 KiB)
+
+TypeScript globale, tsgo --singleThreaded --extendedDiagnostics --noEmit -p tsconfig.app.json, cache nuova, exit 0
+Files:                    17515
+Lines:                  3850477
+Identifiers:            6935088
+Symbols:               18217825
+Types:                  6811457
+Instantiations:        26825713
+Memory used:          11175208K
+Memory allocs:         96758145
+Config time:             0.133s
+BuildInfo read time:     0.000s
+Parse time:             13.423s
+Bind time:               0.002s
+Check time:            647.907s
+Emit time:               4.310s
+Changes compute time:    3.798s
+Total time:            669.587s

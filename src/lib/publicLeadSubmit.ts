@@ -57,6 +57,10 @@ export async function submitPublicLeadToCrm(payload: PublicLeadPayload) {
     throw new Error(String((data as { error?: unknown }).error || "Invio non riuscito"));
   }
 
+  if (typeof window !== "undefined" && data?.ok === true && !data.skipped) {
+    window.dispatchEvent(new Event("eic:crm-accepted"));
+  }
+
   // Meta Pixel — Lead: choke-point di TUTTI i form pubblici (demo, modali,
   // landing). Scatta solo a invio confermato e solo sul sito marketing
   // (no-op altrove). content_name = sorgente del lead per segmentare in Ads.

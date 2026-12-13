@@ -5,9 +5,9 @@ import { UniformSelect } from "@/components/ui/uniform-select";
  * La ditta manda il suo listino: Excel o CSV si leggono qui, un PDF con l'AI (come «Importa voci» del
  * computo). Ogni riga si abbina a una voce del listino aziendale (codice, poi nome) o diventa una voce
  * sua; unità diverse, prezzi fuori scala (R17) e doppioni restano fuori finché non li sceglie qualcuno.
- * Si salva in un colpo solo: le voci nuove, poi i prezzi con `listino_ditta_salva`; se i prezzi non
- * entrano, le voci nuove si tolgono (niente voci della ditta senza prezzo).
+ * Voci e prezzi si salvano nella stessa transazione.
  */
+import { conPrezzoAtteso, type PrezziVoce } from "@/lib/subappaltatori/listinoDitta";
 import { useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -31,12 +31,14 @@ const db = supabase as any;
 const valoreScelta = (s: SceltaImport) => (s.tipo === "voce" ? `v:${s.tariffaId}` : s.tipo);
 const daValore = (v: string): SceltaImport => (v.startsWith("v:") ? { tipo: "voce", tariffaId: v.slice(2) } : v === "nuova" ? { tipo: "nuova" } : { tipo: "salta" });
 
-export function ImportaListinoDittaDialog({ companyId, anagraficaId, nomeDitta, voci, validoDal, onChiudi, onFatto }: {
+export function ImportaListinoDittaDialog({ prezzi, companyId, anagraficaId, nomeDitta, voci, validoDal, onChiudi, onFatto }: {
   companyId: string; anagraficaId: string; nomeDitta: string;
   /** Le voci del listino che questa ditta può prezzare: aziendali e sue. */
+  prezzi: ReadonlyMap<string, PrezziVoce>;
   voci: VoceListinoConCosto[];
   validoDal: string; onChiudi: () => void; onFatto: () => void;
 }) {
+  const [base] = useState(prezzi);
   const t = useT();
   const { user } = useAuth();
   const [proposte, setProposte] = useState<PropostaImport[] | null>(null);
@@ -87,29 +89,16 @@ export function ImportaListinoDittaDialog({ companyId, anagraficaId, nomeDitta, 
       if (esito.errori.length) throw new Error(esito.errori[0]);
       const nuove = esito.nuove.map((r) => ({ id: crypto.randomUUID(), r, u: unitaPerListino(r.unita)! }));
       if (!esito.prezzi.length && !nuove.length) throw new Error("Nessuna riga da caricare.");
-      const create: string[] = [];
-      try {
-        for (let i = 0; i < nuove.length; i += 200) {
-          const blocco = nuove.slice(i, i + 200);
-          const { error } = await db.from("tariffe_aziendali").insert(blocco.map(({ id, r, u }) => ({
-            id, company_id: companyId, tipo: "manodopera", nome: r.descrizione, unita: u.unita, unita_fatturazione: u.unita_fatturazione,
-            // La voce esiste solo per questa ditta: il suo costo è il prezzo della ditta.
-            prezzo_costo: r.prezzo, costo_interno: r.prezzo, costo_default: r.prezzo, subappaltatore_id: anagraficaId,
-          })));
-          if (error) throw error;
-          create.push(...blocco.map((b) => b.id));
-        }
-        const righe = [...esito.prezzi, ...nuove.map(({ id, r }) => ({ tariffa_id: id, costo: Math.round((r.prezzo ?? 0) * 10000) / 10000 }))];
-        const { data, error } = await db.rpc("listino_ditta_salva", { p_subappaltatore: anagraficaId, p_valido_dal: validoDal, p_righe: righe });
-        if (error) throw error;
-        return { scritti: righe.length, nuove: nuove.length, esito: data as { chiusi?: number } | null };
-      } catch (e) {
-        // Senza i prezzi le voci nuove sarebbero voci della ditta a zero: si tolgono.
-        for (let i = 0; i < create.length; i += 200) {
-          await db.from("tariffe_aziendali").delete().in("id", create.slice(i, i + 200)).eq("company_id", companyId);
-        }
-        throw e;
-      }
+      const righe = [
+        ...esito.prezzi.map(r => conPrezzoAtteso(r, base)),
+        ...nuove.map(({ id, r, u }) => ({
+          tariffa_id: id, costo: Math.round(r.prezzo! * 10000) / 10000, atteso: null as null,
+          nuova: { nome: r.descrizione, codice: r.codice, ...u },
+        })),
+      ];
+      const { data, error } = await db.rpc("listino_ditta_salva", { p_subappaltatore: anagraficaId, p_valido_dal: validoDal, p_righe: righe });
+      if (error) throw error;
+      return { scritti: righe.length, nuove: nuove.length, esito: data as { chiusi?: number } | null };
     },
     onSuccess: (r) => {
       toast.success(r.nuove ? t("Listino di {nomeDitta} caricato: {scritti} prezzi, di cui {nuove} su voci nuove della ditta.", { nomeDitta, scritti: r.scritti, nuove: r.nuove }) : t("Listino di {nomeDitta} caricato: {scritti} prezzi.", { nomeDitta, scritti: r.scritti }));

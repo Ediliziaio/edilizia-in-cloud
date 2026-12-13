@@ -1,3 +1,4 @@
+import "./WarehouseCompact.css";
 import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
 import { useEffect, useRef, useState, useMemo, useCallback, memo, lazy, Suspense, type ReactNode, type MouseEvent as ReactMouseEvent } from "react";
@@ -7,6 +8,7 @@ import { useDraggable } from "@dnd-kit/core";
 import { supabase } from "@/integrations/supabase/client";
 import { Link } from "react-router-dom";
 import { queryKeys } from "@/lib/queryKeys";
+import { refreshMaterialQueries } from "@/lib/orders/refreshMaterialQueries";
 import { readAllOrderRows } from "@/lib/orders/listScope";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -98,7 +100,7 @@ const OPTIONAL_COLUMNS = [
 type OptionalColumn = typeof OPTIONAL_COLUMNS[number]["key"];
 /** 26/11/2026: una riga per articolo con i riferimenti in colonna (prima nome, unità e descrizione
  *  andavano a capo nella stessa cella e le colonne utili partivano spente). */
-const DEFAULT_COLUMNS: OptionalColumn[] = ["code", "zone", "incoming", "total_value", "supplier"];
+const DEFAULT_COLUMNS: OptionalColumn[] = ["incoming", "total_value"];
 const decodeColumns = (raw: string): OptionalColumn[] => {
   const parsed: unknown = JSON.parse(raw);
   return Array.isArray(parsed) ? parsed.filter((key): key is OptionalColumn => OPTIONAL_COLUMNS.some((c) => c.key === key)) : [];
@@ -123,7 +125,12 @@ interface WarehouseStockTabProps {
   onMetricFilterChange?: (filter: InventoryFilter) => void;
 }
 
-export default function WarehouseStockTab({ warehouseFilter = null, actionRequest = null, readOnly: readOnlyProp = false, showMovementActions = true, onActionHandled, metricFilter = "all", onMetricFilterChange, warehouseSelect, primaryActions, additionalMenuItems, onReorder, onRegisterArrival }: WarehouseStockTabProps) {
+export default function WarehouseStockTab(props: WarehouseStockTabProps) {
+  const { effectiveCompany, user } = useAuth();
+  return <WarehouseStockSession key={`${effectiveCompany?.id}:${user?.id}`} {...props} />;
+}
+
+function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, readOnly: readOnlyProp = false, showMovementActions = true, onActionHandled, metricFilter = "all", onMetricFilterChange, warehouseSelect, primaryActions, additionalMenuItems, onReorder, onRegisterArrival }: WarehouseStockTabProps) {
   const t = useT();
   const { effectiveCompany, user } = useAuth();
   const permissions = usePermissions();
@@ -151,11 +158,8 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
   const [lottoFilter, setLottoFilter] = useState<string>("all");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<StockItem | null>(null);
-  // la giacenza già rettificata da un salvataggio andato a metà: riprovando si
-  // confronta con lei, non con quella mostrata all'apertura (altrimenti «è
-  // cambiata nel frattempo» — l'aveva cambiata lo stesso utente)
-  const rettificata = useRef<{ id: string; quantita: number } | null>(null);
-  useEffect(() => { rettificata.current = null; }, [editingItem?.id]);
+  // La stessa chiave sopravvive ai tentativi della bozza finché il dialogo resta aperto.
+  const creazione = useRef<{ azienda: string; id: string } | null>(null);
   const [movementDialog, setMovementDialog] = useState<{
     open: boolean;
     type: "carico" | "scarico";
@@ -199,8 +203,9 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
   const [handledRequestKey, setHandledRequestKey] = useState<string | null>(null);
   if (requestKey !== handledRequestKey) {
     setHandledRequestKey(requestKey);
-    if (!readOnly && actionRequest?.type === "receive") { setCaricoItem(actionRequest.item); setCaricoOpen(true); }
-    if (!readOnly && actionRequest?.type === "ship") setUscitaOpen(true);
+    const coerente = !actionRequest?.item || actionRequest.item.company_id === companyId;
+    if (coerente && !readOnly && actionRequest?.type === "receive") { setCaricoItem(actionRequest.item); setCaricoOpen(true); }
+    if (coerente && !readOnly && actionRequest?.type === "ship") setUscitaOpen(true);
   }
 
   useEffect(() => {
@@ -214,14 +219,14 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
 
   // Fetch stock items
   const { data: stockItems = EMPTY_STOCK, isLoading, isError, refetch } = useQuery({
-    queryKey: [...queryKeys.warehouse.stock(companyId), warehouseFilter],
+    queryKey: [...queryKeys.warehouse.stock(companyId), warehouseFilter, canViewCosts],
     queryFn: async () => {
       if (!companyId) return [];
       // tutte le pagine: con un .select() solo l'elenco si fermava a mille articoli
       return readAllOrderRows<StockItem>((da, a) => {
         let q = supabase
           .from("warehouse_stock")
-          .select("*")
+          .select(canViewCosts ? "*" : "id,company_id,name,description,quantity,quantity_available,quantity_reserved,min_stock_level,unita_misura,section_id,supplier_id,warehouse_id,barcode,internal_code,tracking_mode,requires_warranty,default_warranty_months,created_at,updated_at,article_family_id,reorder_quantity,last_delivery_date,last_lot_number,qr_generated_at")
           .eq("company_id", companyId)
           .order("name")
           .order("id");
@@ -387,7 +392,6 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
   const { sections } = useWarehouseSections();
   // La colonna del magazzino serve solo se se ne guardano più d'uno insieme.
   const mostraMagazzino = !warehouseFilter && knownWarehouses.length > 1;
-  const hasVisibleOptionalColumns = OPTIONAL_COLUMNS.some((c) => optionalColumns.includes(c.key) && (!("costs" in c) || canViewCosts) && (c.key !== "zone" || sections.length > 0));
   // O(1) lookup map sezioni (stesso motivo di supplierNameById). Restituisce
   // l'intero oggetto sezione come prima (consumato per name + color).
   const sectionById = useMemo(
@@ -422,6 +426,7 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
 
   // Create/update stock item
   const saveMutation = useMutation({
+    retry: false,
     mutationFn: async (data: {
       id?: string;
       name: string;
@@ -445,105 +450,37 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
       costCategory?: string;
     }) => {
       assertWritable();
-      // Campi QR sono opzionali nello payload UPDATE: se undefined → non li tocca.
-      // Se sono ESPLICITAMENTE presenti (anche null) → vanno scritti.
-      const qrUpdate: Record<string, unknown> = {};
-      if ("barcode" in data) qrUpdate.barcode = data.barcode ?? null;
-      if ("internal_code" in data) qrUpdate.internal_code = data.internal_code ?? null;
-      if ("tracking_mode" in data && data.tracking_mode) qrUpdate.tracking_mode = data.tracking_mode;
-      if ("requires_warranty" in data) qrUpdate.requires_warranty = !!data.requires_warranty;
-      if ("default_warranty_months" in data) {
-        qrUpdate.default_warranty_months = data.default_warranty_months ?? null;
+      if (!companyId) throw new Error(t("Seleziona un’azienda."));
+      const vista = data.id ? editingItem : null;
+      if (data.id && (!vista || vista.id !== data.id || vista.company_id !== companyId || !vista.updated_at)) {
+        throw new Error(t("Riapri la scheda prima di salvare."));
       }
-
-      if (data.id) {
-        const currentItem = stockItems.find((i) => i.id === data.id);
-        // La giacenza NON si scrive qui: prima il modulo riscriveva la quantità
-        // digitata (senza movimento), e un carico o uno scarico fatto mentre era
-        // aperto spariva. Se è cambiata diventa una rettifica registrata.
-        //
-        // Il confronto è con la giacenza che il modulo MOSTRAVA all'apertura
-        // (editingItem), non con l'elenco: l'elenco si aggiorna mentre il
-        // modulo è aperto, e confrontando con lui lo scarico di un collega
-        // sarebbe stato annullato in silenzio. E la rettifica va per prima: se
-        // si ferma perché la giacenza è cambiata, non si salva niente a metà.
-        const vista = rettificata.current?.id === data.id
-          ? rettificata.current.quantita
-          : Number(editingItem?.id === data.id ? editingItem.quantity : currentItem?.quantity ?? 0);
-        let giacenzaRettificata = false;
-        if (Number(data.quantity) !== vista) {
-          const { error: errRettifica } = await supabase.rpc("warehouse_rettifica_giacenza" as never, {
-            p_stock_item_id: data.id,
-            p_quantita_contata: Number(data.quantity),
-            p_quantita_vista: vista,
-            p_note: "dalla scheda articolo",
-          } as never);
-          if (errRettifica) throw errRettifica;
-          rettificata.current = { id: data.id, quantita: Number(data.quantity) };
-          giacenzaRettificata = true;
-        }
-
-        const { error } = await supabase
-          .from("warehouse_stock")
-          .update({
-            name: data.name,
-            description: data.description || null,
-            warehouse_id: resolveWarehouseId(currentItem),
-            ...(canViewCosts ? { unit_cost: data.unit_cost, vat_rate: data.vat_rate } : {}),
-            supplier_id: data.supplier_id || null,
-            section_id: data.section_id || null,
-            min_stock_level: data.min_stock_level,
-            ...qrUpdate,
-          })
-          .eq("id", data.id)
-          .eq("company_id", companyId!);
-        if (error) {
-          // la rettifica è già scritta (col suo movimento): dirlo, non «non salvato»
-          if (giacenzaRettificata) throw new Error(t("La giacenza è salvata ({quantita}), il resto no: {errore}", { quantita: Number(data.quantity), errore: error.message }));
-          throw error;
-        }
-      } else {
-        // l'articolo nasce a zero e la giacenza iniziale entra come movimento:
-        // una giacenza senza movimenti non torna mai con lo storico
-        const { data: creato, error } = await supabase.from("warehouse_stock").insert({
-          company_id: companyId!,
-          warehouse_id: resolveWarehouseId(),
-          name: data.name,
-          description: data.description || null,
-          quantity: 0,
-          unita_misura: data.unita_misura || "pz",
-          unit_cost: data.unit_cost,
-          vat_rate: data.vat_rate,
-          supplier_id: data.supplier_id || null,
-          section_id: data.section_id || null,
-          min_stock_level: data.min_stock_level,
-          ...qrUpdate,
-        }).select("id").single();
-        if (error) throw error;
-
-        if (Number(data.quantity) > 0) {
-          const { error: errIniziale } = await supabase.rpc("warehouse_rettifica_giacenza" as never, {
-            p_stock_item_id: (creato as { id: string }).id,
-            p_quantita_contata: Number(data.quantity),
-            p_quantita_vista: 0,
-            p_note: "giacenza iniziale",
-          } as never);
-          if (errIniziale) {
-            // un articolo a zero con la giacenza persa sarebbe peggio di nessun
-            // articolo: si toglie, e riprovando non nasce un doppione
-            await supabase.from("warehouse_stock").delete().eq("id", (creato as { id: string }).id).eq("company_id", companyId!);
-            throw errIniziale;
-          }
-        }
-
-        if (canViewCosts && data.registerCost) {
-          await insertCostRecord(data.name, data.unit_cost, data.quantity, data.vat_rate, data.supplier_id, data.costPaidDate, data.costCategory);
-        }
+      if (!data.id && creazione.current?.azienda !== companyId) {
+        creazione.current = { azienda: companyId, id: crypto.randomUUID() };
       }
+      const id = data.id ?? creazione.current?.id;
+      if (!id) throw new Error(t("Riapri la scheda prima di salvare."));
+      const { data: conferma, error } = await supabase.rpc("warehouse_salva_scheda_articolo", {
+        p_id: id,
+        p_company_id: companyId,
+        p_vista: vista ? { quantity: vista.quantity, updated_at: vista.updated_at } : null,
+        p_articolo: {
+          warehouse_id: resolveWarehouseId(vista), name: data.name, description: data.description || null,
+          quantity: data.quantity, unita_misura: data.unita_misura || "pz",
+          unit_cost: canViewCosts ? data.unit_cost : 0, vat_rate: canViewCosts ? data.vat_rate : 22,
+          supplier_id: data.supplier_id || null, section_id: data.section_id || null,
+          min_stock_level: data.min_stock_level, barcode: data.barcode ?? null, internal_code: data.internal_code ?? null,
+          tracking_mode: data.tracking_mode ?? "fungible", requires_warranty: !!data.requires_warranty,
+          default_warranty_months: data.default_warranty_months ?? null,
+        },
+        p_costo: !vista && canViewCosts && data.registerCost ? { paid_date: data.costPaidDate, category: data.costCategory } : null,
+      });
+      if (error) throw error;
+      if (conferma !== id) throw new Error(t("Conferma assente. Controlla il magazzino prima di riprovare."));
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.costs.list(companyId) });
+      refreshMaterialQueries(queryClient);
+      creazione.current = null;
       setDialogOpen(false);
       setEditingItem(null);
       toast.success(t("Salvato"), { description: t("Articolo di magazzino salvato.") });
@@ -622,8 +559,7 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.stockAll });
-      queryClient.invalidateQueries({ queryKey: queryKeys.costs.list(companyId) });
+      refreshMaterialQueries(queryClient);
       setMovementDialog({ open: false, type: "carico", item: null });
       toast.success(t("Movimento registrato"));
     },
@@ -845,9 +781,9 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
         </Dialog>
 
         {/* Barra senza riquadro attorno (25/11/2026): 32px invece di 54, come le schede di Commesse. */}
-        <div aria-label={t("Strumenti giacenze")} role="region">
+        <div aria-label={t("Strumenti giacenze")} role="region" className="rounded-xl border bg-card p-2.5 shadow-sm">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:flex-wrap">
-            <div className={cn(RICERCA_BARRA, "col-span-2 max-sm:w-full")}>
+            <div className={cn(RICERCA_BARRA, "col-span-2 max-sm:w-full sm:w-auto sm:flex-[1_1_10rem] sm:max-w-72")}>
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input aria-label={t("Cerca articoli per nome o codice")} placeholder={t("Cerca per nome o codice...")} value={searchQuery} onChange={(e) => setSearchQueryWithReset(e.target.value)} className="h-8 pl-8 text-xs max-sm:h-11" />
             </div>
@@ -862,11 +798,11 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
               </DropdownMenuContent>
             </DropdownMenu>
             {/* Il conteggio sta nella barra (26/11/2026): prima aveva una riga tutta sua. */}
-            <p className="col-span-2 whitespace-nowrap text-xs text-muted-foreground tabular-nums sm:col-span-1" aria-live="polite">{isLoading ? t("Caricamento articoli…") : isError ? t("Elenco non disponibile") : `${filtered.length} ${filtered.length === 1 ? "articolo" : "articoli"}${searchQuery || activeFilterCount ? " trovati" : ""}`}</p>
+            <p className="col-span-2 whitespace-nowrap text-xs text-muted-foreground tabular-nums sm:col-span-1" aria-live="polite">{isLoading ? t("Caricamento articoli…") : isError ? t("Elenco non disponibile") : filtered.length === 1 ? t("{n} articolo", { n: 1 }) : t("{n} articoli", { n: filtered.length })}</p>
           {aZeroNascosti > 0 ? (
-            <Button size="sm" variant="ghost" className="h-8 px-2 text-sm" onClick={() => cambiaMostraAZero(true)}>{t("Mostra anche {aZeroNascosti} a zero", { aZeroNascosti: String(aZeroNascosti ?? "") })}</Button>
+            <Button size="sm" variant="ghost" className="h-8 px-2 text-xs text-muted-foreground underline underline-offset-4" onClick={() => cambiaMostraAZero(true)}>{t("Mostra anche {aZeroNascosti} a zero", { aZeroNascosti: String(aZeroNascosti ?? "") })}</Button>
           ) : mostraAZero && !searchQuery && metricFilter === "all" && lottoFilter === "all" && tuttiFiltrati.some((i) => eArticoloAZero(i, inArrivo)) ? (
-            <Button size="sm" variant="ghost" className="h-8 px-2 text-sm" onClick={() => cambiaMostraAZero(false)}>
+            <Button size="sm" variant="ghost" className="h-8 px-2 text-xs text-muted-foreground underline underline-offset-4" onClick={() => cambiaMostraAZero(false)}>
               {t("Nascondi quelli a zero")}
             </Button>
           ) : null}
@@ -979,7 +915,7 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
             <Card className="hidden md:block">
               <CardContent className="p-0">
                 <BarraScorrimentoOrizzontale contenitore={tableContainer} className="mx-4 mt-3" />
-                <Table wrapperRef={setTableContainer} className="min-w-[860px]" wrapperClassName="max-h-[65vh]">
+                <Table wrapperRef={setTableContainer} className="warehouse-stock-table min-w-[860px]" wrapperClassName="max-h-[65vh]">
                   <TableHeader className="sticky top-0 z-10 bg-slate-50">
                     <TableRow className="[&>th]:h-9 [&>th]:whitespace-nowrap [&>th]:px-2 [&>th]:text-xs">
                       <TableHead className="sticky left-0 z-20 w-8 bg-slate-50">
@@ -1117,6 +1053,8 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
         <StockItemDialog
           open={!readOnly && dialogOpen}
           onOpenChange={(v) => {
+            if (!v && saveMutation.isPending) return;
+            if (!v) creazione.current = null;
             setDialogOpen(v);
             if (!v) {
               setEditingItem(null);
@@ -1127,7 +1065,7 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
           canViewCosts={canViewCosts}
           isPending={saveMutation.isPending}
           prefillBarcode={prefillBarcodeForDialog}
-          onSave={(data) => saveMutation.mutate({ ...data, id: editingItem?.id })}
+          onSave={(data) => { if (!saveMutation.isPending) saveMutation.mutate({ ...data, id: editingItem?.id }); }}
         />
         <StockMovementDialog
           open={!readOnly && movementDialog.open}
@@ -1340,7 +1278,7 @@ function InArrivoNota({ inArrivo }: { inArrivo?: InArrivoArticolo }) {
       to={primo ? `/azienda/ordini-acquisto/${primo.id}` : "/azienda/ordini?tab=acquisto"}
       onClick={(e) => e.stopPropagation()}
       title={t("In arrivo da {elenco}", { elenco: String(elenco ?? "") })}
-      className="mt-0.5 block text-[10px] font-medium text-blue-700 hover:underline"
+      className="ms-1 inline-block text-[11px] font-medium text-blue-700 hover:underline"
     >
       +{inArrivo.ordini.length > 1 ? t("{quantita} in arrivo ({n} ordini)", { quantita: Number(inArrivo.quantita.toFixed(2)), n: inArrivo.ordini.length }) : t("{quantita} in arrivo", { quantita: Number(inArrivo.quantita.toFixed(2)) })}
     </Link>
@@ -1384,12 +1322,15 @@ const DraggableStockRow = memo(function DraggableStockRow({
         )}
       </TableCell>
       <TableCell className={cn("sticky left-8 z-10 shadow-[1px_0_0_hsl(var(--border))] group-hover:bg-muted", isLow ? "bg-amber-50" : "bg-card")}>
-        <div className="flex items-center gap-1.5">
-          {!readOnly && hasSections && <button type="button" className="cursor-grab text-muted-foreground active:cursor-grabbing" aria-label={t("Trascina {name}", { name: String(item.name ?? "") })} {...listeners} {...attributes}><GripVertical className="h-3.5 w-3.5" /></button>}
-          <button type="button" className="block max-w-[220px] truncate text-left font-medium text-primary hover:underline 2xl:max-w-[340px]" onClick={onHistory}
+        <div className="warehouse-stock-name flex items-center gap-1.5">
+          {!readOnly && hasSections && <button type="button" className="shrink-0 cursor-grab text-muted-foreground active:cursor-grabbing" aria-label={t("Trascina {name}", { name: String(item.name ?? "") })} {...listeners} {...attributes}><GripVertical className="h-3.5 w-3.5" /></button>}
+          <button type="button" className="min-w-0 truncate text-left font-medium text-foreground hover:text-primary hover:underline" onClick={onHistory}
             title={item.description ? `${item.name} — ${item.description}` : item.name}
             aria-label={t("Apri dettaglio {name}", { name: String(item.name ?? "") })}>{item.name}</button>
           {item.tracking_mode === "serialized" && <Badge variant="outline" className="px-1 py-0 font-mono text-[9px]" title={t("· Con matricola")}>SER</Badge>}
+          {!optionalColumns.includes("code") && (item.internal_code || item.barcode) && (
+            <span className="max-w-[35%] shrink-0 truncate font-mono text-xs text-muted-foreground" title={item.internal_code || item.barcode || ""}>{item.internal_code || item.barcode}</span>
+          )}
         </div>
       </TableCell>
       {optionalColumns.includes("code") && <TableCell>
@@ -1404,9 +1345,9 @@ const DraggableStockRow = memo(function DraggableStockRow({
       {hasSections && optionalColumns.includes("zone") && (
         <TableCell>
           {section ? (
-            <span className="inline-flex items-center gap-1 text-xs">
-              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: section.color }} />
-              {section.name}
+            <span className="flex max-w-24 items-center gap-1 text-xs" title={section.name}>
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: section.color }} />
+              <span className="truncate">{section.name}</span>
             </span>
           ) : (
             <span className="text-xs text-muted-foreground">—</span>

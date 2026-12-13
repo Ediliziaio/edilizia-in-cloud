@@ -4,6 +4,7 @@ import { useFieldProgressPermissions } from "@/hooks/campo/useFieldProgressPermi
 import { useWorkReportAuthorization } from "@/hooks/useWorkReportAuthorization";
 import { sendUnchangedOwnReport } from "@/lib/authorization/workReportPreflight";
 import { assertReportProgressPermissions } from "@/lib/campo/rapportinoProgressPermissions";
+import { etichettaProdottoCampo, materialeDaTesto, useListinoRapportino } from "@/lib/campo/listinoRapportino";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Rapportino giornaliero, diverso per chi lo compila:
@@ -206,7 +207,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   const [campiValori, setCampiValori] = useState<Record<string, unknown>>({});
   const [erroriCampi, setErroriCampi] = useState(false);
   const cambiaCampo = (chiave: string, valore: unknown) => setCampiValori(prev => ({ ...prev, [chiave]: valore }));
-  const [voceAperta, setVoceAperta] = useState(() => params.get("input") === "voce" && tipo === "daily");
+  const [, setVoceAperta] = useState(() => params.get("input") === "voce" && tipo === "daily");
   const bozza = useFormDraft(chiaveBozza, {
     descrizione: "", meteo: "", oreLavorate: "" as CampoHoursDraft, oreStraordinario: 0,
     percentuale: 0, fasiDichiarate: {} as Record<string, number>, materialiSel: {} as Record<string, RapportinoMaterialDraft>,
@@ -244,7 +245,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
 
   // Le sottofasi della commessa: il capocantiere le spunta al posto dello slider.
   // Il server applica lo stesso ambito della fase anche alle sottofasi.
-  const { data: sottofasiCommessa = [] } = useQuery({
+  const { data: sottofasiCommessa = [], isError: erroreFasi, isLoading: caricaFasi, refetch: rileggiFasi } = useQuery({
     queryKey: chiaveSottofasiCommessa(orderId),
     enabled: !!orderId,
     staleTime: 60_000,
@@ -796,29 +797,15 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
     );
   };
 
-  // Prodotti del listino prodotti, proposti scrivendo «Altro materiale…» (25/11/2026: la guaina di
-  // un'impresa stava nel listino ma nel rapportino andava riscritta a mano). Solo nome e unità, niente prezzi.
-  const { data: prodottiListino = [] } = useQuery({
-    queryKey: ["campo-prodotti-listino-rapportino", companyId],
-    enabled: !!companyId,
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const { data, error } = await supabase.from("article_families")
-        .select("id, nome, unit_of_measure")
-        .eq("company_id", companyId!).is("deleted_at", null).eq("attivo", true)
-        .order("nome").limit(500);
-      if (error) throw error;
-      return (data ?? []) as Array<{ id: string; nome: string; unit_of_measure: string | null }>;
-    },
-  });
+  const { data: prodottiListino = [], isError: erroreListino } = useListinoRapportino(companyId, materialeLiberoAmmesso && parti.materiali);
   const listaProdottiId = `prodotti-listino-${orderId ?? "x"}`;
 
   const aggiungiMaterialeLibero = () => {
     const nome = materialeLibero.trim();
     if (!nome || !materialeLiberoAmmesso) return;
-    const prodotto = prodottiListino.find(p => p.nome.trim().toLowerCase() === nome.toLowerCase());
-    const unita = prodotto?.unit_of_measure ? rapportinoMaterialUnit(prodotto.unit_of_measure) : undefined;
-    setMaterialiSel(prev => ({ ...prev, [`libero_${Date.now()}`]: { nome: prodotto?.nome ?? nome, quantita: 1, ...(unita ? { unita } : {}) } }));
+    const materiale = materialeDaTesto(nome, prodottiListino);
+    const key = "libero_" + crypto.randomUUID();
+    setMaterialiSel(prev => ({ ...prev, [key]: { ...materiale, quantita: 1, orderItemId: null } }));
     setMaterialeLibero("");
   };
 
@@ -1005,6 +992,10 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
       // L'azienda può pretendere che chi dice di aver lavorato su una lavorazione dica anche quanto.
       // Non è il caso normale: di suo resta facoltativo, c'è chi segna una volta a settimana.
       if (!confermaCliente && parti.avanzamento) {
+        if (puoDichiararePercentuali && Object.keys(fasiDichiarate).length &&
+            (erroreFasi || caricaFasi || quantitaSottofasi.isLoading || quantitaSottofasi.isError)) {
+          throw new Error(t("Ricarica le lavorazioni prima di salvare le fasi selezionate."));
+        }
         const senzaQuanto = avanzamentoMancante(configAvanzamento,
           Object.keys(fasiDichiarate).map(id => ({
             id, nome: fasiCommessa.find(f => f.id === id)?.name ?? id,
@@ -1560,7 +1551,17 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                   </p>
                 )}
 
-                {fasiDichiarabili.filter(f => f.id in fasiDichiarate && (puoDichiararePercentuali || puoAggiornareFase(f.id))).map(fase => {
+                {puoDichiararePercentuali && (erroreFasi || quantitaSottofasi.isError) && (
+                  <div role="alert" className="text-sm text-destructive">
+                    {t("Impossibile leggere le lavorazioni del computo.")}
+                    <button type="button" className="ml-2 min-h-11 underline" onClick={() => {
+                      if (erroreFasi) void rileggiFasi();
+                      if (quantitaSottofasi.isError) void quantitaSottofasi.refetch();
+                    }}>{t("Riprova")}</button>
+                  </div>
+                )}
+                {puoDichiararePercentuali && (caricaFasi || quantitaSottofasi.isLoading) && <p role="status">{t("Caricamento lavorazioni…")}</p>}
+                {!erroreFasi && !caricaFasi && quantitaSottofasi.isSuccess && fasiDichiarabili.filter(f => f.id in fasiDichiarate && (puoDichiararePercentuali || puoAggiornareFase(f.id))).map(fase => {
                   const sotto = sottofasiDi.get(fase.id) ?? [];
                   if (sotto.length > 0) {
                     return (
@@ -1770,6 +1771,19 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                     <option value="" disabled>{t("Scegli unità")}</option>
                     {unitaDelModulo(configMateriali, m.unita).map(unit => <option key={unit} value={unit}>{unit}</option>)}
                   </UniformSelect>
+                  {key.startsWith("libero_") && !m.stockItemId && !m.orderItemId && (
+                    <UniformSelect aria-label={t("Provenienza di {nome}", { nome: m.nome })}
+                      className="h-11 w-full rounded-lg border bg-background px-2 text-base"
+                      value={m.provenienza ?? ""}
+                      onChange={e => setMaterialiSel(prev => ({ ...prev, [key]: { ...m, provenienza: e.target.value } }))}>
+                      <option value="">{t("Origine da verificare")}</option>
+                      <option value="acquistato">{t("Comprato direttamente")}</option>
+                      <option value="fornitore">{t("Consegnato dal fornitore")}</option>
+                      <option value="cliente">{t("Fornito dal cliente")}</option>
+                      <option value="magazzino">{t("Da magazzino")}</option>
+                      <option value="cantiere">{t("Già in cantiere")}</option>
+                    </UniformSelect>
+                  )}
                   {!m.unita && <p className="w-full text-xs text-amber-700">{t("Unità non disponibile: scegli come hai misurato il materiale.")}</p>}
                   {campiDiRigaMateriale.length > 0 && (
                     <div className="w-full">
@@ -1807,6 +1821,9 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                 </div>
               ))}
 
+              {materialeLiberoAmmesso && <p className="mt-3 text-xs text-muted-foreground">
+                {t(erroreListino ? "Listino non disponibile. Puoi comunque scrivere il materiale." : "Cerca per nome o codice, oppure scrivi un nuovo materiale. Puoi registrarlo anche senza ordine, DDT o magazzino.")}
+              </p>}
               {materialeLiberoAmmesso && <div className="mt-3 flex items-center gap-2">
                 <input
                   type="text"
@@ -1828,7 +1845,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
               </div>}
               {materialeLiberoAmmesso && prodottiListino.length > 0 && (
                 <datalist id={listaProdottiId}>
-                  {prodottiListino.map(p => <option key={p.id} value={p.nome} />)}
+                  {prodottiListino.map(p => <option key={p.id} value={etichettaProdottoCampo(p)} />)}
                 </datalist>
               )}
             </div>

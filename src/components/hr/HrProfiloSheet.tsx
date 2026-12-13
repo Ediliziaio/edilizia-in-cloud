@@ -110,9 +110,10 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
 
   const normalizza = (v?: string | null) => (v ?? "").trim().toLocaleLowerCase("it");
   const [nome, cognome, email, cf] = watch(["nome", "cognome", "email", "codice_fiscale"]).map(normalizza);
-  const corrispondenze = isEditing ? [] : allProfili.filter(p =>
+  const corrispondenze = allProfili.filter(p => p.id !== profilo?.id && (
+    isEditing ? !!cf && cf !== normalizza(profilo?.codice_fiscale) && cf === normalizza(p.codice_fiscale) :
     (cf && normalizza(p.codice_fiscale) === cf) || (email && normalizza(p.email) === email) ||
-    (nome && cognome && normalizza(p.nome) === nome && normalizza(p.cognome) === cognome));
+    (nome && cognome && normalizza(p.nome) === nome && normalizza(p.cognome) === cognome)));
   const stessoCf = corrispondenze.some(p => cf && normalizza(p.codice_fiscale) === cf);
 
   /* Il Badge ID è unico per azienda: se è già di un altro, il salvataggio
@@ -219,12 +220,22 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
     try { Object.assign(sanitized, normalizeHrNumbers(sanitized)); }
     catch (error) { toast.error(error instanceof Error ? error.message : t("Controlla orario e saldi")); return; }
 
+    if (sanitized.data_assunzione && sanitized.data_cessazione && sanitized.data_cessazione < sanitized.data_assunzione) {
+      setTab("contratto");
+      toast.error(t("La cessazione precede l’assunzione."));
+      return;
+    }
     sanitized.attivo = profiloAttivoAllaData(sanitized);
     try { Object.assign(sanitized, normalizzaOrario(sanitized)); }
     catch (error) { toast.error(error instanceof Error ? error.message : "Controlla l’orario"); return; }
 
     if (isEditing && profilo) {
-      await updateMutation.mutateAsync({ id: profilo.id, ...sanitized });
+      try {
+        await updateMutation.mutateAsync({ ...sanitized, id: profilo.id });
+      } catch {
+        // La mutazione mostra l'errore. Conserva la scheda aperta per il confronto.
+        return;
+      }
     } else {
       await createMutation.mutateAsync(sanitized);
     }
@@ -334,7 +345,8 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                       {!isEditing && <div><Label>Livello iniziale (facoltativo)</Label><Input {...register("livello_ccnl")} /></div>}
                       <div><Label>{t("Matricola")}</Label><Input {...register("matricola")} /></div>
                       <div><Label>{t("Data Assunzione")}</Label><Input type="date" {...register("data_assunzione")} /></div>
-                      <div><Label>{t("Data Cessazione")}</Label><Input type="date" {...register("data_cessazione")} /></div>
+                      <div><Label>{t("Data Cessazione")}</Label><Input aria-label={t("Data Cessazione")} type="date" {...register("data_cessazione")} /></div>
+                      {watch("data_cessazione") && <p className="col-span-2 text-sm text-amber-800">{t("Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.")}</p>}
                       <div className="col-span-2 max-sm:hidden"><Label>IBAN</Label><Input {...register("iban")} /></div>
                     </div>
                     {isEditing && (
@@ -393,13 +405,21 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                       {onApriProfilo && <Button type="button" size="sm" variant="link" onClick={() => onApriProfilo(p)}>{t("Apri profilo")}</Button>}
                     </div>)}
                   </div>}
+                  {!isEditing && <p className="text-sm text-muted-foreground">{t("La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.")}</p>}
+                  {isEditing && (watch("attivo") === false || watch("data_cessazione")) && (
+                    <div className="rounded-md border p-3 text-sm">
+                      <p>{t("Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.")}</p>
+                      <Button type="button" variant="link" onClick={() => setTab("documenti")}>{t("Documenti")}</Button>
+                      <Button type="button" variant="link" onClick={() => setTab("contratto")}>{t("Contratto e saldi")}</Button>
+                    </div>
+                  )}
                   {/* Dati Personali */}
                   <div>
                     <h4 className="text-sm font-semibold text-muted-foreground mb-3 max-sm:hidden">{t("DATI PERSONALI")}</h4>
                     <div className="grid grid-cols-2 gap-3 max-sm:gap-2">
                       <div><Label>{t("Nome *")}</Label><Input {...register("nome")} required /></div>
                       <div><Label>{t("Cognome *")}</Label><Input {...register("cognome")} required /></div>
-                      <div className="max-sm:hidden"><Label>{t("Codice Fiscale")}</Label><Input {...register("codice_fiscale")} /></div>
+                      <div><Label>{t("Codice Fiscale")}</Label><Input aria-label={t("Codice Fiscale")} {...register("codice_fiscale")} /></div>
                       <div className="max-sm:hidden">
                         <Label>{t("Sesso")}</Label>
                         <UniformSelect className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" {...register("sesso")}>

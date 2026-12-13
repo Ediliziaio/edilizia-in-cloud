@@ -10,7 +10,8 @@ import { useRegisterUscita } from "@/hooks/warehouse/useWarehouseUscita";
 import { useBatchCarico } from "@/hooks/warehouse/useBatchCarico";
 const setup = <T,>(hook: () => T) => {
   const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false }, queries: { retry: false } } });
-  return renderHook(hook, { wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider> });
+  const view = renderHook(hook, { wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider> });
+  return { ...view, queryClient };
 };
 beforeEach(() => {
   sessionStorage.clear(); state.version = 2; state.fail = false; state.cost = false; state.incomplete = false; state.rpc.mockReset();
@@ -76,4 +77,40 @@ it("non libera la chiave quando manca la conferma del costo nella risposta",asyn
  await act(async()=>{await expect(result.current.mutateAsync(caricoCosto)).rejects.toThrow("Esito del costo non disponibile");});
  state.incomplete=false;await act(async()=>{await result.current.mutateAsync(caricoCosto);});
  const calls=state.rpc.mock.calls.filter(([name])=>name==="warehouse_register_carico_v2");expect(calls[0][1].p_request_id).toEqual(calls[1][1].p_request_id);
+});
+
+it.each(["carico", "uscita"])("aggiorna registro, scheda, ricerca e valore dopo %s", async (operation) => {
+  const { result, queryClient } = setup(() => ({ carico: useBatchCarico(), uscita: useRegisterUscita() }));
+  const keys = [
+    ["warehouse", "stock", "c"], ["warehouse-movements-registry", "c"],
+    ["stock-movements", "s", true, "c"], ["stock-articolo-quantita", "c", "s"],
+    ["manual-adder-stock-listino", "c", "w"], ["wh", "valorizzazione", "c"],
+    ["campo-materiali-cantiere", "c", "o"],
+  ];
+  const excluded = [["warehouse-movements-registry", "altra"], ["stock-movements", "altro", true, "c"]];
+  for (const key of [...keys, ...excluded]) queryClient.setQueryData(key, []);
+  await act(async () => {
+    if (operation === "uscita") await result.current.uscita.mutateAsync(uscita);
+    else await result.current.carico.mutateAsync({ ...caricoCosto, companyCost: undefined });
+  });
+  for (const key of keys) expect(queryClient.getQueryState(key)?.isInvalidated, key.join("/")).toBe(true);
+  for (const key of excluded) expect(queryClient.getQueryState(key)?.isInvalidated).toBe(false);
+});
+
+it("mantiene la chiave di uscita se il server omette il conteggio dei movimenti", async () => {
+  const { result } = setup(useRegisterUscita);
+  const original = state.rpc.getMockImplementation()!;
+  let incomplete = true;
+  state.rpc.mockImplementation(async (name: string) => {
+    if (incomplete && name === "warehouse_register_uscita_v2") {
+      incomplete = false;
+      return { data: { uscita_id: "exit", numero: "U-01" }, error: null };
+    }
+    return original(name);
+  });
+  await act(async () => { await expect(result.current.mutateAsync(uscita)).rejects.toThrow("Esito uscita non disponibile"); });
+  expect(result.current.canReplay).toBe(true);
+  await act(async () => { await result.current.mutateAsync(uscita); });
+  const calls = state.rpc.mock.calls.filter(([name]) => name === "warehouse_register_uscita_v2");
+  expect(calls[0][1].p_request_id).toBe(calls[1][1].p_request_id);
 });

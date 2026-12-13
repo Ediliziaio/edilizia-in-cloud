@@ -1,3 +1,4 @@
+import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 /**
  * Crea la commessa dalla Programmazione, in una volta sola (29/11/2026).
  *
@@ -192,8 +193,7 @@ export function useCreaCommessaVeloce() {
                   : null,
             } satisfies CommessaGiorno);
 
-        void qc.invalidateQueries({ queryKey: ["programmazione", "cerca"] });
-        void qc.invalidateQueries({ queryKey: ["programmazione", "commesse"] });
+        commessaModificata(qc, companyId, true);
         void qc.invalidateQueries({ queryKey: ["orders"] });
         return {
           esito: { orderId: risposta.id, giaCreata: !!risposta.gia_creata },

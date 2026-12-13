@@ -223,3 +223,26 @@ export function propostaSpezzatura(
 export function sommaProposta(p: PropostaSpezzatura): number {
   return p.importi.reduce((s, x) => s + centesimi(x), 0) / 100;
 }
+
+const haLoro = (r: RigaConfronto) =>
+  !!r.loro && (r.loro.importo != null || !!r.loro.effetti?.length);
+
+/**
+ * Cosa non si è incontrato: gli effetti del documento senza una nostra rata
+ * («solo_loro») e le nostre rate che nessun documento cita («solo_nostre»).
+ * Sono le righe a cui manca un lato, qualunque sia lo stato in cui il confronto le ha messe.
+ */
+export function mancanti(c: Confronto | undefined) {
+  const righe = c?.righe ?? [];
+  const soloLoro = righe.filter((r) => !r.nostro && haLoro(r));
+  const soloNostre = righe.filter((r) => !!r.nostro && !haLoro(r));
+  const somma = (rr: RigaConfronto[], lato: "nostro" | "loro") =>
+    rr.reduce((a, r) => a + Math.round(Number((lato === "nostro" ? r.nostro?.importo : r.loro?.importo) ?? 0) * 100), 0) / 100;
+  return {
+    soloLoro,
+    soloNostre,
+    importoSoloLoro: somma(soloLoro, "loro"),
+    importoSoloNostre: somma(soloNostre, "nostro"),
+    qualcosaManca: soloLoro.length + soloNostre.length > 0,
+  };
+}

@@ -47,6 +47,7 @@ vi.mock("@/lib/campo/rapportinoAssignment", () => ({ hasRapportinoAssignment: as
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: state.error, loading: vi.fn(), warning: vi.fn() } }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: string[] }) => ({ data:
+    queryKey[0] === "campo-quantita-sottofasi" ? new Map() :
     queryKey[0] === "campo-articoli-commessa-rapportino" ? state.articles :
     queryKey[0] === "campo-materiali-consegnati-rapportino" ? state.deliveries :
     queryKey[0] === "campo-prodotti-listino-rapportino" ? state.prodotti :
@@ -57,6 +58,7 @@ vi.mock("@tanstack/react-query", () => ({
     queryKey[0] === "campo-squadra" ? state.crew :
     queryKey[0] === "campo-rapportino-gia-oggi" ? state.existing :
     queryKey[0] === "campo-cantiere-coord" ? { lat: 45, lng: 9 } : undefined,
+    isSuccess: queryKey[0] === "campo-quantita-sottofasi",
     isError: (queryKey[0] === "campo-articoli-commessa-rapportino" && state.articlesError) || (queryKey[0] === "campo-materiali-consegnati-rapportino" && state.deliveriesError), refetch: state.articlesRefetch }),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
   useMutation: (config: { mutationFn: () => Promise<unknown>; onSuccess?: (esito?: unknown) => void; onError?: (e: unknown) => void }) => ({
@@ -130,7 +132,7 @@ describe("Prodotti del listino nel materiale libero (25/11/2026)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi" }));
     expect(screen.getByLabelText("Unità GUAINA")).toHaveValue("m²");
     fireEvent.click(screen.getByRole("button", { name: "Invia rapportino" }));
-    await waitFor(() => expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({ materiali_usati: [expect.objectContaining({ nome: "GUAINA", quantita: 1, unita: "m²" })] })));
+    await waitFor(() => expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({ materiali_usati: [expect.objectContaining({ nome: "GUAINA", quantita: 1, unita: "m²", article_family_id: "a1" })] })));
   });
 });
 
@@ -168,6 +170,8 @@ describe("Giornata e invio entro il giorno successivo", () => {
     // stessa giornata è ammessa, stessa operazione resta idempotente.
     const originale = Object.freeze({ id: "old-report", created_at: "2026-09-24T08:00:00Z", stato,
       company_id: "company", order_id: "order", user_id: "worker", data_lavoro: "2026-09-24",
+      materiali_usati: [{ nome: "Cavo", stock_item_id: "old-stock", quantita: 20, unita: "m" }],
+      approvato_da: stato === "approvato" ? "responsabile" : null, firma_operaio_url: "firma-originale",
       invio_operazione_id: "old-operation", descrizione_lavori: "Primo intervento già inviato", ore_lavorate: 8 });
     state.existing = originale;
     state.ricevute.set(originale.id, { ...originale });
@@ -181,6 +185,10 @@ describe("Giornata e invio entro il giorno successivo", () => {
     await waitFor(() => expect(state.insert).toHaveBeenCalledTimes(1));
     const nuovo = state.insert.mock.calls[0][0] as Record<string, unknown>;
     expect(nuovo).toMatchObject({ data_lavoro: originale.data_lavoro, ore_lavorate: 2, descrizione_lavori: "Secondo intervento autonomo" });
+    expect(nuovo.materiali_usati ?? []).toEqual([]);
+    expect(nuovo.stato).not.toBe("approvato");
+    expect(nuovo.approvato_da ?? null).toBeNull();
+    expect(nuovo.firma_operaio_url ?? null).toBeNull();
     expect(nuovo.id).not.toBe(originale.id);
     expect(nuovo.id).toBe(nuovo.invio_operazione_id);
     expect(nuovo.id).toMatch(/^[0-9a-f-]{36}$/i);
@@ -432,4 +440,20 @@ describe("Ore del rapportino: interazione e arrivo asincrono dei dati", () => {
     expect(screen.getByText("4 h")).toBeInTheDocument();
   });
 
+});
+
+it("registra un prodotto nuovo senza ordine, listino o magazzino e conserva l'origine dichiarata", async () => {
+  state.articles = [];
+  render(<CampoRapportino />);
+  changeFormControl(screen.getByLabelText("Ore ordinarie su questo cantiere"), { target: { value: "0" } });
+  fireEvent.click(screen.getByRole("button", { name: "Avanti" }));
+  changeFormControl(screen.getByPlaceholderText("Altro materiale…"), { target: { value: "Tubi PVC" } });
+  fireEvent.click(screen.getByRole("button", { name: "Aggiungi" }));
+  changeFormControl(screen.getByLabelText("Quantità Tubi PVC"), { target: { value: "15" } });
+  changeFormControl(screen.getByLabelText("Unità Tubi PVC"), { target: { value: "pz" } });
+  changeFormControl(screen.getByLabelText("Provenienza di Tubi PVC"), { target: { value: "acquistato" } });
+  fireEvent.click(screen.getByRole("button", { name: "Invia rapportino" }));
+  await waitFor(() => expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({
+    materiali_usati: [{ nome: "Tubi PVC", quantita: 15, unita: "pz", provenienza: "acquistato", da_furgone: false }],
+  })));
 });

@@ -21,6 +21,7 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   params: URLSearchParams;
   trigger?: ReactNode;
+  fonti?: ReactNode;
   ai?: boolean;
 }
 
@@ -28,10 +29,10 @@ interface Props {
 const MODULI_CON_MODELLI_E_FV = [...MODULI_CON_MODELLI, "fotovoltaico"] as const;
 
 /** One entry point, on top of the quote list. No template-editing destinations. */
-export function NewQuoteDialog({ open, onOpenChange, params, trigger, ai = false }: Props) {
+export function NewQuoteDialog({ open, onOpenChange, params, trigger, fonti, ai = false }: Props) {
   return <Dialog open={open} onOpenChange={onOpenChange}>
     {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-    {open && <QuoteChooser ai={ai} params={params} onSelect={() => onOpenChange(false)} />}
+    {open && <QuoteChooser fonti={fonti} ai={ai} params={params} onSelect={() => onOpenChange(false)} />}
   </Dialog>;
 }
 
@@ -48,7 +49,7 @@ function InterventionImage({ area, modelId }: { area: SalesArea; modelId: string
   return failed ? <AreaImage area={area} /> : <img src={`/quote-picker/${area.id}-${modelId}.webp`} alt="" width={640} height={360} loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-24 w-full object-cover sm:h-28 max-sm:h-16" />;
 }
 
-function QuoteChooser({ params, onSelect, ai }: { params: URLSearchParams; onSelect: () => void; ai: boolean }) {
+function QuoteChooser({ params, onSelect, ai, fonti }: { fonti?: ReactNode; params: URLSearchParams; onSelect: () => void; ai: boolean }) {
   const t = useT();
   const permissions = usePermissions();
   const hrefComputo = quoteCreationHref("/azienda/marketing/preventivi/nuovo", params);
@@ -105,6 +106,7 @@ function QuoteChooser({ params, onSelect, ai }: { params: URLSearchParams; onSel
       <DialogTitle ref={heading} tabIndex={-1} className="pr-7 text-2xl font-semibold tracking-tight outline-none max-sm:text-lg">{area ? t("Preventivo {numero}", { numero: String(area.title ?? "") }) : ai ? t("Preventivo AI · scegli come partire") : t("Che preventivo vuoi creare?")}</DialogTitle>
       <DialogDescription className="pr-3 max-sm:sr-only">{ai ? t("Scegli prima il modello. Nel relativo wizard puoi aprire Silvio AI con chat, voci modificabili e anteprima del preventivo. Il nuovo popup è in prova locale su Demo Azienda 2.") : area ? t("Scegli l’intervento e apri il relativo preventivatore.") : t("Parti da un’offerta libera o scegli una delle aree abilitate per la tua azienda.")}</DialogDescription>
     </DialogHeader>
+    {!area && !searching && fonti && <div className="max-h-[24dvh] shrink-0 overflow-auto border-b pt-3">{fonti}</div>}
 
     <div className="flex shrink-0 items-center gap-2 border-b px-4 py-2 sm:px-6">
         {area && (

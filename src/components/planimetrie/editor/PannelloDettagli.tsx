@@ -3,7 +3,7 @@
  * selezionato. Le misure si scrivono qui come sulla pianta.
  */
 import { useState } from "react";
-import { AlertTriangle, Armchair, Check, Copy, Layers, RotateCcw, RotateCw, Trash2, Undo2 } from "lucide-react";
+import { ZoomIn, AlertTriangle, Armchair, Check, Copy, Layers, RotateCcw, RotateCw, Trash2, Undo2 } from "lucide-react";
 import { FinitureStanza } from "./FinitureStanza";
 import type { ConfigPavimentoStanza } from "../../../../shared/render-room/floorSelection.ts";
 import type { Finiture } from "../../../../shared/planimetrie/modello.ts";
@@ -48,6 +48,7 @@ export interface AzioniPannello {
   elimina: (sel: Selezione) => void;
   conferma: (sel: Selezione) => void;
   confermaTutte: () => void;
+  inquadraStanza?: (id:string)=>void;
   seleziona: (sel: Selezione | null) => void;
   modificaElemento: (id: string, campi: Partial<Pick<ElementoLavoro, "centro" | "rotazione" | "larghezza" | "profondita" | "altezza" | "quotaDaPavimento" | "etichetta" | "tipo" | "modello" | "potenzaKw">>) => void;
   ruotaElemento: (id: string, gradi: number) => void;
@@ -349,7 +350,9 @@ function DettaglioTesto({ testo: t, azioni }: { testo: TestoLavoro; azioni: Azio
 function ElencoStanze({ pianta, dati, azioni }: { pianta: Pianta; dati: DatiVista; azioni: AzioniPannello }) {
   const t = useT();
   const locali = dati.locali;
-  const quantita = locali.map((l) => ({ l, q: l }));
+  const [ricerca,cerca]=useState("");
+  const filtro=ricerca.trim().toLocaleLowerCase("it");
+  const quantita = locali.filter(l=>locali.length<5 || (l.nome+" "+l.destinazione).toLocaleLowerCase("it").includes(filtro)).map((l) => ({ l, q: l }));
   const totali = locali.reduce((somma, locale) => {
     somma[eAmbienteInterno(locale) ? "interni" : "esterni"] += locale.mq;
     return somma;
@@ -360,13 +363,15 @@ function ElencoStanze({ pianta, dati, azioni }: { pianta: Pianta; dati: DatiVist
     <div className="space-y-4">
       <div>
         <h3 className="text-sm font-semibold">{t("Stanze")}</h3>
+        {locali.length>=5&&<Input type="search" className="mt-2 h-9" placeholder={t("Cerca stanza")} aria-label={t("Cerca stanza")} value={ricerca} onChange={e=>cerca(e.target.value)}/>}
+        {locali.length>0&&!quantita.length&&<p role="status" className="mt-2 text-sm">{t("Nessuna stanza trovata")}</p>}
         {locali.length === 0 && <p className="mt-1 text-sm text-muted-foreground">{t("Ancora nessuna stanza.")}</p>}
         <ul className="mt-2 divide-y rounded-md border">
           {quantita.map(({ l, q }) => (
-            <li key={l.id}>
+            <li key={l.id} className="flex items-center">
               <button
                 type="button"
-                className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-muted"
+                className="flex min-w-0 flex-1 items-center justify-between px-3 py-2 text-left text-sm hover:bg-muted"
                 onClick={() => azioni.seleziona({ tipo: "locale", id: l.id })}
               >
                 <span className="truncate">
@@ -378,6 +383,7 @@ function ElencoStanze({ pianta, dati, azioni }: { pianta: Pianta; dati: DatiVist
                   {scriviMq(q.mq)}
                 </span>
               </button>
+              {azioni.inquadraStanza && <Button type="button" size="icon" variant="ghost" className="shrink-0" title={t("Inquadra stanza")} aria-label={t("Inquadra stanza")+" "+l.nome} onClick={()=>azioni.inquadraStanza?.(l.id)}><ZoomIn className="size-4"/></Button>}
             </li>
           ))}
         </ul>

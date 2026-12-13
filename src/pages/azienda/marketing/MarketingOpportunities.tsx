@@ -145,8 +145,9 @@ function MarketingOpportunitiesContent() {
     [pipelines, urlFilters.selectedPipelineId]
   );
   const commercialAccess = useCommercialCapabilities(companyId, 'pipeline', selectedPipelineId ? [selectedPipelineId] : []);
-  const canEditOpportunities = permissions.canEditMarketingOpportunities && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'edit');
-  const canCreateOpportunities = permissions.canEditMarketingOpportunities && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'create');
+  const scrittura = !permissions.isLoading && !permissions.loadError && !permissions.solaLettura && permissions.canEditMarketingOpportunities;
+  const canEditOpportunities = scrittura && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'edit');
+  const canCreateOpportunities = scrittura && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'create');
   const esporta = useEsportaClientiAuthorization();
   const canExportClients = permissions.canExportClients && esporta.opportunita && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'export');
   const setSelectedPipelineId = useCallback((v: string | null) => {
@@ -423,8 +424,8 @@ function MarketingOpportunitiesContent() {
 
   // Fetch dedicato per il deep-link ?apri=: l'opportunità potrebbe non stare
   // nelle pagine già caricate della lista paginata, quindi niente find sull'array.
-  const { data: oppDaAprire } = useQuery({
-    queryKey: queryKeys.opportunities.deepLink(companyId, apriOppId),
+  const { data: oppDaAprire, isError: erroreLink, isSuccess: linkLetto, refetch: riprovaLink } = useQuery({
+    queryKey: [...queryKeys.opportunities.deepLink(companyId, apriOppId), user?.id, role, viewAsUserId],
     enabled: !!apriOppId && !!companyId,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -545,13 +546,14 @@ function MarketingOpportunitiesContent() {
       const venditori = Object.fromEntries(staff.map((s: any) => [s.id, s.name]));
 
       // Campi personalizzati, a blocchi per i limiti di IN().
-      const { data: cfDefs } = await supabase
+      const { data: cfDefs, error: erroreCampi } = await supabase
         .from("marketing_custom_fields")
         .select("id, name")
         .eq("company_id", companyId!)
         .eq("object_type", "opportunity")
         .is("deleted_at", null)
         .order("position");
+      if (erroreCampi) throw erroreCampi;
       const campi = (cfDefs ?? []) as Array<{ id: string; name: string }>;
       const valoriCampi: Record<string, Record<string, string>> = {};
       if (campi.length > 0) {
@@ -1136,6 +1138,10 @@ function MarketingOpportunitiesContent() {
         </div>
       </div>
 
+      {apriOppId && (erroreLink || (linkLetto && !oppDaAprire)) && <div role="alert" className="p-3 text-sm">
+        {erroreLink ? t("Impossibile aprire l’opportunità.") : t("Opportunità non trovata o non accessibile.")}
+        <Button variant="outline" onClick={() => void riprovaLink()}>{t("Riprova")}</Button>
+      </div>}
       {stages.length === 0 ? (
         <div className="flex flex-col items-center justify-center flex-1 text-muted-foreground gap-2">
           <p className="text-sm">{t("Questa pipeline non ha fasi configurate.")}</p>
@@ -1175,7 +1181,11 @@ function MarketingOpportunitiesContent() {
           )}
           {viewMode === "list" ? (
             <div className="flex-1 min-h-0 overflow-y-auto">
-            <OpportunityListView
+            {lista.isError && <div role="alert" className="p-3 text-sm">
+              {t("Non è stato possibile caricare tutte le opportunità.")}
+              <Button variant="outline" onClick={() => void (lista.isFetchNextPageError ? lista.fetchNextPage() : lista.refetch())}>{t("Riprova")}</Button>
+            </div>}
+            {(!lista.isError || !!lista.opportunita.length) && <OpportunityListView
               stages={stages}
               opportunities={lista.opportunita}
               riepilogo={riepilogo}
@@ -1189,8 +1199,8 @@ function MarketingOpportunitiesContent() {
               onSelect={handleSelect}
               onSelectMany={handleSelectMany}
               onSelectStage={selezionaFase}
-              canEdit={permissions.canEditMarketingOpportunities}
-            />
+              canEdit={scrittura}
+            />}
             </div>
           ) : (
             <div className="flex-1 min-h-0">
@@ -1205,7 +1215,7 @@ function MarketingOpportunitiesContent() {
                 selectedIds={selectedIds}
                 onSelect={handleSelect}
                 onSelectStage={selezionaFase}
-                canEdit={permissions.canEditMarketingOpportunities}
+                canEdit={scrittura}
                 onQuickAdd={canCreateOpportunities?(stageId) => { setQuickAddStageId(stageId); setDialogOpen(true); }:undefined}
               />
             </div>
@@ -1222,7 +1232,7 @@ function MarketingOpportunitiesContent() {
             open
             onOpenChange={(o) => { if (!o) setApriOppId(null); }}
             stages={stages}
-            canEdit={permissions.canEditMarketingOpportunities}
+            canEdit={scrittura}
           />
         )}
         </>
@@ -1230,7 +1240,7 @@ function MarketingOpportunitiesContent() {
 
       <OpportunityFiltersSheet open={filtersOpen} onOpenChange={setFiltersOpen} filters={filters} onApply={(f) => { setFilters(f); setActiveListId(null); }} staff={staff} availableTags={availableTags} />
 
-      <BulkEditSheet open={bulkEditOpen} onOpenChange={setBulkEditOpen} selectedIds={[...selectedIds]} stages={stages} onDone={clearSelection} canEdit={permissions.canEditMarketingOpportunities} />
+      <BulkEditSheet open={bulkEditOpen} onOpenChange={setBulkEditOpen} selectedIds={[...selectedIds]} stages={stages} onDone={clearSelection} canEdit={scrittura} />
 
       <CardCustomizeSheet
         open={cardCustomizeOpen}

@@ -1,3 +1,4 @@
+import { mancaDataAssunzione } from "@/lib/personale/hrAnagraficheControllo";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -99,6 +100,7 @@ export function TabRegiaHr({ onNavigate }: TabRegiaHrProps) {
     return {
       attivi,
       totaleAttivi: attivi.length,
+      senzaAssunzione: attivi.filter(mancaDataAssunzione).length,
       senzaSede,
       senzaResponsabile,
       saldiCritici,
@@ -128,6 +130,16 @@ export function TabRegiaHr({ onNavigate }: TabRegiaHrProps) {
         tab: "richieste",
         severity: "alta",
         icon: CalendarCheck,
+      });
+    }
+
+    if (metrics.senzaAssunzione > 0) {
+      list.push({
+        title: t("Senza data di assunzione"),
+        description: t("Profili attivi da verificare sui documenti di assunzione ({n})", { n: metrics.senzaAssunzione }),
+        tab: "profili",
+        severity: "alta",
+        icon: ShieldCheck,
       });
     }
 

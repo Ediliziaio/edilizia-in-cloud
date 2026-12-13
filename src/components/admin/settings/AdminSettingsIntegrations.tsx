@@ -13,6 +13,8 @@
 import type { ReactNode } from "react";
 import AdminAssistentiAi from "./AdminAssistentiAi";
 import AdminMetaLeadsCard from "./AdminMetaLeadsCard";
+import ApprovazioniAgente from "@/components/integrations/ApprovazioniAgente";
+import PausaCollegamentiAi from "@/components/integrations/PausaCollegamentiAi";
 
 export default function AdminSettingsIntegrations() {
   return (
@@ -22,6 +24,16 @@ export default function AdminSettingsIntegrations() {
         descrizione="Claude e ChatGPT nell'area superadmin: statistiche, aziende, piani, CRM, email e gestionale delle aziende."
       >
         <AdminAssistentiAi />
+      </Sezione>
+
+      <Sezione
+        titolo="Da approvare"
+        descrizione="Azioni di un collegamento a livello «proponi» nell'area superadmin: non eseguono finché non le approvi qui."
+      >
+        <div className="space-y-3">
+          <PausaCollegamentiAi companyId={null} ambito="piattaforma" />
+          <ApprovazioniAgente companyId={null} ambito="piattaforma" />
+        </div>
       </Sezione>
 
       <Sezione

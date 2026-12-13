@@ -1,5 +1,6 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCandidatiBanca } from "./useCandidatiBanca";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
   ArrowDownLeft,
@@ -62,6 +63,7 @@ import NewEntryDialog from "@/components/prima-nota/NewEntryDialog";
 import { prettyTxDesc } from "./txLabel";
 import { AllegatiFattura } from "@/components/fatturazione/AllegatiFattura";
 import { CategoriaMovimento } from "./CategoriaMovimento";
+import { DistintaDalMovimento } from "./DistintaDalMovimento";
 import { useVociMovimenti } from "@/lib/finance/cassaVoci";
 import { ControparteRiconosciuta, SuggerimentiAbbinamento, useSuggerimentiMovimento } from "./MovimentoSuggerimenti";
 import { AlternativeEsito, BadgeEsito, RigaEsitoMovimento, useEsitoMovimento } from "./EsitoMovimento";
@@ -235,7 +237,8 @@ function Detail({
   useEffect(() => {
     startSection.current?.scrollIntoView?.({ block: "start" });
   }, [initialSection]);
-  useEffect(
+  // Il dialogo deve conoscere le modifiche residue già al primo clic dopo il saldo.
+  useLayoutEffect(
     () =>
       onDirtyChange(
         note !== savedAnnotation.note ||
@@ -365,6 +368,11 @@ function Detail({
           ))}
         </dl>
       </section>
+
+      {/* La distinta, prima di tutto il resto: su un addebito Ri.Ba. le rate non si
+          cercano una per una, le ha già scelte la banca. Sugli altri movimenti
+          questo riquadro non c'è. */}
+      <DistintaDalMovimento companyId={company} movimentoId={m.id} uscita={m.transaction_type === "debit"} />
 
       {/* Un posto solo: ogni legame ha la sua riga, e quel che serve per cambiarlo si apre lì sotto. */}
       <section className="rounded-xl border p-4" aria-labelledby="collegato-a">
@@ -518,10 +526,10 @@ function Detail({
                     )}
                   </div>
                   {mode === "new" && (
-                    <FinancialPicker key="new" company={company} movement={m} onDirtyChange={setPickerDirty} onDone={() => { setMode(null); refresh(); cercaSimili(); }} />
+                    <FinancialPicker key="new" company={company} movement={m} onDirtyChange={setPickerDirty} onDone={() => { setPickerDirty(false); setMode(null); refresh(); cercaSimili(); }} />
                   )}
                   {mode === "existing" && (
-                    <ExistingPicker key="existing" company={company} movement={m} onDirtyChange={setPickerDirty} onDone={() => { setMode(null); refresh(); }} />
+                    <ExistingPicker key="existing" company={company} movement={m} onDirtyChange={setPickerDirty} onDone={() => { setPickerDirty(false); setMode(null); refresh(); }} />
                   )}
                   {mode === "none" && (
                     <MovimentoSenzaFattura companyId={company} tx={m} onFatto={() => { setMode(null); refresh(); }} />
@@ -756,33 +764,16 @@ function useCandidates(company: string, id: string, existing: boolean) {
     const timer = setTimeout(() => setTerm(search), 400);
     return () => clearTimeout(timer);
   }, [search]);
-  const query = useQuery({
-    queryKey: ["bank-candidati", company, id, existing, term],
-    // Una ricerca che fallisce (timeout) lascia in vista gli ultimi risultati: prima
-    // l'elenco spariva e, con lui, le scadenze già spuntate (27/11/2026).
-    placeholderData: keepPreviousData,
-    queryFn: () =>
-      bankRpc<CandidatoRipartizione[]>("bank_candidati_movimento", {
-        p_company: company,
-        p_tx: id,
-        p_search: term,
-        p_existing: existing,
-      }),
-    retry: false,
-  });
-  return { query, search, setSearch };
+  const query = useCandidatiBanca(company, id, existing, term);
+  const t = useT();
+  const altre = query.hasNextPage && (
+    <Button size="sm" variant="outline" disabled={query.isFetching || search !== term}
+      onClick={() => void query.fetchNextPage({ cancelRefetch: false })}>
+      {t("Mostra altri risultati")}
+    </Button>
+  );
+  return { query, search, setSearch, altre };
 }
-/** Il resto da abbinare è sceso rispetto a quello visto prima della conferma? Se la rilettura
- *  fallisce si risponde «no»: meglio un errore in più che una conferma creduta fatta. */
-async function confermaGiaArrivata(company: string, tx: string, restoPrima: number): Promise<boolean> {
-  try {
-    const dopo = await bankRpc<BankMovement>("bank_movimento_dettaglio", { p_company: company, p_tx: tx });
-    return Math.round(Number(dopo?.links?.remaining) * 100) < Math.round(restoPrima * 100);
-  } catch {
-    return false;
-  }
-}
-
 function FinancialPicker({
   company,
   movement: m,
@@ -795,12 +786,13 @@ function FinancialPicker({
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const t = useT();
-  const { query, setSearch } = useCandidates(company, m.id, false);
+  const { query, setSearch, altre } = useCandidates(company, m.id, false);
   const [busy, setBusy] = useState(false);
   // Il ref chiude la porta subito: due clic nello stesso istante vedono ancora busy=false.
   const inVolo = useRef(false);
+  const [incerto, setIncerto] = useState(false);
   async function confirm(rows: RigaRipartizione[], note: string) {
-    if (inVolo.current) return;
+    if (inVolo.current || incerto) return;
     inVolo.current = true;
     setBusy(true);
     let committed = false;
@@ -827,13 +819,17 @@ function FinancialPicker({
           t("Pagamenti salvati, aggiornamento esterno da riprovare: {elenco}", { elenco: failed.join(", ") }),
         );
     } catch (e) {
-      // Risposta persa dopo una scrittura riuscita (rete caduta): un nuovo clic scriverebbe le
-      // stesse quote una seconda volta. Prima di ridare il pulsante si rilegge il movimento: se il
-      // resto da abbinare è sceso, la conferma era arrivata (28/11/2026).
-      if (!committed && (await confermaGiaArrivata(company, m.id, m.links.remaining))) {
-        committed = true;
-        toast.warning(t("La conferma era già arrivata: il movimento è aggiornato, non serve riprovare."));
+      if (committed) {
+        toast.warning(t("Pagamenti salvati. Verifica la sincronizzazione esterna."));
       } else {
+        // Un altro utente può aver impegnato il movimento. Il residuo non è una ricevuta.
+        const aggiornato = await bankRpc<BankMovement>("bank_movimento_dettaglio", {
+          p_company: company, p_tx: m.id,
+        }).catch((): null => null);
+        const residuo = aggiornato?.links?.remaining;
+        if (residuo == null || Math.round(Number(residuo) * 100) !== Math.round(m.links.remaining * 100)) {
+          setIncerto(true);
+        }
         toast.error(messaggioErrore(e, t("Abbinamento non riuscito")));
       }
     } finally {
@@ -861,19 +857,26 @@ function FinancialPicker({
           {t("Le scadenze già selezionate restano selezionate.")}
         </p>
       )}
+      {incerto && (
+        <div role="alert" className="rounded border p-3 text-sm">
+          {t("Esito incerto. Verifica gli abbinamenti prima di riprovare.")}
+        </div>
+      )}
       <RipartizioneMovimento
         resto={m.links.remaining}
         candidati={(query.data ?? []) as CandidatoRipartizione[]}
         caricando={query.isFetching}
         onSearch={setSearch}
         inCorso={busy}
+        bloccato={incerto}
         etichettaDocumenti={
           m.transaction_type === "credit" ? "fatture" : "scadenze"
         }
         onConferma={(r, n) => void confirm(r, n)}
         onModificata={onDirtyChange}
       />
-      {(query.data?.length ?? 0) >= 100 && (
+      {altre}
+      {query.data?.length === 100 && !query.data[99].cursore && (
         <p className="text-xs text-muted-foreground">
           {t("Primi 100 risultati. Usa la ricerca per trovare gli altri documenti.")}
         </p>
@@ -893,7 +896,7 @@ function ExistingPicker({
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const t = useT();
-  const { query, search, setSearch } = useCandidates(company, m.id, true);
+  const { query, search, setSearch, altre } = useCandidates(company, m.id, true);
   const [selected, setSelected] = useState<
     Record<string, CandidatoRipartizione>
   >({});
@@ -918,13 +921,18 @@ function ExistingPicker({
     enabled: rows.length > 0,
     staleTime: 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase.from("prima_nota_entries")
+      const ids = idsRighe.split(",");
+      const quote = [];
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await supabase.from("prima_nota_entries")
         // Annotata `string` di proposito: l'embed su `prima_nota_entries` fa esplodere
         // l'inferenza coi tipi generati (TS2589); le righe si rileggono qui sotto.
         .select("id, gruppo_id, prima_nota_gruppi(descrizione, importo)" as string)
-        .in("id", idsRighe.split(","));
-      if (error) throw error;
-      return new Map(((data ?? []) as unknown as { id: string; gruppo_id: string | null; prima_nota_gruppi: { descrizione: string; importo: number } | null }[])
+        .eq("company_id", company).in("id", ids.slice(i, i + 100));
+        if (error) throw error;
+        quote.push(...(data ?? []));
+      }
+      return new Map((quote as unknown as { id: string; gruppo_id: string | null; prima_nota_gruppi: { descrizione: string; importo: number } | null }[])
         .filter((r) => r.gruppo_id).map((r) => [r.id, { gruppo: r.gruppo_id!, ...r.prima_nota_gruppi! }]));
     },
   });
@@ -1024,6 +1032,7 @@ function ExistingPicker({
           </p>
         )}
       </div>
+      {altre}
       <p
         className={`text-sm ${total > m.links.remaining + 0.004 ? "text-destructive" : "text-muted-foreground"}`}
       >{t("Selezionati {selezionati} · disponibili {disponibili}", { selezionati: String(money(total) ?? ""), disponibili: String(money(m.links.remaining) ?? "") })}</p>

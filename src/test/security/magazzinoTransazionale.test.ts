@@ -123,16 +123,40 @@ describe("0.4 · due trigger che rompevano operazioni vere", () => {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-const URL_BASE = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? "";
+const clone = process.env.EIC_CLONE_MAGAZZINO;
+const URL_BASE = clone ? "https://demo2.invalid" : process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? "";
 const CHIAVE = process.env.SUPABASE_ANON_KEY ?? process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "";
 const EMAIL = process.env.EIC_TEST_EMAIL ?? "";
 const PASSWORD = process.env.EIC_TEST_PASSWORD ?? "";
 // Le credenziali da sole non autorizzano un test che scrive sul servizio remoto.
-const ATTIVA = process.env.EIC_ALLOW_REMOTE_WAREHOUSE_TESTS === "1" && URL_BASE.startsWith("https://") && CHIAVE.length > 40 && Boolean(EMAIL && PASSWORD);
+const remoto = process.env.EIC_ALLOW_REMOTE_WAREHOUSE_TESTS === "1" && URL_BASE.startsWith("https://") && CHIAVE.length > 40 && Boolean(EMAIL && PASSWORD);
+
+const ATTIVA = clone ? /^eic-scheda-[a-f0-9]{32}$/.test(clone) && EMAIL.endsWith("@local.invalid") && Boolean(PASSWORD) : remoto;
+
+// Stesse richieste HTTP contro GoTrue e PostgREST del laboratorio senza esporre porte.
+async function richiesta(url: string, init: { method?: string; headers: Record<string,string>; body?: string }) {
+  if (!clone) return fetch(url, init);
+  const { spawn } = await import("node:child_process");
+  const parsed = new URL(url);
+  const auth = parsed.pathname.startsWith("/auth/v1/");
+  if (!ATTIVA || parsed.origin !== URL_BASE || (!auth && !parsed.pathname.startsWith("/rest/v1/"))) throw Error("Destinazione non consentita");
+  const endpoint = parsed.pathname.slice(8) + parsed.search;
+  const proc = spawn("docker", ["exec", "-i", clone, "curl", "-sS", "--max-time", "15",
+    "-X", init.method ?? "GET", "-w", "\n%{http_code}", "-K", "-", "http://127.0.0.1:" + (auth ? 9999 : 3000) + endpoint]);
+  const cfg = Object.entries(init.headers).filter(([k]) => k !== "apikey")
+    .map(([k,v]) => "header = " + JSON.stringify(k + ": " + v));
+  if (init.body) cfg.push("data-binary = " + JSON.stringify(init.body));
+  proc.stdin.end(cfg.join("\n") + "\n");
+  let raw = "";
+  proc.stdout.setEncoding("utf8");
+  for await (const chunk of proc.stdout) raw += chunk;
+  const cut = raw.lastIndexOf("\n");
+  return new Response(raw.slice(0,cut), { status: Number(raw.slice(cut+1)) });
+}
 
 describe.runIf(ATTIVA)("0.4 · due scarichi simultanei sulla stessa riga", () => {
   it("uno passa, l'altro è respinto, e il libro torna con la giacenza", async () => {
-    const r = await fetch(`${URL_BASE}/auth/v1/token?grant_type=password`, {
+    const r = await richiesta(`${URL_BASE}/auth/v1/token?grant_type=password`, {
       method: "POST",
       headers: { apikey: CHIAVE, "Content-Type": "application/json" },
       body: JSON.stringify({ email: EMAIL, password: PASSWORD }),
@@ -141,10 +165,9 @@ describe.runIf(ATTIVA)("0.4 · due scarichi simultanei sulla stessa riga", () =>
     expect(tok).toBeTruthy();
     const h = { apikey: CHIAVE, Authorization: `Bearer ${tok}`, "Content-Type": "application/json" };
 
-    // Un articolo con giacenza sufficiente, scelto fra quelli esistenti: la
-    // prova non crea né lascia nulla, e alla fine ripristina la giacenza.
+    // Il ripristino del saldo lascia due movimenti nel registro di collaudo.
     const articoli = await (
-      await fetch(
+      await richiesta(
         `${URL_BASE}/rest/v1/warehouse_stock?select=id,name,quantity&quantity=gte.5&limit=1`,
         { headers: h },
       )
@@ -156,7 +179,7 @@ describe.runIf(ATTIVA)("0.4 · due scarichi simultanei sulla stessa riga", () =>
     const meta = Math.floor(Number(item.quantity) / 2) + 1; // due scarichi non ci stanno
 
     const movimento = (tipo: string, q: number) =>
-      fetch(`${URL_BASE}/rest/v1/rpc/warehouse_movimento_rapido`, {
+      richiesta(`${URL_BASE}/rest/v1/rpc/warehouse_movimento_rapido`, {
         method: "POST",
         headers: h,
         body: JSON.stringify({
@@ -174,7 +197,7 @@ describe.runIf(ATTIVA)("0.4 · due scarichi simultanei sulla stessa riga", () =>
 
     // la giacenza è scesa una volta sola
     const dopo = await (
-      await fetch(`${URL_BASE}/rest/v1/warehouse_stock?id=eq.${item.id}&select=quantity`, { headers: h })
+      await richiesta(`${URL_BASE}/rest/v1/warehouse_stock?id=eq.${item.id}&select=quantity`, { headers: h })
     ).json();
     expect(Number(dopo[0].quantity)).toBe(Number(item.quantity) - meta);
 
@@ -182,24 +205,24 @@ describe.runIf(ATTIVA)("0.4 · due scarichi simultanei sulla stessa riga", () =>
     const ripristino = await movimento("carico", meta);
     expect(ripristino.status).toBe(200);
     const finale = await (
-      await fetch(`${URL_BASE}/rest/v1/warehouse_stock?id=eq.${item.id}&select=quantity`, { headers: h })
+      await richiesta(`${URL_BASE}/rest/v1/warehouse_stock?id=eq.${item.id}&select=quantity`, { headers: h })
     ).json();
     expect(Number(finale[0].quantity)).toBe(Number(item.quantity));
   }, 90_000);
 
-  it("una quantità nulla o negativa è rifiutata", async () => {
-    const r = await fetch(`${URL_BASE}/auth/v1/token?grant_type=password`, {
+  it.each([0, -1, null])("quantità %s rifiutata", async (quantita) => {
+    const r = await richiesta(`${URL_BASE}/auth/v1/token?grant_type=password`, {
       method: "POST",
       headers: { apikey: CHIAVE, "Content-Type": "application/json" },
       body: JSON.stringify({ email: EMAIL, password: PASSWORD }),
     });
     const tok = (await r.json()).access_token as string;
-    const risposta = await fetch(`${URL_BASE}/rest/v1/rpc/warehouse_movimento_rapido`, {
+    const risposta = await richiesta(`${URL_BASE}/rest/v1/rpc/warehouse_movimento_rapido`, {
       method: "POST",
       headers: { apikey: CHIAVE, Authorization: `Bearer ${tok}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         p_stock_item_id: "00000000-0000-0000-0000-000000000000",
-        p_tipo: "scarico", p_quantita: 0,
+        p_tipo: "scarico", p_quantita: quantita,
       }),
     });
     expect(risposta.status).toBe(400);
@@ -207,8 +230,13 @@ describe.runIf(ATTIVA)("0.4 · due scarichi simultanei sulla stessa riga", () =>
   }, 30_000);
 });
 
-describe.runIf(!ATTIVA)("0.4 · prova di concorrenza", () => {
-  it("saltata: servono SUPABASE_URL, SUPABASE_ANON_KEY, EIC_TEST_EMAIL, EIC_TEST_PASSWORD", () => {
-    expect(ATTIVA).toBe(false);
-  });
+it("la modalità isolata non accetta un indirizzo remoto", () => {
+  if (clone) {
+    expect(ATTIVA).toBe(true);
+    expect(URL_BASE).toBe("https://demo2.invalid");
+  } else if (ATTIVA) {
+    expect(process.env.EIC_ALLOW_REMOTE_WAREHOUSE_TESTS).toBe("1");
+  } else {
+    expect(remoto).toBe(false);
+  }
 });

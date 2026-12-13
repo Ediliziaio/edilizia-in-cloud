@@ -5,9 +5,10 @@
  * Sulle commesse usa l'apertura del giorno e la raccolta delle voci dei rapportini già previste dall'app.
  * «Crea dai rapportini» passa da qui con la stessa prova della commessa; si apre dal menu «⋯» della testata.
  */
+import { refreshRendicontoQueries } from "@/lib/orders/refreshRendicontoQueries";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, NotebookPen, Truck } from "lucide-react";
+import { Loader2, NotebookPen } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -19,7 +20,7 @@ import type { AssistenzaScelta } from "./AssistenzaCombobox";
 import { useAuth } from "@/contexts/AuthContext";
 import { RendicontoGiornalieroEditor } from "@/components/orders/RendicontoGiornalieroEditor";
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
-import { PILLOLA, PILLOLA_ATTIVA, PILLOLA_SPENTA, RIGA_PILLOLE } from "@/lib/ui/pillole";
+import { TipoRapportino } from "./TipoRapportino";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
@@ -46,10 +47,7 @@ export function ScriviRendicontoScegliCommessa({ className, daRapportini, onDaRa
   const [trasporti, setTrasporti] = useState(false);
   const [prova, setProva] = useState<{ orderId: string; esito: EsitoDaRapportini } | null>(null);
 
-  const aggiorna = () => {
-    void qc.invalidateQueries({ queryKey: ["rendiconti-azienda"] });
-    void qc.invalidateQueries({ queryKey: ["rendiconti-giornalieri"] });
-  };
+  const aggiorna = (id: string) => refreshRendicontoQueries(qc, id, effectiveCompany?.id);
 
   const apriGiorno = async (v: DestinazioneDocumento) => {
     if (v.tipo === "assistenza" && !v.assistenza.order_id) {
@@ -59,7 +57,7 @@ export function ScriviRendicontoScegliCommessa({ className, daRapportini, onDaRa
     const orderId = v.tipo === "commessa" ? v.orderId : v.assistenza.order_id!;
     const r = await rendicontoDelGiorno(orderId, v.giorno);
     if (r.aggiunti > 0) toast.success(t("Prese le voci di {n} rapportini", { n: r.rapportini }));
-    aggiorna();
+    aggiorna(orderId);
     setAperto({ id: r.id, orderId, trasporti });
   };
   const calcola = useMutation({
@@ -74,7 +72,7 @@ export function ScriviRendicontoScegliCommessa({ className, daRapportini, onDaRa
       setCommessa(null);
       toast.success(r.creati.length === 1 ? t("1 rendiconto creato in bozza") : t("{n} rendiconti creati in bozza", { n: r.creati.length }));
       if (r.errori?.length) toast.error(t("{n} giorni non trasformati: {motivo}", { n: r.errori.length, motivo: r.errori[0].errore }));
-      aggiorna();
+      if (prova) aggiorna(prova.orderId);
     },
     onError: (e) => toast.error(messaggioErrore(e, t("Rendiconti non creati"))),
   });
@@ -82,19 +80,8 @@ export function ScriviRendicontoScegliCommessa({ className, daRapportini, onDaRa
   if (!canEditOrders) return null;
   const esito = prova?.esito;
   /** La scelta che decide tutto sta per prima: un foglio di soli trasporti è un altro documento. */
-  const tipo = (
-    <div className="space-y-1.5">
-      <Label>{t("Che cosa scrivi")}</Label>
-      <div role="group" aria-label={t("Che cosa scrivi")} className={RIGA_PILLOLE}>
-        {([[false, t("Lavori")], [true, t("Solo trasporti")]] as const).map(([v, etichetta]) => (
-          <button key={String(v)} type="button" aria-pressed={trasporti === v} onClick={() => setTrasporti(v)}
-            className={cn(PILLOLA, trasporti === v ? PILLOLA_ATTIVA : PILLOLA_SPENTA)}>
-            {v && <Truck className="mr-1 inline h-3 w-3" />}{etichetta}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
+  const tipo = <TipoRapportino rendiconto trasporti tipo={trasporti ? "trasporti" : "lavori"}
+    onChange={(v) => setTrasporti(v === "trasporti")} />;
   const scelta = (
     <div className="space-y-1.5">
       <Label>{t("Commessa")}</Label>
@@ -166,7 +153,7 @@ export function ScriviRendicontoScegliCommessa({ className, daRapportini, onDaRa
       {aperto && (
         <RendicontoGiornalieroEditor key={aperto.id} orderId={aperto.orderId} rendicontoId={aperto.id} puoModificare={canEditOrders}
           partiDaTrasporti={aperto.trasporti}
-          onClose={() => { setAperto(null); aggiorna(); }} />
+          onClose={() => { setAperto(null); aggiorna(aperto.orderId); }} />
       )}
     </>
   );

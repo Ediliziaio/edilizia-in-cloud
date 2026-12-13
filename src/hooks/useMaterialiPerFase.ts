@@ -12,7 +12,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useBomAuthorization } from "@/hooks/useBomAuthorization";
 import { bomCommand } from "@/lib/authorization/bomCommands";
 import { loadMaterialCoverage } from "@/hooks/useMaterialProcurement";
-import { planMaterial } from "@/lib/orders/materialProcurement";
+import { readAllOrderRows } from "@/lib/orders/listScope";
+import { coperturaPerArticolo, planMaterial } from "@/lib/orders/materialProcurement";
 import { createMaterialPurchaseOrder } from "@/lib/orders/createMaterialPurchaseOrder";
 import { statoAcquistoMateriale, type StatoAcquistoMateriale } from "@/lib/distinta/fasiMateriali";
 import { statoMateriale, type InfoStatoMateriale } from "@/lib/distinta/statoMateriale";
@@ -114,17 +115,17 @@ export function useMaterialiPerFase(orderId: string | undefined) {
     queryKey: [...chiaviMateriali.commessa(orderId ?? ""), companyId,authorization.hasOverride],
     enabled: authorization.read && !!orderId && !!companyId,
     queryFn: async () => {
-      const reader=supabase as unknown as{from(name:string):{select(columns:string):{eq(column:string,value:string):{order(column:string):PromiseLike<{data:unknown[]|null;error:unknown}>}}}};
+      const reader=supabase as unknown as{from(name:string):{select(columns:string):{eq(column:string,value:string):{order(column:string):{order(column:string):{range(from:number,to:number):PromiseLike<{data:unknown[]|null;error:unknown}>}}}}}};
       const [fasi, materiali, validazioni] = await Promise.all([
         supabase.from("order_work_phases").select("id, name, position").eq("order_id", orderId!).order("position"),
         // Tutte le righe della commessa: è l'elenco unico (materiali, lavorazioni, descrizioni).
-        reader.from(authorization.hasOverride?"authorization_bom_order_items":"order_items").select(COLONNE_MATERIALE).eq("order_id", orderId!).order("position"),
+        readAllOrderRows((from, to) => reader.from(authorization.hasOverride?"authorization_bom_order_items":"order_items").select(COLONNE_MATERIALE)
+          .eq("order_id", orderId!).order("position").order("id").range(from, to)),
         supabase.from("materiali_fasi_validazione").select("phase_id, stato, note_validazione, validata_il, inviata_il, updated_at").eq("order_id", orderId!),
       ]);
       if (fasi.error) throw fasi.error;
-      if (materiali.error) throw materiali.error;
       if (validazioni.error) throw validazioni.error;
-      const righe = (materiali.data ?? []) as unknown as Omit<MaterialeFase, "stato" | "ordinabile" | "avviso">[];
+      const righe = materiali as unknown as Omit<MaterialeFase, "stato" | "ordinabile" | "avviso">[];
       const copertura = await loadMaterialCoverage(companyId!, righe.map((r) => r.id));
       return { fasi: fasi.data ?? [], righe, validazioni: validazioni.data ?? [], copertura };
     },
@@ -133,13 +134,15 @@ export function useMaterialiPerFase(orderId: string | undefined) {
   const fasi = useMemo<FaseMateriali[]>(() => {
     const d = query.data;
     if (!d || !authorization.read) return [];
+    const perArticolo = coperturaPerArticolo(d.copertura);
     const materiali: MaterialeFase[] = d.righe.map((r) => {
-      const piano = planMaterial({ ...r, quantity: Number(r.quantity) }, d.copertura);
-      const oda = [...new Set(d.copertura
+      const collegate = perArticolo.get(r.id) ?? [];
+      const piano = planMaterial({ ...r, quantity: Number(r.quantity) }, collegate);
+      const oda = [...new Set(collegate
         .filter((c) => c.order_item_id === r.id && c.purchase_orders?.status !== "annullato")
         .map((c) => c.purchase_orders?.oda_number)
         .filter((n): n is string => !!n))];
-      const scala = statoMateriale({ ...r, quantity: Number(r.quantity) }, d.copertura);
+      const scala = statoMateriale({ ...r, quantity: Number(r.quantity) }, collegate);
       return {
         ...r,
         quantity: Number(r.quantity),

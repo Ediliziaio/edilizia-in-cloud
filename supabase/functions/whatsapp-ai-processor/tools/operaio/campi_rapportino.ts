@@ -1,3 +1,6 @@
+import { requireSiteAccess } from "../shared/siteAccess.ts";
+import { verificaContestoRapportino } from "./rapportinoSquadra.ts";
+import { oggiARoma } from "../shared/cantieriAperti.ts";
 // Cosa chiede l'azienda, oltre a ore e lavori, sul rapportino di questa commessa.
 //
 // Senza questo, un rapportino dettato a voce arriva all'ufficio senza i campi che
@@ -7,7 +10,7 @@
 import type { ToolCtx, ToolResult, ToolDef } from "../shared/types.ts";
 import { errResult, okResult } from "../shared/types.ts";
 import { resolveCantiere } from "../shared/resolve_cantiere.ts";
-import { campiDelRapportino, campoDaChiedere } from "../shared/moduloDelCantiere.ts";
+import { leggiModuloWhatsapp, campoDaChiedere } from "../shared/moduloDelCantiere.ts";
 
 export const campiRapportinoDef: Omit<ToolDef, "handler"> = {
   name: "campi_rapportino",
@@ -45,7 +48,14 @@ export async function campiRapportino(
     }
     orderId = resolved.cantiere_id;
   }
-  const campi = await campiDelRapportino(ctx, orderId);
+  let campi;
+  try {
+    await requireSiteAccess(ctx, orderId);
+    const regole = await verificaContestoRapportino(ctx, orderId, oggiARoma(ctx.sentAt ? new Date(ctx.sentAt) : new Date()));
+    campi = (await leggiModuloWhatsapp(ctx, orderId, regole)).campi;
+  } catch {
+    return errResult("modulo_non_disponibile", "Non posso verificare i permessi o il modulo della commessa. Riprova.");
+  }
   // Separati apposta: un'azienda che ha solo campi facoltativi non deve vedere il
   // bot fare domande che prima non faceva.
   return okResult({

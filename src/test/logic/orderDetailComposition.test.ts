@@ -174,10 +174,18 @@ describe("contratto di composizione del dettaglio commessa", () => {
   it("mantiene un solo accesso AI di commessa fuori dalle schede operative", () => {
     expect(named("StrisciaSilvioCommessa")).toHaveLength(1);
     expect(area(named("StrisciaSilvioCommessa")[0])).toBeUndefined();
+  });
+  it("la commessa usa i pulsanti dell’elenco rapportini e una sola verifica alla chiusura", () => {
+    expect(named("VerificaChiusuraCommessa")).toHaveLength(1);
+    expect(value(named("VerificaChiusuraCommessa")[0], "magazzino")).toBe("{!!permissions.canEditWarehouse}");
+    expect(value(named("VerificaChiusuraCommessa")[0], "costi")).toBe("{!!permissions.canViewCosts}");
     expect(named("SilvioCommessa")).toHaveLength(0);
     expect(named("AllocazioneOperaiAIDialog")).toHaveLength(0);
     expect(named("ChiediASilvio")).toHaveLength(0);
-    expect(named("RapportiniUfficio")).toHaveLength(1);
+    expect(named("RapportiniUfficio")).toHaveLength(0);
+    expect(named("OrdineRapportiniCampo")).toHaveLength(1);
+    const elenco = readFileSync("src/components/orders/OrdineRapportiniCampo.tsx", "utf8");
+    expect(elenco.match(/<NuoviRapportiniUfficio\b/g)).toHaveLength(1);
   });
   it("date e appuntamenti stanno in Panoramica, visibili e modificabili", () => {
     expect(named("OrdineCliente")[0].pos).toBeLessThan(named("OrdineTempistiche")[0].pos);
