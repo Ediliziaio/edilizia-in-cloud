@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { useCommercialCapabilities } from "@/hooks/useCommercialAccess";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { CommercialBookingWizard } from "@/components/commercial/CommercialBookingWizard";
@@ -171,6 +172,7 @@ export default function MarketingCalendarsConfig() {
       "marketing-calendars",
       "marketing-calendars-con-orari",
       "appointment-calendars",
+      "marketing_calendars_active",
       "marketing-calendars-for-contact",
       "outreach-demo-calendars",
       "suggest-calendars",
@@ -182,6 +184,7 @@ export default function MarketingCalendarsConfig() {
   const [urlSearchParams, setUrlSearchParams] = useSearchParams();
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [soloSenzaOrari, setSoloSenzaOrari] = useState(false);
   const [filterType, setFilterType] = useState<string>("all");
   const flags=useFeatureFlags();
   const advancedBooking=flags.isFeatureEnabled("crm_public_calendars")&&flags.isFeatureEnabled("crm_self_booking");
@@ -331,15 +334,17 @@ export default function MarketingCalendarsConfig() {
 
   // Quali calendari hanno almeno una fascia oraria attiva: serve per avvisare
   // che un link pubblico senza orari non mostrera' nessuno slot.
-  const { data: calendariConOrari = new Set<string>(), isSuccess: orariVerificati } = useQuery({
-    queryKey: ["marketing-calendars-con-orari", effectiveCompanyId],
+  const oggi = format(new Date(), "yyyy-MM-dd");
+  const { data: calendariConOrari = new Set<string>(), isSuccess: orariVerificati, isError: erroreRiepilogo, refetch: rileggiRiepilogo } = useQuery({
+    queryKey: ["marketing-calendars-con-orari", effectiveCompanyId, oggi],
     queryFn: async () => {
       if (!effectiveCompanyId) return new Set<string>();
       const { data, error } = await supabase
         .from("marketing_calendar_availability")
         .select("calendar_id")
         .eq("company_id", effectiveCompanyId)
-        .eq("is_enabled", true);
+        .eq("is_enabled", true)
+        .or(`specific_date.is.null,specific_date.gte.${oggi}`);
       if (error) throw error;
       return new Set((data ?? []).map((r: { calendar_id: string }) => r.calendar_id));
     },
@@ -701,25 +706,29 @@ export default function MarketingCalendarsConfig() {
   });
 
   // ---- FILTERS ----
+  const ownerName = (ownerId: string | null) => {
+    if (!ownerId) return t("Non assegnato");
+    const owner = staffUsers.find(u => u.id === ownerId);
+    return owner ? [owner.first_name, owner.last_name].filter(Boolean).join(" ") || t("Senza nome") : t("Utente non trovato");
+  };
+
+  const senzaOrari = calendars.filter(c => c.is_active && !calendariConOrari.has(c.id));
   const filtered = calendars.filter(c => {
-    if (search && !c.name.toLowerCase().includes(search.toLowerCase())) return false;
-    if (filterStatus !== "all" && (filterStatus === "active" ? !c.is_active : c.is_active)) return false;
+    if (orariVerificati && soloSenzaOrari && (!c.is_active || calendariConOrari.has(c.id))) return false;
+    if (search.trim() && ![c.name, ownerName(c.owner_id), c.base_address_city].some(text => text?.toLowerCase().includes(search.trim().toLowerCase()))) return false;
+    if (filterStatus === "unassigned" && (c.owner_id || c.calendar_type !== "personal" || !c.is_active)) return false;
+    if (filterStatus === "active" && !c.is_active) return false;
+    if (filterStatus === "inactive" && c.is_active) return false;
     if (filterType !== "all" && c.calendar_type !== filterType) return false;
     return true;
   });
 
   const appointmentCountsByCalendar = appointmentRefs.reduce<Record<string, number>>((acc, apt) => {
     if (!apt.calendar_id) return acc;
-    if (["cancelled", "canceled", "archived"].includes(apt.status || "")) return acc;
+    if (["annullato", "cancelled", "canceled", "archived"].includes(apt.status || "")) return acc;
     acc[apt.calendar_id] = (acc[apt.calendar_id] || 0) + 1;
     return acc;
   }, {});
-
-  const ownerName = (ownerId: string | null) => {
-    if (!ownerId) return t("Non assegnato");
-    const owner = staffUsers.find(u => u.id === ownerId);
-    return owner ? [owner.first_name, owner.last_name].filter(Boolean).join(" ") || t("Senza nome") : t("Utente non trovato");
-  };
 
   const calendarTypeMeta = (type: string) => {
     if (type === "team") return { label: t("Team"), variant: "default" as const };
@@ -827,12 +836,26 @@ export default function MarketingCalendarsConfig() {
                 <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input placeholder={t("Cerca calendario…")} aria-label={t("Cerca un calendario")} value={search} onChange={e => setSearch(e.target.value)} className="pl-9 w-56 max-md:h-11 max-md:w-full" />
               </div>
-              <Select value={filterStatus} onValueChange={setFilterStatus}>
+              {erroreRiepilogo && <Button type="button" variant="outline" onClick={() => void rileggiRiepilogo()}>
+                {t("Disponibilità non verificate · Riprova")}
+              </Button>}
+              {orariVerificati && (senzaOrari.length > 0 || soloSenzaOrari) && (
+                <Button type="button" variant="outline" aria-pressed={soloSenzaOrari}
+                  className={cn("gap-2 max-md:h-11", soloSenzaOrari && "border-amber-400 bg-amber-50 text-amber-950")}
+                  onClick={() => {
+                    if (!soloSenzaOrari) { setFilterStatus("all"); setFilterType("all"); setSearch(""); }
+                    setSoloSenzaOrari(!soloSenzaOrari);
+                  }}>
+                  <Clock className="size-4" />{t("Orari mancanti")} ({senzaOrari.length})
+                </Button>
+              )}
+              <Select value={filterStatus} onValueChange={value => { setSoloSenzaOrari(false); setFilterStatus(value); }}>
                 <SelectTrigger className="w-32 max-md:h-11" aria-label={t("Filtra per stato")}><SelectValue placeholder={t("Stato")} /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">{t("Tutti")}</SelectItem>
                   <SelectItem value="active">{t("Attivi")}</SelectItem>
                   <SelectItem value="inactive">{t("Inattivi")}</SelectItem>
+                  <SelectItem value="unassigned">{t("Senza responsabile")}</SelectItem>
                 </SelectContent>
               </Select>
               <Select value={filterType} onValueChange={setFilterType}>
@@ -864,6 +887,13 @@ export default function MarketingCalendarsConfig() {
           ) : loadingCalendars ? (
             <div className="space-y-3">
               {[1, 2, 3].map(i => <Skeleton key={i} className="h-14 w-full" />)}
+            </div>
+          ) : filtered.length === 0 && calendars.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-4">
+              <p role="status">{t("Nessun risultato")}</p>
+              <Button type="button" variant="outline" onClick={() => {
+                setSearch(""); setFilterType("all"); setFilterStatus("all"); setSoloSenzaOrari(false);
+              }}>{t("Azzera filtri")}</Button>
             </div>
           ) : filtered.length === 0 ? (
             <Card>

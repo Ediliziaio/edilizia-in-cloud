@@ -854,3 +854,27 @@ describe("Orari aperti da Opportunità", () => {
     expect(screen.getByLabelText("Venerdì: alle")).toHaveValue("18:00");
   });
 });
+
+it("filtra i soli calendari attivi senza orari e apre la loro configurazione", async () => {
+  db.stato.orari = {};
+  monta();
+  fireEvent.click(await screen.findByRole("button", { name: /Orari mancanti.*1/ }));
+  expect(screen.queryByText("Commerciale Roma")).toBeNull();
+  fireEvent.click(screen.getByRole("button", {name: "Imposta gli orari"}));
+  expect(await screen.findByText("Nessun orario settimanale salvato.")).toBeTruthy();
+  expect(screen.getByRole("combobox", {name: "Calendario"})).toHaveTextContent("Sopralluogo Milano");
+});
+
+it("la ricerca per città distingue un filtro vuoto dal primo accesso", async () => {
+  db.stato.calendari[1].base_address_city = "Frascati";
+  monta();
+  const search = await screen.findByLabelText("Cerca un calendario");
+  fireEvent.change(search, {target: {value:" frascati "}});
+  expect(await screen.findByText("Commerciale Roma")).toBeTruthy();
+  expect(screen.queryByText("Sopralluogo Milano")).toBeNull();
+  fireEvent.change(search, {target: {value:"inesistente"}});
+  expect(await screen.findByText("Nessun risultato")).toBeTruthy();
+  expect(screen.queryByText("Crea il tuo primo calendario per iniziare")).toBeNull();
+  fireEvent.click(screen.getByRole("button", {name: "Azzera filtri"}));
+  expect(await screen.findByText("Sopralluogo Milano")).toBeTruthy();
+});

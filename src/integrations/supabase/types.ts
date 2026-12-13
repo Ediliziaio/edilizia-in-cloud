@@ -13118,6 +13118,7 @@ export type Database = {
           assigned_to: string | null
           booking_email: string | null
           booking_member_calendar_id: string | null
+          booking_outbox_managed: boolean
           booking_reminders_handled: boolean
           calendar_id: string | null
           cancelled_at: string | null
