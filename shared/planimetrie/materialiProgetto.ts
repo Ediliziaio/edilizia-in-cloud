@@ -104,7 +104,7 @@ export function pavimentoDaCampione(id: string): ConfigPavimentoStanza {
   const tipo = parquet ? "parquet_legno" : marmo ? "marmo" : pietra ? "pietra_naturale" : c.id === "cotto" ? "cotto" : resina ? "resina_continua" : mosaico ? "ceramica" : "gres_porcellanato";
   // il formato vero del campione, se è dichiarato (lato corto × lato lungo in cm)
   const formatoCampione = c.formatoCm ? `${String(c.formatoCm[0]).replace(".", ",")}x${String(c.formatoCm[1]).replace(".", ",")}` : undefined;
-  const tonoCampione: Record<string, string> = { marmo_marquinia: "#242327", rovere_miele: "#B88B51", travertino: "#C8B393" };
+  const tonoCampione: Record<string, string> = { noce:"#876548", pietra:"#d9cdb9", rovere:"#c49a63", marmo_marquinia: "#242327", rovere_miele: "#B88B51", travertino: "#C8B393" };
   return {
     attivo: true, tipo, effetto_visivo: legno ? "legno" : marmo ? "marmo" : c.id === "cemento" || c.id === "gres_antracite" ? "cemento" : c.id === "cotto" ? "cotto" : resina ? "resina" : "pietra",
     ...(legno ? {
@@ -112,9 +112,9 @@ export function pavimentoDaCampione(id: string): ConfigPavimentoStanza {
       larghezza_listello_mm: spina ? 100 : 180, lunghezza_listello_mm: spina ? 600 : 1200,
     } : {}),
     colore_nome: c.nome, colore_hex: c.colore === "#ffffff" ? tonoCampione[c.id] ?? (legno ? "#C4A882" : "#F2F0EA") : c.colore,
-    pattern: spina ? "spina_di_pesce" : "dritto",
-    formato_piastrella: spina ? "10x60" : parquet ? "18x120" : legno ? "20x120" : c.id === "cotto" ? "30x30" : formatoCampione ?? "60x60",
-    finitura: marmo || c.id === "travertino" || mosaico ? "levigato" : "opaco", fuga_larghezza_mm: resina ? 0 : 2,
-    fuga_colore: "tono_su_tono", battiscopa_azione: "mantieni",
+    pattern: spina ? "spina_pesce" : c.id==="gres_antracite"||c.id==="rovere_miele" ? "cassero_regolare" : "dritto",
+    formato_piastrella: resina ? undefined : marmo ? "120x120" : spina ? "10x60" : parquet ? "18x120" : legno ? "20x120" : c.id === "cotto" ? "30x30" : formatoCampione ?? "60x60",
+    finitura: mosaico ? "lucido" : resina || c.id==="gres_grande" ? "satinato" : marmo || c.id === "travertino" ? "levigato" : "opaco", fuga_larghezza_mm: resina || parquet ? 0 : 2,
+    fuga_colore: mosaico ? "grigio_chiaro" : "tono_su_tono", battiscopa_azione: "mantieni",
   };
 }

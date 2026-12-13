@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
-import { Building2, Check, Download, Focus, ImageIcon, Loader2, RotateCcw, Ruler } from "lucide-react";
+import { Building2, Check, Download, Focus, ImageIcon, Loader2, Ruler } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
-  costruisciScena, pianiDaPlanimetria, scenaEdificio, vistaDalGiardino, vistaDallAlto, vistaGiroIntorno, vistaInternaArredata,
+  costruisciScena, pianiDaPlanimetria, scenaEdificio, vistaDalGiardino, vistaGiroIntorno, vistaInternaArredata,
   type PianoPer3D, type Telecamera3D,
 } from "@/lib/planimetrie/tred";
+import { preparaVistaCliente } from "@/lib/planimetrie/tred/vistaCliente";
 import { leggiAspetto } from "@/lib/planimetrie/tred/aspettoOpzioni";
 import { definizioneCampo } from "@/lib/planimetrie/campiSport";
-import { descrizioneMotoreFotorealistico, renderFotorealisticoLocale } from "@/lib/planimetrie/renderFotorealisticoLocale";
+import { costoVistaFotorealistica, descrizioneMotoreFotorealistico, renderFotorealisticoLocale } from "@/lib/planimetrie/renderFotorealisticoLocale";
 import { riscontroRenderLocale, riscontroStanzaRenderLocale, type RiscontroRenderLocale } from "@/lib/planimetrie/riscontroRenderLocale";
-import { leggiRenderVisita, salvaRenderVisita, type RenderVisitaSalvato, type VersioneRenderVisita } from "@/lib/planimetrie/renderVisitaArchivio";
+import { leggiRenderVisita, salvaRenderVisita, type VersioneRenderVisita } from "@/lib/planimetrie/renderVisitaArchivio";
 import { scaricaBlob } from "@/components/orders/generali/vendita/scarica";
 import { eAmbienteInterno } from "../../../../shared/planimetrie/modello.ts";
 import { useBlobRef } from "../useBlobRef";
@@ -25,7 +26,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 interface Inquadratura {
   id: string;
   nome: string;
-  tipo: "esterno" | "piano" | "locale" | "campo";
+  tipo: "esterno" | "piano" | "spaccato" | "locale" | "campo";
   piano: PianoPer3D;
   localeId?: string;
   campoId?: string;
@@ -57,6 +58,7 @@ function inquadrature(piani: PianoPer3D[], vista: Vista, modo: RenderChatDisegno
       const occorrenze = new Map<string, number>();
       return [
         { id: "piano/" + piano.id, nome: piano.nome + " dall’alto", tipo: "piano", piano },
+        { id: "spaccato/" + piano.id, nome: piano.nome + " in prospettiva", tipo: "spaccato", piano },
         ...interni.map((locale): Inquadratura => {
           const occorrenza = (occorrenze.get(locale.nome) ?? 0) + 1;
           occorrenze.set(locale.nome, occorrenza);
@@ -139,63 +141,91 @@ export default function RenderCasaDialog({ documento, vista, propostaId, modo = 
   const [esiti, setEsiti] = useState<Record<string, Esito>>({});
   const [corrente, setCorrente] = useState("");
   const [errore, setErrore] = useState("");
-  const [tentativo, setTentativo] = useState(0);
+  const [coda, setCoda] = useState<{ viste: Inquadratura[]; azienda: typeof companyId; traduci: typeof t } | null>(null);
+  const [scelte, scegli] = useState(()=>new Set(lavori.map(l=>l.id)));
+  const [avviso, avvisa] = useState("");
+  const [lettura, riprovaLettura] = useState(0);
+  const [letto, setLetto] = useState(!serie);
+  const [attivo, setAttivo] = useState(false);
+  const ferma = useRef(false);
   const [scaricando, setScaricando] = useState(false);
   const [erroreScarica, setErroreScarica] = useState(false);
   const completati = useRef<Record<string, Esito>>({});
 
   useEffect(() => {
-    if (!lavori.length) return;
+    if (!serie) return;
+    let chiuso = false;
+    leggiRenderVisita(serie).then(salvati => {
+      if (chiuso) return;
+      const attesi = new Set(lavori.map(l=>l.id));
+      for (const r of salvati) if (attesi.has(r.id)) {
+        completati.current[r.id] = { png:r.render, riferimento:r.anteprima, riscontri:r.riscontri, telecamera:r.telecamera };
+      }
+      setEsiti({ ...completati.current });
+      setLetto(true);
+    }).catch(()=>{
+      if (!chiuso) avvisa(t("Archivio non leggibile. Verifica le viste salvate prima di riprovare."));
+    });
+    return ()=>{chiuso=true};
+  }, [serie, lavori, t, lettura]);
+
+  useEffect(() => {
+    if (!coda) return;
+    if (companyId !== coda.azienda) {
+      setCoda(null);
+      setAttivo(false);
+      setCorrente("");
+      setErrore(coda.traduci("Azienda cambiata. Riapri la pianta prima di procedere."));
+      setLetto(false);
+      return;
+    }
+    const t = coda.traduci;
     let chiuso = false;
     const controller = new AbortController();
-    setEsiti(serie ? completati.current : {});
     setErrore("");
     (async () => {
       try {
         const { catturaFotogramma, catturaVistaProgetto } = await import("../tred/fotogramma");
+        if (chiuso) return;
         const aspetto = leggiAspetto();
-        if (serie) {
-          const salvati = await leggiRenderVisita(serie).catch((): RenderVisitaSalvato[] => []);
-          if (chiuso) return;
-          completati.current = { ...Object.fromEntries(salvati.map(r => [r.id, {
-            png: r.render, riferimento: r.anteprima, riscontri: r.riscontri, telecamera: r.telecamera,
-          }])), ...completati.current };
-          setEsiti({ ...completati.current });
-        }
         const calcola = async (lavoro: Inquadratura) => {
           try {
             const pianta = lavoro.piano.piante[vista];
             const esterno = lavoro.tipo === "esterno";
-            const dallAlto = lavoro.tipo === "piano";
+            const dallAlto = lavoro.tipo === "piano" || lavoro.tipo === "spaccato";
             const campo = pianta.elementi.find(e => e.id === lavoro.campoId);
             const terreno = campo ? 5 : esterno ? 2 : undefined;
             const pianiInScena = esterno ? piani : [lavoro.piano];
             const opzioni = { vista, terreno, soffitto: !dallAlto };
-            const scena = pianiInScena.length > 1 ? scenaEdificio(pianiInScena, opzioni) : costruisciScena(pianta, opzioni);
+            const taglio = dallAlto ? preparaVistaCliente(pianta, {
+              tipo: lavoro.tipo === "spaccato" ? "spaccato" : "alto", vista, paretiBasse: true, aspetto: RAPPORTO,
+            }) : undefined;
+            const scena = taglio?.scena ?? (pianiInScena.length > 1 ? scenaEdificio(pianiInScena, opzioni) : costruisciScena(pianta, opzioni));
             let telecamera: Telecamera3D;
             if (esterno) {
               telecamera = fotorealistico && modoBase === "render-edificio"
                 ? vistaDalGiardino(scena.limiti, "sud", 49)
                 : vistaGiroIntorno(scena.limiti, RAPPORTO);
-            } else if (dallAlto) {
-              telecamera = vistaDallAlto(scena.limiti, RAPPORTO);
+            } else if (taglio) {
+              telecamera = taglio.telecamera;
             } else if (campo) {
               const scena = costruisciScena({ ...pianta, muri:[], aperture:[], locali:[], aree:[], terreno:undefined, elementi:[campo] },{vista});
               telecamera = vistaGiroIntorno(scena.limiti, RAPPORTO);
             } else if (lavoro.localeId) telecamera = vistaInternaArredata(pianta, lavoro.localeId, { vista, aspetto: RAPPORTO });
             else throw new Error(t("L’inquadratura non è disponibile per questa pianta."));
             const richiesta = {
-              pianta, vista, telecamera, ...DIMENSIONI, scena,
+              pianta: taglio?.pianta ?? pianta, vista, telecamera, ...DIMENSIONI, scena,
               aspetto: !fotorealistico && (esterno || campo) ? { ...aspetto, realistico: true, alberi: false, dentro: false } : undefined,
             };
             const riferimento = lavoro.localeId && !fotorealistico
               ? (await catturaFotogramma({ ...richiesta, localeId:lavoro.localeId })).png : await catturaVistaProgetto(richiesta);
             if (chiuso) return;
             if (!fotorealistico) {
+              completati.current[lavoro.id] = {png:riferimento};
               setEsiti(old => ({ ...old, [lavoro.id]: { png: riferimento } }));
               return;
             }
-            const riscontri = lavoro.localeId ? riscontroStanzaRenderLocale(scena, lavoro.piano, vista, lavoro.localeId)
+            const riscontri = taglio ? [] : lavoro.localeId ? riscontroStanzaRenderLocale(scena, lavoro.piano, vista, lavoro.localeId)
               : riscontroRenderLocale(scena, pianiInScena, vista);
             setEsiti(old => ({ ...old, [lavoro.id]: { riferimento, riscontri, telecamera } }));
             const ambiente = campo || modoBase === "render-sport" ? "sport" : esterno ? "facciata" : lavoro.tipo === "locale" ? "interni" : "tecnico";
@@ -203,35 +233,43 @@ export default function RenderCasaDialog({ documento, vista, propostaId, modo = 
             if (chiuso) return;
             const esito = { png, riferimento, riscontri, telecamera };
             setEsiti(old => ({ ...old, [lavoro.id]: esito }));
+            completati.current[lavoro.id] = esito;
             if (serie) {
-              completati.current = { ...completati.current, [lavoro.id]: esito };
               await salvaRenderVisita(serie, { id: lavoro.id, nome: lavoro.nome, piano: lavoro.piano.nome,
-                data: new Date().toISOString(), anteprima: riferimento, render: png, riscontri, telecamera }).catch((): undefined => undefined);
+                data: new Date().toISOString(), anteprima: riferimento, render: png, riscontri, telecamera }).catch(()=>avvisa(t("Salvataggio locale incompleto. Scarica le immagini prima di chiudere.")));
             }
           } catch (err) {
             if (!chiuso) setEsiti(old => ({ ...old, [lavoro.id]: { ...old[lavoro.id], errore: err instanceof Error ? err.message : t("Vista non disponibile.") } }));
           }
         };
-        const restanti = lavori.filter(l => !serie || !completati.current[l.id]?.png);
-        // Una serie ripresa calcola una vista alla volta.
-        const passo = soloInterni && !tentativo && restanti.length === lavori.length ? 2 : 1;
-        for (let i = 0; i < restanti.length && !chiuso; i += passo) {
-          const gruppo = restanti.slice(i, i + passo);
-          setCorrente(gruppo.map(l => l.nome).join(" · "));
-          await Promise.all(gruppo.map(calcola));
+        for (const lavoro of coda.viste) {
+          if (chiuso || ferma.current) break;
+          if (completati.current[lavoro.id]?.png) continue;
+          setCorrente(lavoro.nome);
+          await calcola(lavoro);
         }
       } catch {
         if (!chiuso) setErrore(t("Non riesco a caricare il motore 3D. Riprova."));
       } finally {
-        if (!chiuso) setCorrente("");
+        if (!chiuso) { setCorrente(""); setAttivo(false); setCoda(null); }
       }
     })();
     return () => { chiuso = true; controller.abort(); };
-  }, [companyId, fotorealistico, lavori, modoBase, piani, serie, soloInterni, tentativo, vista, t]);
+  }, [companyId, fotorealistico, lavori, modoBase, piani, serie, coda, vista]);
 
   const pronte = Object.values(esiti).filter(e => e.png).length;
   const mancanti = Object.values(esiti).filter(e => e.errore).length;
-  const occupato = !errore && pronte + mancanti < lavori.length;
+  const occupato = attivo;
+  const daFare = lavori.filter(l=>scelte.has(l.id) && !esiti[l.id]?.png);
+  const costo = fotorealistico ? costoVistaFotorealistica() * daFare.length : 0;
+  const avvia = () => {
+    if (!letto || attivo || !daFare.length) return;
+    ferma.current = false;
+    setDettagli(false);
+    setSelezionata(daFare[0].id);
+    setAttivo(true);
+    setCoda({ viste: daFare, azienda: companyId, traduci: t });
+  };
   const locali = lavori.filter(l => l.tipo === "locale");
   const diCampi = modoBase === "render-sport" || modoBase.startsWith("render:");
   const titolo = fotorealistico
@@ -259,12 +297,12 @@ export default function RenderCasaDialog({ documento, vista, propostaId, modo = 
       const zip = new JSZip();
       for (const l of lavori) {
         const e = esiti[l.id];
-        if (!e?.png || !e.riferimento) continue;
+        if (!e?.png) continue;
         const piano = piani.length > 1 ? `${sigla(l.piano.nome)}-${piani.indexOf(l.piano) + 1}/` : "";
-        const percorso = `${sigla(l.unita || l.piano.nome) || "interni"}/${piano}${sigla(l.nome) || sigla(l.id)}`;
-        zip.file(percorso + "/anteprima-3d.png", await e.riferimento.arrayBuffer());
+        const percorso = `${lavori.indexOf(l)+1}-${sigla(l.unita || l.piano.nome) || "interni"}/${piano}${sigla(l.nome) || sigla(l.id)}`;
+        if (e.riferimento) zip.file(percorso + "/anteprima-3d.png", await e.riferimento.arrayBuffer());
         zip.file(percorso + "/render.png", await e.png.arrayBuffer());
-        zip.file(percorso + "/misure-e-aperture.json", JSON.stringify(e.riscontri ?? [], null, 2));
+        if (e.riscontri) zip.file(percorso + "/misure-e-aperture.json", JSON.stringify(e.riscontri ?? [], null, 2));
       }
       scaricaBlob(await zip.generateAsync({ type: "blob" }), `${sigla(documento.titolo || "planimetria")}-render-stanze.zip`);
     } catch {
@@ -288,9 +326,23 @@ export default function RenderCasaDialog({ documento, vista, propostaId, modo = 
             {t("{pronte} di {totale} viste pronte", { pronte, totale: lavori.length })}{mancanti ? " · " + t("{n} da rigenerare", { n: mancanti }) : ""}
             {corrente && <span className="text-muted-foreground">· {corrente}</span>}
           </p>
-          {(mancanti > 0 || errore) && <Button size="sm" variant="outline" disabled={occupato} onClick={() => setTentativo(n => n + 1)}><RotateCcw className="size-4" /> {t("Rigenera")}</Button>}
-          {soloInterni && pronte === lavori.length && <Button size="sm" variant="outline" disabled={scaricando} onClick={() => void scaricaConfronti()}><Download className="size-4" />{scaricando ? t("Preparo i file…") : t("Scarica tutti i confronti")}</Button>}
+          {occupato ? <Button size="sm" variant="outline" onClick={()=>{ferma.current=true;}}>{t("Ferma dopo questa vista")}</Button>
+            : <Button size="sm" disabled={!letto || !daFare.length} onClick={avvia}>{t("Genera viste")} · {daFare.length} · {costo} {t("crediti")}</Button>}
+          {pronte > 0 && <Button size="sm" variant="outline" disabled={scaricando} onClick={() => void scaricaConfronti()}><Download className="size-4" />{scaricando ? t("Preparo i file…") : t("Scarica viste pronte")}</Button>}
         </div>
+        {avviso && <p role="alert" className="text-sm text-amber-800">{avviso} {!letto && <Button variant="outline" onClick={()=>{avvisa("");riprovaLettura(n=>n+1)}}>{t("Rileggi archivio")}</Button>}</p>}
+        {!occupato && pronte < lavori.length && <details open={!pronte} className="max-h-[28dvh] shrink-0 overflow-auto rounded-lg border p-3 text-sm">
+          <summary className="cursor-pointer font-medium">{t("Scegli le viste da generare")} · {daFare.length}</summary>
+          <div className="my-2 flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={()=>scegli(new Set(lavori.map(l=>l.id)))}>{t("Tutte le mancanti")}</Button>
+            {!soloInterni && <Button size="sm" variant="outline" onClick={()=>scegli(new Set(lavori.filter(l=>l.tipo!=="locale").map(l=>l.id)))}>{t("Solo panoramiche")}</Button>}
+            <Button size="sm" variant="ghost" onClick={()=>scegli(new Set())}>{t("Nessuna")}</Button>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{lavori.filter(l=>!esiti[l.id]?.png).map(l=>
+            <label key={l.id} className="flex items-center gap-2"><input type="checkbox" checked={scelte.has(l.id)} onChange={()=>scegli(old=>{
+              const next=new Set(old); if(next.has(l.id)) next.delete(l.id); else next.add(l.id); return next;
+            })}/>{l.tipo==="locale" ? [l.piano.nome,l.unita,l.nome].filter(Boolean).join(" · ") : l.nome}</label>)}</div>
+        </details>}
         {errore && <p role="alert" className="text-sm text-destructive">{errore}</p>}
         {erroreScarica && <p role="alert" className="text-sm text-destructive">{t("Archivio da scaricare. Riprova.")}</p>}
         {correnteFoto ? <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1">

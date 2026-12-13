@@ -1,4 +1,4 @@
-import type { ModelloArredo } from "./modelliArredo";
+import type { ModelloArredo } from "./modelliArredo.ts";
 
 type Modulo = "cassettiera" | "anta" | "lavello" | "doppio" | "induzione" | "domino" | "forno" | "dispensa" | "vani";
 type Pietra = "quarzo" | "piano_travertino" | "inox";

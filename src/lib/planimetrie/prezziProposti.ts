@@ -108,7 +108,9 @@ export const REGOLE_LAVORAZIONI: Record<TipoLavorazione, Regola> = {
 export const FONTE_INDICATIVA = "Prezzo indicativo 2026, da confermare";
 
 /** Che lavorazione è una riga dello studio; null se non la riconosco (resta da quotare). */
-export function tipoLavorazione(r: Pick<RigaStudio, "id" | "descrizione">): TipoLavorazione | null {
+export function tipoLavorazione(r: Pick<RigaStudio, "id" | "descrizione" | "pavimento">): TipoLavorazione | null {
+  // La tariffa generica può includere la fornitura. Non applicarla a una posa scorporata.
+  if (r.pavimento?.soloPosa || r.pavimento?.sfrido !== undefined || r.id.startsWith("pacchetto-") && r.id.endsWith("-posa")) return null;
   const costruzione = tipoCostruzione(r.id);
   if (costruzione) return costruzione;
   const coda = /-(macerie|ripristino|intonaco|tinteggiatura|battiscopa)$/.exec(r.id)?.[1];

@@ -1,0 +1,578 @@
+import { nomiAmbienti } from "@/lib/planimetrie/nomiAmbienti";
+import { nomeDelTipo } from "./editor/catalogo";
+import {
+  recuperaVideo,
+  serializzaVideo,
+  soggettiScena,
+} from "@/lib/planimetrie/bozzaVideo";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, Film, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  eAmbienteInterno,
+  type Planimetria,
+} from "../../../shared/planimetrie/modello";
+import { puntoInterno } from "../../../shared/planimetrie/geometria";
+import { pianiDaPlanimetria } from "@/lib/planimetrie/tred";
+import {
+  durataCasa,
+  massimoScene,
+  movimenti,
+  type FormatoCasa,
+  type Movimento,
+  type ScenaCasa,
+} from "@/lib/planimetrie/regiaCasa";
+import { useBlobRef } from "./useBlobRef";
+import { scaricaBlob } from "@/components/orders/generali/vendita/scarica";
+
+export default function VideoCasaDialog({
+  documento,
+  memoria,
+  ambito,
+  livello,
+  locale,
+  chiudi,
+}: {
+  documento: Planimetria;
+  memoria?: string;
+  ambito: string;
+  livello: string;
+  locale?: string;
+  chiudi: () => void;
+}) {
+  const vista = ambito === "fatto" ? "fatto" : "progetto";
+  const piani = useMemo(
+    () =>
+      pianiDaPlanimetria(
+        documento,
+        vista === "progetto" ? ambito.slice(9) : undefined,
+      ),
+    [documento, ambito, vista],
+  );
+  const [pianoId, cambia] = useState(livello);
+  const piano = piani.find((p) => p.id === pianoId) ?? piani[0];
+  const stanze = useMemo(
+    () =>
+      piani.flatMap((p) => {
+        const locali = p.piante[vista].locali.filter(eAmbienteInterno);
+        const nomi = nomiAmbienti(locali);
+        return locali.flatMap((l) => {
+          const centro = puntoInterno(l.contorno);
+          if (!centro) return [];
+          return [
+            {
+              id: JSON.stringify([p.id, l.id]),
+              piano: p.id,
+              locale: l.id,
+              nome: [nomi.get(l.id), nomi.get(l.id)===l.nome ? l.unita : undefined, piani.length > 1 ? p.nome : null]
+                .filter(Boolean)
+                .join(" · "),
+              pianta: p.piante[vista],
+              centro,
+              contorno: l.contorno,
+              movimento: "destra" as Movimento,
+            },
+          ];
+        });
+      }),
+    [piani, vista],
+  );
+  const chiave = memoria ? "eic.video.v1." + memoria : undefined;
+  const [bozza] = useState(() => {
+    if (!chiave) return null;
+    try {
+      return recuperaVideo(localStorage.getItem(chiave) ?? "", stanze);
+    } catch {
+      return null;
+    }
+  });
+  const [scene, setScene] = useState<ScenaCasa[]>(
+    () =>
+      bozza?.scene ??
+      stanze.filter((s) => s.piano === livello && s.locale === locale),
+  );
+  const [hd, qualita] = useState(false);
+  const [formato, orienta] = useState<FormatoCasa>(bozza?.formato ?? "16:9");
+  const [nota, setNota] = useState(
+    bozza ? "Sequenza ripristinata da questo browser." : "",
+  );
+  const [anteprima, mostraFoto] = useState<{ blob: Blob; nome: string }>();
+  const foto = useBlobRef<HTMLImageElement>(anteprima?.blob, "src");
+  function conserva(nuove: ScenaCasa[], f: FormatoCasa) {
+    mostraFoto(undefined);
+    if (!chiave) return;
+    try {
+      if (nuove.length) localStorage.setItem(chiave, serializzaVideo(nuove, f));
+      else localStorage.removeItem(chiave);
+      setNota(
+        nuove.length
+          ? "Sequenza salvata in questo browser."
+          : "Sequenza cancellata dal browser.",
+      );
+    } catch {
+      setNota(
+        "Salvataggio locale non disponibile. La sequenza resta aperta fino alla chiusura.",
+      );
+    }
+  }
+  const [file, salva] = useState<{ blob: Blob; estensione: string }>();
+  const [stato, mostra] = useState("");
+  const [errore, segnala] = useState("");
+  const stop = useRef<AbortController | undefined>(undefined);
+  useEffect(() => () => stop.current?.abort(), []);
+  const video = useBlobRef<HTMLVideoElement>(file?.blob, "src");
+  const presenti = stanze.filter((s) => s.piano === piano.id);
+  const punti = presenti.flatMap((s) => s.contorno);
+  const xs = punti.map((p) => p.x),
+    ys = punti.map((p) => p.y);
+  const x = Math.min(...xs),
+    y = Math.min(...ys),
+    w = Math.max(...xs) - x,
+    h = Math.max(...ys) - y;
+  const r = Math.max(w, h) / 32;
+  const ordine = (id: string) => scene.findIndex((s) => s.id === id);
+  const [precedente, ricorda] = useState<ScenaCasa[]>();
+  // Ordine di montaggio per vicinanza, senza dedurre passaggi tra pareti.
+  function completaPiano() {
+    const restanti = presenti.filter(s=>ordine(s.id)<0);
+    const nuove = [...scene];
+    while (restanti.length && nuove.length < massimoScene) {
+      const ultimo = presenti.find(s=>s.id===nuove.at(-1)?.id);
+      if (ultimo) {
+        const distanza = (s:typeof ultimo)=>Math.hypot(s.centro.x-ultimo.centro.x,s.centro.y-ultimo.centro.y);
+        restanti.sort((a,b)=>distanza(a)-distanza(b));
+      } else {
+        const ingresso = restanti.findIndex(s=>/ingresso|entrata/i.test(s.nome));
+        if (ingresso>0) restanti.unshift(...restanti.splice(ingresso,1));
+      }
+      nuove.push(restanti.shift()!);
+    }
+    modifica(nuove);
+  }
+  function modifica(nuove: ScenaCasa[]) {
+    if (stato) return;
+    ricorda(scene);
+    salva(undefined);
+    segnala("");
+    conserva(nuove, formato);
+    setScene(nuove);
+  }
+  function toggle(s: ScenaCasa) {
+    if (ordine(s.id) >= 0) modifica(scene.filter((_, i) => i !== ordine(s.id)));
+    else if (scene.length < massimoScene) modifica([...scene, s]);
+  }
+  function sposta(i: number, j: number) {
+    const nuova = [...scene];
+    [nuova[i], nuova[j]] = [nuova[j], nuova[i]];
+    modifica(nuova);
+  }
+  async function visualizza(s: ScenaCasa, i: number) {
+    if (stop.current) return;
+    const c = new AbortController();
+    stop.current = c;
+    segnala("");
+    mostra("Preparo l’inquadratura…");
+    mostraFoto(undefined);
+    try {
+      const { anteprimaScena } = await import("./tred/filmatoCasa");
+      const blob = await anteprimaScena(s, vista, formato);
+      if (!c.signal.aborted) mostraFoto({ blob, nome: i + 1 + ". " + s.nome });
+    } catch {
+      if (!c.signal.aborted)
+        segnala("Anteprima non disponibile. Controlla il 3D del progetto.");
+    } finally {
+      stop.current = undefined;
+      mostra("");
+    }
+  }
+  async function crea(film: boolean) {
+    if (stop.current || !scene.length) return;
+    mostraFoto(undefined);
+    const c = new AbortController();
+    stop.current = c;
+    segnala("");
+    mostra("Preparo il 3D…");
+    try {
+      const { filmatoCasa } = await import("./tred/filmatoCasa");
+      const risultato = await filmatoCasa(
+        scene,
+        vista,
+        formato,
+        film,
+        c.signal,
+        (n, p) => mostra(`Scena ${n} di ${scene.length} · ${Math.round(((n-1)*100+p)/scene.length)}%`),
+        hd,
+      );
+      if (c.signal.aborted) return;
+      if (film) salva(risultato);
+      else scaricaBlob(risultato.blob, "scene-casa.zip");
+    } catch (e) {
+      if (!c.signal.aborted)
+        segnala(
+          e instanceof Error ? e.message : "Video non disponibile. Riprova.",
+        );
+    } finally {
+      stop.current = undefined;
+      mostra("");
+    }
+  }
+  return (
+    <Dialog
+      open
+      onOpenChange={(v) => {
+        if (!v) chiudi();
+      }}
+    >
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-5xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Film className="size-5" />
+            Video della casa
+          </DialogTitle>
+          <DialogDescription>
+            Scegli fino a 5 scene sulla pianta. Usa «Aggiungi dettaglio» per
+            riprendere la stessa stanza da più angoli.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span role="status">{nota}</span>
+          {scene.length > 0 && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={!!stato}
+              onClick={() => modifica([])}
+            >
+              Svuota sequenza
+            </Button>
+          )}
+        </div>
+        <div className="grid gap-5 md:grid-cols-[1.2fr_1fr]">
+          <div className="min-w-0 space-y-3">
+            <div className="flex flex-wrap gap-2">
+              {piani.map((p) => (
+                <Button
+                  key={p.id}
+                  size="sm"
+                  variant={p.id === piano.id ? "default" : "outline"}
+                  onClick={() => cambia(p.id)}
+                >
+                  {p.nome}
+                </Button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="outline" disabled={!!stato || scene.length>=massimoScene || !presenti.some(s=>ordine(s.id)<0)}
+                onClick={completaPiano}>Suggerisci scene del piano</Button>
+              {precedente && <Button size="sm" variant="ghost" disabled={!!stato} onClick={()=>{modifica(precedente);ricorda(undefined);}}>Annulla modifica</Button>}
+              <span className="text-xs text-muted-foreground">{scene.length}/{massimoScene} scene · {presenti.filter(s=>ordine(s.id)<0).length} ambienti fuori sequenza sul piano</span>
+            </div>
+            <p className="text-xs text-muted-foreground">Il suggerimento aggiunge le stanze vicine con uno stacco tra riprese. Le linee indicano l’ordine di montaggio.</p>
+            <div className="grid min-h-48 place-items-center rounded-xl border bg-slate-50 p-3">
+              {presenti.length ? (
+                <svg
+                  className="h-[32vh] w-full"
+                  viewBox={[x - r * 2, y - r * 2, w + 4 * r, h + 4 * r].join(
+                    " ",
+                  )}
+                  aria-label="Ordine delle riprese"
+                >
+                  {presenti.map((s) => (
+                    <polygon
+                      key={s.id}
+                      points={s.contorno.map((p) => p.x + "," + p.y).join(" ")}
+                      fill={ordine(s.id) >= 0 ? "#ccfbf1" : "#fff"}
+                      stroke="#475569"
+                      strokeWidth={r / 9}
+                      onClick={() => toggle(s)}
+                      className="cursor-pointer hover:fill-teal-100"
+                    >
+                      <title>{s.nome}</title>
+                    </polygon>
+                  ))}
+                  {scene.map((s, i) => {
+                    const a = presenti.find((l) => s.id === l.id),
+                      b = presenti.find((l) => scene[i + 1]?.id === l.id);
+                    return a && b ? (
+                      <line
+                        key={i}
+                        x1={a.centro.x}
+                        y1={a.centro.y}
+                        x2={b.centro.x}
+                        y2={b.centro.y}
+                        stroke="#0f766e"
+                        strokeWidth={r / 6}
+                        strokeDasharray={r / 2}
+                        pointerEvents="none"
+                      />
+                    ) : null;
+                  })}
+                  {presenti.map((s) => (
+                    <g
+                      key={s.id}
+                      transform={`translate(${s.centro.x} ${s.centro.y})`}
+                      onClick={() => toggle(s)}
+                      className="cursor-pointer"
+                    >
+                      <circle
+                        r={r}
+                        fill={ordine(s.id) >= 0 ? "#0f766e" : "#334155"}
+                      />
+                      <text
+                        textAnchor="middle"
+                        y={r * 0.37}
+                        fill="white"
+                        fontSize={
+                          r *
+                          (scene.filter((v) => v.id === s.id).length > 1
+                            ? 0.55
+                            : 1.1)
+                        }
+                      >
+                        {ordine(s.id) >= 0
+                          ? scene
+                              .flatMap((v, i) => (v.id === s.id ? [i + 1] : []))
+                              .join("·")
+                          : "+"}
+                      </text>
+                      <title>{s.nome}</title>
+                    </g>
+                  ))}
+                </svg>
+              ) : (
+                <p>Questo piano non ha ambienti interni chiusi.</p>
+              )}
+            </div>
+            <div className="flex max-h-32 flex-wrap gap-1 overflow-y-auto">
+              {presenti.map((s) => (
+                <Button
+                  key={s.id}
+                  size="sm"
+                  variant={ordine(s.id) >= 0 ? "default" : "outline"}
+                  aria-pressed={ordine(s.id) >= 0}
+                  disabled={
+                    !!stato ||
+                    (scene.length === massimoScene && ordine(s.id) < 0)
+                  }
+                  onClick={() => toggle(s)}
+                >
+                  {s.nome}
+                </Button>
+              ))}
+            </div>
+          </div>
+          <fieldset disabled={!!stato} className="min-w-0 space-y-3">
+            <div className="flex items-center justify-between">
+              <strong>Sequenza · {durataCasa(scene.length)} s</strong>
+              <select
+                aria-label="Formato video"
+                className="rounded border bg-background p-2 text-sm"
+                value={formato}
+                onChange={(e) => {
+                  conserva(scene, e.target.value as FormatoCasa);
+                  orienta(e.target.value as FormatoCasa);
+                  salva(undefined);
+                }}
+              >
+                <option value="16:9">16:9 Orizzontale</option>
+                <option value="9:16">9:16 Verticale</option>
+              </select>
+            </div>
+            <label className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              Qualità video 3D
+              <select aria-label="Qualità video 3D" className="max-w-full rounded border bg-background p-2" value={hd?"hd":"rapida"}
+                onChange={e=>{qualita(e.target.value==="hd");salva(undefined);segnala("");}}>
+                <option value="rapida">Rapida · 360p · 12 fps</option>
+                <option value="hd">HD · 720p · 24 fps</option>
+              </select>
+            </label>
+            {hd && <p className="text-xs text-muted-foreground">La qualità HD richiede più tempo e memoria. Tieni aperta la scheda durante la creazione.</p>}
+            {!scene.length && (
+              <p className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
+                Tocca il + della prima stanza per iniziare.
+              </p>
+            )}
+            {scene.map((s, i) => (
+              <div key={s.id + i} className="rounded-xl border p-2 space-y-2">
+                <div className="flex items-center gap-1">
+                  <span className="mr-auto truncate text-sm font-medium">
+                    {i + 1}. {s.nome}
+                  </span>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label={"Anticipa " + s.nome}
+                    disabled={!i}
+                    onClick={() => sposta(i, i - 1)}
+                  >
+                    <ArrowUp />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label={"Posticipa " + s.nome}
+                    disabled={i === scene.length - 1}
+                    onClick={() => sposta(i, i + 1)}
+                  >
+                    <ArrowDown />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label={"Rimuovi " + s.nome}
+                    onClick={() => modifica(scene.filter((_, j) => j !== i))}
+                  >
+                    <Trash2 />
+                  </Button>
+                </div>
+                {!!soggettiScena(s).length && (
+                  <select
+                    className="w-full rounded border bg-background p-1 text-sm"
+                    aria-label={"Inquadra " + s.nome}
+                    value={s.arredoId ?? ""}
+                    onChange={(e) =>
+                      modifica(
+                        scene.map((t, j) =>
+                          i === j
+                            ? { ...t, arredoId: e.target.value || undefined }
+                            : t,
+                        ),
+                      )
+                    }
+                  >
+                    <option value="">Vista generale</option>
+                    {soggettiScena(s).map((a, j) => (
+                      <option key={a.id} value={a.id}>
+                        {j + 1}. {nomeDelTipo(a.tipo)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <select
+                  aria-label={"Movimento " + s.nome}
+                  className="w-full rounded border bg-background p-1 text-sm"
+                  value={s.movimento}
+                  onChange={(e) =>
+                    modifica(
+                      scene.map((t) =>
+                        s === t
+                          ? { ...t, movimento: e.target.value as Movimento }
+                          : t,
+                      ),
+                    )
+                  }
+                >
+                  {Object.entries(movimenti).map(([m, n]) => (
+                    <option key={m} value={m}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+                <div className="flex flex-wrap gap-1">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void visualizza(s, i)}
+                  >
+                    Anteprima
+                  </Button>
+                  {soggettiScena(s).length > 0 && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={scene.length >= massimoScene}
+                      onClick={() => {
+                        const oggetto =
+                          soggettiScena(s).find(
+                            (a) =>
+                              !scene.some(
+                                (v) => v.id === s.id && v.arredoId === a.id,
+                              ),
+                          ) ?? soggettiScena(s)[0];
+                        modifica([
+                          ...scene.slice(0, i + 1),
+                          { ...s, movimento: "zoom", arredoId: oggetto.id },
+                          ...scene.slice(i + 1),
+                        ]);
+                      }}
+                    >
+                      Aggiungi dettaglio
+                    </Button>
+                  )}
+                </div>
+                {anteprima?.nome === i + 1 + ". " + s.nome && (
+                  <img
+                    ref={foto}
+                    alt={"Inizio scena " + anteprima.nome}
+                    className="max-h-60 w-full rounded-lg object-contain"
+                  />
+                )}
+              </div>
+            ))}
+            <p className="text-xs text-muted-foreground">
+              Le linee indicano l’ordine delle scene. Il video 3D alterna le
+              inquadrature con stacchi. Per Seedance puoi scaricare immagini e
+              istruzioni. Nessun invio automatico.
+            </p>
+          </fieldset>
+        </div>
+        {errore && (
+          <p role="alert" className="text-sm text-destructive">
+            {errore}
+          </p>
+        )}
+        {file && (
+          <video
+            controls
+            playsInline
+            ref={video}
+            className="max-h-[50vh] w-full rounded-lg bg-black"
+          />
+        )}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {stato ? (
+            <>
+              <span role="status">{stato} · Tieni aperta la scheda</span>
+              <Button variant="outline" onClick={() => stop.current?.abort()}>
+                Interrompi
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                variant="outline"
+                disabled={!scene.length}
+                onClick={() => void crea(false)}
+              >
+                Scarica scene per Seedance
+              </Button>
+              {file ? (
+                <Button
+                  onClick={() =>
+                    scaricaBlob(file.blob, "visita-casa." + file.estensione)
+                  }
+                >
+                  Scarica video
+                </Button>
+              ) : (
+                <Button
+                  disabled={!scene.length}
+                  onClick={() => void crea(true)}
+                >
+                  Crea video 3D · 0 crediti
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

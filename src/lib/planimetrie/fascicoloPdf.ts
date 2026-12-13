@@ -41,7 +41,7 @@ import { COLORI_ZONA, type ZonaLocale } from "./esporta/scena";
 
 /** Una verifica nel riepilogo del fascicolo: piano, stanza, controllo, messaggio e misure. */
 // Il simbolo davanti: nel carattere del PDF l'euro è stretto e, messo dopo la cifra, si attacca a quello che segue.
-const euro = (n: number) => `€ ${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
+const euro = (n: number) => "€ " + n.toLocaleString("it-IT", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const giorni = (n: number) => `${n.toLocaleString("it-IT")} ${n === 1 ? "giorno" : "giorni"}`;
 
 export function rigaVerificaFascicolo(v: Verifica): string {
@@ -231,12 +231,16 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
   avanza("Copertina e vista del progetto");
   const modello = includi3D ? await risorsa("Vista d’insieme 3D", anteprimaEdificio) : null;
   pagina = doc.addPage([W, H]);
-  const renderCopertina = [...(d.renderVisita ?? [])].sort((a, b) => b.data.localeCompare(a.data)).find(r => r.presentazioneCliente !== "anteprima");
+  const rango = (id: string) => id === "esterno" ? 0 : id.startsWith("spaccato/") ? 1 : id.startsWith("piano/") ? 2 : 3;
+  const visita = [...(d.renderVisita ?? [])].sort((a,b) => rango(a.id)-rango(b.id) ||
+    a.piano.localeCompare(b.piano,"it",{numeric:true}) || a.nome.localeCompare(b.nome,"it",{numeric:true}));
+  const renderCopertina = visita.find(r => r.id === "esterno" && r.presentazioneCliente !== "anteprima")
+    ?? (!modello ? visita.find(r=>r.presentazioneCliente !== "anteprima") : undefined);
   const fotoCopertina = renderCopertina
     ? await risorsa("Render di copertina", async () => new Uint8Array(await renderCopertina.render.arrayBuffer())) : null;
   await copertinaEditoriale(doc, pagina, font, bold, {
     titolo: d.titolo, sottotitolo: `${nomeAmbito} / Versione ${d.versione}`,
-    tipo: "Fascicolo tecnico completo", cartiglio: d.cartiglio,
+    tipo: bozza ? "Studio preliminare" : "Fascicolo tecnico completo", cartiglio: d.cartiglio,
     dati: [
       `${piani.length} ${piani.length === 1 ? "piano" : "piani"} / ${stanze.length} ambienti`,
       `${num(mqInterni)} m² interni dal disegno`,
@@ -244,6 +248,46 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
     ], immagine: fotoCopertina ?? modello,
     didascalia: fotoCopertina ? `${renderCopertina!.nome} / render dalla vista 3D del progetto` : "Vista 3D del modello / geometrie e materiali della versione selezionata",
   });
+
+  // I collegamenti puntano direttamente alle tavole, anche dopo l'inserimento dell'indice.
+  const anteprimeSintesi: { foglio: PDFPage; immagine: PDFImage; titolo: string }[] = [];
+  let sintesi: PDFPage | undefined;
+  const rimandi = new Map<string, { pagina: PDFPage; base: number }>();
+  const interni = piani.flatMap(p=>p.stato.locali.filter(eAmbienteInterno));
+  for (let inizio=0; inizio<piani.length; inizio+=8) {
+    nuovaPagina(inizio ? "Quadro dei piani (continua)" : "Il progetto in sintesi",
+      bozza ? "Studio preliminare / Misure e superfici da verificare" : "Dati della versione selezionata / Superfici ricavate dai contorni interni", true);
+    if (piani.length <= 2) sintesi = pagina;
+    const indicatori = [
+      ["SUPERFICIE INTERNA", num(mqInterni)+" m²"],
+      ["PIANI", String(piani.length)],
+      ["AMBIENTI INTERNI", String(interni.length)],
+      ["RENDER SALVATI", String(visita.length+stanze.reduce((n,s)=>n+s.renders.length,0))],
+    ];
+    const larghezza = (utile-30)/4;
+    indicatori.forEach(([etichetta,valore],i)=>{
+      const x = M+i*(larghezza+10);
+      pagina.drawRectangle({x,y:y-55,width:larghezza,height:65,color:i ? fondo : blu});
+      pagina.drawText(etichetta,{x:x+12,y:y-8,font:bold,size:8,color:i ? blu : COLORI_PDF.bianco});
+      pagina.drawText(valore,{x:x+12,y:y-39,font:bold,size:19,color:i ? nero : COLORI_PDF.bianco});
+    });
+    y-=90;
+    const colonne=[0,255,390,500,630];
+    ["PIANO","INTERNI","LOCALI INTERNI","APERTURE","TAVOLA"].forEach((titolo,i)=>
+      pagina.drawText(titolo,{x:M+colonne[i]+8,y,font:bold,size:9,color:grigio}));
+    for(const [i,p] of piani.slice(inizio,inizio+8).entries()){
+      y-=30;
+      const locali=p.stato.locali.filter(eAmbienteInterno);
+      const mq=locali.reduce((a,l)=>a+areaPoligono(l.contorno)/10000,0);
+      if(i%2===0) pagina.drawRectangle({x:M,y:y-8,width:utile,height:28,color:fondo});
+      [ellissi(p.livello.nome,232,11),num(mq)+" m²",String(locali.length),String(p.stato.aperture.length),"Apri pianta  >"].forEach((v,j)=>
+        pagina.drawText(v,{x:M+colonne[j]+8,y,font:j===4?bold:font,size:11,color:j===4?COLORI_PDF.verde:nero}));
+      rimandi.set(p.livello.id,{pagina,base:y-8});
+    }
+    y-=38;
+    testo("Seleziona un piano per aprire la tavola. Il pulsante Indice riporta alle sezioni del fascicolo.",10);
+    testo("Le immagini sono indicative. Per le misure consulta le tavole quotate e il rilievo verificato.",10);
+  }
 
   if (comuni.pavimento || comuni.infissi) {
     avanza("Materiali e campioni");
@@ -274,6 +318,11 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
       formato: "A4", orientamento: "orizzontale", scala: "auto", stile: "presentazione", quoteAutomatiche: "ingombri",
     })).dati);
     const tavolaDelPiano = doc.getPage(doc.getPageCount() - 1);
+    const rimando = rimandi.get(piano.livello.id);
+    if (rimando) rimando.pagina.node.addAnnot(doc.context.register(doc.context.obj({
+      Type:"Annot", Subtype:"Link", Rect:[M,rimando.base,W-M,rimando.base+28],
+      Border:[0,0,0], Dest:[tavolaDelPiano.ref,"Fit"],
+    })));
     if (vista !== vistaIntera) {
       indice.push({ titolo: "Planimetria generale - lotto", pagina: doc.getPageCount() + 1 });
       await aggiungiPdf((await esportaPdf(vistaIntera, { ...d.cartiglio, oggetto: "Planimetria generale - lotto e sistemazioni esterne" }, {
@@ -389,7 +438,11 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
         if (foto) {
           vistePiano3D++;
           nuovaPagina(`${piano.livello.nome} - ${titolo}`, "Anteprima 3D locale stimata dalla geometria di questa versione", true);
-          await immagine(new Uint8Array(await foto.arrayBuffer()), M, y, utile, y - M, true);
+          const vistaPdf = await incorporaImmagine(new Uint8Array(await foto.arrayBuffer()),true);
+          disegnaImmagine(vistaPdf,M,y,utile,y-M);
+          if (sintesi && (piani.length===1 || tipo==="spaccato")) anteprimeSintesi.push({
+            foglio:pagina, immagine:vistaPdf, titolo:piani.length===1 ? titolo : piano.livello.nome,
+          });
         }
       }
     } else if (!bozza && piano.stanze.length) {
@@ -689,7 +742,7 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
       await aggiungiPdf(impianti.dati);
     }
   }
-  for (const visuale of d.renderVisita ?? []) {
+  for (const visuale of visita) {
     avanza(`Render dalla vista 3D - ${visuale.nome}`);
     if (visuale.presentazioneCliente) {
       const qualita = visuale.presentazioneCliente === "render" ? "Render fotorealistico" : "Anteprima 3D";
@@ -707,7 +760,14 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
     const h3d = await immagine(new Uint8Array(await visuale.anteprima.arrayBuffer()), M, top, colonna, altezzaFoto, true);
     const hRender = await immagine(new Uint8Array(await visuale.render.arrayBuffer()), M + colonna + intervallo, top, colonna, altezzaFoto, true);
     y = top - Math.max(h3d, hRender) - 19;
-    testo("Stessa geometria e stessa inquadratura del modello 3D.");
+    testo("Confronto con il modello 3D dalla stessa inquadratura. Il render è indicativo.",10);
+    if (visuale.riscontri?.length) {
+      y-=8;
+      testo("Misure e aperture del modello",11,true);
+      for(const r of visuale.riscontri) {
+        testo([r.nome,r.dato,r.avviso].filter(Boolean).join("  /  "),10,!!r.avviso);
+      }
+    }
     immaginiRender++;
   }
   {
@@ -745,7 +805,8 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
   }
   if (propostaId) {
     const { studioVariante } = await import("./studioImmobiliare");
-    const righe = d.fontiPrezzi ? conPrezziProposti(studioVariante(d.documento, propostaId).righe, d.fontiPrezzi) : studioVariante(d.documento, propostaId).righe;
+    const originali = studioVariante(d.documento, propostaId).righe;
+    const righe = d.fontiPrezzi ? conPrezziProposti(originali, d.fontiPrezzi) : originali.map((r): typeof r => ({ ...r, prezzo: undefined }));
     if (righe.length) {
       avanza("Lavorazioni e quantità della variante");
       nuovaPagina("Lavorazioni e quantità", `${nomeAmbito} / Misure a partire dal progetto`, true);
@@ -891,7 +952,11 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
   // Come nel pannello: in una variante i materiali sono per le stanze che cambiano.
   const stanzeMateriali = stanzeFabbisogno(d.documento, d.ambito);
   const toccate = stanzeMateriali.filter((s) => s.toccata);
-  const materiali = fabbisognoMateriali(d.documento, d.ambito, {}, toccate.length ? { stanze: toccate.map((s) => s.id) } : {});
+  const { riscontriPavimenti } = await import("./studioImmobiliare");
+  const materiali = fabbisognoMateriali(d.documento, d.ambito, {}, {
+    misurePavimenti: riscontriPavimenti(d.documento, d.ambito),
+    stanze: toccate.length ? toccate.map(s=>s.id) : undefined,
+  });
   if (materiali.length) {
     avanza("Materiali da comprare");
     nuovaPagina("Materiali da comprare", `${nomeAmbito} · ${toccate.length ? `stanze che cambiano: ${toccate.map((s) => s.nome).join(", ").slice(0, 90)}` : "tutta la casa"} · rese tipiche, da confermare`, true);
@@ -931,21 +996,38 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
     for (const nome of avvisi) testo(nome, 11);
   }
   // L'indice si inserisce alla fine: i rimandi tengono conto di tutte le pagine reali, anche quelle paginate automaticamente.
-  const nIndice = Math.max(1, Math.ceil(indice.length / 21));
+  if (sintesi) {
+    for(const [i,v] of anteprimeSintesi.slice(0,2).entries()){
+      const x=M+i*(utile+16)/2, w=(utile-16)/2;
+      const k=Math.min(w/v.immagine.width,146/v.immagine.height);
+      sintesi.drawRectangle({x,y:66,width:w,height:146,color:fondo});
+      sintesi.drawImage(v.immagine,{x:x+(w-v.immagine.width*k)/2,y:66+(146-v.immagine.height*k)/2,
+        width:v.immagine.width*k,height:v.immagine.height*k});
+      sintesi.drawText(ellissi(v.titolo,w-12,11),{x,y:50,font:bold,size:10,color:blu});
+      sintesi.node.addAnnot(doc.context.register(doc.context.obj({
+        Type:"Annot", Subtype:"Link", Rect:[x,46,x+w,212], Border:[0,0,0], Dest:[v.foglio.ref,"Fit"],
+      })));
+    }
+  }
+  const nIndice = Math.max(1, Math.ceil(indice.length / 42));
   const fogliIndice = Array.from({ length: nIndice }, (_, i) => doc.insertPage(1 + i, [W, H]));
   for (let i = 0; i < nIndice; i++) {
-    pagina = fogliIndice[i]; y = H - M;
-    pagina.drawRectangle({ x: 0, y: H - 5, width: W, height: 5, color: blu });
-    testo(i ? "Indice - continua" : "Indice del fascicolo", 20, true); y -= 15;
-    for (const [r, voce] of indice.slice(i * 21, (i + 1) * 21).entries()) {
-      if (r % 2 === 0) pagina.drawRectangle({ x: M, y: y - 5, width: utile, height: 20, color: fondo });
-      pagina.drawText(ellissi(voce.titolo, utile - 80, 11), { x: M + 8, y, size: 11, font, color: blu });
+    pagina = fogliIndice[i];
+    const top = testataEditoriale(pagina,font,bold,i ? "Indice - continua" : "Indice del fascicolo",
+      "Seleziona una voce per aprire la relativa tavola.", "NAVIGAZIONE");
+    const voci = indice.slice(i*42,(i+1)*42);
+    const righe = voci.length > 21 ? Math.ceil(voci.length/2) : 21;
+    const w = voci.length > 21 ? (utile-16)/2 : utile;
+    for (const [r, voce] of voci.entries()) {
+      const x = M + Math.floor(r/righe)*(w+16);
+      y = top - (r%righe)*19;
+      if ((r%righe)%2 === 0) pagina.drawRectangle({ x, y: y - 5, width:w, height:18, color:fondo });
+      pagina.drawText(ellissi(voce.titolo, w - 52, 10), { x:x+8, y, size:10, font, color:blu });
       const numero = voce.pagina + nIndice;
-      pagina.drawText(String(numero), { x: W - M - 24, y, size: 11, font: bold, color: nero });
-      const link = doc.context.obj({ Type: "Annot", Subtype: "Link", Rect: [M, y - 5, W - M, y + 15],
-        Border: [0, 0, 0], Dest: [doc.getPage(numero - 1).ref, "Fit"] });
+      pagina.drawText(String(numero), { x:x+w-10-bold.widthOfTextAtSize(String(numero),10), y, size:10, font:bold, color:COLORI_PDF.verde });
+      const link = doc.context.obj({ Type:"Annot", Subtype:"Link", Rect:[x,y-5,x+w,y+13],
+        Border:[0,0,0], Dest:[doc.getPage(numero-1).ref,"Fit"] });
       pagina.node.addAnnot(doc.context.register(link));
-      y -= 20.5;
     }
   }
   const pagine = doc.getPageCount();

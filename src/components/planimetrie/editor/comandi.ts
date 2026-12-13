@@ -183,6 +183,21 @@ export function aggiungiStanzaDaMisure(
   return aggiungiStanza(pianta, contorno, { ...o, spessore });
 }
 
+/** I due lati interni sono dichiarati. Spessore, funzione e altezza restano da verificare. */
+export function stanzaGuidataDaLati(pianta: Pianta, larghezza: number, lunghezza: number,
+  opzioni: Pick<OpzioniStanza, "stato" | "nome" | "destinazione">) {
+  const risultato = aggiungiStanzaDaMisure(pianta, larghezza, lunghezza, { ...opzioni, origine: "stimata" });
+  const nuova = risultato.pianta;
+  const muri = nuova.muri.map((m, i): Muro => i < pianta.muri.length ? m : {
+    ...m, funzioneDaVerificare: true, origineAltezza: "stimata",
+    misureIniziali: { spessore: "stimata", altezza: "stimata" },
+  });
+  const locali = nuova.locali.map((l): Locale => l.id !== risultato.id ? l : {
+    ...l, misureIniziali: { contorno: "rilevata", altezza: "stimata" },
+  });
+  return { id: risultato.id, pianta: { ...nuova, muri, locali } };
+}
+
 export function modificaLocale(pianta: Pianta, id: string, campi: Partial<Pick<Locale, "nome" | "destinazione" | "altezza" | "origine" | "unita" | "finiture">>): Pianta {
   return { ...pianta, locali: pianta.locali.map((l) => (l.id === id ? { ...l, ...campi } : l)) };
 }
@@ -640,7 +655,15 @@ export function rinominaStanza(
   vista: Vista,
 ): Pianta {
   const diLavoro = pianta.locali.find((l) => l.id === id);
-  if (diLavoro && (vista === "fatto" || diLavoro.stato === "nuovo")) return modificaLocale(pianta, id, campi);
+  if (diLavoro && (vista === "fatto" || diLavoro.stato === "nuovo")) {
+    const aggiornata = modificaLocale(pianta, id, campi);
+    // Le parti di un frazionamento hanno anche un override caricato dalla variante.
+    // Se rimane quello vecchio, in salvataggio prevale sulla modifica appena fatta.
+    if (diLavoro.stato !== "nuovo" || !pianta.nomiProgetto?.[id]) return aggiornata;
+    const l = aggiornata.locali.find(x => x.id === id)!;
+    return { ...aggiornata, nomiProgetto: { ...pianta.nomiProgetto,
+      [id]: { nome: l.nome, destinazione: l.destinazione, finiture: l.finiture, unita: l.unita ?? null } } };
+  }
   return { ...pianta, nomiProgetto: { ...pianta.nomiProgetto, [id]: { nome: attuale.nome, destinazione: attuale.destinazione, finiture: attuale.finiture,
     ...campi, unita: ("unita" in campi ? campi.unita : attuale.unita) ?? null } } };
 }

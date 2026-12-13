@@ -155,6 +155,9 @@ function modificaStanza(documento:Planimetria, ambito:string, locale:Locale, con
       if ([finitura.descrizione,finitura.id,finitura.nome].includes(pavimento ?? "")) continue;
       const prima=PAVIMENTI_STANZA.find(p=>p.descrizione===pavimento)?.nome ?? pavimento;
       modifiche.push({etichetta:"Pavimento",prima:prima ?? "Da definire",dopo:finitura.nome});
+      if (base.forniturePavimenti?.[locale.id]) {
+        modifiche.push({etichetta:"Computo pavimento",prima:"Fornitura e posa separate",dopo:"Ricontrolla materiale, sfrido e prezzi nella variante"});
+      }
       aggiornato = {...aggiornato,finiture:{...aggiornato.finiture,pavimento:finitura.descrizione,pavimentoSpecifico:true}};
     } else if (m.tipo==="unita" && m.valore!==locale.unita) {
       modifiche.push({etichetta:"Unità",prima:locale.unita ?? "Da assegnare",dopo:m.valore});

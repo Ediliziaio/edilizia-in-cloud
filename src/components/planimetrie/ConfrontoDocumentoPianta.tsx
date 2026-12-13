@@ -18,12 +18,13 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 export interface SorgenteDocumentoPianta { file: Blob; nome: string; foglio?: ZonaFotoDocumento }
 const num = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits: 2 });
 
-export function ConfrontoDocumentoPianta({ documento, livelloId, sorgente, archivio, onAggiorna, onSeleziona, solaLettura }: {
-  documento: Planimetria; livelloId?: string; sorgente?: SorgenteDocumentoPianta; archivio?: ArchivioRicalco;
+export function ConfrontoDocumentoPianta({ documento, verificaIniziale, livelloId, sorgente, archivio, onAggiorna, onSeleziona, solaLettura }: {
+  documento: Planimetria; verificaIniziale?: string; livelloId?: string; sorgente?: SorgenteDocumentoPianta; archivio?: ArchivioRicalco;
   onAggiorna: (d: Planimetria, scalaPiano?: boolean) => void; onSeleziona?: (v: VerificaLettura, aggiornato?: Planimetria) => void; solaLettura?: boolean;
 }) {
   const t = useT();
-  const [attivaId, setAttivaId] = useState<string>();
+  const [attivaId, setAttivaId] = useState<string>(verificaIniziale);
+  const [ricerca, setRicerca] = useState("");
   const verifiche = useMemo(() => verificheDelDocumento(documento), [documento]);
   const attiva = verifiche.find(v => v.id === attivaId) ?? verifiche.find(v => !verificaConfermata(documento, v)) ?? verifiche[0];
   const idFoto = attiva?.riferimento?.livelloId ?? livelloId;
@@ -31,10 +32,20 @@ export function ConfrontoDocumentoPianta({ documento, livelloId, sorgente, archi
   const percorso = documento.letturaDocumento?.sorgente?.percorso ?? livello?.ricalco?.percorso;
   const nomeFoto = sorgente?.nome ?? documento.letturaDocumento?.sorgente?.nome ?? percorso?.split("/").at(-1);
   const foto = useQuery({ queryKey: ["documento-pianta-foto", percorso], enabled: !!percorso && !!archivio && !sorgente, queryFn: () => archivio!.url(percorso!), staleTime: 60 * 60_000 });
-  const fatte = verifiche.filter((v) => verificaConfermata(documento, v)).length;
+  const aperte = verifiche.filter(v => !verificaConfermata(documento, v));
+  const fatte = verifiche.length - aperte.length;
+  const indiceAttiva = verifiche.indexOf(attiva);
+  const prossimaAperta = verifiche.slice(indiceAttiva + 1).find(v => !verificaConfermata(documento, v)) ?? aperte[0];
+  const nomeVoce = (v: VerificaLettura) => [
+    documento.livelli.length > 1 && documento.livelli.find(l => l.id === v.riferimento?.livelloId)?.nome,
+    v.descrizione,
+  ].filter(Boolean).join(" · ");
+  const filtro = ricerca.trim().toLocaleLowerCase();
+  const risultati = filtro ? verifiche.filter(v => nomeVoce(v).toLocaleLowerCase().includes(filtro)) : verifiche;
   const piantaFoto = useMemo(() => daPlanimetria(documento, idFoto), [documento, idFoto]);
   const seleziona = (v: VerificaLettura) => { setAttivaId(v.id); onSeleziona?.(v); };
   const confermaEAvanza = (d: Planimetria, id: string) => {
+    setRicerca("");
     onAggiorna(d);
     const tutte = verificheDelDocumento(d);
     const indice = tutte.findIndex(v => v.id === id);
@@ -45,11 +56,21 @@ export function ConfrontoDocumentoPianta({ documento, livelloId, sorgente, archi
     {sorgente || foto.data ? <FotoDocumentoVerifica file={sorgente?.file} url={foto.data} verifiche={verifiche} attiva={attiva} pianta={piantaFoto}
       fotoRaddrizzata={nomeFoto?.endsWith("-raddrizzato.png")} onSeleziona={seleziona}
       onZone={(id, zone) => { if (!solaLettura) onAggiorna(impostaZoneFoto(documento, id, zone)); }} solaLettura={solaLettura} /> : <div className="border-b p-3"><h3 className="text-sm font-semibold">{t("Documento originale")}</h3><p className="mt-2 text-xs text-muted-foreground">{foto.isLoading ? t("Carico la foto di riferimento…") : foto.error ? t("Foto non disponibile: riprova riaprendo il progetto.") : t("La foto originale non è allegata a questa versione. Confronta le quote con il documento in tuo possesso.")}</p></div>}
-    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 max-lg:max-h-64">
+    <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 max-lg:max-h-64">
       <div className="flex items-center justify-between text-sm"><h3 className="font-semibold">{t("Verifica una voce alla volta")}</h3><span className="text-xs tabular-nums">{fatte}/{verifiche.length}</span></div>
-      <p className="text-xs text-muted-foreground">{t("Scegli una misura solo dopo averla verificata. Puoi lasciare aperti i dubbi e salvare la bozza.")}</p>
-      {attiva && <label className="block text-xs font-medium">{t("Controllo selezionato")}<select className="mt-1 block w-full rounded border bg-white p-1.5 text-xs" value={attiva.id} onChange={e => { const v = verifiche.find(v => v.id === e.target.value); if (v) seleziona(v); }}>{verifiche.map(v => <option key={v.id} value={v.id}>{verificaConfermata(documento, v) ? "✓ " : ""}{v.descrizione}</option>)}</select></label>}
+      {verifiche.length > 0 && <progress className="block h-1.5 w-full accent-emerald-600" aria-label={t("Verifiche completate")} max={verifiche.length} value={fatte} />}
+      {verifiche.length > 2 && <Input type="search" className="h-8 text-xs" aria-label={t("Cerca controllo")} placeholder={t("Cerca piano o misura…")} value={ricerca} onChange={e => setRicerca(e.target.value)} />}
+      {filtro && <div className="max-h-32 divide-y overflow-auto rounded-md border bg-white text-xs">
+        {!risultati.length && <p role="status" className="p-2">{t("Nessun controllo trovato")}</p>}
+        {risultati.map(v => <button key={v.id} type="button" className="block w-full p-2 text-left hover:bg-slate-100" onClick={() => { seleziona(v); setRicerca(""); }}>
+          {verificaConfermata(documento, v) && "✓ "}{nomeVoce(v)}
+        </button>)}
+      </div>}
+      {attiva && <label className="block text-xs font-medium"><span className="sr-only">{t("Controllo selezionato")}</span><select className="mt-1 block w-full rounded border bg-white p-1.5 text-xs" value={attiva.id} onChange={e => { const v = verifiche.find(v => v.id === e.target.value); if (v) { seleziona(v); setRicerca(""); } } }>
+        {verifiche.map(v => <option key={v.id} value={v.id}>{verificaConfermata(documento, v) ? "✓ " : ""}{nomeVoce(v)}</option>)}</select></label>}
+      {prossimaAperta && prossimaAperta !== attiva && <Button type="button" size="sm" variant="outline" className="h-7 w-full text-xs" onClick={() => { setRicerca(""); seleziona(prossimaAperta); }}>{t("Prossimo da verificare")} →</Button>}
       {attiva && <VoceVerifica key={attiva.id} verifica={attiva} documento={documento} solaLettura={solaLettura} onConferma={confermaEAvanza} onAggiorna={onAggiorna} onSeleziona={seleziona} evidenziata={attiva.id === attivaId} />}
+      <p className="text-xs text-muted-foreground">{t("Conferma solo le misure verificate. Puoi salvare la bozza con i controlli ancora aperti.")}</p>
       {!!documento.letturaDocumento?.avvisiIniziali.length && <details className="rounded-lg border bg-white p-3 text-xs"><summary className="cursor-pointer font-medium">{t("Osservazioni della lettura iniziale")} <ChevronDown className="inline h-3 w-3" /></summary><ul className="mt-2 list-disc space-y-2 pl-4">{documento.letturaDocumento.avvisiIniziali.map((s, i) => <li key={i}>{s}</li>)}</ul></details>}
       <StatoVerificaDocumento documento={documento} />
     </div>
@@ -68,6 +89,10 @@ function VoceVerifica({ verifica: v, documento, onAggiorna, onConferma, onSelezi
   const conferma = () => {
     try {
       setErrore(null);
+      if (v.tipo === "quota" && attuale !== null && !/^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(valore.trim())) {
+        setErrore(t("Inserisci una misura in centimetri, ad esempio 87,5."));
+        return;
+      }
       const n = Number(valore.trim().replace(",", "."));
       const nuova = v.tipo === "quota" && attuale !== null ? applicaQuotaDocumento(documento, v.id, n, nota) : confermaVerifica(documento, v.id, { nota });
       onConferma(nuova, v.id);

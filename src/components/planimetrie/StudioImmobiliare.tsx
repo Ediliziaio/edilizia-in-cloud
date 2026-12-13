@@ -15,6 +15,7 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { leggiComputoCloud } from "@/lib/computo/cloudComputo";
+import { PavimentiStudio } from "./PavimentiStudio";
 import { differenzeLavorazioni, idComputoStudio, importiLavorazioni, percorsoMisuraSullaPianta, studioDaFonte, studioVariante, type AmbitoComputoImpianti, type FonteStudio, type RigaStudio } from "@/lib/planimetrie/studioImmobiliare";
 import { apriComputoDaVariante } from "@/lib/planimetrie/computoDaVariante";
 import { useFontiPrezzi } from "@/lib/planimetrie/fontiPrezzi";
@@ -120,7 +121,7 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
     if (!mostraRevisioni || !studio || !d?.livelli.some(l=>l.proposte.some(p=>p.id===variante))) return null;
     return differenzeLavorazioni(studioVariante(d,variante,modoImpianti).righe,studio.righe);
   },[precedente.data,mostraRevisioni,studio,variante,modoImpianti]);
-  const scaricaComputo = async (formato: "pdf" | "csv") => {
+  const scaricaComputo = async (formato: "pdf" | "xlsx") => {
     if (inCorso.current || !variante) return;
     inCorso.current = true;
     setOccupato(true);
@@ -287,6 +288,11 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
         </Button>}
       </div>
     </div>
+    {studio && puoCorreggerePrezzi && onVarianteSalvata && <PavimentiStudio key={chiaveComputo} documento={documento} variante={variante} righe={studio.righe}
+      salva={async (aggiornato, r) => {
+        const numero = await salvaVersione.mutateAsync({ planimetriaId, documento: aggiornato, versioneAttesa: versione, nota: "Pavimenti · " + r.descrizione });
+        onVarianteSalvata("progetto:" + variante, r.livelloId, numero);
+      }} />}
     {voceAttiva && puoComputo && onVarianteSalvata && <CompletaVoceStudioDialog riga={voceAttiva} puoPrezzo={puoCorreggerePrezzi}
       editor={percorsiPlanimetrie.modifica(planimetriaId, voceAttiva.livelloId, "progetto:" + variante, voceAttiva.riferimento?.tipo === "muro" ? voceAttiva.riferimento.id : undefined)}
       onClose={() => setVoceAttiva(null)} onVerifica={onFascicolo ? () => { setVoceAttiva(null); onFascicolo("progetto:" + variante); } : undefined}
@@ -439,8 +445,8 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
             {permessi.canViewPreventivi && idBozza ? <Button asChild size="sm"><Link to={"/azienda/marketing/preventivi/computo?bozza="+idBozza+"&esistente=1&fase=3"}>{t("Apri il computo modificabile")}</Link></Button> :
               puoComputo && !!studio.righe.length && (
               <Button size="sm" disabled={occupato || bozzaEsistente.isPending || !!localiDaRivedere.length} onClick={() => void salva()}>{occupato ? t("Salvataggio…") : t("Crea il computo metrico")}</Button>)}
-            {(["pdf", "csv"] as const).map(formato => <Button key={formato} size="sm" variant="outline" disabled={occupato}
-              onClick={() => void scaricaComputo(formato)}>{t(formato === "pdf" ? "Scarica computo PDF" : "Scarica computo CSV")}</Button>)}
+            {(["pdf", "xlsx"] as const).map(formato => <Button key={formato} size="sm" variant="outline" disabled={occupato}
+              onClick={() => void scaricaComputo(formato)}>{t(formato === "pdf" ? "Scarica computo PDF" : "Scarica computo Excel")}</Button>)}
             {orderId && idBozza && permessi.canViewOrders && <ComputoStudioInCommessa companyId={companyId} orderId={orderId}
               bozzaId={idBozza} puoSalvare={abilitata && permessi.canEditOrders && !permessi.solaLettura} />}
           </div>

@@ -7,6 +7,8 @@ import { euro, nomeGenere, scriviQuantita, type RiepilogoLavori } from "./primaE
 
 export interface DatiPdfPrimaEDopo {
   titolo: string;
+  bozza?: boolean;
+  mostraOpere?: boolean;
   sottotitolo?: string;
   azienda?: string;
   prima: Uint8Array;
@@ -20,7 +22,7 @@ const MM = 72 / 25.4;
 export async function pdfPrimaEDopo(d: DatiPdfPrimaEDopo): Promise<Uint8Array> {
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
   const doc = await PDFDocument.create();
-  doc.setTitle(`${d.titolo} — prima e dopo`);
+  doc.setTitle(`${d.bozza ? "BOZZA - " : ""}${d.titolo} — prima e dopo`);
   doc.setCreator("Edilizia in Cloud — Planimetrie");
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const grassetto = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -44,7 +46,7 @@ export async function pdfPrimaEDopo(d: DatiPdfPrimaEDopo): Promise<Uint8Array> {
     p.drawText(pulito(etichetta), { x, y: top - 12, size: 11, font: grassetto, color: i === 0 ? grigio : rgb(0.75, 0.1, 0.1) });
     p.drawImage(img, { x: x + (larg - w) / 2, y: top - 20 - h, width: w, height: h });
   }
-  p.drawText(pulito("Nel progetto: in giallo ciò che si demolisce, in rosso ciò che si costruisce. Costi di massima, IVA esclusa: i prezzi definitivi sono nel preventivo."), { x: M, y: M + 14, size: 9, font, color: grigio });
+  p.drawText(pulito((d.mostraOpere ? "Giallo = demolizioni. Rosso = nuove opere. " : "Stato di fatto e progetto finito. ") + "Costi di massima, IVA esclusa. I prezzi definitivi sono nel preventivo."), { x: M, y: M + 14, size: 9, font, color: grigio });
   p.drawText(pulito(`Totale lavori di massima: ${euro(d.lavori.totale)}`), { x: W - M - grassetto.widthOfTextAtSize(pulito(`Totale lavori di massima: ${euro(d.lavori.totale)}`), 12), y: M + 12, size: 12, font: grassetto, color: scuro });
 
   // ─── pagine dopo: i lavori per stanza ───
@@ -84,11 +86,19 @@ export async function pdfPrimaEDopo(d: DatiPdfPrimaEDopo): Promise<Uint8Array> {
       pag.drawText(pulito(imp), { x: colonne.importo - font.widthOfTextAtSize(pulito(imp), 9), y, size: 9, font, color: scuro });
       y -= 13;
     }
-    y -= 4;
-    pag.drawLine({ start: { x: M, y: y + 8 }, end: { x: W - M, y: y + 8 }, thickness: 0.4, color: riga });
+    y -= 12;
+    pag.drawLine({ start: { x: M, y: y + 16 }, end: { x: W - M, y: y + 16 }, thickness: 0.4, color: riga });
   }
   if (y < M + 40) nuovaPagina();
   const tot = `Totale di massima: ${euro(d.lavori.totale)} (IVA esclusa)`;
   pag.drawText(pulito(tot), { x: W - M - grassetto.widthOfTextAtSize(pulito(tot), 13), y: y - 10, size: 13, font: grassetto, color: scuro });
+  if (d.bozza) {
+    for (const pagina of doc.getPages()) {
+      pagina.drawRectangle({ x: M, y: 12, width: W - 2 * M, height: 22, color: rgb(1, 0.94, 0.81) });
+      pagina.drawText("BOZZA PRELIMINARE  -  Verifiche sulla pianta ancora aperte", {
+        x: M + 8, y: 19, size: 10, font: grassetto, color: rgb(0.52, 0.24, 0.04),
+      });
+    }
+  }
   return doc.save();
 }

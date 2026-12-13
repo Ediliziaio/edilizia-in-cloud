@@ -817,6 +817,7 @@ export function creaAspetto({ renderer, scene, camera }: Avvio): Aspetto {
     },
     dimensiona(w, h) {
       dimensioni = { w, h };
+      compositore?.setPixelRatio(renderer.getPixelRatio());
       compositore?.setSize(w, h);
       gtao?.setSize(w, h);
     },
