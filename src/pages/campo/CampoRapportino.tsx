@@ -1,3 +1,4 @@
+import { useQuantitaSottofasi } from "@/hooks/campo/useQuantitaSottofasi";
 import { etichettaProdottoCampo, materialeDaTesto, useListinoRapportino } from "@/lib/campo/listinoRapportino";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
@@ -238,8 +239,8 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
 
   // Le sottofasi della commessa: il capocantiere le spunta al posto dello slider.
   // Non hanno la commessa: si filtra per quella della loro fase. Se la lettura
-  // fallisce (tabella non ancora creata) si lavora come sempre.
-  const { data: sottofasiCommessa = [] } = useQuery({
+  // fallisce, non sostituire una misura a quantità con una percentuale.
+  const { data: sottofasiCommessa = [], isError: erroreFasi, isLoading: caricaFasi, refetch: rileggiFasi } = useQuery({
     queryKey: ["campo-sottofasi", "commessa", orderId],
     enabled: !!orderId,
     staleTime: 60_000,
@@ -249,7 +250,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
         .from("order_work_phases")
         .select(`id, ${SOTTOFASI_NELLA_FASE}`)
         .eq("order_id", orderId);
-      if (error) return [];
+      if (error) throw error;
       return sottofasiDalleFasi(data as Record<string, unknown>[] | null);
     },
   });
@@ -260,18 +261,7 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
   const [sottofasiLavorate, setSottofasiLavorate] = useState<string[]>([]);
   const [sottofasiAvanzate, setSottofasiAvanzate] = useState<Record<string, { quantita?: number; percentuale?: number }>>({});
   // Quantità e unità delle sottofasi, senza i costi: chi è in cantiere dichiara quanto ha fatto. Senza, si dice la percentuale.
-  const quantitaSottofasi = useQuery({
-    queryKey: ["campo-quantita-sottofasi", orderId],
-    enabled: !!orderId,
-    staleTime: 300_000,
-    retry: false,
-    queryFn: async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data, error } = await (supabase as any).rpc("campo_quantita_sottofasi", { p_order_id: orderId });
-      if (error) return new Map<string, { quantita: number; unita: string | null }>();
-      return new Map(((data ?? []) as Array<{ subphase_id: string; quantita: number; unita: string | null }>).map((r) => [r.subphase_id, { quantita: Number(r.quantita), unita: r.unita }]));
-    },
-  });
+  const quantitaSottofasi = useQuantitaSottofasi(companyId, orderId);
   // Cosa direbbe il rapportino per ogni fase dichiarata, sottofasi comprese (anche per il riepilogo).
   const percentualiFinali = useMemo(
     () => new Map(fasiLavorateDelRapportino(fasiDichiarate, sottofasiDi, sottofasiSpunte, sottofasiLavorate, sottofasiAvanzate).map((v) => [v.phase_id, v.percentuale] as const)),
@@ -987,6 +977,10 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
       // L'azienda può pretendere che chi dice di aver lavorato su una lavorazione dica anche quanto.
       // Non è il caso normale: di suo resta facoltativo, c'è chi segna una volta a settimana.
       if (!confermaCliente && parti.avanzamento) {
+        if (puoDichiararePercentuali && Object.keys(fasiDichiarate).length &&
+            (erroreFasi || caricaFasi || quantitaSottofasi.isLoading || quantitaSottofasi.isError)) {
+          throw new Error(t("Ricarica le lavorazioni prima di salvare le fasi selezionate."));
+        }
         const senzaQuanto = avanzamentoMancante(configAvanzamento,
           Object.keys(fasiDichiarate).map(id => ({
             id, nome: fasiCommessa.find(f => f.id === id)?.name ?? id,
@@ -1535,7 +1529,17 @@ function CampoRapportinoEditor({ companyId, workDay, tipo }: { companyId: string
                   </p>
                 )}
 
-                {puoDichiararePercentuali && fasiDichiarabili.filter(f => f.id in fasiDichiarate).map(fase => {
+                {puoDichiararePercentuali && (erroreFasi || quantitaSottofasi.isError) && (
+                  <div role="alert" className="text-sm text-destructive">
+                    {t("Impossibile leggere le lavorazioni del computo.")}
+                    <button type="button" className="ml-2 min-h-11 underline" onClick={() => {
+                      if (erroreFasi) void rileggiFasi();
+                      if (quantitaSottofasi.isError) void quantitaSottofasi.refetch();
+                    }}>{t("Riprova")}</button>
+                  </div>
+                )}
+                {puoDichiararePercentuali && (caricaFasi || quantitaSottofasi.isLoading) && <p role="status">{t("Caricamento lavorazioni…")}</p>}
+                {puoDichiararePercentuali && !erroreFasi && !caricaFasi && quantitaSottofasi.isSuccess && fasiDichiarabili.filter(f => f.id in fasiDichiarate).map(fase => {
                   const sotto = sottofasiDi.get(fase.id) ?? [];
                   if (sotto.length > 0) {
                     return (
