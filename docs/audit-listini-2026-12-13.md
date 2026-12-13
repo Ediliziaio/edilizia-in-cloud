@@ -120,6 +120,12 @@ Rimangono inoltre da verificare la disponibilità e le licenze dei prezzari DEI,
 
 ## 7. Registro delle prove e decisioni
 
+### Controllo dei percorsi con permessi delegati
+
+Il primo tag di verifica GitHub `0f7add266` è superato. Prima del rilascio, il confronto fra le autorizzazioni della funzione privata e quelle delle sei funzioni che la chiamano come utente ha evidenziato una regressione. Una revoca esplicita ad authenticated avrebbe interrotto quel ramo del calcolo prezzi. Con `cb65427d6` si conserva il permesso esistente e si verifica l’azienda effettiva nella funzione. La migrazione non conferisce nuovi privilegi. Sul database ricostruito la funzione delegata ha restituito 42 € e il tentativo di ottenere il prezzo dall’altra azienda ha restituito un valore nullo. Verificati anche il diniego anonimo, i 46 casi dei rapportini e l'intero comando dei 35 scenari.
+
+La prima CI ha rilevato una mancata conferma su Esc nel test del preventivatore, non riprodotta nella suite locale. Il test adesso attende il focus nella sessione attiva e verifica anche che non avvengano chiusura o applicazione della bozza. Le tre ripetizioni da 33 prove sono tutte riuscite.
+
 ### Candidato con aggiornamento presenze
 
 - `npm run typecheck:ci` ha concluso la verifica dell’intero progetto con **zero errori su soglia zero** dopo la correzione. Anche `npm run lint:ci` è riuscito con zero regressioni, 674 errori già censiti e 4.105 avvisi. Sono i risultati sulla base delle presenze prima del successivo aggiornamento editoriale e di tesoreria.
@@ -187,7 +193,7 @@ La prima esecuzione della build ha trovato occupata la porta 4173. Una prova sul
 
 ## 8. File modificati
 
-Elenco dei 57 file di codice, database e prova rispetto a `b03fa08a9`, oltre a questo report.
+Elenco dei 58 file di codice, database e prova rispetto a `b03fa08a9`, oltre a questo report.
 
 - `scripts/fixtures/commesse-storage-piani-statici.sql`
 - `scripts/prova-simulatore-listini.mjs`
@@ -234,6 +240,7 @@ Elenco dei 57 file di codice, database e prova rispetto a `b03fa08a9`, oltre a q
 - `src/test/logic/listiniEconomia.test.ts`
 - `src/test/logic/listinoFornitore.test.ts`
 - `src/test/logic/rapportiniPrezzoListino.test.ts`
+- `src/test/preventivatore/wizardAiDialog.test.tsx`
 - `src/test/ui/edili/listinoPerCapitoloNelSelettore.test.tsx`
 - `src/test/ui/edili/scegliListinoRigaEsistente.test.tsx`
 - `src/test/ui/elencoContrattiSub.test.tsx`
