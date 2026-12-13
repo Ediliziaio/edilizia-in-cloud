@@ -24237,6 +24237,7 @@ const dizionario: Dizionario = {
   "Prodotti e lavori": "المنتجات والأعمال",
   "Aggiungi descrizione": "أضف وصف",
   "Servizi": "الخدمات",
+  "Modelli di lavoro": "نماذج الأعمال",
   "Dal contratto": "من العقد",
   "Lavorazione libera": "بند شغل حر",
   "Bundle": "باقة",

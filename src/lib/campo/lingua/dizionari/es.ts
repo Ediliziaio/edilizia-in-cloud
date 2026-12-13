@@ -24237,6 +24237,7 @@ const dizionario: Dizionario = {
   "Prodotti e lavori": "Productos y trabajos",
   "Aggiungi descrizione": "Añadir descripción",
   "Servizi": "Servicios",
+  "Modelli di lavoro": "Plantillas de obra",
   "Dal contratto": "Del contrato",
   "Lavorazione libera": "Partida libre",
   "Bundle": "Paquete",

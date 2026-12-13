@@ -24315,6 +24315,7 @@ const dizionario: Dizionario = {
   "Prodotti e lavori": "Produkte dhe punime",
   "Aggiungi descrizione": "Shto përshkrim",
   "Servizi": "Shërbime",
+  "Modelli di lavoro": "Modele pune",
   "Dal contratto": "Nga kontrata",
   "Lavorazione libera": "Punim i lirë",
   "Bundle": "Paketë",
