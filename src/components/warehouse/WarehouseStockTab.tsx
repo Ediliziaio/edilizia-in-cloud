@@ -121,7 +121,12 @@ interface WarehouseStockTabProps {
   onMetricFilterChange?: (filter: InventoryFilter) => void;
 }
 
-export default function WarehouseStockTab({ warehouseFilter = null, actionRequest = null, readOnly: readOnlyProp = false, showMovementActions = true, onActionHandled, metricFilter = "all", onMetricFilterChange, warehouseSelect, primaryActions, additionalMenuItems, onReorder, onRegisterArrival }: WarehouseStockTabProps) {
+export default function WarehouseStockTab(props: WarehouseStockTabProps) {
+  const { effectiveCompany, user } = useAuth();
+  return <WarehouseStockSession key={`${effectiveCompany?.id}:${user?.id}`} {...props} />;
+}
+
+function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, readOnly: readOnlyProp = false, showMovementActions = true, onActionHandled, metricFilter = "all", onMetricFilterChange, warehouseSelect, primaryActions, additionalMenuItems, onReorder, onRegisterArrival }: WarehouseStockTabProps) {
   const t = useT();
   const { effectiveCompany, user } = useAuth();
   const permissions = usePermissions();
@@ -144,11 +149,8 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
   const [lottoFilter, setLottoFilter] = useState<string>("all");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<StockItem | null>(null);
-  // la giacenza già rettificata da un salvataggio andato a metà: riprovando si
-  // confronta con lei, non con quella mostrata all'apertura (altrimenti «è
-  // cambiata nel frattempo» — l'aveva cambiata lo stesso utente)
-  const rettificata = useRef<{ id: string; quantita: number } | null>(null);
-  useEffect(() => { rettificata.current = null; }, [editingItem?.id]);
+  // La stessa chiave sopravvive ai tentativi della bozza finché il dialogo resta aperto.
+  const creazione = useRef<{ azienda: string; id: string } | null>(null);
   const [movementDialog, setMovementDialog] = useState<{
     open: boolean;
     type: "carico" | "scarico";
@@ -192,8 +194,9 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
   const [handledRequestKey, setHandledRequestKey] = useState<string | null>(null);
   if (requestKey !== handledRequestKey) {
     setHandledRequestKey(requestKey);
-    if (!readOnly && actionRequest?.type === "receive") { setCaricoItem(actionRequest.item); setCaricoOpen(true); }
-    if (!readOnly && actionRequest?.type === "ship") setUscitaOpen(true);
+    const coerente = !actionRequest?.item || actionRequest.item.company_id === companyId;
+    if (coerente && !readOnly && actionRequest?.type === "receive") { setCaricoItem(actionRequest.item); setCaricoOpen(true); }
+    if (coerente && !readOnly && actionRequest?.type === "ship") setUscitaOpen(true);
   }
 
   useEffect(() => {
@@ -379,7 +382,6 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
   const { sections } = useWarehouseSections();
   // La colonna del magazzino serve solo se se ne guardano più d'uno insieme.
   const mostraMagazzino = !warehouseFilter && knownWarehouses.length > 1;
-  const hasVisibleOptionalColumns = OPTIONAL_COLUMNS.some((c) => optionalColumns.includes(c.key) && (!("costs" in c) || canViewCosts) && (c.key !== "zone" || sections.length > 0));
   // O(1) lookup map sezioni (stesso motivo di supplierNameById). Restituisce
   // l'intero oggetto sezione come prima (consumato per name + color).
   const sectionById = useMemo(
@@ -414,6 +416,7 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
 
   // Create/update stock item
   const saveMutation = useMutation({
+    retry: false,
     mutationFn: async (data: {
       id?: string;
       name: string;
@@ -437,105 +440,38 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
       costCategory?: string;
     }) => {
       assertWritable();
-      // Campi QR sono opzionali nello payload UPDATE: se undefined → non li tocca.
-      // Se sono ESPLICITAMENTE presenti (anche null) → vanno scritti.
-      const qrUpdate: Record<string, unknown> = {};
-      if ("barcode" in data) qrUpdate.barcode = data.barcode ?? null;
-      if ("internal_code" in data) qrUpdate.internal_code = data.internal_code ?? null;
-      if ("tracking_mode" in data && data.tracking_mode) qrUpdate.tracking_mode = data.tracking_mode;
-      if ("requires_warranty" in data) qrUpdate.requires_warranty = !!data.requires_warranty;
-      if ("default_warranty_months" in data) {
-        qrUpdate.default_warranty_months = data.default_warranty_months ?? null;
+      if (!companyId) throw new Error(t("Seleziona un’azienda."));
+      const vista = data.id ? editingItem : null;
+      if (data.id && (!vista || vista.id !== data.id || vista.company_id !== companyId || !vista.updated_at)) {
+        throw new Error(t("Riapri la scheda prima di salvare."));
       }
-
-      if (data.id) {
-        const currentItem = stockItems.find((i) => i.id === data.id);
-        // La giacenza NON si scrive qui: prima il modulo riscriveva la quantità
-        // digitata (senza movimento), e un carico o uno scarico fatto mentre era
-        // aperto spariva. Se è cambiata diventa una rettifica registrata.
-        //
-        // Il confronto è con la giacenza che il modulo MOSTRAVA all'apertura
-        // (editingItem), non con l'elenco: l'elenco si aggiorna mentre il
-        // modulo è aperto, e confrontando con lui lo scarico di un collega
-        // sarebbe stato annullato in silenzio. E la rettifica va per prima: se
-        // si ferma perché la giacenza è cambiata, non si salva niente a metà.
-        const vista = rettificata.current?.id === data.id
-          ? rettificata.current.quantita
-          : Number(editingItem?.id === data.id ? editingItem.quantity : currentItem?.quantity ?? 0);
-        let giacenzaRettificata = false;
-        if (Number(data.quantity) !== vista) {
-          const { error: errRettifica } = await supabase.rpc("warehouse_rettifica_giacenza" as never, {
-            p_stock_item_id: data.id,
-            p_quantita_contata: Number(data.quantity),
-            p_quantita_vista: vista,
-            p_note: "dalla scheda articolo",
-          } as never);
-          if (errRettifica) throw errRettifica;
-          rettificata.current = { id: data.id, quantita: Number(data.quantity) };
-          giacenzaRettificata = true;
-        }
-
-        const { error } = await supabase
-          .from("warehouse_stock")
-          .update({
-            name: data.name,
-            description: data.description || null,
-            warehouse_id: resolveWarehouseId(currentItem),
-            ...(canViewCosts ? { unit_cost: data.unit_cost, vat_rate: data.vat_rate } : {}),
-            supplier_id: data.supplier_id || null,
-            section_id: data.section_id || null,
-            min_stock_level: data.min_stock_level,
-            ...qrUpdate,
-          })
-          .eq("id", data.id)
-          .eq("company_id", companyId!);
-        if (error) {
-          // la rettifica è già scritta (col suo movimento): dirlo, non «non salvato»
-          if (giacenzaRettificata) throw new Error(t("La giacenza è salvata ({quantita}), il resto no: {errore}", { quantita: Number(data.quantity), errore: error.message }));
-          throw error;
-        }
-      } else {
-        // l'articolo nasce a zero e la giacenza iniziale entra come movimento:
-        // una giacenza senza movimenti non torna mai con lo storico
-        const { data: creato, error } = await supabase.from("warehouse_stock").insert({
-          company_id: companyId!,
-          warehouse_id: resolveWarehouseId(),
-          name: data.name,
-          description: data.description || null,
-          quantity: 0,
-          unita_misura: data.unita_misura || "pz",
-          unit_cost: data.unit_cost,
-          vat_rate: data.vat_rate,
-          supplier_id: data.supplier_id || null,
-          section_id: data.section_id || null,
-          min_stock_level: data.min_stock_level,
-          ...qrUpdate,
-        }).select("id").single();
-        if (error) throw error;
-
-        if (Number(data.quantity) > 0) {
-          const { error: errIniziale } = await supabase.rpc("warehouse_rettifica_giacenza" as never, {
-            p_stock_item_id: (creato as { id: string }).id,
-            p_quantita_contata: Number(data.quantity),
-            p_quantita_vista: 0,
-            p_note: "giacenza iniziale",
-          } as never);
-          if (errIniziale) {
-            // un articolo a zero con la giacenza persa sarebbe peggio di nessun
-            // articolo: si toglie, e riprovando non nasce un doppione
-            await supabase.from("warehouse_stock").delete().eq("id", (creato as { id: string }).id).eq("company_id", companyId!);
-            throw errIniziale;
-          }
-        }
-
-        if (canViewCosts && data.registerCost) {
-          await insertCostRecord(data.name, data.unit_cost, data.quantity, data.vat_rate, data.supplier_id, data.costPaidDate, data.costCategory);
-        }
+      if (!data.id && creazione.current?.azienda !== companyId) {
+        creazione.current = { azienda: companyId, id: crypto.randomUUID() };
       }
+      const id = data.id ?? creazione.current?.id;
+      if (!id) throw new Error(t("Riapri la scheda prima di salvare."));
+      const { data: conferma, error } = await supabase.rpc("warehouse_salva_scheda_articolo", {
+        p_id: id,
+        p_company_id: companyId,
+        p_vista: vista ? { quantity: vista.quantity, updated_at: vista.updated_at } : null,
+        p_articolo: {
+          warehouse_id: resolveWarehouseId(vista), name: data.name, description: data.description || null,
+          quantity: data.quantity, unita_misura: data.unita_misura || "pz",
+          unit_cost: canViewCosts ? data.unit_cost : 0, vat_rate: canViewCosts ? data.vat_rate : 22,
+          supplier_id: data.supplier_id || null, section_id: data.section_id || null,
+          min_stock_level: data.min_stock_level, barcode: data.barcode ?? null, internal_code: data.internal_code ?? null,
+          tracking_mode: data.tracking_mode ?? "fungible", requires_warranty: !!data.requires_warranty,
+          default_warranty_months: data.default_warranty_months ?? null,
+        },
+        p_costo: !vista && canViewCosts && data.registerCost ? { paid_date: data.costPaidDate, category: data.costCategory } : null,
+      });
+      if (error) throw error;
+      if (conferma !== id) throw new Error(t("Conferma assente. Controlla il magazzino prima di riprovare."));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.costs.list(companyId) });
+      creazione.current = null;
       setDialogOpen(false);
       setEditingItem(null);
       toast.success(t("Salvato"), { description: t("Articolo di magazzino salvato.") });
@@ -1109,6 +1045,8 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
         <StockItemDialog
           open={!readOnly && dialogOpen}
           onOpenChange={(v) => {
+            if (!v && saveMutation.isPending) return;
+            if (!v) creazione.current = null;
             setDialogOpen(v);
             if (!v) {
               setEditingItem(null);
@@ -1119,7 +1057,7 @@ export default function WarehouseStockTab({ warehouseFilter = null, actionReques
           canViewCosts={canViewCosts}
           isPending={saveMutation.isPending}
           prefillBarcode={prefillBarcodeForDialog}
-          onSave={(data) => saveMutation.mutate({ ...data, id: editingItem?.id })}
+          onSave={(data) => { if (!saveMutation.isPending) saveMutation.mutate({ ...data, id: editingItem?.id }); }}
         />
         <StockMovementDialog
           open={!readOnly && movementDialog.open}

@@ -5,10 +5,10 @@ import WarehouseStockTab from "@/components/warehouse/WarehouseStockTab";
 
 const state = vi.hoisted(() => ({
   stock: Array.from({ length: 51 }, (_, i) => ({ id: `item-${i}`, name: `Articolo ${i}`, quantity: 10.5, quantity_reserved: 2, quantity_available: 8.5, unit_cost: 10, min_stock_level: 0, section_id: null as null, supplier_id: null as null })),
-  empty: [] as never[], missing: false, error: false, writable: true, costs: true, refetch: vi.fn(), csv: vi.fn(),
+  azienda:"demo", empty: [] as never[], missing: false, error: false, writable: true, costs: true, refetch: vi.fn(), csv: vi.fn(),
 }));
 vi.mock("@/lib/csvExport", () => ({ exportToCSV: (...args: unknown[]) => state.csv(...args) }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "demo" } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: state.azienda } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditWarehouse: state.writable, canViewCosts: state.costs, isLoading: false }) }));
 vi.mock("@/hooks/useWarehouses", () => ({ useWarehouses: () => ({ defaultWarehouse: null as null }) }));
 vi.mock("@/hooks/useWarehouseSections", () => ({ useWarehouseSections: () => ({ sections: state.empty }) }));
@@ -31,7 +31,7 @@ vi.mock("@/components/warehouse/UscitaMerceSheet", () => ({ UscitaMerceSheet: ({
 vi.mock("@/components/tasks/LinkedTasks", () => ({ LinkedTasks: (): null => null }));
 vi.mock("@/components/warehouse/InventoryAuditDialog", () => ({ default: (): null => null }));
 
-beforeEach(() => { localStorage.clear(); state.missing = false; state.error = false; state.writable = true; state.costs = true; state.refetch.mockClear(); state.csv.mockClear(); });
+beforeEach(() => { state.azienda="demo"; localStorage.clear(); state.missing = false; state.error = false; state.writable = true; state.costs = true; state.refetch.mockClear(); state.csv.mockClear(); });
 const mount = () => render(<MemoryRouter><WarehouseStockTab /></MemoryRouter>);
 
 describe("Selezione ed errori inventario P0", () => {
@@ -181,4 +181,13 @@ it("Preleva articolo usa l’uscita completa anche quando il libero globale è z
     expect(await screen.findByTestId("uscita-aperta")).toHaveTextContent("Articolo 0");
     expect(screen.queryByText("Scarico Magazzino")).toBeNull();
   } finally { state.stock[0].quantity_available = previous; }
+});
+
+it("il cambio di azienda azzera la selezione precedente anche con gli stessi risultati in memoria",()=>{
+  const vista=mount();
+  fireEvent.click(screen.getByRole("checkbox",{name:"Seleziona tutti gli articoli di questa pagina"}));
+  expect(screen.getByText("50 selezionati in questa pagina")).toBeTruthy();
+  state.azienda="altra";
+  vista.rerender(<MemoryRouter><WarehouseStockTab /></MemoryRouter>);
+  expect(screen.queryByText(/selezionati in questa pagina/)).toBeNull();
 });

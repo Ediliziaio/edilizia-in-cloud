@@ -156,10 +156,11 @@ function StockItemDialogSession({
     }
   }
 
-  const invalidCost = canViewCosts && (!unitCost.trim() || !Number.isFinite(Number(unitCost)) || Number(unitCost) < 0);
+  const costoIncompleto = canViewCosts && !editingItem && registerCost && (!costPaidDate || !(Number(quantity) > 0) || !(Number(unitCost) > 0));
+  const invalidCost = costoIncompleto || canViewCosts && (!unitCost.trim() || !Number.isFinite(Number(unitCost)) || Number(unitCost) < 0);
   const invalidWarranty = !!defaultWarrantyMonths.trim() && (!Number.isSafeInteger(Number(defaultWarrantyMonths)) || Number(defaultWarrantyMonths) <= 0);
   const invalidQuantity = !quantity.trim() || !Number.isFinite(Number(quantity)) || Number(quantity) < 0 || ((trackingMode === "serialized" || (!!unit.trim() && unitaConsumoConfrontabile(unit) === "pz")) && !Number.isInteger(Number(quantity)));
-  const invalidMinimum = !minStockLevel.trim() || !Number.isFinite(Number(minStockLevel)) || Number(minStockLevel) < 0;
+  const invalidMinimum = !minStockLevel.trim() || !Number.isFinite(Number(minStockLevel)) || Number(minStockLevel) < 0 || (!editingItem && !Number.isInteger(Number(minStockLevel)));
   const handleSave = () => {
     if (isPending || !name.trim() || invalidQuantity || invalidMinimum || invalidCost || invalidWarranty) return;
     const warrantyMonthsNum = defaultWarrantyMonths.trim()
@@ -306,6 +307,7 @@ function StockItemDialogSession({
                 value={minStockLevel}
                 onChange={(e) => setMinStockLevel(e.target.value)}
               />
+              {invalidMinimum && <p role="alert" className="text-xs text-destructive">{t("Inserisci una soglia intera maggiore o uguale a zero.")}</p>}
             </div>
           </div>
 
@@ -451,6 +453,8 @@ function StockItemDialogSession({
                   {t("Registra costo acquisto nei Costi Aziendali")}
                 </Label>
               </div>
+              {registerCost && <p className="text-xs text-muted-foreground">{t("Il costo verrà segnato come pagato. Verifica che non sia già registrato da un ordine o una fattura.")}</p>}
+              {costoIncompleto && <p role="alert" className="text-xs text-destructive">{t("Indica quantità e costo unitario positivi e la data di pagamento.")}</p>}
               {registerCost && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <div className="space-y-1.5">

@@ -65,3 +65,18 @@ it("la garanzia obbligatoria mantiene il tracking serializzato e impedisce il ri
   fireEvent.click(screen.getByRole("button",{name:"Aggiungi"}));
   expect(save).toHaveBeenCalledWith(expect.objectContaining({requires_warranty:true,tracking_mode:"serialized"}));
 });
+
+it("un costo facoltativo richiede quantità e prezzo prima di salvare",()=>{
+  const save=vi.fn();
+  render(<StockItemDialog open onOpenChange={vi.fn()} onSave={save} canViewCosts />);
+  fireEvent.change(screen.getByPlaceholderText("Es: Motore tapparella"),{target:{value:"Cavo"}});
+  fireEvent.click(screen.getByRole("checkbox",{name:/Registra costo acquisto/}));
+  expect(screen.getByRole("button",{name:"Aggiungi"})).toBeDisabled();
+  expect(screen.getByText(/Indica quantità e costo/)).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Unità di misura"),{target:{value:"m"}});
+  const numeri=screen.getAllByRole("spinbutton");
+  fireEvent.change(numeri[0],{target:{value:"2.75"}});
+  fireEvent.change(numeri[1],{target:{value:"4"}});
+  fireEvent.click(screen.getByRole("button",{name:"Aggiungi"}));
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({quantity:2.75,unit_cost:4,registerCost:true}));
+});

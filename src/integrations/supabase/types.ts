@@ -176997,6 +176997,10 @@ export type Database = {
         }
         Returns: Json
       }
+      warehouse_salva_scheda_articolo: {
+        Args: { p_company_id: string; p_id: string; p_articolo: Json; p_costo?: Json; p_vista?: Json }
+        Returns: string
+      }
       warehouse_rettifica_giacenza: {
         Args: {
           p_note?: string
