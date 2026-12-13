@@ -1,6 +1,6 @@
 # Edilizia in Cloud · Verifica dei listini del 13 dicembre 2026
 
-**Report prima del rilascio.** Tutti i 35 casi di laboratorio sono passati. La sezione 6 indica i limiti di copertura ancora aperti. Lavoro sul ramo `codex/listini-1213`, base iniziale `57f4b4632`, aggiornato a `fd8e86988` di origin/main. La copia principale aveva modifiche indipendenti ed è stata lasciata intatta. Nessuna scrittura sui dati dei clienti per i collaudi. Le prove usano dati sintetici.
+**Report prima del rilascio.** Tutti i 35 casi di laboratorio sono passati. La sezione 6 indica i limiti di copertura ancora aperti. Lavoro sul ramo `codex/listini-1213`, base iniziale `57f4b4632`, aggiornato a `d4bd6395d` di origin/main. La copia principale aveva modifiche indipendenti ed è stata lasciata intatta. Nessuna scrittura sui dati dei clienti per i collaudi. Le prove usano dati sintetici.
 
 ## 1. Architettura e verifiche iniziali
 
@@ -109,7 +109,7 @@ Tutti i 35 casi sotto sono stati eseguiti nel laboratorio. È una sequenza con s
 
 ## 6. Vincoli per il rilascio e ripristino
 
-Dopo l’integrazione su main del registro canonico, Supabase mostra `FUNCTIONS_DEPLOYED` e `ACTIVE_HEALTHY`. Tutti i 6.979 identificativi remoti sono presenti nel codice, con le sole due migrazioni listini aggiuntive in locale. Non ripetere le migrazioni storiche. In precedenza il gestore dei branch riportava `MIGRATIONS_FAILED` su main già prima della pubblicazione di questi interventi. Lo stato non prova da solo un disservizio. Alcune definizioni remote differiscono dalle migrazioni locali, fra cui il controllo di accesso ai costi e il ricalcolo del previsto. Gli altri ambienti individuati sono dedicati ad attività differenti. Non è stato impiegato alcun dato cliente per le prove di scrittura.
+Dopo l’integrazione su main del registro canonico, Supabase mostra `FUNCTIONS_DEPLOYED` e `ACTIVE_HEALTHY`. Tutti i 6.981 identificativi remoti sono presenti nel codice, con le sole due migrazioni listini aggiuntive in locale. Non ripetere le migrazioni storiche. In precedenza il gestore dei branch riportava `MIGRATIONS_FAILED` su main già prima della pubblicazione di questi interventi. Lo stato non prova da solo un disservizio. Alcune definizioni remote differiscono dalle migrazioni locali, fra cui il controllo di accesso ai costi e il ricalcolo del previsto. Gli altri ambienti individuati sono dedicati ad attività differenti. Non è stato impiegato alcun dato cliente per le prove di scrittura.
 
 1. Ricostruire un ambiente isolato completo allineato alla versione remota. Verificare lo storico di migrazioni, confrontare definizioni, dipendenze, privilegi e policy. Salvare le definizioni precedenti delle due funzioni con owner e grant, e predisporre un punto di ripristino.
 2. Applicare prima `20291213110000_listino_ditta_atomico.sql` e poi `20291213111000_prezzo_commessa_unita_e_ambiguita.sql`. Entrambe sostituiscono funzioni. Non eseguono riscritture massive delle tabelle. La seconda dipende dalle funzioni di normalizzazione esistenti. Verificare compatibilità dei client precedenti e ruolo dei chiamanti.
@@ -121,6 +121,8 @@ Rimangono inoltre da verificare la disponibilità e le licenze dei prezzari DEI,
 ## 7. Registro delle prove e decisioni
 
 ### Verifiche prima della pubblicazione
+
+La [CI del candidato b293460be](https://github.com/Ediliziaio/edilizia-in-cloud/actions/runs/49085699557) ha superato i 22 controlli dopo l'aggiornamento dei dizionari. Nel frattempo il registro Supabase ha acquisito le due migrazioni sulle paghe `20291213100000` e `20291213101000`. Il collaudo con 6.983 migrazioni e 35 scenari ha superato anche questa configurazione. Il ramo ha poi integrato i due file da main, dopo la fusione della PR 360. L'unica differenza tra le definizioni SQL confrontate riguardava i timeout della sessione di applicazione. Le uniche migrazioni aggiunte dai listini rispetto a main restano `20291213110000` e `20291213111000`.
 
 La [CI del candidato 52716b082](https://github.com/Ediliziaio/edilizia-in-cloud/actions/runs/49083857620) ha superato tutti i 22 controlli, inclusi il preventivatore e la ricostruzione delle migrazioni. I due deploy non sono previsti sui tag di verifica. L’integrazione successiva di main ha aggiornato una riga per ciascuno degli otto dizionari senza modificare la logica applicativa.
 
@@ -201,7 +203,7 @@ La prima esecuzione della build ha trovato occupata la porta 4173. Una prova sul
 
 ## 8. File modificati
 
-Elenco dei 58 file di codice, database e prova rispetto a `fd8e86988`, oltre a questo report.
+Elenco dei 58 file di codice, database e prova rispetto a `d4bd6395d`, oltre a questo report.
 
 - `scripts/fixtures/commesse-storage-piani-statici.sql`
 - `scripts/prova-simulatore-listini.mjs`
