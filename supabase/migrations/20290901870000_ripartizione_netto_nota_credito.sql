@@ -1,12 +1,15 @@
--- Ripartizione di una fattura al netto delle note di credito collegate.
--- Non ricreare la RPC pubblica quando instrada alle due implementazioni commerciali.
--- Usa i nomi del catalogo locale, senza incorporare gli OID del server di origine.
-do $upgrade$
+-- Ripartizione al netto delle note di credito collegate.
+-- I suffissi delle funzioni private dipendono dagli OID assegnati alla creazione.
+-- Cambia solo il corpo delle implementazioni, conservando accessi e instradamento.
+do $ripristino$
 declare
-  sig regprocedure := 'public.fattura_collega_commesse(uuid,jsonb,numeric,jsonb)'::regprocedure;
-  base record; f record; after_fn record;
-  names oid[]; native_oid oid; rls_oid oid; suffix text; definition text; canonical text; n_registry integer;
-  body constant text := $body$
+  api regprocedure := 'public.fattura_collega_commesse(uuid,jsonb,numeric,jsonb)'::regprocedure;
+  instradamento text;
+  suffisso text;
+  firma regprocedure;
+  firme regprocedure[];
+  vecchio text;
+  nuovo text := $corpo$
 declare
   f record; v_costo record; v_cost_id uuid; v_base numeric; v_tot numeric; v_n int; v_ordini int; v_quote jsonb; v_altri_documenti int; v_note_collegate int;
   v_mag numeric := greatest(coalesce(p_magazzino, 0), 0);
@@ -115,40 +118,31 @@ begin
                             'company_cost_id', v_cost_id, 'quote', v_n,
                             'magazzino', round(v_mag, 2));
 end
-$body$;
+$corpo$;
 begin
-  SELECT * INTO STRICT base FROM pg_proc WHERE oid=sig;
-  names:=ARRAY[base.oid];native_oid:=NULL;rls_oid:=NULL;
-  IF NOT base.prosecdef THEN
-    SELECT m[1] INTO suffix FROM regexp_matches(base.prosrc,'private[.]commercial_rls_rpc_([0-9]+)[(]') m;
-    IF suffix IS NULL OR position('private.commercial_rpc_restricted(' IN base.prosrc)=0 THEN
-      RAISE EXCEPTION 'EIC_PRICE_RPC_DISPATCH %',sig;
-    END IF;
-    SELECT oid INTO native_oid FROM pg_proc WHERE pronamespace='private'::regnamespace
-     AND proname='commercial_raw_rpc_'||suffix AND proargtypes=base.proargtypes AND prosecdef;
-    SELECT oid INTO rls_oid FROM pg_proc WHERE pronamespace='private'::regnamespace
-     AND proname='commercial_rls_rpc_'||suffix AND proargtypes=base.proargtypes AND NOT prosecdef;
-    IF native_oid IS NULL OR rls_oid IS NULL THEN RAISE EXCEPTION 'EIC_PRICE_RPC_IMPLEMENTATION %',sig;END IF;
-    names:=ARRAY[native_oid,rls_oid];
-  END IF;
-  FOR f IN SELECT * FROM pg_proc WHERE oid=ANY(names) ORDER BY oid LOOP
-    IF md5(f.prosrc)='fdbcb3be635eb8a5bb7046e4da50a27b' THEN CONTINUE;END IF;
-    IF md5(f.prosrc)<>'85b317db29dd7acaf8ac78b0178f3e61' THEN RAISE EXCEPTION 'EIC_PRICE_RPC_UNREVIEWED %',f.oid::regprocedure;END IF;
-    definition:=pg_get_functiondef(f.oid);
-    IF cardinality(string_to_array(definition,f.prosrc))<>2 THEN RAISE EXCEPTION 'EIC_PRICE_RPC_DEFINITION %',sig;END IF;
-    EXECUTE replace(definition,f.prosrc,body);
-    SELECT * INTO STRICT after_fn FROM pg_proc WHERE oid=f.oid;
-    IF md5(after_fn.prosrc)<>'fdbcb3be635eb8a5bb7046e4da50a27b' OR (to_jsonb(f)-'prosrc') IS DISTINCT FROM (to_jsonb(after_fn)-'prosrc') THEN
-      RAISE EXCEPTION 'EIC_PRICE_RPC_METADATA %',sig;
-    END IF;
-  END LOOP;
-  -- Aggiorna anche la definizione usata dalla rigenerazione dei controlli commerciali.
-  IF native_oid IS NOT NULL AND to_regclass('private.commercial_rpc_versions') IS NOT NULL THEN
-    SELECT count(*) INTO n_registry FROM private.commercial_rpc_versions v WHERE to_regprocedure(v.signature)=sig AND v.implementation='conditional_invoker';
-    IF n_registry<>1 THEN RAISE EXCEPTION 'EIC_PRICE_RPC_REGISTRY %',sig;END IF;
-    SELECT replace(pg_get_functiondef(p.oid),'FUNCTION private.'||p.proname||'(', 'FUNCTION public.'||base.proname||'(')
-     INTO canonical FROM pg_proc p WHERE p.oid=native_oid;
-    IF position('FUNCTION public.'||base.proname||'(' IN canonical)=0 THEN RAISE EXCEPTION 'EIC_PRICE_RPC_CANONICAL %',sig;END IF;
-    UPDATE private.commercial_rpc_versions v SET original_definition=canonical WHERE to_regprocedure(v.signature)=sig AND v.original_definition IS DISTINCT FROM canonical;
-  END IF;
-end $upgrade$;
+  select prosrc into strict instradamento from pg_proc where oid = api;
+  suffisso := substring(instradamento from 'private[.]commercial_rls_rpc_([0-9]+)');
+  if suffisso is not null then
+    if position('commercial_guard_rpc_' || suffisso in instradamento) = 0 then
+      raise exception 'Instradamento RPC non riconosciuto per %', api;
+    end if;
+    firme := array[
+      ('private.commercial_raw_rpc_' || suffisso || '(uuid,jsonb,numeric,jsonb)')::regprocedure,
+      ('private.commercial_rls_rpc_' || suffisso || '(uuid,jsonb,numeric,jsonb)')::regprocedure
+    ];
+  elsif instradamento like '%commercial_%' or instradamento not like '%public.fatture_ricevute%' then
+    raise exception 'Implementazione non riconosciuta per %', api;
+  else
+    firme := array[api];
+  end if;
+  foreach firma in array firme loop
+    select prosrc into strict vecchio from pg_proc where oid = firma;
+    if vecchio is distinct from nuovo then
+      execute replace(pg_get_functiondef(firma), vecchio, nuovo);
+      if (select prosrc from pg_proc where oid = firma) is distinct from nuovo then
+        raise exception 'Corpo non aggiornato per %', firma;
+      end if;
+    end if;
+  end loop;
+end
+$ripristino$;

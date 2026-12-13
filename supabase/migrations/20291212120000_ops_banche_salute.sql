@@ -1,4 +1,3 @@
--- Ripristino dal registro Supabase. Non riapplicare alle basi che hanno già questa versione.
 create or replace function public.ops_banche_salute()
 returns table(azienda text, problema text, dettaglio text)
 language sql

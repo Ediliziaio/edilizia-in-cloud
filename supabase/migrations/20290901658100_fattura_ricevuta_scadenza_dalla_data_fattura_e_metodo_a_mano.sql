@@ -1,4 +1,3 @@
--- Ripristino dal registro Supabase. Non riapplicare alle basi che hanno già questa versione.
 create or replace function public.crea_rate_fornitore(p_cost uuid, p_fattura uuid)
 returns integer
 language plpgsql

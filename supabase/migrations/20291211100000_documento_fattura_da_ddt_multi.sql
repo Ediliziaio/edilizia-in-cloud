@@ -1,4 +1,3 @@
--- Ripristino dal registro Supabase. Non riapplicare alle basi che hanno già questa versione.
 create or replace function public.documento_fattura_da_ddt_multi(
   p_company_id uuid, p_ddt_ids uuid[], p_dati jsonb
 ) returns jsonb
