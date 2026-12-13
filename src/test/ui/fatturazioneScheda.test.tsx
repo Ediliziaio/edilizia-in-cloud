@@ -274,8 +274,8 @@ describe("la pagina ha solo impostazioni che le fatture leggono", () => {
     vai("/x?sezione=pdf");
     expect(screen.queryByText("Font")).toBeNull();
     expect(screen.queryByText("Testi Predefiniti")).toBeNull();
-    expect(screen.getByText("Colore delle fatture")).toBeInTheDocument();
-    expect(screen.getByText("Anteprima")).toBeInTheDocument();
+    expect(screen.getByText("Colore di titoli e righe")).toBeInTheDocument();
+    expect(screen.getByText("Anteprima con dati di esempio")).toBeInTheDocument();
   });
 
   it("scheda Conto e pagamenti: un solo conto, senza «Nuovo conto» né termini di pagamento", () => {
@@ -460,14 +460,14 @@ describe("il logo, la testata, l'indirizzo e le modifiche non salvate", () => {
     );
     expect(screen.getByText("Dati Aziendali")).toBeInTheDocument();
     fireEvent.click(screen.getByText("vai alla scheda Aspetto"));
-    expect(await screen.findByText("Colore delle fatture")).toBeInTheDocument();
+    expect(await screen.findByText("Colore di titoli e righe")).toBeInTheDocument();
     expect(screen.queryByText("Dati Aziendali")).toBeNull();
   });
 
   it("cambiando scheda l'indirizzo la segue: ricaricando si resta dov'eri", () => {
     vai();
     apriScheda("Aspetto");
-    expect(screen.getByText("Colore delle fatture")).toBeInTheDocument();
+    expect(screen.getByText("Colore di titoli e righe")).toBeInTheDocument();
   });
 
   it("una scheda che non esiste («aliquote», un vecchio indirizzo) apre la prima", () => {
@@ -477,7 +477,7 @@ describe("il logo, la testata, l'indirizzo e le modifiche non salvate", () => {
 
   it("l'anteprima mostra il numero vero: il prossimo che uscirà", () => {
     vai("/x?sezione=pdf");
-    expect(screen.getByText(new RegExp(`N° FT-${new Date().getFullYear()}-0042`))).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`FT-${new Date().getFullYear()}-0042`))).toBeInTheDocument();
     expect(screen.queryByText(/FT-2026-0001/)).toBeNull();
   });
 
@@ -503,6 +503,9 @@ describe("le schede con più campi hanno le etichette collegate", () => {
   });
   it("Aspetto: i pallini del colore hanno un nome", () => {
     vai("/x?sezione=pdf");
-    expect(screen.getByRole("button", { name: "Colore #0ea5e9" })).toBeInTheDocument();
+    const azzurro=screen.getByRole("button", { name: "Azzurro" });
+    expect(azzurro).toHaveStyle({backgroundColor:"#0ea5e9"});
+    fireEvent.click(azzurro);
+    expect(azzurro).toHaveAttribute("aria-pressed","true");
   });
 });

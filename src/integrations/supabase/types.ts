@@ -17166,6 +17166,7 @@ export type Database = {
           created_at: string
           currency: string
           current_balance: number | null
+          distyra_completa_al: string | null
           display_name: string | null
           external_account_id: string
           iban: string | null
@@ -17187,6 +17188,7 @@ export type Database = {
           created_at?: string
           currency?: string
           current_balance?: number | null
+          distyra_completa_al?: string | null
           display_name?: string | null
           external_account_id: string
           iban?: string | null
@@ -17208,6 +17210,7 @@ export type Database = {
           created_at?: string
           currency?: string
           current_balance?: number | null
+          distyra_completa_al?: string | null
           display_name?: string | null
           external_account_id?: string
           iban?: string | null
@@ -52080,6 +52083,7 @@ export type Database = {
       }
       fatture_ricevute: {
         Row: {
+          saldo_da_rate_il: string | null
           aggancio_oda_manuale: boolean
           ai_classificata_at: string | null
           ai_classify_model: string | null
@@ -52167,6 +52171,7 @@ export type Database = {
           xml_url: string | null
         }
         Insert: {
+          saldo_da_rate_il?: string | null
           aggancio_oda_manuale?: boolean
           ai_classificata_at?: string | null
           ai_classify_model?: string | null
@@ -52254,6 +52259,7 @@ export type Database = {
           xml_url?: string | null
         }
         Update: {
+          saldo_da_rate_il?: string | null
           aggancio_oda_manuale?: boolean
           ai_classificata_at?: string | null
           ai_classify_model?: string | null
@@ -108735,6 +108741,7 @@ export type Database = {
       }
       rate_fornitori: {
         Row: {
+          stato_prima_prove: string | null
           company_cost_id: string
           company_id: string
           created_at: string
@@ -108754,6 +108761,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          stato_prima_prove?: string | null
           company_cost_id: string
           company_id: string
           created_at?: string
@@ -108773,6 +108781,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          stato_prima_prove?: string | null
           company_cost_id?: string
           company_id?: string
           created_at?: string

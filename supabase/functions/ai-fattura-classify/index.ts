@@ -28,13 +28,16 @@
  * ES256 degli utenti prima del codice — il pulsante rispondeva 401 a tutti.
  */
 
+import { esclusioniValide, stessaVersione } from "../../../shared/finance/classificazioneLotti.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
+import { bloccoScritturaAnalisiDocumentale } from "../_shared/accessoAnalisiDocumentale.ts";
+import { verificaPermessoAzienda } from "../_shared/permessoAzienda.ts";
 import { gateAiPayment } from "../_shared/requirePaymentMethod.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { aiRouterComplete } from "../_shared/aiRouter.ts";
 import { rimborsaAddebitoAi } from "../_shared/rimborsoAi.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
-import { commessaFinale, decidiClassificazione } from "../_shared/regolePrimaDellAi.ts";
+import { commessaFinale, decidiClassificazione, coperturaClassificazione } from "../_shared/regolePrimaDellAi.ts";
 import { commessaDaRegole } from "../_shared/commessaFatturaRegole.ts";
 import { corpoXmlFattura, leggiRiferimentiFattura, testiRiferimentiFattura } from "../../../shared/acquisti/riferimentiFattura.ts";
 import { esitoDaRisultatoRouter, registraEsitoLavoroAi } from "../_shared/esitoLavoroAi.ts";
@@ -112,6 +115,7 @@ interface ClassifiedFattura {
   order_match_confidenza: number;
   ai_riassunto: string;
   error?: string;
+  costo_da_verificare?: boolean;
   /** «regole» se la commessa l'hanno data CUP/CIG/codice e il modello non è servito. */
   fonte?: "ai" | "regole";
   order_motivo?: string | null;
@@ -120,7 +124,7 @@ interface ClassifiedFattura {
 async function classifyOne(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: any, fattura: AnyObj, openOrders: AnyObj[],
-  companyId: string, userId: string,
+  companyId: string, userId: string, puoAggiornareCosti: boolean,
 ): Promise<{ result: ClassifiedFattura; modelUsed: string; tokens: number; cost: number }> {
   const { regola, proposta, conflitto } = await commessaDaRegole(supabase, {
     id: fattura.id, company_id: companyId, fornitore_id: fattura.fornitore_id ?? null,
@@ -130,18 +134,22 @@ async function classifyOne(
     console.warn("[ai-fattura-classify] riferimenti non verificati", error);
     return { regola: null, proposta: null, conflitto: { conflitto: "Verifica dei riferimenti da riprovare", richiedeScelta: true } };
   });
+  const campione = coperturaClassificazione(fattura.righe, openOrders);
+  const verifica = conflitto || (!regola && !proposta && campione.avviso
+    ? { conflitto: campione.avviso, richiedeScelta: true } : null);
   const decisione = decidiClassificazione(regola, fattura.categoria_ai);
   // Conflitto fra i documenti e categoria già nota: l'AI non servirebbe a niente (la sua commessa
   // verrebbe scartata). Si scrive il conflitto, senza proposta, e decide una persona.
-  const conflittoSenzaAi = !!conflitto && !!String(fattura.categoria_ai ?? "").trim();
+  const conflittoSenzaAi = !!verifica && !!String(fattura.categoria_ai ?? "").trim();
   if ((!decisione.chiamaAi && regola) || conflittoSenzaAi || (proposta && !!String(fattura.categoria_ai ?? "").trim())) {
-    const finale = commessaFinale(regola, { orderId: null, confidenza: 0 }, conflitto, proposta);
-    await supabase
+    const finale = commessaFinale(regola, { orderId: null, confidenza: 0 }, verifica, proposta);
+    const { error: erroreRegola } = await stessaVersione(supabase
       .from("fatture_ricevute")
       .update({ order_id_suggerito: finale.orderId, order_match_confidenza: finale.confidenza, order_suggerito_motivo: finale.motivo })
-      .eq("id", fattura.id);
+      .eq("company_id", companyId).eq("id", fattura.id), fattura).select("id").single();
+    if (erroreRegola) throw new Error("Impossibile salvare la verifica della commessa.");
     await registraEsitoLavoroAi(supabase, {
-      companyId, flusso: "fattura_classifica", chiave: fattura.id, esito: conflitto ? "eccezione" : "senza_ai", motivo: finale.motivo,
+      companyId, flusso: "fattura_classifica", chiave: fattura.id, esito: verifica ? "eccezione" : "senza_ai", motivo: finale.motivo,
     });
     return {
       result: {
@@ -170,7 +178,8 @@ async function classifyOne(
       imponibile: fattura.imponibile_totale,
       totale: fattura.totale_documento,
       tipo_doc: fattura.tipo_documento,
-      righe: Array.isArray(fattura.righe) ? fattura.righe.slice(0, 15) : null,
+      righe: campione.righe,
+      copertura: campione.avviso,
       note: fattura.note,
       riferimenti_testuali: testiRiferimentiFattura(leggiRiferimentiFattura(fattura.xml_raw ?? "", fattura.indice_corpo ?? 0)),
     },
@@ -198,7 +207,7 @@ async function classifyOne(
     fattura.righe ?? null,
     fattura.note ?? null,
     fattura.xml_raw ? corpoXmlFattura(fattura.xml_raw, fattura.indice_corpo ?? 0) : null,
-    openOrders.map((o) => o.id),
+    "copertura-v2", payload.ordini_aperti, campione.avviso,
   ]);
   const aiResult = await aiRouterComplete({
     supabase,
@@ -233,22 +242,24 @@ async function classifyOne(
     throw new Error("AI returned invalid JSON");
   }
 
-  // Validate categoria
-  let cat = String(parsed.categoria_ai ?? "altro").toLowerCase();
-  if (!CATEGORIE_VALIDE.includes(cat)) cat = "altro";
+  const cat = typeof parsed?.categoria_ai === "string" ? parsed.categoria_ai.trim().toLowerCase() : "";
+  if (!CATEGORIE_VALIDE.includes(cat)) {
+    await rimborsaAddebitoAi(supabase, { ledgerId: aiResult.ledgerId, motivo: "categoria assente o non valida" });
+    throw new Error("Classificazione senza categoria valida.");
+  }
 
-  const confClamp = Math.max(0, Math.min(1, Number(parsed.confidenza) || 0));
+  const confClamp = Math.max(0, Math.min(campione.righeEscluse ? 0.49 : 1, Number(parsed.confidenza) || 0));
   const orderConf = Math.max(0, Math.min(1, Number(parsed.order_match_confidenza) || 0));
   // Validate order_id_match exists in openOrders
   let orderMatchAi: string | null = parsed.order_id_match ?? null;
-  if (orderMatchAi && !openOrders.some((o) => o.id === orderMatchAi)) {
+  if (orderMatchAi && !payload.ordini_aperti.some((o) => o.id === orderMatchAi)) {
     orderMatchAi = null;
   }
-  const commessa = commessaFinale(regola, { orderId: orderMatchAi, confidenza: orderConf }, conflitto, proposta);
+  const commessa = commessaFinale(regola, { orderId: orderMatchAi, confidenza: orderConf }, verifica, proposta);
   const orderMatch = commessa.orderId;
 
   // Persist. Se il salvataggio fallisce l'azienda non riceve niente: si rimborsa.
-  const { data: contoSalvato, error: erroreSalvataggio } = await supabase
+  const { data: contoSalvato, error: erroreSalvataggio } = await stessaVersione(supabase
     .from("fatture_ricevute")
     .update({
       categoria_ai: cat,
@@ -261,7 +272,7 @@ async function classifyOne(
       ai_classificata_at: new Date().toISOString(),
       ai_classify_model: aiResult.modelUsed,
     })
-    .eq("id", fattura.id)
+    .eq("company_id", companyId).eq("id", fattura.id), fattura)
     .select("categoria_ai,sottocategoria_ai,categoria_confidenza,conto_costo_origine")
     .single();
   if (erroreSalvataggio) {
@@ -269,21 +280,24 @@ async function classifyOne(
     throw new Error(`Salvataggio della classificazione fallito: ${erroreSalvataggio.message}`);
   }
 
-  // Il costo nasce quando si contabilizza la fattura, e in quel momento prende
-  // `categoria_ai` — ma se la fattura viene classificata DOPO (com'e' normale
-  // per uno storico importato in blocco) il costo resta con la categoria di
-  // ripiego e il controllo di gestione non vede nulla di quanto appena capito.
-  // Qui si allinea: la classificazione arriva fino al costo, non si ferma alla
-  // fattura.
+  // Una categoria già valorizzata può provenire da una scelta manuale.
+  // Non attribuire al modello la proprietà di un valore di origine incerta.
+  let verificaCosto = false;
   if (fattura.company_cost_id && !contoSalvato.conto_costo_origine) {
-    await supabase
-      .from("company_costs")
-      .update({ category: cat, updated_at: new Date().toISOString() })
-      .eq("id", fattura.company_cost_id);
+    verificaCosto = true;
+    if (puoAggiornareCosti && !campione.righeEscluse) {
+      const { data: aggiornato, error: erroreCosto } = await supabase
+        .from("company_costs")
+        .update({ category: cat, updated_at: new Date().toISOString() })
+        .eq("company_id", companyId).eq("id", fattura.company_cost_id)
+        .is("category", null).select("id").maybeSingle();
+      verificaCosto = !!erroreCosto || !aggiornato;
+    }
   }
 
   return {
     result: {
+      costo_da_verificare: verificaCosto,
       fattura_id: fattura.id,
       categoria_ai: String(contoSalvato.categoria_ai ?? cat),
       sottocategoria_ai: String(contoSalvato.sottocategoria_ai ?? ""),
@@ -316,17 +330,29 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({}));
     const {
       fattura_id, fattura_ids, company_id,
-      classify_unclassified, limit,
+      classify_unclassified, limit, escluse = [],
     } = body as {
       fattura_id?: string;
       fattura_ids?: string[];
       company_id?: string;
       classify_unclassified?: boolean;
       limit?: number;
+      escluse?: string[];
     };
 
     if (!company_id) return errorResponse("company_id obbligatorio", 400, cors);
     await requireCompanyAccess(supabaseAdmin, userId, company_id, cors);
+
+    const blocco = await bloccoScritturaAnalisiDocumentale(req, company_id, cors);
+    if (blocco) return blocco;
+    try {
+      await verificaPermessoAzienda(supabaseAdmin, userId, company_id, ["can_view_billing"], "classificare le fatture");
+    } catch {
+      return errorResponse("Permesso di classificazione non verificato.", 403, cors);
+    }
+    const puoAggiornareCosti = await verificaPermessoAzienda(
+      supabaseAdmin, userId, company_id, ["can_view_costs", "can_manage_purchasing"], "aggiornare i costi",
+    ).then(() => true, () => false);
 
     // Gate carta (audit AI 2026-06): strumento a costo senza controllo pagamento.
     const paymentBlock = await gateAiPayment(supabaseAdmin, company_id, cors);
@@ -335,13 +361,17 @@ Deno.serve(async (req: Request) => {
     // Build target list
     let ids: string[] = [];
     if (classify_unclassified) {
-      const { data: unclass } = await supabaseAdmin
+      if (!esclusioniValide(escluse)) return errorResponse("Esclusioni non valide", 400, cors);
+      let coda = supabaseAdmin
         .from("fatture_ricevute")
         .select("id")
         .eq("company_id", company_id)
-        .is("categoria_ai", null)
+        .is("categoria_ai", null);
+      if (escluse.length) coda = coda.not("id", "in", "(" + escluse.join(",") + ")");
+      const { data: unclass, error: erroreCoda } = await coda
         .order("data_fattura", { ascending: false })
         .limit(Math.min(50, Math.max(1, Number(limit ?? 30))));
+      if (erroreCoda) throw Error("Lettura della coda di classificazione fallita.");
       ids = (unclass ?? []).map((r: AnyObj) => r.id);
     } else if (fattura_ids && fattura_ids.length > 0) {
       ids = fattura_ids.slice(0, 30);
@@ -356,7 +386,7 @@ Deno.serve(async (req: Request) => {
     // Fetch fatture
     const { data: fatture, error: fetchErr } = await supabaseAdmin
       .from("fatture_ricevute")
-      .select("id, cedente_ragione_sociale, cedente_piva, numero_fattura, data_fattura, imponibile_totale, totale_documento, tipo_documento, righe, note, company_cost_id, xml_raw, indice_corpo, fornitore_id, categoria_ai, sottocategoria_ai, categoria_confidenza, ai_riassunto")
+      .select("id, cedente_ragione_sociale, cedente_piva, numero_fattura, data_fattura, imponibile_totale, totale_documento, tipo_documento, righe, note, company_cost_id, xml_raw, indice_corpo, fornitore_id, categoria_ai, sottocategoria_ai, categoria_confidenza, ai_riassunto, updated_at, conto_costo_origine, order_id_suggerito, ai_classificata_at")
       .eq("company_id", company_id)
       .in("id", ids);
     if (fetchErr) return errorResponse(`Fetch error: ${fetchErr.message}`, 500, cors);
@@ -369,7 +399,7 @@ Deno.serve(async (req: Request) => {
     // appartengono, poteva non esserci affatto. Risultato misurato il 16/11/2026 su URBAN VISION:
     // 0 suggerimenti su 38 fatture importate. Ora: niente cancellate, ordine stabile, e prima le
     // operazioni (commesse generali), poi le commesse normali, poi le unità.
-    const { data: ordiniGrezzi } = await supabaseAdmin
+    const { data: ordiniGrezzi, error: erroreOrdini } = await supabaseAdmin
       .from("orders")
       .select("id, order_code, client_name, client_company, description, indirizzo_lavori, work_address, client_address, commessa_generale_id, created_at")
       .eq("company_id", company_id)
@@ -377,10 +407,11 @@ Deno.serve(async (req: Request) => {
       .in("status", ["active", "confermato", "in_corso", "in_lavorazione", "nuovo"])
       .order("created_at", { ascending: false })
       .limit(400);
-    const { data: generaliRighe } = await supabaseAdmin
+    const { data: generaliRighe, error: erroreGenerali } = await supabaseAdmin
       .from("commesse_generali")
       .select("order_id")
       .eq("company_id", company_id);
+    if (erroreOrdini || erroreGenerali) throw new Error("Lettura incompleta delle commesse. Riprova.");
     const idGenerali = new Set(((generaliRighe ?? []) as AnyObj[]).map((g) => String(g.order_id)));
     const tipoDi = (o: AnyObj) =>
       idGenerali.has(String(o.id)) ? "operazione" : o.commessa_generale_id ? "unita_o_lotto" : "commessa";
@@ -395,8 +426,9 @@ Deno.serve(async (req: Request) => {
     let lastModel = "";
 
     for (const f of (fatture ?? []) as AnyObj[]) {
+      if (classify_unclassified && f.categoria_ai != null) continue;
       try {
-        const r = await classifyOne(supabaseAdmin, f, (openOrders ?? []) as AnyObj[], company_id, userId);
+        const r = await classifyOne(supabaseAdmin, f, (openOrders ?? []) as AnyObj[], company_id, userId, puoAggiornareCosti);
         results.push(r.result);
         totTokens += r.tokens;
         totCost += r.cost;

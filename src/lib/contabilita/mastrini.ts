@@ -4,8 +4,8 @@
  * Il mastrino di un conto: i suoi movimenti in ordine di data col saldo progressivo.
  * Il partitario: lo stesso conto (clienti, fornitori) diviso per soggetto, perché
  * «Crediti verso clienti» è un conto solo e lo studio chiede «quanto ci deve Rossi».
- * Il soggetto è la descrizione della riga: le scritture dai documenti ci mettono la
- * ragione sociale del cliente o del fornitore.
+ * La chiave documentale prevale sulla descrizione della riga. I movimenti
+ * senza anagrafica restano distinti dai soggetti identificati.
  */
 import { htmlDocumentoContabile, type AziendaIntestazione } from "./documentoContabile";
 import { periodoInLettere } from "./registroPrimaNota";
@@ -40,7 +40,7 @@ export function mastrino(scritture: readonly Scrittura[], contoId: string, sogge
     for (const r of [...(s.contabilita_righe ?? [])].sort((a, b) => a.riga - b.riga)) {
       if (r.conto_id !== contoId) continue;
       const descrizione = r.descrizione ?? s.descrizione ?? "";
-      if (soggetto !== undefined && chiaveSoggetto(descrizione) !== soggetto) continue;
+      if (soggetto !== undefined && chiavePartita(s, r.riga) !== soggetto) continue;
       dare += cent(r.dare);
       avere += cent(r.avere);
       movimenti.push({
@@ -77,7 +77,16 @@ export function chiaveSoggetto(descrizione: string | null | undefined): string {
   return pulita || "SENZA NOME";
 }
 
+function chiavePartita(s: Scrittura, riga: number) {
+  if (s.soggetto_id) return "id:" + s.soggetto_id;
+  // Se il documento non è visibile non dedurre l'identità dal nome.
+  if (s.origine_id) return "origine:" + s.origine + ":" + s.origine_id;
+  return "riga:" + s.id + ":" + riga;
+}
+
 export interface Partita {
+  chiave: string;
+  identificata: boolean;
   soggetto: string;
   dare: number;
   avere: number;
@@ -88,12 +97,13 @@ export interface Partita {
 
 /** Il conto diviso per soggetto: dal saldo più grande (in valore assoluto) al più piccolo. */
 export function partitario(scritture: readonly Scrittura[], contoId: string): Partita[] {
-  const perSoggetto = new Map<string, { dare: number; avere: number; movimenti: number; ultimo: string }>();
+  const perSoggetto = new Map<string, { nome: string; identificata: boolean; dare: number; avere: number; movimenti: number; ultimo: string }>();
   for (const s of scritture) {
     for (const r of s.contabilita_righe ?? []) {
       if (r.conto_id !== contoId) continue;
-      const k = chiaveSoggetto(r.descrizione ?? s.descrizione);
-      const p = perSoggetto.get(k) ?? { dare: 0, avere: 0, movimenti: 0, ultimo: "" };
+      const testo = r.descrizione ?? s.descrizione ?? "";
+      const k = chiavePartita(s, r.riga);
+      const p = perSoggetto.get(k) ?? { nome: chiaveSoggetto(testo), identificata: !!s.soggetto_id, dare: 0, avere: 0, movimenti: 0, ultimo: "" };
       p.dare += cent(r.dare);
       p.avere += cent(r.avere);
       p.movimenti += 1;
@@ -101,9 +111,12 @@ export function partitario(scritture: readonly Scrittura[], contoId: string): Pa
       perSoggetto.set(k, p);
     }
   }
+  const nomi = new Map<string,number>();
+  for (const p of perSoggetto.values()) nomi.set(p.nome,(nomi.get(p.nome) ?? 0)+1);
   return [...perSoggetto.entries()]
-    .map(([soggetto, p]) => ({
-      soggetto, dare: p.dare / 100, avere: p.avere / 100, saldo: (p.dare - p.avere) / 100, movimenti: p.movimenti, ultimo: p.ultimo,
+    .map(([chiave, p]) => ({
+      chiave, identificata:p.identificata,
+      soggetto: (nomi.get(p.nome) ?? 0)>1 ? p.nome+" · "+chiave.slice(-8) : p.nome, dare: p.dare / 100, avere: p.avere / 100, saldo: (p.dare - p.avere) / 100, movimenti: p.movimenti, ultimo: p.ultimo,
     }))
     .sort((a, b) => Math.abs(b.saldo) - Math.abs(a.saldo) || a.soggetto.localeCompare(b.soggetto));
 }
@@ -127,10 +140,11 @@ export function htmlMastrino(d: {
   numeri?: ReadonlyMap<string, number>;
   conto: ContoContabile;
   soggetto?: string;
+  chiaveSoggetto?: string;
   dal: string;
   al: string;
 }): string {
-  const m = mastrino(d.scritture, d.conto.id, d.soggetto, d.numeri);
+  const m = mastrino(d.scritture, d.conto.id, d.chiaveSoggetto ?? d.soggetto, d.numeri);
   return htmlDocumentoContabile<MovimentoMastrino>({
     titolo: d.soggetto ? `Scheda ${d.soggetto}` : `Mastrino ${d.conto.codice}`,
     periodo: periodoInLettere(d.dal, d.al),

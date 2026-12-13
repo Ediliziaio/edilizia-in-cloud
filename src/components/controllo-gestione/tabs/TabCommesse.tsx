@@ -8,6 +8,7 @@
  *  • Filtro per stato (tutti / in corso / completate)
  */
 
+import { scenarioCantiere } from "@/lib/controlloGestione/scenarioCantiere";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -301,6 +302,7 @@ export function TabCommesse({ anno }: Props) {
         )}
       </div>
 
+      {righe.length > 0 && <SimulaCosti key={q.data.meta?.company_id + "-" + anno + filter} righe={righe} />}
       {isMobile && righe.length > 0 && (
         <ul className="divide-y overflow-hidden rounded-xl border bg-card">
           {righe.map((r) => (
@@ -675,5 +677,45 @@ function KPIMini({
         {sub && <p className="text-[11px] text-muted-foreground max-sm:hidden">{sub}</p>}
       </CardContent>
     </Card>
+  );
+}
+
+function SimulaCosti({ righe }: { righe: CommessaRiga[] }) {
+  const [id, scegli] = useState("");
+  const [impegni, setImpegni] = useState("");
+  const [altri, setAltri] = useState("");
+  const base = righe.find(r => r.id === id);
+  const stima = base && scenarioCantiere(base, impegni, altri);
+  return (
+    <details className="space-y-3 rounded-2xl border p-4 text-sm">
+      <summary className="cursor-pointer font-medium">Simula il costo a finire</summary>
+      <p>La simulazione resta su questo dispositivo e si azzera cambiando cantiere. Usa la stessa base IVA del consuntivo.</p>
+      <label className="block">Cantiere
+        <select className="mt-1 block w-full rounded-md border bg-background p-2" value={id}
+          onChange={e => { scegli(e.target.value); setImpegni(""); setAltri(""); }}>
+          <option value="">Scegli una commessa</option>
+          {righe.map(r => <option key={r.id} value={r.id}>{r.order_code} · {r.description}</option>)}
+        </select>
+      </label>
+      {base && (!base.dati_economici_completi ? <p role="status">Servono ricavi e costi registrati.</p> : <>
+        <p>Ricavo previsto {formatCurrency(base.preventivo)} · Costi già registrati {formatCurrency(base.consuntivo)}</p>
+        <p>Escludi gli importi già nel consuntivo. Inserisci ogni costo una sola volta, anche se hai già versato un acconto.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label>Impegni ancora da maturare (€)
+            <input className="mt-1 block w-full rounded-md border bg-background p-2" inputMode="decimal" value={impegni} onChange={e => setImpegni(e.target.value)} />
+          </label>
+          <label>Altri costi futuri senza impegno (€)
+            <input className="mt-1 block w-full rounded-md border bg-background p-2" inputMode="decimal" value={altri} onChange={e => setAltri(e.target.value)} />
+          </label>
+        </div>
+        <div role="status" className="rounded-lg bg-muted p-3 tabular-nums">
+          {stima ? <>
+            <p>A finire {formatCurrency(stima.aFinire)} · Costo finale {formatCurrency(stima.finale)}</p>
+            <strong>Margine simulato {formatCurrency(stima.margine)}</strong>
+            {stima.scostamentoCosto != null && <p>Differenza di costo rispetto alla proiezione lineare {formatCurrency(stima.scostamentoCosto)}</p>}
+          </> : "Indica entrambi gli importi, anche zero, senza separatori delle migliaia e con al massimo due decimali."}
+        </div>
+      </>)}
+    </details>
   );
 }

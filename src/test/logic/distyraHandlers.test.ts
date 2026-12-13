@@ -17,6 +17,7 @@ beforeAll(async () => {
    create table bank_account_choices(company_id uuid,account_id uuid);
    create table bank_sync_settings(company_id uuid primary key,automatic_sync boolean);
    create table bank_sync_runs(id uuid primary key,company_id uuid,connection_id uuid,status text,started_at timestamptz,finished_at timestamptz,movements integer,error_message text);`);
+  await db.pg.exec(await readFile("supabase/migrations/20290902090000_distyra_finestra_completa.sql", "utf8"));
   const source = ts.transpileModule(await readFile("supabase/functions/bank-distyra/index.ts", "utf8"), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   vm.runInNewContext(source, { exports: {}, Response, Request, URL, URLSearchParams, Date, Error, crypto, console, fetch: (...args: Parameters<typeof fetch>) => fetcher(...args),
     Deno: { serve: (h: typeof handler) => { handler = h; }, env: { get: () => "synthetic-only" } },
@@ -153,6 +154,50 @@ describe("Ripresa delle pagine bancarie", () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect((await db.pg.query("select * from bank_transactions")).rows).toHaveLength(2);
     expect((await db.pg.query<{last_sync_at:string|null}>("select last_sync_at from bank_connections")).rows[0].last_sync_at).not.toBeNull();
+  });
+  it("rilegge anche le pagine vecchie dopo una prima pagina recente interrotta", async () => {
+    await preparaConto();
+    fetcher.mockResolvedValueOnce(Response.json({complete:false,continuation:"stop",transactions:[movimento("nuova")]}))
+      .mockResolvedValueOnce(Response.json({error:"invalid_continuation"},{status:400}));
+    expect((await request({action:"sync"})).status).toBe(400);
+    fetcher.mockResolvedValueOnce(Response.json({complete:true,transactions:[movimento("nuova"),{...movimento("vecchia"),booking_date:"2026-01-01"}]}));
+    expect((await request({action:"sync"})).status).toBe(200);
+    expect(String(fetcher.mock.calls[2][0])).toContain("history=all");
+    expect((await db.pg.query("select * from bank_transactions")).rows).toHaveLength(2);
+    expect((await db.pg.query<{distyra_completa_al:string|null}>("select distyra_completa_al from bank_accounts")).rows[0].distyra_completa_al).toBeTruthy();
+  });
+  it("completa anche la ventunesima pagina e non segue cicli di token", async () => {
+    await preparaConto();
+    for(let i=1;i<=21;i++) fetcher.mockResolvedValueOnce(Response.json({
+      complete:i===21, continuation:i===21?null:"p"+i, transactions:[movimento("t"+i)]
+    }));
+    expect((await request({action:"sync"})).status).toBe(200);
+    expect((await db.pg.query("select * from bank_transactions")).rows).toHaveLength(21);
+    for(let i=0;i<2;i++) fetcher.mockResolvedValueOnce(Response.json({
+      complete:false,continuation:"loop",transactions:[]
+    }));
+    expect((await request({action:"sync"})).ok).toBe(false);
+    expect(fetcher).toHaveBeenCalledTimes(23);
+  });
+  it.each([{amount:null},{credit_debit:"?"},{account_id:null},{booking_date:"2026-02-31"}])("non importa movimenti ambigui %j",async dati=>{
+    await preparaConto();
+    fetcher.mockResolvedValueOnce(Response.json({complete:true,transactions:[{...movimento("t"),...dati}]}));
+    expect((await request({action:"sync"})).ok).toBe(false);
+    expect((await db.pg.query("select * from bank_transactions")).rows).toHaveLength(0);
+  });
+  it("non sovrascrive un movimento contabilizzato in una pagina precedente",async()=>{
+    await preparaConto();
+    fetcher.mockResolvedValueOnce(Response.json({complete:false,continuation:"next",transactions:[movimento("t")]}))
+      .mockResolvedValueOnce(Response.json({complete:true,transactions:[{...movimento("t"),amount:100}]}));
+    expect((await request({action:"sync"})).ok).toBe(false);
+    expect((await db.pg.query("select amount::float8 importo from bank_transactions")).rows).toEqual([{importo:50}]);
+    expect((await db.pg.query("select distyra_completa_al from bank_accounts")).rows).toEqual([{distyra_completa_al:null}]);
+  });
+  it.each(["","x".repeat(220)])("segnala riferimenti non utilizzabili senza avanzare",async id=>{
+    await preparaConto();
+    fetcher.mockResolvedValueOnce(Response.json({complete:true,transactions:[movimento(id)]}));
+    expect((await request({action:"sync"})).status).toBe(500);
+    expect((await db.pg.query("select * from bank_transactions")).rows).toHaveLength(0);
   });
   it("un token scaduto conserva le righe importate e non dichiara la sincronizzazione completa", async () => {
     await preparaConto();
