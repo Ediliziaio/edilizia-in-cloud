@@ -131,6 +131,11 @@ it("non distribuisce infissi solo perché hanno lo stesso nome e la stessa misur
 describe("depositi e fabbisogno condiviso", () => {
   const scorta = {id:"A",quantity_available:50,min_stock_level:10,unita_misura:"mq"};
   const altra = {...scorta,id:"B",quantity_available:40};
+  it("esclude articoli omonimi con codici diversi e prestazioni a corpo", () => {
+    expect(simulaDepositi([riga({})],[{...scorta,internal_code:"EPS80"},{...altra,internal_code:"EPS100"}])).toBeNull();
+    expect(simulaDepositi([riga({})],[{...scorta,internal_code:"EPS80"},{...altra,internal_code:"EPS80 "}])?.totale).toBe(30);
+    expect(simulaDepositi([riga({unita_misura:"a corpo"})],[{...scorta,unita_misura:"a corpo"}])).toBeNull();
+  });
   it("100 richiesti, 20 già ordinati, 40 e 30 trasferibili, mancano 10", () => {
     const piano = simulaDepositi([riga({ordinato:20,residuo:80})],[scorta,altra]);
     expect(piano).toMatchObject({scoperto:10,totale:10,quote:[{prelievi:[{id:"A",quantita:40},{id:"B",quantita:30}]}]});

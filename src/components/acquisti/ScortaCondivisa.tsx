@@ -1,3 +1,4 @@
+import { readAllOrderRows } from "@/lib/orders/listScope";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ export function ScortaCondivisa({ azienda, righe }: { azienda: string; righe: Ri
   const [aperto, apri] = useState(false);
   const [id, scegli] = useState("");
   const [altri, includi] = useState<string[]>([]);
+  const [cantieri, confronta] = useState<string[]>([]);
   const nome = righe[0]?.name.trim();
   const compatibili = stessoConsumabile(righe);
   const query = useQuery({
@@ -21,20 +23,25 @@ export function ScortaCondivisa({ azienda, righe }: { azienda: string; righe: Ri
     enabled: aperto && compatibili,
     staleTime: 0,
     queryFn: async () => {
-      const { data, error } = await supabase.from("warehouse_stock")
+      const data = await readAllOrderRows((da, a) => supabase.from("warehouse_stock")
         .select("id, internal_code, name, quantity_available, unita_misura, min_stock_level, deposito:warehouses!warehouse_stock_warehouse_id_fkey!inner(name, company_id, is_active, linked_order_id)")
         .eq("company_id", azienda).eq("tracking_mode", "fungible")
-        .eq("deposito.company_id", azienda).eq("deposito.is_active", true).is("deposito.linked_order_id", null)
-        .ilike("name", nome.replace(/[\\%_]/g, "\\$&")).order("id").limit(101);
-      if (error || data.length > 100) throw new Error("Controlla i depositi disponibili");
+        .eq("deposito.company_id", azienda).eq("deposito.is_active", true)
+        .ilike("name", nome.replace(/[\\%_]/g, "\\$&")).order("id").range(da, a));
+      if (new Set(data.map(s => s.id)).size !== data.length) throw new Error("Controlla i depositi disponibili");
       return data;
     },
   });
-  const stock = query.data?.find(s => s.id === id);
-  const selezione = stock ? [stock, ...(query.data ?? []).filter(s => altri.includes(s.id))] : [];
+  const depositi = query.data?.filter(s => !s.deposito.linked_order_id) ?? [];
+  const esterni = query.data?.filter(s => s.deposito.linked_order_id
+    && !righe.some(r => r.order_id === s.deposito.linked_order_id)) ?? [];
+  const stock = depositi.find(s => s.id === id);
+  const selezione = stock ? [stock, ...depositi.filter(s => altri.includes(s.id))] : [];
   const piano = selezione.length === altri.length + 1 && simulaDepositi(righe, selezione);
+  const fonti = esterni.filter(s => cantieri.includes(s.id));
+  const alternativa = piano && fonti.length > 0 && simulaDepositi(righe, [...selezione, ...fonti]);
   const perId = new Map(selezione.map(s => [s.id, s]));
-  return <Dialog open={aperto} onOpenChange={v => { apri(v); scegli(""); includi([]); }}>
+  return <Dialog open={aperto} onOpenChange={v => { apri(v); scegli(""); includi([]); confronta([]); }}>
     <DialogTrigger asChild><Button variant="outline" size="sm">{t("Simula ripartizione")}</Button></DialogTrigger>
     <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
       <DialogHeader>
@@ -44,17 +51,17 @@ export function ScortaCondivisa({ azienda, righe }: { azienda: string; righe: Ri
       {!compatibili ? <p>{t("Seleziona un solo articolo con le stesse specifiche. Escludi manodopera, serramenti e prodotti su misura.")}</p>
         : query.isFetching ? <p>{t("Controllo disponibilità…")}</p>
         : query.isError ? <p role="alert">{t("Disponibilità non verificata. Riapri la simulazione per riprovare.")}</p>
-        : !query.data?.length ? <p>{t("Nessuna scorta condivisa con questo nome nei depositi accessibili.")}</p>
+        : !depositi.length ? <p>{t("Nessuna scorta condivisa con questo nome nei depositi accessibili.")}</p>
         : <>
           <label className="grid gap-2 text-sm font-medium">{nome} · {t("Scegli una scorta compatibile")}
-            <select className="w-full min-w-0 rounded-md border bg-background p-2" value={id} onChange={e => { scegli(e.target.value); includi([]); }}>
+            <select className="w-full min-w-0 rounded-md border bg-background p-2" value={id} onChange={e => { scegli(e.target.value); includi([]); confronta([]); }}>
               <option value="">{t("Scegli il deposito")}</option>
-              {query.data.map(s => <option key={s.id} value={s.id}>{s.deposito.name} · {s.internal_code || s.id.slice(0,8)} · {s.quantity_available == null ? "—" : fmt(s.quantity_available)} {s.unita_misura}</option>)}
+              {depositi.map(s => <option key={s.id} value={s.id}>{s.deposito.name} · {s.internal_code || s.id.slice(0,8)} · {s.quantity_available == null ? "—" : fmt(s.quantity_available)} {s.unita_misura}</option>)}
             </select>
           </label>
-          {stock && query.data.length > 1 && <fieldset className="space-y-2 rounded-lg border p-3 text-sm">
+          {stock && depositi.length > 1 && <fieldset className="space-y-2 rounded-lg border p-3 text-sm">
             <legend className="px-1 font-medium">{t("Altri depositi")}</legend>
-            {query.data.filter(s => s.id !== id).map(s => (
+            {depositi.filter(s => s.id !== id).map(s => (
               <label key={s.id} className="flex items-start gap-2">
                 <input type="checkbox" className="mt-1" checked={altri.includes(s.id)}
                   onChange={e => includi(e.target.checked ? [...altri, s.id] : altri.filter(x => x !== s.id))} />
@@ -80,6 +87,21 @@ export function ScortaCondivisa({ azienda, righe }: { azienda: string; righe: Ri
               <strong>{t("Da coprire")} {fmt(piano.totale)} {stock.unita_misura}</strong>
               <p>{t("Commesse")} {fmt(piano.scoperto)} · {t("Reintegro scorta minima")} {fmt(piano.reintegro)}</p>
             </div>
+            {esterni.length > 0 && piano.scoperto > 0 && <fieldset className="space-y-2 rounded-lg border p-3">
+              <legend className="px-1 font-medium">{t("Cantiere")} · {t("Da confermare")}</legend>
+              {esterni.map(s => <label key={s.id} className="flex items-start gap-2">
+                <input type="checkbox" className="mt-1" checked={cantieri.includes(s.id)}
+                  onChange={e => confronta(e.target.checked ? [...cantieri, s.id] : cantieri.filter(x => x !== s.id))} />
+                <span>{s.deposito.name} · {s.internal_code || s.id.slice(0,8)}
+                  <small className="block text-muted-foreground">{t("Disponibile")} {s.quantity_available == null ? "—" : fmt(s.quantity_available)} {s.unita_misura} · {t("Scorta minima")} {fmt(s.min_stock_level)}</small>
+                </span>
+              </label>)}
+              {fonti.length > 0 && (alternativa ?
+                <p className="rounded-md bg-amber-50 p-2 text-amber-950">{t("Verifica se puoi trasferire {quota} da altri cantieri. Dopo il trasferimento resterebbero da acquistare {residuo}.", {
+                  quota: fmt(piano.scoperto - alternativa.scoperto) + " " + stock.unita_misura,
+                  residuo: fmt(alternativa.scoperto + piano.reintegro) + " " + stock.unita_misura,
+                })}</p> : <p role="alert">{t("Verifica le unità, le quantità e i dati tecnici prima di ripartire il materiale.")}</p>)}
+            </fieldset>}
             <p className="text-muted-foreground">{t("Solo simulazione. Prima di ordinare, verifica gli arrivi generici e gli altri depositi. Prenota le quote nelle commesse per ridurre le bozze da creare.")}</p>
           </div> : <p role="alert">{t("Verifica le unità, le quantità e i dati tecnici prima di ripartire il materiale.")}</p>)}
         </>}

@@ -165,3 +165,93 @@ def anticipato(rpc):
       (select count(*)=1 from order_items where order_id='{order}')
       from appalto_rendiconto_righe where da_rapportino_id='{report}' and categoria='materiale'""")=='t|t|t|t'
     print('PASS 53 uso 30 prima della creazione DDT, saldo -30 anche dopo acquisizione, poi 70 con una sola bozza')
+
+
+def da_fattura(rpc):
+    """Fatture sintetiche senza ordine, con trasporto, su entrambi i percorsi di consegna."""
+    assert qa.must("select current_database()||'|'||current_setting('data_directory')")=='eic_lotto_erp|/tmp/pg'
+    az=qa.AZ
+    depot=qa.must(f"select id from warehouses where company_id='{az}' and is_active and linked_order_id is null order by id limit 1")
+    assert depot
+    for target in ('magazzino','cantiere'):
+        supplier,invoice,order=[qa.uid() for _ in range(3)]
+        rows=[dict(numero_linea=1,descrizione='Malta QA '+target,codice_articolo='QA-'+target,quantita=50,unita_misura='pz',imponibile=500),
+              dict(numero_linea=2,descrizione='Trasporto',quantita=1,imponibile=20)]
+        before=qa.must("select count(*) from warehouse_movements")
+        qa.must(f"""begin;
+            insert into suppliers(id,company_id,name) values('{supplier}','{az}','QA fornitore {target}');
+            insert into orders(id,company_id,description,order_code) values('{order}','{az}','QA {target}','QA-{order}');
+            insert into fatture_ricevute(id,company_id,cedente_ragione_sociale,numero_fattura,data_fattura,fornitore_id,righe)
+              values('{invoice}','{az}','QA fornitore {target}','QA-{invoice}',current_date,'{supplier}',{qa.lit(rows)});
+            commit;""")
+        assert qa.must("select count(*) from warehouse_movements")==before
+        crea=lambda:rpc('fattura_crea_bolle',dict(p_fattura=invoice))
+        first=crea()
+        assert len(first['creati'])==1,first
+        doc=first['creati'][0]['id']
+        again=crea()
+        assert not again['creati'] and again['collegati'][0]['id']==doc
+        row=qa.must(f"select id from ddt_righe where ddt_ricezione_id='{doc}'")
+        assert len(row)==36
+        assert qa.must(f"""select (select count(*) from ddt_consegne where ddt_id='{doc}'),
+            (select count(*) from warehouse_stock where supplier_id='{supplier}'),
+            (select count(*) from order_items where order_id='{order}'),(select count(*) from warehouse_movements)""")=='0|0|0|'+before
+        dest=dict(warehouse_id=depot) if target=='magazzino' else dict(order_id=order)
+        ticket=dict(p_ddt=doc,p_id=qa.uid(),p_righe=[dict(riga_id=row,quantita=50,residuo_atteso=50,
+                    tipo='ingresso',destinazione=target,crea_articolo=True,**dest)])
+        with ThreadPoolExecutor(2) as pool:
+            list(pool.map(lambda _:rpc('ddt_conferma_consegna',ticket),range(2)))
+        delivery=qa.must(f"select id from ddt_consegne where ddt_id='{doc}'")
+        assert len(delivery)==36
+        stocks=qa.must(f"select count(*),sum(quantity)=50,min(unit_cost)=10 from warehouse_stock where supplier_id='{supplier}'")
+        if target=='magazzino':
+            assert stocks=='1|t|t',stocks
+            assert int(qa.must("select count(*) from warehouse_movements"))==int(before)+1
+            base=dict(p_company=az,p_tipo='ddt',p_documento=doc,p_fonte=delivery)
+            preview=rpc('listino_da_ricezione',base)
+            assert preview['azione']=='crea' and preview['supplier_id']==supplier and preview['prezzo']==10 and preview['origine']['fatturato']
+            saved=dict(base,p_impronta=preview['impronta'])
+            a,b=[rpc('listino_da_ricezione',saved) for _ in range(2)]
+            assert a['azione']=='salvato' and b['azione']=='presente' and a['id']==b['id']
+            assert qa.must(f"select count(*) from article_families where supplier_id='{supplier}'")=='1'
+            print('PASS 7/10/12 fattura con trasporto, doppia conferma, un carico di 50, listino unico con fornitore e prezzo 10')
+        else:
+            assert stocks=='0||' and qa.must("select count(*) from warehouse_movements")==before
+            assert qa.must(f"""select count(*),min(quantity_received)=50,min(purchase_price)=10 from order_items
+                where order_id='{order}' and ddt_riga_origine_id='{row}' and stock_item_id is null""")=='1|t|t'
+            print('PASS 39 fattura in cantiere, una voce operativa da 50 a 10, nessun transito in deposito')
+    fattura_anticipata(rpc)
+
+
+def fattura_anticipata(rpc):
+    """Fattura già acquisita, merce ricevuta in seguito, DDT separato ancora più tardi."""
+    x=qa.fixture('anticipo-fattura')
+    inv,doc,row=[qa.uid() for _ in range(3)]
+    lines=[dict(numero_linea=1,descrizione="QA-CONCORRENZA",quantita=4,unita_misura='m',imponibile=40)]
+    qa.must(f"""insert into fatture_ricevute(id,company_id,cedente_ragione_sociale,numero_fattura,data_fattura,fornitore_id,righe)
+        values('{inv}','{qa.AZ}','QA','QA-{inv}',current_date-2,'{x['supplier']}',{qa.lit(lines)})""")
+    def saldo(n,m):
+        assert qa.must(f"""select (select quantity={n} from warehouse_stock where id='{x['stock']}'),
+            (select coalesce(quantity_received,0)={n} from purchase_order_items where id='{x['poi']}'),
+            (select count(*)={m} from warehouse_movements where stock_item_id='{x['stock']}')""")=='t|t|t'
+    saldo(0,0)
+    ticket=dict(p_oda_id=x['po'],p_warehouse_id=x['warehouse'],p_received_date=qa.must('select current_date'),
+                p_request_id=qa.uid(),p_notes=None,p_scans=[dict(stock_item_id=x['stock'],oda_item_id=x['poi'],
+                quantity=4,expected_received=0,serial_numbers=[])])
+    rpc('warehouse_receive_oda_autonoma',ticket)
+    saldo(4,1)
+    rec=qa.must(f"select id from warehouse_oda_scan_receipts_v3 where purchase_order_id='{x['po']}'")
+    factura=dict(p_fattura=inv,p_riga='1',p_ricezione=rec,p_quantita=4,p_request_id=qa.uid(),p_conferma_identita=True)
+    for _ in range(2):
+        rpc('fattura_collega_ricezione_autonoma',factura)
+    qa.must(f"""insert into ddt_ricezione(id,company_id,purchase_order_id,order_id,warehouse_id,numero_ddt,supplier_id,destinazione,data_ricezione)
+      values('{doc}','{qa.AZ}','{x['po']}','{x['order']}','{x['warehouse']}','QA-{doc}','{x['supplier']}','magazzino',current_date);
+      insert into ddt_righe(id,company_id,ddt_ricezione_id,descrizione,unita_misura,quantita,purchase_order_item_id)
+      values('{row}','{qa.AZ}','{doc}','QA-CONCORRENZA','m',4,'{x['poi']}');""")
+    link=dict(p_ddt=doc,p_ddt_riga=row,p_ricezione=rec,p_quantita=4,p_residuo_ddt=4,p_residuo_ricezione=4,p_request_id=qa.uid())
+    for _ in range(2):
+        rpc('ricezione_autonoma_collega_ddt',link)
+    saldo(4,1)
+    for table in ('ricezione_autonoma_ddt_quote','fattura_ricezione_autonoma_quote'):
+        assert qa.must(f"select count(*)=1 and sum(quantita)=4 from {table} where ricezione_id='{rec}'")=='t'
+    print('PASS 9 fattura anticipata, zero prima della ricezione, DDT tardivo e doppio collegamento, 4 m e un solo carico')

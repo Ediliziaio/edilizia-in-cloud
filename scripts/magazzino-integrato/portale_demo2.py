@@ -95,7 +95,7 @@ def start(oda=False):
     print('GoTrue pronto')
     return dict(name=NAME,password=password,actors=[ADMIN,VIEWER,DENIED])
 
-def ciclo_autenticato(config,oda=False):
+def ciclo_autenticato(config,oda=False,fatture=False):
     import prova_concorrenza_clone as qa
     import prova_http_lotto
     from laboratorio_ciclo import estratto
@@ -124,6 +124,9 @@ def ciclo_autenticato(config,oda=False):
         result,status=raw.rsplit(b'\n',1)
         assert int(status) in attesi,(name,status,result[:120])
         return json.loads(result or b'null')
+    if fatture:
+        import prove_bolla_diretta
+        return prove_bolla_diretta.da_fattura(rpc)
     if oda:
         import prove_oda
         return prove_oda.verifica(rpc)
@@ -161,8 +164,45 @@ if __name__=='__main__':
         import sys
         oda=sys.argv[1:]==["--oda"]
         config=start(oda)
-        ciclo_autenticato(config,oda)
-        if oda: raise SystemExit(0)
+        if sys.argv[1:]==["--scorte"]:
+            from demo2_snapshot import AZ
+            db="eic_lotto_erp"
+            config["azienda"]=AZ
+            config["centrale"]=sql(db,f"""
+                insert into warehouses(company_id,name,type,linked_order_id)
+                select '{AZ}','QA-Esterno','site',id from orders where company_id='{AZ}'
+                  and deleted_at is null order by id limit 1;
+                insert into warehouses(company_id,name,type) values ('{AZ}','QA-Centrale','secondary');
+                insert into warehouse_stock(company_id,warehouse_id,name,quantity,min_stock_level,unita_misura,tracking_mode,unit_cost)
+                select '{AZ}',id,'QA-Viti',case when name='QA-Centrale' then 50 else 40 end,10,'pz','fungible',1
+                from warehouses where company_id='{AZ}' and name in ('QA-Centrale','QA-Esterno');
+                select id from warehouse_stock where name='QA-Viti' and quantity=50;
+            """)
+            verifica="""select count(*),sum(quantity)=90,sum(quantity_available)=90,
+              (select count(*) from warehouse_movements) from warehouse_stock where name='QA-Viti'"""
+            prima=sql(db,verifica)
+            assert prima.startswith("2|t|t|"),prima
+            subprocess.run(['node','scripts/magazzino-integrato/prova_scorte_browser.mjs','--clone'],
+                           input=json.dumps(config),text=True,check=True)
+            assert sql(db,verifica)==prima
+            print("PASS quantità e numero di movimenti invariati dopo tre simulazioni")
+            raise SystemExit(0)
+        if sys.argv[1:]==["--scarichi"]:
+            import os
+            env=dict(os.environ,EIC_CLONE_MAGAZZINO=NAME,EIC_TEST_EMAIL=ADMIN+"@local.invalid",
+                     EIC_TEST_PASSWORD=config["password"],EIC_ALLOW_REMOTE_WAREHOUSE_TESTS="0")
+            subprocess.run(["node_modules/.bin/vitest","run","src/test/security/magazzinoTransazionale.test.ts"],
+                           env=env,check=True)
+            registro=sql("eic_lotto_erp","""select count(*),count(distinct stock_item_id),
+                count(*) filter(where movement_type='scarico'),count(*) filter(where movement_type='carico'),
+                sum(case when movement_type='scarico' then -quantity else quantity end)=0
+                from warehouse_movements where notes='prova automatica concorrenza'""")
+            assert registro=="2|1|1|1|t", registro
+            print("PASS registro, un solo scarico e un carico di ripristino sul medesimo articolo")
+            raise SystemExit(0)
+        fatture=sys.argv[1:]==["--fatture"]
+        ciclo_autenticato(config,oda,fatture)
+        if oda or fatture: raise SystemExit(0)
         run_browser=['node','scripts/magazzino-integrato/portale_demo2.mjs']
         subprocess.run(run_browser,input=json.dumps(config),text=True,check=True)
     finally:

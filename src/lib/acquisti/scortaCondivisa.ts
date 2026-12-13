@@ -28,7 +28,7 @@ export function stessoConsumabile(righe: RigaFabbisogno[]) {
 export function ripartiScorta(righe: RigaFabbisogno[], scorta: ScortaLibera) {
   const { quantity_available: libera, min_stock_level: minima } = scorta;
   const um = unitaConsumoConfrontabile(scorta.unita_misura);
-  if (!scorta.unita_misura?.trim() || !um || !valido(libera) || !valido(minima) || !stessoConsumabile(righe)) return null;
+  if (!scorta.unita_misura?.trim() || !um || um === "a corpo" || !valido(libera) || !valido(minima) || !stessoConsumabile(righe)) return null;
   const ids = new Set<string>();
   for (const r of righe) {
     if (!r.order_item_id || ids.has(r.order_item_id) || !valido(r.residuo) || !r.unita_misura?.trim()
@@ -53,8 +53,11 @@ export function ripartiScorta(righe: RigaFabbisogno[], scorta: ScortaLibera) {
 
 // Ogni riga di scorta è scelta esplicitamente. La soglia è locale al deposito.
 // I trasferimenti per reintegrare altri depositi non sono implicitamente autorizzati.
-export function simulaDepositi(righe: RigaFabbisogno[], scorte: Array<ScortaLibera & { id: string }>) {
+export function simulaDepositi(righe: RigaFabbisogno[], scorte: Array<ScortaLibera & { id: string; internal_code?: string | null }>) {
   if (!scorte.length || new Set(scorte.map(s => s.id)).size !== scorte.length) return null;
+  // Un nome uguale non rende intercambiabili prodotti con codici interni discordanti.
+  const codici = new Set(scorte.map(s => s.internal_code?.trim()).filter(Boolean));
+  if (codici.size > 1) return null;
   let reintegro = 0;
   let disponibile = 0;
   const fonti: { id: string; libera: number }[] = [];

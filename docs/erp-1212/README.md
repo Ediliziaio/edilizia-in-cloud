@@ -1,3 +1,5 @@
+> [Verifica dopo integrazione con main, 13 dicembre 2026](COLLAUDO-POST-INTEGRAZIONE.md) · [Matrice aggiornata](matrice.csv)
+
 > [Stato aggiornato prima del rilascio](ANALISI-PRE-MAIN.md) · [Esiti del lotto di dodici migrazioni](evidenze-lotto.txt)
 
 > [Verifica integrata precedente](VERIFICA-INTEGRATA.md). Documento storico. Le versioni delle migrazioni sono state rinumerate nel ramo integrato.
