@@ -105,9 +105,7 @@ export function CatalogPdf({
     try {
       if (file.size > 50 * 1024 * 1024) throw Error();
       const lib = await import("pdfjs-dist");
-      lib.GlobalWorkerOptions.workerSrc = (
-        await import("pdfjs-dist/build/pdf.worker.min.mjs?url")
-      ).default;
+      lib.GlobalWorkerOptions.workerSrc = (await import("@/lib/pdfWorkerLocale")).default;
       setPdf(await lib.getDocument({ data: await file.arrayBuffer() }).promise);
     } catch {
       fail("Scegli un PDF leggibile, senza password, fino a 50 MB.");

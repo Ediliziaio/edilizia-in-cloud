@@ -1,3 +1,4 @@
+import {LetturaLocale} from "../reader/LetturaLocale";
 import {SourceReader} from '../reader/SourceReader';
 import {useState} from 'react';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
@@ -35,6 +36,7 @@ function SourceReading({document:doc}:{document:GareDocument}){
  {reading?.running&&<AIActivity compact status="running" phase="reading" message={reading.message||'Lettura locale e salvataggio delle pagine…'} progress={cov?.total_pages?Math.round(cov.pages_read/cov.total_pages*100):undefined} sourceCount={1} sourceNames={[doc.name]}/>}
  <div className="flex flex-wrap gap-2">{canEdit&&!running&&!complete&&<Button size="sm" variant={complete?'outline':'default'} onClick={()=>void action('read')}><Play/>{complete?'Controlla lettura salvata':cov?'Riprendi lettura':'Leggi il documento'}</Button>}{canEdit&&reading?.running&&reading.can_cancel!==false&&<Button size="sm" variant="outline" disabled={working} onClick={()=>void action('cancel')}><Pause/>Interrompi e conserva</Button>}{<Button size="sm" variant={complete?'default':'outline'} onClick={()=>setPreview(true)}><Eye/>Apri testo e originale</Button>}<Button size="sm" variant="ghost" onClick={async()=>{try{downloadBlob(await api.blob(doc),doc.name);}catch(e){setError(messaggioErrore(e));}}}><Download/>Scarica originale</Button></div>
  {(error||reading?.error||status.error)&&<p role="alert" className="text-xs text-red-700">{error||reading?.error||status.error?.message}</p>}
+ {(status.error || error) && <LetturaLocale key={doc.id+doc.sha256} doc={doc}/>}
  {!!cov?.unread_pages?.length&&<Notice>Pagine ancora da leggere: {cov.unread_pages.slice(0,30).join(', ')}{cov.unread_pages.length>30?'…':''}. Riprendi la lettura; le pagine già salvate vengono riutilizzate.</Notice>}
  {!!cov?.errors?.length&&<details className="text-xs text-red-700"><summary className="cursor-pointer">{cov.errors.length} problemi di lettura da risolvere</summary><ul className="mt-2 space-y-1">{cov.errors.map((e,i)=><li key={i}>{e}</li>)}</ul></details>}
  {cov?.needs_visual_review&&<Notice>Tutte le pagine lette non significa testo già verificato. Confronta con l’originale soprattutto importi, date, tabelle e obblighi. Questa lettura non convalida firme o ammissibilità.</Notice>}
