@@ -160,7 +160,7 @@ async function run() {
               latest_run: null,
             }
           : path.endsWith('/ai/status')
-            ? { available: true }
+            ? { available: !process.env.BROKEN }
             : tables[path.split('/').pop()] || [];
       return route.fulfill({ json, headers: { 'content-range': '*/0' } });
     });
@@ -182,6 +182,7 @@ async function run() {
           await page.getByText(label, { exact: false }).first().waitFor();
           if (i === 0) {
             await page.getByRole('button', { name: 'Assistente AI' }).click();
+            if (process.env.BROKEN) await page.getByText('Elaborazioni AI non disponibili.', { exact:false }).waitFor();
             await page.getByRole('link', { name: 'Simula il ribasso' }).waitFor();
             await page.keyboard.press('Escape');
           }

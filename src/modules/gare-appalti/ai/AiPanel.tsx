@@ -1,3 +1,4 @@
+import { useServiceStatus } from './useServiceStatus';
 import{DetailsHelp}from'../ui/DetailsHelp';
 import{ResultText}from'../ui/ResultText';
 import {SourceReader} from '../reader/SourceReader';
@@ -29,7 +30,7 @@ export function AiPanel({participation:p,tender}:{participation:Participation;te
  const defaults=new Set((defaultSources.length?defaultSources:current).slice(0,12).map(d=>d.id));
  const requestedPair = new Set(params.get('fonti_confronto')?.split(',') || []);
  const comparePair = canEdit && requestedPair.size === 2 && [...requestedPair].every(id => sources.some(d => d.id === id)) ? requestedPair : new Set<string>();
- const status=useQuery({queryKey:['gare',member.company_id,'ai-status'],queryFn:()=>api.ai<{available:boolean;model:string;backend?:'openrouter'|'ollama';profile?:'free'|'credits';error?:string}>('status'),staleTime:15_000,retry:0});
+ const status=useServiceStatus(true);
  const jobs=useQuery({queryKey:['gare',member.company_id,'ai-jobs',p.id],queryFn:async()=>{
   const{data,error}=await api.client.from('gare_ai_jobs').select('*').eq('company_id',member.company_id).eq('participation_id',p.id).order('created_at',{ascending:false}).limit(30);
   if(error)throw error;

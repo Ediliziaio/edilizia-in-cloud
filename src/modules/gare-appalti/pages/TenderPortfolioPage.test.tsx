@@ -1,3 +1,4 @@
+import { QueryClient,QueryClientProvider } from '@tanstack/react-query';
 import { cleanup,fireEvent,render,screen,within } from '@testing-library/react';
 import { MemoryRouter,useLocation } from 'react-router-dom';
 import { afterEach,expect,it,vi } from 'vitest';
@@ -19,7 +20,7 @@ const data={
 function Url(){const location=useLocation();return <output aria-label="URL">{location.pathname+location.search}</output>;}
 
 it('Le mie gare contiene solo partecipazioni attive in un’unica pipeline con cinque fasi',()=>{
- render(<MemoryRouter><OpportunitiesPage/><Url/></MemoryRouter>);
+ render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><OpportunitiesPage/><Url/></MemoryRouter></QueryClientProvider>);
  expect(screen.getByRole('link',{name:'Gara attiva'})).toHaveAttribute('href','/azienda/gare/partecipazioni/p-attiva');
  expect(screen.getByRole('link',{name:'Gara presentata'})).toBeInTheDocument();
  expect(screen.queryByRole('link',{name:'Gara nuova'})).not.toBeInTheDocument();
@@ -32,7 +33,7 @@ it('Le mie gare contiene solo partecipazioni attive in un’unica pipeline con c
 });
 
 it('i bandi acquisiti sono un elenco di sole gare da valutare e caricare una ricerca conserva questa vista',()=>{
- render(<MemoryRouter initialEntries={['/azienda/gare/cerca?vista_ricerca=acquisite']}><OpportunitiesPage scope="disponibili"/><Url/></MemoryRouter>);
+ render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/azienda/gare/cerca?vista_ricerca=acquisite']}><OpportunitiesPage scope="disponibili"/><Url/></MemoryRouter></QueryClientProvider>);
  expect(screen.getByRole('link',{name:'Gara nuova'})).toBeInTheDocument();
  expect(screen.queryByRole('button',{name:'Pipeline'})).not.toBeInTheDocument();
  expect(screen.queryByRole('link',{name:'Gara attiva'})).not.toBeInTheDocument();
@@ -43,14 +44,14 @@ it('i bandi acquisiti sono un elenco di sole gare da valutare e caricare una ric
 });
 
 it('i bandi ancora da valutare restano visibili anche se il link eredita un responsabile',()=>{
- render(<MemoryRouter initialEntries={['/azienda/gare/cerca?vista_ricerca=acquisite&responsabile=Anna']}><OpportunitiesPage scope="disponibili"/></MemoryRouter>);
+ render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/azienda/gare/cerca?vista_ricerca=acquisite&responsabile=Anna']}><OpportunitiesPage scope="disponibili"/></MemoryRouter></QueryClientProvider>);
  expect(screen.getByRole('link',{name:'Gara nuova'})).toBeVisible();
  expect(screen.queryByLabelText('Responsabile')).not.toBeInTheDocument();
  expect(screen.queryByRole('button',{name:'Rimuovi filtro Responsabile'})).not.toBeInTheDocument();
 });
 
 it('l’archivio conserva ritiri e bandi scaduti mai avviati con uno stato distinto e filtrabile',()=>{
- render(<MemoryRouter><OpportunitiesPage scope="concluse"/></MemoryRouter>);
+ render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><OpportunitiesPage scope="concluse"/></MemoryRouter></QueryClientProvider>);
  expect(screen.getByRole('link',{name:'Gara ritirata'})).toBeInTheDocument();
  expect(screen.getByRole('link',{name:'Gara scaduta'})).toBeInTheDocument();
  expect(within(screen.getByRole('list',{name:'Gare archiviate'})).getByText('Scaduta · valutazione non avviata')).toBeInTheDocument();

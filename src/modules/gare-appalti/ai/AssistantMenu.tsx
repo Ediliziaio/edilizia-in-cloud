@@ -1,3 +1,4 @@
+import {useServiceStatus} from './useServiceStatus';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -8,6 +9,8 @@ import { activeTenderDocuments } from '../tender-ux';
 
 export function AssistantMenu() {
   const { data, canEdit } = useWorkspace();
+  const status=useServiceStatus();
+  const online=status.isSuccess&&status.data?.available===true;
   const { pathname } = useLocation();
   const [chosen, setChosen] = useState('');
   const current = data.participations.find(
@@ -46,6 +49,7 @@ export function AssistantMenu() {
           onClose={() => setOpen(false)}
         >
           <div className="space-y-4 text-sm">
+            {!online&&<p role="status">Elaborazioni AI non disponibili. Puoi consultare i documenti, controllare i requisiti e simulare il ribasso.</p>}
             {cases.length ? (
               <label className="block">
                 Partecipazione
@@ -76,7 +80,7 @@ export function AssistantMenu() {
                     : 'Aggiungi gli originali della gara prima di chiedere un’analisi.'}
                 </p>
                 <div className="grid gap-2">
-                  {(sources.length
+                  {(online&&sources.length
                     ? [
                         ['ai&mode=rispondi', 'Chiedi alle fonti'],
                         ...(canEdit
