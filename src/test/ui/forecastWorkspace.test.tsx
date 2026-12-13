@@ -375,6 +375,15 @@ describe("previsionale: schede e filtri comuni", () => {
   });
   it("moves a single receipt only in simulation and restores it", () => {
     mount(forecastFixture, "/?scheda=movimenti");
+    const grid = screen.getByRole("region", { name: "Movimenti" });
+    expect(grid).toHaveClass("overflow-x-auto");
+    expect(within(grid).getByRole("table")).toHaveClass("whitespace-nowrap");
+    for (const name of ["Controparte", "Commessa", "Fonte", "Stato", "Simulazione", "Note"]) {
+      expect(within(grid).getByRole("columnheader", { name })).toBeVisible();
+    }
+    const row = screen.getByLabelText("Sposta incasso: SAL commessa").closest("tr")!;
+    expect(row.cells).toHaveLength(within(grid).getAllByRole("columnheader").length);
+    expect(row.querySelector("p, br")).toBeNull();
     changeFormControl(screen.getByLabelText("Sposta incasso: SAL commessa"), {
       target: { value: "2026-11-20" },
     });
