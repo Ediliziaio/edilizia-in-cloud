@@ -264,6 +264,7 @@ export const blogPostsPillarGestione: BlogPost[] = [
         type: "intro",
         body: "Sono le 19:40 e sei fermo in furgone col telefono in mano. Un capo squadra ti manda la foto di un muro. Tu la giri al cliente e poi non la ritrovi più.\n\nGestire un'impresa edile con Excel, WhatsApp e carta funziona finché i pezzi sono pochi. Il problema non è nessuno dei tre. È che non si parlano. Il dato nasce in chat, muore in un foglio, in fattura non arriva. Il conto lo paghi in ore di ricostruzione e in margine perso.",
       },
+      {"type": "section", "heading": "La prova della variante arrivata in chat", "body": "Il cliente chiede di spostare quattro prese. Salva la richiesta con data e stanza, indica chi prepara il prezzo e registra la versione approvata. Il giorno dopo chiedi al caposquadra quali punti deve spostare e all’ufficio quanto deve addebitare. Se uno dei due deve scorrere tutta la conversazione, hai individuato un passaggio da correggere prima di trasferire gli archivi.\n\n[Scegliere il primo processo da digitalizzare](/blog/digitalizzare-impresa-edile/)"},
       {
         type: "section",
         heading: "Prima cosa: Excel non è il nemico",
