@@ -25,6 +25,8 @@ export const STATI_PRESENZA: Record<
     className: "bg-slate-100 text-slate-600",
   },
   missione: { label: "Missione", className: "bg-indigo-50 text-indigo-700" },
+  // Giornata rilevata dai rapportini di cantiere e non ancora consolidata in hr_giornate.
+  da_consolidare: { label: "Da consolidare", className: "bg-amber-50 text-amber-800" },
 };
 export const statoPresenzaHr = (stato: string) =>
   STATI_PRESENZA[stato] ?? {
@@ -52,8 +54,10 @@ export function giorniMese(mese: string): (string | null)[] {
   while (days.length % 7) days.push(null);
   return days;
 }
-export function filtraPresenze(
-  rows: GiornataWithProfilo[],
+// Generica: il filtro non deve perdere i campi delle giornate rilevate (ore di
+// cantiere, consolidata) che il chiamante usa subito dopo.
+export function filtraPresenze<T extends GiornataWithProfilo>(
+  rows: readonly T[],
   ricerca: string,
   reparto: string,
   stato: string,

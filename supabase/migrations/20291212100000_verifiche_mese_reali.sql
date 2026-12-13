@@ -1,3 +1,10 @@
+-- Verifiche del mese: niente falsi errori sulle giornate future o sui profili
+-- senza calendario, e i giorni coperti da un rapportino attribuito diventano
+-- «da consolidare» invece di «giornata senza registrazione».
+--
+-- Prima: per PAVING STONE, dicembre 2026 produceva 338 verifiche, di cui 232
+-- «giornata mancante» — 14 persone per 23 giorni lavorativi, comprese le date
+-- future e le stesse 14 persone già segnalate per il calendario incompleto.
 create or replace function private.hr_verifica_mese(p_company uuid, p_mese date)
  returns jsonb
  language sql
@@ -20,6 +27,8 @@ as $function$
       and coalesce(p.data_assunzione, p_mese) <= fine
       and coalesce(p.data_cessazione, fine) >= p_mese
   ), calendario_incompleto as (
+    -- Senza assunzione o giorni lavorativi non si sa quali giornate aspettarsi:
+    -- si segnala la configurazione una volta, non un errore al giorno.
     select p.id from profili p
     where p.data_assunzione is null or coalesce(cardinality(p.giorni_lavorativi),0)=0
       or exists(select 1 from unnest(p.giorni_lavorativi) x where x is null or x not in ('Lun','Mar','Mer','Gio','Ven','Sab','Dom'))
@@ -83,11 +92,12 @@ as $function$
     select 'calendario',p.id,greatest(coalesce(p.data_assunzione,p_mese),p_mese),p.id,null
     from profili p where p.id in (select id from calendario_incompleto)
     union all
+    -- Il giorno coperto da un rapportino attribuito non è «senza registrazione»:
+    -- il lavoro c'è, manca il consolidamento in giornata HR.
     select 'rapportino_da_consolidare',a.profilo_id,a.data_lavoro,a.id,a.order_id
     from attribuite a, limiti
     where a.data_lavoro<=fine_trascorsa
       and not exists(select 1 from giornate g where g.profilo_id=a.profilo_id and g.data=a.data_lavoro)
-      and a.profilo_id not in (select id from calendario_incompleto)
     union all
     select 'giornata_mancante',p.id,d::date,null,null
     from profili p cross join limiti

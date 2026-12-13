@@ -116,7 +116,7 @@ export function preparaOreMensiliHr(meta: MetadatiOreMensili, righe: readonly Ri
         calendario.set(data, oreRegistrate(g.ore_lavorate, g.ore_straordinario));
       }
       const richieste = cella.richieste.filter(r => r.stato === "approvata" || r.stato === "in_attesa");
-      const nonConsolidata = !g && (richieste.length > 0 || cella.timbrature.length > 0);
+      const nonConsolidata = !g && (richieste.length > 0 || cella.timbrature.length > 0 || cella.oreCantiere.length > 0);
       const oreMancanti = g && (g.ore_lavorate == null || g.ore_straordinario == null);
       if ((g && g.stato !== "presente") || richieste.length || nonConsolidata || g?.anomalia || oreMancanti) {
         causali.push({ persona: nome, data, causale: g?.stato ? statoPresenzaHr(g.stato).label : null,

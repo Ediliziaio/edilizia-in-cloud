@@ -30,6 +30,7 @@ const MOTIVI: Record<OstacoloHrMensile["tipo"], string> = {
   richiesta: "Richiesta HR in attesa",
   calendario: "Calendario o data di assunzione da completare",
   giornata_mancante: "Giornata lavorativa senza registrazione",
+  rapportino_da_consolidare: "Ore di cantiere da consolidare in giornata HR",
   assenza_rapportino: "Ore di cantiere su giornata di assenza",
   rapportino_attesa: "Rapportino in attesa di approvazione",
   rapportino_senza_persona: "Rapportino con ore da attribuire",
