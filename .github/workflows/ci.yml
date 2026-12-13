@@ -730,7 +730,7 @@ jobs:
         run: |
           node scripts/authorization/coverage.mjs
           node scripts/authorization/permission-diff.mjs
-          bun x vitest run src/test/logic/actionPermissionsCurrentCompatibility.test.ts src/test/logic/permissionWatch.test.ts --maxWorkers=1
+          bun x vitest run src/test/logic/actionPermissionsCurrentCompatibility.test.ts src/test/logic/permissionWatch.test.ts src/test/logic/finops.test.ts --maxWorkers=1
 
       - name: Verify deployment checkpoint selection
         if: matrix.group == 'core'

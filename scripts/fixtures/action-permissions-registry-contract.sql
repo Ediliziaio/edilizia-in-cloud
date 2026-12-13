@@ -3,6 +3,9 @@
 BEGIN;
 DO $registry_contract$
 BEGIN
+ IF EXISTS (SELECT 1 FROM private.authorization_actions WHERE binding_ready) THEN
+  RAISE EXCEPTION 'Unexpected permission activation before separate approval';
+ END IF;
  IF EXISTS (
   SELECT 1 FROM private.authorization_actions a
   LEFT JOIN pg_proc p ON p.oid=a.grant_check::oid

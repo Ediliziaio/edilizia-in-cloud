@@ -497,12 +497,19 @@ end $qa150_owner$;
 
 -- Mantieni il timeout per singola identità. Tutti gli attori, incluso il caso
 -- anonimo, attraversano la stessa matrice nella stessa transazione.
-select replace($qa_command$
-do $all_sources$
-declare actor uuid;s record;action text;company uuid;depth int;seen text[];old jsonb;fresh jsonb;values_old jsonb;expected boolean;n int:=0;nv int:=0;seeded_types int;
+do $actors$
+begin
+ if (select count(*) from public.profiles where id::text like '83330000-%') <> 4 then
+  raise exception 'QA150 unexpected actor cohort';
+ end if;
+end $actors$;
+create function pg_temp.qa150_run(actor uuid) returns void language plpgsql as $all_sources$
+declare s record;action text;company uuid;depth int;seen text[];old jsonb;fresh jsonb;values_old jsonb;expected boolean;n int:=0;nv int:=0;seeded_types int;
 begin
  select count(distinct source_type) into seeded_types from qa150_sources where seeded;
- actor:=__qa_actor__::uuid;
+ if actor is not null and not exists(select from public.profiles where id=actor) then
+  raise exception 'QA150 missing actor';
+ end if;
   perform set_config('request.jwt.claim.sub',coalesce(actor::text,''),true);
   for s in select * from qa150_sources order by source_type,source_id loop
    foreach action in array array['view','view_values','create','edit','delete','select','insert','update','invalid',null] loop
@@ -525,9 +532,11 @@ begin
   end loop;
  raise notice 'PASS QA150 all sources: % exact JSON decisions; % action/value intersections; % seeded source types plus missing/unsupported sources',n,nv,seeded_types;
 end $all_sources$;
-$qa_command$, '__qa_actor__', quote_nullable(id))
-from (select id from public.profiles where id::text like '83330000-%' union all select null::uuid) qa_actors
-\gexec
+select pg_temp.qa150_run('83330000-0000-4000-a000-000000000001'::uuid);
+select pg_temp.qa150_run('83330000-0000-4000-a000-000000000002'::uuid);
+select pg_temp.qa150_run('83330000-0000-4000-a000-000000000003'::uuid);
+select pg_temp.qa150_run('83330000-0000-4000-a000-000000000004'::uuid);
+select pg_temp.qa150_run(null::uuid);
 
 
 do $lookup$

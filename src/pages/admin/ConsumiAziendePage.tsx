@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Activity, RefreshCw } from "lucide-react";
 import { z } from "zod";
@@ -7,6 +7,7 @@ import { AdminHeroHeader } from "@/components/admin/AdminHeroHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
+const FinOpsPanel = lazy(() => import("@/components/admin/FinOpsPanel"));
 const schema = z.object({ dal: z.string(), al: z.string(), righe: z.array(z.object({
   company_id: z.string().nullable(), azienda: z.string(), fonte: z.string(),
   operazioni: z.number(), errori: z.number(), durata_media_ms: z.number().nullable(),
@@ -16,6 +17,7 @@ const numero = (value: number | null, digits = 0) => value === null ? "—" : va
 type Ordine = "operazioni" | "errori" | "costo_eur" | "durata_media_ms";
 
 export default function ConsumiAziendePage() {
+  const [finops, setFinops] = useState(false);
   const [giorni, setGiorni] = useState(1);
   const [fonte, setFonte] = useState("AI");
   const [ricerca, setRicerca] = useState("");
@@ -35,6 +37,10 @@ export default function ConsumiAziendePage() {
   return <div className="mx-auto max-w-[1500px] space-y-4 p-3 pb-20 sm:p-5">
     <AdminHeroHeader icon={Activity} title="Consumi per azienda" subtitle="Confronta l’attività registrata e individua errori e operazioni lente."
       actions={<Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />Aggiorna</Button>} />
+    <Button variant="outline" aria-expanded={finops} onClick={() => setFinops(open => !open)}>
+      {finops ? "Chiudi e cancella i dati del prospetto" : "Infrastruttura e margini"}
+    </Button>
+    {finops && <Suspense fallback={<p role="status">Caricamento prospetto…</p>}><FinOpsPanel /></Suspense>}
     <div className="rounded-lg border bg-card p-4 text-sm space-y-2">
       <p><strong>Cosa misura:</strong> chiamate AI, richieste delle integrazioni API e passaggi delle automazioni. Seleziona una categoria per confrontare le aziende.</p>
       <p className="text-muted-foreground">La copertura è parziale: le normali richieste del gestionale al database, i backup, lo spazio dei file e la RAM per azienda non sono inclusi. I tempi comprendono le attese e non misurano la CPU. Le categorie possono riferirsi alla stessa attività: non vanno sommate. I costi AI sono quelli registrati dal sistema, anche stimati, e non gli addebiti ai clienti.</p>
