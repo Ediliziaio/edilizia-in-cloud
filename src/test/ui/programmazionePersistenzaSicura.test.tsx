@@ -106,3 +106,26 @@ it("la settimana senza database non usa bozze locali senza identità del precede
  expect(result.current[0].errore).toMatchObject({message:expect.stringContaining("database della programmazione")});
  expect(api.rpc).not.toHaveBeenCalled();
 });
+
+it("staff con accesso tramite RPC alle tabelle riservate, rilegge e modifica senza scritture dirette",async()=>{
+ const originale=api.rpc.getMockImplementation()!;
+ api.rpc.mockImplementation(async(nome:string,args:Record<string,unknown>)=>{
+  if(nome==="programmazione_leggi")return {data:null,error:{code:"42501",message:"permission denied for table programmazione_giornate"}};
+  if(nome==="programmazione_lettura_operativa")return {data:{esiste:true,versione:1,stato:"bozza",interventi:[intervento],utenti:{},completa:true,letturaVerificata:true},error:null};
+  if(nome==="programmazione_salva_giorni")return {data:{versioni:{"2026-12-07":2},giaApplicata:false},error:null};
+  return originale(nome,args);
+ });
+ const {result}=await avvia();
+ act(()=>result.current.cambia(g=>({...g,interventi:g.interventi.map(i=>({...i,titolo:"Rettifica"}))})));
+ await waitFor(()=>expect(result.current.server?.versione).toBe(2),{timeout:4000});
+ expect(api.rpc).toHaveBeenCalledWith("programmazione_salva_giorni",expect.objectContaining({p_versioni:{"2026-12-07":1}}));
+ expect(api.rpc.mock.calls.some(c=>c[0]==="programmazione_salva")).toBe(false);
+});
+it("un diniego applicativo nella copia resta definitivo anche con una bozza nel browser",async()=>{
+ const {result}=await avvia();
+ api.rpc.mockClear();
+ localStorage.setItem("programmazione:azienda:2026-12-15",JSON.stringify({giorno:"2026-12-15",interventi:[intervento]}));
+ api.rpc.mockResolvedValue({data:null,error:{code:"42501",message:"Commessa non visibile"}});
+ await expect(result.current.leggiGiorno("2026-12-15")).rejects.toMatchObject({code:"42501"});
+ expect(api.rpc.mock.calls.map(c=>c[0])).toEqual(["programmazione_leggi"]);
+});

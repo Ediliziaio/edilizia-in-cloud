@@ -86,11 +86,12 @@ it("isola le aziende, controlla ruolo e versione", async () => {
       alter table public.mezzi add column if not exists stato text;
       create function public.programmazione_verifica_giorni(uuid,jsonb) returns jsonb language sql as $$select '{"problemi":[]}'::jsonb$$;
       grant insert,select on public.test_journal to authenticated;
-      create function public.programmazione_salva(uuid,date,jsonb,integer,boolean) returns integer language plpgsql as $$
+      create function public.programmazione_salva_giorni(uuid,jsonb,jsonb,uuid) returns jsonb language plpgsql as $$
+      declare giorno text:=$2->0->>'giorno'; prossima integer:=($3->>giorno)::integer+1;
       begin
        if current_user<>'authenticated' then raise insufficient_privilege; end if;
-       insert into public.test_journal values($4+1);
-       return $4+1;
+       insert into public.test_journal values(prossima);
+       return jsonb_build_object('versioni',jsonb_build_object(giorno,prossima));
       end $$;
       set role authenticated;`);
     const conferma = (v: number) =>

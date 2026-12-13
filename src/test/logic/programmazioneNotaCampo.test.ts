@@ -44,7 +44,7 @@ it("nota → giornata → pubblicazione → Campo, con controlli e avvisi differ
           "create or replace function public.programmazione_pubblica(",
         ),
         originale.indexOf(
-          "create or replace function public.campo_programma_visto(",
+          "create or replace function public.campo_mio_programma(",
         ),
       ),
     );
@@ -104,12 +104,36 @@ it("nota → giornata → pubblicazione → Campo, con controlli e avvisi differ
     });
     await db.exec(`set test."user"='${id(99)}'`);
     await conferma(1, [{ ...riga, persone: [id(21)] }]);
+    await db.exec("reset role");
+    expect(
+      (
+        await db.query(
+          "select modificata_dopo from public.programmazione_giornate",
+        )
+      ).rows,
+    ).toEqual([{ modificata_dopo: true }]);
+    expect(
+      (await db.query("select count(*)::int n from public.notifications"))
+        .rows[0],
+    ).toEqual({ n: 1 });
+    await db.exec("set role authenticated");
     expect((await pubblica(2)).rows[0]).toMatchObject({
       r: { tolti: 1, avvisati: 1 },
     });
     await db.exec(`set test."user"='${id(50)}'`);
     expect(await campo()).toEqual({ r: [] });
+    await db.exec(`set test."user"='${id(51)}'`);
+    expect(await campo()).toMatchObject({
+      r: [{ titolo: "Milano", note: "Porta teli" }],
+    });
+    await db.exec(`set test."user"='${id(52)}'`);
+    expect(await campo()).toEqual({ r: [] });
     await db.exec("reset role");
+    expect(
+      JSON.stringify(
+        (await db.query("select * from public.notifications")).rows,
+      ),
+    ).not.toContain("testo privato");
     expect(
       (await db.query("select count(*)::int n from public.hr_giornate"))
         .rows[0],

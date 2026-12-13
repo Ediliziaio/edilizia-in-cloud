@@ -100,3 +100,30 @@ Sul campione sintetico precedente di 10 cantieri, 200 persone, 200 commesse e 40
 Restano aperti il collaudo con identità reali di prova, le notifiche e la condivisione su dispositivi, le metriche economiche, le frasi composte, le ricorrenze articolate e l’attivazione progressiva. Nessuna migrazione remota o pubblicazione. Resta valida la procedura di rollback sopra indicata.
 
 Verifica finale del terzo intervento. Vitest su Programmazione e ricerca impostazioni con un processo e timeout di 60 s per prova, 906 test su 906 in 43 file in 84,64 s. TypeScript mirato superato. ESLint sui file interessati senza errori, un avviso preesistente per any. Bundle locale Rolldown con parametri fittizi, 11.852 moduli e 50,39 s. Test Chromium ripetuto con il CSS aggiornato a entrambe le larghezze e controllo di overflow superato. PostgreSQL isolato rieseguito sulla migrazione finale con entrambi i conflitti attesi. La suite riguarda il modulo e non costituisce un collaudo globale dell’intero gestionale.
+
+## Quarto intervento · simulazioni estese e correzione dei permessi
+
+### Problemi riprodotti e correzioni
+
+- Con lo schema di prova dei permessi commerciali, la conferma da parte dello staff autorizzato falliva sulla tabella programmazione_giornate. Una verifica dei privilegi remoti in sola lettura ha confermato che le tabelle sono riservate alle funzioni SQL. La migrazione locale ora usa programmazione_salva_giorni anche per una sola nota. La conferma e la registrazione della versione sono atomiche. Nessun permesso diretto aggiunto alle tabelle operative.
+- In lettura lo stesso profilo riceveva un errore tecnico dal percorso originale. Solo per quel messaggio esatto e codice 42501, useProgrammazioneGiornata usa programmazione_lettura_operativa. Questa funzione richiede personalizzazione attiva, amministrazione della giornata e ambito commerciale sull’intera origine. Un diniego applicativo resta definitivo. Se la sorgente non si legge, ProgrammazioneGiornata ferma la copia invece di attingere alle bozze locali. Verificate revoca, riattivazione, conferma, riapertura, modifica e pubblicazione senza duplicazione di avvisi.
+- La prima esecuzione estesa ha segnalato 13 errori in 4 file preesistenti. Il simulatore Campo ignorava la lettura degli incarichi continuativi. Quello dei rapportini contava una lettura SQL STABLE tra le scritture. Due verifiche statiche cercavano il vecchio elenco mobile e una dicitura sostituita da icone con etichette accessibili. Aggiornati i controlli in campoWorkFlow, rapportiniPendingFilter, campoHomeSnella e rapportinoFirmaFineLavori. Aggiunti casi per incarichi di un altro utente o azienda, guasti e verifiche sui parametri della lettura.
+- Le prove programmazioneCommercialeNativi, programmazioneNotaCampo, programmazioneOperativaDb e programmazionePersistenzaSicura includono i percorsi modificati. In Campo si verifica il cambio di destinatario, la marcatura di modifica successiva alla pubblicazione, l’assenza di notifiche durante la modifica, la privacy del testo e l’assenza di ore automatiche. La suite dei rapportini verifica separatamente approvazione, costi, avanzamento, firme e tentativi ripetuti. Le prove non costituiscono un’unica sessione autenticata tra tutte le applicazioni.
+
+### Simulazioni supplementari
+
+- `node --test scripts/test-programmazione-ai.mjs` ha superato 23 casi sul codice della funzione Edge con autenticazione, quota e provider simulati. Inclusi scadenza della richiesta, JSON invalido, istruzioni inventate, audio vuoto o troppo lungo, testo fuori limite, lingua, profilo errato e successo. Nessuna chiamata a pagamento. L’audio è sintetico e il test non misura la qualità della trascrizione.
+- `bash scripts/test-programmazione-note-pg.sh` ha superato i conflitti su nota e giornata in PostgreSQL 17 isolato. Con limite 3 e 12 connessioni, 3 richieste accettate e 9 respinte. Verificati rinnovo del giorno italiano e disattivazione aziendale con blocco delle nuove richieste e conservazione della nota.
+- `node scripts/test-programmazione-carico.mjs` ha provato 200 cantieri in catalogo, 200 persone con omonimi, 50 squadre e 50 mezzi. Per taglia, 3 riscaldamenti e 20 misure. Su 100 giornate misurate, 1.820 schede con cantiere, persone e mezzo attesi, zero aggiunte ripetute e blocco completo se l’ultima scheda contiene assenti. Verificato il limite di 51 blocchi respinti. Nessuna chiamata AI. Campione strutturato con codici, targhe, alias e nomi espliciti. Per ogni taglia i tempi includono solo analisi e preparazione locale.
+
+| Cantieri nella nota | Schede controllate | Mediana ms | p95 ms |
+| ---: | ---: | ---: | ---: |
+| 1 | 20 | 0,42 | 0,68 |
+| 5 | 100 | 1,69 | 2,05 |
+| 10 | 200 | 3,22 | 3,81 |
+| 25 | 500 | 8,27 | 8,50 |
+| 50 | 1.000 | 16,66 | 18,45 |
+
+Le simulazioni usano dati sintetici e permessi riprodotti localmente. Nessuna scrittura remota, migrazione applicata a clienti, pubblicazione esterna o spesa. Per il rilascio sono ancora necessari un ambiente isolato con utenti autorizzati, il percorso completo sui dispositivi, il riscontro degli invii e il controllo della fatturazione dei provider.
+
+Esito finale del 13 dicembre 2026. Vitest su Programmazione, ricerca impostazioni, Campo, rapportini e notifiche con due processi e timeout di 60 s per prova, 3.564 test superati in 176 file in 175,07 s. Le 23 prove della funzione AI sono separate. TypeScript mirato superato. ESLint senza errori, un avviso preesistente sul tipo any. Bundle locale Rolldown con parametri fittizi, 11.852 moduli trasformati, 1 min 16 s. Chromium a 390 e 1366 px con CSS aggiornato ha superato creazione, conferma, copia, esclusione delle date occupate, riuso, eliminazione e verifica dei conteggi. Da ripetere sul ramo integrato prima del rilascio.

@@ -557,6 +557,7 @@ export function useCercaCommesse(testo: string, { enabled: requested = true, pag
 }
 
 export interface GiornataServer {
+  letturaVerificata?: boolean;
   esiste: boolean;
   stato: "bozza" | "pubblicata";
   versione: number;
@@ -573,6 +574,21 @@ export interface GiornataServer {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const dbLibero = supabase as any;
 
+async function leggiProgramma(companyId: string | null, giorno: string, signal?: AbortSignal) {
+  function leggi(nome: string) {
+    const richiesta = dbLibero.rpc(nome, { p_company_id: companyId, p_giorno: giorno });
+    return signal ? richiesta.setHeader("x-azienda-scheda", companyId!).abortSignal(signal) : richiesta;
+  }
+  const risposta = await leggi("programmazione_leggi");
+  // Solo l'errore tecnico sulle tabelle RPC-only. I dinieghi applicativi restano definitivi.
+  if (risposta.error?.code === "42501" && risposta.error.message === "permission denied for table programmazione_giornate") {
+    signal?.throwIfAborted();
+    const verificata = await leggi("programmazione_lettura_operativa");
+    if (!verificata.error && verificata.data?.letturaVerificata === true) return verificata;
+  }
+  return risposta;
+}
+
 export const chiaveServer = (companyId: string | null, giorno: string) => ["programmazione", "server", companyId, giorno] as const;
 
 /**
@@ -584,7 +600,7 @@ function useGiornataServer(companyId: string | null, giorno: string) {
     queryKey: chiaveServer(companyId, giorno),
     queryFn: async (): Promise<GiornataServer | null> => {
       if (programmazioneAssente()) return null;
-      const { data, error } = await dbLibero.rpc("programmazione_leggi", { p_company_id: companyId, p_giorno: giorno });
+      const { data, error } = await leggiProgramma(companyId, giorno);
       if (error) {
         if (funzioneMancante(error)) { segnaProgrammazioneAssente(); return null; }
         throw error;
@@ -821,7 +837,10 @@ export function useBozzaGiornata(giorno: string) {
       const conferma = conferme.current.get(g);
       const { data, error } = conferma ? await dbLibero.rpc("programmazione_conferma_nota",{
         p_company_id:companyId,p_giorno:g.giorno,p_nota:conferma.nota,p_versione:conferma.versione,p_interventi:g.interventi,p_comando:conferma.comando
-      }) : await dbLibero.rpc("programmazione_salva", {
+      }) : prima?.letturaVerificata ? {
+        data: (await salvaGiornate(dbLibero, companyId, [g], {versioni:{[g.giorno]:versioneAttesa}})).versioni[g.giorno],
+        error: null,
+      } : await dbLibero.rpc("programmazione_salva", {
         p_company_id: companyId, p_giorno: g.giorno, p_interventi: g.interventi, p_versione: versioneAttesa, p_completa: !g.parziale,
       });
       if (error) {
@@ -963,7 +982,8 @@ export function useBozzaGiornata(giorno: string) {
   const leggiGiorno = useCallback(async (altro: string): Promise<Giornata | null> => {
     if (!companyId) return null;
     if (nelDatabase && !programmazioneAssente()) {
-      const { data, error } = await dbLibero.rpc("programmazione_leggi", { p_company_id: companyId, p_giorno: altro });
+      const { data, error } = await leggiProgramma(companyId, altro);
+      if (error) throw error;
       if (!error && (data as GiornataServer)?.esiste) return { giorno: altro, interventi: (data as GiornataServer).interventi, parziale: (data as GiornataServer).completa === false };
     }
     return leggiBozza(companyId, altro);
@@ -1074,8 +1094,7 @@ export function useGiornatePreparate(companyId: string | null, giorni: string[],
       refetchIntervalInBackground: false,
       queryFn: async ({ signal }: { signal: AbortSignal }): Promise<(Giornata & { versione?: number }) | null> => {
         signal.throwIfAborted();
-        const { data, error } = await dbLibero.rpc("programmazione_leggi", { p_company_id: companyId, p_giorno: g })
-          .setHeader("x-azienda-scheda", companyId!).abortSignal(signal);
+        const { data, error } = await leggiProgramma(companyId, g, signal);
         signal.throwIfAborted();
         if (error) throw error;
         const snapshot = data as GiornataServer | null;

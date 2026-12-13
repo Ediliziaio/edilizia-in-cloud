@@ -141,7 +141,7 @@ returns boolean language sql security invoker set search_path='' as $$select pri
 revoke all on function private.programmazione_monitor(uuid,jsonb),public.programmazione_monitor(uuid,jsonb),private.programmazione_quota(uuid),public.programmazione_quota(uuid) from public,anon;
 grant execute on function private.programmazione_monitor(uuid,jsonb),public.programmazione_monitor(uuid,jsonb),private.programmazione_quota(uuid),public.programmazione_quota(uuid) to authenticated;
 
--- Il salvataggio nativo deve sempre girare con i privilegi del chiamante.
+-- Il percorso batch applica le verifiche di ambito anche allo staff senza accesso diretto alle tabelle.
 -- Se la revisione della nota è obsoleta, anche il salvataggio viene annullato.
 create function private.programmazione_registra_conferma(p_company_id uuid,p_giorno date,p_nota integer,p_versione integer,p_comando boolean,p_interventi jsonb)
 returns void language plpgsql security definer set search_path='' as $$
@@ -163,13 +163,9 @@ begin
 end $$;
 create function public.programmazione_conferma_nota(p_company_id uuid,p_giorno date,p_nota integer,p_versione integer,p_interventi jsonb,p_comando boolean)
 returns integer language plpgsql security invoker set search_path='' as $$
-declare nuova integer; controllo jsonb;
+declare nuova integer; esito jsonb;
 begin
  if p_versione is null or p_nota is null or p_comando is null or jsonb_typeof(p_interventi) is distinct from 'array' then raise invalid_parameter_value; end if;
- controllo:=public.programmazione_verifica_giorni(p_company_id,jsonb_build_array(jsonb_build_object('giorno',p_giorno,'interventi',p_interventi)));
- if jsonb_typeof(controllo->'problemi') is distinct from 'array' or exists(select from jsonb_array_elements(controllo->'problemi') p where (p->>'bloccante')::boolean) then
-   raise exception 'Controlla assenze, disponibilità del cantiere e sovrapposizioni.' using errcode='22023';
- end if;
  if exists(
    with turni as (
     select n, m.id, nullif(i->>'inizio','')::time dal, nullif(i->>'fine','')::time al
@@ -177,7 +173,11 @@ begin
     cross join lateral jsonb_array_elements_text(i->'mezzi') m(id))
    select from turni a join turni b on b.id=a.id and b.n>a.n and a.dal<b.al and b.dal<a.al
  ) then raise exception 'Mezzo o attrezzatura già in uso in questa fascia.' using errcode='22023'; end if;
- nuova:=public.programmazione_salva(p_company_id,p_giorno,p_interventi,p_versione,true);
+ esito:=public.programmazione_salva_giorni(p_company_id,
+  jsonb_build_array(jsonb_build_object('giorno',p_giorno,'interventi',p_interventi,'parziale',false)),
+  jsonb_build_object(p_giorno::text,p_versione),gen_random_uuid());
+ nuova:=(esito->'versioni'->>p_giorno::text)::integer;
+ if nuova is distinct from p_versione+1 then raise exception 'Versione non confermata.' using errcode='PT409'; end if;
  perform private.programmazione_registra_conferma(p_company_id,p_giorno,p_nota,nuova,p_comando,p_interventi);
  return nuova;
 end $$;
@@ -245,3 +245,28 @@ begin
 end $$;
 revoke all on function private.programmazione_verifica_origine(uuid,date,integer,integer),public.programmazione_ripeti_nota(uuid,jsonb,jsonb,uuid,date,integer,integer) from public,anon;
 grant execute on function private.programmazione_verifica_origine(uuid,date,integer,integer),public.programmazione_ripeti_nota(uuid,jsonb,jsonb,uuid,date,integer,integer) to authenticated;
+
+-- Per lo staff con ambito commerciale attivo, la lettura invoker non può
+-- interrogare le tabelle RPC-only. Si applicano i controlli del batch alla
+-- giornata intera e si restituiscono solo profili visibili al pianificatore.
+create function private.programmazione_lettura_operativa(p_company_id uuid,p_giorno date)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare controllo jsonb; dati jsonb;
+begin
+ perform private.programmazione_incarichi_autorizza(p_company_id,true);
+ if p_giorno is null or not exists(select from private.programmazione_opzioni where company_id=p_company_id and disponibile and attiva) then raise insufficient_privilege; end if;
+ controllo:=public.programmazione_verifica_giorni(p_company_id,jsonb_build_array(jsonb_build_object('giorno',p_giorno,'interventi','[]'::jsonb)));
+ if controllo->'precedenti'->p_giorno::text is null then raise insufficient_privilege; end if;
+ dati:=private.programmazione_leggi_nativa(p_company_id,p_giorno);
+ if exists(select from public.programmazione_giornate g join public.programmazione_interventi i on i.giornata_id=g.id
+  join public.programmazione_persone pp on pp.intervento_id=i.id left join public.hr_profili h on h.id=pp.hr_profilo_id and h.company_id=p_company_id
+  where g.company_id=p_company_id and g.giorno=p_giorno and (pp.company_id<>p_company_id or h.id is null or public.commercial_ancestor_access(p_company_id,to_jsonb(h),'view') is not true))
+ then raise insufficient_privilege; end if;
+ return dati || jsonb_build_object('letturaVerificata',true,'utenti',coalesce((
+  select jsonb_object_agg(h.id,h.user_id) from public.hr_profili h where h.company_id=p_company_id and h.user_id is not null and coalesce(h.attivo,true)
+   and public.commercial_ancestor_access(p_company_id,to_jsonb(h),'view') is true),'{}'::jsonb));
+end $$;
+create function public.programmazione_lettura_operativa(p_company_id uuid,p_giorno date)
+returns jsonb language sql stable security invoker set search_path='' as $$select private.programmazione_lettura_operativa(p_company_id,p_giorno)$$;
+revoke all on function private.programmazione_lettura_operativa(uuid,date),public.programmazione_lettura_operativa(uuid,date) from public,anon;
+grant execute on function private.programmazione_lettura_operativa(uuid,date),public.programmazione_lettura_operativa(uuid,date) to authenticated;

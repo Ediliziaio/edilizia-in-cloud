@@ -36,6 +36,26 @@ wait "$pid"
 grep PT409 "$dir/secondo"
 test "$(psql -XqAt -c "select testo from private.programmazione_appunti")" = Primo
 echo "Due sessioni, una versione salvata"
+# 12 richieste su connessioni distinte, 3 disponibilità. Nessuna chiamata al provider.
+psql -Xq -v ON_ERROR_STOP=1 -c "update private.programmazione_opzioni set limite_ai=3 where company_id='$a'"
+pids=()
+for i in $(seq 1 12); do
+ psql -XqAt -v ON_ERROR_STOP=1 -c "$common select public.programmazione_quota('$a')" > "$dir/quota-$i" &
+ pids+=("$!")
+done
+for pid in "${pids[@]}"; do wait "$pid"; done
+test "$(cat "$dir"/quota-* | grep -cx t)" = 3
+test "$(cat "$dir"/quota-* | grep -cx f)" = 9
+test "$(psql -XqAt -c "select richieste from private.programmazione_opzioni where company_id='$a'")" = 3
+psql -Xq -v ON_ERROR_STOP=1 -c "update private.programmazione_opzioni set data_ai=(now() at time zone 'Europe/Rome')::date-1 where company_id='$a'"
+test "$(psql -XqAt -v ON_ERROR_STOP=1 -c "$common select public.programmazione_quota('$a')")" = t
+test "$(psql -XqAt -c "select richieste from private.programmazione_opzioni where company_id='$a'")" = 1
+psql -Xq -v ON_ERROR_STOP=1 -c "update private.programmazione_opzioni set disponibile=false where company_id='$a'"
+test "$(psql -XqAt -v ON_ERROR_STOP=1 -c "$common select public.programmazione_quota('$a')")" = f
+if psql -XqAt -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -c "$common select public.programmazione_nota('$a','2026-12-14','Dopo revoca',1)" >"$dir/revoca" 2>&1; then exit 1;fi
+grep -q 42501 "$dir/revoca"
+test "$(psql -XqAt -c "select testo from private.programmazione_appunti")" = Primo
+echo "Quota 3 su 12, rinnovo giornaliero e disattivazione con conservazione della nota verificati"
 createdb giornate
 export PGDATABASE=giornate
 # Il secondo database usa la funzione di salvataggio nativa con le ACL della fixture.

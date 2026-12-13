@@ -419,7 +419,9 @@ export default function ProgrammazioneGiornata() {
 
   const copiaIeri = async () => {
     if(config){apriImporta(true);return;}
-    const ieri = await dati.leggiGiorno(spostaGiorno(giorno, -1));
+    let ieri: Giornata | null;
+    try { ieri = await dati.leggiGiorno(spostaGiorno(giorno, -1)); }
+    catch { toast.error("Impossibile leggere la giornata precedente. Nessuna copia eseguita."); return; }
     if (!ieri || ieri.interventi.length === 0) { toast.info("Il giorno prima non è stato preparato."); return; }
     cambia(() => copiaGiornata(ieri, giorno, assenti));
     toast.success(`Copiati ${ieri.interventi.length} interventi dal giorno prima`);
@@ -517,11 +519,11 @@ export default function ProgrammazioneGiornata() {
     const ultimo = giorni[giorni.length - 1];
     const lunghe = new Set(assenti);
     const giornate: Giornata[] = [];
-    for (const d of giorni) {
-      const base = (await dati.leggiGiorno(d)) ?? { giorno: d, interventi: [], parziale: true };
-      giornate.push({ ...unisciIntervento(base, i, lunghe), giorno: d, parziale: base.parziale });
-    }
     try {
+      for (const d of giorni) {
+        const base = (await dati.leggiGiorno(d)) ?? { giorno: d, interventi: [], parziale: true };
+        giornate.push({ ...unisciIntervento(base, i, lunghe), giorno: d, parziale: base.parziale });
+      }
       await dati.salvaAltriGiorni(giornate);
       toast.success(`Fisso su ${giornate.length} giorni, fino al ${ultimo.slice(8, 10)}/${ultimo.slice(5, 7)}`, {
         description: "Negli altri giorni si somma a quello che c'è; chi è in ferie oggi è escluso. Ctrl+Z non lo toglie: si toglie giorno per giorno.",
@@ -563,9 +565,9 @@ export default function ProgrammazioneGiornata() {
 
   const portaAlGiornoDopo = async (lista: Intervento[]) => {
     const dopo = spostaGiorno(giorno, 1);
-    let base = (await dati.leggiGiorno(dopo)) ?? { giorno: dopo, interventi: [], parziale: true };
-    for (const i of lista) base = { ...unisciIntervento(base, i, new Set()), parziale: base.parziale };
     try {
+      let base = (await dati.leggiGiorno(dopo)) ?? { giorno: dopo, interventi: [], parziale: true };
+      for (const i of lista) base = { ...unisciIntervento(base, i, new Set()), parziale: base.parziale };
       await dati.salvaAltriGiorni([{ ...base, giorno: dopo }]);
       toast.success(`${lista.length} ${lista.length === 1 ? "intervento portato" : "interventi portati"} al giorno dopo`, { action: { label: "Vai", onClick: () => setGiorno(dopo) } });
     } catch (e) {
