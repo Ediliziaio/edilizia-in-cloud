@@ -2,6 +2,15 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Impossibile caricare i pagamenti": "Could not load payments",
+  "Aggiungi le altre rate": "Add the other instalments",
+  "Togli i filtri per includere tutte le rate": "Clear filters to include all instalments",
+  "Impossibile caricare le fatture": "Could not load invoices",
+  "Pagamenti salvati. Verifica la sincronizzazione esterna.": "Payments saved. Check external sync.",
+  "Esito incerto. Verifica gli abbinamenti prima di riprovare.": "Outcome uncertain. Check matches before trying again.",
+  "Verifica il pagamento prima di riprovare": "Check the payment before trying again",
+  "{n} pagamenti da verificare": "Payments to check: {n}",
+  "Ogni fattura viene registrata separatamente. Se il saldo fallisce, lo stato precedente viene conservato.": "Invoices are recorded separately. If settlement fails, the previous status is retained.",
   "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "No current contract selected. Check price validity.",
   "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Price list unavailable. Try again before using agreed prices.",
   "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Check quantity and price. The cost per piece must be exact to the cent.",

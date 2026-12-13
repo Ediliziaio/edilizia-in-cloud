@@ -2,6 +2,15 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Impossibile caricare i pagamenti": "No se pudieron cargar los pagos",
+  "Aggiungi le altre rate": "Añadir las demás cuotas",
+  "Togli i filtri per includere tutte le rate": "Quita los filtros para incluir todas las cuotas",
+  "Impossibile caricare le fatture": "No se pudieron cargar las facturas",
+  "Pagamenti salvati. Verifica la sincronizzazione esterna.": "Pagos guardados. Comprueba la sincronización externa.",
+  "Esito incerto. Verifica gli abbinamenti prima di riprovare.": "Resultado incierto. Revisa las conciliaciones antes de reintentar.",
+  "Verifica il pagamento prima di riprovare": "Revisa el pago antes de reintentar",
+  "{n} pagamenti da verificare": "Pagos por revisar: {n}",
+  "Ogni fattura viene registrata separatamente. Se il saldo fallisce, lo stato precedente viene conservato.": "Cada factura se registra por separado. Si falla el pago, se conserva el estado anterior.",
   "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "No se ha seleccionado un contrato vigente. Verifica la validez de los precios.",
   "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Lista no disponible. Inténtalo de nuevo antes de usar los precios acordados.",
   "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Verifica cantidad y precio. El coste por pieza debe ser exacto al céntimo.",

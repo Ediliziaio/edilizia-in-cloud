@@ -14,6 +14,7 @@ export interface RigaDaSistemare {
   importo?: number | null;
   rata_id?: string | null;
   rata_numero?: number | null;
+  costo_pagato?: boolean | null;
   /** Falso = segnata da una scrittura in blocco senza utente (import). */
   da_persona?: boolean | null;
 }
