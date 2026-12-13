@@ -1,3 +1,5 @@
+> [Aggiornamento dopo integrazione con main](ANALISI-PRE-MAIN.md). La matrice corrente include anche il controllo parziale dello scenario 94.
+
 > [Aggiornamento su rapportini, verbali e fabbisogno](RAPPORTINI-13.md). Include tre prove parziali aggiuntive nella matrice e una decima migrazione locale.
 
 # Verifica integrata ERP del 13 dicembre 2026

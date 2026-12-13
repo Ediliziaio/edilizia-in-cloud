@@ -1,3 +1,5 @@
+> [Aggiornamento dopo integrazione con main](ANALISI-PRE-MAIN.md). La matrice corrente include anche il controllo parziale dello scenario 94.
+
 # Rapportini, verbali e fabbisogno · verifica locale del 13 dicembre 2026
 
 Il ramo di lavoro è `codex/erp-verifica-1312`. La base integrata è `27ec37815`. Implementazione e prove sono nel commit locale `248614765`. Il ramo principale ha continuato a ricevere modifiche. Rilascio sospeso. Nessuna modifica remota, rettifica storica, comunicazione o invio a fornitore.

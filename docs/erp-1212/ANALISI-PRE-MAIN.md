@@ -1,0 +1,31 @@
+# Analisi prima della pubblicazione · 13 dicembre 2026
+
+**Pubblicazione sospesa.** Il ramo locale `codex/erp-verifica-1312` integra la revisione `67acf707d` di main. Sono entrati 29 commit. Il conflitto nella prova di selezione di una voce di listino è stato risolto mantenendo l'apertura dei dettagli e il contesto delle query. Commit di integrazione `118dd6c75`. Correzione della scheda di magazzino e collaudi nel commit `66dcf7667`. Nessuna scrittura sui servizi remoti.
+
+## Risultati dell'analisi
+
+| Priorità | Causa e conseguenza | Intervento e verifica |
+|---|---|---|
+| P0 | Il salvataggio manuale creava prima l'articolo a zero. Se la rettifica falliva, il client provava a cancellarlo. Un errore del costo poteva restare nel solo registro tecnico | [Procedura transazionale](../../supabase/migrations/20291213151000_magazzino_scheda_articolo.sql) con privilegi del chiamante. Il rifiuto del costo o del movimento annulla la scrittura. Nessuna cancellazione compensativa |
+| P0 | La scheda accettava frazioni, ma la rettifica storica riceveva interi e il movimento iniziale automatico convertiva in intero | Movimento esplicito nella transazione. Il trigger differito trova il movimento e non lo ripete. Provati 2,75 metri a 4 euro, costo 11 euro e correzione di 0,25 |
+| P0 | Il reinvio dopo una risposta persa poteva ricreare l'articolo | Identificativo stabile nella bozza aperta. Due sessioni PostgreSQL sulla stessa chiave hanno prodotto una sola scheda. La seconda ha ricevuto un conflitto. Riaprire una nuova bozza genera un nuovo identificativo |
+| P1 | Rettifica e modifica dei dati anagrafici potevano avere esiti diversi | Un'unica transazione confronta quantità e data di aggiornamento a scheda aperta, blocca lo scarico di riserve e registra la sola differenza. Provate due modifiche dalla stessa fotografia, modifica del nome dopo lo scarico e conservazione dei costi |
+| P1 | Stato della selezione mantenuto al cambio azienda | La scheda dipende dall'azienda e dall'utente. Le azioni per un articolo di un'altra azienda sono ignorate. Verificato il cambio azienda con gli stessi risultati nella memoria del browser |
+| P2 | Soglia minima frazionaria non rappresentabile nella colonna intera, costo facoltativo senza valore o data | Avvisi nella scheda di creazione. Il costo selezionato esplicitamente resta un pagamento, come nel flusso precedente. L'interfaccia chiarisce la conseguenza e invita a controllare ordini e fatture |
+
+## Prove ripetibili
+
+- 82 test di integrazione dei cambiamenti nel listino superati. Selezione estesa successiva di 95 file con 1.213 successi e due esclusioni. [Verifiche sulla scheda](../../src/test/logic/articoloInizialeSql.test.ts) ripetute separatamente con il caso 94 aggiunto, 10 su 10. I conteggi si sovrappongono.
+- Le due prove HTTP in magazzinoTransazionale richiedono un ambiente di prova autenticato abilitato alla scrittura. Sono la concorrenza degli scarichi e il rifiuto di quantità nulle o negative. Le simulazioni SQL locali non sostituiscono le prove HTTP.
+- [Laboratorio PostgreSQL 17](../../scripts/magazzino-integrato/prova_scheda_pg17.py) in Docker senza rete, volumi esterni o dati clienti. Da radice eseguire `python3 -B scripts/magazzino-integrato/prova_scheda_pg17.py` con l'immagine locale indicata nello script. Passati annullamento della migrazione, applicazione ripetuta, errore economico, doppia creazione concorrente e isolamento tra due aziende. Lo schema è ridotto, le policy e le funzioni di sessione sono simulate. Il trigger differito deriva dalla migrazione del progetto.
+- Chromium a 1366 px e WebKit a 375 px hanno verificato guida, simulazione di 42 pezzi, vista ufficio e due PDF. Prove di componenti senza rete. Nessuna certificazione Safari su dispositivo reale, Lighthouse o del ciclo autenticato.
+- Build locale Rolldown riuscita con 11.832 moduli in 49,08 secondi. ESLint e controllo TypeScript mirato sui 72 file in src modificati rispetto a main senza errori. Il controllo globale citato nella [relazione precedente](RAPPORTINI-13.md) è anteriore a questa integrazione. Benchmark del computo su 2.000 voci, cinque esecuzioni con mediana 69,74 ms. Nessuna conclusione sulle prestazioni in produzione.
+
+## Condizioni ancora aperte
+
+1. **Database.** Il registro remoto consultato arriva a `20291213111000`. Nessuna delle undici versioni del ramo è applicata. Le impronte di movimento rapido e resi e i frammenti di rientro, consegna diretta e riepilogo ordini coincidono con i prerequisiti controllati. Questo non dimostra l'applicabilità della sequenza completa. Il ramo di prova funzionante consultato arriva a `20290821100000`, l'altro segnala errore delle funzioni. Il laboratorio storico nativo ha ancora tutti i 32 segmenti di memoria condivisa occupati. Il contenitore temporaneo ha permesso una prova indipendente della nuova procedura.
+2. **Compatibilità.** Prima del frontend applicare e verificare tutte le migrazioni su un clone isolato aggiornato con ruoli, permessi, trigger, configurazioni e storico equivalenti. Verificare anche la restituzione delle righe, la gestione dei seriali e il comportamento delle altre vie di carico. I nuovi salvataggi dipendono da funzioni che non sono presenti sul database principale.
+3. **Contabilità.** La protezione dalla ripetizione copre la stessa bozza. Un costo già presente in una fattura e reinserito in una nuova scheda manuale richiede ancora riconciliazione. Nessuna rettifica retroattiva su aziende reali. Riesaminare periodi chiusi, note di credito, fusioni e collegamenti con i documenti storici.
+4. **Rilascio.** Eseguire i test HTTP e il percorso completo ordine, DDT, fattura, rapportino e rendiconto con utenti di due aziende. Verificare il ripristino su copia. Per la scheda, ripristinare prima il client compatibile e successivamente ritirare la nuova procedura solo quando nessun client la usa più. Ritirare la procedura non annulla i dati già confermati. Nessun rilascio o controllo post-rilascio effettuato.
+
+[Matrice ERP](matrice.csv) aggiornata con il caso 94 parziale. 29 casi superati sul clone storico, 60 parziali, 10 da testare, uno bloccato. [Scenari supplementari](scenari-rapportini.csv) con 13 prove parziali e 22 da eseguire. Il completamento integrale resta da dimostrare.
