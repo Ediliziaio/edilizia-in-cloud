@@ -18,6 +18,7 @@ import { QuoteCustomFieldsPanel } from "@/components/shared/QuoteCustomFieldsPan
 import { QuoteLineKindFields } from "@/components/marketing/preventivi/QuoteLineKindFields";
 import { useState, useId, useEffect, useLayoutEffect, useRef, useCallback, useMemo, lazy, Suspense, type SetStateAction } from "react";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+const ModelliLavoroDialog = lazy(() => import("@/components/quotes/ModelliLavoroDialog"));
 const ImportaVociPreventivo = lazy(() => import("@/components/computo/ImportaVociDialog"));
 import type { QuoteWizardProjectContext } from '@/components/quotes/dev/QuoteWizardProjectPanel';
 const QuoteWizardProjectPanel = lazy(() => import('@/components/quotes/dev/QuoteWizardProjectPanel'));
@@ -477,6 +478,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
   // entry point "+ Aggiungi voce" che apre la macchina a stati
   // Macrocategoria → Prodotto → Configura.
   const [addItemOpen, setAddItemOpen] = useState(false);
+  const [modelliOpen, setModelliOpen] = useState(false);
   const [vociContrattoOpen, setVociContrattoOpen] = useState(false);
   const [addItemTab, setAddItemTab] = useState<"prodotti" | "manodopera" | "servizi">("prodotti");
   const preventivatoreUnifiedOn = isPreventivatoreUnifiedOn();
@@ -2975,6 +2977,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
                       <Button type="button" size="sm" variant="outline" className="max-sm:flex-1" onClick={() => {setAddItemTab("servizi"); setAddItemOpen(true);}}>
                         <Plus className="h-4 w-4 mr-1" /> {tr("Servizi")}
                       </Button>
+                      {canEditCostProgression && companyId && <Button type="button" size="sm" variant="outline" onClick={() => setModelliOpen(true)}>{tr("Modelli di lavoro")}</Button>}
                       {vociDalContratto.length > 0 && (
                         <Button type="button" size="sm" variant="outline" className="max-sm:flex-1" onClick={() => setVociContrattoOpen(true)}>
                           <FileSignature className="h-4 w-4 mr-1" /> {tr("Dal contratto")}
@@ -3036,6 +3039,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
                       <Button onClick={() => setSearchOpen(true)} size="sm">
                         <Plus className="h-4 w-4 mr-1" /> {tr("Dal listino")}
                       </Button>
+                      {canEditCostProgression && companyId && <Button type="button" size="sm" variant="outline" onClick={() => setModelliOpen(true)}>{tr("Modelli di lavoro")}</Button>}
                       {vociDalContratto.length > 0 && (
                         <Button type="button" size="sm" variant="outline" onClick={() => setVociContrattoOpen(true)}>
                           <FileSignature className="h-4 w-4 mr-1" /> {tr("Dal contratto")}
@@ -4363,6 +4367,14 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
             });
           }}
         />
+      )}
+
+      {modelliOpen && canEditCostProgression && companyId && (
+        <Suspense fallback={null}><ModelliLavoroDialog key={companyId + id} company={companyId} preventivo={isEdit ? id : undefined} items={items} iva={ivaPredefinita()}
+          politica={{struttura: impostazioni.overhead_percentuale ?? 0, minimo: impostazioni.margine_minimo_percentuale ?? 15, obiettivo: impostazioni.margine_target_default ?? 25, riserva: 0, sconto: 0}}
+          chiudi={() => setModelliOpen(false)}
+          aggiungi={righe => setItems(prev => [...prev, ...righe.map((r,i) => ({...r, sort_order: prev.length+i}))])}
+        /></Suspense>
       )}
 
       {vociDalContratto.length > 0 && (
