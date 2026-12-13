@@ -15,11 +15,11 @@ import { describe, expect, it } from "vitest";
 const SORGENTE = readFileSync(join(__dirname, "../../../components/marketing/preventivi/UnifiedPreventiviList.tsx"), "utf8");
 const TABELLE = ["rst", "bgn", "tet", "clm", "ele", "idr", "pav", "pis"].map((s) => `${s}_progetti`);
 
-/** La catena di una query: da `.from("<tabella>")` fino al `.limit(` che la chiude. */
+/** La catena di una query: da `.from("<tabella>")` fino al `.range(` che la chiude. */
 function catena(tabella: string): string {
   const inizio = SORGENTE.indexOf(`.from("${tabella}")`);
   expect(inizio, `la query di ${tabella} non c'è più nell'elenco`).toBeGreaterThan(-1);
-  const fine = SORGENTE.indexOf(".limit(", inizio);
+  const fine = SORGENTE.indexOf(".range(", inizio);
   expect(fine).toBeGreaterThan(inizio);
   return SORGENTE.slice(inizio, fine);
 }

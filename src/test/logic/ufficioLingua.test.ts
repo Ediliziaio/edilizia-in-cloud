@@ -2568,6 +2568,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/marketing/preventivi/TariffePickerDialog.tsx",
     "src/components/marketing/preventivi/UnifiedBulkToolbar.tsx",
     "src/components/marketing/preventivi/UnifiedFiltersSheet.tsx",
+    "src/components/marketing/preventivi/AnteprimaHub.tsx",
+    "src/components/marketing/preventivi/SilvioPreventivi.tsx",
     "src/components/marketing/preventivi/UnifiedPreventiviList.tsx",
     "src/components/marketing/preventivi/PreventiviPipeline.tsx",
     "src/components/marketing/preventivi/VersioniPreventivo.tsx",

@@ -42,7 +42,7 @@ import {
 import {
   FileSignature,
   Percent,
-  BrainCircuit,
+  ChartColumn,
   ChevronDown,
   Sparkles,
   FileUp,
@@ -140,22 +140,11 @@ export default function Preventivi() {
   const activeTab = allowedTabs.has(requestedTab) ? requestedTab : "lista";
   const handleTabChange = (tab: string) => {
     const next = new URLSearchParams(searchParams);
+    if (tab !== "approvazioni") next.delete("status");
     if (tab === "lista") next.delete("tab");
     else next.set("tab", tab);
     setSearchParams(next);
   };
-
-  // Cleanup ?status= legacy: vecchio drill-down Sales OS passava ?status=inviata.
-  // Ora il filtro stato è gestito da UnifiedPreventiviList in modo unificato.
-  // Strip silenzioso al primo render per evitare URL "sporche".
-  useEffect(() => {
-    if (searchParams.has("status")) {
-      const next = new URLSearchParams(searchParams);
-      next.delete("status");
-      setSearchParams(next, { replace: true });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // ─── Count approvazioni pending (badge sul tab — solo admin) ─────────────
   const { data: pendingApprovalsCount = 0 } = useQuery({
@@ -186,34 +175,39 @@ export default function Preventivi() {
     if (!open) setSmartComputoId(null);
   };
 
-  // Handler ?action=... per deep-link da SilvioFAB / SmartDocumentImportModal.
-  // Senza questo, cliccando "Computo metrico → Preventivo" il modal non si apriva.
-  // Pulisce il query param dopo l'apertura per evitare re-trigger su back/forward.
-  useEffect(() => {
-    const action = searchParams.get("action");
-    if (!action) return;
-    const computoId = searchParams.get("computo_id");
+  // Acquisisci ogni nuovo deep link prima di ripulire i parametri nella cronologia.
+  const action = searchParams.get("action");
+  const computoId = searchParams.get("computo_id");
+  const importAction = action === "import-computo" || action === "import-foto" || action === "import-smart";
+  const request = importAction ? JSON.stringify([action, computoId]) : null;
+  const [handledRequest, setHandledRequest] = useState<string | null>(null);
+  if (handledRequest !== request) {
+    setHandledRequest(request);
     if (action === "import-computo") {
-      if (computoId) setSmartComputoId(computoId);
+      setSmartComputoId(computoId);
       setShowComputoModal(true);
-    }
-    else if (action === "import-foto") setShowFotoModal(true);
+    } else if (action === "import-foto") setShowFotoModal(true);
     else if (action === "import-smart") setShowSmartImportModal(true);
-    if (["import-computo", "import-foto", "import-smart"].includes(action)) {
-      const next = new URLSearchParams(searchParams);
+  }
+
+  useEffect(() => {
+    const legacyStatus = searchParams.has("status") && searchParams.get("tab") !== "approvazioni";
+    if (!legacyStatus && !importAction) return;
+    const next = new URLSearchParams(searchParams);
+    if (legacyStatus) next.delete("status");
+    if (importAction) {
       next.delete("action");
       next.delete("computo_id");
-      setSearchParams(next, { replace: true });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
+    setSearchParams(next, { replace: true });
+  }, [importAction, searchParams, setSearchParams]);
 
   // ─── Tab navigation config ───────────────────────────────────────────────
-  // I moduli sono accessibili anche da telefono; l'analisi resta desktop.
+  // Le stesse sezioni, anche sul telefono.
   const isMobile = useIsMobile();
   const vistaCompatta = useIsMobile(1024);
   const hubTabs: HubTab[] = [
-    { key: "lista", label: t("Lista Preventivi"), icon: <FileSignature className="h-4 w-4" /> },
+    { key: "lista", label: t("Elenco"), icon: <FileSignature className="h-4 w-4" /> },
     ...(canSeeApprovazioni
       ? [
           {
@@ -228,17 +222,24 @@ export default function Preventivi() {
           },
         ]
       : []),
-    ...(canSeeAnalisi && !isMobile
+    ...(canSeeAnalisi
       ? [
           {
             key: "analisi",
-            label: t("Analisi AI"),
-            icon: <BrainCircuit className="h-4 w-4" />,
+            label: t("Analisi"),
+            icon: <ChartColumn className="h-4 w-4" />,
           },
         ]
       : []),
   ];
 
+  const fonti = puoCreare && <div className="flex flex-wrap gap-2 px-4 pb-3 sm:px-6">
+    {localAiEnabled && <Button variant="outline" type="button" className="gap-1 border-teal-200 text-teal-800 dark:text-teal-200" onClick={()=>{handleQuoteDialog(false);setShowAiQuote(true)}}><Sparkles className="size-4"/>{t("Preventivo AI")}</Button>}
+    <Button variant="outline" type="button" onClick={()=>{handleQuoteDialog(false);setShowSmartImportModal(true)}}><FileUp className="mr-1 size-4"/>{t("Importa documento")}</Button>
+    <Button variant="outline" type="button" onClick={()=>{handleQuoteDialog(false);setShowComputoModal(true)}}>{t("Computo metrico")}</Button>
+    <Button variant="outline" type="button" onClick={()=>{handleQuoteDialog(false);setShowFotoModal(true)}}>{t("Foto, schizzi o audio")}</Button>
+    <Button variant="ghost" type="button" onClick={()=>{handleQuoteDialog(false);setShowSmartInbox(true)}}><Inbox className="mr-1 size-4"/>{t("Importazioni recenti")}</Button>
+  </div>;
   return (
     <div className="space-y-4 max-lg:space-y-3">
       {hubTabs.length > 1 && (
@@ -261,18 +262,6 @@ export default function Preventivi() {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-60 [&_[role=menuitem]]:min-h-11">
-                    {localAiEnabled && (
-                      <DropdownMenuItem onSelect={() => setShowAiQuote(true)}>
-                        <Sparkles className="mr-2 h-4 w-4 text-orange-600" />{t("Preventivo AI")}
-                      </DropdownMenuItem>
-                    )}
-                    {puoCreare && <>
-                      <DropdownMenuItem onSelect={() => setShowComputoModal(true)}><FileUp className="mr-2 h-4 w-4" />{t("Computo metrico")}</DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => setShowSmartImportModal(true)}><FileUp className="mr-2 h-4 w-4" />{t("Importa documento")}</DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => setShowFotoModal(true)}><Sparkles className="mr-2 h-4 w-4" />{t("Foto, schizzi o audio")}</DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => setShowSmartInbox(true)}><Inbox className="mr-2 h-4 w-4" />{t("Importazioni recenti")}</DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                    </>}
                     {permissions.canViewSettingsPricing && (
                       <DropdownMenuItem onSelect={() => navigate("/azienda/impostazioni/template-preventivi")}>
                         <Library className="mr-2 h-4 w-4" />{t("Modelli dei preventivi")}
@@ -288,8 +277,8 @@ export default function Preventivi() {
                     </>}
                   </DropdownMenuContent>
                 </DropdownMenu>
-                {puoCreare && <NewQuoteDialog open={quoteDialogOpen} onOpenChange={handleQuoteDialog} params={searchParams}
-                  trigger={<Button size="sm" className="min-h-11 px-3"><Plus className="mr-1 h-4 w-4" />{t("Nuovo")}</Button>} />}
+                {puoCreare && <NewQuoteDialog fonti={fonti} open={quoteDialogOpen} onOpenChange={handleQuoteDialog} params={searchParams}
+                  trigger={<Button size="sm" className="min-h-11 bg-orange-700 px-3 text-white hover:bg-orange-800"><Plus className="mr-1 h-4 w-4" />{t("Nuovo")}</Button>} />}
                 {localAiEnabled && <NewQuoteDialog ai open={showAiQuote} onOpenChange={setShowAiQuote} params={searchParams} />}
               </div>
             </div>
@@ -299,41 +288,7 @@ export default function Preventivi() {
               titolo={t("Preventivi")}
               azioni={
                 <>
-                  {localAiEnabled && <NewQuoteDialog ai open={showAiQuote} onOpenChange={setShowAiQuote} params={searchParams} trigger={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} aria-label={t("Preventivo AI")} title={t("Preventivo AI")}><Sparkles /><span className="hidden xl:inline">{t("Preventivo AI")}</span></Button>} />}
-                  {puoCreare && <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} aria-label={t("Crea preventivo da fonte")} title={t("Crea da documento, computo, foto o audio")}>
-                        <Sparkles />
-                        <span className="hidden xl:inline">{t("Crea da...")}</span>
-                        <ChevronDown className="opacity-60" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-64">
-                      <DropdownMenuItem
-                        onClick={() => setShowSmartImportModal(true)}
-                        className="font-semibold"
-                      >
-                        <Sparkles className="h-4 w-4 mr-2 text-orange-500" />
-                        {t("Documento intelligente")}
-                        <span className="ml-auto text-[10px] text-orange-600">{t("AI sceglie")}</span>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => setShowSmartInbox(true)}>
-                        <Inbox className="h-4 w-4 mr-2" />
-                        {t("Inbox documenti AI")}
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={() => setShowComputoModal(true)}>
-                        <FileUp className="h-4 w-4 mr-2" />
-                        {t("Computo metrico")}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => setShowFotoModal(true)}>
-                        <Sparkles className="h-4 w-4 mr-2 text-orange-500" />
-                        {t("Foto, schizzi o audio (AI)")}
-                        <span className="ml-auto text-[10px] text-orange-600">{t("Smart")}</span>
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>}
-
+                  {localAiEnabled && <NewQuoteDialog ai open={showAiQuote} onOpenChange={setShowAiQuote} params={searchParams} />}
                   {listiniModuli.length > 0 && !isMobile && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -352,19 +307,19 @@ export default function Preventivi() {
                   )}
                 </>
               }
-              nuovo={puoCreare && <NewQuoteDialog open={quoteDialogOpen} onOpenChange={handleQuoteDialog} params={searchParams}
+              nuovo={puoCreare && <NewQuoteDialog fonti={fonti} open={quoteDialogOpen} onOpenChange={handleQuoteDialog} params={searchParams}
                 trigger={<Button size="sm" className={BOTTONE_NUOVO}><Plus className="h-3.5 w-3.5" />{t("Nuovo preventivo")}</Button>} />}
             />
           )}
 
           {/* I computi salvati sono righe dell'elenco (tipo «Computo»), tra le bozze: non più un riquadro in cima. */}
-          <UnifiedPreventiviList onApriCestino={() => setCestinoOpen(true)} />
+          <UnifiedPreventiviList key={companyId} onApriCestino={() => setCestinoOpen(true)} />
           {cestinoOpen && <PreventiviCestinoDialog open onOpenChange={setCestinoOpen} companyId={companyId ?? null} />}
         </>
       )}
 
       <Suspense fallback={<p role="status" className="py-8 text-sm text-muted-foreground">{t("Caricamento della scheda…")}</p>}>
-        {activeTab === "approvazioni" && canSeeApprovazioni && <QuoteApprovals />}
+        {activeTab === "approvazioni" && canSeeApprovazioni && <QuoteApprovals key={companyId} />}
         {activeTab === "analisi" && canSeeAnalisi && <AnalisiPreventivi />}
       </Suspense>
 
