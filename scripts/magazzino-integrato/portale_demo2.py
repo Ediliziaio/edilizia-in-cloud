@@ -28,6 +28,8 @@ def prerequisiti():
         'alter table public.email_ddt_carico enable row level security;',
         estratto(20281019260000,172,174),estratto(20281019260000,207,227),
         estratto(20280929100000,21,48),estratto(20280929110000,8,10),'grant select on public.prelievi_campo to authenticated;',
+        'drop trigger if exists fattura_ddt_quantita_guardia on public.ddt_valorizzazioni;',
+        estratto(20290312120000,63,75),
         estratto(20290312120000,5,12),'alter table public.fattura_equivalenze_fornitore enable row level security;',
         estratto(20290715100000,33,48),estratto(20290821240000,105,120),
         estratto(20260224070707,1,6),'alter table public.platform_settings enable row level security;',
@@ -57,6 +59,12 @@ def start():
     with (cartella()/'dopo.dump').open('rb') as f:
         run(*PG,'pg_restore','--exit-on-error','-d','eic_lotto_erp',stdin=f)
     sql('eic_lotto_erp','begin;\n'+prerequisiti()+'\ncommit;')
+    from laboratorio_ciclo import estratto
+    mig=estratto(20291213155000)
+    sql('eic_lotto_erp','begin;\n'+mig+'\nrollback;')
+    for _ in range(2):
+        sql('eic_lotto_erp','begin;\n'+mig+'\ncommit;')
+    print('PASS 155000 rollback e applicazione ripetuta')
     sql('login','create schema auth;create extension pgcrypto;alter database login set search_path=auth,public;')
     secret=secrets.token_hex(32)
     def service(label,image,env):
@@ -106,9 +114,10 @@ def ciclo_autenticato(config):
         # Il token transita sullo standard input del processo locale.
         body=json.dumps(payload).replace(chr(92),chr(92)*2).replace('"',chr(92)+'"')
         cfg=f'header = "Authorization: Bearer {tokens[actor]}"\ndata = "{body}"\n'
+        path='ddt_ricezione' if name=='ddt_ricezione' else 'rpc/'+name
         raw=run(*PG,'curl','-sS','--max-time','20','-w','\n%{http_code}',
             '-H','Content-Type: application/json','-H','X-Azienda-Scheda: '+qa.AZ,
-            '-K','-','http://127.0.0.1:3000/rpc/'+name,input=cfg.encode()).stdout
+            '-K','-','http://127.0.0.1:3000/'+path,input=cfg.encode()).stdout
         result,status=raw.rsplit(b'\n',1)
         assert int(status) in attesi,(name,status,result[:120])
         return json.loads(result or b'null')
@@ -136,6 +145,8 @@ def ciclo_autenticato(config):
         print('PASS lettura autenticata',method)
     qa.must(f"""insert into public.campo_acquisti(company_id,user_id,modalita,fornitore,totale)
         values('{AZ}','{ADMIN}','pagato_da_me','Fornitore sintetico',12.30)""")
+    import prove_bolla_diretta
+    prove_bolla_diretta.verifica(rpc)
     config['stock']=json.loads(qa.must(f"""select json_agg(name) from warehouse_stock where company_id='{AZ}' and name like 'QA-%'"""))
 
 if __name__=='__main__':

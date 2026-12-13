@@ -131,7 +131,7 @@ def sequenza():
         qa.must(lab.estratto(20281028150000,82,85))
         demo2_snapshot.carica(qa)
     lotto = "\n".join(lab.estratto(20291213145000 + i * 100) for i in range(9))
-    lotto += "\n" + lab.estratto(20291213150000) + lab.estratto(20291213151000) + lab.estratto(20291213152000) + lab.estratto(20291213153000) + lab.estratto(20291213154000)
+    lotto += "\n" + lab.estratto(20291213150000) + lab.estratto(20291213151000) + lab.estratto(20291213152000) + lab.estratto(20291213153000) + lab.estratto(20291213154000) + lab.estratto(20291213155000)
     verifica = """select count(*) from pg_proc where pronamespace='public'::regnamespace and proname in
         ('warehouse_salva_scheda_articolo','campo_configurazione_salva','listino_da_ricezione','saldi_materiali_cantiere')"""
     prima = impronte()
@@ -145,7 +145,7 @@ def sequenza():
     assert qa.must(verifica) == "4"
     qa.must("BEGIN;\n" + lotto + "\nCOMMIT;")
     assert qa.must(verifica) == "4"
-    print("PASS 14 migrazioni in ordine, rollback e seconda applicazione")
+    print("PASS 15 migrazioni in ordine, rollback e seconda applicazione")
     if '--demo2' in sys.argv:
         # Le colonne aggiunte devono rimanere vuote sui dati storici.
         assert qa.must('''select not exists(select from warehouse_movements where rendiconto_id is not null or consumo_id is not null)
