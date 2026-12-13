@@ -8,6 +8,7 @@ const files = [
   "fatturazione/PagamentiSegnatiRegistra",
   "tesoreria/BankMovementDetail",
   "tesoreria/DistintaDaAllegato",
+  "tesoreria/DistintaVerifiche",
   "tesoreria/MovimentoSuggerimenti",
   "tesoreria/RipartizioneMovimento",
 ];
