@@ -73,7 +73,7 @@ returns table(ticket uuid,contact uuid,topic text,state text,urgent boolean,rece
 language plpgsql security definer set search_path='' as $$
 declare c uuid:=public.get_my_company_id();
 begin
- if not coalesce(public.has_role(auth.uid(),'company_admin') and not public.utente_bloccato()
+ if not coalesce(public.e_amministratore_di(c) and not public.utente_bloccato()
   and exists(select from public.ai_whatsapp_numbers where id=p_line and company_id=c and purpose='assistenza' and deleted_at is null),false)
  then raise exception 'Accesso negato'; end if;
  if p_close is not null then

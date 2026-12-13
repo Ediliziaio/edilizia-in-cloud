@@ -90,6 +90,6 @@ grant select,insert(company_id,line_id,route,channel,passed,note) on public.cent
 create policy centralino_read on public.centralino_line_checks for select to authenticated using
  (public.has_permission_for_company((select auth.uid()),'can_view_marketing_ai_agent',company_id));
 create policy centralino_record on public.centralino_line_checks for insert to authenticated with check
- (company_id=public.get_my_company_id() and public.has_role((select auth.uid()),'company_admin')
+ (company_id=public.get_my_company_id() and public.e_amministratore_di(company_id)
  and not public.utente_sola_lettura(company_id) and exists(select from public.centralino_lines(company_id) l
  where l.line_id=centralino_line_checks.line_id and l.route=centralino_line_checks.route));

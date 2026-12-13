@@ -21,7 +21,7 @@ returns public.centralino_rules language plpgsql security definer set search_pat
 declare l record; old_version timestamptz; result public.centralino_rules;
 begin
  if not coalesce(public.centralino_can_dial(p_company) and public.get_my_company_id()=p_company
-   and public.has_role(auth.uid(),'company_admin'),false) then raise exception 'Accesso negato'; end if;
+   and public.e_amministratore_di(p_company),false) then raise exception 'Accesso negato'; end if;
  select * into strict l from public.centralino_lines(p_company) where line_id=p_line and route=p_route;
  perform pg_advisory_xact_lock(hashtextextended(p_line::text,0));
  select updated_at into old_version from public.centralino_rules where company_id=p_company and line_id=p_line;

@@ -29,7 +29,7 @@ revoke all on function public.wa_care_staff from public,anon,authenticated;
 
 create function public.wa_care_desk(p_line uuid,p_action text default 'list',p_args jsonb default '{}')
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare c uuid:=public.get_my_company_id(); u uuid:=auth.uid(); admin boolean:=coalesce(public.has_role(u,'company_admin'),false);
+declare c uuid:=public.get_my_company_id(); u uuid:=auth.uid(); admin boolean:=coalesce(public.e_amministratore_di(c),false);
  t public.support_tickets; latest public.wa_assistenza_turni; who uuid:=(p_args->>'owner')::uuid;
  customer uuid; deal uuid:=(p_args->>'order')::uuid; call_ticket uuid:=(p_args->>'call')::uuid;
  cal uuid:=(p_args->>'calendar')::uuid; day date:=(p_args->>'day')::date; slot text:=p_args->>'slot';
