@@ -41,7 +41,10 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     functions: { invoke: mocks.invoke },
     auth: { getUser: async () => ({ data: { user: { id: "office" } } }) },
-    from: () => ({ insert: mocks.insert }),
+    from: () => ({
+      insert: mocks.insert,
+      update: () => ({ eq: () => ({ eq: vi.fn() }) }),
+    }),
   },
 }));
 vi.mock("@telnyx/webrtc", () => ({
@@ -147,5 +150,41 @@ describe("Postazione browser", () => {
     fireEvent.click(screen.getByText("Rispondi"));
     expect(mocks.answer).toHaveBeenCalledOnce();
     expect(mocks.dial).not.toHaveBeenCalled();
+  });
+  it("gestisce attesa, ripresa e tasti DTMF", async () => {
+    mocks.insert.mockReturnValueOnce({
+      select: () => ({ single: async () => ({ data: { id: "log" } }) }),
+    });
+    fireEvent.click(screen.getByText("listen"));
+    await screen.findByText("registered");
+    const call = {
+      id: "one",
+      state: "ringing",
+      options: { remoteCallerNumber: "+39020000000" },
+      answer: mocks.answer,
+      hangup: mocks.stop,
+      hold: vi.fn(),
+      unhold: vi.fn(),
+      dtmf: vi.fn(),
+    };
+    const notify = () =>
+      mocks.listeners.get("telnyx.notification")?.({
+        type: "callUpdate",
+        call,
+      });
+    act(notify);
+    fireEvent.click(screen.getByText("Rispondi"));
+    call.state = "active";
+    act(notify);
+    fireEvent.click(await screen.findByText("In attesa"));
+    fireEvent.click(await screen.findByText("Riprendi"));
+    await screen.findByText("In attesa");
+    expect(call.hold).toHaveBeenCalledOnce();
+    expect(call.unhold).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByLabelText("Tastierino"));
+    fireEvent.click(screen.getByText("#"));
+    expect(call.dtmf).toHaveBeenCalledWith("#");
+    call.state = "hangup";
+    act(notify);
   });
 });

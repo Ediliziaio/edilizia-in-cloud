@@ -19,7 +19,7 @@ export interface FishRuntimeDeps {
   keyConfigured?: boolean;
   allowCostlyAction?: (company: string) => Promise<boolean>;
   authorize?: (req: Request, company: unknown) => Promise<Context>;
-  allowInbound?: (company: string, binding?: any, agent?: any) => Promise<boolean>;
+  allowInbound?: (company: string, binding?: any, agent?: any, lineId?: string) => Promise<boolean>;
   executeTool?: (company: string, phone: string, session: string, name: string, params: Record<string, unknown>, config?: {calendarId?: string; leadBooking?: FishLeadBooking; callback?: { agentId: string; contact: FishLeadContact | null }}) => Promise<any>;
   cors?: (req: Request) => Record<string, string>;
 }
@@ -275,7 +275,7 @@ export function createFishEventHandler(deps: FishRuntimeDeps, inbound = false) {
         const agent = await localAgent(deps.db, binding.company_id, binding.agent_id);
         const number = checked(await deps.db.from("ai_fish_numbers").select("phone_id").eq("company_id", binding.company_id).eq("agent_id", binding.agent_id).eq("fish_phone_id", body.call.phone_number_id).maybeSingle());
         const local = number && checked(await deps.db.from("ai_phone_numbers_v2").select("attivo,agent_id,numero").eq("company_id", binding.company_id).eq("id", number.phone_id).maybeSingle());
-        if (!binding.enabled || !binding.published || binding.billed_per_min_eur == null || agent.stato !== "attivo" || agent.tools_config?.voice_provider !== "fish_audio" || !local?.attivo || local.agent_id !== agent.id || fishPhone(local.numero) !== fishPhone(body.call.dialed_number) || !(await deps.allowInbound?.(binding.company_id, binding, agent))) {
+        if (!binding.enabled || !binding.published || binding.billed_per_min_eur == null || agent.stato !== "attivo" || agent.tools_config?.voice_provider !== "fish_audio" || !local?.attivo || local.agent_id !== agent.id || fishPhone(local.numero) !== fishPhone(body.call.dialed_number) || !(await deps.allowInbound?.(binding.company_id, binding, agent, number.phone_id))) {
           // The mandatory prompt variable has no default: Fish on_missing=reject denies the session.
           return json({ dynamic_variables: {} });
         }

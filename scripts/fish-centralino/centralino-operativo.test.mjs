@@ -79,4 +79,88 @@ test("Registro, filtri, accesso e linee voce", async (t) => {
   await assert.rejects(
     db.exec("update centralino_line_checks set passed=false"),
   );
+
+  await db.exec(`reset role;create role service_role;
+ alter table human_call_logs add column telnyx_session_id text, add column user_id uuid default auth.uid();
+ create table user_notification_preferences(user_id uuid,task_assigned_in_app boolean);
+ create table notices(id uuid);
+ create function create_notification(uuid,uuid,text,text,text,text,uuid,text) returns void language sql as $$insert into public.notices values($7)$$;
+ create table tasks(id uuid primary key default gen_random_uuid(),company_id uuid,title text,notes text,created_by uuid,assigned_to uuid,due_date date,priority text,status text);
+ insert into ai_phone_numbers_v2(id,company_id,agent_id,attivo,numero) values ('${company}','${company}','${other}',true,'+39020000001');
+ insert into ai_fish_numbers values ('${company}','${company}','${other}','provider',true);`);
+  await db.exec(
+    await readFile(
+      "supabase/migrations/20291213220000_centralino_regole.sql",
+      "utf8",
+    ),
+  );
+  const metrics = (
+    await db.query("select centralino_metrics($1,7) m", [company])
+  ).rows[0].m;
+  assert.equal(metrics.length, 7);
+  assert.equal(metrics.at(-1).total, 150);
+  const open = async (at) =>
+    (await db.query("select centralino_fish_open($1,$1,$2) ok", [company, at]))
+      .rows[0].ok;
+  assert.equal(await open("2026-12-14T08:00Z"), true);
+  const rule = {
+    mode: "office",
+    office: "Test",
+    weekdays: [1, 2, 3, 4, 5],
+    starts: 540,
+    ends: 1020,
+    holidays: ["2026-12-25"],
+    ring_seconds: 20,
+    missed_task: true,
+  };
+  const route = (
+    await db.query("select route from centralino_lines($1) where line_id=$1", [
+      company,
+    ])
+  ).rows[0].route;
+  const write = (params, v = null) =>
+    db.query(
+      "select updated_at::text v from centralino_save_rule($1,$1,$2,$3,$4)",
+      [company, route, params, v],
+    );
+  await db.exec("set role authenticated");
+  const version = (await write(rule)).rows[0].v;
+  await assert.rejects(write(rule));
+  await assert.rejects(write({ ...rule, starts: 1020 }, version));
+  await assert.rejects(open("2026-12-14T08:00Z"));
+  await db.exec("reset role");
+  assert.equal(await open("2026-12-14T07:59Z"), false);
+  assert.equal(await open("2026-12-14T08:00Z"), true);
+  assert.equal(await open("2026-12-14T16:00Z"), false);
+  assert.equal(await open("2026-12-25T10:00Z"), false);
+  assert.equal(await open("2026-07-06T07:00Z"), true);
+  const next = (
+    await write({ ...rule, starts: 1320, ends: 360, weekdays: [5] }, version)
+  ).rows[0].v;
+  assert.equal(await open("2026-12-19T02:00Z"), true);
+  assert.equal(await open("2026-12-19T06:00Z"), false);
+  const paused = (await write({ ...rule, mode: "paused" }, next)).rows[0].v;
+  assert.equal(await open("2026-12-14T08:00Z"), false);
+  await db.exec(`insert into human_call_logs(company_id,started_at,direction,from_number,to_number,status,telnyx_session_id)
+ select '${company}',now(),'inbound','+39020000004','+39020000001','no_answer','event-1' from generate_series(1,2);
+ insert into ai_conversations_v2(company_id,canale,creato_il,direzione,numero_chiamante,numero_chiamato,stato)
+ values('${company}','voce',now(),'outbound','+39020000004','+39020000001','busy'),
+ ('${company}','voce',now(),'inbound',null,'+39020000001','busy');`);
+  await db.exec(`insert into human_call_logs(company_id,user_id,direction,from_number,to_number,status)
+    values('${company}','${other}','inbound','+39020000004','+39020000001','no_answer')`);
+  assert.equal((await db.query("select * from notices")).rows.length, 1);
+  assert.equal((await db.query("select * from tasks")).rows.length, 1);
+  await db.exec(`insert into user_notification_preferences values('${company}',false);
+    insert into ai_conversations_v2(company_id,canale,creato_il,direzione,numero_chiamante,numero_chiamato,stato)
+    values('${company}','voce',now(),'inbound','+39020000004','+39020000001','busy');`);
+  assert.equal((await db.query("select * from tasks")).rows.length, 2);
+  assert.equal((await db.query("select * from notices")).rows.length, 1);
+  await write({ ...rule, mode: "closed", missed_task: false }, paused);
+  assert.equal(await open("2026-12-14T08:00Z"), false);
+  assert.equal(await open("2026-12-25T10:00Z"), true);
+  await db.exec(`insert into human_call_logs(company_id,direction,from_number,to_number,status)
+    values('${company}','inbound','+39020000004','+39020000001','no_answer');
+    update ai_fish_numbers set fish_phone_id='changed';`);
+  assert.equal((await db.query("select * from tasks")).rows.length, 2);
+  assert.equal(await open("2026-12-25T10:00Z"), false);
 });

@@ -217,15 +217,7 @@ export function CentralinoLines() {
         {isAdmin && !solaLettura && (
           <div className="space-y-2 border-t pt-4">
             <h3 className="text-sm font-semibold">{t("Crea assistente")}</h3>
-            {FISH_FLOW_PRESETS.filter((f) =>
-              [
-                "callback",
-                "lead_qualification",
-                "support_appointment",
-                "operator",
-                "sales_outbound",
-              ].includes(f.id),
-            ).map((f) => (
+            {FISH_FLOW_PRESETS.map((f) => (
               <button
                 key={f.id}
                 type="button"

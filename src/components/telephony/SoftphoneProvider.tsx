@@ -10,7 +10,16 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { toast } from "sonner";
-import { Phone, PhoneOff, Mic, MicOff, Loader2 } from "lucide-react";
+import {
+  Phone,
+  PhoneOff,
+  Mic,
+  MicOff,
+  Loader2,
+  Pause,
+  Play,
+  Grid3X3,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -30,6 +39,9 @@ type Status =
 
 interface SoftphoneApi {
   status: Status;
+  session?: { id: string; contactId?: string; name?: string };
+  audioStreams: () => MediaStream[];
+  held: boolean;
   chosen: string;
   listening: boolean;
   choose: (id: string) => void;
@@ -62,6 +74,10 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
   const [peer, setPeer] = useState<{ number: string; name?: string } | null>(
     null,
   );
+  const [sessionInfo, setSessionInfo] = useState<SoftphoneApi["session"]>();
+  const [held, setHeld] = useState(false);
+  const [holding, setHolding] = useState(false);
+  const [pad, setPad] = useState(false);
   const [muted, setMuted] = useState(false);
   const [seconds, setSeconds] = useState(0);
 
@@ -110,23 +126,31 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
     } catch {
       /* già chiusa */
     }
+    setHeld(false);
+    setHolding(false);
+    setPad(false);
     setSeconds(0);
     setMuted(false);
     setPeer(null);
     setStatus("idle");
   }, []);
-  useEffect(() => () => {
-    end();
-    setChosen("");
-    setPending(null);
-    setNeedsLines(false);
-  }, [companyId, end]);
+  useEffect(
+    () => () => {
+      end();
+      setSessionInfo(undefined);
+      setChosen("");
+      setPending(null);
+      setNeedsLines(false);
+    },
+    [companyId, end],
+  );
 
   async function connect(
     source: VoiceLine,
     target?: { number: string; opts?: CallOptions },
   ) {
     if (busy.current || !companyId) return;
+    setSessionInfo(undefined);
     busy.current = true;
     const session = ++generation.current;
     const current = () => session === generation.current;
@@ -213,6 +237,7 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
           return;
         }
         if (!target && !callRef.current && st === "ringing") {
+          setSessionInfo(undefined);
           callRef.current = call;
           setPeer({
             number: call.options.remoteCallerNumber || tr("Numero privato"),
@@ -247,7 +272,15 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
             })
             .select("id")
             .single()
-            .then((r) => r.data?.id);
+            .then((r) => {
+              if (r.data?.id && current() && callRef.current === call)
+                setSessionInfo({
+                  id: r.data.id,
+                  contactId: target?.opts?.contactId,
+                  name: target?.opts?.name,
+                });
+              return r.data?.id;
+            });
           finishLog.current = async () => {
             const ended = Date.now();
             const id = await log;
@@ -350,6 +383,21 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
     }
   }, [muted]);
 
+  async function toggleHold() {
+    const call = callRef.current;
+    if (!call || holding) return;
+    setHolding(true);
+    try {
+      if (held) await call.unhold();
+      else await call.hold();
+      if (callRef.current === call) setHeld(!held);
+    } catch {
+      toast.error(tr("Operazione non riuscita"));
+    } finally {
+      setHolding(false);
+    }
+  }
+
   const hangup = useCallback(() => {
     setStatus("ending");
     if (listening && callRef.current) {
@@ -365,6 +413,12 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
     <SoftphoneContext.Provider
       value={{
         status,
+        session: sessionInfo,
+        held,
+        audioStreams: () =>
+          [callRef.current?.remoteStream, callRef.current?.localStream].filter(
+            Boolean,
+          ),
         startCall,
         chosen,
         listening,
@@ -449,6 +503,42 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
             </div>
           </div>
 
+          {status === "active" && (
+            <div className="mt-2 flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={holding}
+                onClick={toggleHold}
+              >
+                {held ? <Play /> : <Pause />}
+                {tr(held ? "Riprendi" : "In attesa")}
+              </Button>
+              <Button
+                size="icon"
+                aria-label={tr("Tastierino")}
+                aria-expanded={pad}
+                variant="outline"
+                onClick={() => setPad(!pad)}
+              >
+                <Grid3X3 />
+              </Button>
+            </div>
+          )}
+          {status === "active" && pad && (
+            <div className="mt-2 grid grid-cols-3 gap-1">
+              {[..."123456789*0#"].map((d) => (
+                <Button
+                  variant="outline"
+                  disabled={held}
+                  key={d}
+                  onClick={() => callRef.current?.dtmf(d)}
+                >
+                  {d}
+                </Button>
+              ))}
+            </div>
+          )}
           <div className="mt-3 flex items-center justify-end gap-2">
             <Button
               variant="outline"

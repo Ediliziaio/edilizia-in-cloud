@@ -38,14 +38,22 @@ import {
   CentralinoLines,
   BrowserLine,
 } from "@/components/telephony/CentralinoLines";
-import { Inbox } from "lucide-react";
+import {
+  CentralinoLive,
+  CentralinoStats,
+} from "@/components/telephony/CentralinoMonitor";
+import { CentralinoRules } from "@/components/telephony/CentralinoRules";
+import { Activity, ChartColumn, Clock3, Inbox } from "lucide-react";
 const PAD = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"];
 const SEZIONI = [
   { id: "oggi", label: "Da gestire", icon: Inbox },
+  { id: "live", label: "In diretta", icon: Activity },
   { id: "chiamate", label: "Storico", icon: List },
   { id: "richiami", label: "Richiami", icon: PhoneOutgoing },
   { id: "telefono", label: "Telefono", icon: Grid3X3 },
   { id: "linee", label: "Linee e AI", icon: Settings2 },
+  { id: "regole", label: "Regole", icon: Clock3 },
+  { id: "statistiche", label: "Statistiche", icon: ChartColumn },
   { id: "attivita", label: "Assistenza", icon: Headset },
 ];
 
@@ -124,9 +132,22 @@ export default function Centralino() {
             items={sections.map((s) => ({ ...s, label: t(s.label) }))}
             selected={activeTab}
             label={t("Sezioni del centralino")}
-            className="w-full sm:w-auto"
+            className="w-max"
           />
         </div>
+        {canViewCalls && (
+          <>
+            <TabsContent value="live" className="mt-4">
+              <CentralinoLive />
+            </TabsContent>
+            <TabsContent value="regole" className="mt-4">
+              <CentralinoRules />
+            </TabsContent>
+            <TabsContent value="statistiche" className="mt-4">
+              <CentralinoStats />
+            </TabsContent>
+          </>
+        )}
         {canViewCalls && (
           <TabsContent value="oggi" className="mt-4">
             <CentralinoQueue />

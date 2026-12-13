@@ -26,7 +26,10 @@ export function fishRuntimeDeps(): FishRuntimeDeps {
       const canAdmin = await amministraAzienda(db, user.id, access.companyId);
       return { companyId: access.companyId, userId: user.id, isAdmin: canAdmin, isSuperAdmin: access.isSuperAdmin };
     },
-    async allowInbound(company, binding, agent) {
+    async allowInbound(company, binding, agent, lineId) {
+      if (!lineId) return false;
+      const gate = await db.rpc("centralino_fish_open", {p_company:company, p_line:lineId});
+      if (gate.error || gate.data!==true) return false;
       const [balance, feature] = await Promise.all([saldoVoce(db, company), db.rpc("resolve_company_feature", { p_company_id: company, p_feature_key: "ai_agents" })]);
       const data = Array.isArray(feature.data) ? feature.data[0] : feature.data;
       const maxSeconds = Math.max(30, Math.min(3600, agent?.durata_max_secondi || 300));

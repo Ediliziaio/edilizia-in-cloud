@@ -14,13 +14,13 @@ export type CentralinoCallFilters = {
   kind?: "ai" | "human";
 };
 
-export function useCentralinoCalls(filters: CentralinoCallFilters = {}, limit = 100) {
+export function useCentralinoCalls(filters: CentralinoCallFilters = {}, limit = 100, interval=20_000) {
   const companyId = useEffectiveCompanyId();
   const { contactId, customerId, phone, agentId, kind, search, outcome,today } = filters;
   return useQuery({
     queryKey: ["centralino-calls", companyId, contactId, customerId, phone, limit, agentId, kind, search, outcome,today],
     enabled: !!companyId,
-    refetchInterval: 20_000,
+    refetchInterval: interval,
     queryFn: async () => {
       if (outcome && !contactId && !customerId && !phone) {
         const pages = [];
