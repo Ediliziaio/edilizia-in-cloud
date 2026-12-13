@@ -2,12 +2,7 @@
  * AttivitaStaff — pagina unificata per admin e staff.
  * Accessibile da /azienda/attivita
  *
- * Tab:
- *  1. Attività     — dashboard con meteo, calendario mese, (timbratura solo staff), task manager
- *  2. Team         — (solo admin) task assegnate ai membri del team
- *  3. Timbrature   — (solo staff) storico timbrature personali
- *  4. Ferie        — saldo ferie/permessi e richieste
- *  5. Cedolini     — lista cedolini con download PDF
+ * Le schede personali HR si aprono dalla barra in alto, anche dai vecchi link.
  */
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { Fragment, lazy, Suspense, useState, useMemo, useCallback, useRef, useEffect } from "react";
@@ -21,7 +16,7 @@ import {
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import {
   Clock, ClipboardCheck, CheckCircle2, PlayCircle,
-  CheckCircle, Loader2, ExternalLink, Palmtree, Receipt,
+  CheckCircle, Loader2, ExternalLink,
   CloudSun, ChevronRight, CalendarDays, Droplets,
   MapPin, Plus, Pencil, Trash2, X, Filter,
   ArrowUpCircle, Circle, AlertCircle, MoreHorizontal, Tag, Users, Target, User as UserIcon,
@@ -93,9 +88,6 @@ import { ScadenzeDittaBox } from "@/components/documentiAzienda/ScadenzeDittaBox
 import { EccezioniOperative } from "@/components/operazioni/EccezioniOperative";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 // Lazy load delle sotto-pagine
-const TimbraturePersonali = lazy(() => import("@/pages/azienda/TimbraturePersonali"));
-const FeriePersonali = lazy(() => import("@/pages/azienda/FeriePersonali"));
-const CedoliniPersonali = lazy(() => import("@/pages/azienda/CedoliniPersonali"));
 const UnifiedTasks = lazy(() => import("@/pages/azienda/UnifiedTasks"));
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -475,7 +467,12 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
       if (!data?.id) throw new Error(tr("Creazione dell’attività non confermata."));
       return data;
     },
-    onSuccess: async (_data, variables) => { toast.success(tr("Attività creata")); if (variables.order_id) invalidateOfficeWorkspace(queryClient, variables.order_id); await invalidate(); },
+    onSuccess: (_data, variables) => {
+      toast.success(tr("Attività creata"));
+      if (variables.order_id) invalidateOfficeWorkspace(queryClient, variables.order_id);
+      // L'inserimento è confermato. Aggiornare le liste senza trattenere il modulo.
+      void invalidate();
+    },
     onSettled: () => { taskSaveRef.current = false; },
     onError: (err: any) => { toast.error(tr("Errore: {messaggio}", { messaggio: err.message ?? tr("Riprovare") })); void invalidate(); },
   });
@@ -1137,7 +1134,7 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
 
       {/* ── Dialog crea/modifica task ── */}
       <Dialog open={dialogOpen} onOpenChange={next => { if (!taskSaveRef.current && !mutationBusy) setDialogOpen(next); }}>
-        <DialogContent ampiezza="modulo" struttura="scorrevole" className="task-editor-dialog gap-3">
+        <DialogContent ampiezza="modulo" struttura="scorrevole" className="task-editor-dialog gap-4">
           <DialogHeader>
             <DialogTitle>{readOnlyDialog ? tr("Dettagli attività") : editingTask ? tr("Modifica attività") : tr("Nuova attività")}</DialogTitle>
             <DialogDescription>{readOnlyDialog ? tr("Consulta assegnazione, scadenza e collegamenti dell’attività.") : editingTask ? tr("Aggiorna dettagli, responsabile e scadenza dell’attività.") : tr("Organizza il lavoro, scegli l’area e il responsabile.")}</DialogDescription>
@@ -1146,7 +1143,7 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
           <fieldset disabled={readOnlyDialog || mutationBusy} aria-busy={mutationBusy} className="min-w-0 space-y-3">
             <div className="space-y-1.5">
               <Label htmlFor="task-title">{tr("Titolo *")}</Label>
-              <Input id="task-title" placeholder={tr("Es. Confermare l’ordine al fornitore")} required maxLength={250} value={formTitle} onChange={e => setFormTitle(e.target.value)} autoFocus={!isMobile || !editingTask} />
+              <Input className="h-12 text-base font-medium md:text-base" id="task-title" placeholder={tr("Es. Confermare l’ordine al fornitore")} required maxLength={250} value={formTitle} onChange={e => setFormTitle(e.target.value)} autoFocus={!isMobile || !editingTask} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="task-notes">{tr("Descrizione")}</Label>
@@ -1175,7 +1172,18 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
                 <Input id="task-due" type="date" value={formDueDate} onChange={e => setFormDueDate(e.target.value)} />
               </div>
             </div>
-            <section className="grid gap-3 rounded-lg border bg-muted/20 p-3 sm:grid-cols-2" aria-label={tr("Collegamenti e organizzazione")}>
+            <div className="flex flex-wrap justify-end gap-1">
+              {[0, 1, 7].map(offset => {
+                const due = format(addDays(new Date(), offset), "yyyy-MM-dd");
+                return <Button key={offset} type="button" className="h-7 rounded-full px-3 text-xs" aria-pressed={formDueDate === due}
+                  variant={formDueDate === due ? "default" : "outline"} onClick={() => setFormDueDate(formDueDate === due ? "" : due)}>
+                  {offset === 0 ? tr("Oggi") : offset === 1 ? tr("Domani") : format(addDays(new Date(), 7), "EEE d MMM", { locale: dateFnsCampo() })}
+                </Button>;
+              })}
+            </div>
+            <details open={!!editingTask || !!formOrder || !!formCollegamento} className="rounded-xl border bg-muted/20 p-3">
+            <summary className="cursor-pointer text-sm font-medium">{tr("Collegamenti e organizzazione")}</summary>
+            <section className="mt-3 grid gap-3 sm:grid-cols-2" aria-label={tr("Collegamenti e organizzazione")}>
               {canViewOrders && <div className="sm:col-span-2">
                 <TaskOrderLink companyId={companyId} value={formOrder} fixed={!!editingTask?.order_id}
                   disabled={!canLinkOrder} onChange={order => { setFormOrder(order); if (order && formCategory === "altro") setFormCategory("ordini"); }} />
@@ -1211,6 +1219,7 @@ export function MieAttivita({ initialDueDate, calendarDate, onCalendarDateClear,
                 </div>}
               </div>
             </section>
+            </details>
           </fieldset>
           </form>
           <DialogFooter className="gap-2">
@@ -1618,22 +1627,17 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
   });
   const delegato = role === "company_staff" && accesso.data === true;
   const requestedTab = searchParams.get("tab") || "attivita";
-  const allowedTabs = isAdmin
-    ? ["attivita", "regia", "registro"]
-    : seesRegia
-      ? ["attivita", "regia", "timbrature", "ferie", "cedolini"]
-      : ["attivita", "timbrature", "ferie", "cedolini"];
-  if (delegato) allowedTabs.push("registro");
+  const allowedTabs = ["attivita"];
+  if (seesRegia) allowedTabs.push("regia");
+  if (isAdmin || delegato) allowedTabs.push("registro");
   if (vedeEccezioni) allowedTabs.push("eccezioni");
   const activeTab = allowedTabs.includes(requestedTab) ? requestedTab : "attivita";
-  const layoutSchede = delegato ? "grid-cols-3 sm:grid-cols-4 max-w-3xl" : allowedTabs.length === 6 ? "grid-cols-6 max-w-3xl lg:w-[40rem]"
-    : allowedTabs.length === 5 ? "grid-cols-5 max-w-2xl lg:w-[36rem]"
-    : "grid-cols-4 max-w-xl lg:w-[30rem]";
-
   useEffect(() => {
     if ((requestedTab === "registro" && !isAdmin && (!role || accesso.isFetching)) || requestedTab === activeTab || (requestedTab === "eccezioni" && permessiInCaricamento)) return;
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
+      if (requestedTab === "timbrature") next.set("stato", "ore");
+      if (requestedTab === "ferie" || requestedTab === "cedolini") next.set("stato", requestedTab);
       if (activeTab === "attivita") next.delete("tab");
       else next.set("tab", activeTab);
       return next;
@@ -1659,28 +1663,12 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
             saluto non c'e' e restano le linguette da sole. */}
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <AttivitaHeader />
-          {isAdmin ? (
-          <TabsList className="grid w-full max-w-full sm:w-[32rem] grid-cols-2 sm:grid-cols-4 h-auto max-sm:[&>button]:shrink-0 max-sm:[&>button]:px-2 max-sm:[&>button>svg]:hidden">
-            <TabsTrigger value="attivita" className="gap-1.5 text-xs py-1.5 sm:py-1"><ClipboardCheck className="h-4 w-4 sm:h-3.5 sm:w-3.5" /><span>{t("Le mie attività")}</span></TabsTrigger>
-            <TabsTrigger value="regia" className="gap-1.5 text-xs py-1.5 sm:py-1"><Users className="h-4 w-4 sm:h-3.5 sm:w-3.5" /><span className="truncate">{t("Regia")}</span></TabsTrigger>
-            <TabsTrigger value="eccezioni" className="gap-1.5 text-xs py-1.5 sm:py-1"><AlertCircle className="h-4 w-4 sm:h-3.5 sm:w-3.5" /><span>{t("Eccezioni")}</span></TabsTrigger>
-            <TabsTrigger value="registro" className="gap-1.5 text-xs py-1.5 sm:py-1"><Clock className="h-4 w-4 sm:h-3.5 sm:w-3.5" /><span>{t("Registro")}</span></TabsTrigger>
+          <TabsList className="flex h-auto max-w-full flex-wrap gap-1">
+            <TabsTrigger value="attivita" className="gap-1.5 text-xs"><ClipboardCheck className="h-4 w-4" />{t("Le mie attività")}</TabsTrigger>
+            {seesRegia && <TabsTrigger value="regia" className="gap-1.5 text-xs"><Users className="h-4 w-4" />{t("Regia")}</TabsTrigger>}
+            {vedeEccezioni && <TabsTrigger value="eccezioni" className="gap-1.5 text-xs"><AlertCircle className="h-4 w-4" />{t("Eccezioni")}</TabsTrigger>}
+            {(isAdmin || delegato) && <TabsTrigger value="registro" className="gap-1.5 text-xs"><Clock className="h-4 w-4" />{t("Registro")}</TabsTrigger>}
           </TabsList>
-        ) : (
-          <TabsList className={cn("grid w-full h-auto", layoutSchede)}>
-            <TabsTrigger value="attivita" className="gap-1 sm:gap-1.5 text-[11px] sm:text-xs py-2 sm:py-1 px-1 sm:px-3"><ClipboardCheck className="h-4 w-4 sm:h-3.5 sm:w-3.5" /><span className="truncate">{t("Le mie")}</span></TabsTrigger>
-            {seesRegia && (
-              <TabsTrigger value="regia" className="gap-1 sm:gap-1.5 text-[11px] sm:text-xs py-2 sm:py-1 px-1 sm:px-3"><Users className="h-4 w-4 sm:h-3.5 sm:w-3.5" /><span className="truncate">{t("Regia")}</span></TabsTrigger>
-            )}
-            <TabsTrigger value="timbrature" className="gap-1 sm:gap-1.5 text-[11px] sm:text-xs py-2 sm:py-1 px-1 sm:px-3"><Clock className="h-4 w-4 sm:h-3.5 sm:w-3.5" /><span className="truncate">{t("Timbra")}</span></TabsTrigger>
-            <TabsTrigger value="ferie" className="gap-1 sm:gap-1.5 text-[11px] sm:text-xs py-2 sm:py-1 px-1 sm:px-3"><Palmtree className="h-4 w-4 sm:h-3.5 sm:w-3.5" /><span className="truncate">{t("Ferie")}</span></TabsTrigger>
-            <TabsTrigger value="cedolini" className="gap-1 sm:gap-1.5 text-[11px] sm:text-xs py-2 sm:py-1 px-1 sm:px-3"><Receipt className="h-4 w-4 sm:h-3.5 sm:w-3.5" /><span className="truncate">{t("Cedolini")}</span></TabsTrigger>
-            {delegato && <TabsTrigger value="registro" className="text-xs">{t("Registro")}</TabsTrigger>}
-            {vedeEccezioni && (
-              <TabsTrigger value="eccezioni" className="gap-1 sm:gap-1.5 text-[11px] sm:text-xs py-2 sm:py-1 px-1 sm:px-3"><AlertCircle className="hidden h-3.5 w-3.5 sm:block" /><span className="truncate">{t("Eccezioni")}</span></TabsTrigger>
-            )}
-          </TabsList>
-          )}
         </div>
         <TabsContent value="attivita" className="mt-3 sm:mt-4"><TabAttivita /></TabsContent>
         {vedeEccezioni && (
@@ -1690,7 +1678,7 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
         )}
         {(isAdmin || delegato) && (
           <TabsContent value="registro" className="mt-4">
-            <Suspense fallback={<TabFallback />}><RegistroGiornata key={companyId + user?.id} companyId={companyId} /></Suspense>
+            <Suspense fallback={<TabFallback />}><RegistroGiornata canOpenTeam={seesRegia} canOpenOrders={isAdmin || canViewOrders} key={companyId + user?.id} companyId={companyId} /></Suspense>
           </TabsContent>
         )}
         {seesRegia && (
@@ -1699,13 +1687,6 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
               <UnifiedTasks embedded initialTab="all" />
             </Suspense>
           </TabsContent>
-        )}
-        {!isAdmin && (
-          <>
-            <TabsContent value="timbrature" className="mt-3 sm:mt-4"><Suspense fallback={<TabFallback />}><TimbraturePersonali /></Suspense></TabsContent>
-            <TabsContent value="ferie" className="mt-3 sm:mt-4"><Suspense fallback={<TabFallback />}><FeriePersonali /></Suspense></TabsContent>
-            <TabsContent value="cedolini" className="mt-3 sm:mt-4"><Suspense fallback={<TabFallback />}><CedoliniPersonali /></Suspense></TabsContent>
-          </>
         )}
       </Tabs>
     </div>

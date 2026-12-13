@@ -27,7 +27,7 @@ const localPool = {
   }),
   end: () => db.close(),
 };
-const api = await localBackend({ access, session, origin, localPool });
+
 const sessions = [
   session,
   ...[1, 2].map((n) => ({
@@ -36,6 +36,38 @@ const sessions = [
     user: { ...user, id: uuid(n) },
   })),
 ];
+const team = sessions.map(({ user }, i) => ({
+  ...profile,
+  id: user.id,
+  first_name: ["Paolo", "Giulia", "Luca"][i],
+  last_name: ["Conti", "Riva", "Serra"][i],
+  roles: [i === 0 ? "company_admin" : "company_staff"],
+}));
+const apis = await Promise.all(
+  sessions.map((session) =>
+    localBackend({
+      access: session.access_token,
+      session,
+      origin,
+      localPool,
+      team,
+    }),
+  ),
+);
+const api = apis[0];
+const punches = new Map();
+await db.exec(`begin;
+  update profiles set first_name='Paolo',last_name='Conti' where id='${user.id}';
+  update user_action_log set user_id='${user.id}' where user_id='${uuid(3)}';
+  delete from user_roles where user_id='${uuid(3)}';
+  delete from profiles where id='${uuid(3)}';
+  insert into registro_deleghe(company_id,destinatario,giornaliero,configurato_da) values('${COMPANY}','${uuid(1)}',true,'${user.id}');
+  select set_config('test.user','${user.id}',true);
+  set local timezone='Europe/Rome';
+  insert into tasks(company_id,title,notes,status,priority,category,assigned_to,created_by,due_date)
+  values ('${COMPANY}','Controllare le misure · Via Roma 18','Verificare il vano prima della posa','da_fare','alta','altro','${uuid(2)}','${user.id}',current_date),
+  ('${COMPANY}','Organizzare la squadra di posa','Confermare la disponibilità con Luca','in_corso','normale','altro','${uuid(1)}','${user.id}',current_date+1);
+  commit;`);
 let queue = Promise.resolve();
 async function request(req, res) {
   if (
@@ -124,30 +156,97 @@ async function request(req, res) {
     });
     return answer(value);
   }
+  if (
+    req.method === "GET" &&
+    [
+      "ufficio_membri",
+      "appointments",
+      "hr_festivita",
+      "hr_richieste",
+      "order_campo_assignments",
+      "orders_visibili",
+      "employees_visibili",
+      "orders",
+      "v_orders_operativi",
+    ].includes(path.replace("/rest/v1/", ""))
+  )
+    return answer([]);
+  const person = team[i];
+  const single = req.headers.accept?.includes("object+json");
+  if (path === "/rest/v1/rpc/get_internal_chat_profiles") return answer(team);
+  if (path === "/rest/v1/hr_profili") {
+    const row = {
+      id: uuid(20 + i),
+      user_id: actor,
+      company_id: COMPANY,
+      nome: person.first_name,
+      cognome: person.last_name,
+      attivo: true,
+      ore_giornaliere: 8,
+      ferie_residue: 12,
+      permessi_residui_ore: 4,
+    };
+    return answer(single ? row : [row]);
+  }
+  if (path === "/rest/v1/hr_timbrature") {
+    const rows = punches.get(actor) || [];
+    if (req.method === "GET") {
+      const d = new URL(req.url, origin).searchParams.get("data_evento");
+      return answer(
+        rows.filter(
+          (r) => !d?.startsWith("eq.") || d === "eq." + r.data_evento,
+        ),
+      );
+    }
+    if (req.method !== "POST") return answer({}, 405);
+    let raw = "";
+    for await (const chunk of req) {
+      raw += chunk;
+      if (raw.length > 4096) throw Error("Richiesta troppo grande");
+    }
+    const p = JSON.parse(raw);
+    if (p.company_id !== COMPANY || p.profilo_id !== uuid(20 + i))
+      return answer({}, 403);
+    const date = new Date();
+    const row = {
+      ...p,
+      id: uuid(100 + rows.length),
+      data_evento: date.toLocaleDateString("sv-SE", {
+        timeZone: "Europe/Rome",
+      }),
+      ora_evento: date.toLocaleTimeString("it-IT", { timeZone: "Europe/Rome" }),
+    };
+    punches.set(actor, [...rows, row]);
+    return answer(single ? row : [row]);
+  }
   if (i > 0) {
     if (path === "/auth/v1/user") return answer(sessions[i].user);
     if (path === "/rest/v1/user_roles")
       return answer([{ user_id: actor, role: "company_staff" }]);
-    if (path === "/rest/v1/profiles") {
-      const row = {
-        ...profile,
-        id: actor,
-        first_name: i === 1 ? "Giulia" : "Luca",
-        last_name: i === 1 ? "Riva" : "Serra",
-      };
-      return answer(req.headers.accept?.includes("object+json") ? row : [row]);
-    }
-    if (path === "/rest/v1/rpc/set_active_company") return answer(null);
+    if (path === "/rest/v1/profiles") return answer(single ? person : [person]);
     if (
-      req.method !== "GET" ||
-      !["/rest/v1/companies", "/rest/v1/commercial_access_revisions"].includes(
-        path,
-      )
+      ![
+        "companies",
+        "commercial_access_revisions",
+        "tasks",
+        "orders",
+        "v_orders_operativi",
+        "tasks_personali_e_aree",
+        "rpc/log_activity",
+        "rpc/set_active_company",
+        "rpc/attivita_elenco_pagina",
+      ].includes(path.replace("/rest/v1/", ""))
     )
-      return answer([]);
-    req.headers.authorization = "Bearer " + access;
+      return answer(single ? null : []);
   }
-  return api(req, res);
+  if (path.includes("tasks")) {
+    const end = res.end.bind(res);
+    res.end = (body, ...args) => {
+      if (res.statusCode >= 400) console.warn(path, String(body).slice(0, 200));
+      return end(body, ...args);
+    };
+  }
+  return apis[i](req, res);
 }
 const plugin = {
   name: "registro-local",
@@ -159,6 +258,8 @@ const plugin = {
         res.end();
         return;
       }
+      // Le proiezioni protette del client riscrivono i percorsi a partire dalla radice.
+      if (req.url.startsWith("/rest/v1/")) req.url = "/__os360" + req.url;
       if (!req.url.startsWith("/__os360/")) return next();
       queue = queue
         .then(() => request(req, res))
@@ -173,7 +274,7 @@ const plugin = {
     order: "pre",
     handler(html) {
       const bootstrap = `const demoIndex=Number(sessionStorage.demoIndex)||0;const demoSession=${JSON.stringify(sessions)}[demoIndex];localStorage.setItem("sb-127-auth-token",JSON.stringify(demoSession));sessionStorage.setItem("company_choice_made","1");document.addEventListener("DOMContentLoaded",()=>{const bar=document.createElement("div");bar.style.cssText="position:fixed;bottom:0;left:0;right:0;text-align:center;background:#172554;color:white;font:12px system-ui;padding:6px;z-index:45";bar.textContent="Demo Azienda 2 · Dati sintetici · ";
-const select=document.createElement("select");select.style="color:#172554;background:white";select.setAttribute("aria-label","Profilo demo");["Admin","Giulia Riva","Luca Serra"].forEach((label,i)=>select.add(new Option(label,i)));select.value=demoIndex;select.onchange=()=>{sessionStorage.demoIndex=select.value;location.href="/azienda/attivita?tab=registro&riepilogo=persone"};bar.append(select);
+const select=document.createElement("select");select.style="color:#172554;background:white";select.setAttribute("aria-label","Profilo demo");["Paolo · Titolare","Giulia · Responsabile","Luca · Collaboratore"].forEach((label,i)=>select.add(new Option(label,i)));select.value=demoIndex;select.onchange=()=>{sessionStorage.demoIndex=select.value;location.href=select.value==="1"?"/azienda/attivita?tab=registro&riepilogo=persone":"/azienda/attivita"};bar.append(select);
 const headers={Authorization:"Bearer "+demoSession.access_token};
 if(!demoIndex){const b=document.createElement("button");b.style="margin-left:10px;text-decoration:underline";b.textContent="Simula le 08:00";b.onclick=async()=>{const r=await fetch("/__os360/simula",{method:"POST",headers});b.textContent=await r.json()?"Report consegnato":"Nessun nuovo report"};bar.append(b)}
 fetch("/__os360/rest/v1/notifications",{headers}).then(r=>r.json()).then(list=>{if(list.length){const a=document.createElement("a");a.style="margin-left:10px;text-decoration:underline";a.href=list[0].action_url;a.textContent=list[0].title+" · "+list[0].body;bar.append(a)}});document.body.append(bar);document.body.style.paddingBottom="36px"});`;
@@ -211,6 +312,7 @@ config.plugins = config.plugins
 const server = await createServer(
   mergeConfig(config, {
     configFile: false,
+    optimizeDeps: { entries: ["index.html"] },
     plugins: [plugin],
     cacheDir: "work/registro-demo/vite-" + port,
     define: {

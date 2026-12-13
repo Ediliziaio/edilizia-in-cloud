@@ -75,7 +75,7 @@ const selectStyle =
   "h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm";
 const size = 40;
 
-export default function RegistroGiornata({ companyId }: { companyId: string }) {
+export default function RegistroGiornata({ companyId, canOpenTeam, canOpenOrders }: { companyId: string; canOpenTeam: boolean; canOpenOrders: boolean }) {
   const { user, role } = useAuth();
   const t = useT();
   const [params, setParams] = useSearchParams();
@@ -400,9 +400,9 @@ export default function RegistroGiornata({ companyId }: { companyId: string }) {
                 const { icon: Icon, style } = azioni[e.azione];
                 const href =
                   e.record_id &&
-                  (e.tabella === "tasks"
+                  (e.tabella === "tasks" && canOpenTeam
                     ? "/azienda/attivita?tab=regia&attivita=" + e.record_id
-                    : e.tabella === "orders"
+                    : e.tabella === "orders" && canOpenOrders
                       ? "/azienda/ordini/" + e.record_id
                       : null);
                 const who = e.persona || t("Nome non disponibile");

@@ -52,3 +52,15 @@ In Registro → Responsabile e report giornaliero un amministratore può nominar
 La migrazione locale ancora da distribuire ora usa una funzione con privilegi del proprietario, azienda e delega verificate prima della lettura e proiezione esplicita dei campi. Non abilita la lettura diretta della tabella di audit. La verifica della delega avviene a ogni lettura e la scheda staff si aggiorna ogni minuto. Il job pg_cron effettua un controllo orario dalle 08 italiane, registra la data e crea la notifica interna nella stessa transazione. Conta eventi e persone della giornata precedente, anche a zero, con collegamento al riepilogo completo. Non invia email. In staging verificare anche la consegna nella campanella, i vincoli della tabella notifiche e il job reale.
 
 Nella demo salvare Giulia Riva con la notifica attiva, premere Simula le 08:00, passare a Giulia nella barra inferiore e aprire il report. Luca Serra non ha la delega. La barra è un simulatore locale che legge le notifiche create nel database in memoria. I profili staff simulano il solo percorso di lettura del registro.
+
+## Demo con tre postazioni e menu personale
+
+[Apri Attività](http://127.0.0.1:8198/azienda/attivita). Questa versione sostituisce le prove precedenti. Per riavviare su porta libera usare `REGISTRO_PORT=8198 node dev/registro-giorno/start.mjs`. Il selettore in basso cambia profilo nella stessa scheda. Il riavvio azzera i dati sintetici.
+
+1. Paolo Conti, titolare, apre Nuova. Inserisce Verificare consegna serramenti · Via Roma 18, sceglie Luca Serra, seleziona Domani e salva. La sua lista personale resta distinta dalle priorità del team.
+2. Luca Serra, collaboratore, trova la consegna e il controllo delle misure. Dal pulsante in alto prova Entrata, Pausa, Riprendi e Uscita. Dal primo pulsante della riga della consegna passa a In revisione.
+3. Giulia Riva, responsabile delegata, apre Registro → Cronologia. La creazione è di Paolo e la modifica dello stato di Luca. Il permesso di leggere il registro non abilita la Regia. Il riepilogo è distinto dalle timbrature personali.
+
+La barra in alto richiede un solo profilo HR attivo per utente e azienda. In assenza del profilo lo staff e gli amministratori conservano Il mio stato senza comandi di timbratura. Se fallisce la lettura delle ore si può riprovare. I link precedenti alle tre schede HR aprono il menu personale. Per indagare una singola azienda verificare l'associazione utente, azienda attiva, stato attivo, duplicati e permessi di lettura. Nessuna correzione automatica delle anagrafiche.
+
+Le presenze sono simulate in memoria, le attività e il registro usano PostgreSQL incorporato. Non ci sono cedolini reali, appuntamenti, commesse o richieste di ferie nei dati di prova. Meteo e servizi esterni sono scollegati.

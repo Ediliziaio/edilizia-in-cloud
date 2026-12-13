@@ -1780,7 +1780,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
             {/* ViewAsDropdown — visibile SOLO durante impersonazione super_admin */}
             <ViewAsDropdown />
             {/* Timbra: entrata/uscita/pausa da ovunque, con le ore di oggi e i
-                link a timbrature e ferie. Solo chi ha un profilo HR lo vede. */}
+                menu personale. Le azioni richiedono un profilo HR attivo. */}
             <TimbraHeaderButton />
             {/* v8.6.72 — Search Command Palette nascosta su mobile: spazio header limitato,
                 la ricerca dentro l'App grid + le ricerche per-pagina coprono i casi mobile. */}
