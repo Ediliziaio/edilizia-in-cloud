@@ -17,7 +17,7 @@ it("i richiami seguono la mezzanotte italiana anche in ora legale",()=>{
  expect(oraRoma(Date.parse("2026-12-13T23:15:00Z"))).toEqual(["2026-12-14","00:15"]);
 });
 it("transazione del popup, conflitto, azienda errata, spostamento e chiusura",async()=>{
- const migration=readFileSync("supabase/migrations/20291213210000_esito_opportunita.sql","utf8");
+ const migration=readFileSync("supabase/migrations/20261213170845_esito_opportunita.sql","utf8");
  const db=new PGlite();
  try{
  await db.exec(`create role anon;
