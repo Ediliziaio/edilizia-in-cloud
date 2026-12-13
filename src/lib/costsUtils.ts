@@ -12,6 +12,7 @@ import { RECURRENCE_LABELS, COST_ID_PREFIX } from "@/lib/forecastTypes";
 import { calculateStoredCommissionNet } from "@/lib/commissions";
 
 export interface UnifiedCost {
+  annullato_il?: string | null;
   id: string;
   realOrderItemId?: string;
   name: string;

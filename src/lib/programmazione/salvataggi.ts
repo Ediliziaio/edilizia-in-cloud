@@ -3,7 +3,7 @@ import type { Giornata } from "./giornata";
 export interface ProblemaGiornate { giorno: string; tipo: string; personaId?: string; interventoId?: string; bloccante: boolean }
 export interface AnteprimaGiornate { versioni: Record<string, number>; problemi: ProblemaGiornate[]; precedenti?: Record<string, Giornata> }
 export interface EsitoGiornate { versioni: Record<string, number>; giaApplicata: boolean }
-export interface OpzioniSalvaGiornate { versioni?: Record<string, number>; richiesta?: string }
+export interface OpzioniSalvaGiornate { versioni?: Record<string, number>; richiesta?: string; origineNota?: {giorno:string; revisione:number; nota:number} }
 interface RpcGiornate { rpc: (nome: string, argomenti: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }> }
 
 export const etichettaProblema = (p: ProblemaGiornate) => `${p.giorno}: ${({
@@ -40,7 +40,9 @@ export async function salvaGiornate(db: RpcGiornate, companyId: string, giornate
     versioni = anteprima.versioni;
   }
   if (!versioniValide(versioni, giornate)) throw new Error("Mancano le versioni delle giornate. Riapri l’anteprima.");
-  const { data, error } = await db.rpc("programmazione_salva_giorni", {
+  const origine = opzioni.origineNota;
+  const { data, error } = await db.rpc(origine ? "programmazione_ripeti_nota" : "programmazione_salva_giorni", {
+    ...(origine ? {p_origine: origine.giorno, p_revisione: origine.revisione, p_nota: origine.nota} : {}),
     p_company_id: companyId, p_giornate: giornate, p_versioni: versioni,
     p_richiesta: opzioni.richiesta ?? crypto.randomUUID(),
   });

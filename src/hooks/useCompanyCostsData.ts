@@ -1,3 +1,4 @@
+import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { useMemo } from "react";
 import { leggiCostiAzienda } from "@/lib/finance/leggiCostiAzienda";
 import { categorieDelCosto } from "@/lib/costi/partiPerCategoria";
@@ -80,12 +81,11 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
   const suppliersQuery = useQuery({
     queryKey: queryKeys.costs.suppliers(companyId),
     queryFn: async () => {
-      const { data, error } = await supabase
+      const data = await leggiTutteLeRighe((da, a) => supabase
         .from("suppliers")
-        .select("id, name, product_category, vat_rate")
+        .select("id, name, product_category, vat_rate", { count: "exact" })
         .eq("company_id", companyId!)
-        .order("name");
-      if (error) throw error;
+        .order("name").order("id").range(da, a));
       return data || [];
     },
     enabled: !!companyId,
@@ -98,14 +98,14 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
   const orderItemsQuery = useQuery({
     queryKey: queryKeys.costs.orderItems(companyId),
     queryFn: async () => {
-      const { data, error } = await supabase
+      const data = await leggiTutteLeRighe((da, a) => supabase
         .from("order_items")
-        .select("id, name, quantity, purchase_price, status, payment_method, supplier_id, deposit_amount, deposit_expected_date, deposit_paid, deposit_paid_date, balance_amount, balance_paid, balance_paid_date, balance_expected_date, is_paid, paid_date, supplier:suppliers(name, vat_rate), order:orders!inner(id, order_code, company_id)")
+        .select("id, name, quantity, purchase_price, status, payment_method, supplier_id, deposit_amount, deposit_expected_date, deposit_paid, deposit_paid_date, balance_amount, balance_paid, balance_paid_date, balance_expected_date, is_paid, paid_date, supplier:suppliers(name, vat_rate), order:orders!inner(id, order_code, company_id)", { count: "exact" })
         .not("supplier_id", "is", null)
         .is("stock_item_id", null)
         .eq("order.company_id", companyId!)
-        .is("order.deleted_at", null);
-      if (error) throw error;
+        .is("order.deleted_at", null)
+        .order("id").range(da, a));
       // Il materiale comprato con un ordine al fornitore ha già il suo costo (quello dell'ODA):
       // la riga della commessa non si conta una seconda volta.
       const righe = (data || []) as any[];
@@ -131,20 +131,20 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
   const externalTeamsQuery = useQuery({
     queryKey: queryKeys.costs.externalTeams(companyId),
     queryFn: async () => {
-      const { data, error } = await supabase
+      const data = await leggiTutteLeRighe((da, a) => supabase
         .from("order_external_teams")
-        .select("id, total_cost, vat_rate, payment_date, is_paid, paid_date, external_team:external_teams(name), order:orders!inner(id, order_code, company_id)")
+        .select("id, total_cost, vat_rate, payment_date, is_paid, paid_date, external_team:external_teams(name), order:orders!inner(id, order_code, company_id)", { count: "exact" })
         .eq("order.company_id", companyId!)
-        .is("order.deleted_at", null);
-      if (error) throw error;
+        .is("order.deleted_at", null)
+        .order("id").range(da, a));
       // La squadra che ha già il suo costo in elenco (collegato alla squadra) non si conta due volte.
-      const { data: collegati, error: errCollegati } = await (supabase as any)
+      const collegati = await leggiTutteLeRighe((da, a) => supabase
         .from("company_costs")
-        .select("order_external_team_id")
+        .select("order_external_team_id", { count: "exact" })
         .eq("company_id", companyId!)
         .not("order_external_team_id", "is", null)
-        .limit(5000);
-      if (errCollegati) throw errCollegati;
+        .is("annullato_il", null)
+        .order("id").range(da, a));
       const conCosto = new Set(((collegati ?? []) as Array<{ order_external_team_id: string }>).map((c) => c.order_external_team_id));
       return ((data || []) as any[]).filter((t) => !conCosto.has(t.id));
     },
@@ -213,15 +213,14 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
       cutoff.setFullYear(cutoff.getFullYear() - 1);
       // le commesse nel cestino non fanno media
       const archivedIds = await loadArchivedOrderIds(companyId!);
-      const { data, error } = await excludeArchivedOrders((supabase as any)
+      const data = await leggiTutteLeRighe((da, a) => excludeArchivedOrders((supabase as any)
         .from("v_ordine_marginalita")
-        .select("preventivo_totale, consuntivo")
+        .select("preventivo_totale, consuntivo", { count: "exact" })
         .eq("company_id", companyId!)
         .gt("preventivo_totale", 0)
         .gt("consuntivo", 0)
         .gte("created_at", cutoff.toISOString())
-        .limit(500), archivedIds);
-      if (error) throw error;
+        .order("id").range(da, a), archivedIds));
       const rows = (data ?? []) as { preventivo_totale: number | null; consuntivo: number | null }[];
       if (rows.length === 0) return null;
       const ricavi = rows.reduce((s, r) => s + (Number(r.preventivo_totale) || 0), 0);
@@ -263,15 +262,14 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
     queryFn: async () => {
       const cutoff = new Date();
       cutoff.setFullYear(cutoff.getFullYear() - 1);
-      const { data, error } = await (supabase as any)
+      const data = await leggiTutteLeRighe((da, a) => (supabase as any)
         .from("order_installments")
-        .select("order_id, type, amount, paid_date, is_paid, orders!inner(company_id)")
+        .select("order_id, type, amount, paid_date, is_paid, orders!inner(company_id)", { count: "exact" })
         .eq("orders.company_id", companyId!)
         .eq("is_paid", true)
         .not("paid_date", "is", null)
         .gte("paid_date", cutoff.toISOString().slice(0, 10))
-        .limit(2000);
-      if (error) throw error;
+        .order("id").range(da, a));
       type Rata = { order_id: string; type: string; amount: number | string | null; paid_date: string };
       const rate = (data ?? []) as Rata[];
       // Acconti incassati al mese (media sui mesi con almeno un incasso)
@@ -369,8 +367,8 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
     }
 
     // Un costo annullato (16/11/2026) non è da pagare né scaduto: resta solo in «tutti».
-    if (statusFilter === "paid") filtered = filtered.filter((c: any) => c.is_paid);
-    else if (statusFilter === "unpaid") filtered = filtered.filter((c: any) => !c.is_paid && !c.annullato_il && (!c.due_date || parseCostDate(c.due_date)! >= todayStart));
+    if (statusFilter === "paid") filtered = filtered.filter((c: any) => c.is_paid && !c.annullato_il);
+    else if (statusFilter === "unpaid") filtered = filtered.filter((c: any) => !c.is_paid && !c.annullato_il && (!c.due_date || c.due_date === "9999-12-31" || parseCostDate(c.due_date)! >= todayStart));
     else if (statusFilter === "overdue") filtered = filtered.filter((c: any) => {
       const dueDate = parseCostDate(c.due_date);
       return !c.is_paid && !c.annullato_il && !!dueDate && dueDate < todayStart;
@@ -431,7 +429,7 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
       );
     }
     if (statusFilter === "paid") filtered = filtered.filter((c) => c.is_paid);
-    else if (statusFilter === "unpaid") filtered = filtered.filter((c) => !c.is_paid && (!c.due_date || parseCostDate(c.due_date)! >= todayStart));
+    else if (statusFilter === "unpaid") filtered = filtered.filter((c) => !c.is_paid && (!c.due_date || c.due_date === "9999-12-31" || parseCostDate(c.due_date)! >= todayStart));
     else if (statusFilter === "overdue") filtered = filtered.filter((c) => {
       const dueDate = parseCostDate(c.due_date);
       return !c.is_paid && !!dueDate && dueDate < todayStart;
@@ -521,7 +519,7 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
 
   // Distribuzione mensile (-5…+6): usa gli stipendi proiettati, altrimenti i
   // 6 mesi futuri del grafico "Previsto" erano vuoti di personale.
-  const monthlyDistribution = useMemo(() => buildMonthlyDistribution(costs as any[], allOrderDerivedCostsProjected), [costs, allOrderDerivedCostsProjected]);
+  const monthlyDistribution = useMemo(() => buildMonthlyDistribution(costs.filter(c=>!c.annullato_il), allOrderDerivedCostsProjected), [costs, allOrderDerivedCostsProjected]);
 
   // Cost name counts for group delete
   const costNameCounts = useMemo(() => {
@@ -537,6 +535,7 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
     let supplierUnpaid = 0;
     const allUnified = [...filteredCosts, ...filteredOrderItemCosts];
     allUnified.forEach((c: any) => {
+      if(c.annullato_il)return;
       // Stesso fallback del footer tabella (aliquota del fornitore quando il
       // costo non la dichiara), con `??`: 0 esplicito = esente, non "manca".
       const rate = Number(c.vat_rate ?? c.supplier?.vat_rate ?? 0) || 0;
@@ -568,7 +567,7 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
   // All costs unfiltered (Panoramica, budget, regia — not affected by active
   // filters). Include gli stipendi proiettati: è il dataset di PIANIFICAZIONE.
   const allCostsUnfiltered = useMemo(() =>
-    sortCostsByPriority([...(costs as any[]), ...allOrderDerivedCostsProjected]),
+    sortCostsByPriority([...costs.filter(c=>!c.annullato_il), ...allOrderDerivedCostsProjected]),
     [costs, allOrderDerivedCostsProjected]
   );
 
@@ -578,14 +577,13 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
   const costsAllQuery = useQuery({
     queryKey: ["costs-andamento-base", companyId],
     queryFn: async () => {
-      const { data: rows, error } = await supabase
-        .from("company_costs")
-        .select("due_date, amount, cost_type, is_paid")
-        .eq("company_id", companyId!)
-        .not("due_date", "is", null)
-        .limit(3000);
-      if (error) throw error;
-      return rows || [];
+      const mese=startOfMonth(new Date());
+      return leggiTutteLeRighe((da,a)=>supabase.from("company_costs")
+        .select("due_date, amount, cost_type, is_paid",{count:"exact"})
+        .eq("company_id",companyId!).is("annullato_il",null)
+        .gte("due_date",format(subMonths(mese,11),"yyyy-MM-dd"))
+        .lt("due_date",format(addMonths(mese,1),"yyyy-MM-dd"))
+        .order("id").range(da,a));
     },
     enabled: !!companyId,
     staleTime: 5 * 60 * 1000,
@@ -641,7 +639,7 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
     const now = new Date();
     const todayStart = startOfDay(now);
     const soonEnd = endOfDay(addDays(now, 7));
-    const all = allCostsSorted;
+    const all = allCostsSorted.filter(c=>!c.annullato_il);
 
     const sostenuti = all.filter(c => c.is_paid);
     const previsti = all.filter(c => {
@@ -679,7 +677,7 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
     const now = new Date();
     const todayStart = startOfDay(now);
     const soonEnd = endOfDay(addDays(now, 7));
-    const allFiltered = [...filteredCosts, ...filteredOrderItemCosts] as any[];
+    const allFiltered = [...filteredCosts, ...filteredOrderItemCosts].filter(c=>!c.annullato_il);
 
     const unpaid = allFiltered.filter((c: any) => !c.is_paid);
     const paid = allFiltered.filter((c: any) => c.is_paid);
@@ -734,6 +732,7 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
     const soonEnd = endOfDay(addDays(now, 7));
     const allRaw = [...(costs as any[]), ...allOrderDerivedCostsProjected];
     const yearCosts = allRaw.filter((c: any) => {
+      if(c.annullato_il)return false;
       if (!c.due_date) return false;
       const d = parseCostDate(c.due_date);
       if (!d) return false;
@@ -783,7 +782,7 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
   const exportCostsCSV = () => exportCostsToCSV(filteredCosts, filteredOrderItemCosts);
 
   // Category distribution for PieChart
-  const categoryDistribution = useMemo(() => buildCategoryDistribution(allCostsSorted), [allCostsSorted]);
+  const categoryDistribution = useMemo(() => buildCategoryDistribution(allCostsSorted.filter(c=>!c.annullato_il)), [allCostsSorted]);
 
   // Available years from costs data
   const availableYears = useMemo(() => {
@@ -815,6 +814,7 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
       let fixed = 0;
       let variable = 0;
       (allCostsSorted || []).forEach((c: any) => {
+        if(c.annullato_il)return;
         const dueDate = parseCostDate(c.due_date);
         if (!dueDate) return;
         const cKey = format(dueDate, "yyyy-MM");
@@ -829,6 +829,7 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
 
   const queryErrors = [
     costsQuery.error,
+    costsAllQuery.error,
     suppliersQuery.error,
     orderItemsQuery.error,
     externalTeamsQuery.error,
@@ -841,6 +842,8 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
 
   const refetchAll = () => {
     void costsQuery.refetch();
+    void costsAllQuery.refetch();
+    void monthRevenueQuery.refetch();
     void suppliersQuery.refetch();
     void orderItemsQuery.refetch();
     void externalTeamsQuery.refetch();

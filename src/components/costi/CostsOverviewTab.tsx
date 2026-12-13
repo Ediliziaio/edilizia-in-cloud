@@ -123,6 +123,7 @@ export function periodLabel(month: Date, mode: PeriodMode): string {
  * Esportata per i test.
  */
 export function buildCostsOverview(allCosts: UnifiedCost[], month: Date, mode: PeriodMode) {
+  allCosts=allCosts.filter(c=>!c.annullato_il);
   const { start, end } = periodRange(month, mode);
   const stepMonths = mode === "anno" ? 12 : mode === "trimestre" ? 3 : 1;
   const prev = periodRange(subMonths(start, stepMonths), mode);
@@ -261,6 +262,8 @@ export function CostsOverviewTab({
   const vocePagataPct = totalePeriodo > 0 ? Math.round((pagatoPeriodo / totalePeriodo) * 100) : 0;
   const labelPeriodo = periodLabel(month, mode);
   const labelPeriodoPrec = periodLabel(subMonths(periodRange(month, mode).start, mode === "anno" ? 12 : mode === "trimestre" ? 3 : 1), mode);
+
+  if(data.isError)return <div role="alert" className="rounded-xl border p-4">{tr("Costi incompleti. Verifica le fonti prima di usare i totali.")} <button type="button" className="underline" onClick={()=>data.refetchAll()}>{tr("Riprova")}</button></div>;
 
   if (data.isLoading) {
     return (

@@ -3,7 +3,7 @@ import {isFvModelloAzienda} from "../../../supabase/functions/_shared/fvModelliA
 import { ereditaCondizioniModello } from "./condizioniModello";
 import { completeModulePhotography } from "./modulePhotography";
 import type { FvTemplate } from "@/components/fotovoltaico/FotovoltaicoTemplateEditor";
-import { FV_PDF_PAGES_META } from "@/lib/fotovoltaico/pdfPages";
+import type { FvPdfPageId } from "@/lib/fotovoltaico/pdfPages";
 import { FV_ACCUMULO_PAGINE_NON_APPLICABILI } from "../../../supabase/functions/_shared/fvIntervento";
 import type { ContenutoBlocco } from "../../../supabase/functions/_shared/blocchiPreventivo";
 import { FV_EDITORIAL, type FvEditorialId } from "./fvEditorialContent";
@@ -13,6 +13,34 @@ export const isFullFvModuleId = (id: string): id is FullFvModuleId => FULL_FV_MO
 export const fvModuleTitle = (id: FullFvModuleId) => id === "accumulo" ? "Aggiunta sistema di accumulo" : isFvModelloAzienda(id)?FV_BUSINESS_TITOLI[id]:FV_EDITORIAL[id].title;
 export type FullFvTemplate = FvTemplate & { company_id: string; id: string };
 type Entry = readonly [string, string];
+// La libreria mantiene l’ordine della sua edizione. Le nuove pagine opzionali
+// dell’editor non devono attivarsi automaticamente sui cinque modelli esistenti.
+const pagineResidenziali: readonly FvPdfPageId[] = [
+  "garanzie",
+  "iter",
+  "come_funziona",
+  "anteprima",
+  "piano_tetto",
+  "componenti",
+  "macro_categorie",
+  "produzione",
+  "flussi",
+  "risparmio",
+  "costi_futuri",
+  "cassa_25",
+  "co2",
+  "investimento",
+  "piano_pagamento",
+  "bollette_240",
+  "protezione",
+  "controlli",
+  "documenti",
+  "diario",
+  "recensioni",
+  "faq",
+  "decisione"
+];
+
 const photo = "/module-art/fotovoltaico-accumulo-cover.jpg";
 const block = (titolo: string, intro: string, items: readonly Entry[], image?: string): ContenutoBlocco & { senzaFoto: boolean } => ({
   occhiello: "ACCUMULO SU IMPIANTO ESISTENTE", titolo, intro,
@@ -73,7 +101,7 @@ export function createFullFvTemplate(base: FvTemplate, companyId: string, id: Fu
     pdf_cta_finale_testo: "<p>Prima della conferma, controlliamo insieme impianto esistente, capacità e potenza della batteria, eventuale backup, componenti inclusi e condizioni dell'offerta.</p>",
     ...ereditaCondizioniModello(base),
     urgenza_attiva: false, urgenza_titolo: "", urgenza_descrizione: "", noleggio_operativo_attivo: false, noleggio_note_legali: "",
-    pdf_pages_order: FV_PDF_PAGES_META.map(p => ({ id: p.id, visible: !FV_ACCUMULO_PAGINE_NON_APPLICABILI.has(p.id) })),
+    pdf_pages_order: pagineResidenziali.map(id => ({ id, visible: !FV_ACCUMULO_PAGINE_NON_APPLICABILI.has(id) })),
     pdf_blocchi: {
       modulo_intervento: "accumulo", modulo_edizione: 2,
       modulo_foto: [{ url: photo, nome: "Sistema di accumulo · illustrativa" }],

@@ -37,6 +37,9 @@ beforeAll(async()=>{
  const policyStart=workflow.indexOf('DO $$ DECLARE t record;comp text;BEGIN',workflow.indexOf('CREATE FUNCTION private.commercial_ancestor_allowed(')),policyEnd=workflow.indexOf('-- Reserved activity',policyStart);
  if(policyStart<0||policyEnd<policyStart)throw new Error('Policy antenati canoniche non trovate');await db.exec(workflow.slice(policyStart,policyEnd));
 
+ await db.exec("alter table public.mezzi add column stato text default 'in_servizio';grant select on public.mezzi to authenticated;");
+ await db.exec(read("supabase/migrations-pending/programmazione_operativa.sql"));
+ await db.exec(`insert into private.programmazione_opzioni(company_id,disponibile,attiva,origine,vista) values('${A}',true,true,'manuale','note')`);
 },30_000);
 beforeEach(async()=>{
  await db.exec(`reset role;set test.actor='${ADMIN}';set test.company='${A}';set test.readonly='false';truncate public.programmazione_giornate,public.programmazione_interventi,public.programmazione_persone,public.programmazione_mezzi,public.programmazione_esterni,public.programmazione_avvisi,public.order_campo_assignments,public.notifications,public.email_outbox,public.user_action_log,public.commercial_resource_grants,public.commercial_resource_policies cascade;
@@ -87,4 +90,34 @@ describe('Batch e pubblicazione sui dispatcher commerciali effettivi di main',()
  it('pubblicazione eleggibile conserva una sola notifica nativa e il suo evento strutturato',async()=>{
   const p=await preview([day('2026-12-07')]);await apply([day()],p.versioni);await db.exec("reset role;update public.programmazione_giornate set giorno=current_date+1");await actor(ADMIN);await db.query('select public.programmazione_pubblica($1,current_date+1,1)',[A]);await db.query('select public.programmazione_pubblica($1,current_date+1,1)',[A]);await db.exec('reset role');expect(await rowCount('notifications')).toBe(1);expect((await db.query<{event:{evento:string}}> ('select programmazione_evento event from public.notifications')).rows[0].event.evento).toBe('pubblicazione');expect(await rowCount('email_outbox')).toBe(0);
  });
+});
+
+it("nota privata, permesso revocato prima della conferma e ripristino dello scope con pubblicazione",async()=>{
+ const g=day("2026-12-14");
+ const conferma=()=>db.query("select public.programmazione_conferma_nota($1,$2,1,0,$3::jsonb,false) v",[A,g.giorno,JSON.stringify(g.interventi)]);
+ await db.query("select public.programmazione_nota($1,$2,'Appunto riservato',0)",[A,g.giorno]);
+ await db.exec(`reset role;update public.commercial_resource_policies set mode='admin' where resource_id='${P}'`);
+ await actor();
+ await expect(conferma()).rejects.toMatchObject({code:"42501"});
+ await db.exec(`reset role;update public.commercial_resource_policies set mode='company' where resource_id='${P}'`);
+ expect(await rowCount("programmazione_giornate")).toBe(0);
+ await actor();
+ expect((await conferma()).rows).toEqual([{v:1}]);
+ const leggi=()=>db.query("select public.programmazione_lettura_operativa($1,$2) r",[A,g.giorno]);
+ await expect(db.query("select public.programmazione_leggi($1,$2)",[A,g.giorno])).rejects.toMatchObject({code:"42501",message:"permission denied for table programmazione_giornate"});
+ expect((await leggi()).rows).toMatchObject([{r:{letturaVerificata:true,versione:1,interventi:[{titolo:"Attività programmata"}]}}]);
+ await db.exec(`reset role;update public.commercial_resource_policies set mode='admin' where resource_id='${P}'`);
+ await actor();
+ await expect(leggi()).rejects.toMatchObject({code:"42501"});
+ await db.exec(`reset role;update public.commercial_resource_policies set mode='company' where resource_id='${P}'`);
+ await db.exec("reset role");
+ expect(await rowCount("notifications")).toBe(0);
+ await actor(ADMIN);
+ await db.query("select public.programmazione_pubblica_operativa($1,$2,1)",[A,g.giorno]);
+ await db.query("select public.programmazione_pubblica_operativa($1,$2,1)",[A,g.giorno]);
+ await db.exec("reset role");
+ const eventi=(await db.query("select * from public.notifications")).rows;
+ expect(eventi).toHaveLength(1);
+ expect(JSON.stringify(eventi)).not.toContain("Appunto riservato");
+ expect(await rowCount("email_outbox")).toBe(0);
 });

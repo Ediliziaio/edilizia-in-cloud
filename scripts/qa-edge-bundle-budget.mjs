@@ -1,3 +1,4 @@
+import { limiteRegistro } from './edge-registry-retry.mjs';
 /** Real Supabase ESZIP measurement. Public dependency downloads only: no API
  * keys, database connections, function invocation or hosted deployment. */
 import {readFileSync,writeFileSync,mkdirSync,cpSync,rmSync,chmodSync} from 'node:fs';
@@ -40,7 +41,7 @@ const dockerRun=(slug)=>{
     'bundle','--entrypoint',`/work/supabase/functions/${slug}/index.ts`,'--output','/out/output.eszip'],
     {encoding:'utf8',timeout:240_000,maxBuffer:2*1024*1024});
   let result=tentativo();
-  for(let i=0;i<3&&result.status!==0&&/toomanyrequests|rate exceed/i.test(result.stderr??'');i++){
+  for(let i=0;i<3&&limiteRegistro(result);i++){
     spawnSync('sleep',[String(5*(i+1))]);
     result=tentativo();
   }

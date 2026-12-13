@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const stato = vi.hoisted(() => ({
   chiamate: [] as Array<{ nome: string; args: Record<string, unknown> }>,
   candidate: [] as unknown[],
+  offline: false,
   errore: null as null | { message: string },
 }));
 
@@ -17,6 +18,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: v
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: async (nome: string, args: Record<string, unknown>) => {
+      if (stato.offline) return { error: { message: "offline" }, data: null };
       stato.chiamate.push({ nome, args });
       if (nome === "uscita_fatture_candidate") return { data: stato.candidate, error: null as null | { message: string } };
       return { data: { collegata: true }, error: stato.errore };
@@ -39,10 +41,20 @@ function monta(onChiudi = vi.fn(), collegata = vi.fn()) {
   return { onChiudi, collegata };
 }
 
-beforeEach(() => { stato.chiamate = []; stato.errore = null; stato.candidate = [fattura()]; vi.clearAllMocks(); });
+beforeEach(() => { stato.offline = false; stato.chiamate = []; stato.errore = null; stato.candidate = [fattura()]; vi.clearAllMocks(); });
 afterEach(cleanup);
 
 describe("Collega l'uscita a una fattura", () => {
+  it("distingue una ricerca fallita da un elenco vuoto e consente di riprovare", async () => {
+    stato.offline = true;
+    monta();
+    const riprova = await screen.findByRole("button", { name: "Riprova" });
+    expect(screen.queryByText(/Nessuna fattura da collegare/)).not.toBeInTheDocument();
+    stato.offline = false;
+    fireEvent.click(riprova);
+    expect(await screen.findByRole("radio")).toBeInTheDocument();
+  });
+
   it("senza scelta il pulsante è spento; scelta la fattura spiega l'effetto e collega", async () => {
     const { onChiudi, collegata } = monta();
     const bottone = await screen.findByRole("button", { name: "Collega alla fattura" });

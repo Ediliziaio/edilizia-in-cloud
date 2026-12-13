@@ -38,6 +38,7 @@ export const REQUISITI_IMPOSTAZIONI: Record<string, RequisitoPiano> = {
   "stati-ordine": { moduli: ["orders"] },
   "cartelle-documenti": { moduli: ["orders", "customers"] },
   "calendari-lavori": { moduli: ["orders", "calendar"] },
+  "programmazione-operativa": { moduli: ["orders"] },
   "rapportini-cantiere": { moduli: ["orders"] },
   "modelli-fasi": { moduli: ["orders"] },
   "modelli-pdf": { moduli: ["orders"] },

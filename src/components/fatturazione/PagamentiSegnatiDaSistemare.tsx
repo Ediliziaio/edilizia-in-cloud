@@ -182,7 +182,7 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
             fallite: e.fallite.map((f) => ({ numero: f.riga.numero, motivo: f.motivo })) }
         : null);
     },
-    onError: (e: Error) => { setConferma(false); toast.error(t("Non sono riuscito ad applicare i suggerimenti"), { description: e.message }); },
+    onError: (e: Error) => { aggiorna(); setScelte(new Set()); setConferma(false); toast.error(t("Non sono riuscito ad applicare i suggerimenti"), { description: e.message }); },
   });
 
   const abbina = useMutation({
@@ -207,6 +207,12 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
     onError: (e: Error) => toast.error(t("Non sono riuscito ad abbinarle"), { description: e.message }),
   });
 
+  if (companyId && elenco.isError) return (
+    <div role="alert" className="flex items-center gap-2 text-sm text-destructive">
+      {t("Impossibile caricare i pagamenti")}
+      <Button variant="outline" disabled={elenco.isFetching} onClick={() => void elenco.refetch()}>{t("Riprova")}</Button>
+    </div>
+  );
   if (!companyId || elenco.isLoading || righe.length === 0) return null;
 
 
@@ -219,10 +225,16 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
   const anni = anniDisponibili(righe);
 
   const scelta = (r: RigaArricchita) => scelte.has(r.chiave);
-  /** Una fattura a più rate si registra una volta: spuntarne una spunta anche le altre righe visibili della stessa fattura. */
-  const righeStessaFattura = (r: RigaArricchita) =>
-    r.fattura_id ? mostrate.filter((x) => x.fattura_id === r.fattura_id) : [r];
   const azione = mostrate.filter(scelta);
+  const documenti = new Set(azione.map(r => r.fattura_id ?? r.chiave));
+  const incluse = new Set(azione.map(r => r.chiave));
+  // Se il costo è pagato, il trigger di riapertura opera su tutte le sue rate.
+  const costiInteri = new Set(azione.filter(r => r.costo_pagato).map(r => r.costo_id));
+  const costoIncompleto = righe.some(r => costiInteri.has(r.costo_id) && !scelta(r));
+  const altreRate = mostrate.filter(r => !scelta(r) &&
+    (costiInteri.has(r.costo_id) || (r.fattura_id && documenti.has(r.fattura_id))));
+  // Il saldo riguarda l'intero documento, anche se una delle sue rate è nascosta dai filtri.
+  const incompleta = righe.some(r => r.fattura_id && documenti.has(r.fattura_id) && !incluse.has(r.chiave));
   const nascoste = scelte.size - azione.length;
   const abbinabili = righeAbbinabili(azione);
   const abbinabiliTutte = righeAbbinabili(righe);
@@ -259,6 +271,7 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
 
   const visibiliPiatte = piatte.slice(0, limite);
   const visibiliGruppi = gruppi.slice(0, limite);
+  const pagina = raggruppa ? visibiliGruppi.flatMap(g => g.righe) : visibiliPiatte;
   const rigaFattura = (r: RigaArricchita, conFornitore: boolean) => {
     const numero = r.numero_fattura ?? "—";
     return (
@@ -275,7 +288,7 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
               const fra = new Set(intervalloChiavi(ordineVisibile, prima, r.chiave));
               imposta(mostrate.filter((x) => fra.has(x.chiave)), !scelta(r));
             }}
-            onCheckedChange={(v) => imposta(righeStessaFattura(r), v === true)} />
+            onCheckedChange={(v) => imposta([r], v === true)} />
         </td>
         <td className={cn("whitespace-nowrap px-2 py-1", !conFornitore && "pl-8")}>
           {r.fattura_id ? (
@@ -404,8 +417,8 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
                   className="h-8 pl-7 text-xs"
                 />
               </div>
-              <Button size="sm" variant="ghost" className="h-8 max-sm:px-2 max-sm:text-xs" onClick={() => imposta(mostrate, true)} disabled={mostrate.length === 0}>
-                {t("Seleziona tutte le {n} mostrate", { n: mostrate.length })}
+              <Button size="sm" variant="ghost" className="h-8 max-sm:px-2 max-sm:text-xs" onClick={() => imposta(pagina, true)} disabled={mostrate.length === 0}>
+                {t("Seleziona tutte le {n} mostrate", { n: pagina.length })}
               </Button>
               {filtriAttivi(filtri) && (
                 <Button size="sm" variant="ghost" className="h-8 max-sm:px-2 max-sm:text-xs" onClick={() => filtro(FILTRI_VUOTI)}>
@@ -547,20 +560,26 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
               {t("{n} scelte su {tot} · {importo}", { n: azione.length, tot: mostrate.length, importo: formatCurrency(sommaResiduo(azione)) })}
               {nascoste > 0 ? ` · ${t("{n} scelte sono nascoste dai filtri e non si toccano", { n: nascoste })}` : ""}
             </span>
+            {altreRate.length > 0 && (
+              <Button size="sm" variant="outline" disabled={occupato} onClick={() => imposta(altreRate, true)}>
+                {t("Aggiungi le altre rate")} ({altreRate.length} · {formatCurrency(sommaResiduo(altreRate))})
+              </Button>
+            )}
+            {(incompleta || costoIncompleto) && !altreRate.length && <span role="status">{t("Togli i filtri per includere tutte le rate")}</span>}
             <Button variant="ghost" size="sm" className="max-sm:hidden" onClick={chiudi}>{t("Chiudi")}</Button>
-            <Button size="sm" variant="outline" className="max-sm:flex-1" disabled={occupato || abbinabili.length === 0} onClick={() => abbina.mutate(abbinabili.map((r) => ({ fatturaId: r.fattura_id!, numero: r.numero_fattura ?? "—", movimento: r.movimento! })))}>
+            <Button size="sm" variant="outline" className="max-sm:flex-1" disabled={occupato || incompleta || abbinabili.length === 0} onClick={() => abbina.mutate(abbinabili.map((r) => ({ fatturaId: r.fattura_id!, numero: r.numero_fattura ?? "—", movimento: r.movimento! })))}>
               {abbina.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Landmark className="mr-1.5 h-4 w-4" />}
               {t("Abbina alla banca ({n})", { n: abbinabili.length })}
             </Button>
-            <Button size="sm" variant="outline" className="max-sm:flex-1" disabled={occupato || azione.every((r) => !r.fattura_id)} onClick={() => setRegistra(true)}>
+            <Button size="sm" variant="outline" className="max-sm:flex-1" disabled={occupato || costoIncompleto || incompleta || azione.every((r) => !r.fattura_id)} onClick={() => setRegistra(true)}>
               <Banknote className="mr-1.5 h-4 w-4" />
               {t("Segna pagate…")}
             </Button>
-            <Button size="sm" className="max-sm:w-full" disabled={occupato || azione.length === 0} onClick={() => riapri.mutate(azione)}>
+            <Button size="sm" className="max-sm:w-full" disabled={occupato || costoIncompleto || azione.length === 0} onClick={() => riapri.mutate(azione)}>
               {riapri.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
-              {azione.length === 1
+              {documenti.size === 1
                 ? t("Riapri una fattura · {importo}", { importo: formatCurrency(sommaResiduo(azione)) })
-                : t("Riapri {n} fatture · {importo}", { n: azione.length, importo: formatCurrency(sommaResiduo(azione)) })}
+                : t("Riapri {n} fatture · {importo}", { n: documenti.size, importo: formatCurrency(sommaResiduo(azione)) })}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -601,11 +620,12 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
             setRegistra(false);
             aggiorna();
             setScelte(new Set());
+            if (e.fallite.length) toast.error(t("{n} pagamenti da verificare", { n: e.fallite.length }));
             if (e.registrate > 0) {
               toast.success(e.registrate === 1 ? t("Una fattura registrata come pagata") : t("{n} fatture registrate come pagate", { n: e.registrate }));
             }
             setEsito(e.fallite.length > 0
-              ? { titolo: t("{n} non registrate: sono tornate fra quelle da pagare.", { n: e.fallite.length }), fallite: e.fallite }
+              ? { titolo: t("{n} pagamenti da verificare", { n: e.fallite.length }), fallite: e.fallite }
               : null);
           }}
         />

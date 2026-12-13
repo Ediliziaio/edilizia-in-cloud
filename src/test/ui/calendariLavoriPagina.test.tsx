@@ -430,7 +430,7 @@ describe("Calendari e gestione principale delle risorse", () => {
     state.squadre = [squadra, { ...interna, contact_name: "Mario" }];
     apri();
     fireEvent.change(
-      screen.getByRole("combobox", { name: "Tipo di squadra" }),
+      screen.getByRole("combobox", { name: "Tipo di squadra" }).parentElement!.querySelector("select[data-uniform-select-native]")!,
       { target: { value: "interna" } },
     );
     expect(screen.queryByText("Squadra Rossi")).toBeNull();
@@ -525,7 +525,7 @@ describe("Squadre collegate alla gestione operai", () => {
     apri("/azienda/impostazioni/calendari-lavori?tab=squadre&squadra=interna-1");
     expect(screen.getByText("Squadra interna")).toBeInTheDocument();
     expect(screen.queryByText("Squadra Rossi")).toBeNull();
-    fireEvent.change(screen.getByRole("combobox", { name: "Tipo di squadra" }), { target: { value: "esterna" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Tipo di squadra" }).parentElement!.querySelector("select[data-uniform-select-native]")!, { target: { value: "esterna" } });
     expect(screen.getByText("Squadra Rossi")).toBeInTheDocument();
     expect(screen.queryByText("Squadra interna")).toBeNull();
   });
