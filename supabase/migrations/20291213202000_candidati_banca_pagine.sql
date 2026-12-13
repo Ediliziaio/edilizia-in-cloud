@@ -1,11 +1,15 @@
 -- Il cursore modifica soltanto il punto di partenza. La RPC esistente continua
 -- ad applicare l'instradamento RAW/RLS e tutte le autorizzazioni per ogni pagina.
--- La variabile è locale alla funzione (SET in intestazione), non alla connessione.
+-- Ripristina il valore precedente prima di restituire la pagina. In caso di errore
+-- il rollback della chiamata annulla anche set_config, locale alla transazione.
 create or replace function public.bank_candidati_pagina(
   p_company uuid, p_tx uuid, p_search text, p_existing boolean, p_dopo jsonb
 ) returns jsonb language plpgsql security invoker
-set search_path to '' set eic.cursore_banca to ''
+set search_path to ''
 as $$
+declare
+  precedente text := current_setting('eic.cursore_banca',true);
+  risultato jsonb;
 begin
   if jsonb_typeof(p_dopo) is distinct from 'array' or
      jsonb_array_length(p_dopo) <> (case when p_existing then 2 else 4 end)
@@ -13,7 +17,9 @@ begin
     raise exception 'Cursore non valido' using errcode='22023';
   end if;
   perform set_config('eic.cursore_banca',p_dopo::text,true);
-  return public.bank_candidati_movimento(p_company,p_tx,p_search,p_existing);
+  risultato := public.bank_candidati_movimento(p_company,p_tx,p_search,p_existing);
+  perform set_config('eic.cursore_banca',coalesce(precedente,''),true);
+  return risultato;
 end $$;
 revoke all on function public.bank_candidati_pagina(uuid,uuid,text,boolean,jsonb) from public,anon;
 grant execute on function public.bank_candidati_pagina(uuid,uuid,text,boolean,jsonb) to authenticated, service_role;

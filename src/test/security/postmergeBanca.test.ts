@@ -86,7 +86,11 @@ it.each([false, true])(
           "select public.bank_candidati_pagina($1,$2,'',$3,$4) v",
           [c, tx, existing, JSON.stringify(after)],
         )).rows[0].v;
+      // Due letture nella stessa transazione non devono condividere il cursore.
+      await db.exec("begin");
       const b = await pagina(company, a[99].cursore);
+      expect(await prima()).toEqual(a);
+      await db.exec("commit");
       expect(a).toHaveLength(100);
       expect(b).toHaveLength(86);
       expect(new Set([...a, ...b].map((x) => x.key)).size).toBe(186);

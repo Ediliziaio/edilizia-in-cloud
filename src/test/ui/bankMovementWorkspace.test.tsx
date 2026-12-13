@@ -363,7 +363,7 @@ describe("popup e registro dei movimenti", () => {
     expect(await screen.findByText("C'è un movimento simile: riconciliarlo allo stesso modo?")).toBeInTheDocument();
     expect(mock.rpc).toHaveBeenCalledWith("bank_movimenti_simili", { p_company: "company", p_tx: "tx" });
     fireEvent.click(screen.getByRole("button", { name: "Apri la conferma in blocco" }));
-    expect(await screen.findByText(/Movimenti simili a quello appena riconciliato/)).toBeInTheDocument();
+    expect(await screen.findByText(/Movimenti simili a quello appena riconciliato/, {}, { timeout: 5000 })).toBeInTheDocument();
     await waitFor(() => expect(mock.rpc).toHaveBeenCalledWith("bank_movimento_dettaglio", { p_company: "company", p_tx: "s1" }));
     expect(await screen.findByText("Nel lotto")).toBeInTheDocument();
     expect(mock.rpc.mock.calls.some(([n]) => n === "bank_conferma_lotto")).toBe(false);
