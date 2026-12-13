@@ -9,6 +9,7 @@ export interface PersonaMensile {
   nome: string;
   cognome: string;
   reparto: string | null;
+  mansione?: string | null;
   sede_id: string | null;
   attivo: boolean | null;
   data_assunzione: string | null;

@@ -35,7 +35,9 @@ export function preparaConsulente(righe: RigaMensile[], oggi: string) {
     for (const [data, cella] of [...celle.entries()].sort(([a], [b]) => a.localeCompare(b))) {
       const g = cella.giornata;
       const richieste = cella.richieste.filter(r => r.stato === "approvata" && r.data_inizio === data && r.data_fine === data);
-      if (!g && !richieste.length) continue;
+      // Una giornata rilevata dai soli rapportini resta nel prospetto: le ore HR sono vuote,
+      // la verifica dice che va consolidata.
+      if (!g && !richieste.length && !cella.oreCantiere.length) continue;
       const totale = g?.ore_lavorate;
       const extra = g?.ore_straordinario;
       const coerente = totale != null && extra != null && totale >= extra && extra >= 0;

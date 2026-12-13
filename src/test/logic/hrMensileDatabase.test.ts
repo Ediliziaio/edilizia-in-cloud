@@ -180,3 +180,33 @@ it("il prospetto personale segue solo le ore, le attività e le richieste del pr
     expect(JSON.stringify(riaperto)).not.toMatch(/Altra persona|2001-09-28|costo|160/);
   } finally { await db.close(); }
 }, 90_000);
+
+// §11 del collaudo 12/12/2026: le verifiche del mese non devono inventare errori.
+// Le ore di un rapportino senza giornata HR vanno segnalate una volta sola, come
+// lavoro da consolidare; i giorni non ancora trascorsi non sono buchi.
+it("segnala il rapportino da consolidare e non pretende i giorni futuri", async () => {
+  const db = await setup();
+  try {
+    await db.exec("reset role; delete from hr_giornate; set role authenticated");
+    const ostacoli = (await stato(db)).ostacoli;
+    expect(ostacoli).toContainEqual(expect.objectContaining({
+      tipo: "rapportino_da_consolidare", profilo_id: persona, record_id: rapporto,
+    }));
+    expect(ostacoli.filter(o => o.tipo === "giornata_mancante")).toEqual([]);
+
+    const futuro = "20000000-0000-4000-8000-000000000001";
+    const oggi = (await db.query<{ d: string }>(
+      "select (now() at time zone 'Europe/Rome')::date::text d")).rows[0].d;
+    const mesePresente = `${oggi.slice(0, 7)}-01`;
+    await db.exec(`reset role; insert into hr_profili(id,company_id,attivo,data_assunzione,giorni_lavorativi,nome,cognome)
+      values('${futuro}','${azienda}',true,'${mesePresente}',
+        array['Lun','Mar','Mer','Gio','Ven','Sab','Dom'],'Futura','Rossi'); set role authenticated`);
+    const presente = await db.query<{ esito: { ostacoli: { tipo: string; profilo_id: string; data: string }[] } }>(
+      "select hr_verifica_mese($1,$2) esito", [azienda, mesePresente]);
+    const mancanti = presente.rows[0].esito.ostacoli
+      .filter(o => o.tipo === "giornata_mancante" && o.profilo_id === futuro);
+    // Tutti i giorni fino a oggi sono buchi veri; nessuno oltre oggi.
+    expect(mancanti.length).toBeGreaterThan(0);
+    expect(mancanti.filter(o => o.data > oggi)).toEqual([]);
+  } finally { await db.close(); }
+}, 90_000);

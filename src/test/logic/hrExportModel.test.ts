@@ -114,6 +114,24 @@ describe("esportazione HR per destinatario", () => {
     expect(JSON.stringify(pack)).not.toContain(String(COST));
   });
 
+  // Il caso Alex Casagranda: ore di rapportino senza riga in hr_giornate. Prima del
+  // 12/12/2026 il prospetto per il consulente le ignorava e dava zero giornate.
+  it("riporta al consulente anche le giornate rilevate dai soli rapportini", () => {
+    const person = profile();
+    const line = report();
+    const pack = preparaPacchettoHr(input({
+      rows: [{ persona: person, celle: new Map([[DAY, { timbrature: [], richieste: [], oreCantiere: [line] }]]) }],
+    }));
+    const giornate = table(pack, "Giornate").rows;
+    expect(giornate).toHaveLength(1);
+    expect(giornate[0]).toMatchObject({
+      data: DAY, cantiere: 6, cantiereAttesa: 0, rilevata: 1, registrata: 0,
+      causale: "Da consolidare", fonte: "Rilevata dai rapportini di cantiere",
+      verifica: "Giornata HR da consolidare",
+    });
+    expect(table(pack, "Riepilogo").rows[0]).toMatchObject({ rilevate: 1, giornate: 0, totale: null });
+  });
+
   it("nega l'esportazione cantiere quando la lettura delle commesse è revocata", () => {
     expect(() => preparaPacchettoHr(input({ recipient: "cantiere", canReadSites: false })))
       .toThrow(/cantieri non consentita/i);

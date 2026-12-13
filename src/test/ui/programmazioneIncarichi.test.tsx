@@ -119,7 +119,11 @@ it("un comando senza ruolo richiede una scelta esplicita", async()=>{
  fireEvent.change(screen.getByRole("textbox",{name:"Comando rapido cantieri"}),{target:{value:"Assegna Mario Rossi ai cantieri selezionati"}});fireEvent.click(screen.getByRole("button",{name:"Prepara anteprima"}));await screen.findByRole("dialog");
  expect(screen.getByRole("combobox",{name:"Ruolo nel cantiere"})).toHaveValue("");fireEvent.click(screen.getByRole("button",{name:"Vedi anteprima"}));expect(stato.richieste.filter(r=>r.nome==="programmazione_incarichi_operazione")).toHaveLength(0);
 });
-it("un comando sulle attività passa al periodo senza mutazioni",async()=>{
+it("un comando sulle attività passa al periodo senza mutazioni",async({ onTestFinished })=>{
+ // Di domenica "domani" coincide con lunedì. Simuliamo un mercoledì a mezzogiorno.
+ vi.useFakeTimers({ toFake: ["Date"] });
+ onTestFinished(() => { vi.useRealTimers(); });
+ vi.setSystemTime(new Date(2026, 11, 9, 12));
  const onComandoPeriodo=vi.fn();app(vi.fn(),{onComandoPeriodo});await pronto();fireEvent.click(screen.getByText("Comando rapido",{exact:true}));
  fireEvent.change(screen.getByRole("textbox",{name:"Comando rapido cantieri"}),{target:{value:"Sposta tutte le attività di domani di Mario a lunedì"}});fireEvent.click(screen.getByRole("button",{name:"Prepara anteprima"}));
  expect(onComandoPeriodo).toHaveBeenCalledWith(expect.objectContaining({tipo:"periodo",azione:"sposta",personaId:"mario"}));expect(stato.richieste.filter(r=>r.nome==="programmazione_incarichi_operazione")).toHaveLength(0);
