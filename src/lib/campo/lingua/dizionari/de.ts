@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Seleziona un ordine per ricevere le quantità mancanti oppure registra un carico libero.": "Bestellung auswählen, um Restmengen zu empfangen, oder einen Eingang ohne Bestellung erfassen.",
+  "Cerca ordine": "Bestellung suchen",
+  "Carico libero senza ordine. La giacenza aumenta solo alla conferma.": "Wareneingang ohne Bestellung. Der Bestand erhöht sich erst nach Bestätigung.",
+  "Verifica il destinatario e il magazzino di partenza.": "Empfänger und Ausgangslager prüfen.",
+  "La giacenza diminuisce alla conferma. Puoi creare il DDT subito dopo o dalla scheda Uscite.": "Der Bestand sinkt bei Bestätigung. Sie können den Lieferschein direkt danach oder unter Ausgänge erstellen.",
+  "Trascina per spostare il campo": "Ziehen, um das Feld zu verschieben",
+  "Scegli cosa può compilare la squadra. I dati già registrati restano disponibili.": "Wählen Sie, was das Team ausfüllen darf. Erfasste Daten bleiben verfügbar.",
   "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "Kein gültiger Vertrag ausgewählt. Gültigkeit der Preise prüfen.",
   "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Preisliste nicht verfügbar. Vor Verwendung der vereinbarten Preise erneut versuchen.",
   "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Menge und Preis prüfen. Die Stückkosten müssen centgenau sein.",

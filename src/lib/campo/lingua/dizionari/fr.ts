@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Seleziona un ordine per ricevere le quantità mancanti oppure registra un carico libero.": "Sélectionnez une commande pour recevoir les quantités restantes ou enregistrez une entrée sans commande.",
+  "Cerca ordine": "Rechercher une commande",
+  "Carico libero senza ordine. La giacenza aumenta solo alla conferma.": "Entrée sans commande. Le stock augmente uniquement après confirmation.",
+  "Verifica il destinatario e il magazzino di partenza.": "Vérifiez le destinataire et l’entrepôt de départ.",
+  "La giacenza diminuisce alla conferma. Puoi creare il DDT subito dopo o dalla scheda Uscite.": "Le stock diminue à la confirmation. Créez le bon de livraison juste après ou depuis l’onglet Sorties.",
+  "Trascina per spostare il campo": "Faites glisser pour déplacer le champ",
+  "Scegli cosa può compilare la squadra. I dati già registrati restano disponibili.": "Choisissez les champs à remplir par l’équipe. Les données enregistrées restent disponibles.",
   "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "Aucun contrat en vigueur sélectionné. Vérifiez la validité des prix.",
   "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Tarif indisponible. Réessayez avant d’utiliser les prix convenus.",
   "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Vérifiez la quantité et le prix. Le coût par pièce doit être exact au centime.",

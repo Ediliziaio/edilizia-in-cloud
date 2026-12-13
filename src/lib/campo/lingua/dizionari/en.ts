@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Seleziona un ordine per ricevere le quantità mancanti oppure registra un carico libero.": "Select an order to receive outstanding quantities or record a receipt without an order.",
+  "Cerca ordine": "Search orders",
+  "Carico libero senza ordine. La giacenza aumenta solo alla conferma.": "Receipt without an order. Stock increases only after confirmation.",
+  "Verifica il destinatario e il magazzino di partenza.": "Check the recipient and source warehouse.",
+  "La giacenza diminuisce alla conferma. Puoi creare il DDT subito dopo o dalla scheda Uscite.": "Stock decreases upon confirmation. Create the delivery note immediately afterwards or from the Dispatches tab.",
+  "Trascina per spostare il campo": "Drag to move the field",
+  "Scegli cosa può compilare la squadra. I dati già registrati restano disponibili.": "Choose what the team can fill in. Existing records remain available.",
   "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "No current contract selected. Check price validity.",
   "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Price list unavailable. Try again before using agreed prices.",
   "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Check quantity and price. The cost per piece must be exact to the cent.",

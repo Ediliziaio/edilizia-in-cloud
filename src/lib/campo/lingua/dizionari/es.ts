@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Seleziona un ordine per ricevere le quantità mancanti oppure registra un carico libero.": "Elige un pedido para recibir las cantidades pendientes o registra una entrada sin pedido.",
+  "Cerca ordine": "Buscar pedido",
+  "Carico libero senza ordine. La giacenza aumenta solo alla conferma.": "Entrada sin pedido. Las existencias aumentan solo al confirmar.",
+  "Verifica il destinatario e il magazzino di partenza.": "Comprueba el destinatario y el almacén de origen.",
+  "La giacenza diminuisce alla conferma. Puoi creare il DDT subito dopo o dalla scheda Uscite.": "Las existencias disminuyen al confirmar. Puedes crear el albarán justo después o desde la pestaña Salidas.",
+  "Trascina per spostare il campo": "Arrastra para mover el campo",
+  "Scegli cosa può compilare la squadra. I dati già registrati restano disponibili.": "Elige qué puede rellenar el equipo. Los datos registrados siguen disponibles.",
   "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "No se ha seleccionado un contrato vigente. Verifica la validez de los precios.",
   "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Lista no disponible. Inténtalo de nuevo antes de usar los precios acordados.",
   "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Verifica cantidad y precio. El coste por pieza debe ser exacto al céntimo.",

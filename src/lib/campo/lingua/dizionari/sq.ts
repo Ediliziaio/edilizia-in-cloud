@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Seleziona un ordine per ricevere le quantità mancanti oppure registra un carico libero.": "Zgjidh një porosi për të marrë sasitë e mbetura ose regjistro një hyrje pa porosi.",
+  "Cerca ordine": "Kërko porosinë",
+  "Carico libero senza ordine. La giacenza aumenta solo alla conferma.": "Hyrje pa porosi. Stoku rritet vetëm pas konfirmimit.",
+  "Verifica il destinatario e il magazzino di partenza.": "Kontrollo marrësin dhe magazinën e nisjes.",
+  "La giacenza diminuisce alla conferma. Puoi creare il DDT subito dopo o dalla scheda Uscite.": "Stoku ulet pas konfirmimit. Fletëdorëzimin mund ta krijosh menjëherë më pas ose te skeda Daljet.",
+  "Trascina per spostare il campo": "Tërhiq për të zhvendosur fushën",
+  "Scegli cosa può compilare la squadra. I dati già registrati restano disponibili.": "Zgjidh çfarë mund të plotësojë ekipi. Të dhënat e regjistruara mbeten të disponueshme.",
   "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "Nuk është zgjedhur kontratë në fuqi. Kontrollo vlefshmërinë e çmimeve.",
   "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Lista nuk është e disponueshme. Provo përsëri para përdorimit të çmimeve të rëna dakord.",
   "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Kontrollo sasinë dhe çmimin. Kostoja për copë duhet të jetë e saktë deri në cent.",

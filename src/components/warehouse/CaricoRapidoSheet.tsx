@@ -1,3 +1,4 @@
+import { movementLayout, movementHeader, movementTitle, movementIcon } from "./movementLayout";
 /**
  * CaricoRapidoSheet — wizard 2-step per il carico merce rapido via scansione.
  *
@@ -316,12 +317,6 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
     ];
     return parts.filter(Boolean).join(" · ");
   }, [ddtFile, selectedRelatedOrders.length, supplierObj, warehouseObj]);
-  const progressItems = [
-    { label: t("Fornitore facoltativo"), done: true },
-    { label: t("DDT facoltativo"), done: receiveMode !== "ddt" || !!ddtFile },
-    { label: t("Righe"), done: entries.length > 0 },
-    { label: t("Magazzino"), done: !!warehouseId },
-  ];
   const toggleRelatedOrder = (orderId: string) => {
     setRelatedOrderIds((current) =>
       current.includes(orderId)
@@ -775,8 +770,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
             open={open}
             onOpenChange={(v) => {
               if (!v) {
-                // Chiudi tutto se l'utente chiude lo scanner sheet
-                onOpenChange(false);
+                setStep("context");
               }
             }}
             mode="carico"
@@ -813,47 +807,25 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="!fixed !inset-0 !flex !flex-col !w-auto !max-w-none !translate-x-0 !translate-y-0 gap-0 overflow-hidden rounded-none border-0 p-0 sm:!inset-auto sm:!left-[50%] sm:!top-[50%] sm:!w-full sm:!max-w-3xl sm:!max-h-[90svh] sm:!translate-x-[-50%] sm:!translate-y-[-50%] sm:rounded-lg sm:border">
-        <DialogHeader className="shrink-0 border-b px-4 py-3 pr-12 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5 sm:py-4 sm:pt-4">
-          <DialogTitle className="flex items-center gap-2 text-base">
-            <ArrowDownToLine className="h-5 w-5 text-primary" />
+      <DialogContent className={movementLayout}>
+        <DialogHeader className={movementHeader}>
+          <DialogTitle className={movementTitle}>
+            <ArrowDownToLine className={movementIcon} aria-hidden />
             {t("Registra arrivo merce")}
           </DialogTitle>
-          <DialogDescription className="text-xs">
-            {t("Scegli gli articoli, controlla le quantità e conferma. Puoi usare elenco, scanner o documento di arrivo.")}
+          <DialogDescription className="text-xs leading-5 sm:pl-9">
+            {t("Carico libero senza ordine. La giacenza aumenta solo alla conferma.")}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3 space-y-3">
-          {/* 26/11/2026: i passi come pillole su una riga (erano quattro riquadri alti 80px). */}
-          <div className="flex flex-wrap gap-1.5">
-            {progressItems.map((item) => (
-              <span
-                key={item.label}
-                className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] font-medium ${
-                  item.done
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-                    : "border-border bg-muted/30 text-muted-foreground"
-                }`}
-              >
-                {item.done ? (
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                ) : (
-                  <span className="h-3 w-3 rounded-full border-2 border-current opacity-40" />
-                )}
-                {item.label}
-              </span>
-            ))}
-          </div>
-
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 space-y-3 sm:px-5">
           {/* Modalità — scelta principale: bottoni grandi e tap-friendly (icona+
               testo impilati su mobile, inline su desktop). */}
           <div className="space-y-2">
             <p className="text-xs font-medium text-muted-foreground">
               {t("Come registri l'arrivo?")}
             </p>
-            {/* Scelta in arancio tenue come i filtri del resto dell'app (era blu pieno), bottoni da 36px. */}
-            <div className="grid grid-cols-3 gap-2 [&>button]:font-medium [&>button[aria-pressed=true]]:border-orange-300 [&>button[aria-pressed=true]]:bg-orange-50 [&>button[aria-pressed=true]]:text-orange-700">
+            <div className="grid grid-cols-3 gap-2 [&>button]:font-medium [&>button[aria-pressed=true]]:border-eic-navy-deep [&>button[aria-pressed=true]]:bg-eic-navy-deep [&>button[aria-pressed=true]]:text-white">
               <Button type="button" variant="outline" aria-pressed={receiveMode === "manual"} className="h-auto min-h-[3.25rem] flex-col gap-1 py-2.5 sm:h-9 sm:min-h-0 sm:flex-row sm:gap-2 sm:py-0" onClick={() => { setReceiveMode("manual"); setManualSectionOpen(true); }}><PackagePlus className="h-5 w-5 sm:h-4 sm:w-4" /><span className="text-sm">{t("Da elenco")}</span></Button>
               <Button
                 type="button"
@@ -891,6 +863,11 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
                   <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${confirmEachScan ? "left-[22px]" : "left-0.5"}`} />
                 </span>
               </button>
+            )}
+            {receiveMode === "scan" && entries.length > 0 && (
+              <Button type="button" className="w-full" variant="outline" disabled={!canProceedToScan} onClick={() => setStep("scan")}>
+                {t("Inizia scansione")}
+              </Button>
             )}
             <p className="text-[11px] text-muted-foreground">{t("Inserimento {insertedAt} · {insertedBy}", { insertedAt: insertedAt.toLocaleString(intlCampo()), insertedBy: String(insertedBy ?? "") })}</p>
           </div>
@@ -951,6 +928,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
             ) : (
               <Select
                 value={warehouseId}
+                disabled={entries.length > 0}
                 onValueChange={(v) => {
                   setWarehouseId(v);
                   setSectionId(undefined); // sezioni dipendono dal magazzino

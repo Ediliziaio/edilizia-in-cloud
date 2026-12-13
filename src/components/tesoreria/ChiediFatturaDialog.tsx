@@ -110,8 +110,8 @@ export function ChiediFatturaDialog({ riga, onClose }: {
               <div className="grid gap-2 sm:grid-cols-2">
                 <div className="space-y-1">
                   <Label htmlFor="cf-a" className="text-xs">{t("A")}</Label>
-                  <Input id="cf-a" value={a} onChange={(e) => setA(e.target.value)} className="h-8 text-sm"
-                    placeholder={t("indirizzo del fornitore")} />
+                  <Input id="cf-a" type="email" value={a} onChange={(e) => setA(e.target.value)} className="h-8 text-sm"
+                    placeholder={t("Email")} />
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="cf-ogg" className="text-xs">{t("Oggetto")}</Label>

@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Seleziona un ordine per ricevere le quantità mancanti oppure registra un carico libero.": "اختر طلبًا لاستلام الكميات المتبقية أو سجّل استلامًا بدون طلب.",
+  "Cerca ordine": "البحث عن طلب",
+  "Carico libero senza ordine. La giacenza aumenta solo alla conferma.": "استلام بدون طلب. يزيد المخزون عند التأكيد فقط.",
+  "Verifica il destinatario e il magazzino di partenza.": "تحقق من المستلم ومخزن الإرسال.",
+  "La giacenza diminuisce alla conferma. Puoi creare il DDT subito dopo o dalla scheda Uscite.": "ينقص المخزون عند التأكيد. يمكنك إنشاء إذن التسليم مباشرة بعد ذلك أو من تبويب الصادر.",
+  "Trascina per spostare il campo": "اسحب لنقل الحقل",
+  "Scegli cosa può compilare la squadra. I dati già registrati restano disponibili.": "اختر ما يمكن للفريق تعبئته. تظل البيانات المسجلة متاحة.",
   "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "لم يتم اختيار عقد سارٍ. تحقق من صلاحية الأسعار.",
   "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "قائمة الأسعار غير متاحة. حاول مجددًا قبل استخدام الأسعار المتفق عليها.",
   "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "تحقق من الكمية والسعر. يجب أن تكون تكلفة القطعة دقيقة حتى السنت.",

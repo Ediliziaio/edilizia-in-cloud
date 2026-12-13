@@ -1,3 +1,4 @@
+import { queryKeys } from "@/lib/queryKeys";
 /**
  * «Registra arrivo merce» dal magazzino — una porta sola.
  *
@@ -58,7 +59,7 @@ export function ArrivoMerceEntryDialog({
   const [ricerca, setRicerca] = useState("");
 
   const { data: ordini = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ["arrivo-merce-ordini-aperti", companyId],
+    queryKey: [...queryKeys.purchaseOrders.list(companyId), "arrivo-merce-ordini-aperti"],
     enabled: open && !!companyId,
     staleTime: 30_000,
     queryFn: async (): Promise<OdaAperto[]> => {
@@ -135,7 +136,7 @@ export function ArrivoMerceEntryDialog({
   const conRighe = filtrati.filter((o) => !o.senzaRighe);
   const senzaRighe = filtrati.filter((o) => o.senzaRighe);
   const [mostraSenzaRighe, setMostraSenzaRighe] = useState(false);
-  const oggi = new Date().toISOString().slice(0, 10);
+  const oggi = format(new Date(), "yyyy-MM-dd");
 
   const scegli = (odaId: string) => {
     onOpenChange(false);
@@ -147,25 +148,57 @@ export function ArrivoMerceEntryDialog({
     onCaricoLibero();
   };
 
+  const renderOrder = (o: OdaAperto) => {
+    const inRitardo = !!o.expected_delivery_date && o.expected_delivery_date.slice(0, 10) < oggi;
+    return (
+      <button
+        key={o.id}
+        type="button"
+        onClick={() => scegli(o.id)}
+        className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left transition-colors hover:bg-muted/50 sm:flex"
+      >
+        <span className="truncate text-sm font-semibold sm:w-28 sm:shrink-0">{o.oda_number || t("Ordine senza numero")}</span>
+        <span className="col-span-2 row-start-2 min-w-0 flex-1 truncate text-sm text-muted-foreground">
+          {o.fornitore || "—"}
+          {o.commessa && <> · {t("Commessa {commessa}", { commessa: String(o.commessa ?? "") })}</>}
+          {o.ticketId && <> {t("· Assistenza")}</>}
+        </span>
+        <span className={`shrink-0 text-xs tabular-nums ${inRitardo ? "font-medium text-red-600" : "text-muted-foreground"}`}>
+          {o.expected_delivery_date
+            ? t("Attesa {valore}", { valore: format(new Date(o.expected_delivery_date), "d MMM yyyy", { locale: dateFnsCampo() }) })
+            : t("Senza data attesa")}
+        </span>
+        {o.senzaRighe ? (
+          <Badge variant="outline" className="w-fit shrink-0 px-1.5 py-0 text-[11px] font-normal text-muted-foreground">{t("senza righe")}</Badge>
+        ) : (
+          <Badge variant="outline" className={`w-fit shrink-0 px-1.5 py-0 text-[11px] font-medium ${o.status === "parziale" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
+            {t("{righeMancanti} da ricevere", { righeMancanti: String(o.righeMancanti ?? "") })}
+          </Badge>
+        )}
+        <ChevronRight className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" />
+      </button>
+    );
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent struttura="scorrevole" className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent struttura="scorrevole" ampiezza="modulo" className="sm:!max-w-3xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <ArrowDownToLine className="h-5 w-5" /> {t("Registra arrivo merce")}
+            <ArrowDownToLine className="h-7 w-7 rounded-md bg-eic-navy-deep p-1.5 text-white" aria-hidden /> {t("Registra arrivo merce")}
           </DialogTitle>
           <DialogDescription>
-            {t("Di quale ordine è questa merce? Le righe si compilano da sole con quello che mancava.")}
+            {t("Seleziona un ordine per ricevere le quantità mancanti oppure registra un carico libero.")}
           </DialogDescription>
         </DialogHeader>
 
         {/* Ricerca, bozze e carico libero su una riga: il carico libero prima stava in fondo, sotto la lista. */}
         <div className="flex flex-wrap items-center gap-2">
-          {ordini.length > 6 && (
+          {(ordini.length > 6 || ricerca) && (
             <div className="relative min-w-[200px] flex-1">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
-                className="h-8 pl-8 text-xs"
+                aria-label={t("Cerca ordine")} className="h-9 pl-8 text-sm"
                 placeholder={t("Cerca per numero, fornitore o commessa")}
                 value={ricerca}
                 onChange={(e) => setRicerca(e.target.value)}
@@ -173,7 +206,7 @@ export function ArrivoMerceEntryDialog({
             </div>
           )}
           {ordini.some((order) => order.status === "bozza") && <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs aria-pressed:border-orange-200 aria-pressed:bg-orange-50 aria-pressed:text-orange-700" aria-pressed={includeDrafts} onClick={() => setIncludeDrafts((current) => !current)}>{includeDrafts ? t("Nascondi bozze") : t("Mostra anche le bozze ({n})", { n: ordini.filter((order) => order.status === "bozza").length })}</Button>}
-          <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs" onClick={libero}>
+          <Button variant="outline" size="sm" className="h-10 border-eic-navy-deep px-3 text-sm font-medium text-eic-navy-deep sm:h-9" onClick={libero}>
             {t("Non c'è un ordine — carico libero")}
           </Button>
         </div>
@@ -191,71 +224,11 @@ export function ArrivoMerceEntryDialog({
           </div>
         ) : (
           <div className="space-y-2">
-            {conRighe.length > 0 && <div className="divide-y overflow-hidden rounded-lg border">{conRighe.map((o: typeof filtrati[number]) => {
-              const inRitardo = !!o.expected_delivery_date && o.expected_delivery_date.slice(0, 10) < oggi;
-              return (
-              <button
-                key={o.id}
-                type="button"
-                onClick={() => scegli(o.id)}
-                className="flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-muted/50"
-              >
-                <span className="w-32 shrink-0 truncate text-sm font-medium">{o.oda_number || t("Ordine senza numero")}</span>
-                <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-                  {o.fornitore || "—"}
-                  {o.commessa && <> · {t("Commessa {commessa}", { commessa: String(o.commessa ?? "") })}</>}
-                  {o.ticketId && <> {t("· Assistenza")}</>}
-                </span>
-                <span className={`shrink-0 text-xs tabular-nums ${inRitardo ? "font-medium text-red-600" : "text-muted-foreground"}`}>
-                  {o.expected_delivery_date
-                    ? t("Attesa {valore}", { valore: format(new Date(o.expected_delivery_date), "d MMM yyyy", { locale: dateFnsCampo() }) })
-                    : t("Senza data attesa")}
-                </span>
-                {o.senzaRighe ? (
-                  <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[11px] font-normal text-muted-foreground">{t("senza righe")}</Badge>
-                ) : (
-                  <Badge variant="outline" className={`shrink-0 px-1.5 py-0 text-[11px] font-medium ${o.status === "parziale" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
-                    {t("{righeMancanti} da ricevere", { righeMancanti: String(o.righeMancanti ?? "") })}
-                  </Badge>
-                )}
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-              </button>
-              );
-            })}</div>}
+            {conRighe.length > 0 && <div className="divide-y overflow-hidden rounded-lg border">{conRighe.map(renderOrder)}</div>}
             {senzaRighe.length > 0 && (conRighe.length === 0 || mostraSenzaRighe ? (
               <div className="space-y-1">
                 {conRighe.length > 0 && <p className="px-1 text-xs text-muted-foreground">{t("senza righe")} · {senzaRighe.length}</p>}
-                <div className="divide-y overflow-hidden rounded-lg border">{senzaRighe.map((o: typeof filtrati[number]) => {
-              const inRitardo = !!o.expected_delivery_date && o.expected_delivery_date.slice(0, 10) < oggi;
-              return (
-              <button
-                key={o.id}
-                type="button"
-                onClick={() => scegli(o.id)}
-                className="flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-muted/50"
-              >
-                <span className="w-32 shrink-0 truncate text-sm font-medium">{o.oda_number || t("Ordine senza numero")}</span>
-                <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-                  {o.fornitore || "—"}
-                  {o.commessa && <> · {t("Commessa {commessa}", { commessa: String(o.commessa ?? "") })}</>}
-                  {o.ticketId && <> {t("· Assistenza")}</>}
-                </span>
-                <span className={`shrink-0 text-xs tabular-nums ${inRitardo ? "font-medium text-red-600" : "text-muted-foreground"}`}>
-                  {o.expected_delivery_date
-                    ? t("Attesa {valore}", { valore: format(new Date(o.expected_delivery_date), "d MMM yyyy", { locale: dateFnsCampo() }) })
-                    : t("Senza data attesa")}
-                </span>
-                {o.senzaRighe ? (
-                  <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[11px] font-normal text-muted-foreground">{t("senza righe")}</Badge>
-                ) : (
-                  <Badge variant="outline" className={`shrink-0 px-1.5 py-0 text-[11px] font-medium ${o.status === "parziale" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
-                    {t("{righeMancanti} da ricevere", { righeMancanti: String(o.righeMancanti ?? "") })}
-                  </Badge>
-                )}
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-              </button>
-              );
-            })}</div>
+                <div className="divide-y overflow-hidden rounded-lg border">{senzaRighe.map(renderOrder)}</div>
               </div>
             ) : (
               <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" onClick={() => setMostraSenzaRighe(true)}>

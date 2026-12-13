@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Seleziona un ordine per ricevere le quantità mancanti oppure registra un carico libero.": "Selectează o comandă pentru a primi cantitățile restante sau înregistrează o intrare fără comandă.",
+  "Cerca ordine": "Caută comanda",
+  "Carico libero senza ordine. La giacenza aumenta solo alla conferma.": "Intrare fără comandă. Stocul crește doar la confirmare.",
+  "Verifica il destinatario e il magazzino di partenza.": "Verifică destinatarul și depozitul de plecare.",
+  "La giacenza diminuisce alla conferma. Puoi creare il DDT subito dopo o dalla scheda Uscite.": "Stocul scade la confirmare. Poți crea avizul imediat după sau din fila Ieșiri.",
+  "Trascina per spostare il campo": "Trage pentru a muta câmpul",
+  "Scegli cosa può compilare la squadra. I dati già registrati restano disponibili.": "Alege ce poate completa echipa. Datele înregistrate rămân disponibile.",
   "Nessun contratto in vigore selezionato. Verifica la validità dei prezzi.": "Nu ai selectat un contract în vigoare. Verifică valabilitatea prețurilor.",
   "Listino non disponibile. Riprova prima di usare i prezzi concordati.": "Lista nu este disponibilă. Încearcă din nou înainte de a folosi prețurile convenite.",
   "Verifica quantità e prezzo. Il costo per pezzo deve essere esatto al centesimo.": "Verifică prețul și cantitatea. Costul pe bucată trebuie să fie exact la cent.",

@@ -1574,7 +1574,7 @@ function WarehousePage() {
       />
 
       {/* Arrivo merce: prima l'ordine, poi il gesto. */}
-      {!isReadOnly && (
+      {!isReadOnly && arrivoChooserOpen && (
         <ArrivoMerceEntryDialog
           open={arrivoChooserOpen}
           onOpenChange={setArrivoChooserOpen}
