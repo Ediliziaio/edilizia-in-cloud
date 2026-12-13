@@ -1,3 +1,6 @@
+import {regionPrompt} from "../../../shared/render-quality/regions.ts";
+import {renderEvidence} from "../../../shared/render-quality/verdict.ts";
+import {qualityAudit,checkBrief} from "../../../shared/render-quality/verdict.ts";
 import { parametriQualitaRender, qualitaImmagineRender, tempoQaRender } from "../../../shared/render-quality/quality.ts";
 import { vincoloFonte3d } from "../../../shared/render-planimetria/fonte3d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -611,7 +614,9 @@ Deno.serve(async (req) => {
     }
 
     prompt = [prompt, vincoloFonte3d(normalizedConfig)].filter(Boolean).join("\n\n");
-    const idSessione = requestSessionId;
+    const regionRules=regionPrompt(config ?? typedSession.config);
+      if(regionRules) prompt+="\n\n"+regionRules;
+      const idSessione = requestSessionId;
     const primoTentativo = async () => {
       try {
         return await renderWithProvider({
@@ -654,6 +659,7 @@ Deno.serve(async (req) => {
     const { imageData, providerRawResponse, modelUsed, providerKey, attempts, sourceDataUrl } =
       await primoTentativo();
 
+    let deliveredAudit: ReturnType<typeof qualityAudit> | null = null;
     // ── QA VISION facciata (audit 16/07) ─────────────────────────────────
     // Difetti tipici: PIANI aggiunti/tolti all'edificio, finestre/balconi
     // inventati o spostati, geometria/prospettiva cambiata. 1 retry budget.
@@ -671,13 +677,16 @@ Deno.serve(async (req) => {
         "- geometry_change: camera angle, perspective, crop or building footprint clearly different from the source.",
         "- invented_objects: structures (canopies, extensions, vehicles, people) in neither the source nor the brief.",
         ...QA_BLOCCO_RICOMPOSIZIONE,
-        "When in doubt, PASS. Color/material/finish CHANGES are expected — only structural violations fail.",
-      ].join("\n");
+        "Also fail clear selected_feature_mismatch. Accept authorised differences from the source only when consistent with the selected operation. Do not guess hidden details.",
+        checkBrief("facade",normalizedConfig.legacy_config),
+        regionRules,
+        ].join("\n");
 
-      const qaResult = await callVisionQa({
+      const inspectImage = (image:string) => callVisionQa({
+          requireExplicitPass:true,
           timeoutMs: tempoQaRender(requestStartedAt),
         sourceImageDataUrl: sourceDataUrl,
-        candidateImageDataUrl: imageData,
+        candidateImageDataUrl: image,
         qaPrompt,
         metadata: {
           task_kind: "render_image_qa",
@@ -685,6 +694,8 @@ Deno.serve(async (req) => {
           session_id: requestSessionId,
         },
       });
+        const qaResult = await inspectImage(imageData);
+        deliveredAudit=qualityAudit(qaResult,1);
 
       const qaIssues = (qaResult.issues ?? []).map((raw) => {
         if (typeof raw === "string") return { category: "unspecified", detail: raw };
@@ -753,6 +764,11 @@ Regenerate applying the FULL brief. ABSOLUTE rules: same number of storeys as th
             }));
           } else {
             finalImageData = retry.imageData;
+            deliveredAudit=null;
+            if(tempoQaRender(requestStartedAt)>1500){
+              const finalCheck=await inspectImage(finalImageData).catch(()=>null);
+              if(finalCheck) deliveredAudit=qualityAudit(finalCheck,2);
+            }
           }
         } catch (retryErr) {
           console.warn(JSON.stringify({
@@ -838,7 +854,7 @@ Regenerate applying the FULL brief. ABSOLUTE rules: same number of storeys as th
         provider_key: providerKey,
         cost_real: costReal,
         cost_billed: costBilled,
-        config_snapshot: normalizedConfig,
+        config_snapshot: {...normalizedConfig,render_evidence:renderEvidence(requestStartedAt,sharedReferences), qa_audit:deliveredAudit},
         processing_completed_at: new Date().toISOString(),
       })
       .eq("id", requestSessionId);

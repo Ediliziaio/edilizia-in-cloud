@@ -19,12 +19,9 @@
  * valgono solo con una posa; `coping_materiale`; `gradino`; `bordo`), che il ponte
  * (shared/render-technical/bridge.ts) costruisce dal preset e dalle opzioni.
  *
- * Giardino: le foto vicine (prato, pietra, deck) sono scattate a bordo piscina, e
- * allegate a un giardino spingerebbero il modello a inventare una vasca — proprio ciò
- * che il prompt del giardino vieta. Per questo le superfici (prato, ghiaia, pietra) non
- * hanno foto (GARDEN_SENZA_FOTO). Hanno la foto, fatta apposta in un giardino senza
- * piscina, tre elementi di FORMA (bianco e nero): la siepe schermante, il camminamento
- * a lastre a passo e i segnapasso. Le tabelle sono indicizzate con le chiavi vere della
+ * Le immagini del giardino escludono piscine e bordi vasca. La siepe, i sei
+ * camminamenti e i segnapasso usano riferimenti di forma in bianco e nero.
+ * Le tabelle sono indicizzate con le chiavi della
  * configurazione ricca di render-garden (`siepi.tipo`, `camminamenti.tipo`,
  * `illuminazione`); le foto ancora da generare sono in
  * docs/render-foto-da-generare/moduli-tecnici.md.
@@ -51,6 +48,10 @@ const lastreGres = "Lastre-Outdoor-In-Gres-Effetto-Pietra.webp";
 
 /** Materiale della pavimentazione esterna (`materiale`) → foto di materia. */
 export const EXTERIOR_PAVING_REFERENCES: Record<string, PavingPhotoEntry> = {
+  deck_legno: {folder: EXTERIOR_FOLDER,filename:"deck_legno.webp",text:"teak outdoor decking with narrow dark seams"},
+  cemento_drenante: {folder: EXTERIOR_FOLDER,filename:"cemento_drenante.webp",text:"open-grain porous concrete paving"},
+  cemento_architettonico: {folder: EXTERIOR_FOLDER,filename:"cemento_architettonico.webp",text:"smooth grey architectural concrete"},
+  cotto_esterno: {folder: EXTERIOR_FOLDER,filename:"cotto_esterno.webp",text:"warm terracotta square outdoor tiles"},
   masselli_autobloccanti: {
     folder: EXTERIOR_FOLDER,
     filename: "Vialetto-Residenziale-In-Autobloccanti-Grigi.webp",
@@ -110,10 +111,6 @@ const COPIA_GHIAIA =
 export const EXTERIOR_PAVING_SENZA_FOTO: Record<string, string> = {
   pietra_naturale:
     "con la posa del preset (opus romano a moduli) nessuna foto: l'unica pietra del set è a opus incertum/palladiana e si allega solo con quella posa (EXTERIOR_PAVING_PATTERN_REFERENCES)",
-  cotto_esterno: "nessuna foto nel set",
-  cemento_architettonico: "nessuna foto nel set",
-  cemento_drenante: "nessuna foto nel set",
-  deck_legno: "nessuna foto nel set: le foto deck sono WPC (composito), il legno naturale ha venatura e invecchiamento diversi",
   coping_bordo_piscina: "materiale «di servizio» del preset bordo piscina: la foto la sceglie il materiale del bordo (coping_materiale)",
 };
 
@@ -328,6 +325,11 @@ export const GARDEN_HEDGE_REFERENCES: PhotoTable = {
 
 /** Camminamento (`camminamenti.tipo`) → foto di forma: il ritmo e la distanza tra le lastre, non il materiale. */
 export const GARDEN_PATH_REFERENCES: PhotoTable = {
+  ghiaia: forma("ghiaia_giardino-BN.webp","take only the path layout, fine gravel on a garden path with a narrow edge"),
+  pietra_naturale: forma("pietra_giardino-BN.webp","take only the path layout, natural flagstone garden paving"),
+  betonelle: forma("betonelle_giardino-BN.webp","take only the path layout, rectangular interlocking concrete paving blocks on a garden path"),
+  lastre_modulari: forma("lastre_giardino-BN.webp","take only the path layout, large square modular slabs in a row across grass"),
+  deck_path: forma("passerella_giardino-BN.webp","take only the path layout, parallel planks for a garden path"),
   stepping_stones: forma(
     "Camminamento-Stepping-Stones-Nel-Prato-BN.webp",
     "stepping-stone path: separate rectangular slabs set flush in the lawn, all turned the same way, one regular stride apart; take only the slab layout, not plants",
@@ -344,19 +346,12 @@ export const GARDEN_LIGHTING_REFERENCES: PhotoTable = {
 
 /**
  * Scelte del giardino senza foto, col motivo («dimensione/valore»; il test verifica che ogni tipo di
- * siepe, di camminamento e di illuminazione stia o in una tabella o qui). Le superfici (prato, ghiaia,
- * pietra, deck) non hanno foto di giardino: quelle del set sono scattate a bordo piscina, e allegate a
- * un giardino farebbero comparire una vasca, che il prompt del giardino vieta.
+ * siepe, di camminamento e di illuminazione stia o in una tabella o qui). Non usare scatti a bordo piscina.
  */
 export const GARDEN_SENZA_FOTO: Record<string, string> = {
   "siepi/schermante_alta": "la foto è una siepe di circa 2 m (media): per la schermante alta mostrerebbe un'altezza sbagliata",
   "siepi/bassa_formale": "la foto è una siepe alta e fitta: per il bordo basso e tagliato mostrerebbe un'altezza sbagliata",
   "siepi/naturale_morbida": "la foto è una siepe tagliata a piombo: per la siepe informale e a strati mostrerebbe un taglio sbagliato",
-  "camminamento/ghiaia": "foto di materia ancora da generare (Camminamento-In-Ghiaia-Con-Bordo, in docs/render-foto-da-generare/moduli-tecnici.md): le ghiaie del set sono a bordo piscina e farebbero comparire una vasca",
-  "camminamento/pietra_naturale": "foto di materia ancora da generare (Camminamento-In-Pietra-Naturale-Giardino, in moduli-tecnici.md): la pietra del set è a bordo piscina e farebbe comparire una vasca",
-  "camminamento/betonelle": "nessuna foto nel set",
-  "camminamento/lastre_modulari": "nessuna foto nel set",
-  "camminamento/deck_path": "nessuna foto nel set: i deck del set sono WPC a bordo piscina e farebbero comparire una vasca",
   "illuminazione/nessuna": "nessuna luce da aggiungere: niente da mostrare",
   "illuminazione/uplight_vegetazione": "nessuna foto nel set",
   "illuminazione/luce_perimetrale": "nessuna foto nel set",

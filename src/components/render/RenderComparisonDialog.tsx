@@ -54,11 +54,11 @@ export default function RenderComparisonDialog({
       ),
   );
   const differences = new Set<string>();
-  if (queries.length === 2 && queries.every((query) => query.data))
+  if (queries.length >= 2 && queries.every((query) => query.data))
     for (const key of new Set(
       selections.flatMap((selection) => [...selection.keys()]),
     ))
-      if (selections[0].get(key) !== selections[1].get(key))
+      if (selections.some(selection=>selection.get(key)!==selections[0].get(key)))
         differences.add(key);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -69,7 +69,7 @@ export default function RenderComparisonDialog({
             {t("Ogni immagine conserva le proprie scelte e la propria versione. I valori diversi sono evidenziati.")}
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className={targets.length===3?"grid gap-5 lg:grid-cols-3":"grid gap-5 md:grid-cols-2"}>
           {targets.map((target, index) => (
             <div
               key={`${target.module}:${target.id}:${target.url}`}

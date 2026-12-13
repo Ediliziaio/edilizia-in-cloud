@@ -1,3 +1,5 @@
+import { ConfrontoCampioni } from "@/components/render/ConfrontoCampioni";
+import { ReferenceThumb } from "@/components/render/ReferenceThumb";
 import { QualitaRender } from "@/components/render/QualitaRender";
 import { jsonPayload } from "@/lib/jsonPayload";
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
@@ -1971,13 +1973,25 @@ function StepInfisso({
           </div>
 
           <div>
-            <SectionTitle>{t("Famiglia profilo")}</SectionTitle>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <SectionTitle>{t("Famiglia profilo")}</SectionTitle>
+              <ConfrontoCampioni
+                title={t("Famiglia profilo")}
+                options={WIZARD_PROFILI.map(option => ({
+                  value: option.id, label: t(option.label),
+                  photo: { folder: "profiles", filename: option.referenceImage },
+                }))}
+                value={state.profilo}
+                onChange={profilo => setState(current => ({ ...current, profilo: profilo as WizardProfilo }))}
+              />
+            </div>
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 max-md:grid-cols-2 max-md:gap-2">
               {WIZARD_PROFILI.map((option) => (
                 <ChoiceCard
                   key={option.id}
                   title={t(option.label)}
                   desc={t(option.desc)}
+                  profileImage={option.referenceImage}
                   selected={state.profilo === option.id}
                   onClick={() => setState((current) => ({ ...current, profilo: option.id as WizardProfilo }))}
                 />
@@ -3117,12 +3131,14 @@ function SelectionMark({ checked }: { checked: boolean }) {
 
 function ChoiceCard({
   title,
+  profileImage,
   desc,
   selected,
   disabled = false,
   onClick,
 }: {
   title: string;
+  profileImage?: string;
   desc: string;
   selected: boolean;
   disabled?: boolean;
@@ -3155,6 +3171,11 @@ function ChoiceCard({
       >
         {selected && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
       </span>
+      {profileImage && (
+        <div className="mb-2 h-24 overflow-hidden rounded-lg bg-white max-md:h-16">
+          <ReferenceThumb key={profileImage} photo={{ folder:"profiles", filename:profileImage }} alt="" className="object-contain" />
+        </div>
+      )}
       <div className="text-sm font-semibold max-md:text-[13px] max-md:leading-tight">{title}</div>
       <div className="mt-1 text-sm text-muted-foreground max-md:hidden">{desc}</div>
     </button>

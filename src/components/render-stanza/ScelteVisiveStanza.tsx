@@ -1,3 +1,4 @@
+import {ConfrontoCampioni} from "@/components/render/ConfrontoCampioni";
 import { Check, X } from "lucide-react";
 import { ReferenceThumb } from "@/components/render/ReferenceThumb";
 import { roomVisualChoices, selectedRoomVisuals, type RoomVisualGroup } from "../../../shared/render-references/roomVisualCatalog.ts";
@@ -11,9 +12,11 @@ const NOMI: Record<RoomVisualGroup, string> = {
 /** Le opzioni usano le STESSE PhotoEntry delle tavole inviate al modello. */
 export function ScelteVisiveStanza({ gruppo, value, onValueChange, disabled, config }: { gruppo: RoomVisualGroup; value?: string; onValueChange: (v: string) => void; disabled?: boolean; config?: unknown }) {
   const t = useT();
-  return (
+  const choices = roomVisualChoices(gruppo, config)
+  return (<>
+    <ConfrontoCampioni title={t(NOMI[gruppo])} options={choices} value={value} onChange={disabled?undefined:onValueChange} />
     <div role="group" aria-label={t(NOMI[gruppo])} className="grid w-full grid-cols-2 gap-2 min-[450px]:grid-cols-3">
-      {roomVisualChoices(gruppo, config).map((c) => (
+      {choices.map((c) => (
         <button key={c.value} type="button" disabled={disabled} aria-pressed={value === c.value} onClick={() => onValueChange(c.value)}
           className={`relative min-w-0 overflow-hidden rounded-lg border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 ${value === c.value ? "border-primary ring-2 ring-primary" : "border-border bg-background hover:border-primary/60"}`}>
           <span className="block aspect-[4/3] w-full overflow-hidden bg-muted">
@@ -23,7 +26,7 @@ export function ScelteVisiveStanza({ gruppo, value, onValueChange, disabled, con
           {value === c.value && <span aria-hidden="true" className="absolute right-1.5 top-1.5 rounded-full bg-primary p-1 text-primary-foreground"><Check className="h-3 w-3" /></span>}
         </button>
       ))}
-    </div>
+    </div></>
   );
 }
 

@@ -416,6 +416,19 @@ export function bridgePorteBlindate(g: GenericTechnicalConfig): ConfigurazionePo
       c.door_type = "rasomuro";
       c.frame = { tipo: "rasomuro", colore: "coordinato parete", coprifilo: "assente" };
       break;
+    case "con_sopraluce":
+      c.door_type="con_sopraluce";
+      c.interventi=["replace_existing_door","add_transom"];
+      c.leaf_type="anta_singola_con_sopraluce";
+      c.vetri.sopraluce=true;
+      c.apertura.presenza_sopraluce=true;
+      c.apertura.altezza_apparente="alta";
+      break;
+    case "doppia_asimmetrica":
+      c.door_type="doppia_anta";
+      c.leaf_type="doppia_anta_asimmetrica";
+      c.apertura.larghezza_apparente="ampia";
+      break;
     case "con_fiancoluce":
       c.interventi = ["replace_existing_door", "add_sidelight"];
       c.door_type = "con_fiancoluce";

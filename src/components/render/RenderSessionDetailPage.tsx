@@ -1,3 +1,6 @@
+import {criteria} from "../../../shared/render-quality/criteria";
+import {RenderProposals} from "./RenderProposals";
+import {RenderMask} from "./RenderMask";
 import { lazy, Suspense, useState } from "react";
 import {
   Link,
@@ -263,6 +266,27 @@ export function RenderSessionDetailPage({ moduleId }: { moduleId: string }) {
         </Badge>
       </header>
 
+      {session.status==="completed"&&result&&(
+        <div role="status" className={"rounded-xl border px-4 py-3 text-sm "+(session.verdict==="verified"?"border-emerald-300 bg-emerald-50 text-emerald-950":session.verdict==="review"?"border-amber-300 bg-amber-50 text-amber-950":"bg-muted/40")}>
+          <div className="flex items-center gap-2 font-semibold">{session.verdict==="verified"?<CheckCircle2 size={16}/>:<AlertTriangle size={16}/>}
+          {session.verdict==="verified"?"Controllo automatico superato":session.verdict==="review"?"Render da rivedere":"Verifica automatica non disponibile"}</div>
+          <p className="mt-1 text-xs">{session.verdict==="verified"?"Confronta comunque colori e proporzioni con i campioni reali prima della presentazione.":session.verdict==="review"?"Il controllo ha rilevato possibili differenze. Confronta la foto e il risultato prima di condividerlo.":"Nessun esito confermato per questa immagine. Verifica le scelte e le parti da conservare."}</p>
+        </div>
+      )}
+      {result && session.checks && Object.keys(session.checks).length>0 && <details open={session.verdict==="review"} className="rounded-xl border p-4 text-sm">
+      <summary className="cursor-pointer font-semibold">Dettaglio della verifica visiva</summary>
+      <dl className="mt-2 grid gap-x-6 md:grid-cols-2">{(Object.keys(criteria) as (keyof typeof criteria)[]).map(k=>{
+      const status=session.checks?.[k]
+      return <div key={k} className="flex items-center justify-between gap-2 border-t py-2"><dt>{criteria[k]}</dt><dd className={status==="review"?"font-semibold text-amber-800":status==="ok"?"text-emerald-700":"text-muted-foreground"}>{status==="review"?"Da rivedere":status==="ok"?"Conforme":"Non verificato"}</dd></div>
+      })}</dl></details>}
+      {result && session.evidence && <div className="flex flex-wrap gap-3 rounded-lg border p-3 text-xs">
+        <span>Elaborazione · {Math.round(session.evidence.durationMs/1000)} s</span>
+        <span>Immagini di riferimento caricate · {session.evidence.references}</span>
+        {!!session.evidence.requested && <span className={session.evidence.products!==session.evidence.requested?"font-semibold text-amber-800":""}>
+          Catalogo aziendale · {session.evidence.products??0} di {session.evidence.requested}
+          {session.evidence.products!==session.evidence.requested && " · Verifica i prodotti mancanti prima di condividere"}
+        </span>}
+      </div>}
       {active && (
         <div
           role="status"
@@ -312,6 +336,8 @@ export function RenderSessionDetailPage({ moduleId }: { moduleId: string }) {
                 beforeLabel={sourceLabelUi}
                 title={titleUi}
               />
+              <RenderProposals key={session.id+"-"+imageIndex} before={original.data} current={result} sessions={[session,...related]}/>
+              {original.data && <RenderMask key={session.id+"-"+imageIndex} source={original.data} result={result} zones={session.config.zone_foto}/>}
               <div className="flex flex-wrap gap-2 rounded-xl border bg-card p-3">
                 <Button
                   size="sm"
@@ -326,6 +352,8 @@ export function RenderSessionDetailPage({ moduleId }: { moduleId: string }) {
                   {t("Scarica immagine")}
                 </Button>
                 <RenderPdfDownloadButton
+                  key={session.id+"-"+imageIndex}
+                  allowQuote
                   beforeUrl={original.data}
                   beforeLabel={sourceLabel}
                   afterUrl={result}
@@ -449,6 +477,14 @@ export function RenderSessionDetailPage({ moduleId }: { moduleId: string }) {
                     : t("Risultati dello stesso modulo che conservano il medesimo riferimento alla sorgente.")}
                 </p>
               </div>
+              {currentTarget && related.filter(v=>v.results[0]).length>=2 && (
+                <Button variant="outline" size="sm" onClick={()=>setComparing([
+                  currentTarget,
+                  ...related.filter(v=>v.results[0]).slice(0,2).map((v,index)=>({
+                    id:v.id,module:moduleId,url:v.results[0],title:titleUi+" · "+(index+2),createdAt:v.created_at
+                  }))
+                ])}><GitCompareArrows className="mr-2 h-4 w-4"/>Confronta con le prime due varianti</Button>
+              )}
               {variants.isLoading ? (
                 <Skeleton className="h-24 w-full" />
               ) : variants.isError ? (

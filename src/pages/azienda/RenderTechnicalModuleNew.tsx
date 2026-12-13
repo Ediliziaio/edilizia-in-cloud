@@ -1,3 +1,4 @@
+import {ZoneFoto,useRenderHistory} from "@/components/render/ZoneFoto";
 import { QualitaRender } from "@/components/render/QualitaRender";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { prendiDaPianta } from "@/lib/planimetrie/render/fotoDaPianta";
@@ -200,7 +201,7 @@ export default function RenderTechnicalModuleNew({ moduleId }: { moduleId: Techn
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [contactId, setContactId] = useState<string | null>(null);
   const [opportunityId, setOpportunityId] = useState<string | null>(null);
-  const [config, setConfig] = useState<TechnicalRenderConfig>(spec.defaultConfig);
+  const [config, setConfig, resetConfig, historyControls] = useRenderHistory<TechnicalRenderConfig>(spec.defaultConfig);
   // Arrivati dalla pianta («Render esterni»): la vista 3D è già la foto di partenza.
   useEffect(() => {
     if (moduleId !== "giardini" && moduleId !== "pavimenti-esterni") return;
@@ -249,6 +250,7 @@ export default function RenderTechnicalModuleNew({ moduleId }: { moduleId: Techn
       return;
     }
     if (photoPreview) URL.revokeObjectURL(photoPreview);
+    resetConfig(c=>({...c,zone_foto:undefined}));
     setPhoto(file);
     setPhotoPreview(URL.createObjectURL(file));
     setSessionId(null);
@@ -439,7 +441,7 @@ export default function RenderTechnicalModuleNew({ moduleId }: { moduleId: Techn
   const nuovoRender = () => {
     resetPhoto();
     setStep(1);
-    setConfig(spec.defaultConfig);
+    resetConfig(spec.defaultConfig);
   };
 
   // A ogni passo si riparte dalla testata (prima si restava a metà pagina).
@@ -546,11 +548,8 @@ export default function RenderTechnicalModuleNew({ moduleId }: { moduleId: Techn
 
       {step === 2 && (
         <div className="space-y-4 max-md:space-y-3">
-          {photoPreview && (
-            <div className="overflow-hidden rounded-lg">
-              <img loading="lazy" src={photoPreview} alt={t("Foto render")} className="max-h-56 w-full object-cover" />
-            </div>
-          )}
+          {photoPreview && <ZoneFoto moduleId={moduleId} key={photoPreview} url={photoPreview} zones={config.zone_foto}
+            onChange={zone_foto=>setConfig(c=>({...c,zone_foto}))} history={historyControls} disabled={generating}/>}
 
           <Card className="max-md:border-0 max-md:bg-transparent max-md:shadow-none">
             <CardHeader className="max-md:hidden">

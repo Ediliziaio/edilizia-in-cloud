@@ -47,6 +47,16 @@ export type EffettoVisivoPavimento =
   | "cotto"
   | "tessile"
   | "terrazzo"
+  | "travertino_vena"
+  | "travertino_falda"
+  | "ardesia"
+  | "ceppo"
+  | "cementina"
+  | "graniglia_fine"
+  | "graniglia_grossa"
+  | "calcare"
+  | "ossidato"
+  | "metallo"
   | "neutro";
 
 export type EssenzaLegno =
@@ -78,6 +88,7 @@ export type TappetiPavimento = "mantieni" | "rimuovi";
 export const TAPPETI_PAVIMENTO: TappetiPavimento[] = ["mantieni", "rimuovi"];
 
 export interface ConfigurazionePavimento {
+  zone_foto?: import("../render-quality/regions.ts").RenderBox[];
   qualita_render?: "standard" | "alta";
   tipo: TipoPavimento;
   finitura: FinituraPavimento;
