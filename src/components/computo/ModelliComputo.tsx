@@ -1,3 +1,6 @@
+import { useAuth } from "@/contexts/AuthContext";
+import { usePermissions } from "@/hooks/usePermissions";
+import { useCompanyStructure } from "@/hooks/controlloGestione/useCompanyStructure";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import ModelliLavoroDialog from "@/components/quotes/ModelliLavoroDialog";
@@ -19,6 +22,15 @@ export default function ModelliComputo({
   chiudi: () => void;
   inserisci: (v: VoceEditor[]) => void;
 }) {
+  const permessi = usePermissions();
+  const { effectiveCompany } = useAuth();
+  const consentito =
+    effectiveCompany?.id === company &&
+    permessi.canViewEmployees &&
+    permessi.canViewControlloGestione &&
+    permessi.canViewCosts &&
+    permessi.canViewMargins;
+  const struttura = useCompanyStructure(consentito);
   const profilo = useQuery({
     queryKey: ["profilo-modelli-computo", company],
     queryFn: async ({ signal }) => {
@@ -47,6 +59,8 @@ export default function ModelliComputo({
   return (
     <ModelliLavoroDialog
       company={company}
+      struttura={consentito && !struttura.isError ? struttura.data : undefined}
+      erroreStruttura={consentito && struttura.isError}
       items={daComputo(bozza.voci)}
       iva={0}
       politica={{

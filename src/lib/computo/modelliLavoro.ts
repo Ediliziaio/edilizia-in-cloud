@@ -27,6 +27,7 @@ export function vociDaModello(righe: QuoteItemPro[]): VoceEditor[] {
         ? r.misureComputo.righe.map((m) => ({ ...m, id: crypto.randomUUID() }))
         : [],
       provenienza_prezzo: r.provenienza_prezzo,
+      tariffa: r.codice_analisi_regionale ?? "",
       fonte: "Modello di lavoro",
     };
     const c = calcolaVoce(v);

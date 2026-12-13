@@ -15,10 +15,29 @@ insert into public.anagrafica_azienda(company_id,ragione_sociale,partita_iva,cod
 values(md5('qa-lis-1')::uuid,'QA Demo','00000000000','00000000000','Via Test 1','00100','Roma','RM');
 insert into public.company_feature_overrides(company_id,feature_key,is_enabled)
 select md5('qa-lis-'||n)::uuid,'preventivi_analisi_costi',true from generate_series(1,2)n;
+insert into public.orders(id,company_id,description,order_code)
+values(md5('storico')::uuid,md5('qa-lis-1')::uuid,'QA storico','QA-ST');
+insert into public.order_work_phases(id,company_id,order_id,name,status,completata_il,position)
+select md5('fase'||n)::uuid,md5('qa-lis-1')::uuid,md5('storico')::uuid,'QA','completata',now(),n from generate_series(1,2)n;
+insert into public.order_work_subphases(id,phase_id,name,fatta,fatta_il,quantita_fatta,quantita_contratto)
+select md5('sotto'||n)::uuid,md5('fase'||n)::uuid,'QA',true,now(),10,10 from generate_series(1,2)n;
+insert into public.order_work_phase_voci(company_id,order_id,phase_id,subphase_id,descrizione,origine,origine_id,origine_codice,quantita,unita)
+select md5('qa-lis-1')::uuid,md5('storico')::uuid,md5('fase'||n)::uuid,md5('sotto'||n)::uuid,'QA','piano',gen_random_uuid(),'FASE'||n,10,'mq' from generate_series(1,2)n;
+insert into public.company_costs(company_id,order_id,order_work_phase_id,name,due_date,amount)
+select md5('qa-lis-1')::uuid,md5('storico')::uuid,md5('fase'||n)::uuid,'QA',current_date,100*n from generate_series(1,2)n;
 set local session_replication_role=origin;
 select set_config('request.jwt.claim.sub',md5('qa-actor-1')::uuid::text,true);
 select set_config('request.jwt.claims',jsonb_build_object('sub',auth.uid(),'role','authenticated')::text,true);
 set local role authenticated;
+do $storico$
+declare r jsonb;
+begin
+ for i in 1..2 loop
+  r:=public.preventivo_riferimenti_storici(md5('qa-lis-1')::uuid,'FASE'||i,'',null,null);
+  if jsonb_array_length(r) is distinct from 1 or (r#>>'{0,costi,altri}')::numeric is distinct from 100*i
+     or r#>>'{0,vendutoUnitario}' is not null then raise exception 'Costo di fase errato %',r; end if;
+ end loop;
+end $storico$;
 do $modelli$
 declare
  c uuid:=md5('qa-lis-1')::uuid; altro uuid:=md5('qa-lis-2')::uuid;

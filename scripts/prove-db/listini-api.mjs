@@ -478,21 +478,27 @@ const bozza = (tipo, n, data_emissione) =>
     },
     righe: [
       {
-        descrizione: "QA",
-        quantita: 1,
-        prezzo_unitario: n,
+        descrizione: tipo === "fattura" ? "Pavimentazione QA" : "Rettifica QA",
+        quantita: tipo === "fattura" ? riga.quantita : 1,
+        prezzo_unitario: tipo === "fattura" ? vendita.prezzo : n,
         imponibile: n,
         aliquota_iva: 0,
       },
     ],
   });
-const doc = await bozza("fattura", 16800, fine);
+const doc = await bozza("fattura", attivo.totale, fine);
 await rpc("appalto_sal_collega_fattura", {
   p_sal_id: attivo.id,
   p_documento_id: doc.id,
 });
 await rpc("documento_emetti", { p_documento_id: doc.id });
 assert.equal((await get("appalto_sal", attivo.id)).stato, "fatturato");
+const emessa = await get("documenti_fiscali", doc.id);
+assert.equal(
+  emessa.righe[0].quantita * emessa.righe[0].prezzo_unitario,
+  attivo.totale,
+);
+assert.equal(emessa.imponibile_totale, attivo.totale);
 ok(16, "Fattura emessa senza invio esterno");
 const incasso = {
   p_company: c,

@@ -400,6 +400,8 @@ export function prepara(
       const modo = r.modo === "interna" ? "" : " · " + modi[r.modo];
       return {
         name: r.nome + modo,
+        ...(r.fonte === "Regione Toscana · Firenze 2026" && r.origine?.startsWith("TOS26_")
+          ? { codice_analisi_regionale: r.origine } : {}),
         misureComputo: dettaglio(m, r),
         description:
           r.regola === "rivestimento"
