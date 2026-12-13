@@ -73114,5 +73114,14 @@ const dizionario: Dizionario = {
   "Il profilo è cambiato. Riaprilo prima di salvare.": "Profilul s-a modificat. Redeschide-l înainte de salvare.",
   "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "Crearea profilului nu confirmă aptitudinea pentru post. Verifică contractul, documentele și instruirea.",
   "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "Verifică plățile în scadențar înainte de a modifica starea.",
+  "Impossibile caricare i pagamenti": "Plățile nu au putut fi încărcate",
+  "Aggiungi le altre rate": "Adaugă celelalte rate",
+  "Togli i filtri per includere tutte le rate": "Elimină filtrele pentru a include toate ratele",
+  "Impossibile caricare le fatture": "Facturile nu au putut fi încărcate",
+  "Pagamenti salvati. Verifica la sincronizzazione esterna.": "Plăți salvate. Verifică sincronizarea externă.",
+  "Esito incerto. Verifica gli abbinamenti prima di riprovare.": "Rezultat incert. Verifică asocierile înainte de a reîncerca.",
+  "Verifica il pagamento prima di riprovare": "Verifică plata înainte de a reîncerca",
+  "{n} pagamenti da verificare": "Plăți de verificat: {n}",
+  "Ogni fattura viene registrata separatamente. Se il saldo fallisce, lo stato precedente viene conservato.": "Fiecare factură se înregistrează separat. Dacă plata eșuează, se păstrează starea anterioară.",
 };
 export default dizionario;

@@ -220,6 +220,23 @@ describe("popup e registro dei movimenti", () => {
   const cand = (k: string, r: number) => ({ key: k, tipo: "documento", id: k, titolo: `Fattura ${k.toUpperCase()}`, residuo: r });
   const cerca = (v: string) => fireEvent.change(screen.getByRole("textbox", { name: "Cerca documenti da collegare" }), { target: { value: v } });
 
+  it("carica la pagina successiva mantenendo le quote già scritte", async () => {
+    const tx = nuovoTx();
+    mock.rpc.mockImplementation(async (name: string) => {
+      if (name === "bank_movimento_dettaglio") return structuredClone(tx);
+      if (name === "bank_candidati_movimento") return Array.from({length: 100}, (_, i) =>
+        ({...cand(i ? String(i) : "a", 300), cursore: [i]}));
+      if (name === "bank_candidati_pagina") return [cand("ultima", 50)];
+      return [];
+    });
+    fireEvent.click(await apriCollega(tx));
+    fireEvent.change(screen.getByLabelText("Importo per Fattura A"), {target: {value: "110,00"}});
+    fireEvent.click(screen.getByRole("button", {name: "Mostra altri risultati"}));
+    expect(await screen.findByRole("checkbox", {name: "Scegli Fattura ULTIMA"})).toBeInTheDocument();
+    expect(screen.getByLabelText("Importo per Fattura A")).toHaveValue("110,00");
+    expect(mock.rpc.mock.calls.find(c => c[0] === "bank_candidati_pagina")?.[1].p_dopo).toEqual([99]);
+  });
+
   it("blocca una quota ambigua e permette di correggerla prima della conferma", async () => {
     const tx = nuovoTx();
     mock.rpc.mockImplementation(async (name: string) => {
@@ -295,15 +312,13 @@ describe("popup e registro dei movimenti", () => {
     await waitFor(() => expect(screen.queryByLabelText("Importo per Fattura A")).not.toBeInTheDocument());
   });
 
-  // 28/11/2026 (revisione): il server scrive, la risposta si perde. Prima di ridare il pulsante si
-  // rilegge il movimento: il resto è sceso, quindi niente seconda conferma e niente quote doppie.
-  it("risposta persa dopo una conferma riuscita: non si conferma due volte", async () => {
+  it.each([1, 250])("una variazione di %i euro non prova che la nostra conferma sia arrivata", async (delta) => {
     const tx = nuovoTx();
     let conferme = 0;
     mock.rpc.mockImplementation(async (name: string) => {
       if (name === "bank_movimento_dettaglio") {
         const copia = structuredClone(tx);
-        if (conferme > 0) copia.links.remaining = Number(copia.links.remaining) - 250;
+        if (conferme > 0) copia.links.remaining = Number(copia.links.remaining) - delta;
         return copia;
       }
       if (name === "bank_candidati_movimento") return [cand("a", 300)];
@@ -316,10 +331,11 @@ describe("popup e registro dei movimenti", () => {
     fireEvent.click(await apriCollega(tx));
     fireEvent.change(screen.getByLabelText("Importo per Fattura A"), { target: { value: "250,00" } });
     fireEvent.click(screen.getByRole("button", { name: "Conferma" }));
-    await waitFor(() => expect(mock.toast.warning).toHaveBeenCalledWith(expect.stringMatching(/conferma era già arrivata/)));
-    expect(mock.toast.error).not.toHaveBeenCalled();
+    await screen.findByRole("alert");
+    expect(mock.toast.warning).not.toHaveBeenCalledWith(expect.stringMatching(/conferma era già arrivata/));
+    expect(screen.getByLabelText("Importo per Fattura A")).toHaveValue("250,00");
+    expect(screen.getByRole("button", { name: "Conferma" })).toBeDisabled();
     expect(conferme).toBe(1);
-    await waitFor(() => expect(screen.queryByLabelText("Importo per Fattura A")).not.toBeInTheDocument());
   });
 
   // Lotto D (28/11/2026): dopo una conferma a mano, gli altri movimenti della stessa controparte con

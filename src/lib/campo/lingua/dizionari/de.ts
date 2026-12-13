@@ -72802,5 +72802,14 @@ const dizionario: Dizionario = {
   "Il profilo è cambiato. Riaprilo prima di salvare.": "Das Profil wurde geändert. Öffnen Sie es vor dem Speichern erneut.",
   "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "Das Profil bestätigt keine Eignung für die Tätigkeit. Vertrag, Unterlagen und Schulungen prüfen.",
   "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "Prüfen Sie die Zahlungen im Fälligkeitskalender, bevor Sie den Status ändern.",
+  "Impossibile caricare i pagamenti": "Zahlungen konnten nicht geladen werden",
+  "Aggiungi le altre rate": "Weitere Raten hinzufügen",
+  "Togli i filtri per includere tutte le rate": "Filter entfernen, um alle Raten einzubeziehen",
+  "Impossibile caricare le fatture": "Rechnungen konnten nicht geladen werden",
+  "Pagamenti salvati. Verifica la sincronizzazione esterna.": "Zahlungen gespeichert. Externe Synchronisierung prüfen.",
+  "Esito incerto. Verifica gli abbinamenti prima di riprovare.": "Ergebnis unklar. Vor dem nächsten Versuch Zuordnungen prüfen.",
+  "Verifica il pagamento prima di riprovare": "Vor dem nächsten Versuch Zahlung prüfen",
+  "{n} pagamenti da verificare": "Zu prüfende Zahlungen: {n}",
+  "Ogni fattura viene registrata separatamente. Se il saldo fallisce, lo stato precedente viene conservato.": "Jede Rechnung wird einzeln erfasst. Scheitert die Zahlung, bleibt der vorherige Status erhalten.",
 };
 export default dizionario;

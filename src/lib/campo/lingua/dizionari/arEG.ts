@@ -72802,5 +72802,14 @@ const dizionario: Dizionario = {
   "Il profilo è cambiato. Riaprilo prima di salvare.": "تم تغيير الملف. أعد فتحه قبل الحفظ.",
   "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "إنشاء الملف لا يؤكد الأهلية للعمل. راجع العقد والمستندات والتدريب.",
   "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "راجع المدفوعات في جدول الاستحقاقات قبل تغيير الحالة.",
+  "Impossibile caricare i pagamenti": "تعذّر تحميل المدفوعات",
+  "Aggiungi le altre rate": "أضف الأقساط الأخرى",
+  "Togli i filtri per includere tutte le rate": "أزل الفلاتر لتضمين جميع الأقساط",
+  "Impossibile caricare le fatture": "تعذّر تحميل الفواتير",
+  "Pagamenti salvati. Verifica la sincronizzazione esterna.": "تم حفظ المدفوعات. تحقق من المزامنة الخارجية.",
+  "Esito incerto. Verifica gli abbinamenti prima di riprovare.": "النتيجة غير مؤكدة. تحقق من المطابقات قبل المحاولة مجددًا.",
+  "Verifica il pagamento prima di riprovare": "تحقق من الدفع قبل المحاولة مجددًا",
+  "{n} pagamenti da verificare": "مدفوعات تحتاج إلى التحقق: {n}",
+  "Ogni fattura viene registrata separatamente. Se il saldo fallisce, lo stato precedente viene conservato.": "تُسجّل كل فاتورة على حدة. إذا فشلت التسوية، تبقى الحالة السابقة كما هي.",
 };
 export default dizionario;

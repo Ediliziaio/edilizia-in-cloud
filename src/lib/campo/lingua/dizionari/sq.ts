@@ -73094,5 +73094,14 @@ const dizionario: Dizionario = {
   "Il profilo è cambiato. Riaprilo prima di salvare.": "Profili ka ndryshuar. Rihape para ruajtjes.",
   "La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.": "Krijimi i profilit nuk konfirmon aftësinë për punën. Kontrollo kontratën, dokumentet dhe trajnimin.",
   "Controlla i pagamenti nello scadenzario prima di cambiare lo stato.": "Kontrollo pagesat në kalendarin e afateve para ndryshimit të statusit.",
+  "Impossibile caricare i pagamenti": "Pagesat nuk u ngarkuan",
+  "Aggiungi le altre rate": "Shto këstet e tjera",
+  "Togli i filtri per includere tutte le rate": "Hiq filtrat për të përfshirë të gjitha këstet",
+  "Impossibile caricare le fatture": "Faturat nuk u ngarkuan",
+  "Pagamenti salvati. Verifica la sincronizzazione esterna.": "Pagesat u ruajtën. Kontrollo sinkronizimin e jashtëm.",
+  "Esito incerto. Verifica gli abbinamenti prima di riprovare.": "Rezultat i pasigurt. Kontrollo përputhjet para se të provosh përsëri.",
+  "Verifica il pagamento prima di riprovare": "Kontrollo pagesën para se të provosh përsëri",
+  "{n} pagamenti da verificare": "Pagesa për t’u kontrolluar: {n}",
+  "Ogni fattura viene registrata separatamente. Se il saldo fallisce, lo stato precedente viene conservato.": "Çdo faturë regjistrohet veçmas. Nëse pagesa dështon, ruhet gjendja e mëparshme.",
 };
 export default dizionario;

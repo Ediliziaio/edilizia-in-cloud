@@ -208,6 +208,15 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
+      - name: Payment workflows, bank pagination, invoice links and cover logo
+        run: |
+          node --test scripts/edge-registry-retry.test.mjs
+          node scripts/qa-pagamenti.mjs
+          bunx vitest run --maxWorkers=2 --testTimeout=60000 \
+            src/test/security/postmerge*.test.ts \
+            src/test/ui/{pagamentiSegnatiDaSistemare,bankMovementWorkspace,collegaUscitaAFattura}.test.tsx \
+            src/test/logic/{pagamentiSegnatiLogica,filtriUscite,timbroImpresaPreventivo}.test.ts \
+            src/test/logic/logoCopertinaScala.test.tsx
       - name: Finance, accounting and invoice classification regressions
         run: npm run test:finance
       - name: Configurable contracts, Cassa, minute balances and document history

@@ -26,6 +26,9 @@ export const abbinaMovimento = (fatturaId: string, movimento: MovimentoCandidato
 
 /** Toglie la dichiarazione senza prova: le righe tornano fra quelle da pagare. Torna quante. */
 export async function riapriPagamenti(companyId: string, righe: readonly RigaDaSistemare[]): Promise<number> {
+  if (!companyId || !righe.length || righe.some(r => !r.costo_id && !r.rata_id)) {
+    throw new Error("Selezione non valida");
+  }
   const a = argomentiRiapri(righe);
   return (await chiamataRpc("riapri_pagamenti_segnati", {
     p_company: companyId,
