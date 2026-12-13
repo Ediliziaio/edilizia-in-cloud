@@ -13,10 +13,38 @@ update public.profiles set customer_type='appaltatore' where id=md5('qa-actor-2'
 insert into public.user_roles(user_id,role) select md5('qa-actor-'||n)::uuid,'company_admin' from unnest(array[1,3])n;
 insert into public.anagrafica_azienda(company_id,ragione_sociale,partita_iva,codice_fiscale,indirizzo_via,indirizzo_cap,indirizzo_comune,indirizzo_provincia)
 values(md5('qa-lis-1')::uuid,'QA Demo','00000000000','00000000000','Via Test 1','00100','Roma','RM');
+insert into public.company_feature_overrides(company_id,feature_key,is_enabled)
+select md5('qa-lis-'||n)::uuid,'preventivi_analisi_costi',true from generate_series(1,2)n;
 set local session_replication_role=origin;
 select set_config('request.jwt.claim.sub',md5('qa-actor-1')::uuid::text,true);
 select set_config('request.jwt.claims',jsonb_build_object('sub',auth.uid(),'role','authenticated')::text,true);
 set local role authenticated;
+do $modelli$
+declare
+ c uuid:=md5('qa-lis-1')::uuid; altro uuid:=md5('qa-lis-2')::uuid;
+ dati jsonb:='{"misure":{},"righe":[{"nome":"QA"}]}';
+begin
+ insert into public.computo_modelli_lavoro(company_id,nome,versione,contenuto) values(c,'QA',1,dati);
+ begin
+  insert into public.computo_modelli_lavoro(company_id,nome,versione,contenuto) values(c,'qa',1,dati);
+  raise exception 'Collisione non rilevata';
+ exception when serialization_failure or unique_violation then null;end;
+ insert into public.computo_modelli_lavoro(company_id,nome,versione,contenuto) values(c,'QA',2,dati);
+ if (select count(*) from public.computo_modelli_lavoro where company_id=c and created_by=auth.uid())<>2 then raise exception 'Storico perso';end if;
+ begin
+  update public.computo_modelli_lavoro set versione=3 where versione=1;
+  raise exception 'Modifica ammessa';
+ exception when insufficient_privilege then null;end;
+ begin
+  insert into public.computo_modelli_lavoro(company_id,nome,versione,contenuto) values(altro,'QA',1,dati);
+  raise exception 'Scrittura altra azienda';
+ exception when insufficient_privilege then null;end;
+end $modelli$;
+select set_config('request.jwt.claim.sub',md5('qa-actor-3')::uuid::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',auth.uid(),'role','authenticated')::text,true);
+do $$begin if exists(select from public.computo_modelli_lavoro) then raise exception 'Modello visibile ad altra azienda';end if;end$$;
+select set_config('request.jwt.claim.sub',md5('qa-actor-1')::uuid::text,true);
+select set_config('request.jwt.claims',jsonb_build_object('sub',auth.uid(),'role','authenticated')::text,true);
 do $articoli$
 declare
  c uuid:=md5('qa-lis-1')::uuid; famiglia uuid:=gen_random_uuid(); articolo uuid:=gen_random_uuid();

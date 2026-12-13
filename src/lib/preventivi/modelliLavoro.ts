@@ -1,3 +1,4 @@
+import { interventiStandard } from "./interventiStandard";
 import { PACCHETTI_BAGNO } from "@/lib/bagni/pacchetti";
 import { SEED_LISTINO as bgn } from "@/lib/bagni/seedListino";
 import { SEED_LISTINO as rst } from "@/lib/ristrutturazione/seedListino";
@@ -25,7 +26,7 @@ export const settori = {
 export type Settore = keyof typeof settori;
 export const regole = {
   manuale: "Quantità libera",
-  piano: "Pavimento",
+  piano: "Superficie (lunghezza × larghezza)",
   pareti: "Pareti nette",
   rivestimento: "Pareti rivestite",
   superfici: "Pareti e soffitto",
@@ -57,6 +58,9 @@ export type Riga = {
   venditaAziendale?: number;
   fonte?: string;
   origine?: string;
+  riferimento?: NonNullable<
+    import("./provenienzaPrezzo").ProvenienzaPrezzo["reference"]
+  >;
 };
 export const base = {
   lunghezza: 3,
@@ -183,6 +187,27 @@ export const modelli: Modello[] = [
         0,
       ),
     ),
+  },
+  ...interventiStandard(raccolte),
+  {
+    nome: "Cappotto termico · singola facciata da quotare",
+    righe: [
+      "Preparazione del supporto esterno",
+      "Fornitura e posa isolante da capitolato con fissaggi",
+      "Rasatura armata con rete",
+      "Fondo e finitura esterna",
+    ]
+      .map((n) => nuova("rst", n, "mq", 0, 0, "piano"))
+      .concat([nuova("rst", "Ponteggio e allestimento", "corpo", 0, 0)]),
+  },
+  {
+    nome: "Subappalto · posa a misura da quotare",
+    righe: [
+      {
+        ...nuova("pav", "Posa pavimentazione", "mq", 0, 0, "piano"),
+        modo: "subappalto",
+      },
+    ],
   },
   ...raccolte,
 ];
@@ -345,6 +370,7 @@ export function calcola(r: Riga, m: Misure, p: Politica) {
       (n) => Number.isFinite(n) && n >= 0 && n <= 1e6,
     ) &&
     q > 0 &&
+    !!r.nome.trim() &&
     !!r.um.trim() &&
     q * prezzi.listino <= 1e9 &&
     (r.costo !== undefined
@@ -394,18 +420,21 @@ export function prepara(
         provenienza_prezzo: {
           version: 1,
           origin:
-            r.vendita !== undefined &&
-            r.vendita === r.venditaAziendale &&
-            r.fonte === "Listino aziendale"
-              ? "company"
-              : r.vendita !== undefined
-                ? "manual"
-                : "estimate",
-          manualOverride:
-            r.vendita !== undefined &&
-            (r.vendita !== r.venditaAziendale ||
-              r.fonte !== "Listino aziendale"),
-          reference: null,
+            r.riferimento && r.vendita === r.riferimento.price
+              ? "catalogue"
+              : r.vendita !== undefined &&
+                  r.vendita === r.venditaAziendale &&
+                  r.fonte === "Listino aziendale"
+                ? "company"
+                : r.vendita !== undefined
+                  ? "manual"
+                  : "estimate",
+          manualOverride: r.riferimento
+            ? r.vendita !== r.riferimento.price
+            : r.vendita !== undefined &&
+              (r.vendita !== r.venditaAziendale ||
+                r.fonte !== "Listino aziendale"),
+          reference: r.riferimento ?? null,
           acquiredAt: new Date().toISOString(),
           basis: [
             modello.nome,
