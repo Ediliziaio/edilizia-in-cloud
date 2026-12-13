@@ -83,6 +83,10 @@ BEGIN
   AND (skip_user IS NULL OR encode(sha256(convert_to(d.value->>'phone_number','UTF8')),'hex') IS DISTINCT FROM old_pass.contesto_ai->>'routing_phone_hash')
   AND (requested_user IS NULL OR requested_user=op.user_id::text)
   AND d.value->>'phone_number' IS DISTINCT FROM public.fish_customer_phone(p_phone,'IT')
+  AND NOT EXISTS(SELECT 1 FROM public.ai_fish_numbers f JOIN public.ai_phone_numbers_v2 l
+    ON l.company_id=f.company_id AND l.id=f.phone_id AND l.agent_id=f.agent_id
+    WHERE f.company_id=p_company AND l.attivo AND f.fish_phone_id IS NOT NULL
+      AND public.fish_customer_phone(l.numero,'IT')=d.value->>'phone_number')
   AND (NOT previous OR (op.user_id=old_pass.operatore_id AND old_pass.contesto_ai->>'routing_label'=d.value->>'label'
     AND old_pass.contesto_ai->>'routing_phone_hash'=encode(sha256(convert_to(d.value->>'phone_number','UTF8')),'hex')))
   AND (previous OR op.occupato_fino_a IS NULL OR op.occupato_fino_a<now())

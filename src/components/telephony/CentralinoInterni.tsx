@@ -1,3 +1,4 @@
+import { VerificaPassaggi } from "./VerificaPassaggi";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Headphones, Phone, RefreshCw, Users } from "lucide-react";
@@ -14,7 +15,9 @@ import {
 import { useSoftphoneOptional } from "./SoftphoneProvider";
 import { DisponibilitaOperatore } from "./DisponibilitaOperatore";
 
-export function CentralinoInterni() {
+export function CentralinoInterni({
+  canVerify = false,
+}: { canVerify?: boolean } = {}) {
   const { companyId, team, mioId, errore, inAttesa, aggiorna } =
     useOperatorePresenza();
   const agents = useUnifiedAgents();
@@ -212,6 +215,13 @@ export function CentralinoInterni() {
               ripubblica l’assistente.
             </p>
           </div>
+          {canVerify && companyId && agent && (
+            <VerificaPassaggi
+              key={companyId + ":" + agent.id}
+              company={companyId}
+              agent={agent.id}
+            />
+          )}
         </section>
         <section className="space-y-3 rounded-xl border bg-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">

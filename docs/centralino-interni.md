@@ -34,3 +34,20 @@ Applicare 20291214001000 prima del backend e del client. Lasciare entrambi gli i
 | File rimossi | — | 0 |
 
 ESLint sui file frontend modificati ha riportato 22 avvisi e zero errori. La prova locale della rubrica con dati di test su Chromium e WebKit a 375, 768 e 1366 px non ha rilevato scorrimento orizzontale. Non sono stati misurati il bundle di produzione, gli avvisi di build, Lighthouse o le vulnerabilità npm per questa revisione. Nessuna chiamata reale eseguita.
+
+## Diagnostica e collaudo del centralino fisico
+
+In Interni → Verifica senza chiamare, l’amministratore controlla associazione della linea, pubblicazione, impronta di configurazione, strumenti, destinazioni e autorizzazione all’ingresso al momento del controllo. La lettura non interroga il gestore e non prova lo squillo. La funzione SQL esclude dai trasferimenti i numeri delle linee Fish attive della stessa azienda per evitare rientri sul centralino.
+
+In Regole → Menu e code per Asterisk 20, l’amministratore può generare una bozza ZIP. Il file richiede endpoint PJSIP, suoni di sistema, messaggio IVR e musica autorizzata sull’impianto. La configurazione è indipendente dai codici vocali Fish. Non installarla su un sistema di produzione senza verificare il tipo di centralino e l’assenza di conflitti fra contesti. Il collaudo locale usa canali Local al posto delle tratte PJSIP e file silenziosi al posto degli annunci. Il test registra l’avvio della musica, senza valutarne la qualità audio.
+
+Per ripetere con Node 26 e Docker, dalla radice del progetto
+
+```sh
+docker build -t eic-pbx-test:local - < scripts/fish-centralino/Dockerfile.pbx-test
+EIC_PBX_LOCAL=1 node --test scripts/fish-centralino/{pbx-local,routing-db,centralino-operativo}.test.mjs
+```
+
+Nella prova su Asterisk 20.11.1 il container non aveva accesso alla rete. Tasti 1 e 2 per i gruppi in cascata e simultaneo, 3 per passaggio diretto 401 → 402, 4 per consultazione 501 → 502, 9 senza instradamento. Il test verifica i ponti tra canale chiamante e destinazione. I codici # e *2 appartengono solo alla configurazione del test. I trasferimenti dal telefono web Telnyx rimangono esclusi.
+
+Risultato della revisione successiva alla precedente baseline: 327 test Vitest e 3 test di integrazione superati. TypeScript mirato senza errori. Download ZIP e integrità controllati su Chromium e WebKit. Il test di rete reale e la pubblicazione restano in attesa della linea pilota.

@@ -382,3 +382,26 @@ it("richiede la memoria per instradare la pratica e limita il secondo tentativo 
  settings.fish.routing_retry=false;
  expect(build(true).prompt.system_prompt).not.toContain("Vuole che provi con un altro collega?");
 });
+
+it("verifica reparto e pubblicazione senza chiamare né restituire recapiti",async()=>{
+ const cfg={...agent,tools_config:{...agent.tools_config,system_tools:{transfer_number:true},fish:{routing:"first_available"}}};
+ const linked={...binding,transfer_destinations:[{label:"Operatore 1",phone_number:"+390000000004"}],config_fingerprint:await fishConfigurationFingerprint(cfg,binding)};
+ const rows:Record<string,unknown>={ai_agents_v2:cfg,ai_fish_agents:linked,
+  ai_phone_numbers_v2:[{id:"l",numero:"+390000000003",agent_id:agent.id}],
+  ai_fish_numbers:[{phone_id:"l",fish_phone_id:"remote",agent_id:agent.id}],
+  operatori_presenza:[{user_id:"u",telefono:"+390000000004"}]};
+ const db=database(table=>({data:rows[table],error:null}));
+ const d=deps(db);
+ const handler=createFishManagementHandler(d);
+ const request=()=>handler(new Request("https://local",{method:"POST",body:JSON.stringify({company_id:"company-A",agent_id:agent.id,action:"routing_check"})}));
+ const result=await (await request()).json();
+ expect(result.checks.map((c:{ok:boolean})=>c.ok)).toEqual([true,true,true,true,true,true]);
+ expect(JSON.stringify(result)).not.toContain("+3900");
+ rows.operatori_presenza=[{user_id:"u",telefono:"+390000000003"}];
+ expect((await (await request()).json()).checks[4]).toMatchObject({ok:false,hint:expect.stringContaining("centralino")});
+ d.authorize=async()=>({companyId:"company-A",userId:"u",isAdmin:false,isSuperAdmin:false});
+ expect((await request()).status).toBe(403);
+ expect(d.send).not.toHaveBeenCalled();
+ expect(db.rpc).not.toHaveBeenCalled();
+ expect(db.queries.every(q=>q.steps.some(step=>step[0]==="eq"&&step[1]==="company_id"&&step[2]==="company-A"))).toBe(true);
+});

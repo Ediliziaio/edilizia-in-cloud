@@ -1,3 +1,4 @@
+import {fishRoutingCheck} from "./fishRoutingCheck.ts";
 import { fishRetryConsent,fishActionConsent,fishHasOptoutRequest,fishCallbackNumberAllowed } from "./fishActionConsent.ts";
 import { fishLeadBusiness,fishMunicipalityKey } from "./fishLeadBusiness.ts";
 import { FISH_PUBLIC_VOICES, isFishPublicVoice } from "./fishVoiceCatalog.ts";
@@ -59,6 +60,10 @@ export function createFishManagementHandler(deps: FishRuntimeDeps) {
         if(!access.isAdmin && !access.isSuperAdmin)return json({error:"Collaudo riservato all’amministratore."},403);
         if(action==="crm_trial_session" && deps.allowCostlyAction && !(await deps.allowCostlyAction(access.companyId)))return json({error:"Attendi prima di avviare un’altra prova."},429);
         return json(await fishCrmTrialAction(deps,access,agent,binding,body));
+      }
+      if (action === "routing_check") {
+        if (!access.isAdmin && !access.isSuperAdmin) return json({error:"Verifica riservata all’amministratore."},403);
+        return json(await fishRoutingCheck(deps,access.companyId,agent,binding));
       }
       if (action === "status") return json({ binding, keyConfigured: deps.keyConfigured !== false, requires_public_backend: true,
         synchronized: !!binding?.config_fingerprint && binding.config_fingerprint === await fishConfigurationFingerprint(agent,binding) });

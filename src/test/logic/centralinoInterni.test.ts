@@ -109,3 +109,37 @@ it("distingue la prenotazione dalla conversazione e non le conta due volte", () 
   expect(team.filter((c) => c.inChiamata).map((c) => c.user_id)).toEqual(["1"]);
   expect(team.filter((c) => c.libero).map((c) => c.user_id)).toEqual(["3"]);
 });
+
+import { preparaPbx, type GruppoPbx } from "@/lib/centralinoPbx";
+const group: GruppoPbx = {
+  nome: "Assistenza",
+  interni: "201, 202",
+  squillo: 10,
+  attesa: 30,
+  modalita: "linear",
+};
+it("genera contesti SIP chiusi senza includere i nomi nel dialplan", () => {
+  const files = preparaPbx([
+    group,
+    { ...group, nome: "Vendite", interni: "301 302", modalita: "ringall" },
+  ]);
+  const plan = files["eic-extensions.conf"];
+  expect(plan).toContain("Read(EIC_KEY,custom/eic-menu,1,,2,5)");
+  expect(plan).not.toContain("Vendite");
+  expect(plan).toContain("Set(__TRANSFER_CONTEXT=eic-interni)");
+  expect(plan).toContain("Dial(PJSIP/302,20,t)");
+  expect(files["eic-queues.conf"]).toContain("strategy=ringall");
+  expect(preparaPbx([group])["eic-extensions.conf"]).not.toContain("Read(");
+});
+it("rifiuta numeri esterni, duplicati, comandi e durate insufficienti", () => {
+  for (const interni of [
+    "+39000000000",
+    "201&Local/test",
+    "201,201",
+    "201\n202",
+    "",
+  ])
+    expect(() => preparaPbx([{ ...group, interni }])).toThrow();
+  expect(() => preparaPbx([{ ...group, attesa: 20 }])).toThrow();
+  expect(() => preparaPbx([group, group])).toThrow();
+});

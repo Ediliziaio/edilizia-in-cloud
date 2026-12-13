@@ -117,3 +117,35 @@ it("mostra le regole del reparto solo per chiamate generiche", () => {
   expect(screen.queryByText(/Secondo tentativo con consenso/)).toBeNull();
   expect(screen.getByRole("status")).toHaveTextContent("Ada");
 });
+
+const api = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/fishAgentProxy", () => ({ callFishAgent: api }));
+import { VerificaPassaggi } from "@/components/telephony/VerificaPassaggi";
+it("diagnostica su richiesta con istruzioni ed errore senza vecchi risultati", async () => {
+  api
+    .mockResolvedValueOnce({
+      checkedAt: new Date().toISOString(),
+      checks: [{ label: "Linea", ok: false, hint: "Collega una linea" }],
+    })
+    .mockRejectedValueOnce(Error());
+  render(<VerificaPassaggi company="a" agent="b" />);
+  expect(api).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Verifica senza chiamare"));
+  expect(await screen.findByText("Collega una linea")).toBeVisible();
+  expect(api).toHaveBeenCalledWith("a", "b", "routing_check");
+  fireEvent.click(screen.getByText("Verifica senza chiamare"));
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(screen.queryByText("Collega una linea")).toBeNull();
+});
+
+import { PianoPbx } from "@/components/telephony/PianoPbx";
+it("visualizza i tasti del menu e impedisce di esportare una bozza incompleta", async () => {
+  render(<PianoPbx />);
+  fireEvent.click(screen.getByText("Menu e code per Asterisk 20"));
+  fireEvent.click(screen.getByText("Aggiungi reparto"));
+  expect(screen.getByText("Tasto 2")).toBeVisible();
+  fireEvent.click(screen.getByText("Scarica bozza ZIP"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("nome diverso");
+  fireEvent.click(screen.getAllByText("Rimuovi reparto")[0]);
+  expect(screen.getByText("Ingresso diretto")).toBeVisible();
+});

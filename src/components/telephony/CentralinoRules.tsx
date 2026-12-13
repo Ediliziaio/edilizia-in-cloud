@@ -1,3 +1,4 @@
+import { PianoPbx } from "./PianoPbx";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -293,7 +294,7 @@ function RuleEditor({
 
 export function CentralinoRules() {
   const t = useT();
-  const { canViewAutomazioni } = usePermissions();
+  const { canViewAutomazioni, isAdmin, solaLettura } = usePermissions();
   const company = useEffectiveCompanyId();
   const lines = useVoiceLines();
   const agents = useUnifiedAgents();
@@ -409,9 +410,12 @@ export function CentralinoRules() {
         </ol>
         {canViewAutomazioni && (
           <Link className="block underline" to="/azienda/automazioni">
-            {t("Configura conferme SMS o WhatsApp per gli appuntamenti solo con consenso")}
+            {t(
+              "Configura conferme SMS o WhatsApp per gli appuntamenti solo con consenso",
+            )}
           </Link>
         )}
+        {isAdmin && !solaLettura && company && <PianoPbx key={company} />}
       </aside>
     </div>
   );

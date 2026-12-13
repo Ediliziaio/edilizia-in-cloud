@@ -38,7 +38,9 @@ test('Fish routing: free operator leases, retry isolation, scoped sales outcomes
  ALTER TABLE ai_fish_agents ADD COLUMN enabled boolean DEFAULT true, ADD COLUMN published boolean DEFAULT true;
  CREATE FUNCTION assert_company_access(c uuid) RETURNS void LANGUAGE plpgsql AS $$ BEGIN IF public.user_can_access_company(c) IS NOT TRUE THEN RAISE EXCEPTION 'access denied'; END IF;END $$;`);
  await db.exec(await readFile(new URL('../../supabase/migrations/20291213235800_centralino_interni.sql',import.meta.url),'utf8'));
- await db.exec(`CREATE TABLE tickets(id uuid,company_id uuid,customer_id uuid,assigned_to uuid,status text);
+ await db.exec(`CREATE TABLE ai_phone_numbers_v2(company_id uuid,id uuid,numero text,agent_id uuid,attivo boolean);
+ CREATE TABLE ai_fish_numbers(company_id uuid,phone_id uuid,agent_id uuid,fish_phone_id text);
+ CREATE TABLE tickets(id uuid,company_id uuid,customer_id uuid,assigned_to uuid,status text);
  INSERT INTO tickets VALUES('${OP}','${A}','${C}','${U1}','aperto'),('${CALL}','${B}','${C}','${U1}','aperto');`);
  await db.exec(await readFile(new URL('../../supabase/migrations/20291214001000_centralino_secondo_passaggio.sql',import.meta.url),'utf8'));
  const config={voice_provider:'fish_audio',system_tools:{transfer_number:true},fish:{routing:'first_available',routing_extensions:{[U1]:'201',[U2]:'202'},routing_member_ids:[U2,U1],routing_strategy:'priority'}};
@@ -54,6 +56,10 @@ test('Fish routing: free operator leases, retry isolation, scoped sales outcomes
  assert.equal((await route('unknown','999')).motivo,'interno_non_disponibile');
  assert.equal((await route('unpublished','201')).trovato,false);
  await db.exec("UPDATE ai_fish_agents SET transfer_destinations=replace(replace(transfer_destinations::text,'Operatore 1','Interno 201'),'Operatore 2','Interno 202')::jsonb");
+ await db.exec(`INSERT INTO ai_phone_numbers_v2 VALUES('${A}','${CALL}','+390222222222','${AG}',true);
+ INSERT INTO ai_fish_numbers VALUES('${A}','${CALL}','${AG}','line');`);
+ assert.equal((await route('pbx-loop','202')).trovato,false);
+ await db.exec('UPDATE ai_phone_numbers_v2 SET attivo=false');
  const priority=await route('priority');
  assert.equal(priority.numero_operatore,'+390222222222');
  assert.equal((await route('priority')).passaggio_id,priority.passaggio_id);
