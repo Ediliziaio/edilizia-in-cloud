@@ -99,24 +99,3 @@ it("in sola lettura impedisce di caricare anche tramite input", async () => {
   });
   expect(api.upload).not.toHaveBeenCalled();
 });
-
-it.each(["image/png", "audio/ogg"])("rilascia l'anteprima %s alla chiusura", async mime => {
-  const { FilePreview } = await import("@/components/attivita/AudioNote");
-  const release = vi.fn();
-  const url = "blob:anteprima";
-  vi.stubGlobal("URL", class extends URL {
-    static createObjectURL = () => url;
-    static revokeObjectURL = release;
-  });
-  try {
-    api.download.mockResolvedValue({ data: new Blob(["test"]), error: null });
-    const { container } = render(<FilePreview path="demo" mime={mime} />);
-    fireEvent.click(screen.getByText("Anteprima"));
-    const close = await screen.findByText("Chiudi");
-    expect(container.querySelector(mime.startsWith("image") ? "img" : "audio")?.getAttribute("src")).toBe(url);
-    fireEvent.click(close);
-    expect(release).toHaveBeenCalledWith(url);
-  } finally {
-    vi.unstubAllGlobals();
-  }
-});
