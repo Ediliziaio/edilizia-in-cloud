@@ -35,18 +35,8 @@ export function installGareSources(middlewares,{auth,service}){
    try{
     const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(30_000),redirect:'error'});
     if(!response.ok)throw Error(`TED HTTP ${response.status}: ${(await response.text()).slice(0,350)}`);
-    const data=await response.json();if(!Array.isArray(data.notices))throw Error('Risposta TED non riconosciuta');const notices=[];let changes=0;
-    for(const raw of data.notices){const normalized=normalizeNotice(raw);const sha256=createHash('sha256').update(canonicalJson(raw)).digest('hex');
-     const existing=await ok(service.from('gare_notice_versions').select('*').eq('company_id',ctx.companyId).eq('source_id',source.id).eq('publication_number',normalized.publication_number).eq('sha256',sha256).maybeSingle());
-     const notice=existing||await ok(service.from('gare_notice_versions').insert({company_id:ctx.companyId,source_id:source.id,publication_number:normalized.publication_number,procedure_identifier:normalized.procedure_identifier,sha256,raw,normalized}).select().single());notices.push(notice);
-     if(!existing){const linked=await ok(ctx.client.from('gare_tenders').select('id,notice_version_id,notice:gare_notice_versions(publication_number,procedure_identifier)').eq('company_id',ctx.companyId).not('notice_version_id','is',null));
-      for(const tender of linked){if(tender.notice_version_id===notice.id)continue;const previous=tender.notice;
-       if(previous?.publication_number!==notice.publication_number&&(!notice.procedure_identifier||previous?.procedure_identifier!==notice.procedure_identifier))continue;
-       await ok(service.from('gare_source_changes').upsert({company_id:ctx.companyId,tender_id:tender.id,notice_version_id:notice.id},{onConflict:'tender_id,notice_version_id',ignoreDuplicates:true}));
-       await ok(service.from('gare_participations').update({stage:'in_revisione'}).eq('company_id',ctx.companyId).eq('tender_id',tender.id).eq('stage','pronta'));changes++;
-      }
-     }
-    }
+    const data=await response.json();if(!Array.isArray(data.notices))throw Error('Risposta TED non riconosciuta');
+    const {notices,changes}=await collectPage(service,ctx,source,data.notices);
     const finished=new Date().toISOString();await ok(service.from('gare_ingestion_runs').update({status:data.timedOut?'partial':'done',count:notices.length,error:data.timedOut?'TED segnala una ricerca parziale per timeout':null,finished_at:finished}).eq('id',run.id).eq('company_id',ctx.companyId));
     await ok(service.from('gare_sources').update(data.timedOut?{last_error:'Ricerca parziale: timeout della fonte'}:{last_success:finished,last_error:null}).eq('id',source.id).eq('company_id',ctx.companyId));
     result={notices,total:data.totalNoticeCount??notices.length,partial:!!data.timedOut,page:input.page,run_id:run.id,changes,acquired_at:finished};
@@ -54,4 +44,73 @@ export function installGareSources(middlewares,{auth,service}){
   }else return next();
   res.statusCode=200;res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');res.end(JSON.stringify(result));
  }catch(error){res.statusCode=error.status||400;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({error:error instanceof z.ZodError?'Parametri di ricerca non validi':error.message}));}});
+}
+
+const keyOf = row => row.publication_number + ':' + row.sha256;
+
+// Una pagina TED contiene al massimo dieci avvisi. L'identità di una revisione
+// comprende il contenuto, non soltanto l'identificativo della procedura.
+export async function collectPage(service,ctx,source,rawNotices) {
+ const companyId=ctx.companyId;
+ if(rawNotices.length>10)throw Error('Dimensione pagina TED inattesa');
+ const candidates=new Map();
+ for(const raw of rawNotices){
+  const normalized=normalizeNotice(raw);
+  const sha256=createHash('sha256').update(canonicalJson(raw)).digest('hex');
+  const record={company_id:companyId,source_id:source.id,publication_number:normalized.publication_number,
+   procedure_identifier:normalized.procedure_identifier,sha256,raw,normalized};
+  candidates.set(keyOf(record),record);
+ }
+ if(!candidates.size)return {notices:[],changes:0};
+ const versions=new Map();
+ async function readVersions(){
+  const rows=await ok(service.from('gare_notice_versions').select('id,publication_number,sha256,fetched_at')
+   .eq('company_id',companyId).eq('source_id',source.id).in('sha256',[...candidates.values()].map(row=>row.sha256)));
+  for(const row of rows)versions.set(keyOf(row),row);
+ }
+ await readVersions();
+ const missing=[...candidates.values()].filter(row=>!versions.has(keyOf(row)));
+ if(missing.length){
+  const inserted=await ok(service.from('gare_notice_versions').upsert(missing,{
+   onConflict:'company_id,source_id,publication_number,sha256',ignoreDuplicates:true,
+  }).select('id,publication_number,sha256,fetched_at'));
+  for(const row of inserted)versions.set(keyOf(row),row);
+  if(inserted.length!==missing.length)await readVersions();
+ }
+ const notices=[...candidates].map(([key,row])=>{
+  const version=versions.get(key);
+  if(!version)throw Error('Versione TED non confermata. Ripeti la ricerca.');
+  return {...row,...version};
+ });
+ let changes=0;
+ // Anche dopo una risposta persa, riconcilia soltanto revisioni successive.
+ // Non cambiare i lotti e non riaprire una verifica già motivata.
+ for(let offset=0;;offset+=100){
+  const linked=await ok(ctx.client.from('gare_tenders')
+   .select('id,notice_version_id,notice:gare_notice_versions(source_id,publication_number,procedure_identifier,fetched_at,normalized->>publication_date)')
+   .eq('company_id',companyId).not('notice_version_id','is',null).order('id').range(offset,offset+99));
+  for(const notice of notices){
+   const affected=linked.filter(t=>{
+    const prior=t.notice;
+    if(!prior||prior.source_id!==source.id||t.notice_version_id===notice.id)return false;
+    const same=prior.publication_number===notice.publication_number;
+    if(!same&&(!notice.procedure_identifier||notice.procedure_identifier!==prior.procedure_identifier))return false;
+    const before=(prior.publication_date||'').slice(0,10);
+    const after=notice.normalized.publication_date.slice(0,10);
+    if(before&&after&&before!==after)return after>before;
+    return Date.parse(notice.fetched_at)>Date.parse(prior.fetched_at);
+   });
+   if(!affected.length)continue;
+   const inserted=await ok(service.from('gare_source_changes').upsert(
+    affected.map(t=>({company_id:companyId,tender_id:t.id,notice_version_id:notice.id})),
+    {onConflict:'tender_id,notice_version_id',ignoreDuplicates:true}).select('tender_id'));
+   changes+=inserted.length;
+   const pending=await ok(service.from('gare_source_changes').select('tender_id')
+    .eq('company_id',companyId).eq('notice_version_id',notice.id).eq('status','pending').in('tender_id',affected.map(t=>t.id)));
+   if(pending.length)await ok(service.from('gare_participations').update({stage:'in_revisione'})
+    .eq('company_id',companyId).eq('stage','pronta').in('tender_id',pending.map(row=>row.tender_id)));
+  }
+  if(linked.length<100)break;
+ }
+ return {notices,changes};
 }

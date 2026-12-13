@@ -6,10 +6,15 @@ const tableMap = { companyAssets:'gare_company_assets', journeys:'gare_journeys'
 type UploadTable = 'documents' | 'evidenceFiles';
 const describeError = (error: unknown) => typeof error === 'object' && error && 'message' in error ? String(error.message) : String(error);
 
+const detailOnly = new Set(['exports','drafts','economicScenarios','audit','technicalLibrary']);
 export class GareApi {
  constructor(public client:SupabaseClient,public companyId:string) {}
  async workspace():Promise<Workspace> {
-  const entries=await Promise.all(Object.entries(tableMap).map(async([key,table])=>{
+  const [base,detail]=await Promise.all([this.workspacePart(false),this.workspacePart(true)]);
+  return {...base,...detail} as Workspace;
+ }
+ async workspacePart(detail:boolean):Promise<Partial<Workspace>> {
+  const entries=await Promise.all(Object.entries(tableMap).filter(([key])=>detailOnly.has(key)===detail).map(async([key,table])=>{
    const collected:unknown[]=[];
    for(let offset=0;offset<50_000;offset+=1000){
     let query=this.client.from(table).select('*').eq('company_id',this.companyId);
@@ -21,7 +26,9 @@ export class GareApi {
    }
    throw new Error('Archivio molto esteso: è necessario restringere la consultazione. Nessun risultato parziale viene mostrato.');
   }));
-  const workspace=Object.fromEntries(entries) as unknown as Workspace;const replaced=new Set(workspace.evidenceFiles.map(f=>f.previous_id).filter(Boolean));workspace.companyAssets=workspace.companyAssets?.map(a=>({...a,source_replaced:!!a.source_file_id&&replaced.has(a.source_file_id)}));return workspace;
+  const workspace=Object.fromEntries(entries) as unknown as Workspace;
+  if(detail)return workspace;
+  const replaced=new Set(workspace.evidenceFiles.map(f=>f.previous_id).filter(Boolean));workspace.companyAssets=workspace.companyAssets?.map(a=>({...a,source_replaced:!!a.source_file_id&&replaced.has(a.source_file_id)}));return workspace;
  }
  async insert(table:keyof typeof tableMap,payload:Record<string,unknown>) {
   const {data,error}=await this.client.from(tableMap[table]).insert({...payload,company_id:this.companyId}).select().single();
@@ -37,13 +44,23 @@ export class GareApi {
  }
  async blockers(id:string):Promise<string[]> {
   const {data,error}=await this.client.rpc('gare_blockers',{pid:id});
-  if(error)throw error; return data??[];
+  if(error)throw error;
+  if(!Array.isArray(data)||data.some(v=>typeof v!=='string'))throw Error('Controlli della gara incompleti. Riprova.');
+  return data;
  }
  async ai<T>(endpoint:string,body?:Record<string,unknown>):Promise<T>{return this.local<T>('ai',endpoint,body);}
  async local<T>(service:'ai'|'templates'|'sources'|'journey'|'preparation'|'intake'|'review'|'office',endpoint:string,body?:Record<string,unknown>):Promise<T>{
   const long=(service==='intake'&&['read','import'].includes(endpoint))||(service==='preparation'&&['start','resume','extract-company','review-draft','technical-draft'].includes(endpoint))||(service==='ai'&&['jobs','retry'].includes(endpoint));const{data,error}=long?await this.client.auth.refreshSession():await this.client.auth.getSession();if(error)throw error;if(!data.session)throw new Error('Sessione scaduta.');
   const response=await fetch(`/api/gare/${service}/${endpoint}`,{method:body?'POST':'GET',headers:{Authorization:`Bearer ${data.session.access_token}`,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
-  const result=await response.json().catch((): null => null);if(!response.ok||result===null)throw new Error(result?.error||'Elaborazioni Gare indisponibili');return result;
+  const result=await response.json().catch((): null => null);if(!response.ok||result===null)throw new Error(result?.error||'Elaborazioni Gare indisponibili');
+  if(service==='office'&&endpoint==='plan'){
+   const lists=['subjects','models','cases','source_coverage','updates','blockers','measurements'];
+   if(!body?.participation_id||result.participation?.id!==body.participation_id||
+    result.participation.company_id!==this.companyId||lists.some(key=>!Array.isArray(result[key])))
+    throw Error('Piano della gara incompleto o non aggiornato. Ricarica i controlli.');
+  }
+  if(service==='review'&&endpoint==='list'&&!Array.isArray(result))throw Error('Elenco delle revisioni non disponibile.');
+  return result;
  }
  async startParticipation(tenderId:string,lotIds:string[],responsible:string,reason:string) {
   const {data,error}=await this.client.rpc('gare_start_participation',{tender: tenderId,lot_ids:lotIds,owner_name:responsible,reason});

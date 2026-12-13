@@ -72,7 +72,7 @@ export function TenderDesk({ participation: p, tender, documents, blockers, busy
    setStarting(true); setError('');
    try {
     await api.local<PreparationRun>('preparation', 'start', { participation_id: p.id, force: false });
-    go('prepara', 'ai'); await refresh(); toast.success('Preparazione AI locale avviata');
+    go('prepara', 'ai'); await refresh(); toast.success('Preparazione AI avviata');
    } catch (e) { setError(messaggioErrore(e)); }
    finally { setStarting(false); }
   } else if (target.modal) onModal(target.modal);

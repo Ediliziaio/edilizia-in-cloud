@@ -40,14 +40,25 @@ function WorkspaceSkeleton() {
 
 interface WorkspaceValue { member:Member; api:GareApi; data:Workspace; canEdit:boolean; canApprove:boolean; refresh:()=>Promise<void> }
 const Context=createContext<WorkspaceValue|null>(null);
-export function WorkspaceProvider({member,client,children}:{member:Member;client:SupabaseClient;children:ReactNode}) {
+export function WorkspaceProvider({member,client,children,summary}:{summary?:boolean;member:Member;client:SupabaseClient;children:ReactNode}) {
  const cache=useQueryClient();
  const api=useMemo(()=>new GareApi(client,member.company_id),[client,member.company_id]);
- const query=useQuery({queryKey:['gare',member.company_id,'workspace',member.user_id],queryFn:()=>api.workspace(),staleTime:10_000});
+ const root=['gare',member.company_id,'workspace',member.user_id];
+ const query=useQuery({
+  queryKey:[...root,summary===undefined?'all':'base'],
+  queryFn:()=>summary===undefined?api.workspace():api.workspacePart(false),
+  staleTime:10_000
+ });
+ const detail=useQuery({queryKey:[...root,'detail'],queryFn:()=>api.workspacePart(true),enabled:summary===false,staleTime:10_000});
+ const data=useMemo(()=>{
+  if(!query.data || (summary===false&&!detail.data))return;
+  return {exports:[],drafts:[],economicScenarios:[],audit:[],technicalLibrary:[],...query.data,...(summary===false?detail.data:{})} as Workspace;
+ },[query.data,detail.data,summary]);
  const refresh=async()=>{await cache.invalidateQueries({queryKey:['gare',member.company_id]});};
- if(query.isPending) return <WorkspaceSkeleton/>;
- const failure=query.isError&&<div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/5 p-4" role="alert"><h2 className="font-semibold">{query.data?'Aggiornamento non riuscito. Sono visibili gli ultimi dati caricati.':'Dati non disponibili'}</h2><p className="my-2 text-sm">{query.error.message}</p><button className="underline" disabled={query.isFetching} onClick={()=>query.refetch()}>{query.isFetching?'Aggiornamento…':'Riprova'}</button></div>;
- if(!query.data)return failure;
- return <Context.Provider value={{member,api,data:query.data,canEdit:['admin','editor'].includes(member.role),canApprove:false,refresh}}>{failure}{children}</Context.Provider>;
+ if(query.isPending||(!query.isError&&summary===false&&detail.isPending)) return <WorkspaceSkeleton/>;
+ const failed=query.isError?query:summary===false&&detail.isError?detail:null;
+ const failure=failed&&<div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/5 p-4" role="alert"><h2 className="font-semibold">{data?'Aggiornamento non riuscito. Sono visibili gli ultimi dati caricati.':'Dati non disponibili'}</h2><p className="my-2 text-sm">{failed.error.message}</p><button className="underline" disabled={failed.isFetching} onClick={()=>failed.refetch()}>{failed.isFetching?'Aggiornamento…':'Riprova'}</button></div>;
+ if(!data)return failure;
+ return <Context.Provider value={{member,api,data,canEdit:['admin','editor'].includes(member.role),canApprove:false,refresh}}>{failure}{children}</Context.Provider>;
 }
 export function useWorkspace(){const ctx=useContext(Context);if(!ctx)throw new Error('Workspace gare mancante');return ctx;}

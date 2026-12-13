@@ -1,3 +1,4 @@
+import {fulfillsRequest} from './tender-ux';
 import { dateLabel,evidenceValidAt,latestDocuments } from './domain';
 import { tenderFollowUpHref } from './navigation';
 import type { Participation,Tender,Workspace } from './types';
@@ -48,9 +49,13 @@ export function todayPriorities(data:Workspace,now=new Date()):Priority[]{
  for(const d of documents){const p=d.participation_id?activeById.get(d.participation_id):undefined;if(!p||['fonte','ricevuta'].includes(d.category)||d.status==='approvato')continue;
   candidates.push({id:`documento:${d.id}`,kind:'documento',title:d.unresolved_fields?'Completa la bozza prima della revisione':'Revisiona il documento',context:tenders.get(p.tender_id)?.title||'Fascicolo',detail:d.name,badge:d.unresolved_fields?`${d.unresolved_fields} dati aperti`:d.status==='in_verifica'?'In attesa di approvazione':'Bozza da rivedere',urgent:false,to:d.ai_draft_id?`/azienda/gare/partecipazioni/${p.id}/documenti/${d.ai_draft_id}`:url(p,'documenti'),action:d.ai_draft_id?'Apri editor':'Apri documento',rank:4,date:today});
  }
- for(const request of data.documentRequests){const p=activeById.get(request.participation_id);if(!p||documents.some(d=>d.id===request.fulfilled_by&&d.status==='approvato'))continue;
+ const currentFiles=new Map(documents.map(d=>[d.id,d]));
+ for(const request of data.documentRequests){
+  const p=activeById.get(request.participation_id);
+  const file=request.fulfilled_by?currentFiles.get(request.fulfilled_by):undefined;
+  if(!p||(file&&fulfillsRequest(request,file)))continue;
   // A pending file already has a specific review action above.
-  if(documents.some(d=>d.id===request.fulfilled_by))continue;
+  if(file&&file.status!=='approvato'&&file.participation_id===p.id&&file.category===request.category)continue;
   const overdue=!!request.due_date&&request.due_date<=today;
   candidates.push({id:`richiesta:${request.id}`,kind:'documento',title:`Prepara ${request.title}`,context:tenders.get(p.tender_id)?.title||'Fascicolo',detail:request.responsible||'Responsabile da assegnare',badge:overdue?'Preparazione in scadenza':'Documento mancante',urgent:overdue,to:url(p,'documenti'),action:'Apri checklist',rank:overdue?1:6,date:request.due_date||today});
  }

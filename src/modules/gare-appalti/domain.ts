@@ -22,7 +22,7 @@ export function safeFilename(name:string) {
  return clean.slice(0,180)||'documento';
 }
 export function evidenceValidAt(status:string,expires:string|null,verified:string,reference:string) {
- return status==='valido' && verified<=reference && (!expires || expires>=reference);
+ return status==='valido' && !!verified && verified<=reference && (!expires || expires>=reference);
 }
 export async function sha256(data:ArrayBuffer) {
  const hash=await crypto.subtle.digest('SHA-256',data);
