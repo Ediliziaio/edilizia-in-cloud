@@ -80,7 +80,7 @@ describe("outbound handler rejects false starts", () => {
   function outbound() {
     const db = database(q => ({ data: q.table === "ai_agents_v2"
       ? { id: "agent", nome: "Agent", stato: "attivo", elevenlabs_agent_id: "remote" }
-      : q.table === "ai_phone_numbers_v2" ? { elevenlabs_phone_id: "phone", provider: "telnyx" } : null, error: null }));
+      : q.table === "ai_phone_numbers_v2" ? [{ elevenlabs_phone_id: "phone", provider: "telnyx" }] : null, error: null }));
     const app = runtime("supabase/functions/initiate-outbound-call/index.ts", db, {
       outboundVoiceRequest, saldoVoce: async () => ({ spendibile: 10, bloccato: false }),
       SOGLIA_MINIMA_CHIAMATA_EUR: 0.1,
