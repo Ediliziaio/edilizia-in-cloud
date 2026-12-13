@@ -1,0 +1,395 @@
+import { AnteprimaNota, Dettatura } from "./AnteprimaNota";
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+import { operativa } from "@/hooks/useModalitaProgrammazione";
+import {
+  spostaGiorno,
+  type Giornata,
+  type PersonaGiorno,
+  type MezzoGiorno,
+  type SquadraGiorno,
+  type CommessaGiorno,
+} from "@/lib/programmazione/giornata";
+type Nota = { testo: string; versione: number };
+type Riga = { giorno: string; versione: number; estratto: string };
+export interface Props {
+  ai?: boolean;
+  alias?: string;
+  abilitata?: boolean;
+  company: string;
+  utente: string;
+  giornata: Giornata;
+  modificabile: boolean;
+  persone: PersonaGiorno[];
+  mezzi: MezzoGiorno[];
+  squadre: SquadraGiorno[];
+  commesse: CommessaGiorno[];
+  cambia: (fn: (g: Giornata) => Giornata) => void;
+}
+function nota<T = Nota>(
+  company: string,
+  giorno: string,
+  params: Record<string, unknown> = {},
+) {
+  return operativa<T>("programmazione_nota", {
+    p_company_id: company,
+    p_giorno: giorno,
+    ...params,
+  });
+}
+export default function BloccoNote(p: Props) {
+  const {
+    company,
+    utente,
+    giornata: { giorno },
+  } = p;
+  const key = ["appunti", company, utente, giorno];
+  const q = useQuery({
+    queryKey: key,
+    queryFn: () => nota(company, giorno),
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+  if (q.isError)
+    return (
+      <Button variant="outline" onClick={() => void q.refetch()}>
+        Nota non disponibile · Riprova
+      </Button>
+    );
+  if (!q.data) return <p role="status">Apro la nota…</p>;
+  return (
+    <Editor
+      key={JSON.stringify(key)}
+      {...p}
+      iniziale={q.data}
+      scope={JSON.stringify(key)}
+    />
+  );
+}
+function Editor(p: Props & { iniziale: Nota; scope: string }) {
+  const {
+    company,
+    giornata: { giorno, interventi },
+    modificabile,
+    scope,
+  } = p;
+  const [testo, set] = useState(p.iniziale.testo);
+  const [pendente, recupero] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem(scope);
+    } catch {
+      return null;
+    }
+  });
+  const ultimo = useRef(p.iniziale);
+  const valore = useRef(testo);
+  const attivo = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [stato, status] = useState("Salvata");
+  const [ricerca, cerca] = useState("");
+  const [righe, mostra] = useState<Riga[]>([]);
+  const [fonte, data] = useState(spostaGiorno(giorno, -1));
+  const [suggerisci, opzioni] = useState(false);
+  const edit = useRef<HTMLTextAreaElement>(null);
+  const salva = async () => {
+    clearTimeout(timer.current);
+    if (attivo.current || valore.current === ultimo.current.testo) return;
+    attivo.current = true;
+    status("Salvataggio…");
+    try {
+      const testo = valore.current;
+      ultimo.current = await nota(company, giorno, {
+        p_testo: testo,
+        p_versione: ultimo.current.versione,
+      });
+      attivo.current = false;
+      if (valore.current !== testo) {
+        void salva();
+        return;
+      }
+      try {
+        if (sessionStorage.getItem(scope) === testo)
+          sessionStorage.removeItem(scope);
+      } catch {
+        /* Storage non disponibile in questa sessione. */
+      }
+      status("Salvata");
+    } catch (e) {
+      attivo.current = false;
+      status(
+        (e as { code?: string }).code === "PT409"
+          ? "Conflitto. Copia il testo e ricarica prima di unire le versioni."
+          : "Salvataggio fallito. Riprova.",
+      );
+    }
+  };
+  const flush = useRef(salva);
+  useEffect(() => {
+    flush.current = salva;
+  });
+  useEffect(() => {
+    const uscita = () => {
+      void flush.current();
+    };
+    window.addEventListener("pagehide", uscita);
+    return () => {
+      window.removeEventListener("pagehide", uscita);
+      uscita();
+    };
+  }, []);
+  function scrivi(t: string) {
+    if (!modificabile || t.length > 16000) {
+      toast.error("Verifica i permessi e il limite di 16.000 caratteri.");
+      return;
+    }
+    set(t);
+    valore.current = t;
+    clearTimeout(timer.current);
+    try {
+      sessionStorage.setItem(scope, t);
+    } catch {
+      /* Storage non disponibile in questa sessione. */
+    }
+    if (!attivo.current && t === ultimo.current.testo) {
+      status("Salvata");
+      return;
+    }
+    status("Modifiche da salvare");
+    timer.current = setTimeout(() => void salva(), 1100);
+  }
+  function inserisci(t: string) {
+    const e = edit.current;
+    if (!e) return;
+    const k = e.selectionStart;
+    scrivi(testo.slice(0, k) + t + testo.slice(e.selectionEnd));
+    e.focus();
+    requestAnimationFrame(() =>
+      e.setSelectionRange(k + t.length, k + t.length),
+    );
+  }
+  async function importa(g: string, v?: number) {
+    try {
+      const r = await nota(company, g, { p_versione: v });
+      if (!r.testo) return toast.info("Nota vuota");
+      scrivi([valore.current, r.testo].filter(Boolean).join("\n\n"));
+    } catch {
+      toast.error("Impossibile leggere la nota");
+    }
+  }
+  const nomi = new Map([
+    ...p.persone.map((x) => [x.id, x.nome + " " + x.cognome] as const),
+    ...p.mezzi.map((x) => [x.id, x.nome] as const),
+  ]);
+  const riepilogo = [
+    giorno,
+    ...interventi.map((i) =>
+      [
+        i.titolo,
+        [i.inizio, i.fine].filter(Boolean).join(" – "),
+        [...i.persone, ...i.mezzi]
+          .map((id) => nomi.get(id) ?? "Da verificare")
+          .join(", "),
+        i.note,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    ),
+  ].join("\n");
+  async function copia(t: string) {
+    try {
+      await navigator.clipboard.writeText(t);
+      toast.success("Copiato");
+    } catch {
+      toast.error("Seleziona il testo e copialo manualmente");
+    }
+  }
+  const idee = [
+    ...nomi.values(),
+    ...p.squadre.map((s) => s.nome),
+    ...p.commesse.map((c) => c.cliente || c.codice || c.descrizione || ""),
+  ].filter(Boolean);
+  return (
+    <section
+      aria-label="Scrittura libera"
+      className="min-w-0 space-y-3 rounded-xl border bg-background p-4 text-sm"
+    >
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">Appunti privati · {giorno}</h2>
+        <span role="status">{stato}</span>
+      </header>
+      {pendente !== null && pendente !== p.iniziale.testo && (
+        <div role="alert">
+          C’è una copia locale diversa.{" "}
+          <Button
+            disabled={!modificabile}
+            onClick={() => {
+              scrivi(pendente);
+              recupero(null);
+            }}
+          >
+            Recupera copia locale
+          </Button>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {modificabile && (
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => inserisci("\n# ")}
+            >
+              Titolo
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => inserisci("\n• ")}
+            >
+              Elenco
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              aria-pressed={suggerisci}
+              onClick={() => opzioni(!suggerisci)}
+            >
+              Suggerimenti
+            </Button>
+            <Button size="sm" onClick={() => void salva()}>
+              Salva nota
+            </Button>
+          </>
+        )}
+        <Button size="sm" variant="outline" onClick={() => void copia(testo)}>
+          Copia testo
+        </Button>
+      </div>
+      {suggerisci && (
+        <div className="flex flex-wrap gap-2">
+          {idee
+            .filter((n) =>
+              n
+                .toLowerCase()
+                .includes(testo.split(/\s/).at(-1)?.toLowerCase() || ""),
+            )
+            .slice(0, 8)
+            .map((n, k) => (
+              <button
+                className="rounded border p-2"
+                key={k}
+                onClick={() => {
+                  const e = edit.current;
+                  if (e)
+                    e.selectionStart =
+                      e.selectionEnd -
+                      (testo.slice(0, e.selectionEnd).split(/\s/).at(-1)
+                        ?.length ?? 0);
+                  inserisci(n + " ");
+                }}
+              >
+                {n}
+              </button>
+            ))}
+        </div>
+      )}
+      {modificabile && (
+        <Dettatura
+          aggiungi={(t) =>
+            scrivi([valore.current, t].filter(Boolean).join(" "))
+          }
+        />
+      )}
+      <textarea
+        ref={edit}
+        className="min-h-64 w-full rounded-lg border bg-background p-4 text-base leading-7"
+        aria-label="Nota della giornata"
+        readOnly={!modificabile}
+        maxLength={16000}
+        placeholder="Cantiere Rossi a Milano, Marco e Alex con il Daily…"
+        value={testo}
+        onChange={(e) => scrivi(e.target.value)}
+      />
+      <p>
+        La nota non viene pubblicata. Controlla le assegnazioni prima di
+        pubblicare.
+      </p>
+      {modificabile && (
+        <AnteprimaNota
+          {...p}
+          testo={testo}
+          pronta={!!p.abilitata && stato === "Salvata"}
+        />
+      )}
+      <details>
+        <summary className="cursor-pointer">
+          Cronologia e copia da un’altra data
+        </summary>
+        <div className="my-2 flex flex-wrap gap-2">
+          <input
+            className="rounded border p-2"
+            aria-label="Data da copiare"
+            type="date"
+            value={fonte}
+            onChange={(e) => data(e.target.value)}
+          />
+          <Button
+            disabled={!modificabile || !fonte}
+            onClick={() => void importa(fonte)}
+          >
+            Aggiungi alla nota
+          </Button>
+          <input
+            className="rounded border p-2"
+            aria-label="Cerca nello storico"
+            placeholder="Parola nello storico"
+            value={ricerca}
+            onChange={(e) => cerca(e.target.value)}
+          />
+          <Button
+            variant="outline"
+            onClick={async () => {
+              try {
+                const r = await nota<Riga[]>(company, giorno, {
+                  p_ricerca: ricerca.trim(),
+                });
+                mostra(r);
+                if (!r.length) toast.info("Nessuna versione trovata");
+              } catch {
+                toast.error("Cronologia non disponibile");
+              }
+            }}
+          >
+            {ricerca.trim() ? "Cerca" : "Versioni della giornata"}
+          </Button>
+        </div>
+        {righe.map((r) => (
+          <button
+            key={r.giorno + r.versione}
+            className="block w-full truncate border-b py-2 text-left"
+            disabled={!modificabile}
+            onClick={() => void importa(r.giorno, r.versione)}
+          >
+            + {r.giorno} · v{r.versione} · {r.estratto}
+          </button>
+        ))}
+      </details>
+      <div className="rounded-lg bg-muted p-3">
+        <strong>Programmazione corrente</strong>
+        <pre className="my-2 whitespace-pre-wrap break-words font-sans">
+          {riepilogo}
+        </pre>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => void copia(riepilogo)}
+        >
+          Copia riepilogo
+        </Button>
+      </div>
+    </section>
+  );
+}

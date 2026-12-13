@@ -1,0 +1,269 @@
+import {
+  interventoDaCommessa,
+  nuovoId,
+  type Intervento,
+  siSovrappongono,
+  spostaGiorno,
+  type Giornata,
+  type PersonaGiorno,
+  type MezzoGiorno,
+  type SquadraGiorno,
+  type CommessaGiorno,
+} from "./giornata";
+export interface Catalogo {
+  persone: PersonaGiorno[];
+  mezzi: MezzoGiorno[];
+  squadre: SquadraGiorno[];
+  commesse: CommessaGiorno[];
+}
+export type Proposta = {
+  originale: string;
+  attivita?: string;
+  cantiere: string;
+  persone: string[];
+  mezzi: string[];
+  inizio: string;
+  fine: string;
+  nota: string;
+  dubbi: string[];
+  includi: boolean;
+};
+const normalizza = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+const contiene = (s: string, k: string | null) =>
+  !!k &&
+  normalizza(k).length >= 2 &&
+  (" " + s + " ").includes(" " + normalizza(k) + " ");
+const unici = (ids: string[]) => [...new Set(ids)];
+function siti(s: string, c: Catalogo) {
+  return c.commesse.filter((x) =>
+    [x.codice, x.cliente, x.descrizione, x.indirizzo].some((n) =>
+      contiene(s, n),
+    ),
+  );
+}
+export function analizza(
+  testo: string,
+  c: Catalogo,
+  giorno: string,
+  alias = "",
+) {
+  const coppie = alias
+    .split("\n")
+    .map((l) => l.split("="))
+    .filter((a) => a.length === 2 && a.every((v) => normalizza(v).length >= 2));
+  function espandi(t: string) {
+    const s = normalizza(t);
+    return normalizza(
+      [s, ...coppie.filter(([k]) => contiene(s, k)).map(([, v]) => v)].join(
+        " ",
+      ),
+    );
+  }
+  const blocchi: string[] = [];
+  for (const parte of testo.trim().split(/\n\s*\n/)) {
+    for (const riga of parte.split(/\n(?=\s*(?:#\s*)?cantiere\b)/i)) {
+      if (riga.trim()) blocchi.push(riga.trim());
+    }
+  }
+  if (blocchi.length > 50)
+    throw Error("Analizza al massimo 50 blocchi alla volta.");
+  const data = normalizza(testo);
+  const offset = contiene(data, "dopodomani")
+    ? 2
+    : contiene(data, "domani")
+      ? 1
+      : 0;
+  const temporale =
+    offset ||
+    /\b(lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica|ieri|settimana|prossim[oa])\b/.test(
+      data,
+    ) ||
+    /\b\d{1,2}[/-]\d{1,2}\b/.test(testo.replace(/\b\d{1,2}[:.]\d{2}\b/g, " "));
+  return blocchi.map((originale): Proposta => {
+    const s = espandi(originale);
+    const cantieri = siti(s, c);
+    const dubbi: string[] = [];
+    if (cantieri.length !== 1)
+      dubbi.push(
+        cantieri.length ? "Più cantieri possibili" : "Cantiere da scegliere",
+      );
+    if (temporale)
+      dubbi.push(
+        offset
+          ? "Data possibile " +
+              spostaGiorno(giorno, offset) +
+              ". Controlla la data selezionata."
+          : "Verifica la data indicata.",
+      );
+    if (
+      /\b(sposta|annulla|togli|senza|invece|tranne|non|inverti|sostituisci)\b/.test(
+        s,
+      )
+    )
+      dubbi.push(
+        "Modifica da eseguire sulle schede. Qui puoi solo aggiungere.",
+      );
+    const persone: string[] = [];
+    const nomi = new Map<string, PersonaGiorno[]>();
+    for (const p of c.persone) {
+      const n = normalizza(p.nome);
+      if (contiene(s, n)) nomi.set(n, [...(nomi.get(n) ?? []), p]);
+    }
+    for (const [n, gruppo] of nomi) {
+      const esatti = gruppo.filter(
+        (p) => p.cognome && contiene(s, p.nome + " " + p.cognome),
+      );
+      const candidati = esatti.length ? esatti : gruppo;
+      if (candidati.length === 1) persone.push(candidati[0].id);
+      else dubbi.push("Scegli quale " + n);
+    }
+    for (const sq of c.squadre.filter((q) => contiene(s, q.nome))) {
+      if (
+        !sq.componenti.length ||
+        c.squadre.filter((x) => normalizza(x.nome) === normalizza(sq.nome))
+          .length !== 1
+      )
+        dubbi.push("Squadra da controllare: " + sq.nome);
+      else persone.push(...sq.componenti);
+    }
+    const mezzi = c.mezzi
+      .filter((m) => contiene(s, m.nome) || contiene(s, m.targa))
+      .filter((m) => {
+        if (
+          contiene(s, m.targa) ||
+          c.mezzi.filter((x) => normalizza(x.nome) === normalizza(m.nome))
+            .length === 1
+        )
+          return true;
+        dubbi.push("Scegli la targa per " + m.nome);
+        return false;
+      })
+      .map((m) => m.id);
+    const ore = [
+      ...originale.matchAll(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/g),
+    ].map((m) => m[1].padStart(2, "0") + ":" + m[2]);
+    if (ore.length > 2) dubbi.push("Più fasce orarie");
+    return {
+      originale,
+      cantiere: cantieri.length === 1 ? cantieri[0].id : "",
+      persone: unici(persone),
+      mezzi,
+      inizio: ore[0] ?? "",
+      fine: ore[1] ?? "",
+      nota: "",
+      dubbi: unici(dubbi),
+      includi: !dubbi.length,
+    };
+  });
+}
+export function prepara(g: Giornata, righe: Proposta[], c: Catalogo) {
+  const interventi = g.interventi.slice();
+  const errori: string[] = [],
+    avvisi: string[] = [],
+    esiti: string[] = [];
+  for (const r of righe.filter((x) => x.includi)) {
+    const sito = c.commesse.find((x) => x.id === r.cantiere);
+    const titolo = r.cantiere === "libero" ? r.attivita?.trim() : "";
+    if ((!sito && !titolo) || sito?.chiusa) {
+      errori.push("Scegli un cantiere aperto");
+      continue;
+    }
+    if (r.fine && (!r.inizio || r.fine <= r.inizio)) {
+      errori.push("Controlla gli orari");
+      continue;
+    }
+    for (const id of r.persone) {
+      const p = c.persone.find((x) => x.id === id);
+      if (!p || p.assenza)
+        errori.push(p ? p.nome + " · " + p.assenza : "Persona non disponibile");
+    }
+    if (r.mezzi.some((id) => !c.mezzi.some((m) => m.id === id)))
+      errori.push("Mezzo non disponibile");
+    const candidati = interventi.filter(
+      (i) =>
+        (sito
+          ? i.tipo === "commessa" && i.orderId === sito.id
+          : i.tipo === "altro" &&
+            !i.orderId &&
+            normalizza(i.titolo) === normalizza(titolo)) &&
+        (!r.inizio || i.inizio === r.inizio),
+    );
+    if (candidati.length > 1) {
+      errori.push(
+        "Più interventi sullo stesso cantiere. Specifica l’orario sulle schede.",
+      );
+      continue;
+    }
+    const prima = candidati[0];
+    if (prima && r.fine && r.fine !== prima.fine) {
+      errori.push("Rettifica l’orario sulla scheda esistente");
+      continue;
+    }
+    const base: Intervento =
+      prima ??
+      (sito
+        ? interventoDaCommessa(sito, {
+            inizio: r.inizio || null,
+            fine: r.fine || null,
+          })
+        : {
+            id: nuovoId(),
+            tipo: "altro",
+            titolo,
+            orderId: null,
+            codice: null,
+            indirizzo: null,
+            faseId: null,
+            inizio: r.inizio || null,
+            fine: r.fine || null,
+            persone: [],
+            mezzi: [],
+            capoId: null,
+            note: null,
+          });
+    const nota = r.nota.trim();
+    const dopo = {
+      ...base,
+      persone: unici([...base.persone, ...r.persone]),
+      mezzi: unici([...base.mezzi, ...r.mezzi]),
+      note:
+        nota && !("\n" + (base.note ?? "") + "\n").includes("\n" + nota + "\n")
+          ? [base.note, nota].filter(Boolean).join("\n")
+          : base.note,
+    };
+    if ((dopo.note?.length ?? 0) > 1000)
+      errori.push("Nota della scheda troppo lunga");
+    if (prima && JSON.stringify(prima) === JSON.stringify(dopo)) {
+      esiti.push("Già presente · " + base.titolo);
+      continue;
+    }
+    for (const i of interventi) {
+      if (
+        i === prima ||
+        (!i.persone.some((id) => r.persone.includes(id)) &&
+          !i.mezzi.some((id) => r.mezzi.includes(id)))
+      )
+        continue;
+      if (!i.inizio || !i.fine || !dopo.inizio || !dopo.fine)
+        avvisi.push("Verifica gli orari con " + i.titolo);
+      else if (siSovrappongono(i, dopo))
+        errori.push("Sovrapposizione con " + i.titolo);
+    }
+    if (prima) interventi[interventi.indexOf(prima)] = dopo;
+    else interventi.push(dopo);
+    esiti.push((prima ? "Integra" : "Aggiungi") + " · " + base.titolo);
+  }
+  const cambia = interventi.some((i, k) => g.interventi[k] !== i);
+  return {
+    errori: unici(errori),
+    avvisi: unici(avvisi),
+    esiti,
+    giornata: errori.length || !cambia ? g : { ...g, interventi },
+  };
+}

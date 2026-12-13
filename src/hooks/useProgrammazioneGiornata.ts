@@ -1,3 +1,5 @@
+import {useModalita} from "./useModalitaProgrammazione";
+import { inizializza } from "@/lib/programmazione/modalita";
 /**
  * I dati per programmare una giornata (26/11/2026): chi c'è, le squadre, i
  * mezzi e le commesse in calendario quel giorno.
@@ -23,7 +25,7 @@ import { etichettaGiornata, statoNoto } from "@/lib/manodopera/giornata";
 import { salvaGiornate, verificaGiornate, type OpzioniSalvaGiornate } from "@/lib/programmazione/salvataggi";
 import { commessaChiusa, STATI_COMMESSA_CHIUSA } from "@/lib/campo/cantieriAperti";
 import {
-  abilitazioniDaTitoli, aggiungiMinuti, chiaveNome, personeConSquadra, completaConProposta, giornoOraRoma, proponiGiornata, type EsternoGiorno, type Intervento, type MerceGiorno, ruoloPersona, spostaGiorno, type CommessaGiorno, type Punto, type UscitaGiorno, type Giornata, type MezzoGiorno, type PersonaGiorno, type SquadraGiorno,
+  abilitazioniDaTitoli, aggiungiMinuti, chiaveNome, personeConSquadra, giornoOraRoma, proponiGiornata, type EsternoGiorno, type Intervento, type MerceGiorno, ruoloPersona, spostaGiorno, type CommessaGiorno, type Punto, type UscitaGiorno, type Giornata, type MezzoGiorno, type PersonaGiorno, type SquadraGiorno,
 } from "@/lib/programmazione/giornata";
 
 export interface FaseGiorno {
@@ -764,6 +766,9 @@ export function conflittoDiVersione(e: unknown): boolean {
 export type StatoSalvataggio = "salvato" | "in_corso" | "errore" | "conflitto";
 
 export function useBozzaGiornata(giorno: string) {
+  const {read} = useModalita();
+  const config = read.data?.attiva ? read.data : null;
+  const origine = config?.origine ?? "automatica";
   const dati = useDatiGiornata(giorno);
   const { companyId, caricamento, server, nelDatabase } = dati;
   const qc = useQueryClient();
@@ -792,10 +797,10 @@ export function useBozzaGiornata(giorno: string) {
   // cancellarne l'errore o nascondere la copia di sicurezza tornando indietro.
   const salvata = (recupero || erroriVisibili.has(chiave)) && bozza ? bozza : dalServer ?? bozza;
   // Una giornata preparata solo in parte (da «fisso fino a fine lavori») si completa con la proposta.
-  const iniziale = proposta ? (salvata ? (salvata.parziale ? completaConProposta(salvata, proposta) : salvata) : proposta) : null;
+  const iniziale = inizializza(proposta, salvata, origine);
   const mia = stato?.chiave === chiave ? stato : null;
   const giornata = mia ? mia.g : iniziale;
-  const daBozza = mia ? mia.daBozza : !!(salvata && !salvata.parziale);
+  const daBozza = mia ? mia.daBozza : !!(salvata && (!salvata.parziale || origine !== "automatica"));
 
   /** Manda al database l'ultima versione, una richiesta alla volta. */
   const salvaOra = useCallback(() => {
@@ -981,7 +986,7 @@ export function useBozzaGiornata(giorno: string) {
   const puoRifare = (mia?.futuro.length ?? 0) > 0;
   const erroreDelGiorno = erroriVisibili.get(chiave);
   const statoDelGiorno = erroreDelGiorno ? (conflittoDiVersione(erroreDelGiorno) ? "conflitto" : "errore") : recupero && salvataggio !== "in_corso" ? "errore" : salvataggio;
-  return { ...dati, giornata, daBozza, cambia, ricominciaDallaProposta, salvataggio: statoDelGiorno as StatoSalvataggio, pubblica, pubblicando, ricarica, leggiGiorno, salvaAltriGiorni, verificaAltriGiorni, annulla, rifai, puoAnnullare, puoRifare };
+  return { ...dati, config, caricamentoConfig:read.isLoading, erroreConfig:read.isError, suggerimenti: proposta?.interventi ?? [], giornata, daBozza, cambia, ricominciaDallaProposta, salvataggio: statoDelGiorno as StatoSalvataggio, pubblica, pubblicando, ricarica, leggiGiorno, salvaAltriGiorni, verificaAltriGiorni, annulla, rifai, puoAnnullare, puoRifare };
 }
 
 /**

@@ -1,0 +1,96 @@
+import { readFileSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+import { expect, it } from "vitest";
+it("isola le aziende, controlla ruolo e versione", async () => {
+  const db = new PGlite();
+  try {
+    for (const file of [
+      "src/test/fixtures/programmazioneIncarichi.sql",
+      "supabase/migrations/20290803100000_programmazione_incarichi_continuativi.sql",
+      "src/test/fixtures/programmazioneIncarichiSeed.sql",
+      "supabase/migrations/20291213113251_programmazione_operativa.sql",
+    ])
+      await db.exec(readFileSync(file, "utf8"));
+    const a = "a0000000-0000-4000-a000-000000000001";
+    await db.exec(
+      "create function public.is_super_admin() returns boolean language sql as $$select current_setting('test.super',true)='true'$$; set role authenticated",
+    );
+    await expect(
+      db.query("select public.programmazione_monitor($1)", [a]),
+    ).rejects.toMatchObject({ code: "42501" });
+    await db.exec("set test.super='true'");
+    const monitor = await db.query(
+      "select public.programmazione_monitor($1,$2) r",
+      [a, { disponibile: true, versione: 0, limite: 1 }],
+    );
+    expect(monitor.rows[0]).toMatchObject({
+      r: { disponibile: true, versione: 1 },
+    });
+    await db.exec("set test.super='false'");
+    const cfg = (input: unknown = null, c = a) =>
+      db.query<{ r: { attiva: boolean } }>(
+        "select public.programmazione_modalita($1,$2) r",
+        [c, input],
+      );
+    expect((await cfg()).rows[0].r.attiva).toBe(false);
+    await expect(cfg(null, "b" + a.slice(1))).rejects.toMatchObject({
+      code: "42501",
+    });
+    const setup = {
+      attiva: true,
+      origine: "manuale",
+      vista: "note",
+      versione: 1,
+    };
+    expect((await cfg(setup)).rows[0].r.attiva).toBe(true);
+    await expect(cfg(setup)).rejects.toMatchObject({ code: "PT409" });
+    const quota = async () =>
+      (await db.query("select public.programmazione_quota($1) ok", [a]))
+        .rows[0];
+    expect(await quota()).toEqual({ ok: true });
+    expect(await quota()).toEqual({ ok: false });
+    const write = (t: string, v: number) =>
+      db.query("select public.programmazione_nota($1,'2026-12-14',$2,$3)", [
+        a,
+        t,
+        v,
+      ]);
+    await write("Rossi", 0);
+    await write("Rossi", 0);
+    await expect(write("Bianchi", 0)).rejects.toMatchObject({ code: "PT409" });
+    await write("Verdi", 1);
+    await expect(
+      db.query("select * from private.programmazione_appunti"),
+    ).rejects.toMatchObject({ code: "42501" });
+    await expect(
+      db.query("select public.programmazione_nota($1,'2026-12-14')", [
+        "b" + a.slice(1),
+      ]),
+    ).rejects.toMatchObject({ code: "42501" });
+    expect(
+      (
+        await db.query(
+          "select public.programmazione_nota($1,'2026-12-14',null,1)->>'testo' t",
+          [a],
+        )
+      ).rows[0],
+    ).toEqual({ t: "Rossi" });
+    await db.exec("set test.actor='a0000000-0000-4000-a000-000000000003'");
+    expect(
+      (
+        await db.query(
+          "select public.programmazione_nota($1,'2026-12-14')->>'testo' t",
+          [a],
+        )
+      ).rows[0],
+    ).toEqual({ t: "" });
+    await db.exec("set test.readonly='true'");
+    await expect(write("vietato", 0)).rejects.toMatchObject({ code: "42501" });
+    await db.exec("set test.readonly='false'");
+    await expect(cfg({ ...setup, versione: 1 })).rejects.toMatchObject({
+      code: "42501",
+    });
+  } finally {
+    await db.close();
+  }
+}, 60000);

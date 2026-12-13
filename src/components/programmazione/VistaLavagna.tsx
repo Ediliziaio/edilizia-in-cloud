@@ -48,13 +48,14 @@ function ZonaGiorno({ giorno, attiva, children }: { giorno: string; attiva: bool
   return <div ref={setNodeRef} className={cn("rounded-xl", attiva && "ring-1 ring-dashed ring-orange-200", isOver && "ring-2 ring-orange-500 bg-orange-50")}>{children}</div>;
 }
 
-export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attuale, trascinaCarta = false }: {
+export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attuale, automatico = true, trascinaCarta = false }: {
   giorno: string;
   onGiorno: (g: string) => void;
   companyId: string | null;
   nelDatabase: boolean;
   /** La giornata aperta adesso, con le modifiche non ancora salvate: per il giorno scelto vale questa. */
   attuale: Giornata | null;
+  automatico?: boolean;
   /** Si sta trascinando una carta: i giorni diventano zone dove lasciarla. */
   trascinaCarta?: boolean;
 }) {
@@ -62,7 +63,7 @@ export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attual
   const inizio = lunediDi(giorno);
   const giorni = useMemo(() => Array.from({ length: GIORNI_VISIBILI }, (_, n) => spostaGiorno(inizio, n)), [inizio]);
   const preparate = useGiornatePreparate(companyId, giorni, nelDatabase);
-  const proposte = useProposteGiorni(companyId, giorni[0], giorni[giorni.length - 1]);
+  const proposte = useProposteGiorni(automatico ? companyId : null, giorni[0], giorni[giorni.length - 1]);
   const lista = useRef<HTMLOListElement | null>(null);
   useEffect(() => {
     // Solo la striscia dei giorni scorre (su telefono e tablet): scrollIntoView spostava anche la pagina di lato.
@@ -90,7 +91,7 @@ export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attual
           // Mai preparato (né nel database né aperto adesso): si apre con la proposta delle squadre.
           // Preparato in parte (un cantiere spostato lì): si apre con la proposta più quello che è stato aggiunto.
           const proposta = proposte.data?.[g];
-          const parziale = !!dati?.parziale && !(g === giorno && attuale?.giorno === g);
+          const parziale = automatico && !!dati?.parziale && !(g === giorno && attuale?.giorno === g);
           const aggiunti = parziale ? dati!.interventi.filter((i) => !i.orderId || !proposta?.commesse.includes(i.orderId)).length : 0;
           const daPreparare = !preparate[n]?.caricamento && !preparate[n]?.errore && (!dati || parziale) ? (proposta?.n ?? 0) + aggiunti : 0;
           return (

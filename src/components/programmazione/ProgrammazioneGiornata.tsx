@@ -73,7 +73,8 @@ import { BinarioGiorni, Lavagna, titoloGiorno } from "@/components/programmazion
 import { SchedaLavoro } from "@/components/programmazione/SchedaLavoro";
 import { NuovaPersonaVeloce } from "@/components/programmazione/NuovaPersonaVeloce";
 
-type Vista = "lavagna" | "giorno" | "persone" | "mappa" | "tutti_cantieri" | "periodo" | "riepilogo";
+const BloccoNote = lazy(()=>import("./BloccoNote"));
+type Vista = "note" | "ibrida" | "lavagna" | "giorno" | "persone" | "mappa" | "tutti_cantieri" | "periodo" | "riepilogo";
 
 function etichettaGiorno(giorno: string): string {
   const oggi = oggiRoma();
@@ -97,6 +98,8 @@ export default function ProgrammazioneGiornata() {
   const { user } = auth;
   const permessi = usePermissions();
   const dati = useBozzaGiornata(giorno);
+  const config = dati.config;
+  const origine = config?.origine ?? "automatica";
   const qc = useQueryClient();
   const { giornata, cambia: cambiaNativa, persone, squadre, mezzi, caricamento, errore, companyId } = dati;
   const pickerScope = JSON.stringify([auth.user?.id, auth.viewAsUserId, auth.viewAsRole, auth.role, companyId, permessi]);
@@ -167,9 +170,9 @@ export default function ProgrammazioneGiornata() {
   const assenti = useMemo(() => new Set(persone.filter((p) => p.assenza).map((p) => p.id)), [persone]);
   const senzaDocumenti = useMemo(() => new Set(persone.filter((p) => documentiScaduti(p, giorno)).map((p) => p.id)), [persone, giorno]);
   const vistaRichiesta = parametri.get("vista_programmazione");
-  const vista: Vista = (["lavagna", "giorno", "persone", "mappa", "tutti_cantieri", "periodo", "riepilogo"] as string[]).includes(vistaRichiesta ?? "") ? vistaRichiesta as Vista : "lavagna";
+  const vista: Vista = ([...(config ? ["note","ibrida"] : []),"lavagna", "giorno", "persone", "mappa", "tutti_cantieri", "periodo", "riepilogo"] as string[]).includes(vistaRichiesta ?? "") ? vistaRichiesta as Vista : config?.vista ?? "lavagna";
   const setVista = (nuova: Vista) => setParametri(prima => { const p = new URLSearchParams(prima); p.set("vista_programmazione", nuova); return p; });
-  const vistaDellaGiornata = ["lavagna", "giorno", "persone", "mappa"].includes(vista);
+  const vistaDellaGiornata = ["note","ibrida","lavagna", "giorno", "persone", "mappa"].includes(vista);
   const ordiniProntezza = useMemo(() => [...new Map((giornata?.giorno === giorno ? giornata.interventi : [])
     .filter((i): i is Intervento & { orderId: string } => !!i.orderId)
     .map(i => [i.orderId, { id: i.orderId, label: i.codice || i.titolo || "Commessa" }])).values()], [giornata, giorno]);
@@ -567,6 +570,7 @@ export default function ProgrammazioneGiornata() {
   };
 
 
+  if (dati.caricamentoConfig) return <p role="status">Carico la programmazione…</p>;
   if (errore) {
     return (
       <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
@@ -588,6 +592,7 @@ export default function ProgrammazioneGiornata() {
   return (
     <DndContext sensors={sensori} onDragStart={inizio} onDragEnd={fine} onDragCancel={() => setTrascinato(null)}>
       <div className="space-y-2">
+        {dati.erroreConfig && !config && <p role="alert" className="rounded-md border p-2 text-sm">Preferenze aziendali non disponibili. È aperta la lavagna standard. Verifica le schede proposte prima di salvare.</p>}
         {fasiAssistenze.isError && <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Non riesco a caricare le lavorazioni delle assistenze. La giornata resta disponibile. <button type="button" className="underline" onClick={() => void fasiAssistenze.refetch()}>Riprova</button></div>}
         <section aria-label="Programmazione" className="relative rounded-2xl border border-slate-200 bg-white">
           <div className="flex flex-wrap items-center gap-1 px-2 py-2 sm:gap-2 sm:px-4">
@@ -608,7 +613,9 @@ export default function ProgrammazioneGiornata() {
                 </button>
               ))}
             </div>
+            {config && <Button size="sm" variant={vista==="note"?"default":"outline"} aria-pressed={vista==="note"} onClick={()=>setVista("note")}>Scrittura libera</Button>}
             <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" variant="ghost" className="h-9 text-sm" aria-label="Altre viste"><span className={cn(["lavagna", "mappa", "tutti_cantieri"].includes(vista) && "max-sm:sr-only")}>{vista === "giorno" ? "Orari" : vista === "persone" ? "Persone" : vista === "periodo" ? "Periodo" : vista === "riepilogo" ? "Riepilogo" : "Altre viste"}</span><MoreHorizontal className="ml-1.5 h-4 w-4" aria-hidden="true" /></Button></DropdownMenuTrigger><DropdownMenuContent>
+              {config && <DropdownMenuItem onSelect={()=>setVista("ibrida")}>Scrittura e schede</DropdownMenuItem>}
               <DropdownMenuItem onSelect={() => setVista("giorno")}><CalendarClock className="mr-2 h-4 w-4"/>Orari</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setVista("persone")}><UserRound className="mr-2 h-4 w-4"/>Persone nella giornata</DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -619,6 +626,7 @@ export default function ProgrammazioneGiornata() {
               aria-label="Cantieri e incarichi" className={cn("ml-auto min-h-9 gap-1.5 max-sm:px-2", vista === "tutti_cantieri" && "bg-white text-slate-950 shadow-sm ring-1 ring-slate-200")}>
               <Building2 className="h-4 w-4" aria-hidden="true" /><span className="max-sm:hidden">Cantieri e incarichi</span>
             </Button>
+            {permessi.canViewSettingsOrders && <Button variant="outline" size="sm" onClick={()=>naviga("/azienda/impostazioni/programmazione-operativa")}>Modalità di lavoro</Button>}
             <Suspense fallback={null}><ImpostazioniProgrammazione /></Suspense>
           </div>
           <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-2 py-2 sm:gap-3 sm:px-4">
@@ -698,7 +706,7 @@ export default function ProgrammazioneGiornata() {
             }))}>
               <Wand2 className="h-3.5 w-3.5" /> <span className="hidden lg:inline">Riempi i buchi</span>
             </Button>
-            {vista !== "lavagna" && <NuovoIntervento key={pickerScope} persone={persone} mezzi={mezzi} presenti={giornata?.interventi ?? []} onCommessa={aggiungiCommessa} onLibero={aggiungiLibero} merce={dati.merce} commessaDi={commessaDi} aperto={nuovoAperto} onAperto={setNuovoAperto}
+            {vista !== "lavagna" && vista !== "ibrida" && <NuovoIntervento key={pickerScope} persone={persone} mezzi={mezzi} presenti={giornata?.interventi ?? []} onCommessa={aggiungiCommessa} onLibero={aggiungiLibero} merce={dati.merce} commessaDi={commessaDi} aperto={nuovoAperto} onAperto={setNuovoAperto}
               giorno={giorno} puoCreareCommessa={modificabile} modificabile={modificabile && !!giornata && !caricamento && !errore} onCommessaCreata={aggiungiCommessaCreata} />}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -718,7 +726,7 @@ export default function ProgrammazioneGiornata() {
                 <DropdownMenuItem disabled={!modificabile || !dati.nelDatabase} onSelect={() => setCopiaSett(true)}>
                   <Copy className="mr-2 h-4 w-4" /> Copia la settimana…
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => dati.ricominciaDallaProposta()}>
+                <DropdownMenuItem disabled={origine !== "automatica"} onSelect={() => dati.ricominciaDallaProposta()}>
                   <RotateCcw className="mr-2 h-4 w-4" /> Riparti dalle squadre
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
@@ -837,10 +845,23 @@ export default function ProgrammazioneGiornata() {
           <span>{usciteMancanti.length} {usciteMancanti.length === 1 ? "assistenza o sopralluogo non ancora nella giornata" : "assistenze o sopralluoghi non ancora nella giornata"}. Le assegnazioni già preparate restano conservate.</span>
           <Button size="sm" variant="outline" disabled={!modificabile} onClick={() => cambia((g) => aggiungiUsciteMancanti(g, usciteMancanti))}>Aggiungi alla giornata</Button>
         </div>}
-        {vista === "lavagna" && (
+        {config && vistaDellaGiornata && giornata && !caricamento && <>
+          {origine === "automatica" && !dati.daBozza && giornata.interventi.length > 0 &&
+            <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">Proposta da calendario e squadre. Alla prima modifica salverai tutte le schede visibili nella bozza.</p>}
+          {origine === "ibrida" && modificabile && <details className="rounded-lg border p-3 text-sm">
+            <summary className="cursor-pointer font-medium">Suggerimenti per la giornata</summary>
+            {dati.suggerimenti.filter(i => !giornata.interventi.some(x => x.tipo === i.tipo && (i.fonteId ? x.fonteId === i.fonteId : x.orderId === i.orderId))).map(i =>
+              <Button key={i.id} className="m-1" variant="outline" onClick={() => cambia(g => g.interventi.some(x=>x.id===i.id) ? g : {...g,interventi:[...g.interventi,i]})}>+ {i.titolo}</Button>)}
+          </details>}
+        </>}
+        {config && (vista==="note"||vista==="ibrida") && companyId && user && giornata && !caricamento &&
+          <Suspense fallback={<p>Apro gli appunti…</p>}>
+            <BloccoNote ai={config.ai} alias={config.alias} abilitata={dati.nelDatabase && dati.salvataggio==="salvato" && !dati.pubblicando} key={pickerScope+giorno} company={companyId} utente={JSON.stringify([user.id,auth.viewAsUserId,auth.viewAsRole])} giornata={giornata} modificabile={modificabile} persone={persone} mezzi={mezzi} squadre={squadre} commesse={dati.commesse} cambia={cambia}/>
+          </Suspense>}
+        {(vista === "lavagna" || vista==="ibrida") && (
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 md:grid-cols-[minmax(0,1fr)_16rem] lg:grid-cols-[10.5rem_minmax(0,1fr)_17rem] 2xl:grid-cols-[10.5rem_minmax(0,1fr)_20rem]">
             <div className="order-1 min-w-0 md:order-none md:col-span-2 lg:col-span-1">
-              <BinarioGiorni giorno={giorno} onGiorno={setGiorno} companyId={companyId} nelDatabase={dati.nelDatabase} attuale={giornata} trascinaCarta={trascinato?.kind === "carta"} />
+              <BinarioGiorni giorno={giorno} onGiorno={setGiorno} companyId={companyId} nelDatabase={dati.nelDatabase} automatico={origine === "automatica"} attuale={config && !dati.daBozza ? null : giornata} trascinaCarta={trascinato?.kind === "carta"} />
             </div>
             <Lavagna
               giorno={giorno}
@@ -851,7 +872,7 @@ export default function ProgrammazioneGiornata() {
               onAggiungi={() => setNuovoAperto(true)}
               partenze={<>
                 <Button size="sm" variant="outline" className="gap-1.5 bg-white" onClick={() => void copiaIeri()}><Copy className="h-3.5 w-3.5" aria-hidden="true" />Copia il giorno prima</Button>
-                <Button size="sm" variant="outline" className="gap-1.5 bg-white" onClick={() => dati.ricominciaDallaProposta()}><RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />Proponi dalle squadre</Button>
+                <Button size="sm" variant="outline" className="gap-1.5 bg-white" disabled={origine !== "automatica"} onClick={() => dati.ricominciaDallaProposta()}><RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />Proponi dalle squadre</Button>
               </>}
               riepilogo={giornata && !caricamento ? <>
                 <span className="tabular-nums">{visibili.length}</span> {visibili.length === 1 ? "cantiere" : "cantieri"} · <span className="tabular-nums">{impegnate}</span> su {disponibili} persone impegnate
