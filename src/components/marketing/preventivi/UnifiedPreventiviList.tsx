@@ -126,7 +126,7 @@ export interface UnifiedRow {
 }
 
 export const TIPO_LABEL: Record<PreventivoTipo, { label: string; className: string; color: string; Icon: React.ComponentType<{ className?: string }> }> = {
-  classico:         { label: "Classico",         className: "bg-slate-100 text-slate-700 border-slate-200",   color: "#64748b", Icon: FileText },
+  classico:         { label: "Storico",         className: "bg-slate-100 text-slate-700 border-slate-200",   color: "#64748b", Icon: FileText },
   serramenti:       { label: "Serramenti",       className: "bg-orange-100 text-orange-700 border-orange-200", color: "#f97316", Icon: RectangleVertical },
   fotovoltaico:     { label: "Fotovoltaico",     className: "bg-amber-100 text-amber-800 border-amber-200",    color: "#f59e0b", Icon: Sun },
   ristrutturazione: { label: "Ristrutturazione", className: "bg-teal-100 text-teal-700 border-teal-200",       color: "#0d9488", Icon: Hammer },
@@ -277,12 +277,10 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     try {
       let vai: string;
       if (r.tipo === "classico") {
-        const { duplicaPreventivo } = await import("@/lib/quotes/duplicaPreventivo");
-        const { avvisoSchedeNonAllegate } = await import("@/lib/quotes/allegatiPreventivo");
-        const { id, nonAllegate } = await duplicaPreventivo(r.id, companyId, { comeRevisione: false });
-        const avviso = avvisoSchedeNonAllegate(nonAllegate);
-        if (avviso) toast.warning(tr("Preventivo duplicato: {conteggio}", { conteggio: String(avviso.conteggio ?? "") }), { description: avviso.descrizione, duration: 10000 });
-        vai = `/azienda/marketing/preventivi/${id}/modifica`;
+        const { copiaInComputo } = await import("@/lib/quotes/copiaInComputo");
+        const percorso = await copiaInComputo(r.id, companyId);
+        if (!percorso) return;
+        vai = percorso;
       } else if (r.tipo === "serramenti") {
         const { duplicaProgetto } = await import("@/lib/serramenti/api");
         const { newId } = await duplicaProgetto(r.id, { comeRevisione: false });

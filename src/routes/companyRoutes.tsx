@@ -11,6 +11,7 @@ import { Route, Navigate, useLocation, useParams, useSearchParams } from "react-
 import { COMPANY_ROLES, withCompanyPermission } from "./company/_shared";
 import { AcquistiDaFareRedirect } from "./company/AcquistiDaFareRedirect";
 import { LegacyPlanimetrieRedirect } from "./company/LegacyPlanimetrieRedirect";
+import { ModificaPreventivoStorico, NuovoPreventivoUnificato } from "./company/PreventiviStorici";
 import { CommessaClienteGuard } from "./company/CommessaClienteGuard";
 import { SopralluoghiListRedirect } from "./company/SopralluoghiListRedirect";
 import type { Permissions } from "@/hooks/usePermissions";
@@ -513,7 +514,7 @@ const FacebookFormsPage = lazy(() => import("@/pages/azienda/marketing/FacebookF
 const AdsManagerBeta = lazy(() => import("@/pages/azienda/marketing/AdsManagerBeta"));
 const SocialManagerBeta = lazy(() => import("@/pages/azienda/marketing/SocialManagerBeta"));
 const Preventivi = lazy(() => import("@/pages/azienda/marketing/Preventivi"));
-const QuoteBuilder = lazy(() => import("@/pages/azienda/marketing/QuoteBuilder"));
+
 const ComputoPreventivo = lazy(() => import("@/pages/azienda/marketing/ComputoPreventivo"));
 const QuoteAiSimulationPage = import.meta.env.DEV ? lazy(() => import("@/pages/azienda/marketing/QuoteAiSimulationPage")) : null;
 const QuoteDetail = lazy(() => import("@/pages/azienda/marketing/QuoteDetail"));
@@ -1329,12 +1330,11 @@ export default function CompanyRoutesContainer() {
         <Route path="marketing/preventivi" element={withCompanyPermission("canViewPreventivi", <FeatureRoute featureKey="preventivi_crm"><Preventivi /></FeatureRoute>)} />
         <Route path="marketing/preventivi/approvazioni" element={<Navigate to="/azienda/marketing/preventivi?tab=approvazioni" replace />} />
         <Route path="marketing/preventivi/nuovo" element={withCompanyPermission("canEditPreventivi", <FeatureRoute featureKey="preventivi_crm"><ComputoPreventivo /></FeatureRoute>)} />
-        {/* Compatibilità per le bozze del precedente editor: il nuovo ingresso apre il computo nativo. */}
-        <Route path="marketing/preventivi/classico/nuovo" element={withCompanyPermission("canEditPreventivi", <FeatureRoute featureKey="preventivi_crm"><QuoteBuilder /></FeatureRoute>)} />
+        <Route path="marketing/preventivi/classico/nuovo" element={<NuovoPreventivoUnificato />} />
         {ComputoPreventivo && <Route path="marketing/preventivi/computo" element={withCompanyPermission("canEditPreventivi", <FeatureRoute featureKey="preventivi_crm"><ComputoPreventivo /></FeatureRoute>)} />}
         {QuoteAiSimulationPage && <Route path="marketing/preventivi/simulazione-ai" element={withCompanyPermission("canEditPreventivi", <QuoteAiSimulationPage />)} />}
         <Route path="marketing/preventivi/:id" element={withCompanyPermission("canViewPreventivi", <FeatureRoute featureKey="preventivi_crm"><QuoteDetail /></FeatureRoute>)} />
-        <Route path="marketing/preventivi/:id/modifica" element={withCompanyPermission("canEditPreventivi", <FeatureRoute featureKey="preventivi_crm"><QuoteBuilder /></FeatureRoute>)} />
+        <Route path="marketing/preventivi/:id/modifica" element={withCompanyPermission("canEditPreventivi", <FeatureRoute featureKey="preventivi_crm"><ModificaPreventivoStorico /></FeatureRoute>)} />
         {/* Il Simulatore contratti è stato tolto il 25/11/2026 (9 simulazioni in tutto, tutte bozze, nessuna trasformata in
             preventivo): i vecchi link portano alle Opportunità. */}
         <Route path="marketing/simulatore/*" element={<Navigate to="/azienda/marketing/opportunita" replace />} />

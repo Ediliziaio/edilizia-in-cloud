@@ -112,6 +112,8 @@ function costoDaListino(p: PickedVoce): string {
   return costo > 0 ? String(Math.round(costo * 100) / 100).replace(".", ",") : "";
 }
 
+const ModelliComputo = lazy(() => import("./ModelliComputo"));
+
 export default function ComputoNativoEditor({ storageKey, companyId, azienda, dettagliAzienda, datiAzienda, datiIniziali, colore: coloreMarchio, onBack, onComputoDaPlanimetria, fase, initialFase = 0, onFaseChange, consentiListini = false, consentiRiuso = false, ai, cloud, modello, logoUrl, vediMargini = false, firmaOnline, puoRiscrivereCondizioni = true, analisiCosti, puoAggiornarePianta = false }: {
   storageKey: string; companyId?: string; azienda?: string; dettagliAzienda?: string; colore?: string; onBack?: () => void;
   datiAzienda?: import("@/lib/computo/esportaComputo").IntestazioneComputo["datiAzienda"];
@@ -224,6 +226,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
     target?.scrollIntoView?.({ block: 'nearest' });
   }, [richiestaFocusDato, step, bozza.voci, tr]);
 
+  const [modelliAperti, setModelliAperti] = useState(false);
   const [picker, setPicker] = useState<{ capitolo?: string;voceId?:string } | null>(null);
   const [verificaAperta, setVerificaAperta] = useState(false);
   const [aiAperta, setAiAperta] = useState<{
@@ -835,6 +838,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
           {idAzienda && <Button size="sm" variant="outline" className="bg-white" disabled={!bozza.voci.length}
             title={tr("Confronta ogni voce con listino, storico e regole dell'azienda: propone prezzi con la fonte, senza costo AI")}
             onClick={() => setVerificaAperta(true)}><ListChecks className="mr-1 h-4 w-4" />{tr("Verifica prezzi e fonti")}</Button>}
+          {puoUsareAnalisi && analisiCosti?.modifica && <Button type="button" size="sm" variant="outline" className="bg-white" disabled={bozza.voci.length>=5000 || conflitto || erroreLettura || caricando || esportando} onClick={()=>setModelliAperti(true)}>{tr("Modelli di lavoro")}</Button>}
           {consentiListini && <Button size="sm" variant="outline" className="bg-white" onClick={()=>setPicker({})}><Search className="mr-1 h-3.5 w-3.5" />{tr("Cerca nei listini")}</Button>}
           <span className="ml-auto flex items-center gap-2">
             <Button variant="outline" size="sm" title={tr("Annulla ultima modifica")} aria-label={tr("Annulla ultima modifica")} disabled={!storico.length} onClick={() => {
@@ -1001,6 +1005,10 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
           if (cambiateNelFrattempo) toast.warning(tr(cambiateNelFrattempo === 1 ? "{n} voce è cambiata durante la verifica: non le ho toccate. Ricontrolla." : "{n} voci sono cambiate durante la verifica: non le ho toccate. Ricontrolla.", { n: cambiateNelFrattempo }));
           if (fatte) toast.success(tr(fatte === 1 ? "{n} modifica applicata. Con «Annulla» torni indietro." : "{n} modifiche applicate. Con «Annulla» torni indietro.", { n: fatte }));
         }} />
+    </Suspense>}
+    {modelliAperti && companyId && puoUsareAnalisi && analisiCosti?.modifica && !conflitto && !erroreLettura && <Suspense fallback={<p role="status">{tr("Apertura listini…")}</p>}>
+      <ModelliComputo key={companyId} company={companyId} bozza={bozza} lordo={lordoDocumento} sicurezza={sicurezzaDocumento} chiudi={()=>setModelliAperti(false)}
+        inserisci={nuove=>{cambia({...bozza,voci:[...bozza.voci,...nuove]});setScelta("");}}/>
     </Suspense>}
     {importAperto && <Suspense fallback={<p role="status">{tr("Apro l'import…")}</p>}>
       <ImportaVociDialog open onOpenChange={open => { if (!open) setImportAperto(false); }} onAggiungi={daImport} vociPresenti={bozza.voci.length} consentiAi={!!ai}

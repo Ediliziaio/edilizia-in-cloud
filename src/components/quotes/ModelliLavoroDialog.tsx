@@ -2,6 +2,7 @@ import {
   fasiDelModello,
   giorniTotali,
 } from "../../../shared/silvio-commessa/modelliLavoro";
+import { calcolaSconto, type ScontoComputo } from "@/lib/computo/scontoComputo";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -75,7 +76,8 @@ type Props = {
   iva: number;
   politica: Politica;
   chiudi: () => void;
-  aggiungi: (r: QuoteItemPro[]) => void;
+  documento?: { lordo: number; sicurezza: number; sconto?: ScontoComputo };
+  aggiungi: (r: QuoteItemPro[]) => void | false;
 };
 function useListinoModello(company: string, righe: Riga[]) {
   const nomi = [...new Set(righe.map((r) => r.nome))];
@@ -233,6 +235,7 @@ export default function ModelliLavoroDialog({
   items,
   iva,
   politica,
+  documento,
   chiudi,
   aggiungi,
 }: Props) {
@@ -259,14 +262,35 @@ export default function ModelliLavoroDialog({
   const quanti = proposte.filter(Boolean).length;
   const risultati = mod.righe.map((r) => calcola(r, m, p));
   const scelte = risultati.filter((_, i) => mod.righe[i].inclusa);
+  const costo = soldi(
+    centesimiCosto(scelte.reduce((s, a) => s + a.q * a.costo, 0)),
+  );
+  const pieno =
+    costo +
+    soldi(centesimiCosto((costo * p.struttura) / 100)) +
+    soldi(centesimiCosto((costo * p.riserva) / 100));
+  const vendita = soldi(
+    scelte.reduce((s, a) => s + centesimiCosto(a.importo), 0),
+  );
+  const imponibile = (documento?.lordo ?? 0) + vendita;
+  const globale = calcolaSconto(
+    imponibile,
+    documento?.sconto,
+    documento?.sicurezza,
+  );
+  const baseSconto = imponibile - (documento?.sicurezza ?? 0);
+  const quota =
+    baseSconto > 0
+      ? soldi(centesimiCosto((globale.importo * vendita) / baseSconto))
+      : 0;
+  const netto = vendita - quota,
+    margine = netto - pieno;
+  const sottoMinimo = netto <= 0 || margine + 1e-8 < (netto * p.minimo) / 100;
   const valido =
-    scelte.length > 0 && scelte.every((a) => a.valido && a.netto >= a.minimo);
-  const totale = (campo: "costo" | "pieno") =>
-    soldi(scelte.reduce((s, a) => s + centesimiCosto(a.q * a[campo]), 0));
-  const netto = soldi(
-      scelte.reduce((s, a) => s + centesimiCosto(a.importo), 0),
-    ),
-    margine = netto - totale("pieno");
+    !globale.errore &&
+    !sottoMinimo &&
+    scelte.length > 0 &&
+    scelte.every((a) => a.valido && a.netto >= a.minimo);
   return (
     <Dialog
       open
@@ -414,7 +438,8 @@ export default function ModelliLavoroDialog({
             <p className="text-xs">
               La simulazione incide sul prezzo proposto. Il costo salvato è
               diretto. La struttura del preventivo segue le impostazioni
-              aziendali. Gli sconti generali sono esclusi.
+              aziendali. Lo sconto del documento è ripartito sulle voci soggette
+              a ribasso.
             </p>
           </details>
           {mod.righe.map((r, i) => {
@@ -619,10 +644,17 @@ export default function ModelliLavoroDialog({
           })}
         </div>
         <footer className="space-y-2 border-t pt-2 text-sm">
+          {globale.errore && <p role="alert">{globale.errore}</p>}
+          {quota > 0 && <p>Quota sconto del computo {euro(quota)}</p>}
+          {sottoMinimo && scelte.length > 0 && (
+            <p className="text-destructive" role="alert">
+              Margine sotto il minimo del {p.minimo}%. Verifica prezzi e sconti.
+            </p>
+          )}
           <p aria-live="polite">
-            {scelte.length} voci · diretti {euro(totale("costo"))} · con
-            struttura e riserva {euro(totale("pieno"))} · vendita {euro(netto)}{" "}
-            · margine {euro(margine)}{" "}
+            {scelte.length} voci · diretti {euro(costo)} · con struttura e
+            riserva {euro(pieno)} · vendita {euro(netto)} · margine{" "}
+            {euro(margine)}{" "}
             {netto > 0 && "(" + ((margine / netto) * 100).toFixed(2) + "%)"}
           </p>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -639,11 +671,10 @@ export default function ModelliLavoroDialog({
               type="button"
               disabled={!valido || !ok}
               onClick={() => {
-                aggiungi(prepara(mod, m, p, iva));
-                chiudi();
+                if (aggiungi(prepara(mod, m, p, iva)) !== false) chiudi();
               }}
             >
-              Aggiungi al preventivo
+              {documento ? "Aggiungi al computo" : "Aggiungi al preventivo"}
             </Button>
           </div>
         </footer>
