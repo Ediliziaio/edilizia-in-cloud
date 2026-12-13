@@ -5,6 +5,7 @@ import type { AnteprimaGiornate, OpzioniSalvaGiornate } from "@/lib/programmazio
 import type { ComandoPeriodo } from "@/lib/programmazione/periodo";
 import ProgrammazionePeriodo from "@/components/programmazione/ProgrammazionePeriodo";
 const stato = vi.hoisted(() => ({ giornate: {} as Record<string, Giornata>, versioni: {} as Record<string, number>, letture: [] as string[][], errore: false, conflitto: false, assenza: false, fine: null as string | null, filtri: [] as Array<[string, unknown]>, canEditOrders: true, solaLettura: false }));
+vi.mock("@/hooks/useCruscottoProgrammazione",()=>({useCruscottoProgrammazione:()=>({data:{hr_visibile:true,persone:[{id:"mario",nome:"Mario",ore_previste:32,disponibilita_ore:8,capacita_ore:40,giorni:[{giorno:"2026-12-07",capacita:0,previste:0}]}]}})}));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditOrders: stato.canEditOrders, solaLettura: stato.solaLettura }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => { const q = { select: () => q, eq: (k: string, v: unknown) => { stato.filtri.push([k, v]); return q; }, is: () => q, maybeSingle: async (): Promise<{ data: { id: string; company_id: string; work_end_date: string | null }; error: null }> => ({ data: { id: "c1", company_id: "azienda", work_end_date: stato.fine }, error: null }) }; return q; } } }));
 vi.mock("@/hooks/useOperai", () => ({ oggiRoma: () => "2026-12-02" }));
@@ -18,14 +19,14 @@ const verifica = async (giornate: Giornata[]): Promise<AnteprimaGiornate> => ({
   precedenti: Object.fromEntries(giornate.map(g => [g.giorno, JSON.parse(JSON.stringify(stato.giornate[g.giorno] ?? { giorno: g.giorno, interventi: [] as Intervento[], parziale: true })) as Giornata])),
   problemi: stato.assenza && giornate.some(g => g.interventi.length) ? [{ giorno: giornate[0].giorno, tipo: "assenza", bloccante: true }] : [],
 });
-const crea = (comando?: ComandoPeriodo) => {
+const crea = (comando?: ComandoPeriodo,modo?:"settimana"|"mese") => {
   const controllo = vi.fn(verifica), consuma = vi.fn();
   const salva = vi.fn(async (giornate: Giornata[], opzioni?: OpzioniSalvaGiornate) => {
     const versioni: Record<string, number> = {};
     for (const g of giornate) { stato.giornate[g.giorno] = g; versioni[g.giorno] = (opzioni?.versioni?.[g.giorno] ?? 0) + 1; stato.versioni[g.giorno] = versioni[g.giorno]; }
     return { versioni, giaApplicata: false };
   });
-  render(<ProgrammazionePeriodo companyId="azienda" giorno="2026-12-07" nelDatabase persone={[p("mario"), p("luca")]} squadraDellaPersona={new Map()} onApriGiorno={vi.fn()} onVerificaGiorni={controllo} onSalvaGiorni={salva} comando={comando} onComandoConsumato={consuma} />);
+  render(<ProgrammazionePeriodo modo={modo} cambiaData={vi.fn()} companyId="azienda" giorno="2026-12-07" nelDatabase persone={[p("mario"), p("luca")]} squadraDellaPersona={new Map()} onApriGiorno={vi.fn()} onVerificaGiorni={controllo} onSalvaGiorni={salva} comando={comando} onComandoConsumato={consuma} />);
   return { controllo, salva, consuma };
 };
 beforeEach(() => {
@@ -120,4 +121,62 @@ describe("comandi deterministici verso lo stesso flusso", () => {
     await screen.findByRole("dialog"); expect(salva).not.toHaveBeenCalled(); fireEvent.click(screen.getByRole("button", { name: "Conferma operazione del periodo" }));
     await waitFor(() => expect(salva).toHaveBeenCalledOnce()); expect(salva.mock.calls[0][0].map(g => g.giorno)).toEqual(["2026-12-09", "2026-12-11"]);
   });
+});
+
+describe("Calendario operativo",()=>{
+ it("trasferisce Mario senza muovere gli altri operai o la scheda e permette di annullare",async()=>{
+   stato.giornate["2026-12-07"].interventi[0].capoId="mario";
+   const {salva}=crea(undefined,"settimana");
+   expect(stato.letture[0]).toHaveLength(7);
+   fireEvent.click(screen.getByLabelText("Posa 2026-12-07 08:00"));
+   fireEvent.change(screen.getByLabelText("Cosa spostare"),{target:{value:"mario"}});
+   fireEvent.click(screen.getByLabelText("Da conservare 2026-12-08 08:00"));
+   await screen.findByRole("dialog");
+   expect(salva).not.toHaveBeenCalled();
+   fireEvent.click(screen.getByText("Conferma operazione del periodo"));
+   await waitFor(()=>expect(salva).toHaveBeenCalledOnce());
+   expect(stato.giornate["2026-12-07"].interventi[0]).toMatchObject({persone:[],capoId:null});
+   expect(stato.giornate["2026-12-08"].interventi[0].persone).toEqual(["luca","mario"]);
+   fireEvent.click(await screen.findByText("Annulla ultima operazione del periodo"));
+   await waitFor(()=>expect(salva).toHaveBeenCalledTimes(2));
+   expect(stato.giornate["2026-12-07"].interventi[0].capoId).toBe("mario");
+ });
+ it("copia senza cancellare la sorgente e blocca una data con assenza",async()=>{
+  stato.assenza=true;
+  const {salva}=crea(undefined,"settimana");
+  fireEvent.click(screen.getByLabelText("Posa 2026-12-07 08:00"));
+  fireEvent.click(screen.getByLabelText("Copia"));
+  fireEvent.click(screen.getByRole("button",{name:"Mer 09"}));
+  expect(await screen.findByText("Conferma operazione del periodo")).toBeDisabled();
+  expect(salva).not.toHaveBeenCalled();
+ });
+ it("mese di dicembre e ricerca per operaio",()=>{
+  crea(undefined,"mese");
+  expect(stato.letture[0]).toHaveLength(31);
+  fireEvent.change(screen.getByLabelText("Cerca nel calendario"),{target:{value:"mario"}});
+  expect(screen.getByLabelText(/7 dic, 1 attività/)).toBeTruthy();
+  expect(screen.getByLabelText(/^8 dic, 0 attività/)).toBeTruthy();
+ });
+ it("non espone comandi di modifica in sola lettura",()=>{
+   stato.solaLettura=true;crea(undefined,"settimana");
+   const job=screen.getByLabelText("Posa 2026-12-07 08:00");
+   expect(job).toHaveAttribute("draggable","false");
+   fireEvent.click(job);expect(screen.queryByLabelText("Cosa spostare")).toBeNull();
+ });
+});
+it("mostra giorni indisponibili e residuo HR solo su richiesta",()=>{
+ crea(undefined,"settimana");
+ expect(screen.queryByText(/8 h residue/)).toBeNull();
+ fireEvent.click(screen.getByText("Ore e disponibilità per persona"));
+ fireEvent.change(screen.getByLabelText("Verifica disponibilità"),{target:{value:"mario"}});
+ expect(screen.getByText(/8 h residue/)).toBeVisible();
+ expect(screen.getByText(/Non disponibile/)).toBeVisible();
+});
+it("non cancella la sorgente se l'attività esiste già a destinazione",async()=>{
+ stato.giornate["2026-12-08"].interventi=[i("altro")];
+ const {salva}=crea(undefined,"settimana");
+ fireEvent.click(screen.getByLabelText("Posa 2026-12-07 08:00"));
+ fireEvent.click(screen.getByRole("button",{name:"Mar 08"}));
+ expect(await screen.findByRole("alert")).toHaveTextContent("già questa attività");
+ expect(salva).not.toHaveBeenCalled();
 });

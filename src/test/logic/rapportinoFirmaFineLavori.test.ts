@@ -65,13 +65,12 @@ describe("Fine lavori — step firme in CampoRapportino", () => {
 });
 
 describe("Fine lavori — badge in OrdineRapportiniCampo", () => {
-  it("mostra Fine lavori, le etichette accessibili e le immagini delle firme", () => {
+  it("mostra Fine lavori, le icone accessibili e le immagini delle firme", () => {
     const src = readFileSync(ORDINE_RAPPORTINI, "utf8");
     expect(src).toContain("Fine lavori");
-    for (const ruolo of ["cliente", "operaio"]) {
-      expect(src).toContain(`src={r.firma_${ruolo}_url} alt={t("Firma ${ruolo}")}`);
-    }
     expect(src).toContain('aria-label={t("Firma del cliente")}');
+    expect(src).toContain('src={r.firma_cliente_url} alt={t("Firma cliente")}');
+    expect(src).toContain('src={r.firma_operaio_url} alt={t("Firma operaio")}');
     expect(src).toContain("lavoro_completato");
     expect(src).toContain("firma_cliente_url");
     expect(src).toContain("firma_operaio_url");

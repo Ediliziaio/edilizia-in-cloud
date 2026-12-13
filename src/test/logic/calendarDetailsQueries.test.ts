@@ -33,7 +33,7 @@ vi.mock("@/hooks/usePermissions", () => ({
     canViewPersone: state.people,
     isAdmin: state.team,
     canViewAllTeamCalendar: state.team,
-    onlyAssigned: state.restricted,
+    onlyAssignedWork: state.restricted,
     isLoading: state.loading,
   }),
 }));
@@ -45,6 +45,12 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    rpc: (name: string, args: unknown) => {
+      expect(name).toBe("commesse_importi_finanziari");
+      expect(args).toEqual({ p_company_id: "company", p_ids: ["order"] });
+      const result: { data: { id: string }[]; error: null } = { data: [{ id: "order" }], error: null };
+      return { ...result, abortSignal: async () => result };
+    },
     from: (table: string) => {
       const b: Record<string, unknown> = {};
       let select = "";

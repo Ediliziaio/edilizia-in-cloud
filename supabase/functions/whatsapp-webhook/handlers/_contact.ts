@@ -119,10 +119,11 @@ export async function markOptOut(
   // optout_whatsapp è quello che guardano gli invii (automazioni, scheda
   // contatto): con il solo opt_out il cliente riceveva «rimosso» e poi altri
   // messaggi.
-  await supabase
+  const { error } = await supabase
     .from("marketing_contacts")
     .update({ opt_out: true, optout_whatsapp: true, opt_out_at: new Date().toISOString() })
     .eq("id", contactId);
+  if (error) console.error("Errore registrazione STOP", error.code);
 }
 
 /**

@@ -71,6 +71,7 @@ function VistaMappaContenuto({ companyId, giornata, puntoDi, onApri, prontezza, 
   const [mostraGps, setMostraGps] = useState(false);
   const [richiediStrade, setRichiediStrade] = useState(false);
   const [filtroProntezza, setFiltroProntezza] = useState<FiltroProntezzaMappa>("tutti");
+  const [ricerca,cerca]=useState("");
   const [limiteElenco, setLimiteElenco] = useState(24);
   const [tileOk, setTileOk] = useState<string | null>(null);
   const [erroreTiles, setErroreTiles] = useState("");
@@ -120,7 +121,11 @@ function VistaMappaContenuto({ companyId, giornata, puntoDi, onApri, prontezza, 
 
   const prontezze = prontezza?.isPending || prontezza?.error ? undefined : prontezza?.byOrder;
   const tuttiInterventi = useMemo(() => scopeReady ? ordina(giornata.interventi).map((i) => ({ ...i, punto: puntoDi(i) })) : [], [scopeReady, giornata, puntoDi]);
-  const interventi = useMemo(() => filtraProntezzaMappa(tuttiInterventi, filtroProntezza, prontezze, companyId, giornata.giorno), [tuttiInterventi, filtroProntezza, prontezze, companyId, giornata.giorno]);
+  const interventi = useMemo(() => {
+    const testo=ricerca.trim().toLocaleLowerCase("it");
+    const visibili=filtraProntezzaMappa(tuttiInterventi, filtroProntezza, prontezze, companyId, giornata.giorno);
+    return testo?visibili.filter(i=>[i.titolo,i.codice,i.indirizzo].join(" ").toLocaleLowerCase("it").includes(testo)):visibili;
+  }, [ricerca,tuttiInterventi, filtroProntezza, prontezze, companyId, giornata.giorno]);
   const valoreDi = (i: Intervento) => prontezzaDelPunto(prontezze, companyId, giornata.giorno, i.orderId);
   const statoDi = (i: Intervento) => STATI_MAPPA.find(([stato]) => stato === valoreDi(i)?.stato)?.[1] ?? "Dati insufficienti";
   const risorse = useRisorseMappa(companyId, interventi, actorScope, risorseHRConsentite, risorseMezziConsentiti);
@@ -285,8 +290,10 @@ function VistaMappaContenuto({ companyId, giornata, puntoDi, onApri, prontezza, 
       <section className="rounded-xl border bg-background p-4 lg:col-span-2" aria-label="Prontezza sulla mappa">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h3 className="text-sm font-semibold">La giornata sulla mappa</h3><p className="mt-1 text-xs text-muted-foreground">Luoghi programmati e risorse previste. Le valutazioni sono le stesse della Programmazione.</p></div>
-          <label className="flex items-center gap-2 text-xs font-medium">Prontezza
-            <select aria-label="Filtro prontezza mappa" value={filtroProntezza} onChange={e => { setFiltroProntezza(e.target.value as FiltroProntezzaMappa); setLimiteElenco(24); setSelezionato(null); setFuocoTappa(null); }} className="min-h-10 rounded-md border bg-background px-3 text-xs">
+          <input type="search" className="min-h-11 w-full min-w-0 rounded-lg border px-3 text-sm sm:w-64" aria-label="Cerca tappe sulla mappa" placeholder="Cantiere, codice o indirizzo" value={ricerca}
+            onChange={e=>{cerca(e.target.value); setLimiteElenco(24); setSelezionato(null); setFuocoTappa(null); setPersona(null); setRichiediStrade(false);}}/>
+          <label className="flex max-w-full items-center gap-2 text-xs font-medium">Prontezza
+            <select aria-label="Filtro prontezza mappa" value={filtroProntezza} onChange={e => { setFiltroProntezza(e.target.value as FiltroProntezzaMappa); setLimiteElenco(24); setSelezionato(null); setFuocoTappa(null); }} className="min-h-11 min-w-0 rounded-md border bg-background px-3 text-xs">
               <option value="tutti">Tutti gli stati</option>{STATI_MAPPA.map(([id,nome]) => <option key={id} value={id}>{nome}</option>)}
             </select>
           </label>
@@ -300,7 +307,7 @@ function VistaMappaContenuto({ companyId, giornata, puntoDi, onApri, prontezza, 
         {!risorseHRConsentite && <p className="mt-2 text-xs text-muted-foreground">Nomi delle persone non disponibili per questo profilo.</p>}
         {!scopeReady && <p role="status" className="mt-2 text-xs text-muted-foreground">Accesso alla mappa in verifica. Nessun dato di un contesto precedente viene mostrato.</p>}
         {Boolean(prontezza?.error) && <p role="alert" className="mt-2 text-xs text-amber-800">Prontezza non disponibile: la lista resta consultabile, senza certificare i cantieri pronti.</p>}
-        {filtroProntezza !== "tutti" && <p className="mt-2 text-xs text-muted-foreground">Il filtro mostra solo alcune tappe. Non modifica il programma e non rappresenta il giro completo.</p>}
+        {(filtroProntezza !== "tutti"||ricerca.trim()) && <p className="mt-2 text-xs text-muted-foreground">Il filtro mostra solo alcune tappe. Non modifica il programma e non rappresenta il giro completo.</p>}
         {richiediStrade && basi.length > 10 && <p className="mt-2 text-xs text-muted-foreground">Percorsi stradali limitati ai primi 10 giri. Gli altri restano stime in linea d’aria.</p>}
         {ora != null && <p className="mt-2 text-xs text-muted-foreground">Simulazione del programma: non indica la posizione attuale delle persone.</p>}
         {mostraGps && oggi && <div className="mt-2 text-xs text-muted-foreground" aria-label="Stato timbrature GPS">

@@ -1,3 +1,4 @@
+import {pianoRateValido} from "@/lib/serramenti/importiRatePdf";
 /**
  * StepPdf — Step 8 wizard: PDF del preventivo e link per la firma del cliente.
  *
@@ -104,7 +105,7 @@ export function StepPdf({ progettoId, detail, onIndietro, onVaiAlPasso, onCondiz
   // così. Senza rate scritte non c'è niente da controllare; 99,99 (33,33 × 3) vale 100.
   const rate = Array.isArray(p.pagamento_milestones) ? (p.pagamento_milestones as SrPagamentoMilestone[]) : [];
   const sommaRate = rate.reduce((acc, m) => acc + (Number(m?.percentuale) || 0), 0);
-  const rateAl100 = Math.abs(sommaRate - 100) < 0.05;
+  const rateAl100 = pianoRateValido(rate.map(m => Number(m?.percentuale ?? NaN)));
 
   const checks: ChecklistItem[] = [
     {
@@ -165,7 +166,7 @@ export function StepPdf({ progettoId, detail, onIndietro, onVaiAlPasso, onCondiz
       ok: rateAl100,
       facoltativo: true,
       label: t("Rate di pagamento al 100%"),
-      hint: rateAl100 ? undefined : t("le rate fanno {sommaRate}%: nel PDF il cliente legge un piano che non copre tutto il totale", { sommaRate: formatNumero(sommaRate, 2) }),
+      hint: rateAl100 ? undefined : t("controlla ogni percentuale e la somma delle rate ({sommaRate}%)", { sommaRate: formatNumero(sommaRate, 2) }),
       breve: "rate", passo: "economia" as SrWizardStep,
     }] : []),
     {
@@ -315,7 +316,7 @@ export function StepPdf({ progettoId, detail, onIndietro, onVaiAlPasso, onCondiz
       {/* Genera PDF nativo A4 (RACCOMANDATO) */}
       <SrCard
         title={t("Scarica PDF da inviare al cliente")}
-        description={t("PDF A4 pronto da stampare o allegare via email. Include anagrafica, totale preventivo, modalità di pagamento, allegato tecnico e render.")}
+        description={t("PDF A4 pronto da stampare o allegare via email. Include anagrafica, totale preventivo, modalità di pagamento, composizione dell’offerta e render.")}
         icon={<Download className="h-4 w-4" />}
         className="max-md:hidden"
       >

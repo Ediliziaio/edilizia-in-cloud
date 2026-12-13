@@ -1,3 +1,4 @@
+import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import { Fragment, useMemo, useState } from "react";
 import {
   format,
@@ -422,6 +423,7 @@ export function CalendarWeekView({
           .select("id")
           .single();
         if (error) throw error;
+        commessaModificata(queryClient, effectiveCompany?.id);
         queryClient.invalidateQueries({
           queryKey: queryKeys.calendarOrders.all,
         });

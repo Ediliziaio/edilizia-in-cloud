@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   reads: [] as { table: string; filters: [string, unknown][] }[],
+  rendiconto: vi.fn(),
   writes: vi.fn(),
   rapportini: [] as Array<Record<string, unknown>>,
 }));
@@ -37,7 +38,11 @@ vi.mock("@/integrations/supabase/client", () => ({
     // scrive niente. Se finisse in `writes`, il controllo «aprire un rapportino non scrive» non proverebbe più nulla.
     rpc: (nome: string, args?: unknown) => {
       if (nome === "modulo_cantiere_proposta") return Promise.resolve({ data: null, error: null });
-      if (nome === "rendiconto_lavorazioni_del_giorno") return Promise.resolve({ data: [], error: null });
+      // RPC STABLE di sola lettura per gli avanzamenti già dichiarati altrove.
+      if(nome==="rendiconto_lavorazioni_del_giorno"){
+        state.rendiconto(args);
+        return Promise.resolve({data:[],error:null});
+      }
       return state.writes(nome, args);
     },
     from: (table: string) => {
@@ -81,6 +86,7 @@ describe("report approval filter integration", () => {
     expect(dialogo).toBeVisible();
     fireEvent.click(within(dialogo).getByRole("button", { name: /Close|Chiudi/ }));
     expect(chiudi).toHaveBeenCalledOnce();
+    expect(state.rendiconto).toHaveBeenCalledWith({p_data:"2026-11-10",p_documento:"r1",p_order:"order",p_origine:"rapportino"});
     expect(state.writes).not.toHaveBeenCalled();
   });
 

@@ -214,12 +214,12 @@ export async function loadForecastDataset(
       build: () =>
         scoped(
           "company_costs",
-          "id,name,amount,vat_rate,due_date,is_paid,order_id,category,purchase_order_id,recurrence,recurrence_auto,recurrence_end_date,supplier_id,order_external_team_id,supplier:suppliers(vat_rate)",
+          "id,name,annullato_il,cost_type,amount,vat_rate,due_date,is_paid,order_id,category,purchase_order_id,recurrence,recurrence_auto,recurrence_end_date,supplier_id,order_external_team_id,supplier:suppliers(vat_rate)",
           // Lo storico delle spese pagate serve solo per: ricorrenze (la spesa madre), ODA già
           // diventati spesa, e occorrenze vicine a oggi da non ripetere. Il resto non cambia il piano.
         ).or(
           // 15/11/2026: tutte le spese madri ricorrenti, non solo quelle con la generazione accesa
-          `is_paid.eq.false,is_paid.is.null,recurrence_auto.eq.true,recurrence.neq.once,purchase_order_id.not.is.null,due_date.gte.${moveDay(today, -7)}`,
+          `annullato_il.not.is.null,is_paid.eq.false,is_paid.is.null,recurrence_auto.eq.true,recurrence.neq.once,purchase_order_id.not.is.null,due_date.gte.${moveDay(today, -7)}`,
         ),
     },
     {

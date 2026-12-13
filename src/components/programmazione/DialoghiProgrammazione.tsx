@@ -27,8 +27,9 @@ async function copiaTesto(testo: string) {
 }
 
 /** Preview of the current authorized day; sharing stays an explicit user action. */
-export function RiepilogoGiornata({ aperto, onChiudi, onStampa, onMessaggi, companyId = null, puoInviare = false, schedaIniziale = "anteprima", ...dati }: DatiRiepilogoGiornata & {
+export function RiepilogoGiornata({ squadre=[], aperto, onChiudi, onStampa, onMessaggi, companyId = null, puoInviare = false, schedaIniziale = "anteprima", ...dati }: DatiRiepilogoGiornata & {
   aperto: boolean;
+  squadre?: import("@/lib/programmazione/giornata").SquadraGiorno[];
   /** Per mandare i messaggi dal numero WhatsApp dell'azienda. */
   companyId?: string | null;
   puoInviare?: boolean;
@@ -41,7 +42,23 @@ export function RiepilogoGiornata({ aperto, onChiudi, onStampa, onMessaggi, comp
   const [copiando, setCopiando] = useState(false);
   const righe = righeRiepilogoGiornata(dati);
   const testo = testoRiepilogoGiornata(dati);
-  const gruppo = testoGruppoWhatsApp(dati);
+  const [filtroGruppo,filtraGruppo]=useState("");
+  const righeGruppo=dati.giornata.interventi;
+  const perCantiere = new Map<string, typeof righeGruppo>();
+  for (const i of righeGruppo) {
+    if (!i.orderId) continue;
+    const esistenti = perCantiere.get(i.orderId);
+    if (esistenti) esistenti.push(i);
+    else perCantiere.set(i.orderId, [i]);
+  }
+  const gruppi=[
+    ...Array.from(perCantiere, ([id,righe])=>({id:"c:"+id,nome:"Cantiere · "+(righe[0].codice||righe[0].titolo)+" ("+righe.length+")",righe})),
+    ...righeGruppo.map(i=>({id:"i:"+i.id,nome:"Intervento · "+i.titolo,righe:[i]})),
+    ...[...dati.mezzoDi.values()].map(m=>({id:"m:"+m.id,nome:"Mezzo · "+m.nome,righe:righeGruppo.filter(i=>i.mezzi.includes(m.id))})),
+    ...squadre.map(s=>({id:"s:"+s.id,nome:"Squadra · "+s.nome,righe:righeGruppo.filter(i=>i.persone.some(id=>s.componenti.includes(id)))})),
+  ].filter(x=>x.righe.length);
+  const selezione=gruppi.find(x=>x.id===filtroGruppo);
+  const gruppo = filtroGruppo&&!selezione?"":testoGruppoWhatsApp({...dati,giornata:{...dati.giornata,interventi:selezione?.righe??righeGruppo}});
   const capi = messaggiCapisquadra(dati);
   const senzaCapo = senzaCaposquadra(dati.giornata);
   const personali = messaggiPersonali(dati);
@@ -124,11 +141,16 @@ export function RiepilogoGiornata({ aperto, onChiudi, onStampa, onMessaggi, comp
           <details className="rounded-xl border border-slate-200 px-4 py-2 text-sm"><summary className="cursor-pointer text-slate-600">Testo del messaggio</summary><textarea readOnly aria-label="Testo completo da copiare" value={testo} className="mt-3 min-h-56 w-full rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-xs text-slate-700" /></details>
         </TabsContent>
         <TabsContent value="gruppo" className="mt-0 space-y-3 px-4 py-4 sm:px-6 sm:py-5">
-          <p className="text-sm text-slate-600">Un solo messaggio con tutti i cantieri, da incollare nel gruppo della squadra. Il grassetto e le icone si vedono su WhatsApp.</p>
+          <label className="grid gap-1 text-sm">Interventi da condividere
+            <select className="min-w-0 rounded-lg border p-2" value={filtroGruppo} onChange={e=>filtraGruppo(e.target.value)}>
+            <option value="">Intera giornata</option>{gruppi.map(x=><option key={x.id} value={x.id}>{x.nome}</option>)}</select>
+          </label>
+          <p className="text-sm text-slate-600">Controlla l’anteprima. Per ogni intervento selezionato sono inclusi tutti gli assegnati.</p>
           <pre aria-label="Messaggio per il gruppo" className="whitespace-pre-wrap rounded-2xl bg-[#e7f8e9] p-4 font-sans text-sm text-slate-800 ring-1 ring-emerald-100">{gruppo}</pre>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => void copiaTesto(gruppo)}><Copy className="mr-2 h-4 w-4" aria-hidden="true" />Copia per il gruppo</Button>
-            <Button asChild className="bg-emerald-600 hover:bg-emerald-700"><a href={`https://wa.me/?text=${encodeURIComponent(gruppo)}`} target="_blank" rel="noreferrer"><MessageCircle className="mr-2 h-4 w-4" aria-hidden="true" />Apri in WhatsApp e scegli il gruppo</a></Button>
+            {typeof navigator.share==="function"&&<Button variant="outline" disabled={!gruppo} onClick={async()=>{try{await navigator.share({text:gruppo})}catch(e){if((e as Error).name!=="AbortError")void copiaTesto(gruppo)}}}>Condividi</Button>}
+            <Button disabled={!gruppo} variant="outline" onClick={() => void copiaTesto(gruppo)}><Copy className="mr-2 h-4 w-4" aria-hidden="true" />Copia per il gruppo</Button>
+            {gruppo && <Button asChild className="bg-emerald-600 hover:bg-emerald-700"><a href={`https://wa.me/?text=${encodeURIComponent(gruppo)}`} target="_blank" rel="noreferrer"><MessageCircle className="mr-2 h-4 w-4" aria-hidden="true" />Apri in WhatsApp e scegli il gruppo</a></Button>}
           </div>
         </TabsContent>
         <TabsContent value="capi" className="mt-0 space-y-3 px-4 py-4 sm:px-6 sm:py-5">

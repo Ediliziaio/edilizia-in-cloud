@@ -1,3 +1,4 @@
+import { useCandidatiBanca } from "./useCandidatiBanca";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -34,12 +35,7 @@ export function useSuggerimentiMovimento(company: string, m: BankMovement, puoAb
   const uscita = m.transaction_type === "debit";
   const [inCorso, setInCorso] = useState<string | null>(null);
 
-  const candidati = useQuery({
-    queryKey: ["bank-candidati", company, m.id, false, ""],
-    enabled: puoAbbinare,
-    retry: false,
-    queryFn: () => bankRpc<CandidatoRipartizione[]>("bank_candidati_movimento", { p_company: company, p_tx: m.id, p_search: "", p_existing: false }),
-  });
+  const candidati = useCandidatiBanca(company, m.id, false, "", puoAbbinare);
 
   // Fornitore riconosciuto dal nome della controparte (solo uscite: i clienti stanno nelle fatture).
   const parola = paroleNome(controparte).sort((a, b) => b.length - a.length)[0];

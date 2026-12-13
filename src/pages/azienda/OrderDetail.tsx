@@ -1,3 +1,4 @@
+import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import { usePipelineLocali } from "@/lib/orders/pipelineLocali";
 import { mostraPipelinePrincipale } from "@/lib/orders/pipelinePrincipale";
 import { usePianoRateVerificato } from "@/hooks/usePianoRateVerificato";
@@ -848,6 +849,7 @@ function OrderDetailInner() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.orders.detail(id) });
       queryClient.invalidateQueries({ queryKey: ["order-status-history", id] });
+      commessaModificata(queryClient, effectiveCompany?.id);
       queryClient.invalidateQueries({ queryKey: queryKeys.calendarOrders.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
       toast.success(t("Stato aggiornato"));
@@ -886,6 +888,7 @@ function OrderDetailInner() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
+      commessaModificata(queryClient, effectiveCompany?.id);
       queryClient.invalidateQueries({ queryKey: queryKeys.calendarOrders.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.margin.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.breakEven.all });

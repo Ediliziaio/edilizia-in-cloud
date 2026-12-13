@@ -13,10 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * migrazione 20290717100000) viaggiano come `p_costi`.
  */
 
-const stato = vi.hoisted(() => ({ righe: [] as unknown[], candidati: [] as unknown[], dettagli: [] as unknown[], rpc: vi.fn(), registra: vi.fn() }));
-vi.mock("@/lib/fatturazione/saldoRapidoRicevuta", () => ({
-  registraSaldoRicevuta: async (...a: unknown[]) => { stato.registra(...a); return "annullo"; },
-}));
+const stato = vi.hoisted(() => ({ righe: [] as unknown[], candidati: [] as unknown[], dettagli: [] as unknown[], persa: false, rpc: vi.fn() }));
 vi.mock("@/components/fatturazione/SceltaPagamentoRicevuta", () => ({
   SceltaPagamentoRicevuta: (): null => null,
   pagamentoCompleto: (metodo: string): { metodo: string; contoBanca: string | null; contoLiquidita: string | null } => ({ metodo, contoBanca: null, contoLiquidita: null }),
@@ -26,7 +23,10 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: async (n: string, a: unknown) => {
       stato.rpc(n, a);
-      const data = n === "riapri_pagamenti_segnati" ? 1
+      if (n === "registra_pagamenti_segnati" && stato.persa) throw new Error("offline");
+      const data = n === "registra_pagamenti_segnati"
+        ? (a as { p_documenti: { id: string }[] }).p_documenti.map(({ id }) => ({ id, ok: true }))
+        : n === "riapri_pagamenti_segnati" ? 1
         : n === "pagamenti_segnati_movimenti_candidati" ? stato.candidati
         : n === "pagamenti_segnati_dettagli" ? stato.dettagli
         : n === "riconcilia_movimento_su_documenti" ? {} : stato.righe;
@@ -66,7 +66,7 @@ beforeEach(() => {
   localStorage.clear();
   stato.candidati = [];
   stato.dettagli = [];
-  stato.registra.mockClear();
+  stato.persa = false;
   stato.rpc.mockClear();
   stato.righe = [riga("1", "FT-1", "FORNITORE A", 1263.42), riga("2", "FT-2", "FORNITORE B", 3500, 2)];
 });
@@ -116,7 +116,38 @@ describe("pagamenti segnati da sistemare: la finestra con tutte le fatture (30/1
     expect(chiamateRiapri()[0]).toEqual({ p_company: "az", p_costi: null, p_rate: ["r-2"] });
   });
 
-  it("spuntando una rata si spuntano anche le altre righe visibili della stessa fattura", async () => {
+  it("riapre soltanto la rata scelta anche con un’altra rata fuori pagina", async () => {
+    stato.righe = [
+      riga("1", "FT-1", "A", 1200),
+      ...Array.from({ length: 99 }, (_, i) => riga("x" + i, "ALT-" + i, "B", 200)),
+      { ...riga("1", "FT-1", "A", 50, 2), rata_id: "seconda" },
+    ];
+    mostra();
+    const d = await apri();
+    elencoPiatto(d);
+    const box = within(d).getAllByRole("checkbox", { name: "Seleziona FT-1" });
+    expect(box).toHaveLength(1);
+    fireEvent.click(box[0]);
+    fireEvent.click(within(d).getByRole("button", { name: /Riapri una fattura/ }));
+    await waitFor(() => expect(chiamateRiapri()).toHaveLength(1));
+    expect(chiamateRiapri()[0].p_rate).toHaveLength(1);
+  });
+
+  it("se la riapertura coinvolge il costo intero richiede tutte le rate", async () => {
+    stato.righe = [
+      { ...riga("1", "FT-1", "A", 60), costo_pagato: true },
+      { ...riga("1", "FT-1", "A", 40, 2), rata_id: "seconda", costo_pagato: true },
+    ];
+    mostra();
+    const d = await apri();
+    elencoPiatto(d);
+    fireEvent.click(within(d).getAllByRole("checkbox", { name: "Seleziona FT-1" })[0]);
+    expect(within(d).getByRole("button", { name: /Riapri una fattura/ })).toBeDisabled();
+    fireEvent.click(within(d).getByRole("button", { name: /Aggiungi le altre rate/ }));
+    expect(within(d).getByRole("button", { name: /Riapri una fattura/ })).toBeEnabled();
+  });
+
+  it("le altre rate si aggiungono soltanto dopo consenso esplicito", async () => {
     stato.righe = [
       riga("1", "FT-1", "FORNITORE A", 60),
       { ...riga("1", "FT-1", "FORNITORE A", 40, 2), rata_id: "r-1b", importo: 40, residuo: 40 },
@@ -126,7 +157,9 @@ describe("pagamenti segnati da sistemare: la finestra con tutte le fatture (30/1
     const dialogo = await apri();
     elencoPiatto(dialogo);
     fireEvent.click(within(dialogo).getAllByRole("checkbox", { name: "Seleziona FT-1" })[0]);
-    const comando = within(dialogo).getByRole("button", { name: /Riapri 2 fatture/ });
+    expect(within(dialogo).getByRole("button", { name: /Riapri una fattura/ })).toHaveTextContent(/60,00/);
+    fireEvent.click(within(dialogo).getByRole("button", { name: /Aggiungi le altre rate/ }));
+    const comando = within(dialogo).getByRole("button", { name: /Riapri una fattura/ });
     expect(comando).toHaveTextContent(/100,00/);
     fireEvent.click(comando);
     await waitFor(() => expect(chiamateRiapri()).toHaveLength(1));
@@ -220,7 +253,21 @@ describe("pagamenti segnati da sistemare: la finestra con tutte le fatture (30/1
     expect(chiamateRiapri()).toHaveLength(0);
   });
 
-  it("«Segna pagate…» riapre e poi registra ogni fattura con la data già dichiarata", async () => {
+  it("una risposta persa interrompe il lotto senza riaprire o ritentare alla cieca", async () => {
+    stato.persa = true;
+    mostra();
+    const d = await apri();
+    fireEvent.click(within(d).getByRole("button", { name: /Seleziona tutte le 2 mostrate/ }));
+    fireEvent.click(within(d).getByRole("button", { name: /Segna pagate…/ }));
+    const button = screen.getAllByRole("button", { name: "Segna pagate" }).at(-1)!;
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(await screen.findByText("2 pagamenti da verificare")).toBeInTheDocument();
+    expect(chiamate("registra_pagamenti_segnati")).toHaveLength(1);
+    expect(chiamateRiapri()).toEqual([]);
+  });
+
+  it("«Segna pagate…» registra ogni fattura con la data già dichiarata in un solo lotto", async () => {
     stato.dettagli = [{ fattura_id: "f-1", pagata_il: "2026-02-20", metodo: "riba" }, { fattura_id: "f-2", pagata_il: null, metodo: "riba" }];
     mostra();
     const dialogo = await apri();
@@ -230,12 +277,15 @@ describe("pagamenti segnati da sistemare: la finestra con tutte le fatture (30/1
     expect(form).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /già scritta sulla fattura/ })).toBeChecked();
     fireEvent.click(screen.getAllByRole("button", { name: "Segna pagate" }).at(-1)!);
-    await waitFor(() => expect(stato.registra).toHaveBeenCalledTimes(2));
-    expect(chiamateRiapri()[0]).toEqual({ p_company: "az", p_costi: null, p_rate: ["r-1", "r-2"] });
-    const date = Object.fromEntries(stato.registra.mock.calls.map(([id, data]) => [id, data]));
-    expect(date["f-1"]).toBe("2026-02-20");
-    expect(date["f-2"]).toBe("2026-10-31");
-    expect(stato.registra.mock.calls[0][2]).toEqual({ metodo: "riba", contoBanca: null, contoLiquidita: null });
+    await waitFor(() => expect(chiamate("registra_pagamenti_segnati")).toHaveLength(1));
+    expect(chiamateRiapri()).toEqual([]);
+    expect(chiamate("registra_pagamenti_segnati")[0]).toMatchObject({
+      p_company: "az", p_metodo: "riba", p_conto_banca: null, p_conto_liquidita: null,
+      p_documenti: expect.arrayContaining([
+        expect.objectContaining({ id: "f-1", giorno: "2026-02-20", righe: [expect.objectContaining({ rata: "r-1" })] }),
+        expect.objectContaining({ id: "f-2", giorno: "2026-10-31", righe: [expect.objectContaining({ rata: "r-2" })] }),
+      ]),
+    });
   });
 
   it("ricorda la vista scelta: alla riapertura l'elenco è ancora piatto", async () => {

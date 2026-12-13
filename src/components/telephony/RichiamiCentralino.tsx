@@ -1,3 +1,4 @@
+import {AiCallButton} from "./AiCallButton";
 import { lazy, Suspense, useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
@@ -11,7 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useCallTranscript } from "@/hooks/useCallTranscript";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePermissions } from "@/hooks/usePermissions";
-import { fishCallbackOutcomes, phoneForFishCallback, saveFishCallbackOutcome, useFishCallbacks,
+import { closedCallbackStatuses, fishCallbackOutcomes, phoneForFishCallback, saveFishCallbackOutcome, useFishCallbacks,
   type FishCallbackOutcome, type FishCallbackTask,
 } from "@/lib/fishCallbacks";
 import { Button } from "@/components/ui/button";
@@ -96,6 +97,19 @@ function CallbackRow({ callback, companyId, focused, canViewContact, canEdit, ca
     onSettled: () => cache.invalidateQueries({ queryKey: ["fish-callbacks", companyId] }),
   });
 
+  const claim=useMutation({
+    mutationFn:async()=>{
+      const {data:{user}}=await supabase.auth.getUser();
+      if(!user)throw new Error();
+      const {data,error}=await supabase.from("tasks").update({assigned_to:user.id})
+        .eq("company_id",companyId).eq("id",callback.id).eq("fish_call_id",callback.fish_call_id)
+        .eq("updated_at",callback.updated_at).is("assigned_to",null).select("id").maybeSingle();
+      if(error || !data)throw new Error();
+    },
+    onSuccess:()=>toast.success(t("Richiamo assegnato a te")),
+    onError:()=>toast.error(t("Richiamo già modificato o non assegnabile. Controlla la coda.")),
+    onSettled:()=>cache.invalidateQueries({queryKey:["fish-callbacks",companyId]})
+  });
   function callBack() {
     if (!canWork || !canDial || !phone || !softphone || callBusy) return;
     const name = callback.title.match(/^Richiamare (.+?) \(assistente AI\)$/)?.[1];
@@ -105,10 +119,13 @@ function CallbackRow({ callback, companyId, focused, canViewContact, canEdit, ca
   return (
     <FishCallbackCard callback={callback} statusLabel={statusLabel} open={open} onToggle={() => setOpen(current => !current)}
       primaryActions={canWork && <>
+        {callback.assigned_to===null && <Button size="sm" variant="outline" disabled={claim.isPending} onClick={()=>claim.mutate()}>{t("Prendi in carico")}</Button>}
         {canDial && <Button size="sm" disabled={!phone || !softphone || callBusy || result.isPending}
           className="eic-motion-button" title={phone ?? t("Recapito del richiamo non disponibile")} onClick={callBack}>
           <Phone className="mr-1.5 h-4 w-4" /> {t("Richiama")}
         </Button>}
+        {canDial && canViewContact && callback.contact_id && phone && !callBusy &&
+          <AiCallButton callback={callback} phone={phone} contactId={callback.contact_id}/>}
         <Button size="sm" variant="outline" aria-expanded={outcomeOpen} aria-controls={formId}
           onClick={() => setOutcomeOpen(current => !current)}>
           <ClipboardCheck className="mr-1.5 h-4 w-4" /> {t("Segna esito")}
@@ -174,9 +191,7 @@ export function RichiamiCentralino({ callbackId }: { callbackId?: string }) {
   const [showAll, setShowAll] = useState(false);
   const allowed = permissions.isAdmin || permissions.canViewOrders;
   const { statuses } = useTaskStatuses(allowed ? companyId : undefined);
-  const closedStatuses = [...new Set([
-    "completato", "annullata", "annullato", ...statuses.filter(status => status.stage === "done").map(status => status.value),
-  ])];
+  const closedStatuses=closedCallbackStatuses(statuses);
   const query = useFishCallbacks(companyId, { callbackId, closedStatuses: !callbackId && !showAll ? closedStatuses : undefined }, allowed);
   if (permissions.isLoading) return <p role="status" className="text-sm">{t("Verifico i permessi…")}</p>;
   if (!allowed) return <p className="rounded-lg border p-3 text-sm">{t("Serve l’accesso alle attività per consultare i richiami.")}</p>;

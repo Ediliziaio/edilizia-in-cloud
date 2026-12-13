@@ -4,6 +4,7 @@
  * conta due volte). Se la fattura aveva già un costo non pagato, quello si annulla (non si cancella).
  * Si toglie con «Annulla collegamento». La regola sta nel database: `uscita_collega_fattura`.
  */
+import { useDebounce } from "@/hooks/useDebounce";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link2 } from "lucide-react";
@@ -39,16 +40,19 @@ export function CollegaUscitaAFattura({ costo, aperto, onChiudi, collegata }: {
   const [forza, setForza] = useState(false);
   const { totale } = totaleConIva(costo.amount, costo.vat_rate);
 
+  const termine = useDebounce(cerca.trim(), 350);
+  const inAttesa = termine !== cerca.trim();
   const candidate = useQuery({
-    queryKey: ["uscita-fatture-candidate", costo.id, cerca.trim()],
+    queryKey: ["uscita-fatture-candidate", costo.id, termine],
+    retry: false,
     enabled: aperto,
     queryFn: async () => {
-      const { data, error } = await db.rpc("uscita_fatture_candidate", { p_costo: costo.id, p_cerca: cerca.trim() || null });
+      const { data, error } = await db.rpc("uscita_fatture_candidate", { p_costo: costo.id, p_cerca: termine || null });
       if (error) throw error;
       return (data ?? []) as FatturaCandidata[];
     },
   });
-  const righe = candidate.data ?? [];
+  const righe = inAttesa || candidate.isError ? [] : candidate.data ?? [];
   const f = righe.find((r) => r.fattura_id === scelta) ?? null;
   const diversa = !!f && !f.importo_coincide;
 
@@ -89,8 +93,14 @@ export function CollegaUscitaAFattura({ costo, aperto, onChiudi, collegata }: {
           <Input aria-label={t("Cerca per numero o fornitore")} placeholder={t("Cerca per numero o fornitore")} value={cerca} onChange={(e) => { setCerca(e.target.value); setScelta(null); setForza(false); }} />
 
           <div className="max-h-64 space-y-1 overflow-y-auto rounded-lg border p-1" role="radiogroup" aria-label={t("Fatture")}>
-            {candidate.isLoading && <p className="px-2 py-3 text-sm text-muted-foreground">{t("Caricamento…")}</p>}
-            {!candidate.isLoading && righe.length === 0 && <p className="px-2 py-3 text-sm text-muted-foreground">{t("Nessuna fattura da collegare: cerca per numero o fornitore.")}</p>}
+            {(candidate.isLoading || inAttesa) && <p className="px-2 py-3 text-sm text-muted-foreground">{t("Caricamento…")}</p>}
+            {!inAttesa && candidate.isError && (
+              <div role="alert" className="p-2 text-sm text-destructive">
+                {t("Impossibile caricare le fatture")}
+                <Button variant="link" disabled={candidate.isFetching} onClick={() => void candidate.refetch()}>{t("Riprova")}</Button>
+              </div>
+            )}
+            {!inAttesa && candidate.isSuccess && righe.length === 0 && <p className="px-2 py-3 text-sm text-muted-foreground">{t("Nessuna fattura da collegare: cerca per numero o fornitore.")}</p>}
             {righe.map((r) => {
               const attiva = r.fattura_id === scelta;
               return (

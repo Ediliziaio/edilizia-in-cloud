@@ -1,3 +1,4 @@
+import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import {AvvisoAttesaCommesse} from "@/components/orders/AvvisoAttesaCommesse";
 import {withAbortableClientTimeout} from "@/lib/query-timeout";
 import { useBillingMode } from "@/contexts/BillingModeContext";
@@ -171,9 +172,10 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const refreshOrderScope = useCallback(() => {
     for (const key of ["orders", "orders-global-stats", "orders-pipeline", "orders-monthly-sales-chart"])
       void queryClient.invalidateQueries({queryKey:[key]});
+    commessaModificata(queryClient, effectiveCompany?.id);
     for (const queryKey of [queryKeys.calendarOrders.all, queryKeys.dashboard.all, queryKeys.cruscotto.all, queryKeys.cashflow.all])
       void queryClient.invalidateQueries({queryKey});
-  }, [queryClient]);
+  }, [queryClient, effectiveCompany?.id]);
   const { params: urlFilters, setParam: setURLParam, setParams: setURLParams } = useURLFilters({
     searchQuery: { key: "q", defaultValue: "" },
     statusFilter: { key: "status", defaultValue: "all" },
@@ -875,7 +877,6 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     },
     onSuccess: () => {
       refreshOrderScope();
-      queryClient.invalidateQueries({ queryKey: queryKeys.calendarOrders.all });
       toast({ title: t("Stato aggiornato"), description: t("La commessa è stata spostata al nuovo stato") });
     },
     onError: () => {
@@ -902,7 +903,6 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     },
     onSuccess: () => {
       refreshOrderScope();
-      queryClient.invalidateQueries({ queryKey: queryKeys.calendarOrders.all });
       toast({ title: t("Commessa nel cestino"), description: t("Puoi ripristinarla dal cestino dell’elenco commesse") });
     },
     onError: (error) => {
@@ -978,7 +978,6 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     const failed = results.filter((r) => r.status === "rejected").length - trattenute.length;
     const ok = results.length - failed - trattenute.length;
     refreshOrderScope();
-    queryClient.invalidateQueries({ queryKey: queryKeys.calendarOrders.all });
     setBloccateDaDocumenti(trattenute);
     const primoErrore = (results.find((r) => r.status === "rejected" && !commessaTrattenutaDaiDocumenti(r.reason)) as PromiseRejectedResult | undefined)?.reason?.message;
     if (ok > 0) {

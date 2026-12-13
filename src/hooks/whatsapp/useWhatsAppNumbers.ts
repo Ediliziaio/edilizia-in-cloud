@@ -129,7 +129,7 @@ export const PURPOSE_AUTONOMY: Record<WAPurpose, string> = {
   bot_operativo: "Silvio lavora in autonomia e chiede conferma prima di scrivere dati critici.",
   marketing: "L'ufficio vede le risposte e Silvio prepara bozze, richiami e priorità.",
   lead: "Silvio capisce di cosa ha bisogno il contatto e passa al commerciale quando serve una persona.",
-  assistenza: "Silvio apre ticket, riconosce cliente/cantiere e propone risposta.",
+  assistenza: "Se attiva, l’assistenza raccoglie le richieste e usa risposte predefinite.",
   notifiche: "Invio automatico, secondo le regole e solo a chi ha dato il consenso.",
 };
 
@@ -151,7 +151,7 @@ export const PURPOSE_EXAMPLES: Record<WAPurpose, string[]> = {
   ],
   assistenza: [
     "Cliente chiede stato cantiere o documento",
-    "Apre ticket e collega ordine/contatto",
+    "Apre una richiesta collegata al contatto",
     "Passa all'ufficio quando serve",
   ],
   notifiche: [

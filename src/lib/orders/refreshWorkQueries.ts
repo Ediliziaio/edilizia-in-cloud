@@ -1,3 +1,4 @@
+import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import type { QueryClient } from "@tanstack/react-query";
 import { isRapportinoQueryKey, refreshRapportinoQueries } from "./refreshRapportinoQueries";
 import { FASI_PIPELINE, queryConteggioPipeline } from "./conteggiPipeline";
@@ -17,6 +18,7 @@ export function refreshWorkQueries(
   opzioni: { leggero?: boolean } = {},
 ) {
   if (!orderId) return;
+  commessaModificata(qc, companyId);
   void qc.invalidateQueries({
     predicate: ({ queryKey }) => queryConteggioPipeline(queryKey, FASI_PIPELINE, orderId, companyId)
       || (opzioni.leggero && queryKey[0] === "generale-movimenti-operazione" && isRapportinoQueryKey(queryKey, orderId, companyId)),

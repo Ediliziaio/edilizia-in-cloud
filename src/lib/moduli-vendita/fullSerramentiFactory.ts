@@ -31,10 +31,10 @@ export function completeSerramentiEdition(seed: Partial<SrTemplatePdfRow>, base:
   const result: Partial<SrTemplatePdfRow> = {
     ...seed, pdf_font_family: base.pdf_font_family || "helvetica",
     pdf_cover_hero: content.hero, pdf_cover_subhero: content.subtitle, pdf_cover_eyebrow: content.eyebrow,
-    pdf_cover_image_url: content.cover, pdf_cover_text_vertical: "bottom", pdf_cover_overlay_opacity: 75,
+    pdf_cover_image_url: content.cover, pdf_cover_text_vertical: "bottom", pdf_cover_overlay_opacity: 63, pdf_cover_overlay_style: "gradient",
     chi_siamo_attivo: !!base.chi_siamo_testo?.trim(), chi_siamo_testo: base.chi_siamo_testo || "", chi_siamo_foto_url: base.chi_siamo_foto_url || null,
     esigenze_default: items(content.needs), soluzione_default: items(content.solution), perche_noi_default: content.usp,
-    percorso_cliente: { attivo: true, titolo: "Dalle scelte alla consegna", sottotitolo: "Le fasi del tuo intervento. Date e disponibilità si concordano nell'offerta.", fasi: content.phases.map(([nome, step], i) => ({ nome, step, icona: (["chiamata", "proposta", "produzione", "montaggio"] as const)[i % 4] })) },
+    percorso_cliente: { attivo: true, titolo: content.id==="finestre" ? "Dalla prima misura alla posa finale" : "Dalle scelte alla consegna", sottotitolo: "Verifichiamo insieme i dettagli prima di confermare l’ordine e concordare le date.", fasi: content.phases.map(([nome, step], i) => ({ nome, step, icona: (["chiamata", "proposta", "produzione", "montaggio"] as const)[i % 4] })) },
     garanzie: content.guarantees.map(([titolo, descrizione], i) => ({ titolo, descrizione, icona: (["shield", "tools", "refresh", "clock"] as const)[i % 4] })),
     faq_items: content.faq.map(([domanda, risposta]) => ({ domanda, risposta })),
     pdf_pagine_articolo_dedicate: true, recensioni_attivo: true,

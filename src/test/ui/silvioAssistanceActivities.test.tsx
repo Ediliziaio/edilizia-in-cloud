@@ -87,3 +87,12 @@ describe("Silvio support activity center", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+it("filtra solo ticket aperti senza incaricato e mostra gli esiti WhatsApp",()=>{
+ mount([{...pending,ticket:{assigned:false,priority:"alta",status:"aperto"},messages:[{kind:"conferma",state:"sent"}]},{...booked,ticket:{assigned:true,priority:"normale",status:"aperto"}}])
+ fireEvent.click(screen.getByRole("button",{name:"Da assegnare"}))
+ expect(screen.queryByText("Secondo Cliente")).toBeNull()
+ expect(screen.getByText(/WhatsApp · Conferma · Inviato/)).toBeTruthy()
+ fireEvent.click(screen.getByRole("button",{name:"Priorità alta"}))
+ expect(screen.getByText("Cliente Esempio")).toBeTruthy()
+})

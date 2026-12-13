@@ -17,8 +17,11 @@ describe("Home: i blocchi che il telefono non mostra non si montano", () => {
     expect(home).not.toMatch(/<div className="hidden md:block"><(?:AssistenteCampoOperaio|MiniCalendarioCampo)/);
   });
 
-  it("l'elenco dei cantieri si monta solo se serve: sul telefono, con «Oggi» presente, no", () => {
-    expect(home).toContain("{!(isMobile && oggiVisibile) && (");
+  it("anche sul telefono operai e tecnici vedono il programma e il vecchio elenco è solo un fallback per gli operai", () => {
+    expect(home).toContain("{(isOperaio || isTecnico) && <MioProgramma />}");
+    expect(home).toContain("<MieiCantieriProgrammati fallback={isOperaio ? <CantieriAssegnati /> : null} />");
+    expect(home.match(/<CantieriAssegnati\s*\/>/g)).toHaveLength(1);
+    expect(leggi("src/components/campo/MieiCantieriProgrammati.tsx")).toMatch(/if\s*\(q.data\s*===\s*null\)\s*return\s*<>\{fallback\}<\/>/);
   });
 
   it("il badge del ruolo c'è solo per il capocantiere (il resto lo dice già la testata)", () => {

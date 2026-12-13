@@ -1,3 +1,5 @@
+import {useModalita} from "./useModalitaProgrammazione";
+import { inizializza } from "@/lib/programmazione/modalita";
 /**
  * I dati per programmare una giornata (26/11/2026): chi c'è, le squadre, i
  * mezzi e le commesse in calendario quel giorno.
@@ -23,7 +25,7 @@ import { etichettaGiornata, statoNoto } from "@/lib/manodopera/giornata";
 import { salvaGiornate, verificaGiornate, type OpzioniSalvaGiornate } from "@/lib/programmazione/salvataggi";
 import { commessaChiusa, STATI_COMMESSA_CHIUSA } from "@/lib/campo/cantieriAperti";
 import {
-  abilitazioniDaTitoli, aggiungiMinuti, chiaveNome, personeConSquadra, completaConProposta, giornoOraRoma, proponiGiornata, type EsternoGiorno, type Intervento, type MerceGiorno, ruoloPersona, spostaGiorno, type CommessaGiorno, type Punto, type UscitaGiorno, type Giornata, type MezzoGiorno, type PersonaGiorno, type SquadraGiorno,
+  abilitazioniDaTitoli, aggiungiMinuti, chiaveNome, personeConSquadra, giornoOraRoma, proponiGiornata, type EsternoGiorno, type Intervento, type MerceGiorno, ruoloPersona, spostaGiorno, type CommessaGiorno, type Punto, type UscitaGiorno, type Giornata, type MezzoGiorno, type PersonaGiorno, type SquadraGiorno,
 } from "@/lib/programmazione/giornata";
 
 export interface FaseGiorno {
@@ -111,9 +113,11 @@ function usePersoneTutte(companyId: string | null) {
 
 /** Commesse con il cantiere aperto quel giorno, più quelle dove una squadra è prevista. */
 function useCommesseDelGiorno(companyId: string | null, giorno: string, previste: string[]) {
+  const auth = useAuth();
+  const permissions = usePermissions();
   const chiavePreviste = [...previste].sort().join(",");
   return useQuery({
-    queryKey: ["programmazione", "commesse", companyId, giorno, chiavePreviste],
+    queryKey: ["programmazione", "commesse", companyId, giorno, chiavePreviste, auth.user?.id, auth.role, auth.viewAsUserId, auth.viewAsRole, JSON.stringify(permissions)],
     queryFn: async () => {
       const [inCalendario, conSquadra] = await Promise.all([
         supabase
@@ -141,7 +145,9 @@ function useCommesseDelGiorno(companyId: string | null, giorno: string, previste
       }
       return out;
     },
-    enabled: !!companyId,
+    enabled: !!companyId && auth.effectiveCompany?.id === companyId && !!auth.user?.id && permissions.canViewOrders && !permissions.isLoading && !permissions.loadError,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
     staleTime: 60_000,
   });
 }
@@ -555,6 +561,7 @@ export function useCercaCommesse(testo: string, { enabled: requested = true, pag
 }
 
 export interface GiornataServer {
+  letturaVerificata?: boolean;
   esiste: boolean;
   stato: "bozza" | "pubblicata";
   versione: number;
@@ -571,18 +578,47 @@ export interface GiornataServer {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const dbLibero = supabase as any;
 
-export const chiaveServer = (companyId: string | null, giorno: string) => ["programmazione", "server", companyId, giorno] as const;
+async function leggiProgramma(companyId: string | null, giorno: string, signal?: AbortSignal) {
+  function leggi(nome: string) {
+    const richiesta = dbLibero.rpc(nome, { p_company_id: companyId, p_giorno: giorno });
+    return signal ? richiesta.setHeader("x-azienda-scheda", companyId!).abortSignal(signal) : richiesta;
+  }
+  const risposta = await leggi("programmazione_leggi");
+  // Solo l'errore tecnico sulle tabelle RPC-only. I dinieghi applicativi restano definitivi.
+  if (risposta.error?.code === "42501" && risposta.error.message === "permission denied for table programmazione_giornate") {
+    signal?.throwIfAborted();
+    const verificata = await leggi("programmazione_lettura_operativa");
+    if (!verificata.error && verificata.data?.letturaVerificata === true) return verificata;
+  }
+  return risposta;
+}
+
+function useAmbitoGiornata(){
+  const {user,role,viewAsRole,viewAsUserId}=useAuth();
+  return JSON.stringify([user?.id,role,viewAsRole,viewAsUserId]);
+}
+export const chiaveServer = (companyId: string | null, giorno: string, ambito?:string) => ["programmazione", "server", companyId, giorno,...(ambito?[ambito]:[])] as const;
+
+function segnalaModifica(companyId:string,giorno:string){
+  try{localStorage.setItem("programmazione:aggiornata",JSON.stringify([companyId,giorno,Date.now()]));}catch{/* storage disabilitato */}
+}
 
 /**
  * La giornata salvata nel database. `null` = il database non ha ancora la
  * programmazione (si lavora nel browser, come prima).
  */
+function accessoGiornataNegato(e: unknown) {
+  return !!e && typeof e === "object" && "code" in e &&
+    ["42501","PT401","PT403","PGRST301","PGRST302"].includes(String(e.code));
+}
+
 function useGiornataServer(companyId: string | null, giorno: string) {
+  const ambito=useAmbitoGiornata();
   return useQuery({
-    queryKey: chiaveServer(companyId, giorno),
+    queryKey: chiaveServer(companyId, giorno, ambito),
     queryFn: async (): Promise<GiornataServer | null> => {
       if (programmazioneAssente()) return null;
-      const { data, error } = await dbLibero.rpc("programmazione_leggi", { p_company_id: companyId, p_giorno: giorno });
+      const { data, error } = await leggiProgramma(companyId, giorno);
       if (error) {
         if (funzioneMancante(error)) { segnaProgrammazioneAssente(); return null; }
         throw error;
@@ -592,7 +628,7 @@ function useGiornataServer(companyId: string | null, giorno: string) {
     enabled: !!companyId,
     staleTime: 30_000,
     refetchOnWindowFocus: false,
-    retry: (n, e) => !funzioneMancante(e) && n < 2,
+    retry: (n, e) => !accessoGiornataNegato(e) && !funzioneMancante(e) && n < 2,
   });
 }
 
@@ -681,7 +717,7 @@ export function useDatiGiornata(giorno: string) {
 
   const mezzi = useMemo<MezzoGiorno[]>(
     () => (mezziQ.data ?? [])
-      .map((m) => ({ id: m.id, nome: m.nome, targa: m.targa ?? null, orderId: m.assegnato_order_id ?? null, attrezzatura: m.classe === "attrezzatura" })),
+      .map((m) => ({ id: m.id, nome: m.nome, targa: m.targa ?? null, stato:m.stato, orderId: m.assegnato_order_id ?? null, attrezzatura: m.classe === "attrezzatura" })),
     [mezziQ.data],
   );
 
@@ -689,7 +725,7 @@ export function useDatiGiornata(giorno: string) {
   const commesseQ = useCommesseDelGiorno(companyId, giorno, previste);
 
   const caricamento = oggi.isLoading || tutte.isLoading || squadreQ.isLoading || mezziQ.isLoading || commesseQ.isLoading || usciteQ.isLoading || serverQ.isLoading;
-  const errore = oggi.error || commesseQ.error || null;
+  const errore = accessoGiornataNegato(serverQ.error) ? new Error("Accesso alla giornata non consentito.") : oggi.error || commesseQ.error || null;
 
   const commesse = useMemo(() => commesseQ.data ?? [], [commesseQ.data]);
   const capiQ = useCapiCommesse(companyId, commesse.map((c) => c.id));
@@ -707,7 +743,7 @@ export function useDatiGiornata(giorno: string) {
   }, [capiQ.data, serverQ.data, personeBase]);
   /** hr_profili.id → account (solo col database: serve a «rendi capocantiere della commessa»). */
   const utenteDi = useMemo(() => new Map(Object.entries(serverQ.data?.utenti ?? {})), [serverQ.data]);
-  const server = serverQ.data ?? null;
+  const server = accessoGiornataNegato(serverQ.error) ? null : serverQ.data ?? null;
   const esterni = useMemo(() => esterniQ.data ?? [], [esterniQ.data]);
   const merce = useMemo(() => merceQ.data ?? [], [merceQ.data]);
   // `programmazione_leggi` risponde `null` solo quando la funzione non c'è.
@@ -764,15 +800,20 @@ export function conflittoDiVersione(e: unknown): boolean {
 export type StatoSalvataggio = "salvato" | "in_corso" | "errore" | "conflitto";
 
 export function useBozzaGiornata(giorno: string) {
+  const ambito=useAmbitoGiornata();
+  const {read} = useModalita();
+  const config = read.data?.attiva ? read.data : null;
+  const origine = config?.origine ?? "automatica";
   const dati = useDatiGiornata(giorno);
   const { companyId, caricamento, server, nelDatabase } = dati;
   const qc = useQueryClient();
-  const chiave = `${companyId ?? ""}:${giorno}`;
+  const chiave = `${companyId ?? ""}:${giorno}:${ambito}`;
   // La storia (annulla / rifai) sta nello stato stesso: una modifica = una voce.
   const [stato, setStato] = useState<{ chiave: string; g: Giornata; daBozza: boolean; passato: Giornata[]; futuro: Giornata[] } | null>(null);
   const [salvataggio, setSalvataggio] = useState<StatoSalvataggio>("salvato");
   const [pubblicando, setPubblicando] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const conferme = useRef(new WeakMap<Giornata,{nota:number;comando:boolean;versione:number}>());
   const daSalvare = useRef<Giornata | null>(null);
   const catena = useRef<Promise<unknown>>(Promise.resolve());
   const erroriSalvataggio = useRef(new Map<string, unknown>());
@@ -792,10 +833,28 @@ export function useBozzaGiornata(giorno: string) {
   // cancellarne l'errore o nascondere la copia di sicurezza tornando indietro.
   const salvata = (recupero || erroriVisibili.has(chiave)) && bozza ? bozza : dalServer ?? bozza;
   // Una giornata preparata solo in parte (da «fisso fino a fine lavori») si completa con la proposta.
-  const iniziale = proposta ? (salvata ? (salvata.parziale ? completaConProposta(salvata, proposta) : salvata) : proposta) : null;
+  const iniziale = inizializza(proposta, salvata, origine);
   const mia = stato?.chiave === chiave ? stato : null;
-  const giornata = mia ? mia.g : iniziale;
-  const daBozza = mia ? mia.daBozza : !!(salvata && !salvata.parziale);
+  const giornata = accessoGiornataNegato(dati.erroreServer) || dati.caricamento ? null : mia ? mia.g : iniziale;
+  // Le altre schede comunicano soltanto la data. Il contenuto si rilegge con i permessi correnti.
+  useEffect(()=>{
+    if(!companyId||!nelDatabase)return;
+    const aggiorna=(e:StorageEvent)=>{
+      if(e.key!=="programmazione:aggiornata"||!e.newValue)return;
+      try{
+        const [azienda,data]=JSON.parse(e.newValue);
+        if(azienda!==companyId)return;
+        void qc.invalidateQueries({queryKey:["programmazione","cruscotto",companyId]});
+        void qc.invalidateQueries({queryKey:["programmazione","preparata",companyId,data]});
+        if(data!==giorno||daSalvare.current||salvataggio!=="salvato"||pubblicando||leggiInAttesa(companyId,giorno)||erroriSalvataggio.current.has(chiave))return;
+        setStato(st=>st?.chiave===chiave&&!st.daBozza?null:st);
+        void qc.invalidateQueries({queryKey:chiaveServer(companyId,giorno,ambito)});
+      }catch{/* evento non pertinente */}
+    };
+    window.addEventListener("storage",aggiorna);
+    return ()=>window.removeEventListener("storage",aggiorna);
+  },[companyId,config,nelDatabase,giorno,salvataggio,pubblicando,qc,chiave,ambito]);
+  const daBozza = mia ? mia.daBozza : !!(salvata && (!salvata.parziale || origine !== "automatica"));
 
   /** Manda al database l'ultima versione, una richiesta alla volta. */
   const salvaOra = useCallback(() => {
@@ -803,18 +862,31 @@ export function useBozzaGiornata(giorno: string) {
     const g = daSalvare.current;
     daSalvare.current = null;
     if (!g || !companyId) return catena.current.then(() => { if (erroriSalvataggio.current.has(chiave)) throw erroriSalvataggio.current.get(chiave); });
-    const chiaveQ = chiaveServer(companyId, g.giorno);
-    const chiaveTentativo = `${companyId}:${g.giorno}`;
+    const chiaveQ = chiaveServer(companyId, g.giorno, ambito);
+    const chiaveTentativo = `${companyId}:${g.giorno}:${ambito}`;
     const richiesta = catena.current.then(async () => {
       setSalvataggio("in_corso");
+      const precedente=erroriSalvataggio.current.get(chiaveTentativo);
+      if(conflittoDiVersione(precedente))throw precedente;
       const prima = qc.getQueryData<GiornataServer | null>(chiaveQ);
       const pendente = leggiInAttesa(companyId, g.giorno);
       const versioneAttesa = pendente?.versione ?? prima?.versione ?? 0;
-      const { data, error } = await dbLibero.rpc("programmazione_salva", {
+      const conferma = conferme.current.get(g);
+      const { data, error } = conferma ? await dbLibero.rpc("programmazione_conferma_nota",{
+        p_company_id:companyId,p_giorno:g.giorno,p_nota:conferma.nota,p_versione:conferma.versione,p_interventi:g.interventi,p_comando:conferma.comando
+      }) : prima?.letturaVerificata ? {
+        data: (await salvaGiornate(dbLibero, companyId, [g], {versioni:{[g.giorno]:versioneAttesa}})).versioni[g.giorno],
+        error: null,
+      } : await dbLibero.rpc("programmazione_salva", {
         p_company_id: companyId, p_giorno: g.giorno, p_interventi: g.interventi, p_versione: versioneAttesa, p_completa: !g.parziale,
       });
       if (error) {
         throw error;
+      }
+      if(conferma){
+        if(!leggiInAttesa(companyId,g.giorno)) salvaBozza(companyId,g);
+        conferme.current.delete(g);
+        void qc.invalidateQueries({queryKey:["appunti",companyId],predicate:q=>q.queryKey[3]===g.giorno});
       }
       erroriSalvataggio.current.delete(chiaveTentativo);
       setErroriVisibili(x => { const out = new Map(x); out.delete(chiaveTentativo); return out; });
@@ -828,9 +900,17 @@ export function useBozzaGiornata(giorno: string) {
       // Il database ha confermato proprio la giornata a schermo: non è più una bozza da riconciliare
       // (prima restava tale fino a ricaricare la pagina, e «Riepilogo e messaggio» restava spento).
       setStato((st) => (st && st.g === g && st.daBozza ? { ...st, daBozza: false } : st));
-      void qc.invalidateQueries({ queryKey: ["programmazione", "riepilogo"] });
+      segnalaModifica(companyId,g.giorno);
+      void qc.invalidateQueries({ queryKey: ["programmazione","cruscotto",companyId] });
+      void qc.invalidateQueries({ queryKey: ["programmazione", "riepilogo", companyId] });
       void qc.invalidateQueries({ queryKey: ["programmazione", "preparata", companyId, g.giorno] });
     }).catch((error: unknown) => {
+      if(conferme.current.has(g)){
+        // Una proposta rifiutata non deve entrare nella coda di recupero delle modifiche manuali.
+        setStato(st=>st?.g===g?null:st);
+        void qc.invalidateQueries({queryKey:chiaveQ});
+        void qc.invalidateQueries({queryKey:["appunti",companyId],predicate:q=>q.queryKey[3]===g.giorno});
+      }
       erroriSalvataggio.current.set(chiaveTentativo, error);
       setErroriVisibili(x => new Map(x).set(chiaveTentativo, error));
       setSalvataggio(conflittoDiVersione(error) ? "conflitto" : "errore");
@@ -840,14 +920,14 @@ export function useBozzaGiornata(giorno: string) {
     // (in particolare Pubblica) riceve l'errore e non pubblica dati precedenti.
     catena.current = richiesta.catch((): undefined => undefined);
     return richiesta;
-  }, [companyId, qc, chiave]);
+  }, [ambito, companyId, qc, chiave]);
 
   const persisti = useCallback((g: Giornata) => {
     if (!companyId) return;
-    try {
+    if(!conferme.current.has(g)) try {
       const firma = JSON.stringify(g);
       localStorage.setItem(CHIAVE_BOZZA(companyId, g.giorno), firma);
-      if (nelDatabase) localStorage.setItem(CHIAVE_IN_ATTESA(companyId, g.giorno), JSON.stringify({ firma, versione: leggiInAttesa(companyId, g.giorno)?.versione ?? qc.getQueryData<GiornataServer | null>(chiaveServer(companyId, g.giorno))?.versione ?? 0 }));
+      if (nelDatabase) localStorage.setItem(CHIAVE_IN_ATTESA(companyId, g.giorno), JSON.stringify({ firma, versione: leggiInAttesa(companyId, g.giorno)?.versione ?? qc.getQueryData<GiornataServer | null>(chiaveServer(companyId, g.giorno, ambito))?.versione ?? 0 }));
     } catch { /* spazio pieno: resta in memoria */ }
     if (nelDatabase) {
       daSalvare.current = g;
@@ -855,9 +935,10 @@ export function useBozzaGiornata(giorno: string) {
       // diceva «Non salvato: controlla la connessione» dopo ogni modifica.
       setSalvataggio("in_corso");
       if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => { void salvaOra().catch((): void => undefined); }, 700);
+      if(conferme.current.has(g)) queueMicrotask(()=>{if(daSalvare.current===g)void salvaOra().catch((): void => undefined);});
+      else timer.current = setTimeout(() => { void salvaOra().catch((): void => undefined); }, 700);
     }
-  }, [companyId, nelDatabase, salvaOra, qc]);
+  }, [ambito,companyId, nelDatabase, salvaOra, qc]);
 
   // Uscendo dalla pagina (o cambiando giorno) l'ultima modifica non deve
   // restare nel timer dei 700 ms: si manda subito.
@@ -865,13 +946,14 @@ export function useBozzaGiornata(giorno: string) {
 
   /** `azzeraStoria`: la modifica tocca anche un altro giorno (cantiere spostato), quindi Ctrl+Z qui
    *  rimetterebbe il cantiere anche in questo giorno, creando un doppione. Si riparte da qui. */
-  const cambia = useCallback((f: (g: Giornata) => Giornata, opzioni?: { azzeraStoria?: boolean }) => {
+  const cambia = useCallback((f: (g: Giornata) => Giornata, opzioni?: { azzeraStoria?: boolean; conferma?: {nota:number;comando:boolean;versione:number} }) => {
     setStato((s) => {
       const mio = s?.chiave === chiave ? s : null;
       const base = mio ? mio.g : iniziale;
       if (!base || !companyId) return s;
       const g = f(base);
       if (g === base) return s;
+      if(opzioni?.conferma) conferme.current.set(g,opzioni.conferma);
       persisti(g);
       return { chiave, g, daBozza: true, passato: opzioni?.azzeraStoria ? [] : [...(mio?.passato ?? []), base].slice(-60), futuro: [] };
     });
@@ -911,8 +993,8 @@ export function useBozzaGiornata(giorno: string) {
     setErroriVisibili(x => { const out = new Map(x); out.delete(chiave); return out; });
     if (companyId) localStorage.removeItem(CHIAVE_IN_ATTESA(companyId, giorno));
     setSalvataggio("salvato");
-    await qc.invalidateQueries({ queryKey: chiaveServer(companyId, giorno) });
-  }, [qc, companyId, giorno, chiave]);
+    await qc.invalidateQueries({ queryKey: chiaveServer(companyId, giorno, ambito) });
+  }, [ambito,qc, companyId, giorno, chiave]);
 
   /** Pubblica: prima salva quello che manca, poi accessi e notifiche. */
   const pubblica = useCallback(async (): Promise<{ accessi: number; avvisati: number; tolti: number; senza_app: number; persone: number } | null> => {
@@ -923,23 +1005,26 @@ export function useBozzaGiornata(giorno: string) {
       // salva, agli operai arriva solo il pezzo memorizzato.
       if ((!server?.esiste || server.completa === false || recuperabile) && !daSalvare.current && !mia) daSalvare.current = giornata;
       await salvaOra();
-      const chiaveQ = chiaveServer(companyId, giorno);
+      const chiaveQ = chiaveServer(companyId, giorno, ambito);
       const versione = qc.getQueryData<GiornataServer | null>(chiaveQ)?.versione ?? 0;
-      const { data, error } = await dbLibero.rpc("programmazione_pubblica", { p_company_id: companyId, p_giorno: giorno, p_versione: versione });
+      const { data, error } = await dbLibero.rpc(config?"programmazione_pubblica_operativa":"programmazione_pubblica", { p_company_id: companyId, p_giorno: giorno, p_versione: versione });
       if (error) throw error;
       qc.setQueryData<GiornataServer | null>(chiaveQ, (x) => x ? { ...x, stato: "pubblicata", modificata_dopo: false, pubblicata_at: new Date().toISOString() } : x);
-      void qc.invalidateQueries({ queryKey: ["programmazione", "riepilogo"] });
+      segnalaModifica(companyId,giorno);
+      void qc.invalidateQueries({ queryKey: ["programmazione","cruscotto",companyId] });
+      void qc.invalidateQueries({ queryKey: ["programmazione", "riepilogo", companyId] });
       return data;
     } finally {
       setPubblicando(false);
     }
-  }, [companyId, nelDatabase, giornata, server?.esiste, server?.completa, mia, recuperabile, salvaOra, qc, giorno]);
+  }, [ambito, config, companyId, nelDatabase, giornata, server?.esiste, server?.completa, mia, recuperabile, salvaOra, qc, giorno]);
 
   /** Un altro giorno già preparato (per «Copia il giorno prima»): dal database o dal browser. */
   const leggiGiorno = useCallback(async (altro: string): Promise<Giornata | null> => {
     if (!companyId) return null;
     if (nelDatabase && !programmazioneAssente()) {
-      const { data, error } = await dbLibero.rpc("programmazione_leggi", { p_company_id: companyId, p_giorno: altro });
+      const { data, error } = await leggiProgramma(companyId, altro);
+      if (error) throw error;
       if (!error && (data as GiornataServer)?.esiste) return { giorno: altro, interventi: (data as GiornataServer).interventi, parziale: (data as GiornataServer).completa === false };
     }
     return leggiBozza(companyId, altro);
@@ -968,20 +1053,34 @@ export function useBozzaGiornata(giorno: string) {
     if (ultimaRichiestaMultipla.current?.firma !== firma) ultimaRichiestaMultipla.current = { firma, richiesta: crypto.randomUUID() };
     const richiesta = ultimaRichiestaMultipla.current;
     if (!richiesta.versioni) richiesta.versioni = opzioni.versioni ?? (await verificaGiornate(dbLibero, companyId, giornate)).versioni;
-    const esito = await salvaGiornate(dbLibero, companyId, giornate, { versioni: richiesta.versioni, richiesta: opzioni.richiesta ?? richiesta.richiesta });
+    const esito = await salvaGiornate(dbLibero, companyId, giornate, { versioni: richiesta.versioni, origineNota: opzioni.origineNota, richiesta: opzioni.richiesta ?? richiesta.richiesta });
     // Copie di sicurezza locali aggiornate soltanto dopo la conferma atomica.
-    for (const g of giornate) { salvaBozza(companyId, g); try { localStorage.removeItem(CHIAVE_IN_ATTESA(companyId, g.giorno)); } catch { /* storage non disponibile */ } void qc.invalidateQueries({ queryKey: chiaveServer(companyId, g.giorno) }); }
+    for (const g of giornate) {
+      // Una modifica locale iniziata durante la richiesta deve conservare la propria versione.
+      if(!leggiInAttesa(companyId,g.giorno)){
+        salvaBozza(companyId,g);
+        if(g.giorno===giorno&&!daSalvare.current){
+          setStato(st=>st?.chiave===chiave&&!st.daBozza?null:st);
+        }
+        const key=chiaveServer(companyId,g.giorno,ambito);
+        qc.setQueryData<GiornataServer|null>(key,old=>old&&old.versione<esito.versioni[g.giorno]?{...old,esiste:true,completa:!g.parziale,versione:esito.versioni[g.giorno],interventi:g.interventi,modificata_dopo:old.stato==="pubblicata"}:old);
+        void qc.invalidateQueries({queryKey:key});
+      }
+      void qc.invalidateQueries({queryKey:["programmazione","preparata",companyId,g.giorno]});
+    }
+    for (const g of giornate) segnalaModifica(companyId,g.giorno);
+    void qc.invalidateQueries({queryKey:["programmazione","cruscotto",companyId]});
     ultimaRichiestaMultipla.current = null;
-    void qc.invalidateQueries({ queryKey: ["programmazione", "preparata"] });
-    void qc.invalidateQueries({ queryKey: ["programmazione", "riepilogo"] });
+
+    void qc.invalidateQueries({ queryKey: ["programmazione", "riepilogo", companyId] });
     return esito;
-  }, [companyId, nelDatabase, qc, verificaBozzePendenti]);
+  }, [ambito,companyId, giorno, chiave, nelDatabase, qc, verificaBozzePendenti]);
 
   const puoAnnullare = (mia?.passato.length ?? 0) > 0;
   const puoRifare = (mia?.futuro.length ?? 0) > 0;
   const erroreDelGiorno = erroriVisibili.get(chiave);
   const statoDelGiorno = erroreDelGiorno ? (conflittoDiVersione(erroreDelGiorno) ? "conflitto" : "errore") : recupero && salvataggio !== "in_corso" ? "errore" : salvataggio;
-  return { ...dati, giornata, daBozza, cambia, ricominciaDallaProposta, salvataggio: statoDelGiorno as StatoSalvataggio, pubblica, pubblicando, ricarica, leggiGiorno, salvaAltriGiorni, verificaAltriGiorni, annulla, rifai, puoAnnullare, puoRifare };
+  return { ...dati, config, propostaAttiva:!mia && (!salvata || !!salvata.parziale) && origine==="automatica", caricamentoConfig:read.isLoading, erroreConfig:read.isError, suggerimenti: proposta?.interventi ?? [], giornata, daBozza, cambia, ricominciaDallaProposta, salvataggio: statoDelGiorno as StatoSalvataggio, pubblica, pubblicando, ricarica, leggiGiorno, salvaAltriGiorni, verificaAltriGiorni, annulla, rifai, puoAnnullare, puoRifare };
 }
 
 /**
@@ -1029,7 +1128,7 @@ export function chiaveMeteo(p: Punto): string {
  * The week only presents current, authorized native snapshots. Browser drafts
  * predate actor attribution and cannot certify a programme for another view.
  */
-export function useGiornatePreparate(companyId: string | null, giorni: string[], nelDatabase: boolean) {
+export function useGiornatePreparate(companyId: string | null, giorni: string[], nelDatabase: boolean, mensile=false) {
   const auth = useAuth();
   const permissions = usePermissions();
   const identityPending = !auth.user?.id || !companyId || permissions.isLoading;
@@ -1037,6 +1136,23 @@ export function useGiornatePreparate(companyId: string | null, giorni: string[],
   const nativeAvailable = nelDatabase && !programmazioneAssente();
   const enabled = !identityPending && !permissions.loadError && allowed && nativeAvailable;
   const authority = [auth.user?.id, auth.viewAsUserId, auth.viewAsRole, auth.role, JSON.stringify(permissions)];
+  // Il mese usa le stesse letture autorizzate della settimana, al massimo sette in parallelo.
+  const leggiLimitato = useMemo(()=>{
+    const attesa:Array<()=>void>=[];
+    let inCorso=0;
+    return async (azienda:string|null,data:string,signal:AbortSignal)=>{
+      if(inCorso>=7) await new Promise<void>(ok=>attesa.push(ok));
+      else inCorso++;
+      try {
+        signal.throwIfAborted();
+        return await leggiProgramma(azienda,data,signal);
+      } finally {
+        const prossimo=attesa.shift();
+        if(prossimo)prossimo();
+        else inCorso--;
+      }
+    };
+  },[]);
   const r = useQueries({
     queries: giorni.map((g) => ({
       queryKey: ["programmazione", "preparata", companyId, g, nelDatabase, ...authority],
@@ -1046,12 +1162,11 @@ export function useGiornatePreparate(companyId: string | null, giorni: string[],
       retry: false,
       refetchOnMount: "always" as const,
       refetchOnWindowFocus: "always" as const,
-      refetchInterval: 60_000,
+      refetchInterval: mensile?false as const:60_000,
       refetchIntervalInBackground: false,
       queryFn: async ({ signal }: { signal: AbortSignal }): Promise<(Giornata & { versione?: number }) | null> => {
         signal.throwIfAborted();
-        const { data, error } = await dbLibero.rpc("programmazione_leggi", { p_company_id: companyId, p_giorno: g })
-          .setHeader("x-azienda-scheda", companyId!).abortSignal(signal);
+        const { data, error } = await leggiLimitato(companyId, g, signal);
         signal.throwIfAborted();
         if (error) throw error;
         const snapshot = data as GiornataServer | null;

@@ -199,6 +199,7 @@ const SettingsMotiviPerdita = lazy(() => import("@/pages/azienda/settings/Settin
 const SettingsCustomFields = lazy(() => import("@/pages/azienda/settings/SettingsCustomFields"));
 const SettingsMarketingCalendars = lazy(() => import("@/pages/azienda/settings/SettingsMarketingCalendars"));
 const SettingsCalendariLavori = lazy(() => import("@/pages/azienda/settings/SettingsCalendariLavori"));
+const ModalitaOperativa = lazy(() => import("@/components/programmazione/Modalita"));
 const SettingsRapportiniCantiere = lazy(() => import("@/pages/azienda/settings/SettingsRapportiniCantiere"));
 const SettingsModelliFasi = lazy(() => import("@/pages/azienda/settings/SettingsModelliFasi"));
 const SettingsModelliPagamento = lazy(() => import("@/pages/azienda/settings/SettingsModelliPagamento"));
@@ -1430,6 +1431,7 @@ export default function CompanyRoutesContainer() {
           <Route path="sequenze" element={withCompanyPermission("canViewSettingsCustomization", <SettingsPipelines />)} />
           <Route path="calendari" element={withCompanyPermission("canViewSettingsCustomization", <SettingsMarketingCalendars />)} />
           <Route path="calendari-lavori" element={withCompanyPermission("canViewSettingsOrders", <SettingsCalendariLavori />)} />
+          <Route path="programmazione-operativa" element={withCompanyPermission("canViewSettingsOrders", <ModalitaOperativa />)} />
           <Route path="rapportini-cantiere" element={withCompanyPermission("canViewSettingsOrders", <SettingsRapportiniCantiere />)} />
           <Route path="modelli-fasi" element={withCompanyPermission("canViewSettingsOrders", <SettingsModelliFasi />)} />
           <Route path="modelli-pagamento" element={withCompanyPermission("canViewSettingsOrders", <SettingsModelliPagamento />)} />
