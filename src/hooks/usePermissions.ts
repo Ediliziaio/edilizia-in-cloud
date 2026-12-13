@@ -903,7 +903,7 @@ function usePermessiGrezzi(): Permissions {
       return () => {
         if (channel) {
           try {
-            void supabase.removeChannel(channel).catch(() => undefined);
+            void supabase.removeChannel(channel).catch((): void => { /* chiusura già avvenuta */ });
           } catch {
             /* canale già rimosso — silenzioso */
           }
