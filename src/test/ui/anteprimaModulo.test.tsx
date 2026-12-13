@@ -45,6 +45,8 @@ describe("anteprima del modulo", () => {
   it("nel PDF la copia del cliente non porta l'interno, e «mai» non esce mai", () => {
     apri();
     fireEvent.click(screen.getByRole("button", { name: /Nel PDF/ }));
+    expect(screen.queryByText("Nota del capo")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Capocantiere" }));
     expect(screen.getByText("Nota del capo")).toBeInTheDocument();
     expect(screen.getByText("Pezzi posati")).toBeInTheDocument();
     expect(screen.queryByText("Solo in app")).toBeNull();
@@ -53,4 +55,28 @@ describe("anteprima del modulo", () => {
     expect(screen.getByText("Pezzi posati")).toBeInTheDocument();
     expect(screen.getByText(/non esce mai dal gestionale/)).toBeInTheDocument();
   });
+});
+
+it("il verbale rispetta la disponibilità in campo e la checklist senza ore del rapportino", () => {
+  render(<AnteprimaModuloDialog tipo="verbale" schema={{...schema, titolo:"Collaudo posa", voci:["Controllo guarnizioni"], dal_cantiere:false}} />);
+  fireEvent.click(screen.getByRole("button", { name: /Prova il modulo/ }));
+  expect(screen.getByText(/solo in ufficio/)).toBeInTheDocument();
+  for (const name of ["In ufficio", "Nel PDF"]) {
+    fireEvent.click(screen.getByRole("button", {name}));
+    expect(screen.getByText("Collaudo posa")).toBeInTheDocument();
+    expect(screen.getByText("Controllo guarnizioni")).toBeInTheDocument();
+    expect(screen.queryByText("Ore")).toBeNull();
+    expect(screen.queryByText(/Rapportino di/)).toBeNull();
+  }
+});
+
+it("simula il dato in ufficio e nel PDF e permette di ripartire", () => {
+  apri();
+  fireEvent.change(screen.getByRole("spinbutton"), {target:{value:"42"}});
+  for (const name of ["In ufficio","Nel PDF"]) {
+    fireEvent.click(screen.getByRole("button",{name}));
+    expect(screen.getByText(/42 pz/)).toBeInTheDocument();
+  }
+  fireEvent.click(screen.getByRole("button",{name:"Ripristina esempio"}));
+  expect(screen.queryByText(/42 pz/)).toBeNull();
 });

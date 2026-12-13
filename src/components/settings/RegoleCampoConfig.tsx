@@ -1,3 +1,4 @@
+import { GuidaCampo } from "./GuidaCampo";
 import { StatoSalvataggio } from "@/components/impostazioni/StatoSalvataggio";
 /**
  * Impostazioni → Rapportini e presenze.
@@ -10,7 +11,7 @@ import { StatoSalvataggio } from "@/components/impostazioni/StatoSalvataggio";
  * Il titolo della pagina lo mette il layout delle Impostazioni. Le scelte si salvano insieme, con «Salva modifiche»
  * (il salvataggio compare in basso solo quando c’è qualcosa da salvare), e uscire con una scelta cambiata chiede conferma.
  */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ArrowUpRight, Info, Loader2, Users, CalendarDays, ListChecks, ClipboardCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -50,9 +51,9 @@ type Scheda = "compila" | "ore" | "moduli" | "voci" | "verbali" | "giornale";
 const SCHEDE: Array<{ id: Scheda; etichetta: string; soloScrivania?: boolean }> = [
   { id: "compila", etichetta: "Chi compila" },
   { id: "ore", etichetta: "Ore" },
-  { id: "moduli", etichetta: "Cosa si scrive", soloScrivania: true },
+  { id: "moduli", etichetta: "Cosa si scrive" },
   { id: "voci", etichetta: "Voci e costi", soloScrivania: true },
-  { id: "verbali", etichetta: "Verbali", soloScrivania: true },
+  { id: "verbali", etichetta: "Verbali" },
   { id: "giornale", etichetta: "Giornale" },
 ];
 const SCHEDA_DI_ANCORA: Record<string, Scheda> = {
@@ -136,6 +137,11 @@ function messaggioErroreSalvataggio(errore: unknown): string {
 }
 
 export default function RegoleCampoConfig() {
+  const { effectiveCompany } = useAuth();
+  return <RegoleAzienda key={effectiveCompany?.id} />;
+}
+
+function RegoleAzienda() {
   const t = useT();
   const { effectiveCompany, role } = useAuth();
   const permissions = usePermissions();
@@ -149,7 +155,12 @@ export default function RegoleCampoConfig() {
   const { evidenziata } = useVaiASezione(!!companyId && !isLoading && !isError && !!data);
   const { hash } = useLocation();
   const [scheda, setScheda] = useState<Scheda>(() => SCHEDA_DI_ANCORA[hash.slice(1)] ?? "compila");
-  useEffect(() => { const s = SCHEDA_DI_ANCORA[hash.slice(1)]; if (s) setScheda(s); }, [hash]);
+  const [ultimaAncora, setUltimaAncora] = useState(hash);
+  if (hash !== ultimaAncora) {
+    setUltimaAncora(hash);
+    const destinazione = SCHEDA_DI_ANCORA[hash.slice(1)];
+    if (destinazione) setScheda(destinazione);
+  }
   const pannello = (id: Scheda) => (scheda === id ? "space-y-4" : "hidden");
 
   // Le modifiche non ancora salvate: si parte da ciò che c'è, si salva a richiesta. La bozza è di UN'azienda: se si cambia
@@ -159,7 +170,7 @@ export default function RegoleCampoConfig() {
   const salvate = data?.regole ?? REGOLE_COME_OGGI;
   const regole = bozza ?? salvate;
   const modificato = bozza != null && (
-    bozza.chiCompila !== salvate.chiCompila ||
+    !data?.sceltaFatta || bozza.chiCompila !== salvate.chiCompila ||
     bozza.oreDalle !== salvate.oreDalle ||
     bozza.avvisoScostamentoMinuti !== salvate.avvisoScostamentoMinuti ||
     bozza.giorniIndietro !== salvate.giorniIndietro ||
@@ -177,19 +188,28 @@ export default function RegoleCampoConfig() {
   const inCorso = salva.isPending || !!statoRapportino?.inCorso || !!statoVerbale?.inCorso;
   const daSalvare = modificato || modelliCambiati.length > 0;
   const annulla = () => { setBozzaAzienda(null); modelliCambiati.forEach((m) => m.annulla()); };
-  useSettingsDraftGuard(modificato || salva.isPending);
+  useSettingsDraftGuard(daSalvare || inCorso);
 
-  const salvaModelli = async () => {
-    let tutti = true;
-    for (const m of modelliCambiati) tutti = (await m.salva()) && tutti;
-    if (tutti) toast.success(t("Impostazioni salvate"));
-  };
   const conferma = () => {
     if (!puoModificare || !companyId || !data || !daSalvare || inCorso) return;
-    if (!modificato) { void salvaModelli(); return; }
-    salva.mutate(regole, {
-      onSuccess: () => { setBozzaAzienda((precedente) => precedente?.companyId === companyId ? null : precedente); void salvaModelli(); },
-      onError: (errore) => toast.error(t(messaggioErroreSalvataggio(errore))),
+    const onError = (errore: unknown) => toast.error(t(messaggioErroreSalvataggio(errore)));
+    const fine = () => { setBozzaAzienda(null); toast.success(t("Impostazioni salvate")); };
+    if (!modelliCambiati.length) {
+      salva.mutate(regole, { onSuccess: fine, onError });
+      return;
+    }
+    const modelli: import("@/hooks/useRegoleCampo").ModelloDaSalvare[] = [];
+    for (const stato of modelliCambiati) {
+      const modello = stato.prepara();
+      if (!modello) { setScheda(stato === statoRapportino ? "moduli" : "verbali"); return; }
+      modelli.push(modello);
+    }
+    salva.pacchetto.mutate({ regole: modificato ? regole : null, modelli }, {
+      onError,
+      onSuccess: ({ ids }) => {
+        for (const m of modelli) (m.tipo === "rapportino" ? statoRapportino : statoVerbale)?.confermato(ids[m.tipo]);
+        fine();
+      },
     });
   };
 
@@ -232,6 +252,7 @@ export default function RegoleCampoConfig() {
       )}
       {!permissions.isLoading && !puoModificare && <AvvisoSolaLetturaImpostazioni permesso="Configurazione Ordini" />}
 
+      {puoModificare && <GuidaCampo regole={regole} applica={cambia} disabled={inCorso} riepilogo={r => inPratica(r, t)} />}
       <div role="tablist" aria-label={t("Argomenti")} className="flex min-w-0 max-w-full gap-1 overflow-x-auto border-b">
         {SCHEDE.filter((x) => !(mobile && x.soloScrivania)).map((x) => (
           <button key={x.id} type="button" role="tab" aria-selected={scheda === x.id} onClick={() => setScheda(x.id)}
@@ -498,9 +519,9 @@ export default function RegoleCampoConfig() {
         </details>
       </div>
 
-      <div className={pannello("moduli")}><ModuliCantiereConfig tipo="rapportino" onStato={setStatoRapportino} evidenziate={{ parti: evidenziata === "parti", "campi-propri": evidenziata === "campi-propri" }} /></div>
+      <div className={pannello("moduli")}><ModuliCantiereConfig bloccatoDaPagina={inCorso} tipo="rapportino" onStato={setStatoRapportino} evidenziate={{ parti: evidenziata === "parti", "campi-propri": evidenziata === "campi-propri" }} /></div>
       <div className={pannello("voci")}><div id="voci-rapportino"><VociRapportinoConfig /></div></div>
-      <div className={pannello("verbali")}><ModuliCantiereConfig tipo="verbale" onStato={setStatoVerbale} evidenziate={{ verbali: evidenziata === "verbali" }} /></div>
+      <div className={pannello("verbali")}><ModuliCantiereConfig bloccatoDaPagina={inCorso} tipo="verbale" onStato={setStatoVerbale} evidenziate={{ verbali: evidenziata === "verbali" }} /></div>
     </div>
   );
 }

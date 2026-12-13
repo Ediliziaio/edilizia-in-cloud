@@ -1,5 +1,5 @@
 import { normalizzaTesto, normalizzaUnita } from "./generaDistinta";
-import { contenutoConfezione, convertiInConfezioni, nomiInConflitto, type MaterialeCollegato, type VoceMagazzino } from "./collegaArticoli";
+import { codiceStockDiverso, contenutoConfezione, convertiInConfezioni, nomiInConflitto, type MaterialeCollegato, type VoceMagazzino } from "./collegaArticoli";
 import { ODA_STATI_EMESSI } from "@/lib/odaStatus";
 import type { ProcurementCoverage } from "@/lib/orders/materialProcurement";
 import type { OrigineRiga } from "./generaDistinta";
@@ -119,12 +119,17 @@ export function pianoAcquisti(materiali: MaterialeCollegato[], c: ContestoAcquis
     const giacenze: AcquistoPianificato["giacenze"] = [];
     const codice = m.collegamento?.tipo === "articolo" ? c.codiciArticoli?.[m.collegamento.id]?.trim().toUpperCase() : null;
     const nome = normalizzaTesto([m.descrizione, m.specifiche].filter(Boolean).join(" "));
-    const candidati = [...(perNome.get(nome) ?? []), ...(codice ? perCodice.get(codice) ?? [] : [])];
+    const candidati = [...(codice ? perCodice.get(codice) ?? [] : []), ...(perNome.get(nome) ?? [])];
     const quote = new Map<string, number>();
     const esterno = (v: VoceMagazzino) => !!v.deposito?.linked_order_id && v.deposito.linked_order_id !== c.orderId;
     let trasferibile = 0;
     if (!incompleto) for (const stock of candidati.sort((a,b) => Number(esterno(a)) - Number(esterno(b)))) {
       if (quote.has(stock.id)) continue;
+      if (codiceStockDiverso(codice, stock)) {
+        const avviso = "Giacenza omonima con codice diverso esclusa. Verifica eventuali sostituzioni.";
+        if (!avvisi.includes(avviso)) avvisi.push(avviso);
+        continue;
+      }
       if (stock.warehouse_id && (!stock.deposito?.is_active || stock.deposito.company_id !== c.companyId)) {
         incompleto = true;
         avvisi.push("Deposito da verificare");

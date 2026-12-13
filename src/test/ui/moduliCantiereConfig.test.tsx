@@ -396,3 +396,24 @@ describe("Quando si usa questo modulo", () => {
     expect(within(apri()).getByText(/Vince la regola più precisa/)).toBeInTheDocument();
   });
 });
+
+it("nelle impostazioni integrate il telefono può provare un modello senza salvarlo", () => {
+  stato.mobile = true;
+  render(<ModuliCantiereConfig tipo="rapportino" onStato={vi.fn()} />);
+  expect(screen.getByText("Dati di esempio")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"In ufficio"}));
+  expect(screen.getByText(/Operatore di esempio/)).toBeInTheDocument();
+  expect(stato.salva).not.toHaveBeenCalled();
+});
+
+it("riordina le voci del verbale senza perdere le precedenti e prepara un unico salvataggio", async () => {
+  stato.verbale = [modulo({id:"v1",tipo:"verbale", nome:"Consegna",schema:{...SCHEMA_COME_OGGI,voci:["Vetri","Maniglie"]}})];
+  let prepara: (()=>unknown) | undefined;
+  render(<ModuliCantiereConfig tipo="verbale" onStato={s=>{prepara=s.prepara;}} />);
+  fireEvent.click(screen.getByRole("button",{name:"Apri il modello Consegna"}));
+  expect(screen.getByRole("button",{name:"Sposta su la voce 1"})).toBeDisabled();
+  fireEvent.click(screen.getByRole("button",{name:"Sposta su la voce 2"}));
+  expect(screen.getByLabelText("Voce 1")).toHaveValue("Maniglie");
+  await waitFor(()=>expect(prepara?.()).toMatchObject({id:"v1",tipo:"verbale",schema:{voci:["Maniglie","Vetri"]}}));
+  expect(stato.salva).not.toHaveBeenCalled();
+});

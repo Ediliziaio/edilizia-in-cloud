@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { anticipoMateriale, pianoAcquisti, type ContestoAcquisti } from "@/lib/distinta/pianoAcquisti";
-import { collegaMateriali, convertiInConfezioni, rigaDaSalvare, type MaterialeCollegato } from "@/lib/distinta/collegaArticoli";
+import { inMagazzino, collegaMateriali, convertiInConfezioni, rigaDaSalvare, type MaterialeCollegato } from "@/lib/distinta/collegaArticoli";
 import { generaDistinta } from "@/lib/distinta/generaDistinta";
 
 const materiale = (key: string, quantita = 100, fase = "f1"): MaterialeCollegato => ({
@@ -140,5 +140,35 @@ describe("Copertura per deposito", () => {
     for (const voce of [stock({ warehouse_id: "ignoto" }), sito("a")]) {
       expect(pianoAcquisti([materiale("x")], contesto({ ...base, companyId: "altra", magazzino: [voce] }))[0].nuovoOrdine).toBeNull();
     }
+  });
+});
+
+describe("rettifiche al piano operativo", () => {
+  it("43 · un omonimo con codice diverso non copre il materiale selezionato", () => {
+    const m: MaterialeCollegato = {...materiale("m1"),collegamento:{tipo:"articolo",id:"a1",nome:"Cemento",fonte:"scelto",prezzo:5,unita:"kg",supplier_id:null}};
+    const magazzino = [stock({id:"sostituto",internal_code:"CEM-B",quantity_available:100}), stock({internal_code:"cem-a"})];
+    const [r] = pianoAcquisti([m],contesto({codiciArticoli:{a1:"CEM-A"},magazzino}));
+    expect(inMagazzino(m,magazzino,"CEM-A")?.disponibile).toBe(30);
+    expect(inMagazzino(m,magazzino,"CEM-C")).toBeNull();
+    expect(r.giacenze).toEqual([{id:"w1",quantita:30}]);
+    expect(r.daComprare).toBe(70);
+    expect(r.avvisi.join(" ")).toMatch(/codice diverso/i);
+    expect(m.quantita_calcolata).toBe(100);
+  });
+  it("73 · il consumo di scorta già assegnata non crea un riordino", () => {
+    const m = materiale("m1");
+    const esistente = {id:"oi1",chiave_materiale:"m1",stock_item_id:"w1",quantity:100};
+    const [prima] = pianoAcquisti([m],contesto({esistenti:[{...esistente,quantity_reserved:100}],magazzino:[stock({quantity_available:0})]}));
+    const [dopo] = pianoAcquisti([m],contesto({esistenti:[{...esistente,quantity_reserved:0,auto_deducted:true}],magazzino:[]}));
+    expect([prima.nuovoOrdine,dopo.nuovoOrdine]).toEqual([0,0]);
+  });
+  it("74 · un extra futuro usa solo la disponibilità residua e lascia intatto il computo", () => {
+    const iniziale = materiale("m1",100);
+    const copia = structuredClone(iniziale);
+    const c = contesto({magazzino:[stock({quantity_available:105})],fasi:[{id:"f1",start_date:"2027-03-01"},{id:"f2",start_date:"2027-04-01"}]});
+    const [extra,base] = pianoAcquisti([materiale("extra",15,"f2"),iniziale],c);
+    expect(base.nuovoOrdine).toBe(0);
+    expect(extra).toMatchObject({daMagazzino:5,nuovoOrdine:10,dataServe:"2027-04-01"});
+    expect(iniziale).toEqual(copia);
   });
 });
