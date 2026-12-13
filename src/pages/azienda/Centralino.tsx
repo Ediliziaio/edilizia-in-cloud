@@ -1,3 +1,4 @@
+import { CentralinoInterni } from "@/components/telephony/CentralinoInterni";
 import { SilvioAssistanceActivities } from "@/components/silvio/SilvioAssistanceActivities";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
@@ -43,13 +44,14 @@ import {
   CentralinoStats,
 } from "@/components/telephony/CentralinoMonitor";
 import { CentralinoRules } from "@/components/telephony/CentralinoRules";
-import { Activity, ChartColumn, Clock3, Inbox } from "lucide-react";
+import { Users, Activity, ChartColumn, Clock3, Inbox } from "lucide-react";
 const PAD = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"];
 const SEZIONI = [
   { id: "oggi", label: "Da gestire", icon: Inbox },
   { id: "live", label: "In diretta", icon: Activity },
   { id: "chiamate", label: "Storico", icon: List },
   { id: "richiami", label: "Richiami", icon: PhoneOutgoing },
+  { id: "interni", label: "Interni", icon: Users },
   { id: "telefono", label: "Telefono", icon: Grid3X3 },
   { id: "linee", label: "Linee e AI", icon: Settings2 },
   { id: "regole", label: "Regole", icon: Clock3 },
@@ -137,6 +139,7 @@ export default function Centralino() {
         </div>
         {canViewCalls && (
           <>
+            <TabsContent value="interni" className="mt-4"><CentralinoInterni /></TabsContent>
             <TabsContent value="live" className="mt-4">
               <CentralinoLive />
             </TabsContent>
