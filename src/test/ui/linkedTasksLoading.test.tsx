@@ -3,6 +3,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { LinkedTasks } from "@/components/tasks/LinkedTasks";
 const m = vi.hoisted(() => ({
   from: vi.fn(),
+  edit: vi.fn(),
   queryFn: null as null | (() => Promise<unknown>),
   error: false,
   loading: false,
@@ -18,7 +19,7 @@ vi.mock("@/contexts/AuthContext", () => ({
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { from: m.from },
 }));
-vi.mock("@/components/tasks/TaskDialog", () => ({ TaskDialog: (): null => null }));
+vi.mock("@/components/tasks/TaskDialog", () => ({ TaskDialog: ({ open, task }: { open: boolean; task: unknown }): null => { if (open) m.edit(task); return null; } }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: (config: { queryFn: () => Promise<unknown> }) => {
     m.queryFn = config.queryFn;
@@ -166,4 +167,17 @@ describe("Attività nella commessa: una riga sola finché non ce ne sono (06/10/
     compatta(); await expect(m.mutationFn!({id: "task", completed: true})).rejects.toThrow("Attività non aggiornata");
     expect(q.eq).toHaveBeenCalledWith("company_id", "company"); expect(q.eq).toHaveBeenCalledWith("order_id", "order");
   });
+});
+
+it("passa al modulo anche la versione, l’area, la stima e la ricorrenza", () => {
+  const item = {
+    id: "task", title: "Verifica consegne", status: "da_fare", priority: "normale",
+    ufficio_id: "area", activity_scope: "ufficio", estimated_hours: 3, completed_at: null as null,
+    is_recurring: true, recurrence_rule: "weekly", recurrence_end_date: "2027-01-30",
+    updated_at: "2026-12-10T12:00:00Z",
+  };
+  m.tasks = [item];
+  show();
+  fireEvent.click(screen.getByRole("button", { name: item.title }));
+  expect(m.edit).toHaveBeenCalledWith(expect.objectContaining(item));
 });

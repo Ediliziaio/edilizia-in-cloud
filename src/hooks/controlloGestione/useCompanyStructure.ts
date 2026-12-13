@@ -42,6 +42,7 @@ export function useCompanyStructure(enabled = true) {
           // Anche i variabili senza commessa: non entrano nella quota mensile, ma
           // vanno contati fra quelli «da attribuire», o spariscono dal conto economico.
           .is("order_id", null)
+          .is("annullato_il", null)
           // Un costo fisso già finito non pesa più sulla struttura (stesso filtro di useMarginData).
           .or(`recurrence_end_date.is.null,recurrence_end_date.gte.${new Date().toLocaleDateString("en-CA")}`)
           .order("id").range(da, a)),

@@ -8,6 +8,21 @@ export const puc = {
 };
 export const riferimentiEsterni = [
   [
+    "Camera di commercio di Bergamo",
+    "https://bg.camcom.it/informazione-economica/statistica-e-prezzi/prezzi-informativi-delle-opere-edili",
+    "Opere edili. Verificare abbonamento e diritti di importazione.",
+  ],
+  [
+    "Camera di commercio di Modena",
+    "https://www.mo.camcom.it/tutela-legalita-mercato/prezzi-informativi-delle-opere-edili-in-modena",
+    "Prezzi informativi provinciali. Solo consultazione.",
+  ],
+  [
+    "Comune di Venezia",
+    "https://www.comune.venezia.it/it/prezzari",
+    "Prezzari comunali. Verificare edizione e licenza prima del riuso.",
+  ],
+  [
     puc.nome,
     puc.url_fonte,
     "PDF ufficiale. La tabella XLSX contiene la trascodifica, non i prezzi.",

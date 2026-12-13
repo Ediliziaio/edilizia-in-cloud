@@ -40,7 +40,7 @@ beforeAll(async () => {
     grant select on moduli_cantiere,campo_regole_azienda to authenticated;
     ${reg.slice(reg.indexOf("create or replace function public.campo_regole_azienda_leggi("),reg.indexOf("revoke all on function public.campo_regole_azienda_salva("))}
     ${mod.slice(mod.indexOf("create or replace function public.moduli_cantiere_salva("),mod.indexOf("revoke all on function public.moduli_cantiere_salva("))}
-    ${sql("20291213150000_salva_configurazione_campo")}
+    ${sql("20291213150100_salva_configurazione_campo")}
   `);
 });
 beforeEach(async () => { await db.exec("reset role; truncate moduli_cantiere,campo_regole_azienda; set role authenticated;"); });

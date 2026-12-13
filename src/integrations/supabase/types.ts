@@ -159620,6 +159620,22 @@ export type Database = {
         Args: { p_autore: string; p_tipo: string }
         Returns: boolean
       }
+      registro_accesso: { Args: { p_company: string }; Returns: boolean }
+      registro_configura: {
+        Args: { p_company: string; p_salva?: boolean; p_destinatario?: string | null; p_giornaliero?: boolean }
+        Returns: Json
+      }
+      attivita_registro_giorno: {
+        Args: {
+          p_company: string
+          p_day: string
+          p_person?: string | null
+          p_area?: string
+          p_search?: string
+          p_offset?: number
+        }
+        Returns: Json
+      }
       attivita_prendi_in_carico: {
         Args: { p_rilascia?: boolean; p_task: string }
         Returns: string

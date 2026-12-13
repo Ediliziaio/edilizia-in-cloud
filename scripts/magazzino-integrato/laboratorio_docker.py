@@ -131,7 +131,7 @@ def sequenza():
         qa.must(lab.estratto(20281028150000,82,85))
         demo2_snapshot.carica(qa)
     lotto = "\n".join(lab.estratto(20291213145000 + i * 100) for i in range(9))
-    lotto += "\n" + lab.estratto(20291213150000) + lab.estratto(20291213151000) + lab.estratto(20291213152000) + lab.estratto(20291213153000) + lab.estratto(20291213154000) + lab.estratto(20291213155000)
+    lotto += "\n" + lab.estratto(20291213150100) + lab.estratto(20291213151000) + lab.estratto(20291213152000) + lab.estratto(20291213153000) + lab.estratto(20291213154000) + lab.estratto(20291213155000)
     verifica = """select count(*) from pg_proc where pronamespace='public'::regnamespace and proname in
         ('warehouse_salva_scheda_articolo','campo_configurazione_salva','listino_da_ricezione','saldi_materiali_cantiere')"""
     prima = impronte()

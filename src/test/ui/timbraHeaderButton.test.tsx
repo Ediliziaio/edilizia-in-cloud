@@ -15,6 +15,7 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ role: state.ruolo }
 const state = vi.hoisted(() => ({
   profilo: null as Record<string, unknown> | null,
   ruolo: "company_admin" as string,
+  errore: false,
   mutate: vi.fn(),
 }));
 vi.mock("@/hooks/useTimbratura", async () => {
@@ -23,8 +24,8 @@ vi.mock("@/hooks/useTimbratura", async () => {
     calcolaOreLavorate: vero.calcolaOreLavorate,
     riepilogoMese: vero.riepilogoMese,
     useMyHrProfilo: () => ({ data: state.profilo, isLoading: false }),
-    useMyTodayTimbrature: () => ({ data: [] as unknown[], isLoading: false }),
-    useMyTimbratureMese: () => ({ data: [] as unknown[], isLoading: false }),
+    useMyTodayTimbrature: () => ({ data: [] as unknown[], isLoading: false, isError: state.errore }),
+    useMyTimbratureMese: () => ({ data: [] as unknown[], isLoading: false, isError: state.errore }),
     useTimbra: () => ({ mutate: state.mutate, isPending: false }),
   };
 });
@@ -38,6 +39,7 @@ vi.mock("@/hooks/useMyCedolini", () => ({
 const mostra = () => render(<MemoryRouter><TimbraHeaderButton /></MemoryRouter>);
 
 beforeEach(() => {
+  state.errore = false;
   state.mutate.mockReset();
   state.ruolo = "company_admin";
   state.profilo = { id: "p1", nome: "Florin", cognome: "Rossi", ore_giornaliere: 8, ferie_residue: 12, permessi_residui_ore: 16, rol_residuo_ore: 8 };
@@ -88,9 +90,26 @@ describe("Timbra nella barra in alto", () => {
     expect(screen.queryByText("Il mio stato")).not.toBeInTheDocument();
   });
 
-  it("chi non ha un profilo HR non vede il bottone", () => {
+  it("senza profilo mantiene il menu e i cedolini ma non consente una timbratura", async () => {
     state.profilo = null;
-    const { container } = mostra();
-    expect(container).toBeEmptyDOMElement();
+    state.ruolo = "company_staff";
+    mostra();
+    fireEvent.click(screen.getByRole("button",{name:"Il mio stato"}));
+    expect(screen.getByText("Nessun profilo HR attivo")).toBeInTheDocument();
+    expect(screen.queryByText("Entrata")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("Cedolini e contributi"));
+    expect(await screen.findByText("Pagina cedolini")).toBeInTheDocument();
+  });
+  it("un errore nella lettura delle ore non suggerisce una seconda entrata", () => {
+    state.errore = true;
+    mostra();
+    fireEvent.click(screen.getByRole("button",{name:"Il mio stato"}));
+    expect(screen.getByText("Riprova")).toBeInTheDocument();
+    expect(screen.queryByText("Entrata")).not.toBeInTheDocument();
+  });
+  it("senza profilo e senza ruolo personale il menu resta nascosto", () => {
+    state.profilo = null;
+    state.ruolo = "call_center";
+    expect(mostra().container).toBeEmptyDOMElement();
   });
 });

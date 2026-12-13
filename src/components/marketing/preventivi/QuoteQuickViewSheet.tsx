@@ -14,8 +14,6 @@ import {
 } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import { toast } from "sonner";
-import { duplicaPreventivo } from "@/lib/quotes/duplicaPreventivo";
-import { avvisoSchedeNonAllegate } from "@/lib/quotes/allegatiPreventivo";
 import { QUOTE_STATUS_CONFIG, type QuoteStatus } from "@/lib/quoteStatus";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { RIGHE_SENZA_COSTO } from "@/hooks/usePreventivoCosti";
@@ -68,14 +66,9 @@ export function QuoteQuickViewSheet({ quoteId, open, onOpenChange }: Props) {
     if (!quoteId || !companyId || duplicando) return;
     setDuplicando(true);
     try {
-      const { id: nuovoId, nonAllegate } = await duplicaPreventivo(quoteId, companyId, { comeRevisione: false });
-      const avviso = avvisoSchedeNonAllegate(nonAllegate);
-      if (avviso) {
-        toast.warning(t("Preventivo duplicato: {conteggio}", { conteggio: String(avviso.conteggio ?? "") }), { description: avviso.descrizione, duration: 10000 });
-      } else {
-        toast.success(t("Preventivo duplicato"), { description: t("La copia parte in bozza: aprila e adattala.") });
-      }
-      navigate(`/azienda/marketing/preventivi/${nuovoId}/modifica`);
+      const { copiaInComputo } = await import("@/lib/quotes/copiaInComputo");
+      const percorso = await copiaInComputo(quoteId, companyId);
+      if (percorso) navigate(percorso);
     } catch (e) {
       toast.error(t("Duplicazione non riuscita"), { description: messaggioErrore(e) });
     } finally {

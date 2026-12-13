@@ -129,18 +129,19 @@ export function usePrezzarioCapitoli(fonteId: string | null | undefined) {
 export const PREZZARIO_PAGE_SIZE = 100;
 export interface PaginaPrezzario { voci: PrezzarioVoce[]; totale: number }
 export interface FiltroPaginaPrezzario {
-  fonteId: string | null; search?: string; capitoliIds?: string[]; pagina?: number;
+  fonteId: string | null; search?: string; capitoliIds?: string[]; pagina?: number; prefissoCodice?: string;
 }
 
 /** Filtra PRIMA di paginare: nessun capitolo dipende più dalle prime 500 righe. */
-export function usePrezzarioVociPagina({ fonteId, search = "", capitoliIds, pagina = 0 }: FiltroPaginaPrezzario) {
+export function usePrezzarioVociPagina({ fonteId, search = "", capitoliIds, pagina = 0, prefissoCodice }: FiltroPaginaPrezzario) {
   const term = termineDiRicerca(search);
   return useQuery<PaginaPrezzario>({
-    queryKey: ["prezzario", "pagina", fonteId, term, capitoliIds, pagina],
+    queryKey: ["prezzario", "pagina", fonteId, term, capitoliIds, pagina, prefissoCodice],
     enabled: Boolean(fonteId),
     staleTime: 5 * 60 * 1000,
     queryFn: async ({ signal }) => {
       let q = sb().from("prezzario_voce").select("*", { count: "exact" }).eq("fonte_id", fonteId);
+      if (prefissoCodice) q = q.like("codice", prefissoCodice + "%");
       if (capitoliIds?.length) q = q.in("capitolo_id", capitoliIds);
       if (term) q = q.or(`codice.ilike.%${term}%,descrizione.ilike.%${term}%`);
       const { data, error, count } = await q.order("ordine").order("id")

@@ -114,3 +114,45 @@ it("propone solo il prezzo univoco della propria azienda, previa scelta esplicit
     provenienza_prezzo: { origin: "company", manualOverride: false },
   });
 });
+
+it("confronta il tempo con la struttura senza sommare due volte le spese", () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Modelli
+        company="azienda-A"
+        items={[]}
+        iva={22}
+        politica={{
+          minimo: 18,
+          obiettivo: 30,
+          riserva: 0,
+          struttura: 8,
+          sconto: 0,
+        }}
+        struttura={{
+          fixedCostsMonthly: 1000,
+          officeSalariesMonthly: 2000,
+          monthlyStructure: 3000,
+          directLaborSalariesMonthly: 4000,
+          activeOrders: 2,
+          monthlyPerActiveOrder: 1500,
+          daAttribuire: { righe: 0, totale: 0 },
+          giaContati: { righe: 0, totale: 0 },
+        }}
+        chiudi={() => {}}
+        aggiungi={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  const prima = screen.getByText(/Margine diretto/).textContent;
+  expect(screen.getByText(/Quota per durata/).textContent).toMatch(
+    /1\.?500,00/,
+  );
+  fireEvent.change(screen.getByLabelText("Durata prevista in mesi"), {
+    target: { value: "2" },
+  });
+  expect(screen.getByText(/Quota per durata/).textContent).toMatch(
+    /3\.?000,00/,
+  );
+  expect(screen.getByText(/Margine diretto/).textContent).toBe(prima);
+});
