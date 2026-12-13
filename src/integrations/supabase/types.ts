@@ -159614,6 +159614,11 @@ export type Database = {
         Args: { p_autore: string; p_tipo: string }
         Returns: boolean
       }
+      registro_accesso: { Args: { p_company: string }; Returns: boolean }
+      registro_configura: {
+        Args: { p_company: string; p_salva?: boolean; p_destinatario?: string | null; p_giornaliero?: boolean }
+        Returns: Json
+      }
       attivita_registro_giorno: {
         Args: {
           p_company: string

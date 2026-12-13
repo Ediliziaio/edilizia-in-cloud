@@ -1597,7 +1597,7 @@ export default function AttivitaStaff() {
 const RegistroGiornata = lazy(() => import("@/components/attivita/RegistroGiornata"));
 
 function AttivitaAzienda({ companyId }: { companyId: string }) {
-  const { role } = useAuth();
+  const { role, user } = useAuth();
   const t = useT();
   const isAdmin = role === "company_admin";
   // La Regia è lo strumento "di team": la vede l'admin e chi ha il permesso
@@ -1607,27 +1607,38 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
   const seesRegia = isAdmin || canViewTeamTasks;
   const vedeEccezioni = isAdmin || canViewOrders || canManageSuppliers || canManagePayments;
   const [searchParams, setSearchParams] = useSearchParams();
+  const accesso = useQuery({
+    queryKey: ["registro-accesso", companyId, user?.id, role],
+    enabled: role === "company_staff" && !!user?.id,
+    gcTime: 0, retry: false, refetchInterval: 60000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("registro_accesso", { p_company: companyId });
+      return !error && data === true;
+    },
+  });
+  const delegato = role === "company_staff" && accesso.data === true;
   const requestedTab = searchParams.get("tab") || "attivita";
   const allowedTabs = isAdmin
     ? ["attivita", "regia", "registro"]
     : seesRegia
       ? ["attivita", "regia", "timbrature", "ferie", "cedolini"]
       : ["attivita", "timbrature", "ferie", "cedolini"];
+  if (delegato) allowedTabs.push("registro");
   if (vedeEccezioni) allowedTabs.push("eccezioni");
   const activeTab = allowedTabs.includes(requestedTab) ? requestedTab : "attivita";
-  const layoutSchede = allowedTabs.length === 6 ? "grid-cols-6 max-w-3xl lg:w-[40rem]"
+  const layoutSchede = delegato ? "grid-cols-3 sm:grid-cols-4 max-w-3xl" : allowedTabs.length === 6 ? "grid-cols-6 max-w-3xl lg:w-[40rem]"
     : allowedTabs.length === 5 ? "grid-cols-5 max-w-2xl lg:w-[36rem]"
     : "grid-cols-4 max-w-xl lg:w-[30rem]";
 
   useEffect(() => {
-    if (requestedTab === activeTab || (requestedTab === "eccezioni" && permessiInCaricamento)) return;
+    if ((requestedTab === "registro" && !isAdmin && (!role || accesso.isFetching)) || requestedTab === activeTab || (requestedTab === "eccezioni" && permessiInCaricamento)) return;
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       if (activeTab === "attivita") next.delete("tab");
       else next.set("tab", activeTab);
       return next;
     }, { replace: true });
-  }, [activeTab, requestedTab, permessiInCaricamento, setSearchParams]);
+  }, [activeTab, requestedTab, accesso.isFetching, role, isAdmin, permessiInCaricamento, setSearchParams]);
 
   const handleTabChange = (tab: string) => {
     setSearchParams((prev) => {
@@ -1664,6 +1675,7 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
             <TabsTrigger value="timbrature" className="gap-1 sm:gap-1.5 text-[11px] sm:text-xs py-2 sm:py-1 px-1 sm:px-3"><Clock className="h-4 w-4 sm:h-3.5 sm:w-3.5" /><span className="truncate">{t("Timbra")}</span></TabsTrigger>
             <TabsTrigger value="ferie" className="gap-1 sm:gap-1.5 text-[11px] sm:text-xs py-2 sm:py-1 px-1 sm:px-3"><Palmtree className="h-4 w-4 sm:h-3.5 sm:w-3.5" /><span className="truncate">{t("Ferie")}</span></TabsTrigger>
             <TabsTrigger value="cedolini" className="gap-1 sm:gap-1.5 text-[11px] sm:text-xs py-2 sm:py-1 px-1 sm:px-3"><Receipt className="h-4 w-4 sm:h-3.5 sm:w-3.5" /><span className="truncate">{t("Cedolini")}</span></TabsTrigger>
+            {delegato && <TabsTrigger value="registro" className="text-xs">{t("Registro")}</TabsTrigger>}
             {vedeEccezioni && (
               <TabsTrigger value="eccezioni" className="gap-1 sm:gap-1.5 text-[11px] sm:text-xs py-2 sm:py-1 px-1 sm:px-3"><AlertCircle className="hidden h-3.5 w-3.5 sm:block" /><span className="truncate">{t("Eccezioni")}</span></TabsTrigger>
             )}
@@ -1676,9 +1688,9 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
             <EccezioniOperative companyId={companyId} />
           </TabsContent>
         )}
-        {isAdmin && (
+        {(isAdmin || delegato) && (
           <TabsContent value="registro" className="mt-4">
-            <Suspense fallback={<TabFallback />}><RegistroGiornata companyId={companyId} /></Suspense>
+            <Suspense fallback={<TabFallback />}><RegistroGiornata key={companyId + user?.id} companyId={companyId} /></Suspense>
           </TabsContent>
         )}
         {seesRegia && (

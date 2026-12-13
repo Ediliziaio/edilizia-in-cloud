@@ -34,9 +34,16 @@ export async function database() {
     create table os360_local_activity(company_id uuid,actor_id uuid,task_id uuid,payload jsonb);
     grant insert on os360_local_activity to authenticated;
     ${migration("20290824100000_attivita_elenco_pagina")}
-    ${migration("20291213120000_attivita_registro_giorno")}
+
     update profiles set first_name='Collaudo',last_name='Locale' where id='${ACTOR}';
     insert into profiles values ('${uuid(1)}','${COMPANY}','Giulia','Riva'), ('${uuid(2)}','${COMPANY}','Luca','Serra'), ('${uuid(3)}','${COMPANY}','Paolo','Conti');
+    create table companies(id uuid primary key);
+    insert into companies values ('${COMPANY}');
+    alter table profiles add column is_blocked boolean default false, add column deleted_at timestamptz, add column email text;
+    create table user_roles(user_id uuid,role text);
+    insert into user_roles select id,case when id='${ACTOR}' then 'company_admin' else 'company_staff' end from profiles;
+    create table notifications(id uuid default gen_random_uuid(),created_at timestamptz default now(),is_read boolean default false,is_dismissed boolean default false,company_id uuid,user_id uuid,type text,title text,body text,action_url text);
+    ${migration("20291213120000_attivita_registro_giorno").split("select cron.schedule")[0]}
     set local timezone='Europe/Rome';
     select set_config('test.user','${uuid(1)}',true);
     insert into quotes(company_id,title,status) values ('${COMPANY}','Facciata condominio Le Betulle · PRE-104','bozza');

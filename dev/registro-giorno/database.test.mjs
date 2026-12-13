@@ -63,3 +63,59 @@ test("registro del giorno con trigger e autorizzazioni della fixture", async (t)
     45,
   );
 });
+
+test("delega, giornata chiusa, accesso revocato e consegna unica", async (t) => {
+  const db = await database();
+  t.after(() => db.close());
+  const staff = uuid(1);
+  const run = (sql, admin = false, who = staff) =>
+    db.transaction(async (tx) => {
+      await tx.exec(
+        `set local role authenticated;set local test.company='${COMPANY}';set local test.admin='${admin ? "yes" : "no"}';select set_config('test.user','${who}',true)`,
+      );
+      return (await tx.query("select " + sql + " as x")).rows[0].x;
+    });
+  const config = (id, active = true) =>
+    `registro_configura('${COMPANY}',true,${id ? "'" + id + "'" : "null"},${active})`;
+  const read = `attivita_registro_giorno('${COMPANY}',(now() at time zone 'Europe/Rome')::date)`;
+  const denied = { code: "42501" };
+  await assert.rejects(run(read), denied);
+  await assert.rejects(run(config(staff)), denied);
+  await assert.rejects(run("registro_consegna()"), denied);
+  await assert.rejects(run(config(uuid(44)), true, ACTOR), denied);
+  const save = (id, active) => run(config(id, active), true, ACTOR);
+  await save(staff, false);
+  assert.equal((await run(read)).totale, 8);
+  await assert.rejects(run(read, false, uuid(2)), denied);
+  const tick = async (hour) =>
+    (
+      await db.query(
+        `select registro_consegna(((now() at time zone 'Europe/Rome')::date+1+time '${hour}') at time zone 'Europe/Rome') n`,
+      )
+    ).rows[0].n;
+  assert.equal(await tick("08:00"), 0);
+  await save(staff, true);
+  assert.equal(await tick("07:59"), 0);
+  assert.equal(await tick("08:00"), 1);
+  assert.equal(await tick("09:00"), 0);
+  const notice = (await db.query("select * from notifications")).rows[0];
+  assert.equal(notice.user_id, staff);
+  assert.match(notice.body, /8 operazioni · 3 persone/);
+  await db.exec(`update profiles set is_blocked=true where id='${staff}'`);
+  await assert.rejects(run(read), denied);
+  await save(uuid(2), true);
+  const yesterday = await db.query(
+    "select registro_consegna(((now() at time zone 'Europe/Rome')::date + time '08:00') at time zone 'Europe/Rome') n",
+  );
+  assert.equal(yesterday.rows[0].n, 1);
+  assert.match(
+    (
+      await db.query("select body from notifications where user_id=$1", [
+        uuid(2),
+      ])
+    ).rows[0].body,
+    /2 operazioni · 1 persona\./,
+  );
+  await save(null);
+  await assert.rejects(run(read, false, uuid(2)), denied);
+});

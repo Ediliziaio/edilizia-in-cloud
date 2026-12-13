@@ -42,3 +42,13 @@ node dev/registro-giorno/browser.mjs
 ```
 
 Per l'arresto verificare che il PID in work/registro-demo/server.pid appartenga a node dev/registro-giorno/server.mjs in questo worktree, poi inviare SIGTERM solo a quel processo.
+
+## Estensione per responsabili e report
+
+[Demo con selettore di profilo](http://127.0.0.1:8197/azienda/attivita?tab=registro&riepilogo=persone). Per avviarla separatamente usare `REGISTRO_PORT=8197 node dev/registro-giorno/start.mjs`. Log e PID hanno suffisso 8197. La prima compilazione può richiedere un nuovo tentativo.
+
+In Registro → Responsabile e report giornaliero un amministratore può nominare una persona interna e attivare separatamente il report. La delega comprende tutto lo storico dei cinque moduli, incluse le etichette dei documenti. Selezionare Nessuno e salvare per revocarla. Disattivare la sola notifica mantiene la lettura. Gli amministratori conservano l'accesso. Non esiste un filtro di autorizzazione per reparto.
+
+La migrazione locale ancora da distribuire ora usa una funzione con privilegi del proprietario, azienda e delega verificate prima della lettura e proiezione esplicita dei campi. Non abilita la lettura diretta della tabella di audit. La verifica della delega avviene a ogni lettura e la scheda staff si aggiorna ogni minuto. Il job pg_cron effettua un controllo orario dalle 08 italiane, registra la data e crea la notifica interna nella stessa transazione. Conta eventi e persone della giornata precedente, anche a zero, con collegamento al riepilogo completo. Non invia email. In staging verificare anche la consegna nella campanella, i vincoli della tabella notifiche e il job reale.
+
+Nella demo salvare Giulia Riva con la notifica attiva, premere Simula le 08:00, passare a Giulia nella barra inferiore e aprire il report. Luca Serra non ha la delega. La barra è un simulatore locale che legge le notifiche create nel database in memoria. I profili staff simulano il solo percorso di lettura del registro.

@@ -1,3 +1,4 @@
+import ReportRegistro from "./ReportRegistro";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -77,12 +78,18 @@ const size = 40;
 export default function RegistroGiornata({ companyId }: { companyId: string }) {
   const { user, role } = useAuth();
   const t = useT();
-  const [day, setDay] = useState(oggiRoma);
+  const [params, setParams] = useSearchParams();
+  const requested = params.get("giorno") || "";
+  const day =
+    /^\d{4}-\d{2}-\d{2}$/.test(requested) &&
+    requested <= oggiRoma() &&
+    !isNaN(parseISO(requested).getTime())
+      ? requested
+      : oggiRoma();
   const [person, setPerson] = useState("");
   const [personName, setPersonName] = useState("");
   const [area, setArea] = useState("");
   const [text, setText] = useState("");
-  const [params, setParams] = useSearchParams();
   const perPersona = params.get("riepilogo") === "persone";
   function setPerPersona(byPerson: boolean) {
     const next = new URLSearchParams(params);
@@ -114,7 +121,8 @@ export default function RegistroGiornata({ companyId }: { companyId: string }) {
     description: t("Descrizione"),
     completed_at: t("Data completamento"),
   };
-  const allowed = role === "company_admin" && !!user?.id;
+  const allowed =
+    (role === "company_admin" || role === "company_staff") && !!user?.id;
   const { data, isError, isPending, isFetching, refetch } = useQuery({
     queryKey: [
       "registro-giornata",
@@ -150,7 +158,9 @@ export default function RegistroGiornata({ companyId }: { companyId: string }) {
   const date = parseISO(day);
   function chooseDay(value: string) {
     if (value && value <= today && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-      setDay(value);
+      const next = new URLSearchParams(params);
+      next.set("giorno", value);
+      setParams(next, { replace: true });
       setPage(0);
     }
   }
@@ -169,6 +179,7 @@ export default function RegistroGiornata({ companyId }: { companyId: string }) {
   const dayLabel = format(date, "EEEE d MMMM yyyy", { locale: dateFnsCampo() });
   return (
     <section aria-label={t("Registro operativo")} className="space-y-4 pb-12">
+      {role === "company_admin" && <ReportRegistro companyId={companyId} />}
       <Card className="space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
