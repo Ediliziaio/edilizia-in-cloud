@@ -19,12 +19,12 @@ function getErrorMessage(error: unknown) {
 }
 
 /** Definizioni dei campi personalizzati per un dato object_type */
-export function useEntityCustomFields(objectType: string, allowed = true) {
-  const { effectiveCompany } = useAuth();
+export function useEntityCustomFields(objectType: string, allowed = true, scope = "") {
+  const { effectiveCompany, user, viewAsUserId, role } = useAuth();
   const companyId = effectiveCompany?.id;
 
   return useQuery({
-    queryKey: queryKeys.customFields.byType(companyId, objectType),
+    queryKey: [...queryKeys.customFields.byType(companyId, objectType), user?.id, role, viewAsUserId, scope, allowed],
     queryFn: async ({ signal }) => (await readDefinitionPages(async (from, to) => {
       const { data, error } = await supabase
         .from("marketing_custom_fields")
@@ -43,11 +43,11 @@ export function useEntityCustomFields(objectType: string, allowed = true) {
 }
 
 /** Valori salvati per una specifica istanza di un'entità */
-export function useEntityFieldValues(entityType: string, entityId: string | null, allowed = true) {
-  const { effectiveCompany } = useAuth();
+export function useEntityFieldValues(entityType: string, entityId: string | null, allowed = true, scope = "") {
+  const { effectiveCompany, user, viewAsUserId, role } = useAuth();
   const companyId = effectiveCompany?.id;
   return useQuery({
-    queryKey: queryKeys.entityCustomFieldValues.byEntity(entityType, entityId, companyId),
+    queryKey: [...queryKeys.entityCustomFieldValues.byEntity(entityType, entityId, companyId), user?.id, role, viewAsUserId, scope, allowed],
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase
         .from("entity_custom_field_values")

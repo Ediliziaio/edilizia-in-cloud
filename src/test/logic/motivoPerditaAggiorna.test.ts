@@ -6,7 +6,7 @@ import ts from "typescript";
 const DIALOG = readFileSync(join(__dirname, "../../components/opportunities/OpportunityDetailDialog.tsx"), "utf8");
 const ast = ts.createSourceFile("OpportunityDetailDialog.tsx", DIALOG, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 function findSave(node: ts.Node): ts.ArrowFunction | undefined {
-  if (ts.isVariableDeclaration(node) && node.name.getText(ast) === "handleSave" && node.initializer && ts.isArrowFunction(node.initializer)) return node.initializer;
+  if (ts.isVariableDeclaration(node) && node.name.getText(ast) === "salva" && node.initializer && ts.isArrowFunction(node.initializer)) return node.initializer;
   return ts.forEachChild(node, findSave);
 }
 const save = findSave(ast)!;
@@ -16,7 +16,7 @@ const lossStatements = (save.body as ts.Block).statements.filter(statement =>
   ts.isVariableStatement(statement) && statement.declarationList.declarations.some(declaration => ["motivoCategoria", "motivoDettaglio"].includes(declaration.name.getText(ast)))
   || ts.isIfStatement(statement) && statement.thenStatement.getText(ast).includes("setShowLostDialog(true)"));
 const lossGuard = new Function("status", "motivoCategoriaAttuale", "motivoDettaglioAttuale", "setPendingLostStatus", "riprendiSalvataggio", "setShowLostDialog",
-  lossStatements.map(statement => statement.getText(ast)).join("\n") + '\nreturn "continue";');
+  "const setMotivoToccato = () => {};\n" + lossStatements.map(statement => statement.getText(ast)).join("\n") + '\nreturn "continue";');
 
 describe("Opportunità persa: «Aggiorna» e il motivo", () => {
   it("senza motivo apre la finestra del motivo invece dell'errore", () => {
@@ -41,7 +41,8 @@ describe("Opportunità persa: «Aggiorna» e il motivo", () => {
   it("il motivo già scritto (finestra o opportunità) viaggia nel salvataggio", () => {
     expect(SALVA).toMatch(/motivoCategoriaAttuale/);
     expect(DIALOG).toMatch(/motivoToccato \? lostCategory : \(opportunity\?\.lost_reason_category/);
-    expect(DIALOG).toMatch(/status === "lost" \? \{ lost_reason_category: motivoCategoria, lost_reason: motivoDettaglio \}/);
+    expect(DIALOG).toContain("delta.lost_reason_category = motivoCategoria;");
+    expect(DIALOG).toContain("delta.lost_reason = motivoDettaglio;");
   });
 
   it("confermato il motivo, il salvataggio riparte da solo", () => {
@@ -50,7 +51,7 @@ describe("Opportunità persa: «Aggiorna» e il motivo", () => {
 
   it("il motivo non passa da un'opportunità all'altra né resuscita dopo averlo cancellato", () => {
     // Si azzera al cambio di opportunità e alla chiusura della finestra.
-    expect(DIALOG).toMatch(/useEffect\(\(\) => \{\s*azzeraMotivoPerdita\(\);[\s\S]*?\}, \[opportunity\?\.id\]\);/);
+    expect(DIALOG).toMatch(/<SchedaOpportunita key=.*props.opportunity.id/);
     expect(DIALOG).toMatch(/if \(!o\) azzeraMotivoPerdita\(\)/);
     // La finestra parte da quello salvato su questa opportunità, non dallo stato rimasto in memoria.
     const apri = DIALOG.split("const apriMotivoPerdita = (statoPerdita: string) => {")[1].split("const handleStatusChange")[0];

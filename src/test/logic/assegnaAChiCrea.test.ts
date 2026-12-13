@@ -33,7 +33,8 @@ describe("scheda opportunità: nome e cognome del contatto", () => {
   it("si modificano e vanno nel salvataggio del contatto", () => {
     expect(scheda).toMatch(/value=\{contactFirstName\}/);
     expect(scheda).toMatch(/value=\{contactLastName\}/);
-    expect(scheda).toMatch(/first_name: contactFirstName\.trim\(\)/);
-    expect(scheda).toMatch(/contactFirstName\.trim\(\) !== \(contact\.first_name \|\| ""\)/);
+    expect(scheda).toContain('campo("first_name", contactFirstName)');
+    expect(scheda).toContain('campo("last_name", contactLastName)');
+    expect(scheda).toContain("updateContact.mutateAsync({ id: contact.id, ...cambiamenti })");
   });
 });

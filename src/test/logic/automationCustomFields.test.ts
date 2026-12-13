@@ -42,8 +42,9 @@ function fixture(
     rpc: async (
       name: string,
       args: any,
-    ): Promise<{ data: string | null; error: null }> => {
+    ): Promise<{ data: string | {id: string; company_id: string} | null; error: null }> => {
       calls.push({ table: name, steps: [["rpc", args]] });
+      if (name === "commercial_automation_record") return { data: options.parent === false ? null : { id: R, company_id: A }, error: null };
       return { data: options.ack === false ? null : F, error: null };
     },
     from(table: string) {

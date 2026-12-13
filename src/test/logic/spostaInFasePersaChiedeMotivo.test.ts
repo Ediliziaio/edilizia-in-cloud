@@ -23,6 +23,6 @@ describe("spostare verso una fase persa chiede sempre il motivo", () => {
     expect(blocco).toContain('fieldValue === "lost" || fieldValue === "abandoned"');
     expect(blocco).toContain('targetStage?.auto_status === "lost" || targetStage?.auto_status === "abandoned"');
     const dettaglio = leggi("OpportunityDetailDialog.tsx");
-    expect(dettaglio).toMatch(/statoDellaFase === "lost" \|\| statoDellaFase === "abandoned"\) \{\s*apriMotivoPerdita\(statoDellaFase\)/);
+    expect(dettaglio).toMatch(/statoDellaFase === "lost" \|\| statoDellaFase === "abandoned"\) \{[^}]*setFaseInAttesa\(newStageId\);\s*apriMotivoPerdita\(statoDellaFase\)/);
   });
 });
