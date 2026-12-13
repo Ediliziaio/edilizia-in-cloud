@@ -1,6 +1,6 @@
 # Edilizia in Cloud · Verifica dei listini del 13 dicembre 2026
 
-**Esito parziale. Rilascio sospeso.** Lavoro locale sul ramo `codex/listini-1213`, base iniziale `57f4b4632`, aggiornato a `b03fa08a9` di origin/main. La copia principale aveva modifiche indipendenti ed è stata lasciata intatta. Nessuna modifica remota di dati, codice applicativo o schema. Le prove usano dati sintetici.
+**Report prima del rilascio.** Tutti i 35 casi di laboratorio sono passati. La sezione 6 indica i limiti di copertura ancora aperti. Lavoro sul ramo `codex/listini-1213`, base iniziale `57f4b4632`, aggiornato a `fd8e86988` di origin/main. La copia principale aveva modifiche indipendenti ed è stata lasciata intatta. Nessuna scrittura sui dati dei clienti per i collaudi. Le prove usano dati sintetici.
 
 ## 1. Architettura e verifiche iniziali
 
@@ -114,11 +114,19 @@ Dopo l’integrazione su main del registro canonico, Supabase mostra `FUNCTIONS_
 1. Ricostruire un ambiente isolato completo allineato alla versione remota. Verificare lo storico di migrazioni, confrontare definizioni, dipendenze, privilegi e policy. Salvare le definizioni precedenti delle due funzioni con owner e grant, e predisporre un punto di ripristino.
 2. Applicare prima `20291213110000_listino_ditta_atomico.sql` e poi `20291213111000_prezzo_commessa_unita_e_ambiguita.sql`. Entrambe sostituiscono funzioni. Non eseguono riscritture massive delle tabelle. La seconda dipende dalle funzioni di normalizzazione esistenti. Verificare compatibilità dei client precedenti e ruolo dei chiamanti.
 3. Distribuire il frontend solo dopo il backend. Il vecchio endpoint non crea le nuove voci insieme al prezzo. Verificare il percorso completo via interfaccia, TypeScript e il carico prima del rilascio. Controllare i log per errori RLS, conflitti, richieste RPC e tempi di risposta. Verificare importi prima e dopo su scenari sintetici.
-4. In caso di regressione sospendere le scritture coinvolte, tornare al frontend precedente e ripristinare in transazione le definizioni SQL prelevate dall'ambiente di destinazione con i relativi privilegi. Verificare costi, validità, origine e conteggi. Conservare le righe valide create nel frattempo. Correggere singoli eventi anomali con rettifiche tracciate. Il rollback di rilascio non è stato eseguito.
+4. In caso di regressione sospendere le scritture coinvolte, tornare al frontend precedente e ripristinare in transazione le definizioni SQL prelevate dall'ambiente di destinazione con i relativi privilegi. Verificare costi, validità, origine e conteggi. Conservare le righe valide create nel frattempo. Correggere singoli eventi anomali con rettifiche tracciate. Il ripristino è stato eseguito in laboratorio sulle definizioni prelevate prima del rilascio. Il file di recupero è conservato separatamente dal repository e verifica proprietario, privilegi e impronta delle funzioni prima e dopo il ripristino. In produzione, registrare il ripristino come migrazione compensativa.
 
 Rimangono inoltre da verificare la disponibilità e le licenze dei prezzari DEI, i flussi regionali completi, le revisioni massive con anteprima, gli export filtrati, le conversioni non a pezzi, le consegne dirette, i resi, l'IVA indetraibile, i costi per qualifica e maggiorazioni, il collegamento per evento tra ore, DDT, SAL e fatture, il confronto storico fra controparti e tutte le azioni rapide. Il simulatore utilizza etichette italiane.
 
 ## 7. Registro delle prove e decisioni
+
+### Verifiche prima della pubblicazione
+
+La [CI del candidato 52716b082](https://github.com/Ediliziaio/edilizia-in-cloud/actions/runs/49083857620) ha superato tutti i 22 controlli, inclusi il preventivatore e la ricostruzione delle migrazioni. I due deploy non sono previsti sui tag di verifica. L’integrazione successiva di main ha aggiornato una riga per ciascuno degli otto dizionari senza modificare la logica applicativa.
+
+Test di ripristino in PostgreSQL isolato, con proprietà e autorizzazioni delle due funzioni e dei relativi helper allineate alla destinazione. Gli hash precedenti e quelli successivi alla riapplicazione corrispondono agli attesi. Il collaudo SQL della commessa è passato anche dopo il ripristino e la riapplicazione.
+
+Il simulatore ha superato tutte e tre le larghezze in Chromium e WebKit su macOS e in Firefox su Linux senza rete, con lo stesso bundle e foglio di stile. Firefox locale su macOS non si è avviato anche con una nuova installazione.
 
 ### Controllo dei percorsi con permessi delegati
 
@@ -189,11 +197,11 @@ Il gruppo contabile aggiuntivo ha superato **124 test su 13 file**. Include cont
 
 La prima esecuzione della build ha trovato occupata la porta 4173. Una prova sulla porta alternativa senza configurazione Supabase ha generato 249 pagine senza H1. Con le due variabili pubbliche Vite per Supabase e porta 46591, `npm run build` è terminato con codice 0. La verifica su 250 pagine ha segnalato 248 esiti positivi, zero errori e due avvisi. La pagina dell'app ha titolo Open Graph diverso e canonical assente, un articolo del blog ha titolo di 77 caratteri. Gli artefatti PDF rigenerati sono stati esclusi dalle modifiche. La build è partita prima degli ultimi ritocchi al selettore di magazzino e alle unità della ditta. Questi sono stati verificati separatamente. Ripetere la build sull'esatto commit candidato prima della pubblicazione.
 
-**Deploy non eseguito.** Nessun push o applicazione di migrazioni da questa sessione, nessun invio al sistema di interscambio. Non sono disponibili verifiche successive al rilascio. Il superamento dei 35 casi riguarda il perimetro descritto nella sezione 5. Restano le lacune funzionali della sezione 6 e le verifiche di rilascio.
+**Stato al momento della stesura** — Candidato in verifica, nessun invio al sistema di interscambio. Per il rilascio verificare sul commit finale la [CI del repository](https://github.com/Ediliziaio/edilizia-in-cloud/actions/workflows/ci.yml), l’esito di entrambi i job di deploy e il registro Supabase. Il superamento dei 35 casi riguarda il perimetro descritto nella sezione 5.
 
 ## 8. File modificati
 
-Elenco dei 58 file di codice, database e prova rispetto a `b03fa08a9`, oltre a questo report.
+Elenco dei 58 file di codice, database e prova rispetto a `fd8e86988`, oltre a questo report.
 
 - `scripts/fixtures/commesse-storage-piani-statici.sql`
 - `scripts/prova-simulatore-listini.mjs`
