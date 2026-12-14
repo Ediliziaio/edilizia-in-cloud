@@ -18,6 +18,8 @@ type Riga = Record<string, unknown>;
 
 const stato: { righe: Riga[]; inserite: Riga[]; lette: string[] } = { righe: [], inserite: [], lette: [] };
 const navigate = vi.fn();
+const modifica = vi.fn();
+const filtro = vi.fn();
 
 // La campagna intera, come la rilegge «Duplica»: ha il pubblico e l'A/B.
 const INTERA: Riga = {
@@ -32,6 +34,9 @@ vi.mock("@/integrations/supabase/client", () => {
   const catena = (tabella: string) => {
     const c: Record<string, unknown> = {};
     for (const m of ["select", "eq", "is", "in", "order", "limit", "range", "ilike"]) c[m] = () => c;
+    c.update = (payload: Riga) => { modifica(payload); return c; };
+    c.eq = (key: string, value: string) => { filtro(key, value); return c; };
+    c.maybeSingle = () => Promise.resolve({ data: { id: "c-plan" }, error: null });
     c.single = () => {
       stato.lette.push(tabella);
       return Promise.resolve({ data: INTERA, error: null });
@@ -90,9 +95,25 @@ beforeEach(() => {
   stato.inserite = [];
   stato.lette = [];
   navigate.mockReset();
+  modifica.mockClear();
+  filtro.mockClear();
 });
 
 describe("Email Marketing › Campagne", () => {
+  it("ritira solo la versione pianificata confermata, senza aprire l’editor", async () => {
+    stato.righe = [riga({ id: "c-plan", status: "scheduled", name: "Promo", scheduled_at: "2027-01-03T08:00:00Z" })];
+    disegna();
+    fireEvent.click(screen.getByRole("button", { name: "Riporta in bozza" }));
+    expect(modifica).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Riporta in bozza" }));
+    await waitFor(() => expect(modifica).toHaveBeenCalledWith({ status: "draft", scheduled_at: null, send_mode: "immediate" }));
+    expect(filtro).toHaveBeenCalledWith("company_id", "az-1");
+    expect(filtro).toHaveBeenCalledWith("status", "scheduled");
+    expect(filtro).toHaveBeenCalledWith("updated_at", "2026-09-24T10:00:00Z");
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it("una lista sola: niente sezioni sempre vuote, niente «Home» senza cartelle", () => {
     stato.righe = [riga({ id: "c-1", name: "Promo", status: "draft" })];
     disegna();

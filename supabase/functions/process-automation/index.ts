@@ -911,7 +911,7 @@ async function processQueue(supabase: any) {
           execute_at: new Date(Date.now() + attempts * 60000).toISOString(),
           last_error: message,
           updated_at: new Date().toISOString(),
-        }).eq("id", item.id).eq("status", "processing");
+        }).eq("id", item.id).eq("company_id", item.company_id).eq("status", "processing");
         if (error) console.error(`Queue item ${item.id}: rinvio non confermato:`, error.message);
         continue;
       }
@@ -944,7 +944,7 @@ async function processQueue(supabase: any) {
         if (["invia_email", "send_email"].includes(actionId) && item.context_json?._email_delay_queue_id !== item.id) {
           const delayMs = automationEmailDelayMs(node.config_json);
           if (delayMs > 0) {
-            const { error } = await supabase.from("automation_queue").update({ status: "pending", execute_at: new Date(Date.now() + delayMs).toISOString(), context_json: { ...item.context_json, _email_delay_queue_id: item.id }, updated_at: new Date().toISOString() }).eq("id", item.id);
+            const { error } = await supabase.from("automation_queue").update({ status: "pending", execute_at: new Date(Date.now() + delayMs).toISOString(), context_json: { ...item.context_json, _email_delay_queue_id: item.id }, updated_at: new Date().toISOString() }).eq("id", item.id).eq("company_id", item.company_id).eq("status", "processing");
             if (error) throw error;
             continue;
           }
@@ -955,7 +955,7 @@ async function processQueue(supabase: any) {
         if (windowError) throw windowError;
         const allowedAt = dentroLaFinestra(new Date(), windowSettings);
         if (allowedAt.getTime() > Date.now() + 1000) {
-          const { error } = await supabase.from("automation_queue").update({ status: "pending", execute_at: allowedAt.toISOString(), updated_at: new Date().toISOString() }).eq("id", item.id);
+          const { error } = await supabase.from("automation_queue").update({ status: "pending", execute_at: allowedAt.toISOString(), updated_at: new Date().toISOString() }).eq("id", item.id).eq("company_id", item.company_id).eq("status", "processing");
           if (error) throw error;
           continue;
         }
@@ -981,7 +981,7 @@ async function processQueue(supabase: any) {
           if (!frenoErr && posto === false) {
             const { error } = await supabase.from("automation_queue")
               .update({ status: "pending", execute_at: riprovaDopoFreno(Date.now()).toISOString(), updated_at: new Date().toISOString() })
-              .eq("id", item.id);
+              .eq("id", item.id).eq("company_id", item.company_id).eq("status", "processing");
             if (error) throw error;
             continue;
           }
@@ -1105,7 +1105,7 @@ async function processQueue(supabase: any) {
           await supabase
             .from("automation_queue")
             .update({ status: "pending", execute_at: new Date(Date.now() + deferMs).toISOString(), last_error: result.error, context_json: { ...ctx, _defer_count: deferCount }, updated_at: now })
-            .eq("id", item.id);
+            .eq("id", item.id).eq("company_id", item.company_id).eq("status", "processing");
         }
         // Rinviato NON vuol dire fatto (19/09/2026). Senza questo `continue` il
         // passo, appena rimesso in coda, veniva segnato «completed» qui sotto e
@@ -1120,7 +1120,7 @@ async function processQueue(supabase: any) {
           await supabase
             .from("automation_queue")
             .update({ status: "pending", attempts, execute_at: retryAt, last_error: result.error, updated_at: now })
-            .eq("id", item.id);
+            .eq("id", item.id).eq("company_id", item.company_id).eq("status", "processing");
         } else if (continuaComunque) {
           // Tentativi finiti: l'errore resta scritto, ma l'iscrizione non muore.
           await proseguiDopoFallimento(result.error || "Errore dopo i tentativi");

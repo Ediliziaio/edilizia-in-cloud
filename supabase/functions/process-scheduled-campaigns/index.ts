@@ -45,12 +45,23 @@ serveConMetricheRapida("process-scheduled-campaigns", async (req) => {
     // send-email-campaign salta i destinatari già consegnati (dedup su
     // email_logs + idempotency_key in email_outbox).
     const stuckBefore = new Date(adesso.getTime() - 60 * 60 * 1000).toISOString();
-    const { data: requeued } = await adminClient
+    // Senza una data il filtro lte non può mai riprendere la campagna.
+    // Per un invio immediato interrotto serve una nuova conferma esplicita.
+    const { error: recoveryError } = await adminClient
+      .from("email_campaigns")
+      .update({ status: "failed" })
+      .eq("status", "sending")
+      .is("scheduled_at", null)
+      .lt("updated_at", stuckBefore);
+    if (recoveryError) throw recoveryError;
+    const { data: requeued, error: requeueError } = await adminClient
       .from("email_campaigns")
       .update({ status: "scheduled" })
       .eq("status", "sending")
+      .not("scheduled_at", "is", null)
       .lt("updated_at", stuckBefore)
       .select("id");
+    if (requeueError) throw requeueError;
     if (requeued?.length) {
       console.warn(`[process-scheduled-campaigns] requeued ${requeued.length} stuck 'sending' campaigns:`, requeued.map((r: { id: string }) => r.id).join(","));
     }
@@ -58,12 +69,13 @@ serveConMetricheRapida("process-scheduled-campaigns", async (req) => {
     // Troppo in ritardo: tornano in bozza, con la data che avevano, invece di
     // partire adesso. Chi le apre vede «Bozza» e ripianifica se ha ancora senso.
     const limiteRitardo = new Date(adesso.getTime() - RITARDO_MASSIMO_ORE * 3_600_000).toISOString();
-    const { data: scadute } = await adminClient
+    const { data: scadute, error: expiryError } = await adminClient
       .from("email_campaigns")
       .update({ status: "draft" })
       .eq("status", "scheduled")
       .lt("scheduled_at", limiteRitardo)
       .select("id, name");
+    if (expiryError) throw expiryError;
     if (scadute?.length) {
       console.warn(`[process-scheduled-campaigns] ${scadute.length} campagne in ritardo di oltre ${RITARDO_MASSIMO_ORE} ore tornate in bozza:`, scadute.map((c: { id: string }) => c.id).join(","));
     }
@@ -71,8 +83,9 @@ serveConMetricheRapida("process-scheduled-campaigns", async (req) => {
     // Le campagne arrivate all'ora, fino a 20 per giro.
     const { data: campaigns, error: campError } = await adminClient
       .from("email_campaigns")
-      .select("id, name, company_id, scheduled_at")
+      .select("id, name, company_id, scheduled_at, updated_at")
       .eq("status", "scheduled")
+      .gte("scheduled_at", limiteRitardo)
       .lte("scheduled_at", adesso.toISOString())
       .order("scheduled_at", { ascending: true })
       .limit(20);
@@ -83,14 +96,25 @@ serveConMetricheRapida("process-scheduled-campaigns", async (req) => {
     const errors: { id: string; error: string }[] = [];
 
     for (const campaign of campaigns ?? []) {
+      const claimedAt = new Date().toISOString();
+      const markFailed = () => adminClient.from("email_campaigns")
+        .update({ status: "failed" })
+        .eq("id", campaign.id)
+        .eq("company_id", campaign.company_id)
+        .eq("status", "sending")
+        .eq("sent_at", claimedAt);
       try {
         // Presa in carico atomica: solo se è ancora 'scheduled'. Due giri
         // sovrapposti non possono mandare la stessa campagna due volte.
         const { data: lockedCampaign, error: lockError } = await adminClient
           .from("email_campaigns")
-          .update({ status: "sending", sent_at: new Date().toISOString() })
+          .update({ status: "sending", sent_at: claimedAt })
           .eq("id", campaign.id)
           .eq("status", "scheduled")
+          // Una modifica dopo la lettura rimanda la verifica al prossimo giro.
+          .eq("company_id", campaign.company_id)
+          .eq("scheduled_at", campaign.scheduled_at)
+          .eq("updated_at", campaign.updated_at)
           .select("id")
           .maybeSingle();
 
@@ -110,15 +134,16 @@ serveConMetricheRapida("process-scheduled-campaigns", async (req) => {
           body: JSON.stringify({ campaignId: campaign.id }),
         });
 
-        if (!sendRes.ok) {
-          const errBody = await sendRes.json().catch(() => ({}));
-          await adminClient.from("email_campaigns").update({ status: "failed" }).eq("id", campaign.id);
-          errors.push({ id: campaign.id, error: (errBody as { error?: string }).error || `HTTP ${sendRes.status}` });
+        // Il mittente restituisce HTTP 200 anche per invii interrotti.
+        const outcome = await sendRes.json().catch(() => null);
+        if (!sendRes.ok || outcome?.success !== true) {
+          await markFailed();
+          errors.push({ id: campaign.id, error: outcome?.error || (sendRes.ok ? "Invio non confermato" : `HTTP ${sendRes.status}`) });
         } else {
           triggered++;
         }
       } catch (err) {
-        await adminClient.from("email_campaigns").update({ status: "failed" }).eq("id", campaign.id);
+        await markFailed();
         errors.push({ id: campaign.id, error: err instanceof Error ? err.message : String(err) });
       }
     }

@@ -143,6 +143,31 @@ export function EmailCampaignsTab() {
     onError: (e: any) => toast.error(e.message),
   });
 
+  const [scheduled, setScheduled] = useState<(typeof campaigns)[number] | null>(null);
+  const withdraw = useMutation({
+    mutationFn: async (row: (typeof campaigns)[number]) => {
+      if (!company?.id || !row.updated_at) throw new Error(t("La riga è cambiata durante la verifica. Aggiorna e riprova."));
+      const { data, error } = await supabase.from("email_campaigns")
+        .update({ status: "draft", scheduled_at: null, send_mode: "immediate" })
+        .eq("id", row.id)
+        .eq("company_id", company.id)
+        .eq("status", "scheduled")
+        .eq("updated_at", row.updated_at)
+        .select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error(t("La riga è cambiata durante la verifica. Aggiorna e riprova."));
+    },
+    onSuccess: () => toast.success(t("Bozza")),
+    onError: (error: Error) => toast.error(error.message),
+    onSettled: (_, __, row) => {
+      setScheduled(null);
+      qc.invalidateQueries({ queryKey: queryKeys.emailCampaigns.all });
+      qc.invalidateQueries({ queryKey: queryKeys.campaignEditor.sendSettings(row.id) });
+      qc.invalidateQueries({ queryKey: queryKeys.campaignEditor.detail(row.id) });
+      qc.invalidateQueries({ queryKey: queryKeys.campaignEditor.builder(row.id) });
+    },
+  });
+
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       if (!company?.id) throw new Error("Azienda non disponibile");
@@ -435,7 +460,12 @@ export function EmailCampaignsTab() {
                       <Badge variant={badge.variant} className={badge.className}>{t(badge.label)}</Badge>
                     </TableCell>
                     <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
-                      {c.status === "draft" && c.html_content && !isMobile ? (
+                      {c.status === "scheduled" && !isMobile ? (
+                        <Button size="sm" variant="outline" onClick={event => {
+                          event.stopPropagation();
+                          setScheduled(c);
+                        }}>{t("Riporta in bozza")}</Button>
+                      ) : c.status === "draft" && c.html_content && !isMobile ? (
                         <Link className="inline-flex items-center gap-1 text-primary hover:underline"
                           onClick={event => event.stopPropagation()}
                           to={`${emailBase}/campagna/${c.id}/impostazioni`}>
@@ -526,6 +556,26 @@ export function EmailCampaignsTab() {
         campaignName={detailTarget?.name}
         onClose={() => setDetailTarget(null)}
       />
+
+      <AlertDialog open={!!scheduled} onOpenChange={open => {
+        if (!open && !withdraw.isPending) setScheduled(null);
+      }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("Riporta in bozza")}</AlertDialogTitle>
+            <AlertDialogDescription className="break-words">
+              {scheduled?.name} · {t("Pianificata")} {scheduled?.scheduled_at &&
+                format(new Date(scheduled.scheduled_at), "dd MMM yyyy HH:mm", { locale: dateFnsCampo() })}
+              {" → "}{t("Bozza")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={withdraw.isPending}>{t("Annulla")}</AlertDialogCancel>
+            <Button disabled={!scheduled || withdraw.isPending}
+              onClick={() => scheduled && withdraw.mutate(scheduled)}>{t("Riporta in bozza")}</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Delete dialog */}
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>

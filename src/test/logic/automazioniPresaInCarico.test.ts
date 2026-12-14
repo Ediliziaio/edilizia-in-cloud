@@ -124,3 +124,14 @@ describe("le funzioni scrivono sulle iscrizioni solo stati ammessi", () => {
     expect(motore).toMatch(/from\("automation_enrollments"\)\s*\.update\(\{ status: "canceled"/);
   });
 });
+
+it("i rinvii del worker non riattivano passi annullati", () => {
+  const sorgente = readFileSync("supabase/functions/process-automation/index.ts", "utf8");
+  const area = sorgente.slice(sorgente.indexOf("const passo = await prendiInCarico"), sorgente.indexOf("// If node type is"));
+  const rinvii = area.match(/\.update\(\{\s*status: "pending"[^;]*;/g) ?? [];
+  expect(rinvii.length).toBeGreaterThanOrEqual(9);
+  for (const rinvio of rinvii) {
+    expect(rinvio).toContain('.eq("company_id", item.company_id)');
+    expect(rinvio).toContain('.eq("status", "processing")');
+  }
+});

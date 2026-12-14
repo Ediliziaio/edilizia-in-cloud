@@ -432,9 +432,9 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
           </button>}
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => saveMut.mutate()} disabled={locked || saveMut.isPending || sendMut.isPending}>
+          {campaign.status !== "scheduled" && <Button variant="outline" size="sm" onClick={() => saveMut.mutate()} disabled={locked || saveMut.isPending || sendMut.isPending}>
             {saveMut.isPending ? tr("Salvataggio...") : tr("Salva")}
-          </Button>
+          </Button>}
           {/* disabilitato anche su campagne già inviate/in invio: il server
               rifiuta comunque (409), ma la UI non deve invitare al doppio invio */}
           <Button size="sm" onClick={() => setConfirmSendOpen(true)}
@@ -901,6 +901,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                 <p>{tr("Stai per")} {sendMode === "scheduled" ? tr("programmare") : tr("inviare")} {tr("la campagna con i seguenti parametri:")}</p>
                 <div className="bg-muted rounded-md p-3 space-y-1.5 text-sm [&>div]:gap-3 [&>div>span:last-child]:text-right">
                   <strong className="block text-foreground">{campaign.name}</strong>
+                  {resendToUnopened && <div className="font-medium text-foreground">{tr("Invia nuovamente dopo 48h a chi non ha aperto")}</div>}
                   {abTestEnabled && <div>{tr("Oggetto variante B")} · {abSubjectB}</div>}
                   <div>{recipientMode === "segment" ? [tr("Filtra per segmento"), ...segmentTags, segmentSource, segmentContactType].filter(Boolean).join(" · ") : !inheritedTags.length && tr("Invia a tutti i contatti iscritti")}</div>
                   {!!inheritedTags.length && <div>{tr("Tag")} · {inheritedTags.join(", ")}</div>}
