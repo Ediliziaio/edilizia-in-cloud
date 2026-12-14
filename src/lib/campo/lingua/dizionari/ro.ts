@@ -73703,5 +73703,6 @@ const dizionario: Dizionario = {
   "Apri un settore e seleziona la stella sulla copertina.": "Deschide un sector și selectează steaua de pe copertă.",
   "Identità aziendale": "Identitatea firmei",
   "Il modello dell'area resta invariato.": "Șablonul domeniului rămâne neschimbat.",
+  " · Fuori distinta": " · În afara lotului de plăți",
 };
 export default dizionario;
