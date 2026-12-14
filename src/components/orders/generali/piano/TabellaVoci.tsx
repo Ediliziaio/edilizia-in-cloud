@@ -4,7 +4,8 @@
 // A finire · Stima finale · Scostamento. Il reale si apre e mostra le righe da cui viene.
 // Su una versione approvata cambia solo l'«a finire» (è una stima, non il budget).
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, Link2, MoreHorizontal, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ModificaVocePianoDialog } from "./ModificaVocePianoDialog";
+import { Pencil, ChevronRight, Link2, MoreHorizontal, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -711,6 +712,7 @@ function RigaVoce({
 }) {
   const tr = useT();
   const modifica = useModificaVoce(p.generaleId, p.versioneId);
+  const [edita, setEdita] = useState(false);
   const elimina = useEliminaVoce(p.generaleId, p.versioneId);
   const v = r.voce;
   const meseNonNecessario =
@@ -852,12 +854,20 @@ function RigaVoce({
     <tr className={cn("generale-plan-voce hover:bg-muted/30", vuota && "generale-plan-row--empty")}>
       <td className="px-2 py-1">
         {p.modificabile ? (
+          <div className="flex items-center gap-1">
+            <Button type="button" size="icon" variant="ghost" className="size-7 shrink-0" disabled={modifica.isPending}
+              aria-label={tr("Modifica voce {voce}", { voce: nome })} onClick={() => setEdita(true)}>
+              <Pencil className="size-3.5" />
+            </Button>
+            {edita && <ModificaVocePianoDialog voce={v} chiudi={() => setEdita(false)}
+              salva={(patch) => modifica.mutateAsync({ id: v.id, modifica: patch, attendiConferma: true })} />}
           <CellaTesto
             valore={v.descrizione}
             etichetta={tr("Descrizione di {voce}", { voce: nome })}
             placeholder={tr(CATEGORIE_PIANO[v.categoria].nome)}
             onSalva={(descrizione) => salva({ descrizione })}
           />
+          </div>
         ) : (
           <span className="px-1.5" dir="auto">{nome}</span>
         )}
@@ -1046,13 +1056,14 @@ function RigaVoce({
                 <DropdownMenuItem
                   className="text-destructive focus:text-destructive"
                   disabled={elimina.isPending}
-                  onClick={() =>
+                  onClick={() => {
+                    if (!window.confirm(tr("Togliere «{voce}» dal piano? I movimenti reali resteranno registrati.", { voce: nome }))) return;
                     elimina.mutate(v.id, {
                       onSuccess: () =>
                         toast.success(tr("«{voce}» tolta dal piano", { voce: nome })),
                       onError: (e) => toast.error(messaggioPiano(e, "la voce")),
-                    })
-                  }
+                    });
+                  }}
                 >
                   <Trash2 className="mr-2 h-4 w-4" /> {tr("Togli dal piano")}
                 </DropdownMenuItem>

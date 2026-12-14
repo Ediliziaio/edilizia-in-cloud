@@ -400,20 +400,23 @@ export function useModificaVoce(generaleId: string, versioneId: string | null) {
   const qc = useQueryClient();
   const invalida = useInvalidaPiano(generaleId);
   return useMutation({
-    mutationFn: async ({ id, modifica }: { id: string; modifica: ModificaVoce }) => {
+    mutationFn: async ({ id, modifica }: { id: string; modifica: ModificaVoce; attendiConferma?: boolean }) => {
+      if (!versioneId) throw new Error("Seleziona una versione del piano.");
       const riga: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(modifica) as [keyof ModificaVoce, unknown][]) {
         riga[CAMPI_DB[k]] = k === "mese" ? dataDaMese(v as string | null) : v;
       }
       if (modifica.importo !== undefined) {
-        const { data: attuale, error } = await db.from("generale_piano_voci").select("nota").eq("id", id).single();
+        const { data: attuale, error } = await db.from("generale_piano_voci").select("nota").eq("versione_id", versioneId).eq("id", id).single();
         if (error) throw error;
         if (attuale?.nota?.includes(DA_STIMARE)) riga.nota = String(attuale.nota).replaceAll(DA_STIMARE, "").trim() + " Stima confermata manualmente.";
       }
-      const { error } = await db.from("generale_piano_voci").update(riga).eq("id", id).select("id").single();
+      const { error } = await db.from("generale_piano_voci").update(riga).eq("versione_id", versioneId).eq("id", id).select("id").single();
       if (error) throw error;
     },
-    onMutate: async ({ id, modifica }) => {
+    onMutate: async ({ id, modifica, attendiConferma }) => {
+      // Lo spostamento tra categorie smonterebbe la finestra prima della risposta.
+      if (attendiConferma) return;
       const chiave = chiaviPiano.voci(versioneId);
       await qc.cancelQueries({ queryKey: chiave });
       const prima = qc.getQueryData<VocePiano[]>(chiave);
@@ -559,7 +562,8 @@ export function useEliminaVoce(generaleId: string, versioneId: string | null) {
   const invalida = useInvalidaPiano(generaleId);
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error, count } = await db.from("generale_piano_voci").delete({ count: "exact" }).eq("id", id);
+      if (!versioneId) throw new Error("Seleziona una versione del piano.");
+      const { error, count } = await db.from("generale_piano_voci").delete({ count: "exact" }).eq("versione_id", versioneId).eq("id", id);
       if (error) throw error;
       if (count === 0) throw new Error("La voce non si può eliminare: la versione è approvata.");
     },

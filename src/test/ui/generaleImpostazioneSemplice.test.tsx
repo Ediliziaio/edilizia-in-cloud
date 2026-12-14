@@ -82,11 +82,12 @@ describe("impostazione delle commesse generali", () => {
     m.modelli = ["sviluppo", "appalto"];
     disegna();
     fireEvent.click(screen.getAllByRole("button", { name: /Crea la prima/ })[1]);
+    fireEvent.change(screen.getByLabelText("Codice commessa"), { target: { value: "  INT-02 " } });
     fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Residenza" } });
     fireEvent.change(screen.getByLabelText(/Quante unità/), { target: { value: "4" } });
     fireEvent.click(screen.getByRole("button", { name: "Crea commessa generale" }));
     const [{ unita, voci, nuova }] = m.avvia.mock.calls[0];
-    expect(nuova).toMatchObject({ modello: "sviluppo", nome: "Residenza" });
+    expect(nuova).toMatchObject({ codice: "INT-02", clienteId: null, modello: "sviluppo", nome: "Residenza" });
     expect(unita.map((u: { sigla: string }) => u.sigla)).toEqual(["A1", "A2", "A3", "A4"]);
     expect(voci.length).toBeGreaterThan(0);
   });

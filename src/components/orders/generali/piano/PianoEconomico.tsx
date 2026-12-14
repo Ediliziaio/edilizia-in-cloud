@@ -342,7 +342,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
     v.stato === "bozza"
       ? n.approvata
         ? tr("Stai rivedendo il piano: la versione {numero} approvata resta il riferimento finché non approvi questa.", { numero: n.approvata.numero })
-        : tr("Bozza: si modifica tutto. «Approva» la blocca e diventa il riferimento per il confronto.")
+        : tr("In bozza puoi modificare le voci con la matita. Il reale deriva dai movimenti. Dopo l’approvazione puoi aggiornare «A finire» o creare una revisione.")
       : v.stato === "approvata"
         ? tr("Approvata: il previsto è bloccato. Puoi aggiornare l'a finire; per cambiare il previsto apri una nuova revisione.")
         : tr("Versione superata: si guarda soltanto.");

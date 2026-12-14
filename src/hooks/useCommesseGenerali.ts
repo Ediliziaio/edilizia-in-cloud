@@ -19,6 +19,12 @@ export const chiaviGenerali = {
 /** Il messaggio del database se è scritto per chi usa l'app; altrimenti uno generico. */
 export function messaggioGenerale(e: unknown, cosa: string): string {
   const err = e as { code?: string; message?: string } | null;
+  if (err?.code === "PGRST202" && err.message?.includes("commessa_generale_aggiorna_con_codice")) {
+    return "Il salvataggio combinato non è attivo. Salva il codice separatamente dagli altri dati.";
+  }
+  if (err?.code === "23505" && err.message?.includes("orders_company_order_code_uniq")) {
+    return "Codice già in uso in questa azienda. Scegli un altro codice.";
+  }
   if (err?.code === "42501" || err?.code === "22023" || err?.code === "P0002" || err?.code === "23514") {
     return err.message ?? `Non è stato possibile salvare ${cosa}.`;
   }
@@ -135,6 +141,7 @@ export function usePrerequisitiGenerale(generaleId: string | undefined, enabled 
 }
 
 export interface NuovaGenerale {
+  codice?: string;
   modello: ModelloGenerale;
   nome: string;
   clienteId: string | null;
@@ -153,7 +160,7 @@ export function useCreaGenerale() {
         p_nome: v.nome,
         p_cliente_id: v.clienteId,
         p_valore: v.valore,
-        p_codice: null,
+        p_codice: v.codice?.trim() || null,
       });
       if (error) throw error;
       if (typeof data !== "string") throw new Error("La commessa generale non risulta creata. Ricarica la pagina.");
@@ -166,10 +173,25 @@ export function useCreaGenerale() {
 }
 
 export function useAggiornaGenerale(generaleId: string) {
+  const { effectiveCompany } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (v: { nome: string; valore: number | null; modello: ModelloGenerale }) => {
-      const { error } = await db.rpc("commessa_generale_aggiorna", {
+    mutationFn: async (v: { nome: string; valore: number | null; modello: ModelloGenerale; codice?: string; codicePrecedente?: string | null; soloCodice?: boolean }) => {
+      const cambia = v.codice !== undefined;
+      // Come in EditOrder, per il solo codice basta una scrittura soggetta a RLS.
+      if (cambia && v.soloCodice) {
+        if (!effectiveCompany?.id || !v.codice?.trim()) throw new Error("Azienda o codice mancanti.");
+        const q = db.from("orders").update({ order_code: v.codice.trim() })
+          .eq("company_id", effectiveCompany.id).eq("id", generaleId)
+          .eq("workflow_kind", "generale").is("deleted_at", null);
+        const confronto = v.codicePrecedente == null ? q.is("order_code", null) : q.eq("order_code", v.codicePrecedente);
+        const { data, error } = await confronto.select("id").maybeSingle();
+        if (error) throw error;
+        if (!data) throw Object.assign(new Error("Codice cambiato o commessa non modificabile. Ricarica la pagina."), { code: "P0002" });
+        return;
+      }
+      const { error } = await db.rpc(cambia ? "commessa_generale_aggiorna_con_codice" : "commessa_generale_aggiorna", {
+        ...(cambia ? { p_codice: v.codice, p_codice_precedente: v.codicePrecedente ?? null } : {}),
         p_generale_id: generaleId, p_nome: v.nome, p_valore: v.valore, p_modello: v.modello,
       });
       if (error) throw error;

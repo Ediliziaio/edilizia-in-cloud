@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
   chiudi: vi.fn(),
   numeri: null as unknown,
   aggiungi: vi.fn(),
+  modifica: vi.fn(),
   crea: vi.fn(),
   mutazione: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -33,7 +34,7 @@ vi.mock("@/hooks/useGeneralePiano", () => ({
   useNuovaVersionePiano: () => ({ mutate: m.crea, isPending: false }),
   useApprovaPiano: () => m.mutazione(),
   useEliminaBozzaPiano: () => m.mutazione(),
-  useModificaVoce: () => m.mutazione(),
+  useModificaVoce: () => ({ ...m.mutazione(), mutateAsync: m.modifica }),
   useAggiungiVoci: () => ({ mutate: m.aggiungi, isPending: false }),
   useImportaBusinessPlanPiano: () => m.mutazione(),
   useEliminaVoce: () => m.mutazione(),
@@ -203,6 +204,22 @@ describe("la scheda del piano economico", () => {
     document
       .querySelectorAll<HTMLButtonElement>('th[scope="rowgroup"] button[aria-expanded="false"]')
       .forEach((b) => fireEvent.click(b));
+
+  it("salva solo i campi cambiati e distingue zero dal residuo automatico", () => {
+    m.numeri = numeri("bozza");
+    disegna();
+    apriGruppi();
+    fireEvent.click(screen.getByRole("button", { name: "Modifica voce Costruzione" }));
+    const dialog = within(screen.getByRole("dialog"));
+    const salva = dialog.getByRole("button", { name: "Salva voce" });
+    expect(salva).toBeDisabled();
+    fireEvent.change(dialog.getByLabelText("Previsto (€)"), { target: { value: "-1" } });
+    expect(salva).toBeDisabled();
+    fireEvent.change(dialog.getByLabelText("Previsto (€)"), { target: { value: "1.230.000,25" } });
+    fireEvent.change(dialog.getByLabelText("A finire (€)"), { target: { value: "0" } });
+    fireEvent.click(salva);
+    expect(m.modifica).toHaveBeenCalledWith({ id: "c", attendiConferma: true, modifica: { importo: 1230000.25, aFinire: 0 } });
+  });
 
   it("una bozza: celle modificabili, totali, reale fuori piano e Approva", () => {
     m.numeri = numeri("bozza");
