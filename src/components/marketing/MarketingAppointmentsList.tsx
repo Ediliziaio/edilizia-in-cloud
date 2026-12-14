@@ -1,3 +1,4 @@
+import { CalendarBrand } from "@/components/integrations/CalendarBrand";
 import { commercialRpc } from "@/lib/commercial/api";
 import { useState, useMemo, useCallback } from "react";
 import { format, parseISO } from "date-fns";
@@ -42,8 +43,12 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
   const [requestedPage, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
+  const [origin, setOrigin] = useState<"all"|"crm"|"google">("all");
+  const byOrigin = useMemo(() => origin==="all" ? appointments : appointments.filter(a=>a.calendarOrigin===origin), [appointments, origin]);
+  const originLabel = (a:MarketingAppointment) => a.calendarOrigin==="google" ? tr("Google Calendar") : a.calendarOrigin==="crm" ? tr("Gestionale") : "—";
+
   const filtered = useMemo(() => {
-    let list = [...appointments];
+    let list = [...byOrigin];
 
     if (subTab === "prossimo") {
       const todayStart = new Date();
@@ -69,7 +74,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
     return list.sort(
       (a, b) => a.appointment_date.localeCompare(b.appointment_date) || (a.appointment_time ?? "24:00").localeCompare(b.appointment_time ?? "24:00")
     );
-  }, [appointments, subTab, search]);
+  }, [byOrigin, subTab, search]);
 
   const totalPages = Math.ceil(filtered.length / rowsPerPage);
   const page = Math.min(requestedPage, Math.max(0, totalPages - 1));
@@ -133,13 +138,13 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
   const counts = useMemo(() => {
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
-    const prossimo = appointments.filter(
+    const prossimo = byOrigin.filter(
       (a) => a.status !== "annullato" && parseISO(a.appointment_date).getTime() >= todayStart.getTime()
     ).length;
-    const followup = appointments.filter((a) => FOLLOW_UP_STATUS_SET.has(a.status)).length;
-    const annullato = appointments.filter((a) => a.status === "annullato").length;
-    return { prossimo, followup, annullato, tutti: appointments.length };
-  }, [appointments]);
+    const followup = byOrigin.filter((a) => FOLLOW_UP_STATUS_SET.has(a.status)).length;
+    const annullato = byOrigin.filter((a) => a.status === "annullato").length;
+    return { prossimo, followup, annullato, tutti: byOrigin.length };
+  }, [byOrigin]);
 
   const subTabs = [
     { key: "prossimo" as const, label: tr("Prossimi"), count: counts.prossimo },
@@ -185,7 +190,17 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
       </div>
 
       {/* Search */}
-      <div className="relative max-w-sm">
+      <div className="flex flex-wrap items-center gap-3">
+      <div role="group" aria-label={tr("Origine")} className="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
+        {(["all","crm","google"] as const).map(key=>(
+          <button type="button" key={key} aria-pressed={origin===key} onClick={()=>{setOrigin(key);setPage(0)}}
+            className={cn("inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium max-sm:px-2 max-sm:text-xs",origin===key?"bg-background shadow-sm":"text-muted-foreground hover:text-foreground")}>
+            {key==="google" && <CalendarBrand provider="google" className="size-4"/>}
+            {key==="all"?tr("Tutte"):key==="crm"?tr("Gestionale"):tr("Google Calendar")}
+          </button>
+        ))}
+      </div>
+      <div className="relative w-full max-w-sm">
         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
         <Input
           placeholder={tr("Cerca per titolo o contatto...")}
@@ -195,6 +210,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
         />
       </div>
 
+      </div>
       {/* Telefono: righe (titolo, cliente · giorno e ora, stato); la tabella a 7 colonne al computer. */}
       <div className="divide-y divide-border overflow-hidden rounded-lg border sm:hidden">
         {paged.length === 0 ? (
@@ -218,6 +234,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
                 onClick={() => onClickAppointment(apt)}
                 titolo={apt.title || apt.contact_name || tr("Appuntamento")}
                 sottotitolo={[
+                  originLabel(apt),
                   apt.contact_name && apt.contact_name !== apt.title ? apt.contact_name : null,
                   `${format(parseISO(apt.appointment_date), "d MMM", { locale: dateFnsCampo() })}${apt.appointment_time ? ` ${apt.appointment_time.slice(0, 5)}` : ""}`,
                   apt.assigned_name ?? tr("non assegnato"),
@@ -231,11 +248,12 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
 
       {/* Table */}
       <div className="border rounded-lg max-sm:hidden">
-        <Table>
+        <Table className="min-w-max whitespace-nowrap [&_td]:py-2">
           <TableHeader>
             <TableRow>
               <TableHead className="w-10">#</TableHead>
               <TableHead>{tr("Titolo")}</TableHead>
+              <TableHead>{tr("Origine")}</TableHead>
               <TableHead>
                 <span className="inline-flex items-center gap-1">
                   <User className="h-3 w-3 text-muted-foreground" />
@@ -256,7 +274,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
           <TableBody>
             {paged.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="py-12">
+                <TableCell colSpan={8} className="py-12">
                   <div className="flex flex-col items-center gap-2 text-muted-foreground">
                     {search.trim() ? (
                       <Search className="h-10 w-10 opacity-40" />
@@ -297,7 +315,8 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
                   <TableCell className="text-muted-foreground text-xs">
                     {page * rowsPerPage + idx + 1}
                   </TableCell>
-                  <TableCell className="font-medium">{apt.title}</TableCell>
+                  <TableCell className="font-medium"><span className="block max-w-[22rem] truncate" title={apt.title}>{apt.title}</span></TableCell>
+                  <TableCell><span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">{apt.calendarOrigin==="google" && <CalendarBrand provider="google" className="size-4"/>}{originLabel(apt)}</span></TableCell>
                   <TableCell className="text-sm">
                     {apt.contact_name ? (
                       <span className="inline-flex items-center gap-1.5">

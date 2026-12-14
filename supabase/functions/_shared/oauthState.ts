@@ -41,11 +41,12 @@ function uguali(a: string, b: string): boolean {
 export interface StateCalendario {
   userId: string;
   companyId: string;
+  busyOnly?: boolean;
   appOrigin?: string;
   ts: number;
 }
 
-export async function creaStateFirmato(dati: { userId: string; companyId: string; appOrigin?: string }): Promise<string> {
+export async function creaStateFirmato(dati: { userId: string; companyId: string; appOrigin?: string; busyOnly?: boolean }): Promise<string> {
   const appOrigin = dati.appOrigin && origineAmmessa(dati.appOrigin) ? dati.appOrigin : undefined;
   const payload = b64url(encoder.encode(JSON.stringify({ ...dati, appOrigin, ts: Date.now(), n: crypto.randomUUID() })));
   return `${payload}.${await firma(payload)}`;

@@ -139,17 +139,18 @@ export default function MioProfilo() {
     },
   });
 
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [phone, setPhone] = useState("");
-
-  useEffect(() => {
-    if (profile) {
-      setFirstName(profile.first_name ?? "");
-      setLastName(profile.last_name ?? "");
-      setPhone(profile.phone ?? "");
-    }
-  }, [profile]);
+  type ProfileDraft = { userId: string; first_name?: string; last_name?: string; phone?: string };
+  const [draft, setDraft] = useState<ProfileDraft | null>(null);
+  const edits = draft && draft.userId === user?.id ? draft : null;
+  const firstName = edits?.first_name ?? profile?.first_name ?? "";
+  const lastName = edits?.last_name ?? profile?.last_name ?? "";
+  const phone = edits?.phone ?? profile?.phone ?? "";
+  const editProfile = (field: "first_name" | "last_name" | "phone", value: string) => {
+    if (user) setDraft(previous => ({
+      ...(previous?.userId === user.id ? previous : {}),
+      userId: user.id, [field]: value,
+    }));
+  };
 
   // v8.6.36 — Dirty-state: il bottone "Salva Modifiche" è abilitato solo
   // se l'utente ha effettivamente cambiato qualcosa rispetto al DB.
@@ -217,12 +218,15 @@ export default function MioProfilo() {
   const updateProfile = useMutation({
     mutationFn: async () => {
       if (!firstName.trim() || !lastName.trim()) throw new MessaggioPerUtente(t("Scrivi nome e cognome."));
-      const { error } = await supabase.from("profiles")
-        .update({ first_name: firstName.trim(), last_name: lastName.trim(), phone: phone.trim() || null })
-        .eq("id", user!.id);
+      const owner = user!.id;
+      const values = { first_name: firstName.trim(), last_name: lastName.trim(), phone: phone.trim() || null };
+      const { error } = await supabase.from("profiles").update(values).eq("id", owner);
       if (error) throw error;
+      return { owner, values, submitted: edits };
     },
-    onSuccess: () => {
+    onSuccess: ({ owner, values, submitted }) => {
+      queryClient.setQueryData<typeof profile>(["my-profile", owner], current => current ? { ...current, ...values } : current);
+      setDraft(current => current === submitted ? null : current);
       queryClient.invalidateQueries({ queryKey: ["my-profile"] });
       queryClient.invalidateQueries({ queryKey: ["chat-profiles"] });
       refreshAuth();
@@ -313,13 +317,14 @@ export default function MioProfilo() {
     (!idCalendarioScelto || idCalendarioScelto === "primary" ? t("Principale") : idCalendarioScelto);
 
   const [connectingGoogle, setConnectingGoogle] = useState(false);
+  const [privateGoogle, setPrivateGoogle] = useState(false);
   const connectGoogle = async () => {
     if (!companyId || !user?.id) return;
     setConnectingGoogle(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const res = await supabase.functions.invoke("google-calendar-auth", {
-        body: { action: "start", companyId },
+        body: { action: "start", companyId, busyOnly: privateGoogle },
         headers: { Authorization: `Bearer ${session?.access_token}` },
       });
       if (res.error) throw new Error(res.error.message);
@@ -404,12 +409,16 @@ export default function MioProfilo() {
     mutationFn: async (updates: Record<string, unknown>) => {
       if (!effectiveCompany?.id || !user?.id) throw new MessaggioPerUtente(t("Non trovo l'azienda attiva: ricarica la pagina."));
       const { sync_direction: direzione, ...settings } = updates as { sync_direction?: DirezioneSync };
-      const { error } = await (supabase as unknown as { from: (t: string) => { update: (p: unknown) => { eq: (k: string, v: string) => { eq: (k: string, v: string) => Promise<{ error: { message: string } | null }> } } } })
+      const { error } = await supabase
         .from("google_calendar_settings")
         .update(settings)
         .eq("company_id", effectiveCompany.id)
-        .eq("user_id", user.id);
+        .eq("user_id", user.id).select("user_id").single();
       if (error) throw new Error(error.message);
+      if ("event_privacy" in settings) {
+        for (const key of ["marketing-appointments","gcal-busy-slots","unified-calendar-busy-slots","calendar-origins","google-calendar-settings","team-calendars"])
+          void queryClient.invalidateQueries({queryKey:[key]});
+      }
       if (direzione) {
         const { error: prefErr } = await supabase
           .from("user_calendar_preferences")
@@ -586,11 +595,11 @@ export default function MioProfilo() {
               <div className="grid gap-4 sm:grid-cols-2 max-sm:grid-cols-2 max-sm:gap-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="fn">{t("Nome")}</Label>
-                  <Input id="fn" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+                  <Input id="fn" value={firstName} onChange={(e) => editProfile("first_name", e.target.value)} />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="ln">{t("Cognome")}</Label>
-                  <Input id="ln" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                  <Input id="ln" value={lastName} onChange={(e) => editProfile("last_name", e.target.value)} />
                 </div>
               </div>
               {/* v8.6.39 M7 — Input email rimosso: era duplicato dell'header
@@ -599,7 +608,7 @@ export default function MioProfilo() {
                   spostata nel testo informativo del Telefono). */}
               <div className="space-y-1.5">
                 <Label htmlFor="phone" className="flex items-center gap-1.5"><Phone className="h-3.5 w-3.5" /> {t("Telefono")}</Label>
-                <Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+39 333 1234567" />
+                <Input id="phone" value={phone} onChange={(e) => editProfile("phone", e.target.value)} placeholder="+39 333 1234567" />
               </div>
               <div className="flex items-center justify-between pt-2">
                 {profileDirty ? (
@@ -924,6 +933,10 @@ export default function MioProfilo() {
                     <li className="flex items-start gap-2"><Check className="h-3.5 w-3.5 shrink-0 mt-0.5 text-green-600" /> {t("Il team vede la tua disponibilità")}</li>
                     <li className="flex items-start gap-2"><Check className="h-3.5 w-3.5 shrink-0 mt-0.5 text-green-600" /> {t("Evita sovrapposizioni con appuntamenti personali")}</li>
                   </ul>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={privateGoogle} onChange={event=>setPrivateGoogle(event.target.checked)} />
+            Mostra solo «Occupato» per gli eventi Google
+          </label>
                   <Button onClick={connectGoogle} disabled={connectingGoogle} className="gap-2 w-full sm:w-auto">
                     {connectingGoogle ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleIcon className="h-4 w-4" />}
                     {t("Collega Google Calendar")}

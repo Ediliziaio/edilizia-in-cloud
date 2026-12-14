@@ -519,6 +519,7 @@ function Account(
     await Promise.all(
       [
         "team-calendars",
+        "marketing-appointments", "gcal-busy-slots", "unified-calendar-busy-slots", "calendar-origins",
         "user-calendar-prefs",
         "google-calendar-settings",
         "google-calendar-connection",
@@ -803,9 +804,9 @@ function Account(
               </label>
             )}
             <p className="text-xs text-muted-foreground">
-              {inbound && !cfg.importAll &&
-                "Per i nuovi appuntamenti vengono importati solo gli eventi con prefisso [CRM]. "}L’oscuramento
-              riguarda le fasce occupate. Gli appuntamenti CRM restano visibili.
+              {cfg.privacy === "busy_only"
+                ? "Gli eventi Google sono mostrati solo come occupati. Anche gli appuntamenti importati vengono nascosti finché la protezione è attiva. Quelli creati nel gestionale restano visibili."
+                : inbound && !cfg.importAll && "Vengono importati solo i nuovi eventi con prefisso [CRM]. "}
               Le modifiche non spostano gli eventi già creati.
             </p>
             {action.isError && (

@@ -202,3 +202,11 @@ it("oscura il titolo senza riscrivere ogni volta la stessa fascia",async()=>{
   expect(db.rows[0].summary).toBeNull();
   expect((await syncGoogleBusySlots(db,privateScope,google([event()]))).written).toBe(0);
 });
+
+it("mantiene la fascia di un evento privato Google senza il titolo anche in modalità completa", async()=>{
+ const db=database([slot()]);
+ await syncGoogleBusySlots(db,scope,google([{...event(),visibility:"private",summary:"Visita privata"}]));
+ expect(db.rows).toHaveLength(1);
+ expect(db.rows[0].summary).toBeNull();
+ expect(db.rows[0].start_at).toBe(event().start.dateTime);
+});

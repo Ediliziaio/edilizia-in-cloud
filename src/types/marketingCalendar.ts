@@ -1,4 +1,5 @@
 export interface MarketingAppointment {
+  calendarOrigin?: "google" | "crm";
   id: string;
   title: string;
   appointment_date: string;

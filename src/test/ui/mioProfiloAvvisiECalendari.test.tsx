@@ -171,6 +171,16 @@ describe("Il mio profilo: Calendari dice la verità", () => {
     expect(screen.queryByText(/sync/i)).toBeNull();
   });
 
+  it("abilita Solo occupato dal profilo e spegne l'importazione completa",async()=>{
+    stato.impostazioniGoogle = {...stato.impostazioniGoogle,event_privacy:"full"};
+    apri("/azienda/impostazioni/mio-profilo?tab=calendari");
+    fireEvent.click(await screen.findByRole("button",{name:"Preferenze del calendario"}));
+    const dialog=within(await screen.findByRole("dialog"));
+    fireEvent.click(dialog.getByRole("switch",{name:/Mostra solo/}));
+    fireEvent.click(dialog.getByRole("button",{name:"Salva"}));
+    await waitFor(()=>expect(stato.scritture.find(s=>s.tabella==="google_calendar_settings")?.valore).toMatchObject({event_privacy:"busy_only",import_google_events_to_crm:false}));
+  });
+
   it("le preferenze personali rispettano la protezione dei titoli", async () => {
     apri("/azienda/impostazioni/mio-profilo?tab=calendari");
     fireEvent.click(await screen.findByRole("button", { name: "Preferenze del calendario" }));

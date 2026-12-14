@@ -910,64 +910,65 @@ export default function MarketingCalendarsConfig() {
               </CardContent>
             </Card>
           ) : (
-            <div className="rounded-md border overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="max-sm:px-2">{t("Nome")}</TableHead>
-                    <TableHead className="hidden sm:table-cell">{t("Responsabile")}</TableHead>
-                    {/* Colonne spostate più in là: nelle Impostazioni a 1024 lo
-                        spazio è 686px e la tabella ne chiedeva 1157. */}
-                    <TableHead className="hidden 2xl:table-cell">{t("Sede base")}</TableHead>
-                    <TableHead className="hidden sm:table-cell">{t("Durata")}</TableHead>
-                    <TableHead className="hidden sm:table-cell">{t("Tipo")}</TableHead>
-                    <TableHead className="hidden 2xl:table-cell">{t("Link di prenotazione")}</TableHead>
-                    <TableHead className="hidden xl:table-cell">{t("Calendario esterno")}</TableHead>
-                    <TableHead className="hidden xl:table-cell">{t("Appuntamenti")}</TableHead>
-                    <TableHead className="max-sm:px-2">{t("Stato")}</TableHead>
-                    <TableHead className="hidden min-[1700px]:table-cell">{t("Aggiornato")}</TableHead>
-                    <TableHead className="text-right max-sm:px-2">{t("Azioni")}</TableHead>
+            <div className="min-w-0 max-w-full rounded-md border">
+              <Table wrapperClassName="isolate max-h-[65dvh] rounded-md" className="w-max min-w-full border-separate border-spacing-0 whitespace-nowrap [&_th]:h-10 [&_th]:px-3 [&_th]:text-xs [&_td]:border-t [&_td]:px-3 [&_td]:py-1">
+                <TableHeader className="sticky top-0 z-20 bg-background">
+                  <TableRow className="bg-muted/50">
+                    <TableHead className="sm:sticky sm:left-0 sm:z-10 bg-muted border-r">{t("Nome")}</TableHead>
+                    <TableHead>{t("Responsabile")}</TableHead>
+                    <TableHead>{t("Durata")}</TableHead>
+                    <TableHead>{t("Tipo")}</TableHead>
+                    <TableHead>{t("Stato")}</TableHead>
+                    <TableHead>{t("Configurazione")}</TableHead>
+                    <TableHead>{t("Link di prenotazione")}</TableHead>
+                    <TableHead>{t("Calendario esterno")}</TableHead>
+                    <TableHead>{t("Account")}</TableHead>
+                    <TableHead>{t("Sede base")}</TableHead>
+                    <TableHead className="text-right">{t("Appuntamenti")}</TableHead>
+                    <TableHead>{t("Aggiornato")}</TableHead>
+                    <TableHead className="text-right lg:sticky lg:right-0 bg-muted border-l">{t("Azioni")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filtered.map(cal => (
-                    <TableRow key={cal.id}>
+                  {filtered.map(cal => {
+                    const address = cal.base_formatted_address || [cal.base_address_city, cal.base_address_province].filter(Boolean).join(", ");
+                    const account = cal.external_calendar_id ? emailAccount(cal.external_connection_id) : null;
+                    const provider = cal.external_provider && PROVIDER_NOME[cal.external_provider];
+                    const warnings = getConfigWarnings(cal);
+                    return (
+                    <TableRow key={cal.id} className="group">
+                      <TableCell className="sm:sticky sm:left-0 sm:z-10 border-r bg-background group-hover:bg-muted">
+                        <span className="block max-w-[min(22rem,65vw)] truncate font-medium sm:max-w-[min(22rem,30vw)]" title={cal.name}>{cal.name}</span>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{ownerName(cal.owner_id)}</TableCell>
+                      <TableCell>{t("{duration_minutes} min", { duration_minutes: String(cal.duration_minutes ?? "") })}</TableCell>
+                      <TableCell>
+                        {(() => {
+                          const meta = calendarTypeMeta(cal.calendar_type);
+                          return <span className="inline-flex items-center gap-2">
+                            <Badge variant={meta.variant}>{meta.label}</Badge>
+                            {cal.default_meeting_provider === "google_meet" && <Badge variant="outline" className="gap-1"><Video className="size-3" />{t("Meet")}</Badge>}
+                          </span>;
+                        })()}
+                      </TableCell>
                       <TableCell className="max-sm:px-2">
-                        <div className="space-y-1">
-                          <p className="font-medium">{cal.name}</p>
-                          <p className="text-xs text-muted-foreground sm:hidden">{t("{duration_minutes} min · {label}", { duration_minutes: String(cal.duration_minutes ?? ""), label: String(calendarTypeMeta(cal.calendar_type).label ?? "") })}</p>
-                          {cal.default_meeting_provider === "google_meet" && (
-                            <Badge variant="outline" className="gap-1 border-sky-200 bg-sky-50 text-sky-700">
-                              <Video className="h-3 w-3" />
-                              {t("Meet")}
-                            </Badge>
-                          )}
-                          {getConfigWarnings(cal).length > 0 && (
-                            <p className="text-xs text-amber-600">{t("Da completare: {valore}", { valore: getConfigWarnings(cal).join(", ") })}</p>
-                          )}
+                        <Switch checked={cal.is_active} aria-label={t("Attivo: {name}", { name: String(cal.name ?? "") })} disabled={!canConfigureCalendar(cal.id) || toggleActive.isPending} onCheckedChange={(v) => toggleActive.mutate({ id: cal.id, is_active: v })} className="max-md:relative max-md:before:absolute max-md:before:-inset-x-1 max-md:before:-inset-y-2.5 max-md:before:content-['']" />
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          {warnings.length ? (
+                            <span className="text-xs text-amber-700 dark:text-amber-400">{t("Da completare: {valore}", { valore: warnings.join(", ") })}</span>
+                          ) : orariVerificati ? <span className="text-xs text-emerald-700 dark:text-emerald-400">{t("Completa")}</span> : "—"}
                           {orariVerificati && !calendariConOrari.has(cal.id) && canConfigureCalendar(cal.id) && (
-                            <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={() => cambiaCalendarioOrari(cal.id)}>
-                              {t("Imposta gli orari")}
-                            </Button>
+                            <Button type="button" variant="link" className="h-9 p-0 text-xs" onClick={() => cambiaCalendarioOrari(cal.id)}>{t("Imposta gli orari")}</Button>
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="hidden sm:table-cell text-muted-foreground">{ownerName(cal.owner_id)}</TableCell>
-                      <TableCell className="hidden 2xl:table-cell text-muted-foreground">
-                        {cal.base_formatted_address || [cal.base_address_city, cal.base_address_province].filter(Boolean).join(", ") || "—"}
-                      </TableCell>
-                      <TableCell className="hidden sm:table-cell">{t("{duration_minutes} min", { duration_minutes: String(cal.duration_minutes ?? "") })}</TableCell>
-                      <TableCell className="hidden sm:table-cell">
-                        {(() => {
-                          const meta = calendarTypeMeta(cal.calendar_type);
-                          return <Badge variant={meta.variant}>{meta.label}</Badge>;
-                        })()}
-                      </TableCell>
-                      <TableCell className="hidden 2xl:table-cell">
+                      <TableCell>
                         {cal.booking_slug ? (
                           <button
                             type="button"
-                            className="inline-flex max-w-[220px] items-center gap-1 truncate text-sm text-primary hover:underline"
+                            title={`/prenota/${cal.booking_slug}`} className="inline-flex max-w-[180px] align-middle items-center gap-1 truncate text-sm text-primary hover:underline"
                             onClick={() => setSharingCalendar(cal)}
                           >
                             <Link2 className="h-3.5 w-3.5 shrink-0" />
@@ -981,19 +982,16 @@ export default function MarketingCalendarsConfig() {
                           entrando nel calendario e scorrendo fino in fondo. Il
                           nome del calendario da solo non basta ("Principale" e'
                           uguale per tutti): serve anche di CHI e' l'account. */}
-                      <TableCell className="hidden xl:table-cell">
+                      <TableCell>
                         {cal.external_calendar_id ? (
                           <button
                             type="button"
-                            className="block max-w-[220px] text-left hover:underline"
+                            title={cal.external_calendar_name || undefined} className="block max-w-[220px] text-left hover:underline"
                             onClick={() => { setEditingCalendar(cal); setDialogOpen(true); }}
                           >
                             <span className="flex items-center gap-1.5 text-sm">
                               {cal.external_provider ? <CalendarBrand provider={cal.external_provider} className="size-4" /> : <CalendarDays className="h-4 w-4" />}
                               <span className="truncate">{cal.external_calendar_name || t("Collegato")}</span>
-                            </span>
-                            <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                              {emailAccount(cal.external_connection_id) ?? PROVIDER_NOME[cal.external_provider ?? "google"]}
                             </span>
                           </button>
                         ) : (
@@ -1006,11 +1004,14 @@ export default function MarketingCalendarsConfig() {
                           </button>
                         )}
                       </TableCell>
-                      <TableCell className="hidden xl:table-cell">{appointmentCountsByCalendar[cal.id] || 0}</TableCell>
-                      <TableCell className="max-sm:px-2">
-                        <Switch checked={cal.is_active} aria-label={t("Attivo: {name}", { name: String(cal.name ?? "") })} disabled={!canConfigureCalendar(cal.id) || toggleActive.isPending} onCheckedChange={(v) => toggleActive.mutate({ id: cal.id, is_active: v })} className="max-md:relative max-md:before:absolute max-md:before:-inset-x-1 max-md:before:-inset-y-2.5 max-md:before:content-['']" />
+                      <TableCell className="text-xs text-muted-foreground">
+                        <span className="block max-w-[220px] truncate" title={account || undefined}>
+                          {cal.external_calendar_id ? (account && account !== cal.external_calendar_name ? account : provider || "—") : "—"}
+                        </span>
                       </TableCell>
-                      <TableCell className="hidden min-[1700px]:table-cell text-muted-foreground text-sm">
+                      <TableCell className="text-muted-foreground"><span className="block max-w-[200px] truncate" title={address || undefined}>{address || "—"}</span></TableCell>
+                      <TableCell className="text-right tabular-nums">{appointmentCountsByCalendar[cal.id] || 0}</TableCell>
+                      <TableCell className="text-muted-foreground text-sm">
                         {/* 2026-05-27: guard contro updated_at null/invalid che
                             lanciava RangeError "Invalid time value" da date-fns
                             e crashava l'intera pagina via ErrorBoundary. */}
@@ -1021,7 +1022,7 @@ export default function MarketingCalendarsConfig() {
                           return format(d, "dd MMM yyyy", { locale: dateFnsCampo() });
                         })()}
                       </TableCell>
-                      <TableCell className="text-right max-sm:px-2">
+                      <TableCell className="text-right lg:sticky lg:right-0 border-l bg-background group-hover:bg-muted">
                         <div className="flex items-center justify-end gap-1">
                           {advancedBooking&&<Button variant="ghost" size="icon" disabled={!canConfigureCalendar(cal.id)} onClick={()=>setWizardCalendarId(cal.id)} aria-label={t("Configura prenotazioni showroom")} className="min-h-11 min-w-11"><CalendarDays className="h-4 w-4"/></Button>}
                           <Button variant="ghost" size="icon" onClick={() => setSharingCalendar(cal)} title={t("Condividi il link di prenotazione")} aria-label={t("Condividi il link di «{name}»", { name: String(cal.name ?? "") })} className="max-md:h-11 max-md:w-11">
@@ -1036,7 +1037,8 @@ export default function MarketingCalendarsConfig() {
                         </div>
                       </TableCell>
                     </TableRow>
-                  ))}
+                    );
+                  })}
                 </TableBody>
               </Table>
             </div>

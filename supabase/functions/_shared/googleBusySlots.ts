@@ -64,7 +64,7 @@ export async function syncGoogleBusySlots(db: any, scope: {
           const end = allDay ? calendarMidnight(event.end?.date ?? "",zone) : event.end?.dateTime;
           if (!start || !end || !Number.isFinite(Date.parse(start)) || !Number.isFinite(Date.parse(end)) || Date.parse(end) <= Date.parse(start)) continue;
           rows.set(event.id, { company_id: scope.companyId, user_id: scope.userId,
-            google_event_id: event.id, google_calendar_id: calendarId, summary: scope.hideTitles ? null : event.summary || null,
+            google_event_id: event.id, google_calendar_id: calendarId, summary: scope.hideTitles || event.visibility === "private" || event.visibility === "confidential" ? null : event.summary || null,
             start_at: start, end_at: end, is_all_day: allDay });
         }
         const next = data.nextPageToken;

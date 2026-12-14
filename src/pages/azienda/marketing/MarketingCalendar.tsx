@@ -120,7 +120,7 @@ export default function MarketingCalendar() {
       if (error) throw error;
       return data || [];
     },
-    enabled: !!companyId && googleSync.hasGoogleConnection,
+    enabled: !!companyId && (googleSync.hasGoogleConnection || googleSync.hasAnyCompanyGoogleConnection),
     staleTime: 2 * 60 * 1000,
   });
 
@@ -130,17 +130,17 @@ export default function MarketingCalendar() {
   // una come impegno Google. Qui gli id degli eventi Google che sono un nostro
   // appuntamento, per non ridisegnarli come impegno esterno.
   const { data: crmGoogleEventIds = [] } = useQuery({
-    queryKey: ["gcal-crm-event-ids", companyId],
+    queryKey: ["gcal-crm-event-ids", companyId, user?.id, permissions.onlyAssigned],
     queryFn: async () => {
-      if (!companyId) return [] as string[];
+      if (!companyId) return [];
       const { data, error } = await supabase
         .from("google_calendar_event_map")
-        .select("google_event_id")
+        .select("google_event_id,appointment_id")
         .eq("company_id", companyId);
       if (error) throw error;
-      return (data ?? []).map((r: { google_event_id: string }) => r.google_event_id).filter(Boolean);
+      return data ?? [];
     },
-    enabled: !!companyId && googleSync.hasGoogleConnection,
+    enabled: !!companyId && (googleSync.hasGoogleConnection || googleSync.hasAnyCompanyGoogleConnection),
     staleTime: 2 * 60 * 1000,
   });
 
@@ -190,19 +190,6 @@ export default function MarketingCalendar() {
     enabled: !!companyId && isOutlookConnected,
     staleTime: 2 * 60 * 1000,
   });
-
-  const busySlots = useMemo(
-    () => {
-      const idsCrm = new Set(crmGoogleEventIds);
-      // Un impegno Google che è già un nostro appuntamento non va ridisegnato
-      // come "occupato" (sarebbe un doppione all'ora sbagliata).
-      const googleFiltrati = googleBusySlots.filter(
-        (s: any) => !s.google_event_id || !idsCrm.has(s.google_event_id),
-      );
-      return [...googleFiltrati, ...appleBusySlots, ...outlookBusySlots];
-    },
-    [googleBusySlots, appleBusySlots, outlookBusySlots, crmGoogleEventIds],
-  );
 
   const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<TabKey>(() => searchParams.get("mappa") === "giorno" ? "map" : "calendar");
@@ -478,7 +465,7 @@ export default function MarketingCalendar() {
       query = excludeArchivedOrders(query, archivedIds, "order_id");
       // PostgREST limita le righe per richiesta. Un elenco di due anni può
       // altrimenti terminare prima di arrivare alla data odierna.
-      const rows: Array<{appointment_date: string; contact_id: string | null}> = [];
+      const rows: Array<{id:string;appointment_date: string; contact_id: string | null}> = [];
       for (let offset = 0; ; offset += 500) {
         const { data, error } = await query.range(offset, offset + 499);
         if (error) throw error;
@@ -501,6 +488,20 @@ export default function MarketingCalendar() {
     staleTime: 2 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
   });
+
+  const busySlots = useMemo(
+    () => {
+      const visible = new Set(rawAppointments.map((a) => a.id));
+      const idsCrm = new Set(crmGoogleEventIds.filter(m=>m.appointment_id && visible.has(m.appointment_id)).map(m=>m.google_event_id));
+      // Un impegno Google che è già un nostro appuntamento non va ridisegnato
+      // come "occupato" (sarebbe un doppione all'ora sbagliata).
+      const googleFiltrati = googleBusySlots.filter(
+        (s: any) => !s.google_event_id || !idsCrm.has(s.google_event_id),
+      );
+      return [...googleFiltrati, ...appleBusySlots, ...outlookBusySlots];
+    },
+    [googleBusySlots, appleBusySlots, outlookBusySlots, crmGoogleEventIds, rawAppointments],
+  );
 
   // Extract unique contact IDs from loaded appointments
   const contactIds = useMemo(() => {
@@ -544,13 +545,32 @@ export default function MarketingCalendar() {
     [calendars]
   );
 
+  // L’origine viene dalla prima importazione, anche se il venditore non è il titolare Google.
+  const { data: importedIds, isError: originError } = useQuery({
+    queryKey: ["calendar-origins",companyId,user?.id,rawAppointments.map(a=>a.id)],
+    enabled: activeTab==="list" && !!companyId && rawAppointments.length>0,
+    queryFn: async () => {
+      const ids:string[]=[];
+      for(let offset=0;offset<rawAppointments.length;offset+=150){
+        const {data,error}=await supabase.from("calendar_google_origins").select("appointment_id")
+          .eq("company_id",companyId!).in("appointment_id",rawAppointments.slice(offset,offset+150).map(a=>a.id));
+        if(error) throw error;
+        ids.push(...data.map(row=>row.appointment_id));
+      }
+      return ids;
+    },
+    retry:1,
+  });
+
   // Enrich with names
   const appointments = useMemo(() => {
+    const google = importedIds && !originError ? new Set(importedIds) : null;
     return rawAppointments.map((a: any) => {
       const u = a.assigned_to ? userMap.get(a.assigned_to) : null;
       const contact = a.contact_id ? contactMap.get(a.contact_id) : null;
       return {
         ...a,
+        calendarOrigin: google ? (google.has(a.id) ? "google" : "crm") : undefined,
         calendar_name: calendarMap.get(a.calendar_id)?.name || null,
         assigned_name: u ? `${u.first_name ?? ""} ${u.last_name ?? ""}`.trim() : null,
         contact_name: contact
@@ -558,7 +578,7 @@ export default function MarketingCalendar() {
           : null,
       };
     });
-  }, [rawAppointments, calendarMap, userMap, contactMap]);
+  }, [rawAppointments, calendarMap, userMap, contactMap, importedIds, originError]);
 
   // Filtered
   // 2026-05-27: quando showOperativi è ON, lasciamo passare anche gli
