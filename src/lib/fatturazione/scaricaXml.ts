@@ -96,14 +96,15 @@ async function originalePerZip(d: RigaXml, companyId: string) {
   const { leggiFatturaPA } = await import("../../../supabase/functions/_shared/fatturapaReader");
   const fattura = leggiFatturaPA(originale.xml, new DOMParser(), data.external_xml_body_index ?? 0);
   if (!fattura || fattura.numero !== d.numero || fattura.data !== d.data_emissione) throw new Error(errore);
-  return originale;
+  return { ...originale, sorgente: data.external_xml_url, indice: data.external_xml_body_index ?? 0 };
 }
 
 export async function zipOriginaliSdi(selectedDocs: readonly RigaXml[], companyId: string,
   avanzamento?: (fatti: number, mancanti: number) => void) {
   const { default: JSZip } = await import("jszip");
   const zip = new JSZip();
-  const usati = new Set<string>();
+  const usati = new Map<string, { nome: string; sorgente?: string; indici: Set<number>; bytes: Uint8Array }>();
+  const lotti: string[] = [];
   const mancanti: string[] = [];
   for (let i = 0; i < selectedDocs.length; i += 4) {
     const gruppo = selectedDocs.slice(i, i + 4);
@@ -117,13 +118,25 @@ export async function zipOriginaliSdi(selectedDocs: readonly RigaXml[], companyI
       }
       const { nome, file } = risultato.value;
       if (!/^[a-z0-9_-][a-z0-9_.-]*\.xml(?:\.p7m)?$/i.test(nome)) throw new Error("Nome file non valido per " + d.numero);
-      if (usati.has(nome.toLowerCase())) throw new Error("ZIP annullato. Nome duplicato per " + d.numero);
-      usati.add(nome.toLowerCase());
-      zip.file(nome, new Uint8Array(await file.arrayBuffer()));
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const precedente = usati.get(nome.toLowerCase());
+      const lotto = "sorgente" in risultato.value ? risultato.value : undefined;
+      if (precedente) {
+        if (!lotto || precedente.sorgente !== lotto.sorgente || precedente.nome !== nome ||
+            precedente.indici.has(lotto.indice) || precedente.bytes.length !== bytes.length ||
+            !bytes.every((byte, k) => byte === precedente.bytes[k]))
+          throw new Error("ZIP annullato. Nome duplicato per " + d.numero);
+        precedente.indici.add(lotto.indice);
+        lotti.push(nome + " include anche " + d.numero.replace(/[\r\n]/g, " "));
+        continue;
+      }
+      usati.set(nome.toLowerCase(), { nome, bytes, sorgente: lotto?.sorgente, indici: new Set(lotto ? [lotto.indice] : []) });
+      zip.file(nome, bytes);
     }
     avanzamento?.(i + gruppo.length, mancanti.length);
   }
   if (!usati.size) throw new Error("Nessun originale disponibile per i documenti selezionati.");
+  if (lotti.length) zip.file("Lotti.txt", [usati.size + " file per " + (selectedDocs.length - mancanti.length) + " documenti", ...lotti].join("\r\n"));
   if (mancanti.length) zip.file("Documenti-senza-originale.txt", ["Originali assenti o non verificabili", "Data  Numero", ...mancanti].join("\r\n"));
   return zip.generateAsync({ type: "blob", compression: "DEFLATE" });
 }

@@ -1,3 +1,5 @@
+import { ComuneAutocomplete } from "@/components/shared/ComuneAutocomplete";
+import { sedeFiscale } from "../../../../supabase/functions/_shared/sedeFiscale";
 import { useState, useRef } from "react";
 import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
 import { ibanValido, pulisciIbanConto } from "@/lib/fatturazione/contiAzienda";
@@ -19,7 +21,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
-import { campiDaTrovato, separaCivico } from "@/lib/indirizzi/ricercaIndirizzi";
+import { indirizzoFattura } from "@/lib/fatturazione/indirizzoFattura";
+import { separaCivico } from "@/lib/indirizzi/ricercaIndirizzi";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
@@ -212,6 +215,12 @@ export default function ImpostazioniFatturazione() {
     // Testo pulito: l'IBAN incollato dall'home banking porta spazi e tabulazioni, e il nome
     // della banca uno spazio in fondo (Renova: «IT39…6098<tab>», «BANCA DELLA MARCA »).
     const pulito: Record<string, unknown> = { ...form };
+    const sede = sedeFiscale(current);
+    if (sede.errore && (senzaScheda || Object.keys(form).some(k=>k.startsWith("indirizzo_")))) {
+      toast.error(sede.errore);
+      return;
+    }
+    if (sede.sigla && sede.sigla !== current.indirizzo_provincia) pulito.indirizzo_provincia = sede.sigla;
     if (typeof pulito.iban_principale === "string") pulito.iban_principale = pulisciIbanConto(pulito.iban_principale) || null;
     for (const k of ["nome_banca", "intestatario_conto", "bic_swift"]) {
       if (typeof pulito[k] === "string") pulito[k] = (pulito[k] as string).trim() || null;
@@ -467,15 +476,17 @@ export default function ImpostazioniFatturazione() {
                 onChange={(v) => updateField("indirizzo_via", v)}
                 onScegli={(a) => {
                   const { strada, civico } = separaCivico(a.via);
-                  const campi = campiDaTrovato(a, { via: "indirizzo_via", citta: "indirizzo_comune", cap: "indirizzo_cap", provincia: "indirizzo_provincia" });
+                  const campi = indirizzoFattura(a);
                   setForm((p) => ({ ...p, ...campi, indirizzo_via: strada, indirizzo_numero_civico: civico }));
                 }}
                 placeholder={t("Via Roma")}
               /></div>
               <div className="space-y-2"><Label htmlFor="az-civico">{t("N. Civico")}</Label><Input id="az-civico" value={current.indirizzo_numero_civico ?? ""} onChange={(e) => updateField("indirizzo_numero_civico", e.target.value)} placeholder="1" /></div>
               <div className="space-y-2"><Label htmlFor="az-cap">CAP</Label><Input id="az-cap" value={current.indirizzo_cap ?? ""} onChange={(e) => updateField("indirizzo_cap", e.target.value)} placeholder="00100" maxLength={5} /></div>
-              <div className="space-y-2"><Label htmlFor="az-comune">{t("Comune")}</Label><Input id="az-comune" value={current.indirizzo_comune ?? ""} onChange={(e) => updateField("indirizzo_comune", e.target.value)} placeholder={t("Roma")} /></div>
-              <div className="space-y-2"><Label htmlFor="az-provincia">{t("Provincia")}</Label><Input id="az-provincia" value={current.indirizzo_provincia ?? ""} onChange={(e) => updateField("indirizzo_provincia", e.target.value)} maxLength={2} className="uppercase" placeholder="RM" /></div>
+              <div className="space-y-2"><Label htmlFor="az-comune">{t("Comune")}</Label><ComuneAutocomplete selezioneCompleta id="az-comune" value={current.indirizzo_comune ?? ""} onValueChange={v => updateField("indirizzo_comune",v)} placeholder={t("Roma")}
+                onSelect={c => setForm(prev=>({...prev, indirizzo_comune:c.comune, indirizzo_cap:c.cap, indirizzo_provincia:c.provinciaSigla}))} />
+                <small>{sedeFiscale(current).regione}</small></div>
+              <div className="space-y-2"><Label htmlFor="az-provincia">{t("Provincia")}</Label><Input id="az-provincia" value={current.indirizzo_provincia ?? ""} onChange={(e) => updateField("indirizzo_provincia", e.target.value)} maxLength={60} className="uppercase" placeholder="RM" /></div>
               <div className="space-y-2"><Label htmlFor="az-nazione">{t("Nazione")}</Label><Input id="az-nazione" value={current.indirizzo_nazione ?? "IT"} onChange={(e) => updateField("indirizzo_nazione", e.target.value)} maxLength={2} className="uppercase" placeholder="IT" /></div>
             </CardContent>
           </Card>

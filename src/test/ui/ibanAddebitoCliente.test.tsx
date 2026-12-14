@@ -214,7 +214,7 @@ function montaEditor(fields: EditorState) {
 async function scegli(codice: string) {
   const scrollIntoView = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => undefined);
   try {
-    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Metodo di pagamento" }), { key: "Enter" });
     await act(async () => { fireEvent.click(await screen.findByRole("option", { name: new RegExp(codice) })); });
   } finally {
     scrollIntoView.mockRestore();
@@ -347,6 +347,8 @@ describe("cambio di cliente e metodo nell'editor", () => {
         { numero_rata: 2, data_scadenza: "2027-02-02", importo: 42, metodo_pagamento: "MP01", pagato: false },
       ],
     });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Anticipo · 1" }));
+    expect(leggi().scadenze_pagamento?.[0].anticipo_xml).toBe(true);
     await scegli("MP12");
     await waitFor(() => expect(leggi().cliente_snapshot?.coordinate_addebito?.iban).toBe(IBAN_CLIENTE));
     expect(rateXml(leggi())).toEqual([

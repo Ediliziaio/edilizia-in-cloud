@@ -1,3 +1,5 @@
+import { ComuneAutocomplete } from "@/components/shared/ComuneAutocomplete";
+import { sedeFiscale, normalizzaSede } from "../../../../../supabase/functions/_shared/sedeFiscale";
 import { provinciaClienteAssente } from "../../../../../supabase/functions/_shared/controlliFatturaSdi";
 import { cambiaTipoCliente, datiClienteMancanti, ePrivato, nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
 import { useState, useMemo } from "react";
@@ -6,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
-import { campiDaTrovato } from "@/lib/indirizzi/ricercaIndirizzi";
+import { indirizzoFattura } from "@/lib/fatturazione/indirizzoFattura";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -63,10 +65,6 @@ function tipoMostrato(s: ClienteSnapshot): keyof typeof TIPO_BADGE {
   if (s.tipo_cliente === "Estero" || (s.indirizzo_nazione && s.indirizzo_nazione.toUpperCase() !== "IT")) return "Estero";
   return s.tipo_cliente === "B2C" ? "B2C" : "B2B";
 }
-
-const CAMPI_INDIRIZZO_CLIENTE = {
-  via: "indirizzo_via", cap: "indirizzo_cap", citta: "indirizzo_comune", provincia: "indirizzo_provincia",
-} as const;
 
 export function EditorClienteSection({ state, dispatch, disabled }: Props) {
   const tr = useT();
@@ -127,7 +125,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
       ...(a.cig ? { cig: String(a.cig) } : {}),
       ...(a.cup ? { cup: String(a.cup) } : {}),
     };
-    dispatch({ type: "SET_CLIENTE", anagrafica_id: a.id as string, snapshot: snap });
+    dispatch({ type: "SET_CLIENTE", anagrafica_id: a.id as string, snapshot: normalizzaSede(snap) });
     setSearch("");
     setIsOpen(false);
     setShowNewForm(false);
@@ -170,7 +168,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
       tipo_cliente: "B2C",
       indirizzo_nazione: "IT",
     };
-    dispatch({ type: "SET_CLIENTE", anagrafica_id: "", snapshot: snap });
+    dispatch({ type: "SET_CLIENTE", anagrafica_id: "", snapshot: normalizzaSede(snap) });
     setSearch("");
     setIsOpen(false);
     setShowNewForm(false);
@@ -231,8 +229,15 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
   // «Fine modifica»: i dati corretti sul documento tornano anche nell'anagrafica del
   // cliente (nome e cognome di un privato importato, indirizzo, codice fiscale…).
   async function fineModifica() {
+    if (snapshot && provinciaClienteAssente(snapshot, state.tipo)) {
+      toast.error(sedeFiscale(snapshot).errore);
+      return;
+    }
     setEditingSnapshot(false);
-    if (!snapshot || !state.anagrafica_id || !companyId) return;
+    if (!snapshot || !state.anagrafica_id || !companyId) {
+      if (snapshot) updateSnapshotFields(normalizzaSede(snapshot));
+      return;
+    }
     const pulita = pulisciNuovoCliente({
       tipo: ePrivato(snapshot) ? "B2C" : snapshot.tipo_cliente === "PA" ? "PA" : "B2B",
       nome: snapshot.nome, cognome: snapshot.cognome, ragioneSociale: snapshot.ragione_sociale,
@@ -354,7 +359,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
           {/* Cosa manca per poter fatturare a questo cliente. */}
           {provinciaClienteAssente(snapshot, state.tipo) && (
             <p role="status" className="text-xs text-amber-800 dark:text-amber-300">
-              {tr("La provincia del cliente non comparirà nell’XML. Inserisci la sigla di due lettere prima dell’invio.")}
+              {sedeFiscale(snapshot!).errore}
             </p>
           )}
           {mancanti.length > 0 && ePrivato(snapshot) && (
@@ -500,7 +505,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
                         id="cliente-indirizzo-via"
                         value={snapshot!.indirizzo_via ?? ""}
                         onChange={(v) => updateSnapshotField("indirizzo_via", v)}
-                        onScegli={(a) => updateSnapshotFields(campiDaTrovato(a, CAMPI_INDIRIZZO_CLIENTE))}
+                        onScegli={(a) => updateSnapshotFields(indirizzoFattura(a))}
                         className="h-6 text-[11px]"
                         placeholder={tr("Via Roma 1")}
                       />
@@ -511,11 +516,16 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
                     </div>
                     <div>
                       <Label className="text-[9px] text-muted-foreground">{tr("Comune")}</Label>
-                      <Input value={snapshot!.indirizzo_comune ?? ""} onChange={(e) => updateSnapshotField("indirizzo_comune", e.target.value)} className="h-6 text-[11px]" placeholder={tr("Roma")} />
+                      {["IT","ITALIA",""].includes((snapshot!.indirizzo_nazione || "").toUpperCase()) ?
+                        <ComuneAutocomplete selezioneCompleta value={snapshot!.indirizzo_comune ?? ""} placeholder={tr("Roma")} className="h-6 text-[11px]"
+                          onValueChange={v => updateSnapshotField("indirizzo_comune",v)}
+                          onSelect={c => updateSnapshotFields({indirizzo_comune:c.comune, indirizzo_cap:c.cap, indirizzo_provincia:c.provinciaSigla})} />
+                      : <Input value={snapshot!.indirizzo_comune ?? ""} onChange={(e) => updateSnapshotField("indirizzo_comune", e.target.value)} className="h-6 text-[11px]" placeholder={tr("Roma")} />}
+                      <small>{sedeFiscale(snapshot!).regione}</small>
                     </div>
                     <div>
                       <Label className="text-[9px] text-muted-foreground">{tr("Provincia")}</Label>
-                      <Input value={snapshot!.indirizzo_provincia ?? ""} onChange={(e) => updateSnapshotField("indirizzo_provincia", e.target.value.toUpperCase())} className="h-6 text-[11px] uppercase" maxLength={2} placeholder="RM" />
+                      <Input value={snapshot!.indirizzo_provincia ?? ""} onChange={(e) => updateSnapshotField("indirizzo_provincia", e.target.value.toUpperCase())} className="h-6 text-[11px] uppercase" maxLength={60} placeholder="VA" />
                     </div>
                     <div>
                       <Label className="text-[9px] text-muted-foreground">{tr("Nazione")}</Label>
@@ -737,14 +747,19 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
                       placeholder={tr("Via / Indirizzo")}
                       value={newForm.indirizzo_via ?? ""}
                       onChange={(v) => setNewForm({ ...newForm, indirizzo_via: v })}
-                      onScegli={(a) => setNewForm((p) => ({ ...p, ...campiDaTrovato(a, CAMPI_INDIRIZZO_CLIENTE) }))}
+                      onScegli={(a) => setNewForm((p) => ({ ...p, ...indirizzoFattura(a) }))}
                       className="h-7 text-xs"
                     />
                   </div>
                   <div className="grid grid-cols-4 gap-1.5">
                     <Input placeholder="CAP" value={newForm.indirizzo_cap ?? ""} onChange={(e) => setNewForm({ ...newForm, indirizzo_cap: e.target.value })} className="h-7 text-xs" maxLength={5} />
-                    <Input placeholder={tr("Comune")} value={newForm.indirizzo_comune ?? ""} onChange={(e) => setNewForm({ ...newForm, indirizzo_comune: e.target.value })} className="h-7 text-xs col-span-2" />
-                    <Input placeholder={tr("Prov")} value={newForm.indirizzo_provincia ?? ""} onChange={(e) => setNewForm({ ...newForm, indirizzo_provincia: e.target.value.toUpperCase() })} className="h-7 text-xs uppercase" maxLength={2} />
+                    <div className="col-span-2">
+                      <ComuneAutocomplete selezioneCompleta placeholder={tr("Comune")} value={newForm.indirizzo_comune ?? ""} className="h-7 text-xs"
+                        onValueChange={v => setNewForm(prev=>({...prev,indirizzo_comune:v}))}
+                        onSelect={c => setNewForm(prev=>({...prev, indirizzo_comune:c.comune, indirizzo_cap:c.cap, indirizzo_provincia:c.provinciaSigla}))} />
+                      <small>{sedeFiscale(newForm).regione}</small>
+                    </div>
+                    <Input placeholder={tr("Prov")} value={newForm.indirizzo_provincia ?? ""} onChange={(e) => setNewForm({ ...newForm, indirizzo_provincia: e.target.value.toUpperCase() })} className="h-7 text-xs uppercase" maxLength={60} />
                   </div>
                 </div>
 

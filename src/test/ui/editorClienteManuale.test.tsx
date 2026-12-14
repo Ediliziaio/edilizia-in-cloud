@@ -1,7 +1,7 @@
 // Scelto un cliente dalla lista, passare a mano non deve far ripartire da capo (09/11/2026).
 import { useReducer } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const db = vi.hoisted(() => ({ update: vi.fn() }));
@@ -118,4 +118,31 @@ describe("Cliente: dalla lista all'inserimento a mano", () => {
     renderizza();
     expect(screen.queryByRole("button", { name: "Inserisci a mano" })).toBeNull();
   });
+});
+
+it("selezionando Varese aggiorna insieme comune, CAP e sigla", async () => {
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValue({ok:true,json:async()=>[["Varese","21100","VA","Varese","Lombardia"]]}));
+  try {
+    render(<QueryClientProvider client={new QueryClient()}><Harness /></QueryClientProvider>);
+    scegliDallaLista();
+    fireEvent.click(screen.getByRole("button",{name:"Inserisci a mano"}));
+    const input=screen.getByDisplayValue("Milano");
+    await act(async () => { input.focus(); });
+    fireEvent.change(input,{target:{value:"Var"}});
+    await screen.findByText(/21100/);
+    fireEvent.keyDown(input,{key:"Enter"});
+    expect(stato().cliente_snapshot).toMatchObject({indirizzo_comune:"Varese",indirizzo_cap:"21100",indirizzo_provincia:"VA"});
+    expect(screen.getByText("Lombardia")).toBeTruthy();
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it("normalizza le bozze esistenti al salvataggio e conserva le fatture inviate", async () => {
+  const { buildSavePayload } = await import("@/pages/azienda/fatturazione/editor/useEditorState");
+  const cliente = { ragione_sociale:"Cliente", tipo_cliente:"B2B", indirizzo_comune:"Varese", indirizzo_cap:"21100", indirizzo_provincia:"Varese" };
+  for (const stato of ["bozza","inviata_sdi"]) {
+    const payload = { ...LAVORO, tipo:"fattura", stato, cliente_snapshot:cliente, righe:[] } as unknown as import("@/types/fatturazione").DocumentoFiscale;
+    const salvato = buildSavePayload(editorReducer({}, {type:"INIT", payload}));
+    expect(salvato.cliente_snapshot?.indirizzo_provincia).toBe(stato==="bozza" ? "VA" : "Varese");
+    expect(cliente.indirizzo_provincia).toBe("Varese");
+  }
 });

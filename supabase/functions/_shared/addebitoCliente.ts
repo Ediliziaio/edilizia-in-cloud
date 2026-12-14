@@ -19,4 +19,16 @@ export const eAddebitoSulCliente = (codice: string | null | undefined): boolean 
 export const mostraCoordinateBeneficiario = (
   metodo: string | null | undefined,
   origine?: string,
-): boolean => !eAddebitoSulCliente(metodo) || origine === "importata";
+): boolean => origine === "importata" || metodo === "MP05" || !metodo;
+
+type RataStampa = { metodo_pagamento?: string; anticipo_xml?: boolean; iban?: string };
+export function pianoStampa(base: string | undefined, rate: RataStampa[]) {
+  const diversi = rate.some(r => r.metodo_pagamento && r.metodo_pagamento !== base);
+  const usaBase = !rate.length || rate.some(r => (!r.metodo_pagamento || r.metodo_pagamento === base) && !(base === "MP05" && r.iban));
+  const dettaglio = (r: RataStampa) => {
+    const metodo = r.metodo_pagamento || base;
+    return (r.anticipo_xml ? " · anticipo" : "") + (diversi && metodo ? " · " + metodo : "")
+      + (metodo === "MP05" && r.iban ? " · IBAN " + r.iban : "");
+  };
+  return { diversi, usaBase, dettaglio };
+}

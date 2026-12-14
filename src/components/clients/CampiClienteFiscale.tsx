@@ -1,3 +1,6 @@
+import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
+import { indirizzoFattura } from "@/lib/fatturazione/indirizzoFattura";
+import { ComuneAutocomplete } from "@/components/shared/ComuneAutocomplete";
 // I campi del cliente per la fattura, secondo il tipo (lotto 1, 15/11/2026).
 //   privato: nome, cognome, codice fiscale, indirizzo, paese, contatti
 //   azienda: ragione sociale, P.IVA, CF se diverso, sede, PEC, codice destinatario, contatti amministrativi
@@ -15,6 +18,7 @@ import {
   ETICHETTA_TIPO_CLIENTE,
   TIPI_SCEGLIBILI,
   type ClienteFiscaleForm,
+  sedeCliente,
   type SceltaSplit,
   type TipoClienteFiscale,
 } from "@/lib/clienti/clienteFiscale";
@@ -129,10 +133,27 @@ export function CampiClienteFiscale({ value, onChange, errori = {}, soloExtra = 
           </div>
 
           <div className="grid gap-3 sm:grid-cols-6">
-            {campo("indirizzoVia", privato ? t("Indirizzo") : t("Sede"), { className: "sm:col-span-6", placeholder: "Via Roma 1" })}
+            {(f.indirizzoNazione || "IT").toUpperCase() === "IT" ? <div className="space-y-1.5 sm:col-span-6">
+              <Label htmlFor="cf-indirizzoVia">{privato ? t("Indirizzo") : t("Sede")}</Label>
+              <CampoIndirizzo id="cf-indirizzoVia" value={f.indirizzoVia ?? ""} disabled={disabled}
+                placeholder="Via Roma 1" aria-invalid={!!errori.indirizzoVia}
+                onChange={v => set({indirizzoVia:v})}
+                onScegli={a => {
+                  const sede = indirizzoFattura(a);
+                  set({indirizzoVia:sede.indirizzo_via, indirizzoCap:sede.indirizzo_cap,
+                    indirizzoComune:sede.indirizzo_comune, indirizzoProvincia:sede.indirizzo_provincia});
+                }} />
+              {errori.indirizzoVia && <p className="text-xs text-destructive">{errori.indirizzoVia}</p>}
+            </div> : campo("indirizzoVia", t("Indirizzo"), { className:"sm:col-span-6" })}
             {campo("indirizzoCap", "CAP", { className: "sm:col-span-1", mono: true, maxLength: 5 })}
-            {campo("indirizzoComune", t("Comune"), { className: "sm:col-span-3" })}
-            {campo("indirizzoProvincia", "Prov.", { className: "sm:col-span-1", maxLength: 2 })}
+            {(f.indirizzoNazione || "IT").toUpperCase() === "IT" ? <div className="sm:col-span-3 space-y-1.5">
+              <Label htmlFor="cf-indirizzoComune">{t("Comune")}</Label>
+              <ComuneAutocomplete selezioneCompleta id="cf-indirizzoComune" disabled={disabled} value={f.indirizzoComune ?? ""}
+                onValueChange={v => set({indirizzoComune:v})}
+                onSelect={c => set({indirizzoComune:c.comune, indirizzoCap:c.cap, indirizzoProvincia:c.provinciaSigla})} />
+              {errori.indirizzoComune ? <p className="text-xs text-destructive">{errori.indirizzoComune}</p> : <small>{sedeCliente(f).regione}</small>}
+            </div> : campo("indirizzoComune", t("Comune"), { className: "sm:col-span-3" })}
+            {campo("indirizzoProvincia", "Prov.", { className: "sm:col-span-1", maxLength: 60 })}
             {campo("indirizzoNazione", t("Paese"), { className: "sm:col-span-1", maxLength: 2, aiuto: "IT, FR…" })}
           </div>
 

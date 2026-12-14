@@ -1,3 +1,5 @@
+import { sedeFiscale } from "./sedeFiscale.ts";
+import { verificaPianoXml } from "./pagamentiXml.ts";
 /** Controlli sui dati fiscali prima del claim/invio, condivisi con l'editor.
  * Codifiche: Allegato A AdE v1.9.1, schema ordinario 1.2.3. Non decide il regime fiscale al posto dell'operatore.
  */
@@ -26,17 +28,17 @@ export function ivaRivalsa(righe:unknown): {aliquota:number;natura?:string}|null
 // Controllo di completezza per le importazioni gestionali e bancarie.
 export function provinciaClienteAssente(s: Dati | null | undefined, tipo: string): boolean {
   if (!s?.indirizzo_comune || ["integrazione_servizi_estero", "integrazione_beni_ue", "integrazione_beni_extra_ue"].includes(tipo)) return false;
-  const paese = String(s.indirizzo_nazione ?? "").trim().toUpperCase();
-  return (paese === "IT" || !/^[A-Z]{2}$/.test(paese)) &&
-    !/^[A-Z]{2}$/.test(String(s.indirizzo_provincia ?? "").trim().toUpperCase());
+  return !!sedeFiscale(s).errore;
 }
 
 export function controlliFatturaSdi(doc:Dati,azienda:Dati={},contesto:ContestoControlliPa={}): ProblemaFiscale[] {
   const p:ProblemaFiscale[]=[];const errore=(field:string,message:string)=>p.push({field,message,severity:'error'});
   const avviso=(field:string,message:string)=>p.push({field,message,severity:'warning'});
   if (provinciaClienteAssente(doc.cliente_snapshot, doc.tipo)) {
-    avviso("cliente_snapshot.indirizzo_provincia", "La provincia del cliente non comparirà nell’XML. Inserisci la sigla di due lettere prima dell’invio per evitare problemi di importazione in banca.");
+    errore("cliente_snapshot.indirizzo_provincia", "Cliente — " + sedeFiscale(doc.cliente_snapshot).errore);
   }
+  if (azienda.indirizzo_comune && sedeFiscale(azienda).errore)
+    errore("indirizzo_provincia", "Azienda — " + sedeFiscale(azienda).errore);
   const righe:Dati[]=Array.isArray(doc.righe)?doc.righe:[],riepilogo:Dati[]=Array.isArray(doc.riepilogo_iva)?doc.riepilogo_iva:[];
   for(const [i,r]of righe.entries()) {
     if(r.prezzo_da_definire===true&&doc.tipo!=='ddt')errore(`righe[${i}].prezzo_unitario`,`Riga ${i+1}: completa il prezzo da definire prima di emettere o inviare la fattura. Uno zero va confermato esplicitamente.`);
@@ -70,13 +72,14 @@ export function controlliFatturaSdi(doc:Dati,azienda:Dati={},contesto:ContestoCo
     if(doc.cig&&!cigValido(doc.cig))errore('cig',`CIG «${doc.cig}» non valido: il CIG ha 10 caratteri, lettere e numeri (anche lo SmartCIG). Correggilo in «Riferimenti PA» prima dell'invio.`);
   }
   p.push(...controlliRiferimentiPa(doc,contesto));
+  for (const messaggio of verificaPianoXml(doc)) errore("scadenze_pagamento", messaggio);
   const rate: Dati[] = Array.isArray(doc.scadenze_pagamento) ? doc.scadenze_pagamento : [];
   const netto = Math.round(Number(doc.totale_da_pagare) * 100);
   if (rate.some(sc => sc?.importo == null || String(sc.importo).trim() === "" || !Number.isFinite(Number(sc.importo)) || Number(sc.importo) < 0)) {
     errore("scadenze_pagamento", "Una scadenza contiene un importo non valido.");
   } else if (netto > 0 && rate.some(sc => Math.round(Number(sc.importo) * 100) === 0)) {
     errore("scadenze_pagamento", "Il netto da pagare è positivo ma una rata è a zero. Correggi o rimuovi la rata prima dell’invio.");
-  } else if (rate.length && netto > 0 && rate.reduce((sum, sc) => sum + Math.round(Number(sc.importo) * 100), 0) !== netto) {
+  } else if (rate.length && (netto > 0 || (netto === 0 && doc.tipo !== "nota_credito")) && rate.reduce((sum, sc) => sum + Math.round(Number(sc.importo) * 100), 0) !== netto) {
     errore("scadenze_pagamento", "La somma delle rate non coincide con il netto da pagare. Verifica gli importi prima dell’invio.");
   }
   if ((rate.length || doc.metodo_pagamento_codice) && (!Number.isFinite(netto) || doc.totale_da_pagare == null || String(doc.totale_da_pagare).trim() === "")) {
@@ -84,6 +87,30 @@ export function controlliFatturaSdi(doc:Dati,azienda:Dati={},contesto:ContestoCo
   }
 
   const ordinaria=['fattura','fattura_pa','fattura_riepilogativa','fattura_accompagnatoria','parcella','acconto_fattura','acconto_parcella','nota_credito','nota_debito'].includes(doc.tipo);
+  if (ordinaria && doc.tipo !== "nota_credito" && doc.totale_documento != null && riepilogo.length) {
+    const cent = (v:unknown) => Math.round(Number(v ?? 0)*100);
+    const sommaIva = riepilogo.reduce((somma,r) => somma + cent(r.imposta), 0);
+    const lordo = riepilogo.reduce((somma,r) => somma + cent(r.imponibile), sommaIva)
+      + cent(doc.arrotondamento) + (doc.bollo_virtuale ? cent(doc.bollo_importo ?? 2) : 0);
+    if (lordo !== cent(doc.totale_documento))
+      errore("totale_documento", "Il totale non coincide con imponibili, IVA, bollo e arrotondamento. Ricalcola la fattura.");
+    for (const [i,r] of riepilogo.entries()) {
+      const base = cent(r.imponibile);
+      const imposta = Math.sign(base) * Math.round(Math.abs(base) * Number(r.aliquota) / 100);
+      if (r.imponibile == null || r.imposta == null || r.aliquota == null || cent(r.imposta) !== imposta)
+        errore("riepilogo_iva", "Verifica imponibile, aliquota e imposta del riepilogo IVA " + (i+1) + ".");
+    }
+    const ivaSplit = riepilogo.reduce((somma,r) => somma + (
+      (doc.esigibilita_iva === "S" || (!doc.esigibilita_iva && r.esigibilita === "S")) && !r.natura
+        ? cent(r.imposta) : 0),0);
+    const previsto = cent(doc.totale_documento) - ivaSplit
+      - (doc.ritenuta_acconto ? cent(doc.ritenuta_importo) : 0)
+      - (doc.altra_ritenuta ? cent(doc.altra_ritenuta_importo) : 0);
+    if (netto !== previsto || previsto < 0 || doc.totale_da_pagare == null)
+      errore("totale_da_pagare", "Netto incoerente con totale, ritenute e split payment. Ricalcola la fattura prima di inviarla.");
+    if (previsto > 0 && !rate.length && !doc.metodo_pagamento_codice)
+      errore("metodo_pagamento_codice", "Scegli il metodo per il pagamento dovuto.");
+  }
   if(ordinaria&&azienda.regime_fiscale==='RF19') {
     if(righe.some(r=>n(r.aliquota_iva)>0))errore('regime_fiscale','Regime forfettario: le operazioni ordinarie non devono esporre IVA. Verifica aliquote e Nature.');
     if(doc.ritenuta_acconto)errore('ritenuta_acconto','Regime forfettario: ricavi e compensi non sono assoggettati a ritenuta d’acconto (L. 190/2014, art. 1, comma 67).');

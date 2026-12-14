@@ -269,20 +269,20 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
       {scadenze.length > 0 && (
         <div className="space-y-1">
           {scadenze.map((sc, i) => (
-            <div key={sc.numero_rata} className="flex items-center gap-1 text-xs">
+            <div key={sc.numero_rata} className="flex flex-wrap items-center gap-1 text-xs">
               {state.data_emissione && <GiorniScadenza base={state.data_emissione} data={sc.data_scadenza} numero={i + 1} disabled={disabled}
                 cambia={data => dispatch({ type: "UPDATE_SCADENZA", index: i, scadenza: { data_scadenza: data } })} />}
               <Popover>
                 <PopoverTrigger asChild>
                   <Button type="button" aria-label={t("Data scadenza rata {numero}", { numero: i + 1 })} variant="outline" className="h-8 w-32 justify-start text-left text-xs font-normal px-2" disabled={disabled}>
                     <CalendarIcon className="mr-0.5 h-2.5 w-2.5" />
-                    {sc.data_scadenza ? format(parseISO(sc.data_scadenza), "dd/MM/yyyy", { locale: dateFnsCampo() }) : t("Data")}
+                    {isMatch(sc.data_scadenza || "", "yyyy-MM-dd") ? format(parseISO(sc.data_scadenza), "dd/MM/yyyy", { locale: dateFnsCampo() }) : t("Data")}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start">
                   <Calendar
                     mode="single"
-                    selected={sc.data_scadenza ? parseISO(sc.data_scadenza) : undefined}
+                    selected={isMatch(sc.data_scadenza || "", "yyyy-MM-dd") ? parseISO(sc.data_scadenza) : undefined}
                     onSelect={(d) => d && dispatch({ type: "UPDATE_SCADENZA", index: i, scadenza: { data_scadenza: format(d, "yyyy-MM-dd") } })}
                     autoFocus
                     className="p-3 pointer-events-auto"
@@ -304,6 +304,25 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
                   <Trash2 className="h-2.5 w-2.5 text-destructive" />
                 </Button>
               )}
+              <div className="flex w-full items-center gap-2 pb-1">
+                <select className="h-8 min-w-0 flex-1 rounded-md border bg-background px-1 text-xs"
+                  aria-label={t("Metodo di pagamento") + " · " + (i + 1)}
+                  disabled={disabled} value={sc.metodo_pagamento || metodoEffettivo}
+                  onChange={e => dispatch({ type: "UPDATE_SCADENZA", index: i, scadenza: {
+                    metodo_pagamento: e.target.value as ScadenzaPagamento["metodo_pagamento"],
+                    iban: undefined, istituto_finanziario: undefined,
+                  } })}>
+                  <option value="" disabled>{t("Scegli il metodo di pagamento")}</option>
+                  {Object.entries(METODI_PAGAMENTO_SDI).map(([code, nome]) =>
+                    <option key={code} value={code}>{code} – {nome}</option>)}
+                </select>
+                <label className="flex items-center gap-1">
+                  <input type="checkbox" disabled={disabled} checked={sc.anticipo_xml === true}
+                    aria-label={t("Anticipo") + " · " + (i + 1)}
+                    onChange={e => dispatch({ type: "UPDATE_SCADENZA", index: i, scadenza: { anticipo_xml: e.target.checked } })} />
+                  {t("Anticipo")}
+                </label>
+              </div>
             </div>
           ))}
           {mismatch && (

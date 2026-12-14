@@ -76,3 +76,26 @@ it("elenca gli originali assenti nello ZIP completo senza inventare file",async(
  expect(await zip.file("Documenti-senza-originale.txt")!.async("string")).toContain("1/45");
  expect(Object.keys(zip.files)).toHaveLength(2);
 });
+
+
+it("preserva byte e nome di un lotto importato con due corpi",async()=>{
+ const {zipOriginaliSdi}=await import("@/lib/fatturazione/scaricaXml");
+ const {default:JSZip}=await import("jszip");
+ const singolo='<FatturaElettronica><FatturaElettronicaHeader><CedentePrestatore><DatiAnagrafici><IdFiscaleIVA><IdCodice>01234567890</IdCodice></IdFiscaleIVA></DatiAnagrafici></CedentePrestatore><CessionarioCommittente/></FatturaElettronicaHeader><FatturaElettronicaBody><DatiGenerali><DatiGeneraliDocumento><Numero>42</Numero><Data>2026-10-31</Data></DatiGeneraliDocumento></DatiGenerali></FatturaElettronicaBody></FatturaElettronica>';
+ const corpo=singolo.slice(singolo.indexOf("<FatturaElettronicaBody>"),singolo.indexOf("</FatturaElettronica>"));
+ const xml=singolo.replace("</FatturaElettronica>",corpo.replace(">42<",">43<")+"</FatturaElettronica>");
+ const source={invoice_number:"42",issue_date:"2026-10-31",external_xml_url:"fatture-xml/az/emesse-importate/vecchia.xml"};
+ const q={select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),is:vi.fn().mockReturnThis(),single:vi.fn().mockResolvedValue({data:source})};
+ mock.from.mockReturnValue(q);
+ const bytes=new TextEncoder().encode(xml);
+ const data={size:bytes.length,arrayBuffer:async()=>bytes.buffer};
+ mock.storage.mockResolvedValue({data});
+ mock.download.mockResolvedValue({data,response:{headers:new Headers({"Content-Disposition":'attachment; filename="IT01234567890_X123.xml"'})}});
+ const imported={id:"old",numero:"42",origine:"importata",data_emissione:source.issue_date};
+ q.single.mockResolvedValueOnce({data:{...source,external_xml_body_index:0}})
+   .mockResolvedValueOnce({data:{...source,invoice_number:"43",external_xml_body_index:1}});
+ const zip=await JSZip.loadAsync(await zipOriginaliSdi([imported,{...imported,id:"secondo",numero:"43"}],"az"),{checkCRC32:true});
+ expect(Object.keys(zip.files)).toEqual(["vecchia.xml","Lotti.txt"]);
+ expect(Array.from(await zip.file("vecchia.xml")!.async("uint8array"))).toEqual(Array.from(bytes));
+ expect(await zip.file("Lotti.txt")!.async("string")).toContain("43");
+});
