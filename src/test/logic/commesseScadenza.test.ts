@@ -35,3 +35,11 @@ describe('Commesse e note dello scadenzario',()=>{
     await expect(noteFattureScadenze('azienda',[riga()])).rejects.toThrow('Lettura incompleta');
   });
 });
+
+it("rende riconoscibile il cantiere con codice zero nella tabella senza richieste aggiuntive", async () => {
+  const [s] = await completaCommesseScadenze("azienda", [riga({
+    order_id: "A", company_costs: null, orders: { order_code: "0", description: "Via Roma" },
+  })]);
+  expect(commesseScadenza(s)).toBe("Via Roma · 0");
+  expect(stato.chiamate).toHaveLength(0);
+});

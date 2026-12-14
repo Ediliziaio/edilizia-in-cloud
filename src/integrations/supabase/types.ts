@@ -172350,6 +172350,50 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      scadenzario_fonti_cartella: {
+        Args: { p_company_id: string; p_cartella: string }
+        Returns: {
+          alert_days_before: number | null
+          alert_sent_at: string | null
+          amount: number
+          auto_source: string | null
+          company_id: string
+          contact_id: string | null
+          cost_id: string | null
+          created_at: string
+          created_by: string | null
+          description: string
+          direction: string | null
+          due_date: string
+          email_documento_estratto_id: string | null
+          email_id: string | null
+          id: string
+          invoice_id: string | null
+          is_auto_generated: boolean | null
+          is_previsionale: boolean
+          is_recurring: boolean
+          notes: string | null
+          order_id: string | null
+          order_item_id: string | null
+          paid_amount: number
+          paid_date: string | null
+          payment_method: string | null
+          prima_nota_entry_id: string | null
+          rata_numero: number | null
+          recurrence_rule: string | null
+          status: string
+          supplier_id: string | null
+          ticket_id: string | null
+          tipo: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "scadenze"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       scadenzario_rate_fornitori: {
         Args: { p_company_id: string }
         Returns: {

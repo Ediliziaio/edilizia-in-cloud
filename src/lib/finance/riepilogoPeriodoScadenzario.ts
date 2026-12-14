@@ -105,7 +105,7 @@ export async function leggi(companyId: string, filtri: ScadenzarioFilters): Prom
   // Senza count esatto (non serve) e con le pagine dopo la prima in parallelo: ogni pagina rifà la
   // costruzione dello scadenzario (~1 s), in sequenza sarebbero 5-6 secondi su un'azienda piena.
   const pagina = async (from: number) => {
-    const { data, error } = await filtraScadenzario(queryFontiScadenzario(companyId, { conteggio: false }).select(COLONNE), filtri)
+    const { data, error } = await filtraScadenzario(queryFontiScadenzario(companyId, { conteggio: false, cartella: filtri.cartella }).select(COLONNE), filtri)
       .order("id").range(from, from + PAGINA - 1);
     if (error) throw error;
     return (data ?? []) as unknown as RigaRiepilogo[];
@@ -139,7 +139,7 @@ export async function caricaRiepilogoPeriodo(companyId: string, filtriBase: Scad
 /** Chiave stabile: solo i campi che cambiano la lettura, in ordine fisso. */
 export function chiaveRiepilogo(companyId: string | undefined, f: ScadenzarioFilters) {
   return ["scadenzario", "riepilogo-periodo", companyId, f.dateFrom ?? null, f.dateTo ?? null, f.search?.trim() || null, f.tipo ?? null,
-    f.metodo ?? null, f.supplierId ?? null, f.orderId ?? null, f.orderCostIds?.join(",") ?? null, f.includiSenzaData ?? false,
+    f.metodo ?? null, f.supplierId ?? null, f.cartella ?? null, f.orderId ?? null, f.orderCostIds?.join(",") ?? null, f.includiSenzaData ?? false,
     f.importoMin ?? null, f.importoMax ?? null, f.soloConNote ?? false, f.soloConDocumento ?? false] as const;
 }
 

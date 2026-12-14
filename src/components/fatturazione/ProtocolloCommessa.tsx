@@ -9,7 +9,8 @@
  * commessa. La colonna compare solo dove almeno un cantiere ha la sigla: è la sigla che accende
  * la cosa, senza nessun interruttore da cercare.
  */
-import { useMemo, useState } from "react";
+import { CARTELLA_SG as SPESE_GENERALI } from "@/lib/fatturazione/cartellaRicevute";
+import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,7 +25,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 const errore = (e: unknown) => e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : String(e);
 
 /** La cartella «Spese generali»: non è una commessa, è il valore scelto nel select del dialog. */
-export const SPESE_GENERALI = "__spese_generali__";
+export { SPESE_GENERALI };
 /** La sigla di default delle spese generali, quando l'azienda non ne ha scelta una sua. */
 export const SIGLA_SPESE_GENERALI_DEFAULT = "SG";
 
@@ -114,12 +115,14 @@ export function useProtocolliCommessa(companyId: string | null | undefined) {
   }, [numeri.data]);
   const elenco = useMemo(() => cantieri.data ?? [], [cantieri.data]);
   const diId = useMemo(() => new Map(elenco.map(c => [c.id, c])), [elenco]);
-  const ricarica = async () => { await Promise.all([
+  const ricarica = useCallback(async () => { await Promise.all([
+    qc.invalidateQueries({ queryKey: ["fatture-ricevute", companyId] }),
+    qc.invalidateQueries({ queryKey: ["scadenzario"] }),
     qc.invalidateQueries({ queryKey: ["protocollo-cantieri", companyId] }),
     qc.invalidateQueries({ queryKey: ["protocollo-cantieri-numeri", companyId] }),
-  ]); };
+  ]); }, [qc, companyId]);
   const sgSigla = siglaSpese.data ?? SIGLA_SPESE_GENERALI_DEFAULT;
-  return {
+  return useMemo(() => ({
     cantieri: elenco,
     /** La sigla della cartella spese generali (default «SG»). */
     sgSigla,
@@ -145,14 +148,15 @@ export function useProtocolliCommessa(companyId: string | null | undefined) {
       return c ? [c.sigla, c.codice, c.descrizione].filter(Boolean).join(" · ") : null;
     },
     ricarica,
-  };
+  }), [elenco, sgSigla, spese, lettura.data, scrittura.data, perCantiere, diId, ricarica]);
 }
 export type ProtocolliCommessa = ReturnType<typeof useProtocolliCommessa>;
 
-export function CellaProtocolloCommessa({ fattura, protocolli }: { fattura: FatturaPerProtocolloCommessa; protocolli: ProtocolliCommessa }) {
+export function CellaProtocolloCommessa({ fattura, protocolli, daCollega }: { daCollega?: () => void; fattura: FatturaPerProtocolloCommessa; protocolli: ProtocolliCommessa }) {
   const t = useT();
-  const [aperto, setAperto] = useState(false);
-  const [cantiere, setCantiere] = useState("");
+  const [aperto, mostra] = useState(!!daCollega);
+  const setAperto = (v:boolean) => { mostra(v); if (!v) daCollega?.(); };
+  const [cantiere, setCantiere] = useState(daCollega ? SPESE_GENERALI : "");
   const [numero, setNumero] = useState("");
   const etichetta = protocolli.etichetta(fattura);
   const scelto = cantiere || (fattura.protocollo_spese_generali ? SPESE_GENERALI : fattura.protocollo_commessa_id) || "";
@@ -188,11 +192,11 @@ export function CellaProtocolloCommessa({ fattura, protocolli }: { fattura: Fatt
   const numeroValido = !numero || (Number.isInteger(Number(numero)) && Number(numero) > 0);
   const inCorso = salva.isPending || togli.isPending;
   return <>
-    <button type="button" onClick={() => { setCantiere(fattura.protocollo_spese_generali ? SPESE_GENERALI : fattura.protocollo_commessa_id ?? ""); setNumero(""); setAperto(true); }}
+    {!daCollega && <button type="button" onClick={() => { setCantiere(fattura.protocollo_spese_generali ? SPESE_GENERALI : fattura.protocollo_commessa_id ?? ""); setNumero(""); setAperto(true); }}
       className={etichetta ? "whitespace-nowrap font-mono text-sm tabular-nums underline-offset-2 hover:underline" : "whitespace-nowrap text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"}
       title={etichetta ? protocolli.nomeCantiere(fattura) ?? "" : t("Assegna il protocollo del cantiere")}>
       {etichetta ?? t("Assegna")}
-    </button>
+    </button>}
     <Dialog open={aperto} onOpenChange={v => { if (!inCorso) setAperto(v); }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>

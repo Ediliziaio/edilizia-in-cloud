@@ -20,7 +20,10 @@ export function linkFonteScadenza(s: Pick<Scadenza, "auto_source" | "cost_id" | 
 }
 
 /** `conteggio: false` salta il count esatto: chi legge solo le righe non lo usa e ogni conteggio costa una lettura in più. */
-export function queryFontiScadenzario(companyId: string, opzioni: { conteggio?: boolean } = {}) {
+export function queryFontiScadenzario(companyId: string, opzioni: { conteggio?: boolean; cartella?: string | null } = {}) {
+  if (opzioni.cartella) return supabase.rpc("scadenzario_fonti_cartella",
+    { p_company_id: companyId, p_cartella: opzioni.cartella },
+    opzioni.conteggio === false ? undefined : { count: "exact" });
   return supabase.rpc("scadenzario_fonti", { p_company_id: companyId }, opzioni.conteggio === false ? undefined : { count: "exact" });
 }
 

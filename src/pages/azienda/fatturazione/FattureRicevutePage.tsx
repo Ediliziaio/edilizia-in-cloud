@@ -58,6 +58,7 @@ import { StatoPill } from "@/components/orders/TabellaCommessa";
 import { fatturaVerificata, quoteDelCosto } from "@/lib/fatturazione/ripartizioneFattura";
 import { RiepilogoFatturaRicevuta } from "@/components/fatturazione/RiepilogoFatturaRicevuta";
 import { CellaProtocolloRicevuta, NumeraProtocolliRicevute, useProtocolliRicevute } from "@/components/fatturazione/ProtocolloRicevuta";
+import { CARTELLA_SG, nellaCartella, trovaProtocollo } from "@/lib/fatturazione/cartellaRicevute";
 import { CellaProtocolloCommessa, NumeraProtocolliCommesse, useProtocolliCommessa } from "@/components/fatturazione/ProtocolloCommessa";
 import { RiepilogoFatture, TESTI_RICEVUTE } from "@/components/fatturazione/RiepilogoFatture";
 import { MonthlyTimeline } from "@/components/fatturazione/MonthlyTimeline";
@@ -444,7 +445,7 @@ export default function FattureRicevutePage() {
   // la ricerca è sparita». Ora il tasto indietro li ritrova nell'indirizzo, e chi torna
   // all'elenco dal menu li ritrova nella memoria di sessione.
   const filtriUrl = useFiltriUrl("ricevute", {
-    cerca: "", stato: "all", tipo: "all", categoria: "all", ordine: "all",
+    cerca: "", stato: "all", tipo: "all", categoria: "all", ordine: "all", cartella: "all",
     metodo: "all", allegati: "all", daverificare: "0", darettificare: "0",
     contab: "all", pagamento: "all", mese: "", notecredito: "all",
   });
@@ -478,6 +479,7 @@ export default function FattureRicevutePage() {
   // «__nessuna__» = mai classificata dall'AI.
   const categoriaFilter = filtriUrl.valori.categoria;
   const setCategoriaFilter = (v: Aggiorna<string>) => cambiaFiltro("categoria", v, categoriaFilter);
+  const cartella = filtriUrl.valori.cartella;
   const ordineFilter = filtriUrl.valori.ordine as "all" | "con" | "senza";
   const setOrdineFilter = (v: Aggiorna<"all" | "con" | "senza">) => cambiaFiltro("ordine", v, ordineFilter);
   const soloDaVerificare = filtriUrl.valori.daverificare === "1";
@@ -498,6 +500,7 @@ export default function FattureRicevutePage() {
   const colonne = sceltaColonne.visibili;
   const { data: conteggiAllegati } = useConteggiAllegatiRicevute(companyId);
   const oggiIso = useMemo(() => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }), []);
+  const [archiviaSG, setArchiviaSG] = useState<FatturaRicevuta | null>(null);
   const [collegaCommesse, setCollegaCommesse] = useState<FatturaRicevuta | null>(null);
   // Dal Controllo di gestione si arriva con ?filtro=da_contabilizzare.
   // Dal Controllo di gestione si arriva con «?filtro=da_contabilizzare»: resta un ingresso
@@ -750,7 +753,7 @@ export default function FattureRicevutePage() {
     const saldo = saldi?.get(f.id);
     return saldoRicevutaConfermato(saldo) && saldo?.residuo === 0 && (saldo.pagato ?? 0) > 0 && !saldo.stornata;
   }, [saldi]);
-  const haCollegamento = useCallback((f: FatturaRicevuta) => haOrdine(f) || commesseDi(f).length > 0, [haOrdine, commesseDi]);
+  const haCollegamento = useCallback((f: FatturaRicevuta) => haOrdine(f) || f.protocollo_spese_generali === true || commesseDi(f).length > 0, [haOrdine, commesseDi]);
 
   // I numeri OdA degli ordini collegati: una query sola per tutta la lista,
   // così il badge mostra "ODA-2026-028" e non un uuid.
@@ -871,6 +874,7 @@ export default function FattureRicevutePage() {
   const opzioniMetodo = useMemo(() => [...new Set(fatture.flatMap((f) => metodiPagamento(f.piano_pagamento)))].sort(), [fatture]);
   const altriFiltriAttivi = (metodoFilter !== "all" ? 1 : 0) + (allegatiFilter !== "all" ? 1 : 0) + (statoFilter !== "all" ? 1 : 0) + (tipoFilter !== "all" ? 1 : 0) + (categoriaFilter !== "all" ? 1 : 0) + (ordineFilter !== "all" ? 1 : 0);
   const filtriAttivi =
+    (cartella !== "all" ? 1 : 0) +
     (noteFilter !== "all" ? 1 : 0) +
     (statoFilter !== "all" ? 1 : 0) +
     (tipoFilter !== "all" ? 1 : 0) +
@@ -923,7 +927,7 @@ export default function FattureRicevutePage() {
   }, [fatture, commesseDi, quoteOrdini, ordiniCollegati]);
 
   const filtered = useMemo(() => {
-    let result = fatture;
+    let result = cartella === "all" ? fatture : fatture.filter(f => nellaCartella(f, cartella));
     if (meseScelto) result = result.filter((f) => f.data_fattura?.startsWith(meseScelto));
     if (statoFilter !== "all") {
       result = result.filter((f) => statoFilter === "non_letta" ? ricevutaDaLeggere(f) : statoFilter === "letta" ? !ricevutaDaLeggere(f) : f.stato === statoFilter);
@@ -957,10 +961,10 @@ export default function FattureRicevutePage() {
     if (usaIndice) {
       // The search selects original invoice IDs; rendering, sorting and every
       // existing list filter remain exactly the ordinary invoice table.
-      result = ricercaInCorso || ricercaIndice.isError || ricercaIndice.errors.length ? [] : result.filter(f => ricercaIndice.ids?.has(f.id));
+      result = ricercaInCorso || ricercaIndice.isError || ricercaIndice.errors.length ? [] : result.filter(f => ricercaIndice.ids?.has(f.id) || (protocolliCantiere.visibile && trovaProtocollo(searchQuery, protocolliCantiere.etichetta(f), protocolliCantiere.nomeCantiere(f))));
     } else {
       const termini = terminiRicercaRicevute(ricercaDifferita);
-      if (termini.length) result = result.filter((f) => corrispondeTestoPronto(termini, testiRicerca.get(f.id)));
+      if (termini.length) result = result.filter((f) => corrispondeTestoPronto(termini, testiRicerca.get(f.id)) || (protocolliCantiere.visibile && trovaProtocollo(ricercaDifferita, protocolliCantiere.etichetta(f), protocolliCantiere.nomeCantiere(f))));
     }
     const segno = ordinamento.dir === "asc" ? 1 : -1;
     return [...result].sort((a, b) => {
@@ -972,7 +976,7 @@ export default function FattureRicevutePage() {
       }
       return segno * (a.data_fattura < b.data_fattura ? -1 : a.data_fattura > b.data_fattura ? 1 : 0);
     });
-  }, [fatture, haCollegamento, verificata, verifiche, verifichePronte, metodoFilter, allegatiFilter, conteggiAllegati, soloDaRettificare, daPagare, soloDaVerificare, statoFilter, tipoFilter, categoriaFilter, ordineFilter, contabFilter, pagamentoFilter, noteFilter, notaDaCollegare, storni, usaIndice, ricercaInCorso, ricercaIndice.isError, ricercaIndice.errors.length, ricercaIndice.ids, ricercaDifferita, testiRicerca, ordinamento, meseScelto]);
+  }, [cartella, protocolliCantiere, searchQuery, fatture, haCollegamento, verificata, verifiche, verifichePronte, metodoFilter, allegatiFilter, conteggiAllegati, soloDaRettificare, daPagare, soloDaVerificare, statoFilter, tipoFilter, categoriaFilter, ordineFilter, contabFilter, pagamentoFilter, noteFilter, notaDaCollegare, storni, usaIndice, ricercaInCorso, ricercaIndice.isError, ricercaIndice.errors.length, ricercaIndice.ids, ricercaDifferita, testiRicerca, ordinamento, meseScelto]);
 
   // Modifiche in blocco: si selezionano le fatture che l'elenco mostra, anche dopo aver filtrato.
   const puoInBlocco = !permessiCosti.solaLettura;
@@ -1499,6 +1503,16 @@ export default function FattureRicevutePage() {
               </label>
             </PopoverContent>
           </Popover>
+          {(protocolliCantiere.visibile || cartella !== "all") && (
+            <Select value={cartella} onValueChange={v=>filtriUrl.imposta("cartella", v)}>
+              <SelectTrigger aria-label="Protocollo cantiere" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tutti i protocolli</SelectItem>
+                <SelectItem value={CARTELLA_SG}>{protocolliCantiere.sgSigla} · Spese generali</SelectItem>
+                {protocolliCantiere.cantieri.map(c=><SelectItem key={c.id} value={c.id}>{[c.sigla,c.codice,c.descrizione].filter(Boolean).join(" · ")}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
           {companyId && <NumeraProtocolliCommesse companyId={companyId} protocolli={protocolliCantiere} />}
           {companyId && <NumeraProtocolliRicevute companyId={companyId} protocolli={protocolli}
             anni={[...new Set(fatture.map(f => Number((f.data_ricezione_sdi ?? f.data_fattura ?? "").slice(0, 4))).filter(a => a > 2000))]} />}
@@ -1870,7 +1884,7 @@ export default function FattureRicevutePage() {
                         ) : (
                           <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
                             title={tr("Collega a una o più commesse, o a un ordine d'acquisto")} onClick={() => setCollegaCommesse(f)}>
-                            <Link2 className="mr-1 h-3.5 w-3.5" />{tr("Collega")}
+                            <Link2 className="mr-1 h-3.5 w-3.5" />{f.protocollo_spese_generali ? "Spese generali" : tr("Collega")}
                           </Button>
                         )}
                       </div>
@@ -2151,8 +2165,14 @@ export default function FattureRicevutePage() {
         </AlertDialogContent>
       </AlertDialog>
 
+      {archiviaSG && companyId && <CellaProtocolloCommessa fattura={archiviaSG} protocolli={protocolliCantiere} daCollega={()=>setArchiviaSG(null)} />}
       {collegaCommesse && companyId && (
-        <CollegaFatturaCommesseDialog companyId={companyId} onChiudi={() => setCollegaCommesse(null)}
+        <CollegaFatturaCommesseDialog
+          speseGenerali={protocolliCantiere.puoScrivere && !collegaCommesse.protocollo_commessa_id && collegaCommesse.stato!=="rifiutata" ? {
+            sigla:protocolliCantiere.sgSigla, assegnata:!!collegaCommesse.protocollo_spese_generali,
+            scegli:()=>{setArchiviaSG(collegaCommesse);setCollegaCommesse(null);}
+          }:undefined}
+          companyId={companyId} onChiudi={() => setCollegaCommesse(null)}
           onScegliOrdine={collegaCommesse.stato !== "contabilizzata" ? () => { setCollegaFattura(collegaCommesse); setCollegaCommesse(null); } : undefined}
           fattura={{ id: collegaCommesse.id, numero: collegaCommesse.numero_fattura, fornitore: collegaCommesse.cedente_ragione_sociale, imponibile: collegaCommesse.imponibile_totale, totale: collegaCommesse.totale_documento, companyCostId: collegaCommesse.company_cost_id, purchaseOrderId: collegaCommesse.purchase_order_id, suOrdini: (quoteOrdini[collegaCommesse.id]?.length ?? 0) > 0 }} />
       )}

@@ -387,7 +387,7 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
                       value={c.id || NESSUNO}
                       onValueChange={(v) => cambiaCommessa(i, v === NESSUNO ? "" : v)}
                       emptyMessage={t("Nessuna corrispondenza.")}
-                      options={[{ value: NESSUNO, label: "Nessuna" }, ...opzioniCommesse]}
+                      options={[{ value: NESSUNO, label: form.commesse.length === 1 ? "Spese generali · senza commessa" : "Nessuna" }, ...opzioniCommesse]}
                     />
                   </div>
                   {form.commesse.length > 1 && (
