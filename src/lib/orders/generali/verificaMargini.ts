@@ -91,3 +91,17 @@ export function simulaMargini(righe: RigaEconomica[], piano: Confronto, ip: Ipot
   if (risultati.reduce((s,r) => s+cent(r.costo),0) !== costo) return { errore: "Riparto incompleto." };
   return { risultati, ricavo: ricavo/100, costo: costo/100, margine: (ricavo-costo)/100 };
 }
+
+// Stessa base del simulatore, senza sconti né maggiorazioni. Un errore non deve
+// sostituire i costi specifici con una ripartizione indistinta del budget.
+export function stimePerUnita(righe: RigaEconomica[], piano: Confronto, criteri: Record<string,Metodo>) {
+  const sim = simulaMargini(righe,piano,{sconto:0,aumento:0,obiettivo:0,criteri});
+  const quote = new Map(sim.risultati?.map(r => [r.id, r]));
+  return {
+    errore: sim.errore,
+    righe: righe.map(r => {
+      const q = quote.get(r.u.orderId);
+      return {...r, stimato:q?.costo ?? null, margine:q?.margine ?? null};
+    }),
+  };
+}

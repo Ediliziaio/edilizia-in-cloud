@@ -205,6 +205,17 @@ describe("la scheda del piano economico", () => {
       .querySelectorAll<HTMLButtonElement>('th[scope="rowgroup"] button[aria-expanded="false"]')
       .forEach((b) => fireEvent.click(b));
 
+  it("duplica una voce in bozza senza importare importi o collegamenti contabili",async()=>{
+    m.numeri = numeri("bozza");
+    disegna();
+    apriGruppi();
+    const azione = screen.getByRole("button",{name:"Azioni per Terreno e notaio"});
+    fireEvent.keyDown(azione,{key:"Enter"});
+    fireEvent.click(await screen.findByText("Duplica struttura senza importi"));
+    expect(m.aggiungi).toHaveBeenCalledWith([expect.objectContaining({
+      tipo:"costo", categoria:"terreno",descrizione:"Copia di Terreno e notaio",importo:0,nota:"[EIC:DA_STIMARE]"
+    })],expect.anything());
+  });
   it("salva solo i campi cambiati e distingue zero dal residuo automatico", () => {
     m.numeri = numeri("bozza");
     disegna();

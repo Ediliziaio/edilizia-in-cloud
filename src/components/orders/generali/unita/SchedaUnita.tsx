@@ -1,3 +1,4 @@
+import { useAuth } from "@/contexts/AuthContext";
 import { verificheVendite } from "@/lib/orders/generali/verificaOperazione";
 import { oggiLocale } from "@/lib/orders/generali/documenti";
 import { SogliaVendita } from "./SogliaVendita";
@@ -7,6 +8,7 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 // garanzie per gli immobili da costruire, nuove unità in serie, l'unità aperta.
 // Da telefono si guarda il tabellone e si cambia lo stato di vendita, nient'altro.
 import { CaricaFileUnita } from "@/components/orders/generali/unita/CaricaFileUnita";
+import { stimePerUnita } from "@/lib/orders/generali/verificaMargini";
 import { confrontoUnita, euroMq, lordoScenario } from "@/lib/orders/generali/confrontoUnita";
 import { useGeneralePianoNumeri } from "@/hooks/useGeneralePiano";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
@@ -70,6 +72,7 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
     p.delete("pagina-unita");
     setParametri(p, { replace: true });
   };
+  const { effectiveCompany, user } = useAuth();
   const generaleId = riepilogo.generale.id;
   const telefono = useIsMobile();
   const { data: e, isLoading, isError, refetch } = useUnitaGenerale(generaleId);
@@ -104,7 +107,13 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
   const pianoUnita = useGeneralePianoNumeri(riepilogo, { enabled: analisi });
   const budget = analisi && !pianoUnita.isError && !criterio.isError && !criterio.isLoading ? pianoUnita.piano?.confronto.totali.costi.stima ?? null : null;
   const stima = !oggi && budget != null && budget > 0;
-  const valori = useMemo(() => new Map((analisi && e && conti ? confrontoUnita(e.unita, conti, budget) : []).map(r => [r.u.orderId, r])), [analisi, e, conti, budget]);
+  const confronto = pianoUnita.piano?.confronto;
+  const criteri = pianoUnita.inVista?.criteri;
+  const stime = useMemo(() => {
+    const base = analisi && e && conti ? confrontoUnita(e.unita, conti, budget) : [];
+    return budget && confronto?.costi && base.length ? stimePerUnita(base, confronto, criteri ?? {}) : { righe: base, errore: undefined };
+  }, [analisi, e, conti, budget, confronto, criteri]);
+  const valori = useMemo(() => new Map(stime.righe.map(r => [r.u.orderId,r])), [stime]);
   const vendite = useMemo(() => (e ? riepilogoVendite(e) : null), [e]);
 
   // Le vendite del piano che non sono ancora unità: si propongono già compilate.
@@ -363,7 +372,11 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
           Stima finale non disponibile. I dati a oggi non includono i costi residui.{" "}
           <button type="button" className="underline" onClick={() => { pianoUnita.refetch(); void criterio.refetch(); }}>Riprova</button>
         </p>}
-        <TabellaUnita piano={budget != null ? pianoUnita.piano?.confronto : undefined} valori={valori} stima={stima} conPiano={budget != null && budget > 0}
+        {stime.errore && <p role="alert" className="text-sm text-destructive">Stima per unità sospesa. {stime.errore}</p>}
+        <TabellaUnita chiaveScenari={effectiveCompany?.id && user?.id && pianoUnita.inVista?.id
+          ? `scenari-unita-v1:${effectiveCompany.id}:${user.id}:${generaleId}:${pianoUnita.inVista.id}` : undefined}
+          criteri={criteri} salvaRiparto={gestisci && criteri && pianoUnita.inVista?.stato === "bozza" ? pianoUnita.salvaRiparto : undefined}
+          piano={budget != null ? pianoUnita.piano?.confronto : undefined} valori={valori} stima={stima} conPiano={budget != null && budget > 0}
           origine={pianoUnita.inVista ? `Piano v${pianoUnita.inVista.numero} · ${pianoUnita.inVista.stato}` : ""}
           cambiaStima={v => setOggi(!v)} iva={iva} cambiaIva={setIva}
           elenco={elencoInVista} selezione={ordinate} tutte={vive} conti={conti} ordinamento={ordinamento}

@@ -12,7 +12,7 @@
 // parte spenta, ma si accende a mano; appena qualcuno la scrive compare da sola. Un clic sulla
 // testa ordina tutte le unità (non solo la pagina): l'ordinamento lo fa SchedaUnita.
 import type { Confronto } from "@/lib/orders/generali/pianoConti";
-import { VerificaMargini } from "./VerificaMargini";
+import { VerificaMargini, type RipartoPiano } from "./VerificaMargini";
 import { TotaliIvaUnita } from "./TotaliIvaUnita";
 import { ConfrontoUnita } from "./ConfrontoUnita";
 import { euroMq, mediaMq, superficieUnita, lordoScenario, percentuale, type RigaEconomica } from "@/lib/orders/generali/confrontoUnita";
@@ -71,6 +71,9 @@ export function valoreUnita(u: UnitaGenerale, chiave: string, conti: ContiUnita)
 
 interface Props {
   piano?: Confronto;
+  chiaveScenari?: string;
+  criteri?: RipartoPiano["criteri"];
+  salvaRiparto?: RipartoPiano["salvaRiparto"];
   valori: Map<string, RigaEconomica>;
   conPiano: boolean;
   stima: boolean;
@@ -93,7 +96,7 @@ interface Props {
   onOrdina?: (chiave: string) => void;
 }
 
-export function TabellaUnita({ piano, valori, conPiano, stima, origine, cambiaStima, iva, cambiaIva, elenco, tutte, selezione, conti, riepilogo, onApri, generaleId, puoModificare, totale = "Totale", ordinamento = null, onOrdina }: Props) {
+export function TabellaUnita({ chiaveScenari, criteri, salvaRiparto, piano, valori, conPiano, stima, origine, cambiaStima, iva, cambiaIva, elenco, tutte, selezione, conti, riepilogo, onApri, generaleId, puoModificare, totale = "Totale", ordinamento = null, onOrdina }: Props) {
   const tr = useT();
   const scorrimento = useRef<HTMLDivElement>(null);
   const p = elenco.permessi;
@@ -155,7 +158,15 @@ export function TabellaUnita({ piano, valori, conPiano, stima, origine, cambiaSt
     ];
     return colonne.filter((c): c is ColonnaUnita => !!c).map((c) => (c.chiave === "pagato" ? { ...c, destra: true } : c));
   }, [tutte, p.importi, p.costi, margini, mqScrivibili, stima, testoLordo]);
-  const colonne = useColonneTabella("unita_generale", def);
+  const [vista, scegliVista] = useState("completa");
+  const forma = useMemo(() => {
+    if (vista === "completa") return def;
+    const campi = vista === "commerciale"
+      ? ["unita","tipologia","mq","listino","minimo","prezzo","stato","acquirente","agenzia","rogitoPrevisto","pagato","daIncassare"]
+      : ["unita","mq","costoTotale","registrato","listino","minimo","prezzo","margine","marginePct","costoStimatoMq","ricavoMq","margineMq"];
+    return def.map(c => ({...c, spentaDiSerie: !campi.includes(c.chiave) || (c.chiave.endsWith("Mq") && !tutte.some(u => u.mq))}));
+  }, [def,vista,tutte]);
+  const colonne = useColonneTabella(vista === "completa" ? "unita_generale" : "unita_generale_" + vista, forma);
   const visibili = colonne.colonne as ColonnaUnita[];
 
   // Se il bordo fisso taglia una colonna, non mostrare cifre parziali.
@@ -395,13 +406,18 @@ export function TabellaUnita({ piano, valori, conPiano, stima, origine, cambiaSt
             {v ? "Stima finale" : "Oggi"}
           </button>)}
         </div>}
-        {margini && conPiano && <span className="text-xs text-muted-foreground">{stima ? origine + " · Riparto simulato " + NOMI_CRITERIO[conti.criterio] : "Prezzo netto − costi attribuiti finora · esclude i costi a finire"}</span>}
+        {margini && conPiano && <span className="text-xs text-muted-foreground">{stima ? origine + (criteri && Object.keys(criteri).length ? " · Residui per categoria" : " · Costi comuni " + NOMI_CRITERIO[conti.criterio]) : "Prezzo netto − costi attribuiti finora · esclude i costi a finire"}</span>}
         <div className="flex-1" />
         {margini && <label className="text-xs text-muted-foreground">Simula IVA
           <select className="ml-1 rounded border bg-background p-1 text-foreground" value={iva} onChange={e => cambiaIva(e.target.value)}>
             <option value="scheda">Da scheda</option><option value="0">0%</option><option value="4">4%</option><option value="10">10%</option><option value="22">22%</option>
           </select>
         </label>}
+        <select aria-label="Vista colonne unità" className="rounded-md border bg-background px-2 py-1.5 text-xs" value={vista} onChange={e=>scegliVista(e.target.value)}>
+          <option value="completa">Completa</option>
+          <option value="commerciale">Commerciale</option>
+          {margini && <option value="economica">Economica</option>}
+        </select>
         <SceltaColonne colonne={colonne} />
         <div className="flex items-center rounded-md border bg-background">
           {[-1, 1].map(verso => <button key={verso} type="button" className="p-1.5 hover:bg-muted"
@@ -469,7 +485,7 @@ export function TabellaUnita({ piano, valori, conPiano, stima, origine, cambiaSt
           vendita: valori.get(u.orderId)?.vendita ?? null,
           aliquota: aliquota(u),
         }))} />}
-      {margini && piano && generaleId && <VerificaMargini key={generaleId + origine} piano={piano} origine={origine}
+      {margini && piano && generaleId && <VerificaMargini chiaveScenari={chiaveScenari} criteri={criteri} salvaRiparto={salvaRiparto} key={generaleId + origine + JSON.stringify(criteri)} piano={piano} origine={origine}
         generaleId={generaleId} righe={Array.from(valori.values())} />}
     </div>
   );

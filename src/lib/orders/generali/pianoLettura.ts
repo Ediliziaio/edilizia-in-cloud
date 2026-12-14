@@ -10,7 +10,9 @@ import { MOVIMENTO_PREVISTO } from "./movimentiFonti";
 
 export type StatoVersione = "bozza" | "approvata" | "superata";
 
+import type { Metodo } from "./verificaMargini";
 export interface VersionePiano {
+  criteri?: Record<string,Metodo>;
   id: string;
   numero: number;
   stato: StatoVersione;
@@ -74,6 +76,8 @@ export function leggiVersioni(data: unknown): VersionePiano[] {
     .filter((r) => typeof r.id === "string")
     .map((r): VersionePiano => ({
       id: r.id as string,
+      ...(r.criteri_residui && typeof r.criteri_residui === "object" && !Array.isArray(r.criteri_residui)
+        ? {criteri: r.criteri_residui as Record<string,Metodo>} : {}),
       numero: numero(r.numero) ?? 0,
       stato: r.stato === "approvata" || r.stato === "superata" ? r.stato : "bozza",
       nota: testo(r.nota),

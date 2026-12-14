@@ -1,3 +1,6 @@
+import { ScenariMargine } from "./ScenariMargine";
+import { Calculator, CheckCircle2, ChevronDown, Download, RotateCcw, Sparkles, AlertTriangle, ArrowUpRight } from "lucide-react";
+import "./verificaMargini.css";
 import { useState } from "react";
 import { apriChatSilvio } from "@/components/silvio/SilvioAiuto";
 import { Link } from "react-router-dom";
@@ -9,7 +12,12 @@ import { controlloMargini, simulaMargini, type Metodo } from "@/lib/orders/gener
 import { csvReportMensile } from "@/lib/orders/generali/reportMensileCsv";
 import { euroPreciso as euro } from "./aspetto";
 
-interface Props { righe: RigaEconomica[]; piano: Confronto; origine: string; generaleId: string }
+export interface RipartoPiano {
+  chiaveScenari?: string;
+  criteri?: Record<string,Metodo>;
+  salvaRiparto?: (scelta: Record<string,Metodo>) => Promise<void>;
+}
+interface Props extends RipartoPiano { righe: RigaEconomica[]; piano: Confronto; origine: string; generaleId: string }
 const input = "mt-1 block w-full rounded-md border bg-background px-2 py-1.5";
 const iniziali = { sconto: "0", aumento: "0", obiettivo: "20" };
 const numero = (s: string) => /^\d{1,3}([.,]\d{1,2})?$/.test(s) ? Number(s.replace(",", ".")) : NaN;
@@ -17,15 +25,23 @@ const categoria = (k: string) => isCategoriaPiano(k) ? CATEGORIE_PIANO[k].nome :
 
 export function VerificaMargini(props: Props) {
   const [aperto, apri] = useState(false);
-  return <details className="border-t px-4 py-3 text-sm" onToggle={e => apri(e.currentTarget.open)}>
-    <summary className="cursor-pointer font-medium">Verifica margini e simula prezzi · intera operazione</summary>
+  return <details className="eic-scenario border-t bg-card text-sm" onToggle={e => apri(e.currentTarget.open)}>
+    <summary className="flex items-center gap-2 px-4 py-3 font-semibold hover:bg-muted/40">
+      <Calculator size={17} className="shrink-0 text-primary" />
+      <span>Verifica margini e simula prezzi</span>
+      <span className="hidden text-xs font-normal text-muted-foreground sm:inline">Intera operazione · {props.righe.length} unità</span>
+      <ChevronDown size={16} className="ml-auto shrink-0" />
+    </summary>
     {aperto && <Analisi {...props} />}
   </details>;
 }
 
-function Analisi({ righe, piano, origine, generaleId }: Props) {
+function Analisi({ chiaveScenari, criteri: base = {}, salvaRiparto, righe, piano, origine, generaleId }: Props) {
   const [valori, cambia] = useState(iniziali);
-  const [criteri, riparti] = useState<Record<string,Metodo>>({});
+  const [criteri, riparti] = useState<Record<string,Metodo>>(base);
+  const [inCorso, scrivi] = useState(false);
+  const [errore, avvisa] = useState("");
+  const cambiato = [...new Set([...Object.keys(base),...Object.keys(criteri)])].some(k=>(base[k] ?? "attuale") !== (criteri[k] ?? "attuale"));
   const [copiato, copia] = useState("");
   const [id, scegli] = useState("");
   const verifica = controlloMargini(righe, piano);
@@ -60,50 +76,106 @@ function Analisi({ righe, piano, origine, generaleId }: Props) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  return <div className="mt-3 space-y-3">
-    <p><strong>{verifica.coerente ? "Totali allineati al centesimo" : "Quadratura da verificare"}</strong> · {origine} · {righe.length} unità, anche fuori filtro</p>
-    {!verifica.coerente && <div role="alert">Differenze tra unità e piano
+  const negativi = righe.filter(r => r.margine != null && r.margine < 0).length;
+  return <div className="space-y-4 px-4 pb-4 tabular-nums">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+      <span className="text-muted-foreground">{origine} · {righe.length} unità anche fuori filtro</span>
+      {verifica.coerente && <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
+        <CheckCircle2 size={14} /> Totali allineati al centesimo
+      </span>}
+      {negativi > 0 && <span className="text-destructive">Margini stimati negativi · {negativi}</span>}
+      <button type="button" className="ml-auto inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 font-medium hover:bg-muted disabled:opacity-50"
+        disabled={!sim.risultati} onClick={esporta}><Download size={14}/> Esporta CSV</button>
+    </div>
+    {!verifica.coerente && <div role="alert" className="rounded-md border border-destructive/40 p-3 text-destructive">
+      <strong>Quadratura da verificare</strong> · Differenze tra unità e piano
       {Object.entries(verifica.differenze).map(([k,v]) => <p key={k}>{k} · {euro(v)}</p>)}
       {verifica.incoerenti.map(r => r.u.sigla).join(", ")}
     </div>}
-    <p>Costi registrati {euro(t.reale)} + a finire {euro(t.aFinire)} = <b>{euro(t.stima)}</b>. Scostamento dal budget {euro(t.scostamento)}.</p>
-    <p>Vendite confermate con prezzo {righe.filter(r => r.vendita != null).length} di {righe.length} · Margini stimati negativi {righe.filter(r => r.margine != null && r.margine < 0).length}.</p>
-    <p className="text-muted-foreground">Superfici mancanti {mq} · Prezzi minimi mancanti {minimi}. Con il riparto per prezzo, a parità di condizioni il margine percentuale è uguale per tutte le unità.</p>
-    {stime.length > 0 && <div className="rounded-md bg-amber-50 p-3 text-amber-950">
-      <b>Stima provvisoria · {stime.length} costi da verificare</b>
-      {stime.map(r => <Link key={r.chiave} className="block underline" to={`/azienda/ordini/${generaleId}?scheda=piano&vista-piano=voci&categorie-costo=${encodeURIComponent(r.categoria)}`}>{r.etichetta}</Link>)}
+    {stime.length > 0 && <details className="rounded-md border border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+      <summary className="flex items-center gap-2 px-3 py-2 text-xs font-medium">
+        <AlertTriangle size={15} className="shrink-0"/> Stima provvisoria · {stime.length === 1 ? "1 costo da verificare" : stime.length + " costi da verificare"}
+        <ChevronDown size={15} className="ml-auto shrink-0"/>
+      </summary>
+      <div className="px-3 pb-2">{stime.map(r => <Link key={r.chiave}
+        className="flex items-center justify-between gap-2 border-t border-amber-500/20 py-2 text-sm hover:underline"
+        to={`/azienda/ordini/${generaleId}?scheda=piano&vista-piano=voci&categorie-costo=${encodeURIComponent(r.categoria)}`}>{r.etichetta}<ArrowUpRight size={14}/></Link>)}</div>
+    </details>}
+    {sim.risultati && <div className="scenario-totali rounded-lg bg-muted/50 p-4" aria-live="polite">
+      <div><span>Ricavi netti</span><b>{euro(sim.ricavo)}</b></div>
+      <div><span>Costi finali</span><b>{euro(sim.costo)}</b></div>
+      <div><span>Margine simulato</span>
+        <div className={"flex flex-wrap items-center gap-2 " + (sim.margine < 0 ? "text-destructive" : "text-primary")}>
+          <strong className="text-xl">{euro(sim.margine)}</strong>
+          <span className="rounded-md bg-background px-2 py-0.5 text-sm font-semibold">{percentuale(sim.margine,sim.ricavo) || "—"}</span>
+        </div>
+      </div>
     </div>}
-    <div className="flex items-center justify-between border-t pt-3">
-      <strong>Quanto resta se cambiano i prezzi?</strong>
-      <button type="button" className="underline" onClick={() => { cambia(iniziali); riparti({}); }}>Ripristina</button>
+    <div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h4 className="font-semibold">Simulazione <span className="text-xs font-normal text-muted-foreground">· Ipotesi temporanee</span></h4>
+        <button type="button" className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground" onClick={() => { cambia(iniziali); riparti(base); avvisa(""); }}>
+          <RotateCcw size={13}/> Ripristina
+        </button>
+      </div>
+      <div className="scenario-campi">
+        {(["sconto","aumento","obiettivo"] as const).map((k,i) => <label key={k} className="flex flex-col justify-end gap-1.5 text-xs text-muted-foreground">
+          {["Sconto su vendite non confermate","Aumento costi a finire","Margine obiettivo"][i]}
+          <span className="relative">
+            <input className="h-9 w-full rounded-md border bg-background pl-3 pr-9 text-sm font-medium text-foreground focus:border-primary"
+              inputMode="decimal" value={valori[k]} onChange={e => cambia({...valori,[k]:e.target.value})} />
+            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2">%</span>
+          </span>
+        </label>)}
+      </div>
     </div>
-    <div className="grid gap-3 sm:grid-cols-3">
-      {(["sconto","aumento","obiettivo"] as const).map((k,i) => <label key={k}>{["Sconto su vendite non confermate (%)","Aumento costi a finire (%)","Margine obiettivo (%)"][i]}
-        <input className={input} inputMode="decimal" value={valori[k]} onChange={e => cambia({...valori,[k]:e.target.value})} />
-      </label>)}
-    </div>
-    <details>
-      <summary className="cursor-pointer">Riparto dei costi comuni a finire per categoria</summary>
-      <div className="grid gap-2 py-2 sm:grid-cols-3">{gruppi.map(k => <label key={k}>{categoria(k)}
-        <select className={input} value={criteri[k] ?? "attuale"} onChange={e => riparti({...criteri,[k]:e.target.value as Metodo})}>
-          <option value="attuale">Pesi della tabella</option><option value="prezzo">Prezzo</option>
-          <option value="mq" disabled={!!mq}>Superficie</option><option value="millesimi" disabled={righe.some(r=>!r.u.millesimi)}>Millesimi</option>
-          <option value="uguale">Parti uguali</option>
-        </select>
-      </label>)}</div>
-    </details>
-    <p className="text-xs text-muted-foreground">Simulazione temporanea, importi netti. Restano fissi i costi registrati, le varianti e le vendite confermate. I residui specifici seguono la commessa collegata. La tabella principale ripartisce l’intero piano. In presenza di costi specifici le quote simulate possono quindi differire.</p>
-    {sim.risultati && unita ? <>
-      <p aria-live="polite">Ricavi {euro(sim.ricavo)} − costi {euro(sim.costo)} = <strong>{euro(sim.margine)} · {percentuale(sim.margine,sim.ricavo) || "—"}</strong></p>
-      <label className="block max-w-sm">Quale prezzo copre il margine obiettivo?
-        <select className={input} value={unita.id} onChange={e=>scegli(e.target.value)}>
+    {sim.risultati && unita ? <div className="scenario-unita rounded-lg border p-3">
+      <label className="min-w-0 text-xs text-muted-foreground">Unità da analizzare
+        <select className={input + " h-9 text-sm font-medium text-foreground"} value={unita.id} onChange={e=>scegli(e.target.value)}>
           {righe.map(r => <option key={r.u.orderId} value={r.u.orderId}>{r.u.sigla}</option>)}
         </select>
       </label>
-      <p>Netto simulato {euro(unita.ricavo)} − costo {euro(unita.costo)} = <strong>{euro(unita.margine)}</strong>. Netto necessario incluse varianti, a pesi invariati <b>{euro(unita.minimo)}</b>.</p>
-      <button type="button" className="font-medium text-primary underline" onClick={esporta}>Esporta verifica e simulazione CSV</button>
-      <details className="border-t pt-2">
-        <summary className="cursor-pointer">Prepara una domanda per Silvio AI</summary>
+      <div><span>Prezzo netto</span><b>{euro(unita.ricavo)}</b></div>
+      <div><span>Costo simulato</span><b>{euro(unita.costo)}</b></div>
+      <div><span>Margine unità</span><b className={unita.margine < 0 ? "text-destructive" : ""}>{euro(unita.margine)}</b></div>
+      <div aria-live="polite"><span>Prezzo netto per il {valori.obiettivo}%</span><b className="text-primary">{euro(unita.minimo)}</b></div>
+    </div> : <p role="alert" className="text-destructive">{sim.errore}</p>}
+    <div className="divide-y border-t text-xs">
+      <details>
+        <summary>Costi e criteri di calcolo <ChevronDown size={15}/></summary>
+        <div className="space-y-2 pb-3 leading-relaxed text-muted-foreground">
+          <p>Costi registrati {euro(t.reale)} + a finire {euro(t.aFinire)} = <b>{euro(t.stima)}</b>. Scostamento dal budget {euro(t.scostamento)}.</p>
+          <p>Vendite confermate con prezzo {righe.filter(r => r.vendita != null).length} di {righe.length} · Margini stimati negativi {negativi} · Superfici mancanti {mq} · Prezzi minimi mancanti {minimi}.</p>
+          <p>Il prezzo obiettivo include le varianti e assume pesi invariati. Con il riparto per prezzo, a parità di condizioni il margine percentuale è uguale per tutte le unità.</p>
+          <p>Gli importi sono netti. Restano fissi i costi registrati, le varianti e le vendite confermate. I residui specifici seguono la commessa collegata. Le modifiche ai criteri simulano una nuova distribuzione dei soli costi comuni residui.</p>
+        </div>
+      </details>
+      <details>
+        <summary>Riparto dei costi comuni a finire per categoria {cambiato && "· Simulazione"} <ChevronDown size={15}/></summary>
+        <div className="scenario-campi pb-3">{gruppi.map(k => <label key={k}>{categoria(k)}
+          <select disabled={inCorso} className={input} value={criteri[k] ?? "attuale"} onChange={e => riparti({...criteri,[k]:e.target.value as Metodo})}>
+            <option value="attuale">Pesi della tabella</option><option value="prezzo">Prezzo</option>
+            <option value="mq" disabled={!!mq}>Superficie</option><option value="millesimi" disabled={righe.some(r=>!r.u.millesimi)}>Millesimi</option>
+            <option value="uguale">Parti uguali</option>
+          </select>
+        </label>)}</div>
+        {salvaRiparto && cambiato && <button type="button" disabled={inCorso || !sim.risultati}
+          className="mb-3 rounded-md bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" onClick={async () => {
+            if (!window.confirm("Applicare i criteri alla stima di tutte le unità della bozza? Sconti e aumenti restano temporanei.")) return;
+            scrivi(true); avvisa("");
+            try { await salvaRiparto(Object.fromEntries(Object.entries(criteri).filter(([,v])=>v !== "attuale"))); }
+            catch (e) { avvisa(e instanceof Error ? e.message : "Impossibile salvare il riparto."); }
+            finally { scrivi(false); }
+          }}>Applica solo i criteri alla bozza</button>}
+        {errore && <p role="alert" className="text-destructive">{errore}</p>}
+      </details>
+      {chiaveScenari && <ScenariMargine key={chiaveScenari} chiave={chiaveScenari} piano={piano} righe={righe} ip={ip}
+        valido={!!sim.risultati} applica={v=>{
+          cambia({sconto:String(v.sconto),aumento:String(v.aumento),obiettivo:String(v.obiettivo)});
+          riparti(v.criteri as Record<string,Metodo>);
+        }} />}
+      {sim.risultati && unita && <details>
+        <summary><span className="inline-flex items-center gap-2"><Sparkles size={14} className="text-primary"/>Prepara una domanda per Silvio AI</span><ChevronDown size={15}/></summary>
         <p className="my-2 text-xs">Solo dati economici della simulazione. Controlla la bozza prima di inviarla. La chat si apre senza invio automatico.</p>
         <textarea readOnly aria-label="Domanda per Silvio" className={input + " min-h-32"} value={[
           "Spiega il margine di questa operazione immobiliare e segnala le verifiche necessarie. Non inventare dati e non eseguire azioni.",
@@ -122,7 +194,7 @@ function Analisi({ righe, piano, origine, generaleId }: Props) {
           try { await navigator.clipboard.writeText(campo.value); copia("Bozza copiata"); }
           catch { campo.select(); copia("Testo selezionato. Copialo manualmente."); }
         }}>Copia domanda</button> <span role="status">{copiato}</span>
-      </details>
-    </> : <p role="alert">{sim.errore}</p>}
+      </details>}
+    </div>
   </div>;
 }

@@ -30,9 +30,13 @@ export function RiquadroPiano({ riepilogo }: PropsScheda) {
   const telefono = useIsMobile();
   if (!riepilogo.permessi.margini || n.isError) return null;
 
-  const apri = () => {
+  const apri = (voci = false) => {
     const dopo = new URLSearchParams(parametri);
     dopo.set("scheda", "piano");
+    if (voci) {
+      dopo.set("vista-piano","voci");
+      dopo.delete("categorie-costo");
+    }
     setParametri(dopo, { replace: true });
   };
 
@@ -42,7 +46,7 @@ export function RiquadroPiano({ riepilogo }: PropsScheda) {
         <span className="generale-section-icon"><ChartNoAxesCombined aria-hidden="true" /></span>{tr("Piano economico")}
         {n.inVista?.stato === "bozza" && <Badge variant="outline" className="font-normal">{tr("bozza, non approvato")}</Badge>}
       </h2>
-      <Button variant="ghost" size="sm" className="h-8 shrink-0 px-2 text-xs" onClick={apri}>
+      <Button variant="ghost" size="sm" className="h-8 shrink-0 px-2 text-xs" onClick={() => apri()}>
         {tr("Apri il piano")} <ArrowRight className="ml-1 h-3.5 w-3.5" aria-hidden="true" />
       </Button>
     </div>
@@ -81,6 +85,14 @@ export function RiquadroPiano({ riepilogo }: PropsScheda) {
           {tr("Capitale investito a oggi")} <span className="font-semibold tabular-nums">{euro(c.investitoOggi)}</span>
           <span className="text-muted-foreground"> {tr("· costi registrati meno incassi")}</span>
         </p>
+        {riepilogo.permessi.costi && riepilogo.permessi.importi && (
+          <div className="my-3 grid gap-2 sm:grid-cols-3">
+            <Numero etichetta="Ricavi previsti" valore={euro(n.piano.confronto.totali.ricavi.stima)} />
+            <Numero etichetta="Costi registrati" valore={euro(n.piano.confronto.totali.costi.reale)} />
+            <Numero etichetta="Costi a finire già stimati" valore={euro(n.piano.confronto.totali.costi.aFinire)} />
+          </div>
+        )}
+        <button type="button" className="mt-1 text-xs font-medium text-primary hover:underline" onClick={()=>apri(true)}>Completa le stime in Voci →</button>
         <p className="mt-1 text-xs text-muted-foreground">{tr("Margine previsto e scostamento compaiono quando il budget ha tutte le stime.")}</p>
       </section>
     );

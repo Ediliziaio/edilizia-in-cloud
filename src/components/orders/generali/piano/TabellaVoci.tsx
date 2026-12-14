@@ -77,7 +77,7 @@ import { TestaOrdinabile } from "@/components/tabelle/TestaOrdinabile";
 import type { ColonnaTabella } from "@/lib/tabelle/colonneTabella";
 import { ordinaPer, prossimoOrdinamento, type Ordinamento, type ValoreOrdinabile } from "@/lib/tabelle/ordinamento";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { stimaMancante } from "@/lib/orders/generali/budgetCompletezza";
+import { DA_STIMARE, stimaMancante } from "@/lib/orders/generali/budgetCompletezza";
 import { totaliRigheFiltrate } from "@/lib/orders/generali/filtriGrafici";
 import { CATEGORIE_UNITA, categoriaUnita, type CategoriaUnita } from "@/lib/orders/generali/unita";
 
@@ -330,6 +330,7 @@ export function TabellaVoci(p: PropsTabellaVoci) {
     tipo: TipoVoce,
     categoria?: CategoriaPiano,
     descrizione?: string,
+    modello?: VocePiano,
   ) => {
     const cat: CategoriaPiano =
       categoria ??
@@ -350,8 +351,9 @@ export function TabellaVoci(p: PropsTabellaVoci) {
           categoria: cat,
           descrizione: descrizione ?? "",
           importo: 0,
-          mese: piano.oggi,
-          durataMesi: 1,
+          mese: modello ? modello.mese : piano.oggi,
+          durataMesi: modello?.durataMesi ?? 1,
+          ...(modello ? {nota: DA_STIMARE, figliaId: modello.figliaId} : {}),
         },
       ],
       { onError: (e) => toast.error(messaggioPiano(e, "la voce")) },
@@ -708,6 +710,7 @@ function RigaVoce({
     tipo: TipoVoce,
     categoria?: CategoriaPiano,
     descrizione?: string,
+    modello?: VocePiano,
   ) => void;
 }) {
   const tr = useT();
@@ -1014,6 +1017,11 @@ function RigaVoce({
             >
               {tr("Vedi le righe del reale")}
             </DropdownMenuItem>
+            {p.modificabile && v.tipo === "costo" && (
+              <DropdownMenuItem onClick={() => onNuovaDaFuori("costo", v.categoria, "Copia di " + nome, v)}>
+                {tr("Duplica struttura senza importi")}
+              </DropdownMenuItem>
+            )}
             {p.modificabile && (
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>{tr("Sposta in un altro gruppo")}</DropdownMenuSubTrigger>

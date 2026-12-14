@@ -333,6 +333,16 @@ describe("da computer", () => {
     expect(iva).toHaveTextContent("Saldo a credito");
     fireEvent.change(screen.getByLabelText(/IVA a credito ipotizzata/), {target:{value:"0"}});
     expect(iva).toHaveTextContent("Saldo a debito");
+    expect(iva).toHaveTextContent("IVA 4% · Debito 48.000 €");
+    expect(iva).toHaveTextContent("IVA 10% · Debito 120.000 €");
+    const vista = screen.getByLabelText("Vista colonne unità");
+    fireEvent.change(vista,{target:{value:"commerciale"}});
+    expect(screen.queryByRole("columnheader",{name:"Costo reale"})).toBeNull();
+    expect(screen.getByRole("columnheader",{name:"Agenzia"})).toBeVisible();
+    fireEvent.change(vista,{target:{value:"economica"}});
+    expect(screen.getByRole("columnheader",{name:"Costo reale"})).toBeVisible();
+    expect(screen.queryByRole("columnheader",{name:"Agenzia"})).toBeNull();
+    fireEvent.change(vista,{target:{value:"completa"}});
     fireEvent.click(screen.getByRole("button", { name: "Calcolo margine · A1" }));
     expect(riga.nextElementSibling).toHaveTextContent("Quota comune");
     expect(screen.queryByRole("dialog")).toBeNull();

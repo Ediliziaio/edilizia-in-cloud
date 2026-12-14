@@ -48,6 +48,14 @@ export function TotaliIvaUnita({ righe, iva }: Props) {
           {testo && credito == null && <span role="alert">Inserisci un importo positivo o zero con al massimo due decimali.</span>}
           {saldo != null && <strong>{saldo < 0 ? "Saldo a credito" : saldo > 0 ? "Saldo a debito" : "Saldo"} {euro(Math.abs(saldo))}</strong>}
         </div>
+        {credito != null && <div className="mb-3 flex flex-wrap gap-x-6 gap-y-2 rounded-md bg-muted/50 p-3">
+          {([["4%",quattro],["10%",dieci]] as const).map(([nome,totale])=>{
+            if (totale == null || netto == null) return null;
+            const delta = centesimi(totale - netto - credito);
+            return <span key={nome}>IVA {nome} · {delta < 0 ? "Credito" : delta > 0 ? "Debito" : "Saldo"} <b>{euro(Math.abs(delta))}</b></span>;
+          })}
+        </div>}
+        {testo && credito == null && <p role="alert">Inserisci un credito positivo o zero, con al massimo due decimali.</p>}
         <p>Simulazione sull’intera selezione, incluse le unità libere. Inserisci solo l’IVA detraibile stimata per queste unità. Il valore resta temporaneo. Per la liquidazione effettiva consulta la contabilità.</p>
       </details>
     </section>

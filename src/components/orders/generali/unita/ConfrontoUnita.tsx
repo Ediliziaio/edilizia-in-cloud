@@ -1,5 +1,5 @@
 import { euroPreciso as euro } from "./aspetto";
-import { NOMI_CRITERIO, type ContiUnita } from "@/lib/orders/generali/unitaConti";
+import { type ContiUnita } from "@/lib/orders/generali/unitaConti";
 import { percentuale, type RigaEconomica } from "@/lib/orders/generali/confrontoUnita";
 
 export function ConfrontoUnita({ riga, conti, origine }: { riga: RigaEconomica; conti: ContiUnita; origine: string }) {
@@ -22,7 +22,7 @@ export function ConfrontoUnita({ riga, conti, origine }: { riga: RigaEconomica; 
         <strong>Stima finale · {percentuale(margine, prezzo)} {origine}</strong>
         {stimato == null ? <p>Stima non disponibile.</p> : <>
           <p>{euro(prezzo)} − {euro(stimato)} = <b>{euro(margine)}</b></p>
-          <p>Simulazione con l’intero costo del piano ripartito {NOMI_CRITERIO[conti.criterio]}, inclusi eventuali costi specifici.</p>
+          <p>Costi attribuiti {euro(registrato)} + residuo assegnato {euro(registrato == null ? null : stimato - registrato)}. I costi specifici restano sull’unità.</p>
         </>}
       </div>
     </div>

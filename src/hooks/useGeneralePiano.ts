@@ -57,7 +57,7 @@ export function useVersioniPiano(generaleId: string | undefined, enabled = true)
     queryFn: async (): Promise<VersionePiano[]> => {
       const { data, error } = await db
         .from("generale_piano_versioni")
-        .select("id, numero, stato, nota, approvata_at, created_at")
+        .select("*") // Compatibile anche con le versioni senza criteri_residui.
         .eq("generale_id", generaleId!)
         .order("numero", { ascending: false });
       if (error) throw error;
@@ -251,6 +251,15 @@ export function useGeneralePianoNumeri(riepilogo: RiepilogoGenerale | undefined,
   }, [vive, datiInAttesa, datiInErrore, riepilogo, inVista, confrontaCon, voci.data, approvate.data, reale.data, scadenze.data, unita.data, criterio.data, opzioni.scenario, conUnita, varianti.data]);
 
   return {
+    salvaRiparto: async (criteri: NonNullable<VersionePiano["criteri"]>) => {
+      if (!inVista?.criteri || inVista.stato !== "bozza" || !generaleId) throw new Error("Bozza non disponibile.");
+      const { error } = await db.rpc("generale_riparto_residui", {
+        p_generale: generaleId, p_versione: inVista.id, p_prima: inVista.criteri, p_criteri: criteri,
+      });
+      if (error) throw new Error("Riparto non salvato. Verifica i permessi e ricarica la bozza.");
+      const ultimo = await versioni.refetch();
+      if (ultimo.isError) throw new Error("Riparto scritto. Ricarica per aggiornare la tabella.");
+    },
     versioni: elenco,
     ...scelta,
     voci: Array.isArray(voci.data) ? voci.data : [],
