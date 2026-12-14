@@ -152,12 +152,13 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
   const isConnected = connection?.status === "connected";
 
   // OAuth connect
+  const [privateGoogle, setPrivateGoogle] = useState(false);
   const handleConnect = useCallback(async () => {
     try {
       if (!companyId) return;
       const token = await getAccessToken();
       const res = await supabase.functions.invoke("google-calendar-auth", {
-        body: { action: "start", companyId },
+        body: { action: "start", companyId, busyOnly: privateGoogle },
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.error || !res.data?.url) {
@@ -197,7 +198,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
       toast.error(e.message || t("Impossibile avviare il collegamento Google Calendar"));
       return;
     }
-  }, [companyId, queryClient]);
+  }, [companyId, queryClient, privateGoogle]);
 
   // Listen for OAuth result
   useEffect(() => {
@@ -292,8 +293,12 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
         .from("google_calendar_settings")
         .update(settings)
         .eq("company_id", companyId)
-        .eq("user_id", userId);
+        .eq("user_id", userId).select("user_id").single();
       if (error) throw error;
+      if ("event_privacy" in settings) {
+        for (const key of ["marketing-appointments","gcal-busy-slots","unified-calendar-busy-slots","calendar-origins","google-calendar-settings","team-calendars"])
+          void queryClient.invalidateQueries({queryKey:[key]});
+      }
       if (direzione) {
         const { error: prefErr } = await supabase
           .from("user_calendar_preferences")
@@ -359,6 +364,10 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
             <CardTitle className="text-base">{t("Google Calendar")}</CardTitle>
             <CardDescription>{perLavori ? t("Collega l’account aziendale, poi scegli i calendari per le squadre e per tutte le pose.") : t("Collega Google Calendar per sincronizzare appuntamenti e bloccare slot occupati.")}</CardDescription>
           </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={privateGoogle} onChange={event=>setPrivateGoogle(event.target.checked)} />
+            Mostra solo «Occupato» per gli eventi Google
+          </label>
           <Button onClick={handleConnect} className="gap-2"><Plus className="size-4"/>{t("Collega account Google")}</Button>
         </CardHeader>
       </Card>

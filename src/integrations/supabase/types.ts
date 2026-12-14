@@ -147290,6 +147290,10 @@ export type Database = {
       }
     }
     Views: {
+      calendar_google_origins: {
+        Row: { appointment_id: string; company_id: string }
+        Relationships: []
+      }
       admin_company_features: {
         Row: {
           billing_period: string | null

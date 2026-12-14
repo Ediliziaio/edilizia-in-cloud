@@ -20,6 +20,7 @@ interface SyncPrefsDialogProps {
   allowTwoWay: boolean;
   allowGoogleToImport: boolean;
   onSave: (prefs: {
+    event_privacy?: "busy_only" | "full";
     sync_mode: string;
     sync_direction: DirezioneSync;
     import_google_events_to_crm: boolean;
@@ -47,7 +48,7 @@ function ContenutoPreferenze({
   onOpenChange,
   syncMode,
   direzione,
-  busyOnly,
+  busyOnly: savedPrivacy = false,
   importGoogleEvents,
   allowTwoWay,
   allowGoogleToImport,
@@ -56,6 +57,7 @@ function ContenutoPreferenze({
 }: SyncPrefsDialogProps) {
   const t = useT();
   const [scelta, setScelta] = useState<DirezioneSync>(direzione || direzioneDaModo(syncMode));
+  const [busyOnly,setBusyOnly] = useState(savedPrivacy);
   const [importEvents, setImportEvents] = useState(importGoogleEvents);
 
   // La piattaforma può chiudere il ritorno Google → EiC: in quel caso restano
@@ -110,6 +112,16 @@ function ContenutoPreferenze({
             })}
           </div>
 
+          <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
+            <Label htmlFor="private-google" className="cursor-pointer leading-snug">
+              <Lock className="mr-2 inline size-4" aria-hidden />Mostra solo «Occupato»
+              <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                Gli eventi Google bloccano l’orario senza mostrare titolo, luogo o note.
+                Gli appuntamenti importati da Google vengono nascosti. Se disattivi la protezione tornano visibili.
+              </span>
+            </Label>
+            <Switch id="private-google" checked={busyOnly} onCheckedChange={v=>{setBusyOnly(v);if(v)setImportEvents(false)}} />
+          </div>
           {importaDaGoogle && !busyOnly && allowGoogleToImport && (
             <div className="flex items-start justify-between gap-4 border-l-2 border-primary/20 pl-4">
               <Label htmlFor="import-events" className="cursor-pointer text-sm leading-snug">
@@ -136,6 +148,7 @@ function ContenutoPreferenze({
           <Button
             onClick={() =>
               onSave({
+                ...(busyOnly !== savedPrivacy ? {event_privacy: busyOnly ? "busy_only" as const : "full" as const} : {}),
                 sync_mode: modoDaDirezione(scelta),
                 sync_direction: scelta,
                 import_google_events_to_crm: importaDaGoogle && !busyOnly ? importEvents : false,

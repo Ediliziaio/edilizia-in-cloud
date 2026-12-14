@@ -57,7 +57,7 @@ async function slugLibero(admin: any, nome: string): Promise<string | null> {
   return null;
 }
 
-async function handleStart(req: Request, userId: string, companyId: string): Promise<Response> {
+async function handleStart(req: Request, userId: string, companyId: string, busyOnly: boolean): Promise<Response> {
   const clientId = await getPlatformSetting("google_calendar_client_id", "GOOGLE_CALENDAR_CLIENT_ID");
   if (!clientId) {
     return new Response(JSON.stringify({ error: "Google Calendar non configurato. Contatta l'amministratore." }), {
@@ -68,7 +68,7 @@ async function handleStart(req: Request, userId: string, companyId: string): Pro
 
   const redirectUri = await getRedirectUri();
   const appOrigin = req.headers.get("origin") || undefined;
-  const state = await creaStateFirmato({ userId, companyId, appOrigin });
+  const state = await creaStateFirmato({ userId, companyId, appOrigin, busyOnly });
 
   const params = new URLSearchParams({
     client_id: clientId,
@@ -142,6 +142,19 @@ async function handleCallback(req: Request): Promise<Response> {
   const userInfo = userInfoRes.ok ? await userInfoRes.json() : {};
 
   const admin = getSupabaseAdmin();
+
+  // Salva la scelta firmata prima che il cron possa leggere la nuova connessione.
+  if (state.busyOnly === true) {
+    const owner = { company_id: state.companyId, user_id: state.userId };
+    const privacy = { event_privacy: "busy_only", import_google_events_to_crm: false };
+    const db = admin.from("google_calendar_settings");
+    const result = await db.upsert({ ...owner, ...privacy, primary_calendar_id: "primary" },
+      { onConflict: "company_id,user_id", ignoreDuplicates: true });
+    if (result.error) return buildCallbackHtml("error", "Privacy non salvata", state.appOrigin);
+    const saved = await admin.from("google_calendar_settings").update(privacy)
+      .match(owner).select("user_id").single();
+    if (saved.error || !saved.data) return buildCallbackHtml("error", "Privacy non salvata", state.appOrigin);
+  }
 
   // Upsert connection
   const { error: upsertErr } = await admin
@@ -672,7 +685,7 @@ Deno.serve(async (req) => {
       case "team-save":
         return await teamCalendar(req,admin,userId,companyId,body,id=>handleListCalendars(req,userId,companyId,id));
       case "start":
-        return handleStart(req, userId, companyId);
+        return handleStart(req, userId, companyId, body.busyOnly === true);
       case "disconnect": {
         // Scheda utente lato admin: scollegare il calendario di un collega.
         // Prima la pagina cancellava la riga dal browser: la RLS lo impediva

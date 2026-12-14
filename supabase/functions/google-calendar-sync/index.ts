@@ -677,6 +677,9 @@ async function reconcileCalendario(
     const crmOriginated = isCrmOriginated(gEvent);
     const currentEtag = gEvent.etag || null;
 
+    // Un evento personale occupa la fascia ma non deve riversare dettagli nel CRM.
+    if ((settings?.event_privacy === "busy_only" || gEvent.visibility === "private" || gEvent.visibility === "confidential")
+        && (mapping ? mapping.source !== "crm" : !crmOriginated)) continue;
     if (mapping) {
       // Already mapped — check if changed
       if (mapping.etag === currentEtag) {
@@ -689,6 +692,7 @@ async function reconcileCalendario(
         // CRM was last to update, but Google etag changed → user edited on Google → Google wins
       }
 
+      if (gEvent.visibility === "private" || gEvent.visibility === "confidential") continue;
       // Google wins: update CRM appointment
       const fields = parseGoogleEventToCrmFields(gEvent);
       await applyGoogleAppointmentChange(admin, scope, mapping, {
