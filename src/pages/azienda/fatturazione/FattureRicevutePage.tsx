@@ -20,6 +20,7 @@ import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorriment
 import { Link, useSearchParams } from "react-router-dom";
 import { useFiltriUrl } from "@/hooks/useFiltriUrl";
 import { useRicercaUrl } from "@/hooks/useRicercaUrl";
+import { VerificaPartite } from "@/components/fatturazione/VerificaPartite";
 import { PagamentiSegnatiDaSistemare } from "@/components/fatturazione/PagamentiSegnatiDaSistemare";
 import { idAttivitaValido } from "../../../../shared/aiAttivita";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -1278,6 +1279,27 @@ export default function FattureRicevutePage() {
           <h1 className="text-xl font-bold text-foreground max-sm:text-lg">{tr("Fatture Ricevute")}</h1>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+          {companyId && saldi && storni && permessiCosti.canViewBilling && permessiCosti.canViewCosts &&
+            permessiCosti.canViewTesoreria && permessiCosti.canViewBankBalances && permessiCosti.canViewPrimaNota && (
+            <VerificaPartite key={companyId + annoFilter} company={companyId} anno={annoFilter}
+              debiti={fatture.flatMap(f => {
+                const s = saldi.get(f.id);
+                if (f.company_id !== companyId || f.stato === "rifiutata" || isNotaCreditoRicevuta(f.tipo_documento) ||
+                    !s || s.stornata || !(Number(s.residuo) > 0)) return [];
+                return [{ id:f.id, nome:f.cedente_ragione_sociale ?? "", numero:f.numero_fattura ?? "", data:f.data_fattura,
+                  fornitore:f.fornitore_id, piva:f.cedente_piva, residuo:Number(s.residuo), pagata:!!f.pagata_il }];
+              })}
+              note={fatture.filter(f => f.company_id === companyId && notaDaCollegare(f)).map(f => ({
+                tipo:"Nota di credito", id:f.id, nome:f.cedente_ragione_sociale ?? "", fornitore:f.fornitore_id,
+                piva:f.cedente_piva, testo:f.numero_fattura, data:f.data_fattura, importo:importoNotaCredito(f),
+              }))}
+              apri={id => {
+                const f=fatture.find(r=>r.id===id && r.company_id===companyId);
+                if (!f) return;
+                if (notaDaCollegare(f) && !permessiCosti.solaLettura) setCollegaNota(f);
+                else void handleViewFattura(f);
+              }} />
+          )}
           <div className="flex flex-wrap items-center justify-end gap-1.5 max-sm:hidden">
           {puoClassificare && kpi.daClassificare > 0 && (
             <Button
