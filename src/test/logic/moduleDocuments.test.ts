@@ -24,10 +24,10 @@ const seed = (c = "company-a", m = "vasca-doccia") =>
 beforeEach(() => localStorage.clear());
 describe("documenti dei moduli per intervento", () => {
   // 69 dal 25/09/2026 col Conto Termico 3.0, 70 con la Casa Full Electric (Termoidraulico).
-  it("copre 262 interventi di 30 aree, con 244 a perimetro esplicito (fuori tetti e serramenti)", () => {
-    expect(DOCUMENT_MODULE_COUNT).toBe(262);
-    expect(Object.keys(AREA_DESIGN)).toHaveLength(30);
-    expect(Object.keys(INTERVENTION_LIMITS)).toHaveLength(244);
+  it("copre 602 interventi di 50 aree, con 584 a perimetro esplicito (fuori tetti e serramenti)", () => {
+    expect(DOCUMENT_MODULE_COUNT).toBe(602);
+    expect(Object.keys(AREA_DESIGN)).toHaveLength(50);
+    expect(Object.keys(INTERVENTION_LIMITS)).toHaveLength(584);
   });
   it.each(
     SALES_AREAS.flatMap((a) =>

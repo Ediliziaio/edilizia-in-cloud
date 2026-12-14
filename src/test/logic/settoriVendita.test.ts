@@ -15,7 +15,7 @@ import type { RstTemplatePdf } from "@/types/ristrutturazione";
 vi.mock("@/lib/moduli-vendita/archivioModelli", () => ({
   archivioModelliAzienda: {},
 }));
-it("riapre le 133 proposte, conserva unità e modello e rifiuta lo scambio di azienda", async () => {
+it("riapre le 473 proposte, conserva unità e modello e rifiuta lo scambio di azienda", async () => {
   const db = new PGlite();
   const company = crypto.randomUUID();
   try {
@@ -35,7 +35,8 @@ it("riapre le 133 proposte, conserva unità e modello e rifiuta lo scambio di az
         "utf8",
       ),
     );
-    expect(new Set(specialita.map((s) => s.id)).size).toBe(133);
+    await db.exec(readFileSync("supabase/migrations/20291214200007_servizi_modelli_rst.sql", "utf8"));
+    expect(new Set(specialita.map((s) => s.id)).size).toBe(473);
     for (const s of specialita) {
       const t = createFullRstTemplate(
         { company_id: company } as RstTemplatePdf,
@@ -67,3 +68,23 @@ it("riapre le 133 proposte, conserva unità e modello e rifiuta lo scambio di az
     await db.close();
   }
 }, 60000);
+
+it("imposta il solo computo alla creazione, lasciando intatte le aziende precedenti", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(`
+      create role anon;
+      create role authenticated;
+      create table companies(id uuid primary key);
+      create table company_modulo_preferenze(company_id uuid references companies(id), modulo_slug text, visibile boolean, primary key(company_id,modulo_slug));
+      insert into companies values ('00000000-0000-0000-0000-000000000001');
+      insert into company_modulo_preferenze select id,'area:sport',true from companies;
+    `);
+    await db.exec(readFileSync("supabase/migrations/20291214200008_nuove_aziende_computo.sql","utf8"));
+    await db.exec("insert into companies values ('00000000-0000-0000-0000-000000000002')");
+    expect((await db.query("select right(company_id::text,1) as id, modulo_slug, visibile from company_modulo_preferenze order by company_id")).rows).toEqual([
+      {id:"1",modulo_slug:"area:sport",visibile:true},
+      {id:"2",modulo_slug:"default:aree",visibile:false}
+    ]);
+  } finally { await db.close(); }
+}, 30000);

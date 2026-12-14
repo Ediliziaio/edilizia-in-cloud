@@ -5,7 +5,7 @@ from xml.etree import ElementTree as ET
 
 root, out = map(Path, sys.argv[1:3])
 files = [root / f for f in re.findall(r'data-area="[^"]+" href="([^"]+)"', (root/'Catalogo.html').read_text())]
-assert len(set(files)) == 262
+assert len(set(files)) == len(files) == 602
 
 def check(f):
     pdf = f.with_suffix('.pdf')

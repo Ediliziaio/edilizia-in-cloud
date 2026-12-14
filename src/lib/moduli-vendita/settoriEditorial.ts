@@ -1,4 +1,4 @@
-import { specialita, type IdIntervento } from "./settori";
+import { type specialita } from "./settori";
 import type { TetEditorialContent, TetEditorialPair } from "./fullTettiFactory";
 import type { RstComputoVoce } from "@/types/ristrutturazione";
 
@@ -40,7 +40,7 @@ export function esempioSettore(s: Model): Row[] {
   ];
 }
 
-function content(s: Model): TetEditorialContent {
+export function contenutoSettore(s: Model): TetEditorialContent {
   const a = s.area;
   const detail = s.focus + ".";
   const checks: TetEditorialPair[] = [
@@ -216,6 +216,3 @@ function content(s: Model): TetEditorialContent {
     },
   };
 }
-export const testiSettori = Object.fromEntries(
-  specialita.map((s) => [s.id, content(s)]),
-) as Record<IdIntervento, TetEditorialContent>;

@@ -121,15 +121,15 @@ describe("Moduli: in cima dice a cosa servono gli interruttori", () => {
     expect(screen.queryByText(FRASE_INTERRUTTORI)).toBeNull();
   });
 
-  it("ogni area (tranne Facciate) ha il suo interruttore, con lo stesso nome, e si accende subito", () => {
+  it("ogni area ha il suo interruttore, con lo stesso nome, e si accende subito", () => {
     apri();
     const interruttori = screen.getAllByRole("switch", { name: "Area nel menu Nuovo preventivo" });
-    expect(interruttori).toHaveLength(SALES_AREAS.length - 1);
+    expect(interruttori).toHaveLength(SALES_AREAS.length);
     fireEvent.click(interruttori[0]);
     expect(state.scrittura).toHaveBeenCalledWith(expect.objectContaining({ id: "serramenti" }), false);
   });
 
-  it.each(SALES_AREAS.filter(a => a.id !== "facciate"))("l'interruttore $title salva l'area e non il motore condiviso", area => {
+  it.each(SALES_AREAS)("l'interruttore $title salva l'area e non il motore condiviso", area => {
     apri();
     const card = screen.getByRole("button", { name: `Apri area ${area.title}` }).closest("article")!;
     fireEvent.click(within(card).getByRole("switch"));
@@ -252,7 +252,7 @@ describe("Moduli: chi può solo consultare", () => {
   it("gli interruttori delle aree sono spenti e rimandano alla frase", () => {
     apri();
     const interruttori = screen.getAllByRole("switch", { name: "Area nel menu Nuovo preventivo" });
-    expect(interruttori).toHaveLength(SALES_AREAS.length - 1);
+    expect(interruttori).toHaveLength(SALES_AREAS.length);
     for (const interruttore of interruttori) {
       expect(interruttore).toBeDisabled();
       expect(interruttore).toHaveAccessibleDescription(/Stai consultando i modelli/);

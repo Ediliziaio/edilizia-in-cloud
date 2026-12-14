@@ -147,7 +147,7 @@ describe("popup unico di creazione preventivi", () => {
     mount();
     expect(screen.getByRole("dialog")).toHaveAccessibleName("Che preventivo vuoi creare?");
     expect(screen.getByTestId("route")).toHaveTextContent("/azienda/marketing/preventivi");
-    expect(screen.getAllByRole("button", { name: /^Scegli area/ })).toHaveLength(30);
+    expect(screen.getAllByRole("button", { name: /^Scegli area/ })).toHaveLength(50);
     expect(screen.getByRole("link", { name: /^Preventivo \/ computo metrico/ })).toHaveAttribute("href", "/azienda/marketing/preventivi/nuovo");
     expect(screen.queryByRole("link", { name: /PDF|Impostazioni/ })).not.toBeInTheDocument();
   });
@@ -190,7 +190,8 @@ describe("popup unico di creazione preventivi", () => {
   });
   it("cerca direttamente un intervento senza passare dall'area", () => {
     mount(); fireEvent.change(screen.getByRole("searchbox"), { target: { value: "PERSIÀNE" } });
-    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.getAllByRole("link")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Apri preventivatore Restauro persiane" })).toHaveAttribute("href", expect.stringContaining("interni-legno-restauro-persiane"));
     expect(screen.getByRole("link", { name: "Apri preventivatore Persiane e scuri" })).toHaveAttribute("href", "/azienda/serramenti/nuovo?modello=persiane");
   });
   it("apre ogni intervento Serramenti col suo modello, e resta il preventivo generale", () => {

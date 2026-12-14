@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Consigliati": "Empfohlen",
   "Impianto sportivo": "Sportanlage",
   "Dati del sito e attività previste.": "Standortdaten und geplante Aktivitäten.",
   "Indica eventuali attività sportive da coordinare.": "Gib an, welche Sportaktivitäten abgestimmt werden müssen.",
