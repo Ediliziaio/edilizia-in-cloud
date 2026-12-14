@@ -31,19 +31,19 @@ begin
   if (p.user_id is not null and p.company_id is distinct from azienda)
     or (s.connection_id is not null and s.connection_id<>connessione)
     or s.updated_at is distinct from versione or p.updated_at is distinct from versione_pref
-    then raise exception 'Configurazione cambiata o di altra azienda' using errcode='40001'; end if;
+    then raise exception 'Configurazione cambiata o di altra azienda' using errcode='PT409'; end if;
   insert into public.user_calendar_preferences(company_id,user_id,sync_enabled,sync_direction,updated_at)
     values(azienda,proprietario,attiva,verso,now())
     on conflict(user_id) do update set sync_enabled=excluded.sync_enabled,sync_direction=excluded.sync_direction,updated_at=now()
       where user_calendar_preferences.company_id=azienda and user_calendar_preferences.updated_at is not distinct from versione_pref;
-  if not found then raise exception 'Preferenze cambiate' using errcode='40001'; end if;
+  if not found then raise exception 'Preferenze cambiate' using errcode='PT409'; end if;
   insert into public.google_calendar_settings(company_id,user_id,connection_id,primary_calendar_id,conflict_calendar_ids,sync_mode,event_privacy,import_google_events_to_crm,updated_at)
     values(azienda,proprietario,connessione,principale,conflitti,case when verso='both' then 'two_way' else 'one_way' end,riservatezza,importa,now())
     on conflict(company_id,user_id) do update set connection_id=excluded.connection_id,primary_calendar_id=excluded.primary_calendar_id,
       conflict_calendar_ids=excluded.conflict_calendar_ids,sync_mode=excluded.sync_mode,event_privacy=excluded.event_privacy,
       import_google_events_to_crm=excluded.import_google_events_to_crm,updated_at=now()
       where google_calendar_settings.updated_at is not distinct from versione;
-  if not found then raise exception 'Configurazione cambiata' using errcode='40001'; end if;
+  if not found then raise exception 'Configurazione cambiata' using errcode='PT409'; end if;
   if riservatezza='busy_only' then
     update public.google_calendar_busy_slots set summary=null where company_id=azienda and user_id=proprietario and summary is not null;
   end if;

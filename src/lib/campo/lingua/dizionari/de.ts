@@ -73405,5 +73405,8 @@ const dizionario: Dizionario = {
   "Ultimo tentativo: {valore}": "Letzter Versuch: {valore}",
   "Il conto è collegato ma la banca non ha ancora dato nessun movimento.": "Das Konto ist verbunden, aber die Bank hat noch keine Umsätze geliefert.",
   "Ultimo aggiornamento: {valore}": "Letzte Aktualisierung: {valore}",
+  "La provincia del cliente non comparirà nell’XML. Inserisci la sigla di due lettere prima dell’invio.": "Die Provinz des Kunden fehlt in der XML-Datei. Geben Sie vor dem Versand das zweistellige Kürzel ein.",
+  "Rata a zero. Verifica gli importi.": "Die Rate beträgt null. Prüfen Sie die Beträge.",
+  "Ripartisci in parti uguali": "Gleichmäßig aufteilen",
 };
 export default dizionario;

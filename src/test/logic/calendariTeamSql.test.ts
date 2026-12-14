@@ -24,6 +24,11 @@ it(
  create table google_calendar_busy_slots(company_id uuid,user_id uuid,summary text);
  insert into google_calendar_connections values ('${conn}','${a}','${user}','connected');
  insert into google_calendar_busy_slots values ('${a}','${user}','Titolo'),('${b}','${user}','Altro');`);
+      const fix = readFileSync("supabase/migrations/20291214191001_calendari_conflitto_preferenze.sql", "utf8");
+      await db.exec(sql.replaceAll("PT409","40001"));
+      await db.exec(fix);
+      await db.exec(fix);
+      expect((await db.query("select prosrc from pg_proc where proname='salva_calendario_team'")).rows[0]).toMatchObject({prosrc:expect.stringContaining("PT409")});
       await db.exec(sql);
       await db.exec(sql);
       const save = (company = a, actor = a, all = false) =>
@@ -34,7 +39,7 @@ it(
       await expect(save(a, b)).rejects.toThrow(/autorizzata/);
       await expect(save(a, a, true)).rejects.toThrow(/non valide/);
       await save();
-      await expect(save()).rejects.toThrow(/cambiata/);
+      await expect(save()).rejects.toMatchObject({code:"PT409"});
       await db.exec(
         `insert into google_calendar_busy_slots values ('${a}','${user}','Nuovo')`,
       );

@@ -73694,5 +73694,8 @@ const dizionario: Dizionario = {
   "Ultimo tentativo: {valore}": "Përpjekja e fundit: {valore}",
   "Il conto è collegato ma la banca non ha ancora dato nessun movimento.": "Llogaria është e lidhur, por banka nuk ka dhënë ende asnjë lëvizje.",
   "Ultimo aggiornamento: {valore}": "Përditësimi i fundit: {valore}",
+  "La provincia del cliente non comparirà nell’XML. Inserisci la sigla di due lettere prima dell’invio.": "Provinca e klientit nuk do të shfaqet në XML. Vendos kodin me dy shkronja para dërgimit.",
+  "Rata a zero. Verifica gli importi.": "Kësti është zero. Kontrollo shumat.",
+  "Ripartisci in parti uguali": "Ndaj në pjesë të barabarta",
 };
 export default dizionario;

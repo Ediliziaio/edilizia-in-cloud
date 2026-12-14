@@ -73405,5 +73405,8 @@ const dizionario: Dizionario = {
   "Ultimo tentativo: {valore}": "آخر محاولة: {valore}",
   "Il conto è collegato ma la banca non ha ancora dato nessun movimento.": "الحساب متصل لكن البنك لم يرسل أي حركة حتى الآن.",
   "Ultimo aggiornamento: {valore}": "آخر تحديث: {valore}",
+  "La provincia del cliente non comparirà nell’XML. Inserisci la sigla di due lettere prima dell’invio.": "لن تظهر محافظة العميل في ملف XML. أدخل الرمز المكوّن من حرفين قبل الإرسال.",
+  "Rata a zero. Verifica gli importi.": "قيمة القسط صفر. راجع المبالغ.",
+  "Ripartisci in parti uguali": "توزيع بالتساوي",
 };
 export default dizionario;

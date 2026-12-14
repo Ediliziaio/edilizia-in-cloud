@@ -147,10 +147,13 @@ export async function teamCalendar(
     riservatezza: privacy,
     importa: importAll,
   });
+  if (result.error?.code === "PT409") {
+    return reply({ error: "Preferenze modificate da un altro utente", conflict: true }, 409);
+  }
   if (result.error) {
     return reply(
       { error: "Ricarica la configurazione prima di riprovare" },
-      409,
+      400,
     );
   }
   return reply({ saved: true });

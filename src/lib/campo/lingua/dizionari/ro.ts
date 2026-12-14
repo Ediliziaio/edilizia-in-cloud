@@ -73714,5 +73714,8 @@ const dizionario: Dizionario = {
   "Ultimo tentativo: {valore}": "Ultima încercare: {valore}",
   "Il conto è collegato ma la banca non ha ancora dato nessun movimento.": "Contul este conectat, dar banca nu a trimis încă nicio tranzacție.",
   "Ultimo aggiornamento: {valore}": "Ultima actualizare: {valore}",
+  "La provincia del cliente non comparirà nell’XML. Inserisci la sigla di due lettere prima dell’invio.": "Provincia clientului nu va apărea în XML. Introdu codul din două litere înainte de trimitere.",
+  "Rata a zero. Verifica gli importi.": "Rată zero. Verifică sumele.",
+  "Ripartisci in parti uguali": "Împarte în mod egal",
 };
 export default dizionario;
