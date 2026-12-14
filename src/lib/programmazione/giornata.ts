@@ -1076,3 +1076,14 @@ export function doveAlle(viaggi: ReturnType<typeof viaggiDelGiro>, punti: Punto[
   const finito = minuto > pezzi[pezzi.length - 1].a;
   return { punto: ultimo, stato: finito && viaggi.rientroMinuti ? "rientrato" : "attesa", intervento: finito && viaggi.rientroMinuti ? null : dove, arrivo: null };
 }
+
+/** Mantiene le istruzioni e le fasi delle due commesse. */
+export function spostaCompleta(g:Giornata,da:string,a:string):Giornata {
+  const origine=g.interventi.find(i=>i.id===da);
+  const arrivo=g.interventi.find(i=>i.id===a);
+  if(!origine?.persone.length || origine.esterni?.length || !arrivo || arrivo.persone.length || arrivo.capoId || arrivo.esterni?.length || arrivo.mezzi.length || arrivo.inizio || arrivo.fine || arrivo.momento) return g;
+  const {persone,capoId,mezzi,inizio,fine,momento}=origine;
+  return {...g,interventi:g.interventi.map(i=>i===origine?
+    {...i,persone:[],capoId:null,mezzi:[],inizio:null,fine:null,momento:null}:
+    i===arrivo?{...i,persone,capoId,mezzi,inizio,fine,momento}:i)};
+}

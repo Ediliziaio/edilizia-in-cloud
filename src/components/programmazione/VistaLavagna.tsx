@@ -1,9 +1,9 @@
 /**
  * «Pianifica»: la lavagna della giornata.
- *  - a sinistra i giorni (due settimane), con quanti cantieri e persone ha già ciascuno: un tocco e si cambia giorno;
+ *  - i giorni (due settimane), con quanti cantieri e persone ha già ciascuno: un tocco e si cambia giorno;
  *  - al centro un foglio bianco coi cantieri del giorno, uno per carta: ci si trascinano persone, mezzi e attrezzature,
  *    si sceglie la lavorazione, si scrive la nota per la squadra;
- *  - a destra (lo passa la pagina) chi c'è: persone, squadre, mezzi, attrezzature, subappaltatori.
+ *  - nella colonna risorse chi c'è: persone, squadre, mezzi, attrezzature, subappaltatori.
  * Stato, salvataggio, annulla e trascinamento sono quelli della Programmazione: qui c'è solo il disegno.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { oggiRoma } from "@/hooks/useOperai";
 import { useGiornatePreparate, useProposteGiorni, type FaseGiorno } from "@/hooks/useProgrammazioneGiornata";
 import { coloreIntervento, TONO_SERA } from "@/components/programmazione/aspetto";
-import { Avatar, Trascinabile, Zona, ZONA_GIORNO, type Trascinato } from "@/components/programmazione/trascina";
+import { Avatar, Trascinabile, ZONA_GIORNO, type Trascinato } from "@/components/programmazione/trascina";
 import { esitoSera, giornoDelCantiere, giorniLavorativiDopo, spostaGiorno, testoGiornoCantiere, type Avviso, type CommessaGiorno, type EsternoGiorno, type Giornata, type Intervento, type MerceGiorno, type MezzoGiorno, type PersonaGiorno, type Risorsa } from "@/lib/programmazione/giornata";
 
 const GIORNI_VISIBILI = 14;
@@ -42,13 +42,14 @@ export function titoloGiorno(giorno: string): string {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
-/** I giorni a sinistra: due settimane a partire dal lunedì della settimana scelta. */
+/** I giorni: due settimane a partire dal lunedì della settimana scelta. */
 function ZonaGiorno({ giorno, attiva, children }: { giorno: string; attiva: boolean; children: ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: `${ZONA_GIORNO}${giorno}`, disabled: !attiva });
   return <div ref={setNodeRef} className={cn("rounded-xl", attiva && "ring-1 ring-dashed ring-orange-200", isOver && "ring-2 ring-orange-500 bg-orange-50")}>{children}</div>;
 }
 
-export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attuale, automatico = true, trascinaCarta = false }: {
+export function BinarioGiorni({ visibile=true, giorno, onGiorno, companyId, nelDatabase, attuale, automatico = true, trascinaCarta = false }: {
+  visibile?: boolean;
   giorno: string;
   onGiorno: (g: string) => void;
   companyId: string | null;
@@ -70,7 +71,7 @@ export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attual
     const ol = lista.current;
     const scelto = ol?.querySelector<HTMLElement>("[aria-current='date']");
     if (ol && scelto && ol.scrollWidth > ol.clientWidth) ol.scrollLeft = scelto.offsetLeft - ol.offsetLeft - (ol.clientWidth - scelto.offsetWidth) / 2;
-  }, [giorno]);
+  }, [giorno, visibile]);
 
   return (
     <nav aria-label="Giorni" className="rounded-2xl border border-slate-200 bg-white p-2 lg:sticky lg:top-2">
@@ -86,7 +87,7 @@ export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attual
           const dati = g === giorno && attuale?.giorno === g ? attuale : (preparate[n]?.giornata ?? null);
           const cantieri = dati?.interventi.length ?? 0;
           const persone = dati ? new Set(dati.interventi.flatMap((i) => i.persone)).size : 0;
-          const scoperti = dati ? dati.interventi.filter((i) => i.persone.length === 0 && !(i.esterni?.length)).length : 0;
+          const scoperti = dati ? dati.interventi.filter((i) => !i.esterni?.length && i.persone.length < Math.max(1,i.servono??0)).length : 0;
           const scelto = g === giorno;
           // Mai preparato (né nel database né aperto adesso): si apre con la proposta delle squadre.
           // Preparato in parte (un cantiere spostato lì): si apre con la proposta più quello che è stato aggiunto.
@@ -99,15 +100,15 @@ export function BinarioGiorni({ giorno, onGiorno, companyId, nelDatabase, attual
               <ZonaGiorno giorno={g} attiva={trascinaCarta && !scelto}>
               <button type="button" onClick={() => onGiorno(g)} aria-current={scelto ? "date" : undefined}
                 aria-label={daPreparare ? `${titoloGiorno(g)}: da preparare, ${daPreparare} ${daPreparare === 1 ? "cantiere proposto" : "cantieri proposti"}` : `${titoloGiorno(g)}: ${cantieri} ${cantieri === 1 ? "cantiere" : "cantieri"}, ${persone} ${persone === 1 ? "persona" : "persone"}`}
-                className={cn("group flex w-16 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-left transition-colors lg:w-full lg:flex-row lg:items-center lg:gap-2.5",
+                className={cn("group flex w-16 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-left transition-colors lg:w-full lg:flex-row lg:items-center lg:gap-1.5",
                   scelto ? "bg-orange-500 text-white shadow-sm" : "hover:bg-slate-50", !scelto && p.festivo && "opacity-60")}>
                 <span className={cn("text-[10px] font-semibold uppercase tracking-wide lg:w-7", scelto ? "text-white/80" : g === oggi ? "text-orange-600" : "text-slate-400")}>{p.sett}</span>
                 <span className={cn("text-lg font-semibold leading-none tabular-nums lg:w-6 lg:text-base", scelto ? "text-white" : "text-slate-900")}>{p.num}</span>
                 <span className="hidden min-w-0 flex-1 lg:block">
                   {cantieri > 0 && !daPreparare ? (
-                    <span className={cn("block truncate text-[11px] leading-tight", scelto ? "text-white" : "text-slate-600")}>
+                    <span className={cn("block whitespace-normal text-[11px] leading-tight", scelto ? "text-white" : "text-slate-600")}>
                       {cantieri} {cantieri === 1 ? "cantiere" : "cantieri"}
-                      <span className={cn("block", scelto ? "text-white/80" : scoperti ? "text-amber-600" : "text-slate-400")}>{scoperti ? `${scoperti} senza nessuno` : `${persone} ${persone === 1 ? "persona" : "persone"}`}</span>
+                      <span className={cn("block", scelto ? "text-white/80" : scoperti ? "text-amber-600" : "text-slate-400")}>{scoperti ? `${scoperti} ${scoperti === 1 ? "scoperto" : "scoperti"}` : `${persone} ${persone === 1 ? "persona" : "persone"}`}</span>
                     </span>
                   ) : daPreparare > 0 ? (
                     <span title="Giorno non ancora preparato: aprendolo trovi la proposta dalle squadre e dal calendario" className={cn("block truncate text-[11px] italic leading-tight", scelto ? "text-white" : "text-slate-500")}>
@@ -247,8 +248,8 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
   // La nota cambia da fuori (un altro utente, un ricaricamento): si riallinea durante il render.
   const [notaDi, setNotaDi] = useState(i.note);
   if (notaDi !== i.note) { setNotaDi(i.note); setNota(i.note ?? ""); }
-  const nodo = useRef<HTMLElement | null>(null);
-  useEffect(() => { if (appenaAggiunto) nodo.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }, [appenaAggiunto]);
+  const {setNodeRef, node: nodo, isOver} = useDroppable({id: i.id, disabled: !modificabile});
+  useEffect(() => { if (appenaAggiunto) nodo.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }, [appenaAggiunto, nodo]);
 
   const mezzi = i.mezzi.map((id) => mezzoDi.get(id)).filter((m): m is MezzoGiorno => !!m);
   const veicoli = mezzi.filter((m) => !m.attrezzatura);
@@ -265,12 +266,12 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
   };
 
   return (
-    <article ref={nodo} aria-label={i.titolo} className={cn("flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition-shadow hover:shadow-md", appenaAggiunto ? "border-orange-300" : "border-slate-200")}>
+    <article ref={setNodeRef} aria-label={i.titolo} className={cn("flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition-shadow hover:shadow-md", isOver && "ring-2 ring-orange-400", appenaAggiunto ? "border-orange-300" : "border-slate-200")}>
       <div className="h-1.5" style={{ backgroundColor: colore }} aria-hidden="true" />
       <header className="flex items-start gap-2 px-3 pt-3 sm:px-4">
         {modificabile && (
           <Trascinabile dato={{ kind: "carta", id: i.id, da: null }} className="-ml-2 mt-0.5 min-h-0 min-w-0 rounded-md p-0.5 text-slate-300 hover:bg-slate-100 hover:text-slate-600">
-            <span title="Trascina su un giorno a sinistra per spostare il cantiere"><GripVertical className="h-4 w-4" aria-label={`Sposta ${i.titolo} in un altro giorno`} /></span>
+            <span title="Trascina su una scheda per riordinare o su una data per spostare"><GripVertical className="h-4 w-4" aria-label={`Sposta ${i.titolo} in un altro giorno`} /></span>
           </Trascinabile>
         )}
         <div className="min-w-0 flex-1">
@@ -330,8 +331,9 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
             className="w-[4.6rem] rounded border-0 bg-transparent p-0 text-xs tabular-nums text-slate-700 focus:ring-1 focus:ring-orange-300 [&::-webkit-calendar-picker-indicator]:hidden" />
         </label>
         <span aria-hidden="true">–</span>
-        <input type="time" aria-label={`Fine ${i.titolo}`} value={i.fine ?? ""} disabled={!modificabile} onChange={(e) => onCambia({ fine: e.target.value || null })}
+        <input type="time" aria-label={`Fine ${i.titolo}`} title={i.fine==="24:00"?"Mezzanotte a fine giornata":undefined} value={i.fine==="24:00"?"00:00":i.fine ?? ""} disabled={!modificabile} onChange={(e) => onCambia({ fine: e.target.value==="00:00"&&i.inizio?"24:00":e.target.value || null })}
           className="w-[4.6rem] rounded border-0 bg-transparent p-0 text-xs tabular-nums text-slate-700 focus:ring-1 focus:ring-orange-300 [&::-webkit-calendar-picker-indicator]:hidden" />
+        {i.fine==="24:00"&&<span className="text-orange-800">+1 giorno</span>}
         {info.meteo && (
           <span title={`${weatherCodeToLabel(info.meteo.code)} · ${Math.round(info.meteo.minTemp)}–${Math.round(info.meteo.maxTemp)}°C · ${info.meteo.precip.toLocaleString("it-IT")} mm`}
             className={cn("inline-flex items-center gap-1 rounded px-1 tabular-nums", info.meteo.precip >= 5 ? "bg-sky-100 text-sky-800" : "text-slate-500")}>
@@ -356,7 +358,7 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
         </ul>
       )}
 
-      <Zona id={i.id} attiva={attiva} className="mx-3 mt-3 rounded-xl">
+      <div className={cn("mx-3 mt-3 rounded-xl", attiva && "ring-2 ring-orange-400 ring-offset-1")}>
         <div role={attiva ? "button" : undefined} tabIndex={attiva ? 0 : undefined} onClick={attiva ? onTocca : undefined}
           onKeyDown={attiva ? (e) => { if (e.key === "Enter") onTocca(); } : undefined}
           className={cn("min-h-[5.5rem] rounded-xl border border-dashed p-2.5 transition-colors", vuota ? "border-slate-300 bg-slate-50/70" : "border-slate-200 bg-slate-50/40", attiva && "cursor-pointer")}>
@@ -367,8 +369,13 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
             </p>
           ) : (
             <div className="space-y-2">
+              {modificabile && !!i.persone.length && !i.esterni?.length && (
+                <Trascinabile scelto={scelto?.kind==="gruppo" && scelto.da===i.id && scelto.id==="completa"} onScegli={()=>onScegli({kind:"gruppo",id:"completa",da:i.id,persone:i.persone,completa:true})} dato={{ kind:"gruppo", id:"completa", da:i.id, persone:i.persone, completa:true }} className="inline-flex items-center gap-1 rounded-md bg-orange-50 px-2 py-1 text-xs font-medium text-orange-800">
+                  <GripVertical className="h-3 w-3" aria-hidden="true"/>Squadra, mezzi e orari
+                </Trascinabile>
+              )}
               {i.persone.length > 1 && modificabile && (
-                <Trascinabile dato={{ kind: "gruppo", id: "carta", da: i.id, persone: i.persone }} className="inline-flex items-center gap-1 rounded-md px-1 text-[11px] font-medium text-slate-400 hover:bg-white hover:text-slate-700">
+                <Trascinabile scelto={scelto?.kind==="gruppo" && scelto.da===i.id && scelto.id==="carta"} onScegli={()=>onScegli({kind:"gruppo",id:"carta",da:i.id,persone:i.persone,completa:false})} dato={{ kind: "gruppo", id: "carta", da: i.id, persone: i.persone }} className="inline-flex items-center gap-1 rounded-md px-1 text-[11px] font-medium text-slate-400 hover:bg-white hover:text-slate-700">
                   <GripVertical className="h-3 w-3" aria-hidden="true" />Squadra · {i.persone.length}<span className="sr-only">: trascina per spostare tutte le persone in un altro cantiere</span>
                 </Trascinabile>
               )}
@@ -424,7 +431,7 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
                     return (
                       <Trascinabile key={m.id} disabled={!modificabile} dato={dato} scelto={scelto?.kind === "mezzo" && scelto.id === m.id && scelto.da === i.id} onScegli={() => onScegli(dato)} className="max-w-full rounded-full">
                         <Chip modificabile={modificabile} titolo={m.nome} onTogli={() => onTogliRisorsa({ tipo: "mezzo", id: m.id })}>
-                          <span className={cn("ml-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full", m.attrezzatura ? "bg-violet-50 text-violet-600" : "bg-sky-50 text-sky-700")}><Icona className="h-3 w-3" aria-hidden="true" /></span>
+                          <span className={cn("ml-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full", m.attrezzatura ? "bg-teal-50 text-teal-700" : "bg-sky-50 text-sky-700")}><Icona className="h-3 w-3" aria-hidden="true" /></span>
                           <span className="truncate">{m.nome}</span>
                           {m.targa && <span className="hidden font-mono text-[10px] text-slate-400 sm:inline">{m.targa}</span>}
                         </Chip>
@@ -436,7 +443,7 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
             </div>
           )}
         </div>
-      </Zona>
+      </div>
       {attiva && modificabile && (
         <button type="button" onClick={onTocca} className="mx-3 mt-2 min-h-9 rounded-lg bg-orange-500 px-3 text-sm font-semibold text-white hover:bg-orange-600">Assegna qui la risorsa selezionata</button>
       )}
@@ -520,7 +527,8 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
   );
 }
 
-export function Lavagna({ giorno, interventi, caricamento, modificabile, aggiungi, onAggiungi, avvisiDi, fasiDi, merceDi, infoDi, extraDi, appenaAggiunto, riepilogo, partenze, ...resto }: Omit<PropsCarta, "i" | "giorno" | "info" | "extra" | "fasi" | "avvisi" | "merce" | "onTocca" | "onCambia" | "onTogli" | "onDuplica" | "onDettagli" | "onTogliRisorsa" | "appenaAggiunto"> & {
+export function Lavagna({ conNote, giorno, interventi, caricamento, modificabile, aggiungi, onAggiungi, avvisiDi, fasiDi, merceDi, infoDi, extraDi, appenaAggiunto, riepilogo, partenze, ...resto }: Omit<PropsCarta, "i" | "giorno" | "info" | "extra" | "fasi" | "avvisi" | "merce" | "onTocca" | "onCambia" | "onTogli" | "onDuplica" | "onDettagli" | "onTogliRisorsa" | "appenaAggiunto"> & {
+  conNote?: boolean;
   giorno: string;
   interventi: Intervento[];
   caricamento: boolean;
@@ -550,17 +558,17 @@ export function Lavagna({ giorno, interventi, caricamento, modificabile, aggiung
   const scoperti = interventi.filter((i) => i.persone.length === 0 && !(i.esterni?.length));
   const mostrati = soloScoperti ? scoperti : interventi;
   return (
-    <section aria-label="Lavagna del giorno" className="order-3 min-w-0 rounded-2xl md:order-none border border-slate-200 bg-white p-2.5 sm:p-5">
+    <section id="programma-schede" aria-label="Lavagna del giorno" className="order-3 min-w-0 rounded-2xl md:order-none border border-slate-200 bg-white p-2.5 sm:p-4">
       <div className="mb-3 flex sm:mb-4 flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-xl font-semibold tracking-tight text-slate-950 max-sm:sr-only">{titoloGiorno(giorno)}</h2>
+          <h2 className="text-base font-semibold tracking-tight text-slate-950">{conNote ? "Lavori della giornata" : titoloGiorno(giorno)}</h2>
           <div className="mt-0.5 text-sm text-slate-500 max-sm:mt-0 max-sm:text-xs">{riepilogo}</div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {(scoperti.length > 0 || soloScoperti) && interventi.length > 0 && (
             <button type="button" aria-pressed={soloScoperti} onClick={() => setSoloScoperti((v) => !v)}
               className={cn("min-h-9 rounded-lg px-3 text-sm font-medium ring-1", soloScoperti ? "bg-amber-500 text-white ring-amber-500" : "bg-amber-50 text-amber-800 ring-amber-200 hover:bg-amber-100")}>
-              {soloScoperti ? "Mostra tutti" : `Solo senza nessuno · ${scoperti.length}`}
+              {soloScoperti ? "Mostra tutti" : `Da assegnare · ${scoperti.length}`}
             </button>
           )}
           {aggiungi}
@@ -578,15 +586,17 @@ export function Lavagna({ giorno, interventi, caricamento, modificabile, aggiung
               onDuplica={() => azioni.onDuplica(i)} onDettagli={() => azioni.onDettagli(i.id)} onTogliRisorsa={(r) => azioni.onTogliRisorsa(i.id, r)} />
           ))}
           {modificabile && interventi.length === 0 && partenze && (
-            <div className="flex min-h-[12rem] flex-col justify-center gap-2 rounded-2xl bg-slate-50 p-5 text-sm text-slate-600">
-              <p className="font-semibold text-slate-800">Giorno ancora vuoto</p>
-              <p className="text-xs text-slate-500">Parti da qualcosa di pronto, poi ritocca trascinando.</p>
+            <div className="col-span-full flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
+              <div>
+                <p className="font-semibold text-slate-800">Giorno ancora vuoto</p>
+                <p className="mt-1 text-xs text-slate-500">{conNote ? "Aggiungi un lavoro o analizza gli appunti per creare le schede." : "Parti da qualcosa di pronto, poi ritocca trascinando."}</p>
+              </div>
               <div className="mt-1 flex flex-wrap gap-2">{partenze}</div>
             </div>
           )}
-          {modificabile && (
+          {modificabile && !conNote && (
             <button type="button" onClick={onAggiungi}
-              className="flex min-h-[12rem] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-200 text-sm font-medium text-slate-500 transition-colors hover:border-orange-300 hover:bg-orange-50/40 hover:text-orange-700">
+              className="flex min-h-[9rem] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-200 text-sm font-medium text-slate-500 transition-colors hover:border-orange-300 hover:bg-orange-50/40 hover:text-orange-700">
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100"><Plus className="h-5 w-5" aria-hidden="true" /></span>
               Aggiungi cantiere o lavoro
               <span className="max-w-[14rem] text-center text-xs font-normal text-slate-400">Commessa, sopralluogo, assistenza, commissione o lavoro libero</span>

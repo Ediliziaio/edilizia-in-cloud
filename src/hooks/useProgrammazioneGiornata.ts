@@ -1015,6 +1015,8 @@ export function useBozzaGiornata(giorno: string) {
       void qc.invalidateQueries({ queryKey: ["programmazione", "riepilogo", companyId] });
       return data;
     } finally {
+      // Una risposta persa può seguire un commit riuscito. Rileggi anche le conferme di lettura.
+      void qc.invalidateQueries({queryKey:chiaveServer(companyId,giorno,ambito)});
       setPubblicando(false);
     }
   }, [ambito, config, companyId, nelDatabase, giornata, server?.esiste, server?.completa, mia, recuperabile, salvaOra, qc, giorno]);
@@ -1088,7 +1090,7 @@ export function useBozzaGiornata(giorno: string) {
  * calendario). Punti vicini (~1 km) condividono la richiesta. Solo da oggi a
  * 16 giorni: oltre non ci sono previsioni.
  */
-export function useMeteoPunti(punti: Punto[], giorno: string): Map<string, WeatherDay> {
+export function useMeteoPunti(punti: Punto[], giorno: string): Map<string, WeatherDay> & { perData?:(chiave:string,data:string)=>WeatherDay|undefined } {
   const oggi = oggiRoma();
   const attivo = siteForecastAvailable(giorno, oggi);
   const chiavi = [...new Set(punti.map(chiaveMeteo))].slice(0, 30);
@@ -1116,7 +1118,7 @@ export function useMeteoPunti(punti: Punto[], giorno: string): Map<string, Weath
     const d = risposte[idx]?.data?.get(giorno);
     if (d) out.set(k, d);
   });
-  return out;
+  return Object.assign(out,{perData:(chiave:string,data:string)=>risposte[chiavi.indexOf(chiave)]?.data?.get(data)});
 }
 
 export function chiaveMeteo(p: Punto): string {

@@ -149,8 +149,8 @@ assert.throws(
 
 // Trenta giornate per impresa. I blocchi testuali restano al massimo 50 per
 // analisi, come nell'editor. Le schede confluiscono nella stessa giornata.
-for (const organico of [5, 20, 50, 100, 300]) {
-  const numero = Math.min(100, Math.ceil(organico / 3));
+for (const organico of [5, 20, 50, 100, 300, 500]) {
+  const numero = organico===500?200:Math.min(100, Math.ceil(organico / 3));
   const staff = seq(organico, (i) => ({
     id: "staff" + i,
     nome: nomi[i % 10],
@@ -160,7 +160,7 @@ for (const organico of [5, 20, 50, 100, 300]) {
   const gruppi = seq(numero, (i) => ({
     id: "g" + i,
     nome: "Equipaggio " + (i + 1),
-    componenti: staff.slice(i * 3, i * 3 + 3).map((p) => p.id),
+    componenti: staff.slice(Math.floor(i*organico/numero), Math.floor((i+1)*organico/numero)).map((p) => p.id),
   }));
   const flotta = seq(numero, (i) => ({
     id: "auto" + i,
