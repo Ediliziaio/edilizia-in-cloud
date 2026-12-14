@@ -76,3 +76,22 @@ Le correzioni mantengono separati il limite grafico delle barre e la percentuale
 Verifica dopo la compilazione locale. In Panoramica sono visibili il 131%, l’origine della stima e la dicitura «costi da verificare». Da Investitori → Cassa e fabbisogno si apre la cassa effettiva senza piano. Provati anche il ritorno al piano e la riapertura delle scadenze. Incassi di 229.020 € IVA inclusa contro 208.200 € netti in panoramica. La differenza è il 10% del netto. Due movimenti senza data restano fuori dal grafico. La previsione è parziale. Nessuna data è stata inventata.
 
 Build locale riuscita con 12.023 moduli. Test estesi 1.480 superati in 92 file, test mirati 73 superati con sovrapposizione alla suite estesa. TypeScript mirato ed ESLint superati. JSDOM ha segnalato limiti di navigazione tra documenti. Le prove su telefono di questa fase riguardano il componente in modalità mobile nei test.
+
+## Simulazione locale del ciclo economico
+
+Il comando `node scripts/immobiliare/anteprima.mjs > /tmp/platani.html` rigenera il confronto offline. Le funzioni applicative di vendite, riconciliazione, piano, investitori e cassa lavorano in memoria. Nessuna scrittura nella demo. La prova non copre il salvataggio integrato di tutti i documenti o le operazioni bancarie.
+
+Si parte da quattro unità per 372 m², con 402.000 € confermati e 208.200 € già incassati al netto IVA. La simulazione ricostruisce un calendario ipotetico da gennaio 2025 a gennaio 2026. Si assumono 200.000 € per l'area, 40.000 € per i tecnici, un ordine lavori da 260.000 € riconciliato con due DDT e due fatture, 100.000 € ciascuno da impresa e socio e 300.000 € dalla banca al 4% annuo. Gli interessi di 12.000 € entrano una volta nei costi. Tutti gli importi sono al netto IVA e prima delle imposte.
+
+| Ipotesi | Vendite | Margine del piano | Crediti | Cassa finale |
+|---|---:|---:|---:|---:|
+| Base | 812.000 | 300.000 | 0 | 0 |
+| Lavori +10% | 812.000 | 274.000 | 0 | 0 |
+| Saldo A3 in ritardo | 812.000 | 300.000 | 225.000 | 275.000 |
+| Vendita A3 rinviata | 587.000 | 75.000 | 0 | 275.000 |
+
+Nel caso base il riparto ipotizzato dopo i rimborsi è 225.000 € all'impresa e 75.000 € al socio. Il rincaro richiede 26.000 € aggiuntivi a fine luglio, prima degli incassi di agosto. Il calcolo non include il costo di un eventuale finanziamento ponte. Nei due casi con A3 ancora in sospeso la simulazione rinvia rimborso dei 200.000 € e riparto. La liquidità residua include il capitale. Non è una regola automatica di blocco del gestionale.
+
+Verificati nel browser i quattro scenari e l'apertura dei movimenti. Corretto nel gestionale l'avviso di scadenza per un prestito già estinto. Il test di regressione mantiene l'avviso con un euro ancora da rimborsare.
+
+Verifica finale locale superata con 1.484 test in 93 file, TypeScript mirato, ESLint sui file modificati e build Rolldown con timeout CSS temporaneamente esteso. Restano avvisi sulle dimensioni dei bundle e sulla navigazione tra documenti in jsdom.

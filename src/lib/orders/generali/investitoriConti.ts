@@ -672,7 +672,9 @@ export function calcolaInvestitori(input: {
     if (aPrestito(c.fonte.tipo) && !c.fonte.tassoPct) avvisi.push(`${c.fonte.nome}: manca il tasso, gli interessi sono a zero.`);
     if (c.versato - c.fonte.impegno >= 1 && c.fonte.impegno > 0) avvisi.push(`${c.fonte.nome} ha versato ${eur(c.versato)}, più dell'impegno di ${eur(c.fonte.impegno)}.`);
     if (c.rimborsato - c.versato >= 1) avvisi.push(`${c.fonte.nome}: i rimborsi superano i versamenti, controlla i movimenti.`);
-    if (aPrestito(c.fonte.tipo) && c.fonte.scadenza && c.fonte.scadenza < fine && c.fonte.rimborso !== "vendite") {
+    const estinto = c.versato > 0 && c.capitaleDentro === 0 && c.daVersare === 0 && c.spettaAFine <= 0
+      && !c.programmati?.some(m => m.tipo === "versamento");
+    if (!estinto && aPrestito(c.fonte.tipo) && c.fonte.scadenza && c.fonte.scadenza < fine && c.fonte.rimborso !== "vendite") {
       avvisi.push(`${c.fonte.nome} scade il ${dataIt(c.fonte.scadenza)}, prima della fine dell'operazione (${dataIt(fine)}): serve la cassa per rimborsarlo.`);
     }
   }
