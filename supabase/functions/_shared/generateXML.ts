@@ -1,3 +1,4 @@
+import { isValidIban } from "./doc-validation.ts";
 import { erroriFatturaRiferimento } from "./fatturaRiferimento.ts";
 // supabase/functions/_shared/generateXML.ts
 // Generatore XML FatturaPA 1.2.2 — uno solo per tutta l'app: lo usano l'invio
@@ -580,7 +581,10 @@ ${riepilogo.map((r: Dati) => {
     const modalita = (m: unknown) => (MODALITA_PAGAMENTO.test(String(m ?? "")) ? String(m) : "MP05");
     const ibanXml = (v: unknown) => {
       const iban = String(v ?? "").replace(/\s/g, "").toUpperCase();
-      return IBAN.test(iban) ? `<IBAN>${iban}</IBAN>` : "";
+      if (!IBAN.test(iban)) return "";
+      const codici = /^IT[0-9]{2}[A-Z][0-9]{10}[A-Z0-9]{12}$/.test(iban) && isValidIban(iban)
+        ? `<ABI>${iban.slice(5, 10)}</ABI><CAB>${iban.slice(10, 15)}</CAB>` : "";
+      return `<IBAN>${iban}</IBAN>${codici}`;
     };
     const istitutoXml = (v: unknown) => (v ? `<IstitutoFinanziario>${x(v, 80)}</IstitutoFinanziario>` : "");
     const metodoDocumento = modalita(doc.metodo_pagamento_codice);

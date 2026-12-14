@@ -1,3 +1,4 @@
+import { provinciaClienteAssente } from "../../../../../supabase/functions/_shared/controlliFatturaSdi";
 import { cambiaTipoCliente, datiClienteMancanti, ePrivato, nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
 import { useState, useMemo } from "react";
 import { Search, X, ChevronDown, Plus, MapPin, Building2, Pencil, AlertTriangle } from "lucide-react";
@@ -351,6 +352,11 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
           </div>
 
           {/* Cosa manca per poter fatturare a questo cliente. */}
+          {provinciaClienteAssente(snapshot, state.tipo) && (
+            <p role="status" className="text-xs text-amber-800 dark:text-amber-300">
+              {tr("La provincia del cliente non comparirà nell’XML. Inserisci la sigla di due lettere prima dell’invio.")}
+            </p>
+          )}
           {mancanti.length > 0 && ePrivato(snapshot) && (
             <div className="mt-2 flex items-start gap-1.5 rounded border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-800" role="alert">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -509,7 +515,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
                     </div>
                     <div>
                       <Label className="text-[9px] text-muted-foreground">{tr("Provincia")}</Label>
-                      <Input value={snapshot!.indirizzo_provincia ?? ""} onChange={(e) => updateSnapshotField("indirizzo_provincia", e.target.value)} className="h-6 text-[11px] uppercase" maxLength={2} placeholder="RM" />
+                      <Input value={snapshot!.indirizzo_provincia ?? ""} onChange={(e) => updateSnapshotField("indirizzo_provincia", e.target.value.toUpperCase())} className="h-6 text-[11px] uppercase" maxLength={2} placeholder="RM" />
                     </div>
                     <div>
                       <Label className="text-[9px] text-muted-foreground">{tr("Nazione")}</Label>
