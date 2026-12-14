@@ -1,3 +1,6 @@
+import { Benvenuto, invita, numeroLibero, type Linea } from "./LinkWhatsAppPersonale";
+import { numeroWhatsAppOperativo } from "../../../supabase/functions/_shared/telefonoE164";
+import { WhatsAppPersonale } from "./WhatsAppPersonale";
 import { PresenzeDaOrario } from "./PresenzeDaOrario";
 import { profiloAttivoAllaData } from "@/lib/personale/statoContratto";
 import { OrarioPersonaFields } from "./OrarioPersonaFields";
@@ -87,6 +90,10 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
   const [tab, setTab] = useState("anagrafica");
 
   const companyIdAttiva = useEffectiveCompanyId();
+  const adminWa = usePermissions().isAdmin;
+  const [numeroWa, setNumeroWa] = useState("");
+  const [lineaWa, setLineaWa] = useState<Linea | null>(null);
+  const [invioWa, setInvioWa] = useState(false);
   const catalogo = useHrMansioni(open ? companyIdAttiva : null);
   const { data: utentiAzienda } = useCompanyStaffUsers(companyIdAttiva);
   const accesso = profilo ? accessoPiattaforma(profilo, utentiAzienda) : null;
@@ -95,6 +102,11 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
     defaultValues: profilo || {},
   });
 
+  const nuovoOperaio = !profilo && adminWa && !!watch("lavora_in_cantiere");
+  useEffect(() => {
+    setNumeroWa("");
+    setLineaWa(null);
+  }, [open, companyIdAttiva, nuovoOperaio]);
   const mansione = watch("mansione") ?? "";
   const mansioneId = watch("mansione_id");
   const vociCatalogo = (catalogo.data ?? []).filter(m => m.attivo || m.id === mansioneId);
@@ -231,12 +243,37 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
         return;
       }
     } else {
-      await createMutation.mutateAsync(sanitized);
+      const numero = nuovoOperaio && numeroWa.trim() ? numeroWhatsAppOperativo(numeroWa) : null;
+      if (nuovoOperaio && numeroWa.trim() && !numero) {
+        setTab("anagrafica");
+        toast.error("Controlla il numero WhatsApp");
+        return;
+      }
+      if (numero && companyIdAttiva) {
+        setInvioWa(true);
+        try {
+          if (!await numeroLibero(companyIdAttiva,numero)) {
+            toast.error("Numero già associato. Verifica la scheda esistente.");
+            return;
+          }
+          sanitized.wa_iniziale = "+" + numero;
+        } catch { toast.error("Verifica del numero non disponibile. Riprova."); return; }
+        finally { setInvioWa(false); }
+      }
+      let id: string;
+      try { id = await createMutation.mutateAsync(sanitized); }
+      catch { return; }
+      if (numero && lineaWa && companyIdAttiva) {
+        setInvioWa(true);
+        try { await invita(companyIdAttiva, numero, lineaWa, {hr:id}); }
+        catch { toast.error("Profilo creato. Verifica l’avviso in WhatsApp prima di riprovare."); }
+        finally { setInvioWa(false); }
+      }
     }
     onOpenChange(false);
   };
 
-  const isPending = updateMutation.isPending || createMutation.isPending;
+  const isPending = invioWa || updateMutation.isPending || createMutation.isPending;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -453,6 +490,15 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                       <div className="max-sm:hidden"><Label>{t("Email privata")}</Label><Input type="email" {...register("email_privata")} /></div>
                       <div className="max-sm:hidden"><Label>{t("Telefono privato")}</Label><Input {...register("telefono_privato")} /></div>
                     </div>
+                    {open && companyIdAttiva && profilo?.employee_id
+                      ? <WhatsAppPersonale azienda={companyIdAttiva} id={profilo.employee_id} />
+                      : nuovoOperaio && companyIdAttiva ? <section className="mt-3 space-y-2 rounded-xl border p-3 text-sm">
+                        <Label htmlFor="nuovo-whatsapp">WhatsApp operativo · facoltativo</Label>
+                        <Input id="nuovo-whatsapp" type="tel" placeholder="+39 333 1234567" value={numeroWa}
+                          onChange={e => { setNumeroWa(e.target.value); setLineaWa(null); }} />
+                        <p>Per inviare DDT e rapportini senza account. Anche il telefono ordinario può essere riconosciuto.</p>
+                        {numeroWhatsAppOperativo(numeroWa) && <Benvenuto azienda={companyIdAttiva} value={lineaWa} onChange={setLineaWa}/>}
+                      </section> : <p className="mt-2 text-xs text-muted-foreground">Per WhatsApp operativo, se la persona lavora in cantiere, attiva “Lavora in cantiere”. Il numero operativo si configura come amministratore. Per gli utenti di ufficio vale il telefono in Il mio profilo.</p>}
                   </div>
 
                   <Separator className="max-sm:hidden" />

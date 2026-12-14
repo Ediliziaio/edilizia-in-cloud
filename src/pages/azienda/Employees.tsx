@@ -118,6 +118,7 @@ function EmployeesInner({ soloLettura = false, soloLetturaSquadre = false }: Emp
         const { data: updated, error } = await supabase.from("employees").update({
           first_name: data.first_name, last_name: data.last_name,
           email: data.email || null, phone: data.phone || null,
+          phone_whatsapp: data.phone_whatsapp?.trim() || null,
           gross_salary: data.gross_salary, net_salary: data.net_salary,
           // €/h scritto a mano, se c'è. Altrimenti resta vuoto e il costo lo
           // calcola il database (costo_orario_dipendente: lordo, mensilità e oneri
@@ -136,6 +137,7 @@ function EmployeesInner({ soloLettura = false, soloLetturaSquadre = false }: Emp
           company_id: effectiveCompanyId!,
           first_name: data.first_name, last_name: data.last_name,
           email: data.email || null, phone: data.phone || null,
+          phone_whatsapp: data.phone_whatsapp?.trim() || null,
           gross_salary: data.gross_salary, net_salary: data.net_salary,
           // €/h scritto a mano, se c'è. Altrimenti resta vuoto e il costo lo
           // calcola il database (costo_orario_dipendente: lordo, mensilità e oneri

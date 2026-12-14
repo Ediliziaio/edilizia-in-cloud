@@ -1,3 +1,4 @@
+import { LinkWhatsAppPersonale } from "@/components/hr/LinkWhatsAppPersonale";
 import { Link, useSearchParams } from "react-router-dom";
 import { Activity, Bot, CalendarClock, Loader2, MessageCircle, Smartphone, Sparkles } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -239,13 +240,14 @@ function CompanyWhatsappLocaleWorkspace(
         )
         : available
         ? (
+          <><LinkWhatsAppPersonale />
           <CompanyWhatsappLocalePanel
             key={companyId}
             companyId={companyId}
             canManage={!p.solaLettura && p.canEditSettingsIntegrations}
             onChat={inboxAllowed ? line => setParams({tab:"conversazioni",line}) : undefined}
             onApriRegia={inboxAllowed ? () => setParams({ tab: "regia" }, { replace: true }) : undefined}
-          />
+          /></>
         )
         : (
           <p className="rounded-lg border p-5 text-sm">

@@ -1,3 +1,5 @@
+import { LinkWhatsAppPersonale } from "@/components/hr/LinkWhatsAppPersonale";
+import { VerificaWhatsApp } from "@/components/hr/WhatsAppPersonale";
 import { mancaDataAssunzione } from "@/lib/personale/hrAnagraficheControllo";
 import { useStatiAppOperai, StatoAppOperaio, type AccessoOperaio } from "@/components/manodopera/AccessoAppOperaio";
 import { lazy, Suspense, useState, useMemo } from "react";
@@ -114,6 +116,8 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
 
   return (
     <div className="space-y-4 max-sm:space-y-3">
+      <LinkWhatsAppPersonale hr />
+      {companyId && permissions.isAdmin && canEdit && <VerificaWhatsApp key={companyId} azienda={companyId} profili={profili} apri={handleEdit} />}
       {errorScadenze && <HrQueryError label={t("Badge scadenze non disponibili")} onRetry={retryScadenze} />}
       {!permissions.isLoading && permissions.canViewPersone && <div className="flex justify-end">
         <Button variant="outline" className="min-h-11 gap-2" onClick={() => setControlloOpen(true)}><Users className="size-4" aria-hidden="true" />{t("Controlla anagrafiche")}</Button>
