@@ -73721,5 +73721,6 @@ const dizionario: Dizionario = {
   "Seleziona le opportunità caricate": "Zgjidh mundësitë e ngarkuara",
   "Sono inclusi tutti gli stati in tutte le fasi.": "Përfshihen të gjitha statuset në të gjitha fazat.",
   "{n} di {tot}": "{n} nga {tot}",
+  "Impossibile rileggere il rendiconto. Riprova per caricare le righe.": "Raporti nuk u rilexua. Provo përsëri për të ngarkuar rreshtat.",
 };
 export default dizionario;

@@ -432,3 +432,16 @@ it("blocca il secondo salvataggio durante l'importazione dei rapportini", async 
   } finally { fine(); }
   await waitFor(()=>expect(screen.getByRole("button",{name:"Salva"})).toBeEnabled());
 });
+
+it("dopo un salvataggio riuscito riprova solo la lettura del documento", async () => {
+  await nuovoConVoce();
+  m.rpc.mockClear(); // La preparazione ha già creato la bozza del giorno.
+  m.tabelle.v_rendiconti_giornalieri = [];
+  fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+  expect(await screen.findByText("Rendiconto salvato")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Salva" })).toBeNull();
+  m.tabelle.v_rendiconti_giornalieri = [testata()];
+  fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
+  expect(await screen.findByLabelText("Lavori del giorno")).toBeVisible();
+  expect(m.rpc.mock.calls.filter(([name]) => name === "rendiconto_giornaliero_salva")).toHaveLength(1);
+});

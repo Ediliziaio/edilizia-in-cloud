@@ -275,6 +275,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     });
 
   const bozza = () => ({ id, righe_viste: viste.current, ...(!id ? { richiesta_id: richiestaId } : {}), order_id: orderId, data, descrizione_lavori: lavori, note, righe });
+  const [daRileggere, setDaRileggere] = useState<string | null>(null);
   const dopo = async (idSalvato: string) => {
     if (conPrelievi.current || righe.some(r => r.consumo_id)) {
       refreshMaterialQueries(qc);
@@ -284,6 +285,16 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     // Il prezzo lo ha deciso il server: si rilegge.
     applica(await leggiRendiconto(idSalvato));
     caricato.current = rendicontoId ?? idSalvato;
+  };
+  const rileggiSalvato = async (salvato: string, messaggio: string) => {
+    setId(salvato);
+    try {
+      await dopo(salvato);
+      setDaRileggere(null);
+      toast.success(messaggio);
+    } catch {
+      setDaRileggere(salvato);
+    }
   };
   const errore = (e: unknown) => toast.error(messaggioErrore(e, tr("Operazione non riuscita")));
   const cambiaIva = useMutation({
@@ -314,7 +325,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   };
   const salva = useMutation({
     mutationFn: salvaBozza,
-    onSuccess: async (nuovo) => { await dopo(nuovo); toast.success(tr("Rendiconto salvato")); },
+    onSuccess: (nuovo) => rileggiSalvato(nuovo, tr("Rendiconto salvato")),
     onError: errore,
   });
   const conferma = useMutation({
@@ -330,7 +341,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
       }
       return nuovo;
     },
-    onSuccess: async (nuovo) => { await dopo(nuovo); toast.success(tr("Rendiconto confermato")); },
+    onSuccess: (nuovo) => rileggiSalvato(nuovo, tr("Rendiconto confermato")),
     onError: (e) => {
       errore(e);
       // Righe senza prezzo: si scorre alla prima, col bordo ambra.
@@ -471,6 +482,20 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     return <span className="text-muted-foreground">{tr("prezzo al salvataggio")}</span>;
   };
 
+  if (daRileggere || (lettura.isError && !lettura.data)) {
+    return <Dialog open onOpenChange={o => { if (!o) onClose(); }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{daRileggere ? tr("Rendiconto salvato") : tr("Rendiconto")}</DialogTitle>
+          <DialogDescription role="alert">{tr("Impossibile rileggere il rendiconto. Riprova per caricare le righe.")}</DialogDescription>
+        </DialogHeader>
+        <Button type="button" disabled={lettura.isFetching} onClick={() => {
+          if (daRileggere) void rileggiSalvato(daRileggere, tr("Rendiconto salvato"));
+          else void lettura.refetch();
+        }}>{tr("Riprova")}</Button>
+      </DialogContent>
+    </Dialog>;
+  }
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl">

@@ -73432,5 +73432,6 @@ const dizionario: Dizionario = {
   "Seleziona le opportunità caricate": "Select loaded opportunities",
   "Sono inclusi tutti gli stati in tutte le fasi.": "All statuses in all stages are included.",
   "{n} di {tot}": "{n} of {tot}",
+  "Impossibile rileggere il rendiconto. Riprova per caricare le righe.": "Unable to reload the report. Retry to load its rows.",
 };
 export default dizionario;

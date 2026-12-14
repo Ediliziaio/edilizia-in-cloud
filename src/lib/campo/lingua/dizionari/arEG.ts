@@ -73432,5 +73432,6 @@ const dizionario: Dizionario = {
   "Seleziona le opportunità caricate": "تحديد الفرص المحمّلة",
   "Sono inclusi tutti gli stati in tutte le fasi.": "كل الحالات في جميع المراحل مشمولة.",
   "{n} di {tot}": "{n} من {tot}",
+  "Impossibile rileggere il rendiconto. Riprova per caricare le righe.": "تعذّر تحميل التقرير مجددًا. أعد المحاولة لتحميل الصفوف.",
 };
 export default dizionario;

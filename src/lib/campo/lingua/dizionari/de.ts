@@ -73432,5 +73432,6 @@ const dizionario: Dizionario = {
   "Seleziona le opportunità caricate": "Geladene Verkaufschancen auswählen",
   "Sono inclusi tutti gli stati in tutte le fasi.": "Alle Status in allen Phasen sind enthalten.",
   "{n} di {tot}": "{n} von {tot}",
+  "Impossibile rileggere il rendiconto. Riprova per caricare le righe.": "Bericht konnte nicht geladen werden. Erneut versuchen, um die Zeilen zu laden.",
 };
 export default dizionario;

@@ -73741,5 +73741,6 @@ const dizionario: Dizionario = {
   "Seleziona le opportunità caricate": "Selectează oportunitățile încărcate",
   "Sono inclusi tutti gli stati in tutte le fasi.": "Sunt incluse toate stările din toate etapele.",
   "{n} di {tot}": "{n} din {tot}",
+  "Impossibile rileggere il rendiconto. Riprova per caricare le righe.": "Raportul nu a putut fi recitit. Reîncearcă încărcarea rândurilor.",
 };
 export default dizionario;

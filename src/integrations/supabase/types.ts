@@ -147745,6 +147745,7 @@ export type Database = {
           company_id: string | null
           confermata_at: string | null
           confermata_da: string | null
+          consumo_id: string | null
           costo_interno: number | null
           created_at: string | null
           created_by: string | null
@@ -147764,6 +147765,7 @@ export type Database = {
           order_id: string | null
           ordine: number | null
           origine: string | null
+          prelievo_stock_id: string | null
           prezzo_a_mano: boolean | null
           prezzo_fonte: string | null
           prezzo_unitario: number | null

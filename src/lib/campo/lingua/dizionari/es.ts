@@ -73432,5 +73432,6 @@ const dizionario: Dizionario = {
   "Seleziona le opportunità caricate": "Seleccionar las oportunidades cargadas",
   "Sono inclusi tutti gli stati in tutte le fasi.": "Se incluyen todos los estados de todas las etapas.",
   "{n} di {tot}": "{n} de {tot}",
+  "Impossibile rileggere il rendiconto. Riprova per caricare le righe.": "No se pudo volver a leer el informe. Reintenta cargar las líneas.",
 };
 export default dizionario;
