@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "{n} di {tot}": "{n} sur {tot}",
+  "Sono inclusi tutti gli stati in tutte le fasi.": "Tous les statuts de toutes les étapes sont inclus.",
+  "Elenco opportunità": "Liste des opportunités",
+  "Seleziona le opportunità caricate": "Sélectionner les opportunités chargées",
+  "Colonne precedenti": "Colonnes précédentes",
+  "Colonne successive": "Colonnes suivantes",
+  "Abband.": "Aband.",
   "Consigliati": "Recommandés",
   "Impianto sportivo": "Installation sportive",
   "Dati del sito e attività previste.": "Données du site et activités prévues.",

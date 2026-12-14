@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "{n} di {tot}": "{n} nga {tot}",
+  "Sono inclusi tutti gli stati in tutte le fasi.": "Përfshihen të gjitha statuset në të gjitha fazat.",
+  "Elenco opportunità": "Lista e mundësive",
+  "Seleziona le opportunità caricate": "Zgjidh mundësitë e ngarkuara",
+  "Colonne precedenti": "Kolonat e mëparshme",
+  "Colonne successive": "Kolonat e radhës",
+  "Abband.": "Brakt.",
   "Consigliati": "Të rekomanduara",
   "Impianto sportivo": "Objekt sportiv",
   "Dati del sito e attività previste.": "Të dhënat e vendit dhe aktivitetet e planifikuara.",

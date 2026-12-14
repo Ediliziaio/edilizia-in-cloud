@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "{n} di {tot}": "{n} of {tot}",
+  "Sono inclusi tutti gli stati in tutte le fasi.": "All statuses in all stages are included.",
+  "Elenco opportunità": "Opportunity list",
+  "Seleziona le opportunità caricate": "Select loaded opportunities",
+  "Colonne precedenti": "Previous columns",
+  "Colonne successive": "Next columns",
+  "Abband.": "Aband.",
   "Consigliati": "Recommended",
   "Impianto sportivo": "Sports facility",
   "Dati del sito e attività previste.": "Site details and planned activities.",

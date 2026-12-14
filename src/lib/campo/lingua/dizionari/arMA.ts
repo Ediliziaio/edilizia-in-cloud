@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "{n} di {tot}": "{n} من {tot}",
+  "Sono inclusi tutti gli stati in tutte le fasi.": "جميع الحالات مشمولة في كل المراحل.",
+  "Elenco opportunità": "لائحة الفرص",
+  "Seleziona le opportunità caricate": "اختيار الفرص المحمّلة",
+  "Colonne precedenti": "الأعمدة السابقة",
+  "Colonne successive": "الأعمدة التالية",
+  "Abband.": "متروكة",
   "Consigliati": "مقترحات",
   "Impianto sportivo": "منشأة رياضية",
   "Dati del sito e attività previste.": "بيانات الموقع والأنشطة المقررة.",

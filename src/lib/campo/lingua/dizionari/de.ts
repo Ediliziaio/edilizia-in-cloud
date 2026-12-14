@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "{n} di {tot}": "{n} von {tot}",
+  "Sono inclusi tutti gli stati in tutte le fasi.": "Alle Status in allen Phasen sind enthalten.",
+  "Elenco opportunità": "Liste der Verkaufschancen",
+  "Seleziona le opportunità caricate": "Geladene Verkaufschancen auswählen",
+  "Colonne precedenti": "Vorherige Spalten",
+  "Colonne successive": "Nächste Spalten",
+  "Abband.": "Aufgeg.",
   "Consigliati": "Empfohlen",
   "Impianto sportivo": "Sportanlage",
   "Dati del sito e attività previste.": "Standortdaten und geplante Aktivitäten.",

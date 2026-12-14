@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "{n} di {tot}": "{n} de {tot}",
+  "Sono inclusi tutti gli stati in tutte le fasi.": "Se incluyen todos los estados de todas las etapas.",
+  "Elenco opportunità": "Lista de oportunidades",
+  "Seleziona le opportunità caricate": "Seleccionar las oportunidades cargadas",
+  "Colonne precedenti": "Columnas anteriores",
+  "Colonne successive": "Columnas siguientes",
+  "Abband.": "Aband.",
   "Consigliati": "Recomendados",
   "Impianto sportivo": "Instalación deportiva",
   "Dati del sito e attività previste.": "Datos del lugar y actividades previstas.",

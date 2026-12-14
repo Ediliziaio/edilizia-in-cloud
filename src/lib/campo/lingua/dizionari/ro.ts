@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "{n} di {tot}": "{n} din {tot}",
+  "Sono inclusi tutti gli stati in tutte le fasi.": "Sunt incluse toate stările din toate etapele.",
+  "Elenco opportunità": "Lista oportunităților",
+  "Seleziona le opportunità caricate": "Selectează oportunitățile încărcate",
+  "Colonne precedenti": "Coloane anterioare",
+  "Colonne successive": "Coloane următoare",
+  "Abband.": "Aband.",
   "Consigliati": "Recomandate",
   "Impianto sportivo": "Bază sportivă",
   "Dati del sito e attività previste.": "Date despre amplasament și activitățile planificate.",
