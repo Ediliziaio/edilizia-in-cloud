@@ -9,7 +9,7 @@ import Preventivi from "@/pages/azienda/marketing/Preventivi";
 import type { SalesArea } from "@/lib/moduli-vendita/areas";
 
 const state = vi.hoisted(() => ({ views: [] as ModuloVenditaView[], hidden: new Set<string>(), loading: false, error: false, visibleLoading: false, isMobile: false,
-  company: "A", support: { supported: true, isLoading: false, isError: false }, permissions: { canEditPreventivi: true, canEditMarketingOpportunities: true }, montaImportazione: vi.fn() }));
+  company: "A", support: { supported: true, isLoading: false, isError: false }, permissions: { canEditPreventivi: true, canEditMarketingOpportunities: true, canEditSettingsPricing: false }, montaImportazione: vi.fn() }));
 vi.mock("@/lib/moduli-vendita", () => ({ useModuliVendita: () => ({ moduli: state.views, isLoading: state.loading, isError: state.error }), useModuliVisibilita: () => ({ isAreaVisibile: (area: SalesArea) => !state.hidden.has(`area:${area.id}`) && !state.hidden.has(area.sourceModule), isLoading: state.visibleLoading }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => state.permissions }));
 vi.mock("@/hooks/useSerramentiModelSupport", () => ({ useSerramentiModelSupport: () => state.support }));
@@ -69,7 +69,7 @@ beforeEach(() => {
   state.company = "A";
   state.views = MODULI_VENDITA.map(modulo => ({ modulo, stato: deriveModuloStato(modulo, true), isEnabled: true, isLoading: false, isError: false, errorMessage: null as null, source: "plan" }));
   state.hidden.clear(); state.loading = false; state.visibleLoading = false; state.error = false; state.isMobile = false;
-  state.permissions = { canEditPreventivi: true, canEditMarketingOpportunities: true };
+  state.permissions = { canEditPreventivi: true, canEditMarketingOpportunities: true, canEditSettingsPricing: false };
   state.support = { supported: true, isLoading: false, isError: false };
 });
 afterEach(cleanup);
@@ -147,9 +147,19 @@ describe("popup unico di creazione preventivi", () => {
     mount();
     expect(screen.getByRole("dialog")).toHaveAccessibleName("Che preventivo vuoi creare?");
     expect(screen.getByTestId("route")).toHaveTextContent("/azienda/marketing/preventivi");
-    expect(screen.getAllByRole("button", { name: /^Scegli area/ })).toHaveLength(30);
+    expect(screen.getAllByRole("button", { name: /^Scegli area/ })).toHaveLength(50);
     expect(screen.getByRole("link", { name: /^Preventivo \/ computo metrico/ })).toHaveAttribute("href", "/azienda/marketing/preventivi/nuovo");
     expect(screen.queryByRole("link", { name: /PDF|Impostazioni/ })).not.toBeInTheDocument();
+  });
+  it.each([true,false])("con tutte le aree spente resta il computo e solo il gestore ha il link di attivazione (%s)",gestore=>{
+    state.permissions.canEditSettingsPricing = gestore;
+    for(const m of MODULI_VENDITA) state.hidden.add(m.slug);
+    mount();
+    expect(screen.queryAllByRole("button",{name:/^Scegli area/})).toHaveLength(0);
+    expect(screen.getByRole("link",{name:/^Preventivo \/ computo metrico/})).toHaveAttribute("href","/azienda/marketing/preventivi/nuovo");
+    const link=screen.queryByRole("link",{name:"Gestisci settori attivi"});
+    if(gestore) expect(link).toHaveAttribute("href","/azienda/impostazioni/template-preventivi?tab=moduli-vendita");
+    else expect(link).toBeNull();
   });
   it("mostra soltanto aree abilitate, visibili e consentite dal ruolo", () => {
     state.hidden.add("tetti");
@@ -190,7 +200,8 @@ describe("popup unico di creazione preventivi", () => {
   });
   it("cerca direttamente un intervento senza passare dall'area", () => {
     mount(); fireEvent.change(screen.getByRole("searchbox"), { target: { value: "PERSIÀNE" } });
-    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.getAllByRole("link")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Apri preventivatore Restauro persiane" })).toHaveAttribute("href", expect.stringContaining("interni-legno-restauro-persiane"));
     expect(screen.getByRole("link", { name: "Apri preventivatore Persiane e scuri" })).toHaveAttribute("href", "/azienda/serramenti/nuovo?modello=persiane");
   });
   it("apre ogni intervento Serramenti col suo modello, e resta il preventivo generale", () => {

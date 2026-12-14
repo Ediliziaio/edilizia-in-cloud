@@ -13,9 +13,7 @@ import { SALES_AREAS, type SalesArea } from "./areas";
  * decide SOLO se mostrare un modulo a cui la company ha già accesso. Nessun
  * rischio di privilege-escalation: nascondere/mostrare non tocca l'entitlement.
  *
- * Fail-open: se la tabella non esiste ancora (migration non applicata) o la
- * query fallisce, consideriamo tutti i moduli visibili — così nessun modulo
- * sparisce per un errore. La scrittura è gated lato UI dal permesso impostazioni.
+ * Il computo è indipendente. In attesa delle preferenze mostriamo solo quello.
  */
 
 interface PreferenzaRow {
@@ -37,7 +35,7 @@ export interface UseModuliVisibilitaResult {
   isSaving: boolean;
 }
 
-const EMPTY: ReadonlyMap<string, boolean> = new Map();
+const EMPTY: ReadonlyMap<string, boolean> = new Map([["default:aree", false]]);
 const areaKey = (area: SalesArea) => `area:${area.id}`;
 
 export function useModuliVisibilita(): UseModuliVisibilitaResult {
@@ -62,7 +60,7 @@ export function useModuliVisibilita(): UseModuliVisibilitaResult {
         .select("modulo_slug, visibile")
         .eq("company_id", companyId);
       if (error) {
-        // Alla prima lettura resta fail-open; un errore di refetch invece
+        // Alla prima lettura resta solo il computo; un errore di refetch invece
         // conserva l'ultimo dato valido, senza riaccendere aree nascoste.
         console.warn("[moduli-visibilita] lettura preferenze fallita:", error.message);
         throw error;
@@ -119,7 +117,7 @@ export function useModuliVisibilita(): UseModuliVisibilitaResult {
   });
 
   const isAreaVisibile = useCallback((area: SalesArea) =>
-    preferences.get(areaKey(area)) ?? preferences.get(area.sourceModule) ?? true,
+    preferences.get(areaKey(area)) ?? preferences.get(area.sourceModule) ?? preferences.get("default:aree") ?? true,
   [preferences]);
 
   // I menu legacy che espongono il motore restano visibili finché almeno una

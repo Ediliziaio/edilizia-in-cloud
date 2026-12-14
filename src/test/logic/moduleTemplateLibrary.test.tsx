@@ -151,28 +151,28 @@ describe("libreria completa dei moduli", () => {
     expect(await screen.findByTestId(id)).toHaveTextContent("Editor Ristrutturazioni originale completo");
     expect(state.remoteWrite).not.toHaveBeenCalled();
   });
-  it("mantiene tutti i 262 modelli nelle impostazioni anche con 13 aree escluse dal menu", () => {
+  it("mantiene tutti i 602 modelli nelle impostazioni anche con 13 aree escluse dal menu", () => {
     for (const id of ["serramenti", "tetti", "ristrutturazioni", "bagni", "pergole",
       "pareti-soffitti", "fotovoltaico", "elettrico", "climatizzazione", "termoidraulica",
       "pavimenti", "piscine", "giardini"]) state.hidden.add(id);
     const { container } = mount();
     const cards = [...container.querySelectorAll("article")];
-    expect(cards).toHaveLength(30);
+    expect(cards).toHaveLength(50);
     expect(container.querySelectorAll('[role="switch"][aria-checked="false"]')).toHaveLength(13);
     for (const area of SALES_AREAS) {
       const card = cards.find(c => c.querySelector("h3")?.textContent === area.title);
       expect(card?.textContent).toContain(area.interventions.length + " modelli");
     }
-    expect(SALES_AREAS.flatMap(area => area.interventions)).toHaveLength(262);
+    expect(SALES_AREAS.flatMap(area => area.interventions)).toHaveLength(602);
     expect(state.remoteWrite).not.toHaveBeenCalled();
   });
-  it("mostra 30 aree senza modificare preferenze o copie locali", () => {
+  it("mostra 50 aree senza modificare preferenze o copie locali", () => {
     mount();
     expect(screen.getAllByRole("button", { name: /Apri area/ })).toHaveLength(
-      30,
+      50,
     );
     fireEvent.click(screen.getByText("Gestisci settori attivi"));
-    expect(screen.getAllByRole("switch")).toHaveLength(29);
+    expect(screen.getAllByRole("switch")).toHaveLength(50);
     expect(localStorage.length).toBe(0);
     expect(state.remoteWrite).not.toHaveBeenCalled();
   });
@@ -184,6 +184,15 @@ describe("libreria completa dei moduli", () => {
     expect(await screen.findByLabelText("Titolo del modulo")).toHaveValue("Ristrutturazione completa");
     expect(state.remoteWrite).not.toHaveBeenCalled();
   });
+  it("limita le anteprime e permette di caricare i risultati successivi", () => {
+    mount();
+    fireEvent.click(screen.getByRole("button", {name:"Ricorrenti"}));
+    expect(screen.getAllByRole("button", {name:"Personalizza PDF"})).toHaveLength(24);
+    fireEvent.click(screen.getByRole("button", {name:/Mostra altri/}));
+    expect(screen.getAllByRole("button", {name:"Personalizza PDF"})).toHaveLength(48);
+    fireEvent.click(screen.getByRole("button", {name:"Contratti"}));
+    expect(screen.getAllByRole("button", {name:"Personalizza PDF"})).toHaveLength(17);
+  });
   it("trova direttamente il modulo per intervento", () => {
     mount();
     changeFormControl(screen.getByLabelText("Cerca un modulo"), {
@@ -193,10 +202,10 @@ describe("libreria completa dei moduli", () => {
       screen.getByRole("heading", { name: "Da vasca a doccia" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Consigliato per la tua ricerca")).toBeInTheDocument();
-    expect(screen.getByText("1 modello trovato")).toBeInTheDocument();
+    expect(screen.getByText("2 modelli trovati")).toBeInTheDocument();
     expect(
       screen.getAllByRole("button", { name: "Personalizza PDF" }),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
   });
   it("apre i moduli Facciate e gestisce le ricerche vuote", () => {
     mount("&modulo=cappotto");

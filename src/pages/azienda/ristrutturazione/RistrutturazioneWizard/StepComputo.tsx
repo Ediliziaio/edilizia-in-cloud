@@ -31,6 +31,7 @@ import type { RstComputoVoce, RstProgettoMedia, RstUnitaMisura } from "@/types/r
 import type { ComputoVoceLocal } from "@/types/computo";
 import ComputoEditor from "@/components/ristrutturazione/ComputoEditor/ComputoEditor";
 import type { SalesIntervention } from "@/lib/moduli-vendita/areas";
+import { ConfiguraServizio } from "@/components/moduli/ConfiguraServizio";
 import { LavorazioniDelModello } from "@/components/moduli/InterventoScelto";
 import type { StatoSalvataggio } from "@/components/preventivatore";
 import { dettagliPerSalvataggio } from "@/lib/computo/vociDettagli";
@@ -212,7 +213,7 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
     if (dirty) return { icon: "dot" as const, text: t("Modifiche non salvate"), cls: "text-amber-600" };
     if (savedOnce) return { icon: "ok" as const, text: t("Computo salvato"), cls: "text-emerald-600" };
     return null;
-  }, [saveMut.isPending, dirty, savedOnce]);
+  }, [saveMut.isPending, dirty, savedOnce, t]);
 
   return (
     // Telefono: colonna con spazi fissi, così il titolo nascosto non lascia un buco in cima.
@@ -236,6 +237,7 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
         )}
       </div>
 
+      {model && companyId && <ConfiguraServizio key={companyId+":"+progettoId+":"+model.id} id={model.id} azienda={companyId} progetto={progettoId} righe={computo} aggiungi={handleChange} />}
       {model && <LavorazioniDelModello intervento={model} />}
       {/* Hint listino vuoto */}
       {/* Telefono no: il listino si imposta da computer, e le voci libere ci sono comunque. */}

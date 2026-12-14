@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Consigliati": "Recomandate",
   "Impianto sportivo": "Bază sportivă",
   "Dati del sito e attività previste.": "Date despre amplasament și activitățile planificate.",
   "Indica eventuali attività sportive da coordinare.": "Indică activitățile sportive care trebuie coordonate.",

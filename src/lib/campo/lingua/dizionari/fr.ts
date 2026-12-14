@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Consigliati": "Recommandés",
   "Impianto sportivo": "Installation sportive",
   "Dati del sito e attività previste.": "Données du site et activités prévues.",
   "Indica eventuali attività sportive da coordinare.": "Indiquez les activités sportives à coordonner.",

@@ -1,5 +1,6 @@
+import { settoriServizi } from "./settoriServizi";
 import { isSpeciale, specialita, specializzazione, type IdIntervento } from "@/lib/moduli-vendita/settori";
-import { testiSettori, esempioSettore } from "./settoriEditorial";
+import { contenutoSettore, esempioSettore } from "./settoriEditorial";
 import { esempiSport } from "./sportEsempi";
 import { isSport, sports, type SportId } from "./sportCatalog";
 import { sportContent, sportPhotos } from "./sportEditorial";
@@ -33,7 +34,7 @@ export const RST_MODULE_TITLES: Record<FullRstModuleId, string> = {
   ...Object.fromEntries(specialita.map(s=>[s.id,s.title])) as Record<IdIntervento,string>,
   ...Object.fromEntries(sports.map(s => [s.id, s.name])) as Record<SportId,string>,
   completa: "Ristrutturazione completa", parziale: "Ristrutturazione parziale", commerciale: "Negozi e uffici", spazi: "Redistribuzione degli spazi", computo: "Intervento a computo", "tinteggiatura-interna": "Tinteggiatura interna", "carta-da-parati": "Carta da parati", cartongesso: "Pareti in cartongesso", controsoffitti: "Controsoffitti e velette", decorativi: "Finiture decorative", umidita: "Umidità e muffa", acustica: "Isolamento acustico", "pergola-bioclimatica": "Pergola bioclimatica", "pergola-telo": "Pergola con telo", "tende-sole": "Tende da sole", vetrate: "Vetrate e chiusure balcone", carport: "Carport e tettoie", cucina: "Rifacimento cucina", sottotetto: "Mansarda e sottotetto", "aperture-portanti": "Aperture nei muri portanti", condominio: "Parti comuni del condominio", montascale: "Montascale e piattaforme", cappotto: "Cappotto termico esterno", rifacimento: "Rifacimento facciata", balconi: "Balconi e frontalini", tinteggiatura: "Tinteggiatura facciate", interno: "Isolamento interno", riparazioni: "Riparazioni di facciata", ventilata: "Facciata ventilata", pietra: "Rivestimenti in pietra", pulizia: "Pulizia e protezione facciate" };
-const CONTENT: Record<FullRstModuleId, import("./fullTettiFactory").TetEditorialContent> = { ...testiSettori, ...sportContent, completa: ristrutturazioneCompletaContent, parziale: ristrutturazioneParzialeContent, commerciale: ristrutturazioneCommercialeContent, spazi: ristrutturazioneSpaziContent, computo: ristrutturazioneComputoContent, "tinteggiatura-interna": tinteggiaturaInternaContent, "carta-da-parati": cartaDaParatiContent, cartongesso: cartongessoContent, controsoffitti: controsoffittiContent, decorativi: decorativiContent, umidita: umiditaMuffaContent, acustica: acusticaContent, "pergola-bioclimatica": pergolaBioclimaticaContent, "pergola-telo": pergolaTeloContent, "tende-sole": tendeSoleContent, vetrate: vetrateChiusureContent, carport: carportContent, cucina: cucinaContent, sottotetto: sottotettoContent, "aperture-portanti": aperturePortantiContent, condominio: condominioContent, montascale: montascaleContent, cappotto: facciataCappottoContent, rifacimento: facciataRifacimentoContent, balconi: facciataBalconiContent, tinteggiatura: facciataTinteggiaturaContent, interno: facciataInternoContent, riparazioni: facciataRiparazioniContent, ventilata: facciataVentilataContent, pietra: facciataPietraContent, pulizia: facciataPuliziaContent };
+const CONTENT: Record<Exclude<FullRstModuleId, IdIntervento>, import("./fullTettiFactory").TetEditorialContent> = { ...sportContent, completa: ristrutturazioneCompletaContent, parziale: ristrutturazioneParzialeContent, commerciale: ristrutturazioneCommercialeContent, spazi: ristrutturazioneSpaziContent, computo: ristrutturazioneComputoContent, "tinteggiatura-interna": tinteggiaturaInternaContent, "carta-da-parati": cartaDaParatiContent, cartongesso: cartongessoContent, controsoffitti: controsoffittiContent, decorativi: decorativiContent, umidita: umiditaMuffaContent, acustica: acusticaContent, "pergola-bioclimatica": pergolaBioclimaticaContent, "pergola-telo": pergolaTeloContent, "tende-sole": tendeSoleContent, vetrate: vetrateChiusureContent, carport: carportContent, cucina: cucinaContent, sottotetto: sottotettoContent, "aperture-portanti": aperturePortantiContent, condominio: condominioContent, montascale: montascaleContent, cappotto: facciataCappottoContent, rifacimento: facciataRifacimentoContent, balconi: facciataBalconiContent, tinteggiatura: facciataTinteggiaturaContent, interno: facciataInternoContent, riparazioni: facciataRiparazioniContent, ventilata: facciataVentilataContent, pietra: facciataPietraContent, pulizia: facciataPuliziaContent };
 export type FullRstTemplate = RstTemplatePdf & RstCoverPatch & {
   pdf_cover_eyebrow: string | null; pdf_cover_hero: string | null; pdf_cover_subhero: string | null;
   pdf_cover_subhero_template?: string | null;
@@ -43,7 +44,8 @@ export const isFullRstModuleId = (id: string): id is FullRstModuleId => isSpecia
 /** Each edition supplies the complete original editor/renderer schema, not the generic document. */
 export function createFullRstTemplate(base: RstTemplatePdf, id: FullRstModuleId): FullRstTemplate {
   if (!isFullRstModuleId(id)) throw new Error("Modulo Ristrutturazioni non disponibile.");
-  const c = CONTENT[id];
+  // Costruisce i testi solo per il modello richiesto.
+  const c = isSpeciale(id) ? contenutoSettore(specializzazione(id)!) : CONTENT[id];
   const items = (values: readonly TetEditorialPair[]) => values.map(([titolo, descrizione]) => ({ titolo, descrizione }));
   const entries = (values: readonly TetEditorialPair[]) => values.map(([titolo, testo], i) => ({ titolo, testo, icona: (["verifica", "strati", "installazione", "documenti"] as const)[i % 4] }));
   const blocks = Object.fromEntries(Object.entries(c.blocks).map(([key, b]): [string, ContenutoBlocco & { senzaFoto: boolean }] => [key, {
@@ -56,7 +58,7 @@ export function createFullRstTemplate(base: RstTemplatePdf, id: FullRstModuleId)
     cover_title: c.title, cover_subtitle: c.subtitle, cover_image_url: c.cover,
     pdf_cover_hero: null, pdf_cover_subhero: null, pdf_cover_subhero_template: null,
     pdf_cover_eyebrow: c.eyebrow, pdf_cover_image_url: c.cover,
-    pdf_cover_bg_color: "#263638", pdf_cover_text_color: "#ffffff", pdf_cover_overlay_opacity: 74,
+    pdf_cover_bg_color: "#263638", pdf_cover_text_color: "#ffffff", pdf_cover_overlay_opacity: settoriServizi.some(a => a.id === specializzazione(id)?.area.id) ? 32 : 74,
     pdf_cover_overlay_style: "gradient", pdf_cover_text_align: "left", pdf_cover_text_vertical: "bottom",
     pdf_cover_title_size: 36, pdf_cover_subtitle_size: 13, pdf_cover_eyebrow_size: 10,
     pdf_cover_show_decoration: false, pdf_cover_decoration_style: "none", pdf_cover_show_client_card: true,

@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Consigliati": "Të rekomanduara",
   "Impianto sportivo": "Objekt sportiv",
   "Dati del sito e attività previste.": "Të dhënat e vendit dhe aktivitetet e planifikuara.",
   "Indica eventuali attività sportive da coordinare.": "Trego aktivitetet sportive që duhen bashkërenduar.",

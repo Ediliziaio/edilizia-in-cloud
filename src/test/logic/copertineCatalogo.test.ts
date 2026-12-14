@@ -12,7 +12,7 @@ import type { RstTemplatePdf } from "@/types/ristrutturazione";
 it("ogni intervento ha una copertina distinta anche per contenuto", () => {
   const keys = SALES_AREAS.flatMap(area => area.interventions.map(m => area.id + "/" + m.id));
   const hashes = keys.map(key => createHash("sha256").update(readFileSync("public" + FULL_MODULE_COVERS[key])).digest("hex"));
-  expect(keys.length).toBe(262);
+  expect(keys.length).toBe(602);
   expect(new Set(hashes).size).toBe(keys.length);
 });
 

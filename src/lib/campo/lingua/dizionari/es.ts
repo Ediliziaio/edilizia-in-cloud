@@ -2,6 +2,7 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Consigliati": "Recomendados",
   "Impianto sportivo": "Instalación deportiva",
   "Dati del sito e attività previste.": "Datos del lugar y actividades previstas.",
   "Indica eventuali attività sportive da coordinare.": "Indica las actividades deportivas que se deben coordinar.",

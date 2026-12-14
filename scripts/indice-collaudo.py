@@ -29,5 +29,5 @@ a:hover,a:focus{{border-color:#008779}}strong{{font-size:18px}}span,small{{color
 <p>Le larghezze indicano la finestra Chromium usata per il test. Le bozze sono locali e non sono state inviate.</p></header>
 <h2>Prove con descrizioni lunghe</h2><nav>{links}</nav>
 <h2>Preventivi di esempio</h2><main>{"".join(cards)}</main>
-<h2>Verifica del catalogo</h2><p>{sum(p["pagine"] for p in pages)} pagine in 262 PDF esaminate con controlli automatici su testo e margini. La revisione visiva è stata effettuata a campione.</p>
+<h2>Verifica del catalogo</h2><p>{sum(p["pagine"] for p in pages)} pagine in {len(pages)} PDF esaminate con controlli automatici su testo e margini. La revisione visiva è stata effettuata a campione.</p>
 <nav><a href="Pagine.json">Esiti del catalogo</a><a href="verifica.json">Esiti del browser</a></nav></html>''')

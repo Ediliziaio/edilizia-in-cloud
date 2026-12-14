@@ -207,6 +207,7 @@ export default function ModuleTemplateLibrary({
   const raccolta=useRaccoltaStudio(companyId);
   const [mostraOfferte, setMostraOfferte] = useState(false);
   const [compatto, setCompatto] = useState(false);
+  const [pagina,setPagina]=useState({chiave:"", limite:24});
   const [filtro,setFiltro]=useState("Tutti");
   const company = useCompanyAnagraficaForTemplate();
   const permessi = usePermissions();
@@ -323,7 +324,14 @@ export default function ModuleTemplateLibrary({
       </Suspense>
     );
   }
+  const termini = normalize(company?.ragione_sociale ?? "").split(/[^a-z0-9]+/).filter(w => w.length >= 4);
+  const affini = new Set([...raccolta.preferiti, ...raccolta.recenti].map(k => k.split("/")[0]));
+  const suggerite = SALES_AREAS.filter(a => affini.has(a.id) ||
+    termini.some(w => normalize(a.title).split(/[^a-z0-9]+/).includes(w)) ||
+    (termini.includes("green") && ["giardini","florovivaismo","verde-ciclico"].includes(a.id)));
   const scope = area ? [area] : SALES_AREAS;
+  const chiave = JSON.stringify([companyId, area?.id, query, filtro]);
+  const limite = pagina.chiave === chiave ? pagina.limite : 24;
   const words = normalize(query).trim().split(/\s+/).filter(Boolean);
   const results = scope
     .flatMap((a) => a.interventions.map((m) => ({ a, m })))
@@ -336,6 +344,9 @@ export default function ModuleTemplateLibrary({
     )
     .filter(({a,m})=>{
       const key=a.id+"/"+m.id;
+      if(filtro==="Consigliati")return suggerite.length ? suggerite.includes(a) : isAreaVisibile(a);
+      if(filtro==="Contratti")return a.id==="subappalti";
+      if(filtro==="Ricorrenti")return ["verde-ciclico","stabili","impianti-fabbrica"].includes(a.id) || /manutenzione|annuale|programmat|periodica/i.test(m.title);
       if(filtro==="Preferiti")return raccolta.preferiti.includes(key);
       if(filtro==="Recenti")return raccolta.recenti.includes(key);
       if(filtro==="Personalizzati")return savedStatus(companyId,a.id,m.id)==="Salvato";
@@ -578,7 +589,7 @@ export default function ModuleTemplateLibrary({
         </span>
       </div>
       <div className="flex flex-wrap gap-2">
-        {["Tutti","Preferiti","Recenti","Personalizzati"].map(label=><button type="button" key={label} aria-pressed={filtro===label} onClick={()=>setFiltro(label)}
+        {["Tutti","Preferiti","Recenti","Personalizzati",...(!area?["Consigliati","Contratti","Ricorrenti"]:[])].map(label=><button type="button" key={label} aria-pressed={filtro===label} onClick={()=>setFiltro(label)}
           className="rounded-full border bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:border-slate-500 aria-pressed:border-slate-900 aria-pressed:bg-slate-900 aria-pressed:text-white">{t(label)}</button>)}
       </div>
       {!area && !query.trim() && filtro==="Tutti" ? (
@@ -618,7 +629,6 @@ export default function ModuleTemplateLibrary({
                   </span>
                 </div>
               </button>
-              {a.id !== "facciate" && (
                 <div className="flex items-center justify-between gap-2 border-t px-5 py-1">
                   {/* L'etichetta è alta quanto un dito: l'interruttore da solo è alto 24 px. */}
                   <label
@@ -637,13 +647,13 @@ export default function ModuleTemplateLibrary({
                     }
                   />
                 </div>
-              )}
             </article>
           ))}
         </div>
       ) : results.length ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {results.map(({ a, m }, i) => card(a, m, i))}
+          {results.slice(0,limite).map(({ a, m }, i) => card(a, m, i))}
+          {results.length > limite && <Button className="col-span-full" variant="outline" type="button" onClick={()=>setPagina({chiave, limite:limite+24})}>{t("Mostra altri")} · {limite}/{results.length}</Button>}
         </div>
       ) : (
         <div className="rounded-xl border border-dashed p-10 text-center">

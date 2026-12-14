@@ -1,3 +1,4 @@
+import { settoriServizi } from "./settoriServizi";
 export const settori = [
   {
     id: "costruzioni",
@@ -1243,6 +1244,7 @@ export const settori = [
       },
     ],
   },
+  ...settoriServizi,
 ] as const;
 export type Settore = (typeof settori)[number];
 export type Intervento = Settore["items"][number];
