@@ -49,6 +49,24 @@ export interface SmtpMessage {
   messageId?: string | null;
 }
 
+// TCP/TLS può accettare solo parte del buffer, anche per la copia IMAP.
+async function writeMailBytes(conn: { write(b: Uint8Array): Promise<number> }, bytes: Uint8Array) {
+  let offset = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("mail_write_timeout")), 30_000);
+  });
+  try {
+    while (offset < bytes.length) {
+      const n = await Promise.race([conn.write(bytes.subarray(offset)), deadline]);
+      if (!Number.isInteger(n) || n <= 0 || n > bytes.length - offset) throw new Error("mail_write_stalled");
+      offset += n;
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function smtpSend(cfg: SmtpConfig, msg: SmtpMessage): Promise<{ messageId: string }> {
   const { host, port, secure, username, password } = cfg;
 
@@ -71,7 +89,7 @@ export async function smtpSend(cfg: SmtpConfig, msg: SmtpMessage): Promise<{ mes
    */
   async function readLine(): Promise<string> {
     let risposta = "";
-    const completa = () => /(?:^|\r\n)\d{3} [^\r\n]*\r\n$/.test(risposta);
+    const completa = () => /(?:^|\r\n)\d{3} [^\r\n]*\r\n$/.test(risposta) || /(?:^|\r\n)\d{3}\r\n$/.test(risposta);
     while (!completa()) {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const scadenza = new Promise<never>((_, rifiuta) => {
@@ -84,7 +102,6 @@ export async function smtpSend(cfg: SmtpConfig, msg: SmtpMessage): Promise<{ mes
         if (timer !== undefined) clearTimeout(timer);
       }
       if (n === null) {
-        if (risposta) break;
         throw new Error("smtp_connection_closed");
       }
       risposta += decoder.decode(buf.subarray(0, n as number), { stream: true });
@@ -92,7 +109,7 @@ export async function smtpSend(cfg: SmtpConfig, msg: SmtpMessage): Promise<{ mes
     return risposta;
   }
   async function send(line: string): Promise<void> {
-    await conn.write(encoder.encode(line + "\r\n"));
+    await writeMailBytes(conn, encoder.encode(line + "\r\n"));
   }
   async function expect(prefix: string): Promise<string> {
     const resp = await readLine();
@@ -161,10 +178,17 @@ export async function smtpSend(cfg: SmtpConfig, msg: SmtpMessage): Promise<{ mes
     });
     // Dot-stuffing (RFC 5321): righe che iniziano con . vanno raddoppiate
     const stuffed = rfc822.replace(/\r\n\./g, "\r\n..");
-    await send(stuffed + "\r\n.");
-    await expect("250");
-
-    await send("QUIT");
+    await send(stuffed);
+    // Dopo il terminatore il server potrebbe aver accettato il messaggio anche
+    // se la conferma non torna. Un nuovo invio automatico rischia un duplicato.
+    try {
+      await send(".");
+      await expect("250");
+    } catch (error) {
+      if (error instanceof Error && /^smtp_unexpected: [45]\d{2}/.test(error.message)) throw error;
+      throw new Error("smtp_acceptance_unknown", { cause: error });
+    }
+    try { await send("QUIT"); } catch { /* Il server ha già confermato con 250. */ }
     try { conn.close(); } catch { /* ignore */ }
     return { messageId };
   } catch (e) {
@@ -206,7 +230,7 @@ export async function smtpTestConnection(cfg: SmtpConfig): Promise<{ ok: boolean
     return decoder.decode(buf.subarray(0, n));
   }
   async function send(line: string): Promise<void> {
-    await conn.write(encoder.encode(line + "\r\n"));
+    await writeMailBytes(conn, encoder.encode(line + "\r\n"));
   }
   async function expect(prefix: string): Promise<string> {
     const resp = await readLine();
@@ -607,7 +631,7 @@ export async function imapTestConnection(cfg: ImapConfig): Promise<boolean> {
   }
   async function send(cmd: string): Promise<string> {
     const t = nextTag();
-    await conn.write(encoder.encode(`${t} ${cmd}\r\n`));
+    await writeMailBytes(conn, encoder.encode(`${t} ${cmd}\r\n`));
     let result = "";
     const conclusa = () => new RegExp(`(?:^|\\r\\n)${t} (OK|NO|BAD)\\b`).test(result);
     while (!conclusa()) {
@@ -740,7 +764,7 @@ export async function imapScaricaNuovi(
 
   async function send(cmd: string): Promise<string> {
     const t = nextTag();
-    await conn.write(encoder.encode(`${t} ${cmd}\r\n`));
+    await writeMailBytes(conn, encoder.encode(`${t} ${cmd}\r\n`));
     return await readUntil(conclusa(t));
   }
 
@@ -1065,7 +1089,7 @@ export async function imapAppend(cfg: ImapConfig, rfc822: string): Promise<{ ok:
   };
   const cmd = async (c: string): Promise<string> => {
     const t = nextTag();
-    await conn.write(encoder.encode(`${t} ${c}\r\n`));
+    await writeMailBytes(conn, encoder.encode(`${t} ${c}\r\n`));
     return await readResp(t);
   };
   // CRLF garantiti + size in BYTE (UTF-8) per il literal {N}.
@@ -1094,11 +1118,11 @@ export async function imapAppend(cfg: ImapConfig, rfc822: string): Promise<{ ok:
     for (const folder of cartelle) {
       const t = nextTag();
       // APPEND con literal: server risponde "+ " poi inviamo il messaggio.
-      await conn.write(encoder.encode(`${t} APPEND "${folder}" (\\Seen) {${bytes.length}}\r\n`));
+      await writeMailBytes(conn, encoder.encode(`${t} APPEND "${folder}" (\\Seen) {${bytes.length}}\r\n`));
       const cont = await readResp(t).catch(() => "");
       if (/(?:^|\r\n)\+/.test(cont)) {
-        await conn.write(bytes);
-        await conn.write(encoder.encode("\r\n"));
+        await writeMailBytes(conn, bytes);
+        await writeMailBytes(conn, encoder.encode("\r\n"));
         const fin = await readResp(t);
         if (fin.includes(`${t} OK`)) { await cmd("LOGOUT"); try { conn.close(); } catch { /* */ } return { ok: true, folder }; }
       }
@@ -1170,7 +1194,7 @@ export async function imapCuraWarmup(
   };
   const cmd = async (c: string): Promise<{ ok: boolean; testo: string }> => {
     const t = nextTag();
-    await conn.write(encoder.encode(`${t} ${c}\r\n`));
+    await writeMailBytes(conn, encoder.encode(`${t} ${c}\r\n`));
     let testo = "";
     const conclusa = () => new RegExp(`(?:^|\\r\\n)${t} (OK|NO|BAD)\\b`).test(testo);
     while (!conclusa()) {

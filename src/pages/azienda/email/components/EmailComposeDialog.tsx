@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RichTextEditor } from "./RichTextEditor";
+import { verificaInvioEmail } from "@/lib/email/esitoInvio";
 import { segnaNelloStoricoScheda } from "@/lib/email/storicoScheda";
 import { RecipientField } from "./RecipientField";
 import { EmailTemplatePicker } from "@/components/email/EmailTemplatePicker";
@@ -355,11 +356,15 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
         status: "draft" as const,
       };
       if (outboxId) {
-        const { error } = await supabase
+        const { data: salvata, error } = await supabase
           .from("email_outbox")
           .update(payload)
-          .eq("id", outboxId);
+          .eq("id", outboxId)
+          .in("status", ["draft", "failed"])
+          .select("id,attempts")
+          .maybeSingle();
         if (error) throw error;
+        if (!salvata) throw new Error("Messaggio già inviato o in elaborazione. Aggiorna la posta prima di riprovare.");
         return outboxId;
       } else {
         const { data, error } = await supabase
@@ -465,11 +470,16 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
 
       let id = outboxId;
       if (id) {
-        const { error } = await supabase
+        const { data: salvata, error } = await supabase
           .from("email_outbox")
           .update(payload)
-          .eq("id", id);
+          .eq("id", id)
+          .lt("attempts", 3)
+          .in("status", ["draft", "failed"])
+          .select("id,attempts")
+          .maybeSingle();
         if (error) throw error;
+        if (!salvata) throw new Error("Invio bloccato. Messaggio già in elaborazione, già inviato o con tre tentativi esauriti. Verifica la consegna.");
       } else {
         const { data, error } = await supabase
           .from("email_outbox")
@@ -482,39 +492,18 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
       }
 
       // 2) Invoca edge email-send con outbox_id
-      // 2026-05-27 (perfezione iter 14): hang protection 30s.
-      // PRIMA: invoke senza timeout esplicito → se l'edge function era lenta
-      // (SMTP saturato, Gmail rate-limited) il dialog restava bloccato
-      // con bottone "Invio…" indefinitamente. L'utente non aveva modo
-      // di annullare e ricominciare → cliccava di nuovo creando duplicate
-      // o killava la tab perdendo la bozza.
-      // ORA: AbortController + race con timeout 30s. Scaduto = errore
-      // chiaro "Server lento, riprova". La bozza resta in stato queued
-      // così l'utente può riprovare senza ridigitare.
       const sendController = new AbortController();
-      const timeoutId = setTimeout(() => sendController.abort(), 30_000);
-      let result: unknown;
-      let sendErr: { message?: string } | null;
+      const timeoutId = setTimeout(() => sendController.abort(), 90_000);
       try {
-        const invoked = await supabase.functions.invoke("email-send", {
-          body: { outbox_id: id },
+        const { data, error } = await supabase.functions.invoke("email-send", {
+          body: { outbox_id: id }, signal: sendController.signal,
         });
-        result = invoked.data;
-        sendErr = invoked.error;
-      } catch (err) {
-        if ((err as { name?: string })?.name === "AbortError") {
-          throw new Error("Server lento (timeout 30s). La bozza è salvata, riprova.", { cause: err });
-        }
-        throw err;
+        await verificaInvioEmail(data, error);
       } finally {
         clearTimeout(timeoutId);
       }
-      if (sendErr) throw new Error(sendErr.message ?? "Invio fallito");
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const r = result as any;
-      if (r?.ok === false) throw new Error(r.error ?? "Invio fallito");
       if (context.storicoScheda && id) await segnaNelloStoricoScheda(id);
-      return r;
+      return true;
     },
     onSuccess: () => {
       toast.success(tr("Email inviata"));
@@ -526,7 +515,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
       qc.invalidateQueries({ queryKey: ["email-folder-counts"] });
       onOpenChange(false);
     },
-    onError: (e) => toast.error(tr("Invio fallito"), { description: String(e) }),
+    onError: (e) => toast.error(tr("Invio fallito"), { description: e instanceof Error ? e.message : tr("Invio fallito") }),
     onSettled: () => { sendingRef.current = false; },
   });
 

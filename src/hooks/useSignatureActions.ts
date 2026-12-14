@@ -38,6 +38,8 @@ export function useSignatureActions(quoteId: string | undefined) {
   const queryClient = useQueryClient();
 
   const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ["preventivo-invii"] });
+    queryClient.invalidateQueries({ queryKey: ["hub-documento"] });
     queryClient.invalidateQueries({ queryKey: queryKeys.quotes.detail(quoteId) });
     queryClient.invalidateQueries({ queryKey: queryKeys.quotes.all });
   };

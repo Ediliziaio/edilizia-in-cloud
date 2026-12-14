@@ -386,6 +386,9 @@ serveConMetriche("email-send", async (req) => {
   if (outbox.status === "sent") {
     return jsonResponse({ ok: true, already_sent: true });
   }
+  if (outbox.commercial_delivery_unknown) {
+    return jsonResponse({ok:false,commercial_delivery_unknown:true,error:"smtp_acceptance_unknown"},409);
+  }
   if (outbox.attempts >= 3) {
     return jsonResponse({ ok: false, error: "max_attempts_exceeded" }, 400);
   }
@@ -619,7 +622,7 @@ serveConMetriche("email-send", async (req) => {
     });
   } catch (e) {
     const errMsg = e instanceof Error ? e.message : String(e);
-    const deliveryUnknown=commercialEmailDeliveryUnknown(Boolean(commercialAdvanced||outbox.commercial_queue_dedup||outbox.commercial_pipeline_id||outbox.commercial_calendar_id),providerAttemptStarted,e);
+    const deliveryUnknown=errMsg==="smtp_acceptance_unknown" || errMsg==="provider_accepted_but_local_mark_failed" || commercialEmailDeliveryUnknown(Boolean(commercialAdvanced||outbox.commercial_queue_dedup||outbox.commercial_pipeline_id||outbox.commercial_calendar_id),providerAttemptStarted,e);
     if(deliveryUnknown){const marked=await supabase.rpc('commercial_mark_email_unknown',{p_company_id:outbox.company_id,p_outbox_id:outbox.id});if(marked.error)console.error('[email-send] uncertain delivery could not be recorded');else if(marked.data?.status==='sent')return jsonResponse({ok:true,already_sent:true,outbox_id:outbox.id});}
     await supabase
       .from("email_outbox")

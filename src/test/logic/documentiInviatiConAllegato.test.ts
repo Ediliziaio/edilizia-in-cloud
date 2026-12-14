@@ -38,7 +38,9 @@ describe("Il registro degli invii dice se c'era un allegato", () => {
     const righe = s.match(/\.\.\.metaRegistro/g) ?? [];
     expect(righe.length).toBeGreaterThanOrEqual(7);
     // Nessun punto di registro è rimasto sui metadati nudi del chiamante.
-    const puntiNudi = s.match(/metadata:\s*\{[^}]*\.\.\.args\.metadata/g) ?? [];
+    // La preparazione dello scope commerciale precede la costruzione dei metadati.
+    const registro = s.slice(s.indexOf("const metaRegistro = metadatiRegistro(args);"));
+    const puntiNudi = registro.match(/metadata:\s*\{[^}]*\.\.\.args\.metadata/g) ?? [];
     expect(puntiNudi).toEqual([]);
   });
 });
