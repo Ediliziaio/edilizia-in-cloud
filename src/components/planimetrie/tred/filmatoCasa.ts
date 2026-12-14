@@ -1,3 +1,7 @@
+import {
+  fotografia,
+  geometria,
+} from "../../../../shared/planimetrie/regiaSeedance";
 import { vistaInternaArredata } from "@/lib/planimetrie/tred";
 import {
   cameraVideo,
@@ -37,7 +41,13 @@ export async function filmatoCasa(
         `Image${i + 1}.png`,
         await catturaVistaProgetto({
           ...richiesta,
-          telecamera: cameraVideo(richiesta.telecamera, s.movimento, 0),
+          telecamera: cameraVideo(
+            richiesta.telecamera,
+            s.movimento,
+            0,
+            s.tratto,
+            larghezza / altezza,
+          ),
         }),
       );
       signal.throwIfAborted();
@@ -53,7 +63,15 @@ export async function filmatoCasa(
           i === inizio ? richiesta : ripresa(t, vista, larghezza, altezza);
         for (let j = 0; j < quanti; j++) {
           signal.throwIfAborted();
-          disegna(cameraVideo(telecamera, t.movimento, j / (quanti - 1)));
+          disegna(
+            cameraVideo(
+              telecamera,
+              t.movimento,
+              j / (quanti - 1),
+              t.tratto,
+              larghezza / altezza,
+            ),
+          );
           const webp = await new Promise<Blob>((ok, ko) =>
             origine.toBlob(
               (b) => (b ? ok(b) : ko(Error("Fotogramma non disponibile."))),
@@ -77,6 +95,15 @@ export async function filmatoCasa(
   signal.throwIfAborted();
   if (zip) {
     zip.file("istruzioni.txt", prompt);
+    zip.file(
+      "prompt-fotorealismo.txt",
+      [
+        "Rebuild this architectural guide as a real interior photograph. Keep its exact lens, camera height, perspective, crop and vanishing points.",
+        geometria,
+        fotografia,
+        "For subsequent angles use the first approved photograph as the material and lighting reference.",
+      ].join("\n"),
+    );
     return {
       blob: await zip.generateAsync({ type: "blob" }),
       estensione: "zip",
@@ -111,6 +138,7 @@ export function anteprimaScena(
   s: ScenaCasa,
   vista: "fatto" | "progetto",
   formato: FormatoCasa,
+  tempo: number | null = 0,
 ) {
   const richiesta = ripresa(
     s,
@@ -120,6 +148,15 @@ export function anteprimaScena(
   );
   return catturaVistaProgetto({
     ...richiesta,
-    telecamera: cameraVideo(richiesta.telecamera, s.movimento, 0),
+    telecamera:
+      tempo === null
+        ? richiesta.telecamera
+        : cameraVideo(
+            richiesta.telecamera,
+            s.movimento,
+            tempo,
+            s.tratto,
+            richiesta.larghezza / richiesta.altezza,
+          ),
   });
 }

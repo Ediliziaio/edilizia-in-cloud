@@ -1,3 +1,4 @@
+import { valido, direzione } from "./trattoCamera";
 import { puntoNelPoligono } from "../../../shared/planimetrie/geometria";
 import {
   massimoScene,
@@ -19,10 +20,11 @@ export function soggettiScena(s: ScenaCasa) {
 export function serializzaVideo(scene: ScenaCasa[], formato: FormatoCasa) {
   return JSON.stringify({
     formato,
-    scene: scene.map(({ id, movimento, arredoId }) => ({
+    scene: scene.map(({ id, movimento, arredoId, tratto }) => ({
       id,
       movimento,
       arredoId,
+      tratto,
     })),
   });
 }
@@ -54,7 +56,17 @@ export function recuperaVideo(
         !soggettiScena(s).some((e) => e.id === voce.arredoId)
       )
         return null;
-      scene.push({ ...s, movimento: voce.movimento, arredoId: voce.arredoId });
+      if (
+        voce.tratto !== undefined &&
+        (!valido(voce.tratto) || direzione(voce.tratto) !== voce.movimento)
+      )
+        return null;
+      scene.push({
+        ...s,
+        ...(voce.tratto ? { tratto: voce.tratto } : {}),
+        movimento: voce.movimento,
+        arredoId: voce.arredoId,
+      });
     }
     return { scene, formato: b.formato };
   } catch {
