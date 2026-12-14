@@ -586,3 +586,15 @@ describe("Esportazione movimenti", () => {
     expect(mock.toast.success).not.toHaveBeenCalled();
   });
 });
+
+it("filtra le quote di una distinta parziale senza cambiare il totale", async () => {
+  const tx={...movement,amount:-12000,transaction_type:"debit",description:"RITIRO DISPOSIZIONE ELETTRONICA RIBA PER N. 0043",links:{...movement.links,matched:6000,remaining:6000,
+    financial:Array.from({length:12},(_,i)=>({id:"f"+i,kind:"quota_fornitore",amount:500,label:"Rata fornitore n. "+(100+i)}))}};
+  mock.rpc.mockImplementation(async (name:string)=>name==="bank_movimento_dettaglio"?tx:[]);
+  view(<BankMovementDetail company="company" id="tx" onClose={vi.fn()} />);
+  const filtro=await screen.findByLabelText("Cerca nelle quote");
+  fireEvent.change(filtro,{target:{value:"108"}});
+  expect(screen.getByText("Rata fornitore n. 108")).toBeVisible();
+  expect(screen.queryByText("Rata fornitore n. 109")).toBeNull();
+  expect(screen.getByRole("progressbar")).toHaveAttribute("value","6000");
+});
