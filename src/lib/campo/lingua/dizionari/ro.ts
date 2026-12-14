@@ -73717,5 +73717,18 @@ const dizionario: Dizionario = {
   "La provincia del cliente non comparirà nell’XML. Inserisci la sigla di due lettere prima dell’invio.": "Provincia clientului nu va apărea în XML. Introdu codul din două litere înainte de trimitere.",
   "Rata a zero. Verifica gli importi.": "Rată zero. Verifică sumele.",
   "Ripartisci in parti uguali": "Împarte în mod egal",
+  "Accesso creato. Invio dell’invito non confermato.": "Acces creat. Trimiterea invitației nu este confirmată.",
+  "Anagrafica collegata": "Fișă asociată",
+  "Campi CRM non disponibili": "Câmpuri CRM indisponibile",
+  "Campi del profilo non disponibili": "Câmpurile profilului sunt indisponibile",
+  "Cerca campi o valori": "Caută câmpuri sau valori",
+  "Cliente salvato in anagrafica senza accesso al portale.": "Client salvat fără acces la portal.",
+  "Compila questo campo.": "Completează acest câmp.",
+  "Dal contatto CRM · sola lettura": "Din contactul CRM · doar citire",
+  "Il cliente era già collegato. Nessun nuovo invito.": "Client deja asociat. Nicio invitație nouă.",
+  "Indica nome e cognome oppure la ragione sociale": "Introdu numele și prenumele sau denumirea firmei",
+  "Invito al portale inviato.": "Invitația la portal a fost trimisă.",
+  "Verifica i dati prima di confermare.": "Verifică datele înainte de confirmare.",
+  "Verifica i dati prima di creare il cliente": "Verifică datele înainte de a crea clientul",
 };
 export default dizionario;

@@ -6,7 +6,7 @@ const id = n => "00000000-0000-4000-a000-"+String(n).padStart(12,"0");
 const c=id(10);
 const leggi=async(v=1,azienda=c)=>(await db.query("select public.programmazione_variazioni($1,'2026-12-14',$2) v",[azienda,v])).rows[0].v;
 try {
-  for(const sql of ["src/test/fixtures/programmazioneGiorniAtomici.sql","supabase/migrations/20290724103600_programmazione_fasi_assistenza.sql","supabase/migrations/20291214001002_programmazione_ultima_pubblicazione.sql"])
+  for(const sql of ["src/test/fixtures/programmazioneGiorniAtomici.sql","supabase/migrations/20290724103600_programmazione_fasi_assistenza.sql","supabase/migrations/20291214200002_programmazione_ultima_pubblicazione.sql"])
     await db.exec(readFileSync(sql,"utf8"));
   await db.exec(`grant usage on schema private to authenticated; set test."user"='${id(99)}';
    insert into public.programmazione_giornate(id,company_id,giorno,versione) values('${id(1)}','${c}','2026-12-14',1);

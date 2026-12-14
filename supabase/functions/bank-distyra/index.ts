@@ -402,6 +402,11 @@ serveConMetricheRapida("bank-distyra", async (req) => {
       if (connectionError) throw new Error("Impossibile leggere il collegamento bancario");
       if (!conn?.provider_connection_id) { if(scheduled) throw new Error("Collegamento non pronto"); return errorResponse("Collegamento non pronto", 409, corsH); }
 
+      const { data: conti, error: accountsError } = await admin.from("bank_accounts")
+        .select("id, external_account_id, distyra_completa_al").eq("connection_id", conn.id).eq("company_id", companyId).eq("is_active", true);
+      if (accountsError) throw new Error("Impossibile leggere i conti collegati");
+      const perConto = new Map((conti ?? []).map((c) => [c.external_account_id, c.id]));
+      if (!perConto.size) { if(scheduled) throw new Error("Nessun conto selezionato per questa banca"); return errorResponse("Scegli prima i conti da utilizzare nella scheda Banche. Non serve creare un nuovo collegamento.", 409, corsH); }
       // Da qui in poi ogni esito, buono o cattivo, finisce nel registro.
       registroConnessione = conn.id; registroAzienda = companyId;
       {
@@ -413,11 +418,7 @@ serveConMetricheRapida("bank-distyra", async (req) => {
         registroSync = riga?.id ?? null;
       }
 
-      const { data: conti, error: accountsError } = await admin.from("bank_accounts")
-        .select("id, external_account_id, distyra_completa_al").eq("connection_id", conn.id).eq("company_id", companyId).eq("is_active", true);
-      if (accountsError) throw new Error("Impossibile leggere i conti collegati");
-      const perConto = new Map((conti ?? []).map((c) => [c.external_account_id, c.id]));
-      if (!perConto.size) { if(scheduled) throw new Error("Nessun conto selezionato per questa banca"); return errorResponse("Scegli prima i conti da utilizzare nella scheda Banche. Non serve creare un nuovo collegamento.", 409, corsH); }
+
       const psuHeaders = scheduled ? {} : intestazioniPsu(req, corpo.on_screen, conn.created_by, userId);
       // I saldi aggiornati sono utili quando il titolare attende sullo schermo.
       // Le sincronizzazioni automatiche non consumano una richiesta extra per i saldi.
@@ -591,10 +592,10 @@ serveConMetricheRapida("bank-distyra", async (req) => {
         // `empty` non e' un errore, ma non e' nemmeno un successo da dimenticare: e' un
         // giro andato a buon fine che non ha portato niente, ed e' quello che il canarino
         // guarda per dire «collegato da giorni e ancora zero movimenti».
-        const { count } = await admin.from("bank_transactions").select("id", { count: "exact", head: true })
+        const { count, error: erroreConteggio } = await admin.from("bank_transactions").select("id", { count: "exact", head: true })
           .eq("company_id", companyId).in("account_id", [...perConto.values()]);
         await admin.from("bank_sync_logs").update({
-          status: scritti > 0 || (count ?? 0) > 0 ? "success" : "empty",
+          status: scritti > 0 || erroreConteggio || count !== 0 ? "success" : "empty",
           transactions_fetched: scritti, accounts_synced: perConto.size,
           completed_at: new Date().toISOString(),
         }).eq("id", registroSync);
@@ -661,7 +662,7 @@ serveConMetricheRapida("bank-distyra", async (req) => {
     // messaggio che la scheda Banche e la Tesoreria mostrano al titolare, e senza
     // il quale l'unico segno del guasto era un toast che spariva.
     if (registroSync) {
-      const dettaglio = e instanceof DistyraError && e.dettaglio ? `${message} — ${e.code}: ${e.dettaglio}` : message;
+      const dettaglio = e instanceof DistyraError && /^[a-z_]{1,60}$/.test(e.code) ? `${message} — ${e.code}` : "Aggiornamento bancario non riuscito";
       await admin.from("bank_sync_logs").update({
         status: "error", error_message: dettaglio.slice(0, 1000), completed_at: new Date().toISOString(),
       }).eq("id", registroSync);
@@ -674,7 +675,7 @@ serveConMetricheRapida("bank-distyra", async (req) => {
     // requireAuth e requireCompanyAccess rispondono lanciando una Response gia' pronta.
     if (e instanceof Response) return e;
     if (e instanceof DistyraError) {
-      console.error("[bank-distyra]", { code: e.code, status: e.status, dettaglio: e.dettaglio });
+      console.error("[bank-distyra]", { code: e.code, status: e.status });
       return jsonResponse({ error: e.message, code: e.code, retry_after_seconds: e.retryAfter, resets_at: e.resetsAt }, e.status, corsH);
     }
     const msg = e instanceof Error ? e.message : String(e);

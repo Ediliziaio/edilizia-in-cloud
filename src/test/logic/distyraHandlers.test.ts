@@ -221,10 +221,11 @@ describe("Ripresa delle pagine bancarie", () => {
   it("una sincronizzazione fallita resta scritta, non solo in un messaggio che sparisce", async () => {
     await preparaConto();
     // Una Response si legge una volta sola: ogni tentativo ne vuole una sua.
-    fetcher.mockImplementation(async () => Response.json({ error: "upstream_error" }, { status: 502 }));
+    fetcher.mockImplementation(async () => Response.json({ error: "upstream_error", detail: "dato riservato" }, { status: 502 }));
     expect((await request({ action: "sync" })).status).toBe(502);
     expect((await db.pg.query<{status:string;error_message:string;sync_type:string}>("select status,error_message,sync_type from bank_sync_logs")).rows[0])
       .toMatchObject({ status: "error", sync_type: "manual", error_message: expect.stringContaining("upstream_error") });
+    expect(JSON.stringify((await db.pg.query("select error_message from bank_sync_logs")).rows)).not.toContain("dato riservato");
     expect((await db.pg.query<{error_message:string|null}>("select error_message from bank_connections")).rows[0].error_message).not.toBeNull();
   });
   it("una sincronizzazione che non porta niente resta distinguibile da una riuscita", async () => {

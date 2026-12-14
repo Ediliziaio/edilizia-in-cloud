@@ -35,6 +35,8 @@ beforeAll(async () => {
       percentuale integer default 0, status text default 'da_iniziare', updated_at timestamptz default now());
     create table order_work_subphases(id uuid primary key, phase_id uuid references order_work_phases, fatta boolean default false);
     create table order_items(id uuid primary key, order_id uuid references orders);
+    create table employees(id uuid primary key, company_id uuid);
+    create table subappaltatori(id uuid primary key, company_id uuid);
     create table warehouse_stock(id uuid primary key, company_id uuid);
     create table campo_rapportini(id uuid primary key default gen_random_uuid(), company_id uuid, order_id uuid references orders,
       user_id uuid, data_lavoro date default current_date, stato text default 'inviato', approvato boolean default false,
@@ -62,6 +64,8 @@ beforeAll(async () => {
   await db.exec(protocol);
   const pending = readFileSync(resolve(process.cwd(), "supabase/migrations-pending/campo_rapportini_collegamenti_atomici.sql"), "utf8");
   await db.exec(pending); await db.exec(pending);
+  const links = readFileSync(resolve(process.cwd(), "supabase/migrations/20291214200006_rapportini_collegamenti.sql"), "utf8");
+  await db.exec("begin;"+links+"commit;");
 }, 30000);
 afterAll(() => db.close());
 beforeEach(async () => {
@@ -80,6 +84,17 @@ const approve = (id: string) => db.query("update campo_rapportini set stato='app
 const phase = async () => (await db.query<{ percentuale: number }>("select percentuale from order_work_phases where id=$1", [p])).rows[0].percentuale;
 
 describe("Collegamenti e approvazione, fixture PostgreSQL isolata", () => {
+  it("verifica azienda e duplicati di dipendenti e ditte", async () => {
+    await db.exec(`insert into employees values ('${p}','${c}'),('${otherP}','${otherC}');
+      insert into subappaltatori values ('${sub}','${c}'),('${otherSub}','${otherC}');`);
+    const id = await create();
+    const update = (rows: object[]) => db.query("update campo_rapportini set presenze=$2 where id=$1", [id, JSON.stringify(rows)]);
+    const dipendente = { employee_id: p, ore: 8 };
+    await update([dipendente, { subappaltatore_id: sub, ore: 6 }]);
+    for (const invalid of [[dipendente,dipendente], [{employee_id:otherP,ore:8}], [{subappaltatore_id:otherSub,ore:2}]]) {
+      await expect(update(invalid)).rejects.toMatchObject({ code:"22023" });
+    }
+  });
   it("applica la percentuale soltanto all'approvazione", async () => {
     const id = await create([{ phase_id: p, percentuale: 60 }]); expect(await phase()).toBe(0);
     await approve(id); expect(await phase()).toBe(60);

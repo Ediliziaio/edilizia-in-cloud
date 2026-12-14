@@ -73408,5 +73408,18 @@ const dizionario: Dizionario = {
   "La provincia del cliente non comparirà nell’XML. Inserisci la sigla di due lettere prima dell’invio.": "La provincia del cliente no aparecerá en el XML. Introduce el código de dos letras antes del envío.",
   "Rata a zero. Verifica gli importi.": "Cuota a cero. Revisa los importes.",
   "Ripartisci in parti uguali": "Repartir en partes iguales",
+  "Accesso creato. Invio dell’invito non confermato.": "Acceso creado. Envío de invitación sin confirmar.",
+  "Anagrafica collegata": "Ficha vinculada",
+  "Campi CRM non disponibili": "Campos CRM no disponibles",
+  "Campi del profilo non disponibili": "Campos de perfil no disponibles",
+  "Cerca campi o valori": "Buscar campos o valores",
+  "Cliente salvato in anagrafica senza accesso al portale.": "Cliente guardado sin acceso al portal.",
+  "Compila questo campo.": "Rellena este campo.",
+  "Dal contatto CRM · sola lettura": "Del contacto CRM · solo lectura",
+  "Il cliente era già collegato. Nessun nuovo invito.": "El cliente ya estaba vinculado. Sin nueva invitación.",
+  "Indica nome e cognome oppure la ragione sociale": "Indica nombre y apellidos o razón social",
+  "Invito al portale inviato.": "Invitación al portal enviada.",
+  "Verifica i dati prima di confermare.": "Revisa los datos antes de confirmar.",
+  "Verifica i dati prima di creare il cliente": "Revisa los datos antes de crear el cliente",
 };
 export default dizionario;

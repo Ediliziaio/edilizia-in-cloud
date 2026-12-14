@@ -51,8 +51,6 @@ export class DistyraError extends Error {
     message: string,
     public retryAfter?: number,
     public resetsAt?: string,
-    /** Quello che ha detto davvero il fornitore: serve nel registro, non al cliente. */
-    public dettaglio?: string,
   ) { super(message); }
 }
 
@@ -74,8 +72,5 @@ export function erroreDistyra(status: number, body: Record<string, unknown> | nu
   else if (status === 429) message = "Troppe richieste al servizio bancario. Attendi prima di riprovare.";
   else if (status === 409) message = "Il consenso bancario non è ancora pronto o deve essere rinnovato. Verifica il collegamento.";
   else if (status === 502 || status === 503) message = "La banca non risponde. Il collegamento esistente resta disponibile: riprova più tardi.";
-  // Il corpo intero, corto: e' l'unica cosa che distingue «la banca e' giu'» da
-  // «il consenso e' morto» quando si rilegge il registro giorni dopo.
-  const dettaglio = body ? JSON.stringify(body).slice(0, 400) : undefined;
-  return new DistyraError(status, code, message, Number.isFinite(retry) && retry > 0 ? retry : undefined, resetsAt, dettaglio);
+  return new DistyraError(status, code, message, Number.isFinite(retry) && retry > 0 ? retry : undefined, resetsAt);
 }

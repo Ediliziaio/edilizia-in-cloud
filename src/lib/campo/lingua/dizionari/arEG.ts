@@ -73408,5 +73408,18 @@ const dizionario: Dizionario = {
   "La provincia del cliente non comparirà nell’XML. Inserisci la sigla di due lettere prima dell’invio.": "لن تظهر محافظة العميل في ملف XML. أدخل الرمز المكوّن من حرفين قبل الإرسال.",
   "Rata a zero. Verifica gli importi.": "قيمة القسط صفر. راجع المبالغ.",
   "Ripartisci in parti uguali": "توزيع بالتساوي",
+  "Accesso creato. Invio dell’invito non confermato.": "تم إنشاء الحساب. لم يتأكد إرسال الدعوة.",
+  "Anagrafica collegata": "ملف مرتبط",
+  "Campi CRM non disponibili": "حقول CRM غير متاحة",
+  "Campi del profilo non disponibili": "حقول الملف غير متاحة",
+  "Cerca campi o valori": "البحث عن حقول أو قيم",
+  "Cliente salvato in anagrafica senza accesso al portale.": "تم حفظ العميل دون وصول إلى البوابة.",
+  "Compila questo campo.": "املأ هذا الحقل.",
+  "Dal contatto CRM · sola lettura": "من جهة اتصال CRM · للقراءة فقط",
+  "Il cliente era già collegato. Nessun nuovo invito.": "العميل مرتبط بالفعل. لا توجد دعوة جديدة.",
+  "Indica nome e cognome oppure la ragione sociale": "أدخل الاسم الأول واسم العائلة أو اسم الشركة",
+  "Invito al portale inviato.": "تم إرسال دعوة البوابة.",
+  "Verifica i dati prima di confermare.": "راجع البيانات قبل التأكيد.",
+  "Verifica i dati prima di creare il cliente": "راجع البيانات قبل إنشاء العميل",
 };
 export default dizionario;

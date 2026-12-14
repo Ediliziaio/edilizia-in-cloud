@@ -73408,5 +73408,18 @@ const dizionario: Dizionario = {
   "La provincia del cliente non comparirà nell’XML. Inserisci la sigla di due lettere prima dell’invio.": "Die Provinz des Kunden fehlt in der XML-Datei. Geben Sie vor dem Versand das zweistellige Kürzel ein.",
   "Rata a zero. Verifica gli importi.": "Die Rate beträgt null. Prüfen Sie die Beträge.",
   "Ripartisci in parti uguali": "Gleichmäßig aufteilen",
+  "Accesso creato. Invio dell’invito non confermato.": "Zugang erstellt. Versand der Einladung nicht bestätigt.",
+  "Anagrafica collegata": "Verknüpfter Datensatz",
+  "Campi CRM non disponibili": "CRM-Felder nicht verfügbar",
+  "Campi del profilo non disponibili": "Profilfelder nicht verfügbar",
+  "Cerca campi o valori": "Felder oder Werte suchen",
+  "Cliente salvato in anagrafica senza accesso al portale.": "Kunde ohne Portalzugang gespeichert.",
+  "Compila questo campo.": "Dieses Feld ausfüllen.",
+  "Dal contatto CRM · sola lettura": "Aus CRM-Kontakt · schreibgeschützt",
+  "Il cliente era già collegato. Nessun nuovo invito.": "Kunde bereits verknüpft. Keine neue Einladung.",
+  "Indica nome e cognome oppure la ragione sociale": "Vor- und Nachnamen oder Firmennamen eingeben",
+  "Invito al portale inviato.": "Portaleinladung gesendet.",
+  "Verifica i dati prima di confermare.": "Daten vor dem Bestätigen prüfen.",
+  "Verifica i dati prima di creare il cliente": "Daten vor dem Anlegen des Kunden prüfen",
 };
 export default dizionario;

@@ -73697,5 +73697,18 @@ const dizionario: Dizionario = {
   "La provincia del cliente non comparirà nell’XML. Inserisci la sigla di due lettere prima dell’invio.": "Provinca e klientit nuk do të shfaqet në XML. Vendos kodin me dy shkronja para dërgimit.",
   "Rata a zero. Verifica gli importi.": "Kësti është zero. Kontrollo shumat.",
   "Ripartisci in parti uguali": "Ndaj në pjesë të barabarta",
+  "Accesso creato. Invio dell’invito non confermato.": "Qasja u krijua. Dërgimi i ftesës nuk u konfirmua.",
+  "Anagrafica collegata": "Skeda e lidhur",
+  "Campi CRM non disponibili": "Fushat CRM nuk janë të disponueshme",
+  "Campi del profilo non disponibili": "Fushat e profilit nuk janë të disponueshme",
+  "Cerca campi o valori": "Kërko fusha ose vlera",
+  "Cliente salvato in anagrafica senza accesso al portale.": "Klienti u ruajt pa qasje në portal.",
+  "Compila questo campo.": "Plotëso këtë fushë.",
+  "Dal contatto CRM · sola lettura": "Nga kontakti CRM · vetëm lexim",
+  "Il cliente era già collegato. Nessun nuovo invito.": "Klienti ishte i lidhur. Asnjë ftesë e re.",
+  "Indica nome e cognome oppure la ragione sociale": "Shkruaj emrin dhe mbiemrin ose emrin e kompanisë",
+  "Invito al portale inviato.": "Ftesa për portalin u dërgua.",
+  "Verifica i dati prima di confermare.": "Kontrollo të dhënat para konfirmimit.",
+  "Verifica i dati prima di creare il cliente": "Kontrollo të dhënat para krijimit të klientit",
 };
 export default dizionario;

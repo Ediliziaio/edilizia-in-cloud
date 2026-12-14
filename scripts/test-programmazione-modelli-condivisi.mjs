@@ -12,7 +12,7 @@ try {
     "supabase/migrations/20290803100000_programmazione_incarichi_continuativi.sql",
     "src/test/fixtures/programmazioneIncarichiSeed.sql",
     "supabase/migrations/20291213235801_programmazione_operativa.sql",
-    "supabase/migrations/20291214001001_programmazione_modelli_condivisi.sql"
+    "supabase/migrations/20291214200001_programmazione_modelli_condivisi.sql"
   ]) await db.exec(readFileSync(path,"utf8"));
   await db.exec(`reset role; insert into public.companies(id) values('${b}') on conflict do nothing;
     insert into private.programmazione_opzioni(company_id,origine,vista,disponibile,attiva)

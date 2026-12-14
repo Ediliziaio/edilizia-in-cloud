@@ -94,7 +94,7 @@ try{
    }finally{await Promise.all(editors.map(c=>c.close()));}
   });
   await test('night shift survives midnight, rollback on second-day absence and repeat save',async()=>{
-   const migration=source('supabase/migrations/20291214001004_programmazione_mezzanotte.sql');
+   const migration=source('supabase/migrations/20291214200004_programmazione_mezzanotte.sql');
    await g.exec(migration);await g.exec(migration);
    assert.equal((await ga.query('select public.programmazione_supporta_mezzanotte() ok')).rows[0].ok,true);
    const from='2027-01-31',to='2027-02-01';
@@ -215,8 +215,8 @@ try{
      create table public.programmazione_mezzi(intervento_id uuid, mezzo_id uuid);
      create table public.programmazione_esterni(intervento_id uuid, external_team_id uuid);
    `);
-   await e.exec(source('supabase/migrations/20291214001002_programmazione_ultima_pubblicazione.sql'));
-   await e.exec(source('supabase/migrations/20291214001003_programmazione_storico_giorno.sql'));
+   await e.exec(source('supabase/migrations/20291214200002_programmazione_ultima_pubblicazione.sql'));
+   await e.exec(source('supabase/migrations/20291214200003_programmazione_storico_giorno.sql'));
    const history=async(company=A)=>(await e.query("select public.programmazione_storico($1,current_date+1,2) r",[company])).rows[0].r;
    const diff=async(version)=>(await e.query(
     'select public.programmazione_variazioni($1,current_date+1,$2) r',[A,version]
