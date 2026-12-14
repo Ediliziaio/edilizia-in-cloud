@@ -7,26 +7,6 @@ export type BlogPostScheda = Omit<BlogPost, "content" | "faqs">;
 
 export const blogIndice: BlogPostScheda[] = [
   {
-    "id": "eic-20261214-prova-permessi",
-    "slug": "permessi-gestionale-edile-prova-ruoli-commesse",
-    "title": "Permessi in un gestionale edile: la prova con tre ruoli e due commesse",
-    "excerpt": "Prova i permessi di un gestionale edile con capocantiere, tecnico e amministrazione: due commesse fittizie, un rapportino e un cambio di squadra.",
-    "category": "Digitalizzazione",
-    "tags": [
-      "permessi gestionale edile",
-      "ruoli e commesse",
-      "test software gestionale"
-    ],
-    "readTime": 10,
-    "coverImage": "/blog/covers/permessi-gestionale-edile-prova-ruoli-commesse.jpg",
-    "publishedAt": "2026-12-14",
-    "author": {
-      "name": "Florin Andriciuc",
-      "role": "Fondatore di Edilizia in Cloud",
-      "avatar": FLO_AVATAR
-    }
-  },
-  {
     "id": "eic-2027-migrazione",
     "slug": "cambiare-gestionale-edilizia-migrazione-dati",
     "title": "Cambiare gestionale edilizia nel 2027: guida ai dati",
@@ -62,6 +42,26 @@ export const blogIndice: BlogPostScheda[] = [
     "updatedAt": "2026-12-03",
     "readTime": 12,
     "publishedAt": "2026-12-01",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
+    "id": "eic-20261214-prova-permessi",
+    "slug": "permessi-gestionale-edile-prova-ruoli-commesse",
+    "title": "Permessi in un gestionale edile: la prova con tre ruoli e due commesse",
+    "excerpt": "Prova i permessi di un gestionale edile con capocantiere, tecnico e amministrazione: due commesse fittizie, un rapportino e un cambio di squadra.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "permessi gestionale edile",
+      "ruoli e commesse",
+      "test software gestionale"
+    ],
+    "readTime": 10,
+    "coverImage": "/blog/covers/permessi-gestionale-edile-prova-ruoli-commesse.jpg",
+    "publishedAt": "2026-12-14",
     "author": {
       "name": "Florin Andriciuc",
       "role": "Fondatore di Edilizia in Cloud",
