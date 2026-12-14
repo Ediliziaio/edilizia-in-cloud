@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import {vi,it,expect,afterEach} from 'vitest';
 import {cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
 import {OpportunityDetailDialog} from '@/components/opportunities/OpportunityDetailDialog';
-const x=vi.hoisted(()=>({condivisi:vi.fn(),attivita:0,rpc:vi.fn(),centralino:false,close:vi.fn(),write:vi.fn(),opp:vi.fn(),other:vi.fn(),success:vi.fn(),tags:vi.fn(),cf:vi.fn(),edit:true}));
+const x=vi.hoisted(()=>({nota:vi.fn(),note:[] as Record<string,unknown>[],condivisi:vi.fn(),attivita:0,rpc:vi.fn(),centralino:false,close:vi.fn(),write:vi.fn(),opp:vi.fn(),other:vi.fn(),success:vi.fn(),tags:vi.fn(),cf:vi.fn(),edit:true}));
 vi.mock('sonner',()=>({toast:{info:vi.fn(),success:x.success,error:vi.fn()}}));
 vi.mock('react-router-dom',()=>({useNavigate:()=>vi.fn()}));
 vi.mock('@/hooks/useMarketingRoutePrefix',()=>({useMarketingRoutePrefix:()=>'/azienda/marketing'}));
@@ -17,14 +17,14 @@ vi.mock('@tanstack/react-query',()=>({useQuery:({queryKey}:{queryKey:string[]})=
 vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:x.rpc,from:()=>({upsert:x.condivisi,select:()=>({eq:()=>({eq:()=>({neq:async()=>({count:x.attivita})})})}),update:(d:unknown)=>{x.tags(d);return {eq:()=>({eq:()=>Promise.resolve({})})}}})}}));
 vi.mock('@/hooks/useTagSync',()=>({syncTagsToContact:vi.fn(),removeTagFromContact:vi.fn()}));
 vi.mock('@/hooks/useOpportunitiesData',()=>({
- useUpdateOpportunity:()=>({mutateAsync:x.opp}),useDeleteOpportunity:()=>({}),useCompanyStaff:()=>({data:[{id:"u",name:"Elisa Villa"}]}),useCompanySalespeople:()=>({}),useCompanyCallCenterUsers:()=>({}),useOpportunityNotes:()=>({}),useAddOpportunityNote:()=>({}),usePipelines:()=>({})
+ useUpdateOpportunity:()=>({mutateAsync:x.opp}),useDeleteOpportunity:()=>({}),useCompanyStaff:()=>({data:[{id:"u",name:"Elisa Villa"}]}),useCompanySalespeople:()=>({}),useCompanyCallCenterUsers:()=>({}),useOpportunityNotes:()=>({data:x.note}),useAddOpportunityNote:()=>({mutateAsync:x.nota}),usePipelines:()=>({})
 }));
 vi.mock('@/hooks/useOpportunityDetailData',()=>({
  useOpportunityCustomFields:()=>({data:[{id:'zona',field_type:'checkbox',name:'Accesso camion'}]}),useContactCustomFields:()=>({data:["a","b"].map(company_id=>({company_id,id:company_id,object_type:"contact",field_type:"text",name:"Settore "+company_id}))}),useContactFieldValues:()=>({data:[{field_id:"a",value:"Milano Nord"},{field_id:"b",value:"Dati altra azienda"}]}),useOpportunityFieldValues:()=>({}),useUpdateContact:()=>({mutateAsync:x.write}),useUpsertContactFieldValues:()=>({}),useUpsertOpportunityFieldValues:()=>({mutateAsync:x.cf})
 }));
 const record={id:'o',company_id:'a',name:'Tetto',status:'open',contact_id:'c',pipeline_id:'p',stage_id:'s',value:1000,marketing_contacts:{id:'c',first_name:'Mario',phone:'3331234567',email:'m@example.test'}};
 function popup(o=record){return <OpportunityDetailDialog opportunity={o} open onOpenChange={x.close} stages={[{id:'s',name:'Nuovo'},{id:'v',name:'Vinta',auto_status:'won'}]}/>;}
-afterEach(()=>{cleanup();vi.clearAllMocks();x.attivita=0;x.edit=true;x.centralino=false});
+afterEach(()=>{cleanup();vi.clearAllMocks();x.note=[];x.attivita=0;x.edit=true;x.centralino=false});
 vi.mock('@/components/opportunities/ServizioAedixFields',()=>({ServizioAedixFields:():null=>null}));
 vi.mock('@/components/opportunities/ConvertiClienteServizioDialog',()=>({ConvertiClienteServizioDialog:():null=>null}));
 vi.mock('@/components/marketing/preventivi/NewPreventivoMenu',()=>({NewPreventivoMenu:():null=>null}));
@@ -39,7 +39,7 @@ vi.mock('@/components/opportunities/OpportunityQuotesTab',()=>({OpportunityQuote
 vi.mock('@/components/sopralluoghi/SopralluoghiVendita',()=>({SopralluoghiVendita:():null=>null}));
 vi.mock('@/components/contacts/ContactActivityRegister',()=>({ContactActivityRegister:():null=>null}));
 vi.mock('@/components/marketing/LogCallButton',()=>({LogCallButton:():null=>null}));
-vi.mock('@/components/marketing/NotaModificabile',()=>({NotaModificabile:():null=>null}));
+vi.mock('@/components/marketing/NotaModificabile',()=>({NotaModificabile:({nota}:{nota:{content:string}})=><p>{nota.content}</p>}));
 vi.mock('@/components/opportunities/OpportunityPrintSheet',()=>({OpportunityPrintSheet:():null=>null}));
 vi.mock('@/components/contacts/QuickContactSendDialog',()=>({QuickContactSendDialog:():null=>null}));
 const salva=()=>fireEvent.click(screen.getByRole("button",{name:"Aggiorna"}));
@@ -215,4 +215,70 @@ it("un aggiornamento dal registro mantiene la versione originale e la modifica i
  expect(x.opp.mock.calls[0][0]).toMatchObject({
    aggiornamentoAtteso:"v1",baseAttesa:{updated_at:"v1",stage_id:"s"},stage_id:"v",status:"won"
  });
+});
+
+it("Appunti segue Riepilogo e condivide la bozza laterale senza duplicare l'invio",async()=>{
+ render(popup());
+ const tab=screen.getByRole("button",{name:"Appunti"});
+ expect(tab.previousElementSibling).toHaveAttribute("aria-current","page");
+ const campo=screen.getByLabelText("Nuovo appunto");
+ fireEvent.change(campo,{target:{value:"  Inviare scheda  "}});
+ fireEvent.click(tab);
+ expect(screen.getByLabelText("Nuovo appunto")).toHaveValue("  Inviare scheda  ");
+ fireEvent.click(screen.getByRole("button",{name:"Dettagli dell'opportunità"}));
+ const laterale=screen.getByLabelText("Nuovo appunto");
+ fireEvent.keyDown(laterale,{key:"Enter",metaKey:true});
+ fireEvent.keyDown(laterale,{key:"Enter",ctrlKey:true});
+ await waitFor(()=>expect(laterale).toHaveValue(""));
+ expect(x.nota).toHaveBeenCalledOnce();
+ expect(x.nota).toHaveBeenCalledWith({opportunityId:"o",contactId:"c",content:"Inviare scheda"});
+ expect(x.close).not.toHaveBeenCalled();
+ expect(x.opp).not.toHaveBeenCalled();
+});
+
+it("conserva il testo dopo un errore e apre il richiamo solo ad appunto salvato",async()=>{
+ x.nota.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(undefined);
+ render(popup());
+ const campo=screen.getByLabelText("Nuovo appunto");
+ fireEvent.change(campo,{target:{value:"Contattare il cliente"}});
+ const pulsante=screen.getByRole("button",{name:"Salva e pianifica richiamo"});
+ fireEvent.click(pulsante);
+ await waitFor(()=>expect(x.nota).toHaveBeenCalledOnce());
+ expect(campo).toHaveValue("Contattare il cliente");
+ expect(screen.queryByText("Salva richiamo")).toBeNull();
+ fireEvent.click(pulsante);
+ await screen.findByText("Salva richiamo");
+ fireEvent.click(screen.getByRole("button",{name:"+60 min"}));
+ x.rpc.mockResolvedValueOnce({data:"Richiamare (tel) · 11:30 · Elisa Villa"});
+ fireEvent.click(screen.getByRole("button",{name:"Salva richiamo"}));
+ await waitFor(()=>expect(screen.getByRole("button",{name:"Sposta"})).toBeEnabled());
+ expect(x.rpc.mock.calls[0][1]).toMatchObject({p_outcome:"schedule",p_owner:"u",p_contact:"c",p_opp:"o",p_notes:""});
+ expect(campo).toHaveValue("");
+});
+
+it("cerca per autore e testo rispettando il filtro per opportunità",()=>{
+ x.note=[
+  {id:"1",content:"Offerta inviata",opportunity_id:"o",profiles:{first_name:"Elisa"}},
+  {id:"2",content:"Consegna martedì",opportunity_id:null},
+  {id:"3",content:"Offerta precedente",opportunity_id:"altra"}
+ ].map(n=>({...n,created_at:"2026-12-14T08:30:00Z"}));
+ render(popup());
+ fireEvent.click(screen.getByRole("button",{name:"Appunti (3)"}));
+ const filtro=screen.getByLabelText("Cerca negli appunti");
+ fireEvent.change(filtro,{target:{value:"ELISA"}});
+ expect(screen.getByText("Offerta inviata")).toBeVisible();
+ expect(screen.queryByText("Consegna martedì")).toBeNull();
+ fireEvent.change(filtro,{target:{value:"offerta"}});
+ expect(screen.queryByText("Offerta precedente")).toBeNull();
+ fireEvent.click(screen.getByText("Mostra anche gli appunti delle altre opportunità"));
+ expect(screen.getByText("Offerta precedente")).toBeVisible();
+});
+
+it("in sola lettura non permette l'inserimento dalla barra o dalla scheda",()=>{
+ x.edit=false;
+ render(popup());
+ expect(screen.queryByLabelText("Nuovo appunto")).toBeNull();
+ fireEvent.click(screen.getByRole("button",{name:"Appunti"}));
+ expect(screen.getByText("Appunti in sola lettura")).toBeVisible();
+ expect(screen.queryByLabelText("Nuovo appunto")).toBeNull();
 });

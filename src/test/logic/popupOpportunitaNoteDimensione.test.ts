@@ -35,7 +35,8 @@ describe("un posto solo: gli Appunti", () => {
   it("la sezione si chiama Appunti, e non ha più il riquadro della scheda", () => {
     // I testi visibili passano dal sistema di traduzione: va bene sia il letterale sia tr("…").
     expect(sezioneNote).toMatch(/<span className="text-xs font-medium">(?:Appunti|\{tr\("Appunti"\)\})<\/span>/);
-    expect(sezioneNote).toContain("handleAddNote");
+    expect(sezioneNote).toContain("editorNota(false)");
+    expect(sorgente).toContain("editorNota(true)");
     expect(sezioneNote).not.toContain("Nota dell'opportunità");
     expect(sezioneNote).not.toContain("oppNotes");
   });
