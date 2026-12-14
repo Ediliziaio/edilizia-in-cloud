@@ -93,6 +93,7 @@ function TesoreriaAzienda() {
     setActiveTab(value);
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
+      next.delete("apertiAl");
       if (value === "overview") next.delete("tab");
       else next.set("tab", value);
       return next;
@@ -362,7 +363,7 @@ function TesoreriaAzienda() {
           </div>
         </TabsContent>
         <TabsContent value="transazioni">
-          <TransactionsFeed companyId={effectiveCompany?.id || ""} refreshKey={refreshKey} />
+          <TransactionsFeed mode={searchParams.get("tab")==="riconciliazione" ? "reconcile" : "all"} companyId={effectiveCompany?.id || ""} refreshKey={refreshKey} />
         </TabsContent>
         <TabsContent value="previsioni">
           {permessi.canViewForecast && permessi.canViewBankBalances ? (

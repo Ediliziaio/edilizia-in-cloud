@@ -1,0 +1,53 @@
+import { SuggerimentiAbbinamento, type SuggerimentiMovimento } from "@/components/tesoreria/MovimentoSuggerimenti";
+vi.mock("@/integrations/supabase/client",()=>({supabase:{}}));
+import { it,expect,vi } from "vitest";
+import { render,screen,fireEvent } from "@testing-library/react";
+import { liquidityWindows } from "@/lib/finance/liquidityWindows";
+import { duplicateCandidates, nextBankSlot } from "@/lib/finance/treasuryChecks";
+import { forecastFixture as data } from "@/test/fixtures/forecastDataset";
+import { LiquidityWindows } from "@/components/forecast/LiquidityWindows";
+import type {BankMovement} from "@/lib/finance/bankWorkspace";
+
+const scenario={delayDays:30,includeEstimates:false,includeOverdueIncome:false};
+const movements=data.movements.slice(0,2);
+it("posticipa solo gli incassi e misura il recupero a 60 giorni",()=>{
+ const rows=liquidityWindows(movements,1000000,data.today,scenario);
+ expect(rows.map(r=>r.balance)).toEqual([-200000,1300000,1300000]);
+ expect(rows.map(r=>r.delta)).toEqual([-1500000,0,0]);
+ expect(rows[0].firstNegative).toBe(data.today);
+ expect(liquidityWindows(movements,null,data.today,scenario)[0].balance).toBeNull();
+});
+it("propaga il periodo e lo scenario senza modificare i movimenti",()=>{
+ const select=vi.fn();
+ render(<LiquidityWindows movements={movements} opening={1000000} today={data.today} scenario={scenario} partial={false} select={select}/>);
+ fireEvent.click(screen.getByText("+15 gg"));
+ expect(select).toHaveBeenCalledWith(0,15);
+ fireEvent.click(screen.getByText(/60 giorni/));
+ expect(select).toHaveBeenCalledWith(60,30);
+ expect(movements[1].date).toBe("2026-10-16");
+});
+it("distingue due conti o valute e non segnala una stessa riga due volte",()=>{
+ const a={id:"a",account_id:"c",currency:"EUR",amount:-30,transaction_type:"debit",description:"ACCONTO  A",booking_date:data.today} as BankMovement;
+ const b={...a,id:"b",description:"acconto a"};
+ expect(duplicateCandidates([a,a,b,{...a,id:"c",currency:"USD"},{...a,id:"d",account_id:"d"}])).toEqual([[a,b]]);
+});
+it.each([["2026-03-28T19:00Z","2026-03-29T05:00Z"],["2026-10-24T20:30Z","2026-10-25T06:00Z"],["2026-12-14T06:00Z","2026-12-14T17:00Z"]])("orario italiano dopo %s",(from,to)=>{
+ expect(nextBankSlot(new Date(from))).toEqual(new Date(to));
+});
+it("un abbinamento parziale richiede conferma e si annulla senza scrivere",()=>{
+ const abbina=vi.fn();
+ const c={tipo:"costo",id:"fatt",key:"k",titolo:"Acquisto",residuo:90};
+ const s={movementId:"m1",candidati:{},puoAbbinare:true,abbina,migliori:[{c,punteggio:80,motivi:["Stessa controparte"]}]} as unknown as SuggerimentiMovimento;
+ const view=render(<SuggerimentiAbbinamento s={s} resto={60}/>);
+ const start=()=>fireEvent.click(screen.getByRole("button",{name:/Abbina Acquisto/}));
+ start();
+ expect(screen.getByRole("status").textContent).toContain("30,00");
+ fireEvent.click(screen.getByText("Annulla"));
+ expect(abbina).not.toHaveBeenCalled();
+ start();
+ view.rerender(<SuggerimentiAbbinamento s={{...s,movementId:"m2"}} resto={60}/>);
+ expect(screen.queryByText("Conferma")).toBeNull();
+ start();
+ fireEvent.click(screen.getByRole("button",{name:"Conferma"}));
+ expect(abbina).toHaveBeenCalledExactlyOnceWith(c);
+});

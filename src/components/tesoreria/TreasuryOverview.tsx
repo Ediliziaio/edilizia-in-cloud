@@ -1,3 +1,4 @@
+import { TreasuryChecks } from "./TreasuryChecks";
 import { TreasuryDueSummary } from "./TreasuryDueSummary";
 import { usePermissions } from "@/hooks/usePermissions";
 import { CassaLiberaAzienda } from "@/components/tesoreria/CassaLiberaAzienda";
@@ -264,6 +265,7 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
   if (balancesUnavailable || error) return <div role="alert" className="space-y-3"><p>{error}</p><Button variant="outline" onClick={() => void loadData()}>{t("Riprova")}</Button></div>;
   if (multiCurrency) return (
     <div className="space-y-6">
+      <TreasuryChecks companyId={companyId} refreshKey={refreshKey ?? 0} />
       <div><h2 className="text-lg font-semibold">{t("Liquidità per valuta")}</h2><p className="text-sm text-muted-foreground">{t("Saldi separati, senza conversioni valutarie.")}</p></div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {nativeBalances.map(b => <Card key={b.currency}><CardHeader className="pb-2"><CardTitle className="text-sm">{b.currency}</CardTitle></CardHeader><CardContent className="text-xl font-semibold tabular-nums">{formatTreasuryCurrency(b.total, "—", b.currency)}</CardContent></Card>)}
@@ -340,6 +342,7 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
   // erano grafici di 1100px alti 300 e la pagina scorreva per quattro schermi.
   return (
     <div className="space-y-4 max-sm:space-y-3 xl:grid xl:grid-cols-2 xl:items-start xl:gap-4 xl:space-y-0">
+      <TreasuryChecks companyId={companyId} refreshKey={refreshKey ?? 0} />
       {/* Con piu' conti, il totale d'azienda puo' nascondere un conto in
           sofferenza: qui si guarda un conto per volta. */}
       {accounts.filter((a) => a.is_active).length > 1 && (

@@ -1,3 +1,4 @@
+import { DuplicateChecks } from "./TreasuryChecks";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useLayoutEffect, useEffect, useMemo, useState, useRef, lazy, Suspense } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -132,7 +133,11 @@ export default function TransactionsFeed({
   const [params, setParams] = useSearchParams();
   const [speseBancarie, setSpeseBancarie] = useState(false);
   const previousCompany = useRef(companyId);
-  const [filters, setFilters] = useState<BankFilters>(() => ({
+  const until = params.get("apertiAl");
+  const [filters, setFilters] = useState<BankFilters>(() =>
+    mode==="reconcile" && until && /^\d{4}-\d{2}-\d{2}$/.test(until)
+      ? bankFiltriApertiVecchi({fino_al:until})
+      : ({
     ...EMPTY_BANK_FILTERS,
     state: mode === "reconcile" ? "work" : "all",
   }));
@@ -864,6 +869,7 @@ export default function TransactionsFeed({
           </div>
         )}
       </div>
+      {!validation && !data.isFetching && !data.isError && <DuplicateChecks rows={data.data?.rows ?? []} open={openMovement} />}
       {(vecchi.data?.numero ?? 0) > 0 && vecchi.data && (
         <div
           role="status"
