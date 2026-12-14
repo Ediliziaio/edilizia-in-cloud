@@ -172,7 +172,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
   const { data: staff = [] } = useCompanyStaff(opportunity?.company_id);
   const { data: salespeople = [] } = useCompanySalespeople(opportunity?.company_id);
   const { data: callCenterUsers = [] } = useCompanyCallCenterUsers(opportunity?.company_id);
-  const { data: notes = [] } = useOpportunityNotes(opportunity?.id || null, opportunity?.contact_id || null);
+  const { data: notes = [], isError: erroreNote, isLoading: caricaNote, refetch: rileggiNote } = useOpportunityNotes(opportunity?.id || null, opportunity?.contact_id || null);
   const addNote = useAddOpportunityNote();
   const { data: pipelines = [] } = usePipelines();
 
@@ -345,7 +345,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
   const [errore, setErrore] = useState("");
   const [iniziale] = useState(opportunity);
   const versione = useRef({ statoAtteso: iniziale.status, faseAttesa: iniziale.stage_id });
-  const versioneScheda = useRef<string | undefined>(iniziale.updated_at);
+  const baseSalvataggio = useRef(iniziale);
   const [faseInAttesa, setFaseInAttesa] = useState("");
 
   // Sales OS state
@@ -481,12 +481,17 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
       return esiti.some(r=>r?.data?.length);
     },
   });
-  const {data:prossimoCompito}=useQuery({
-    queryKey:[...queryKeys.tasks.all,"opp-scadenza",companyId,user?.id,viewAsUserId,opportunity.id],
+  const {data:prossimoCompito,isError:erroreCompiti,isLoading:caricaCompiti}=useQuery({
+    queryKey:[...queryKeys.tasks.all,"opp-scadenza",companyId,user?.id,viewAsUserId,opportunity.id,opportunity.contact_id],
     enabled:!!companyId && vedeAttivita,
     queryFn:async()=>{
-      const {data,error}=await supabase.from("tasks").select("title,due_date")
-        .eq("company_id",companyId!).eq("opportunity_id",opportunity.id).neq("status","completata")
+      const compiti=supabase.from("tasks").select("title,due_date")
+        .eq("company_id",companyId!).neq("status","completata");
+      // Stesso perimetro di LinkedTasks, senza le attività di altre trattative.
+      const filtro=opportunity.contact_id
+        ? compiti.or(`opportunity_id.eq.${opportunity.id},and(contact_id.eq.${opportunity.contact_id},opportunity_id.is.null)`)
+        : compiti.eq("opportunity_id",opportunity.id);
+      const {data,error}=await filtro
         .order("due_date",{ascending:true,nullsFirst:false}).limit(1).maybeSingle();
       if(error)throw error;
       return data;
@@ -600,7 +605,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
       };
       const delta = Object.fromEntries(Object.entries(changes).filter(([k, v]) => v !== (iniziale[k] ?? null)));
       if (Object.keys(delta).length) await updateOpp.mutateAsync({
-        id: opportunity.id, ...delta, aggiornamentoAtteso: versioneScheda.current, statoAtteso: iniziale.status, faseAttesa: iniziale.stage_id,
+        id: opportunity.id, ...delta, baseAttesa: baseSalvataggio.current, aggiornamentoAtteso: baseSalvataggio.current.updated_at, statoAtteso: iniziale.status, faseAttesa: iniziale.stage_id,
       });
       onOpenChange(false);
       return;
@@ -717,7 +722,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
       // Spostamento in un'altra pipeline: senza questo la fase cambierebbe ma
       // l'opportunità resterebbe agganciata alla pipeline vecchia.
       ...(canMoveOpportunity && pipelineId && pipelineId !== opportunity.pipeline_id ? { pipeline_id: pipelineId } : {}),
-      ...(canSeeValue ? { value: numericValue } : {}),
+      ...(canSeeValue && numericValue !== Number(iniziale.value ?? 0) ? { value: numericValue } : {}),
       source: source || null,
       ...(canAssignOpportunity ? { assigned_to: assignedTo || null, follower_id: followerId || null, call_center_id: callCenterId || null } : {}),
       company_name: companyName || null,
@@ -743,9 +748,9 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
       delta.lost_reason = motivoDettaglio;
     }
     if (Object.keys(delta).length) {
-      await updateOpp.mutateAsync({ id: opportunity.id, ...delta, aggiornamentoAtteso: versioneScheda.current, ...versione.current });
+      const esito = await updateOpp.mutateAsync({ id: opportunity.id, ...delta, baseAttesa: baseSalvataggio.current, aggiornamentoAtteso: baseSalvataggio.current.updated_at, ...versione.current });
       // Se la sincronizzazione dei tag fallisce, un secondo tentativo parte dallo stato confermato.
-      versioneScheda.current = undefined;
+      baseSalvataggio.current = { ...baseSalvataggio.current, ...delta, updated_at: esito?.updated_at };
       versione.current = { statoAtteso: status, faseAttesa: stageId };
       void queryClient.invalidateQueries({queryKey:["sales-os"]});
     }
@@ -911,7 +916,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
         {dataAzione && " · "+(dataAzione===oggi?tr("Oggi"):dataAzione.split("-").reverse().join("/"))}
         {orario && " "+tr("alle")+" "+orario}
       </div>
-      <strong className="break-words">{richiamo(azione)?[fullName,azione.split(" · ")[2] && tr("Chi richiama")+" · "+azione.split(" · ")[2]].filter(Boolean).join("  /  "):azione || impegni[0]?.titolo || tr("Nessuna attività pianificata")}</strong>
+      <strong className="break-words">{richiamo(azione)?[fullName,azione.split(" · ")[2] && tr("Chi richiama")+" · "+azione.split(" · ")[2]].filter(Boolean).join("  /  "):azione || impegni[0]?.titolo || (vedeAttivita && erroreCompiti ? tr("Attività non disponibili") : vedeAttivita && caricaCompiti ? tr("Caricamento attività…") : tr("Nessuna attività pianificata"))}</strong>
     </div>
     {!azione && impegni[0] && <Button variant="outline" size="sm" className={impegni[0].data && impegni[0].data<oggi?"text-destructive":"text-primary"} onClick={()=>setTab(impegni[0].tab)}>
       {tr("Apri")}{impegni[0].data && " · "+impegni[0].data.split("-").reverse().join("/")}
@@ -1451,10 +1456,9 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                       </div>
                       </div>)}
                       {puoGestire && <Button size="sm" variant="outline" disabled={definizioni.isLoading||definizioni.isError} onClick={()=>setModello(true)}><Settings2 className="h-4 w-4"/>{tr("Modelli e campi")}</Button>}
-                      <details className="space-y-3"><summary className="cursor-pointer font-medium text-sm">{tr("Azienda, provenienza e appunti")}</summary>
-                      {/* Mobile no: azienda, fonte, etichette e campi personalizzati sono da scrivania;
-                          gli appunti hanno la loro scheda. */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-sm:hidden">
+                      <details className="space-y-3" open={!!(iniziale.company_name || iniziale.source || iniziale.tags?.length) || undefined}><summary className="cursor-pointer font-medium text-sm">{tr("Azienda, provenienza e appunti")}</summary>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="space-y-1">
                           <Label className="text-xs text-muted-foreground">{tr("Nome dell'azienda")}</Label>
                           <Input disabled={!canEditOpportunity} value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="h-10 sm:h-8 text-sm" />
@@ -1465,12 +1469,12 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                         </div>
                       </div>
 
-                      <div className="space-y-1 max-sm:hidden">
+                      <div className="space-y-1">
                         <Label className="text-xs text-muted-foreground">{tr("Etichette")}</Label>
                         <fieldset disabled={!canEditOpportunity}><TagSelector selectedTags={oppTags} onTagsChange={v => { if (canEditOpportunity) setOppTags(v); }} /></fieldset>
                       </div>
 
-                      <div className="space-y-1 max-sm:hidden">
+                      <div className="space-y-1">
                         <Label className="text-xs text-muted-foreground">{tr("Appunti")}</Label>
                         {/* Un posto solo (23/09/2026): gli appunti della sezione
                             «Appunti». Qui se ne vede l'ultimo e un clic porta a
@@ -1689,7 +1693,8 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                   {pertinenti.length < totaleNote && <Button variant="outline" size="sm" onClick={()=>setTuttoStorico(v=>!v)}>
                     {tuttoStorico ? tr("Nascondi le altre opportunità") : tr("Mostra anche gli appunti delle altre opportunità")}
                   </Button>}
-                  {elencate.length === 0 ? (
+                  {erroreNote && <div role="alert">{tr("Appunti non disponibili")} <Button variant="outline" size="sm" onClick={()=>void rileggiNote()}>{tr("Riprova")}</Button></div>}
+                  {caricaNote ? <p role="status">{tr("Caricamento appunti…")}</p> : erroreNote && !elencate.length ? null : elencate.length === 0 ? (
                     <p className="text-sm text-muted-foreground text-center py-6 max-sm:py-3 max-sm:text-[13px]">{tr("Nessun appunto")}</p>
                   ) : (
                     <div className="space-y-3">
@@ -1867,7 +1872,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
     {dialogo && canEditOpportunity && contattoStabile && companyId && <EsitoOpportunita modo={dialogo.modo} azienda={companyId} opportunita={opportunity.id} contatto={opportunity.contact_id}
       nome={fullName} telefono={contactPhone} azione={dialogo.azione} data={dialogo.data} preferenza={preferenza} incaricati={nomiStaff}
       proposto={callCenterId || assignedTo || user?.id || ""} chiudi={()=>setDialogo(null)}
-      conferma={(next_action,next_action_date)=>{versioneScheda.current=undefined;setUltimaAzione({next_action,next_action_date});setDialogo(null)}}/>}
+      conferma={(next_action,next_action_date)=>{baseSalvataggio.current={...baseSalvataggio.current,next_action,next_action_date};setUltimaAzione({next_action,next_action_date});setDialogo(null)}}/>}
     {isPlatformCrm && (
       <ConvertiClienteServizioDialog
         opportunity={{ ...opportunity, product_line_id: productLineId, package_id: packageId }}

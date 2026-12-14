@@ -193,11 +193,13 @@ export function LinkedTasks({
         if (oppRes.error) throw oppRes.error;
 
         // Find the contact_id from the opportunity
-        const { data: opp } = await supabase
+        const { data: opp, error: erroreScheda } = await supabase
           .from("marketing_opportunities")
           .select("contact_id")
           .eq("id", opportunityId)
+          .eq("company_id", companyId)
           .maybeSingle();
+        if (erroreScheda) throw erroreScheda;
 
         let contactTasks: any[] = [];
         if (opp?.contact_id) {

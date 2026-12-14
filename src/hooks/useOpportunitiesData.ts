@@ -1,3 +1,4 @@
+import { salvaOpportunita } from "@/lib/salvaOpportunita";
 import { enrichCommercialOpportunities } from '@/lib/commercial/api';
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -688,21 +689,27 @@ export function useUpdateOpportunity() {
   const permissions = usePermissions();
 
   return useMutation({
-    mutationFn: async ({ id, statoAtteso, faseAttesa, aggiornamentoAtteso, ...data }: { id: string; [key: string]: any }) => {
+    mutationFn: async ({ id, statoAtteso, faseAttesa, aggiornamentoAtteso, baseAttesa, ...data }: { id: string; [key: string]: any }) => {
       if (!companyId) throw new Error("Azienda non selezionata");
       if (!canEditOpportunities(permissions)) throw new Error("Non hai i permessi per modificare opportunità");
       validateOpportunityPayload(data);
-      let richiesta = supabase
-        .from("marketing_opportunities")
-        .update({ ...data, updated_at: new Date().toISOString() })
-        .eq("id", id)
-        .eq("company_id", companyId).is("deleted_at", null);
-      if (aggiornamentoAtteso) richiesta = richiesta.eq("updated_at", aggiornamentoAtteso);
-      if (statoAtteso) richiesta = richiesta.eq("status", statoAtteso);
-      if (faseAttesa) richiesta = richiesta.eq("stage_id", faseAttesa);
-      const {data: riga, error} = await richiesta.select("id").maybeSingle();
-      if (error) throw error;
-      if (!riga) throw new Error("Scheda cambiata o non più modificabile. Riaprila per controllare i dati.");
+      return salvaOpportunita({ ...baseAttesa, updated_at: aggiornamentoAtteso }, data, async versione => {
+        let richiesta = supabase.from("marketing_opportunities")
+          .update({ ...data, updated_at: new Date().toISOString() })
+          .eq("id", id).eq("company_id", companyId).is("deleted_at", null)
+          .eq("updated_at", versione);
+        if (statoAtteso) richiesta = richiesta.eq("status", statoAtteso);
+        if (faseAttesa) richiesta = richiesta.eq("stage_id", faseAttesa);
+        const { data: riga, error } = await richiesta.select("id,updated_at").maybeSingle();
+        if (error) throw error;
+        return riga;
+      }, async colonne => {
+        const { data: riga, error } = await supabase.from("marketing_opportunities")
+          .select(colonne.join(",")).eq("id", id).eq("company_id", companyId).is("deleted_at", null)
+          .maybeSingle();
+        if (error) throw error;
+        return riga as unknown as Record<string, unknown> | null;
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.opportunities.all });

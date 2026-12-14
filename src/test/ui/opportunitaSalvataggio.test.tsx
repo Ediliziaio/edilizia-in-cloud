@@ -204,3 +204,15 @@ it("separa anagrafica, opportunità e azienda e salva solo il campo modificato",
  expect(x.condivisi).toHaveBeenCalledWith([{contact_id:"c",field_id:"a",value:"Milano Sud"}],{onConflict:"contact_id,field_id"});
  expect(x.cf).not.toHaveBeenCalled();
 });
+
+it("un aggiornamento dal registro mantiene la versione originale e la modifica in corso",async()=>{
+ const iniziale={...record,updated_at:"v1"};
+ const vista=render(popup(iniziale));
+ fireEvent.click(screen.getByRole("button",{name:"Segna come vinta"}));
+ vista.rerender(popup({...iniziale,updated_at:"v2"} as typeof iniziale));
+ salva();
+ await waitFor(()=>expect(x.opp).toHaveBeenCalledOnce());
+ expect(x.opp.mock.calls[0][0]).toMatchObject({
+   aggiornamentoAtteso:"v1",baseAttesa:{updated_at:"v1",stage_id:"s"},stage_id:"v",status:"won"
+ });
+});
