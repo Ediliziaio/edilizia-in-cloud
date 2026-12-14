@@ -1,3 +1,4 @@
+import { scriviRiparto } from "@/lib/orders/generali/salvaRiparto";
 // src/hooks/useGeneralePiano.ts
 // Il piano economico della commessa generale: versioni, voci, reale (abbinato alle voci
 // in SQL), unità e fotografie; i salvataggi. I conti stanno in pianoConti.ts.
@@ -253,10 +254,7 @@ export function useGeneralePianoNumeri(riepilogo: RiepilogoGenerale | undefined,
   return {
     salvaRiparto: async (criteri: NonNullable<VersionePiano["criteri"]>) => {
       if (!inVista?.criteri || inVista.stato !== "bozza" || !generaleId) throw new Error("Bozza non disponibile.");
-      const { error } = await db.rpc("generale_riparto_residui", {
-        p_generale: generaleId, p_versione: inVista.id, p_prima: inVista.criteri, p_criteri: criteri,
-      });
-      if (error) throw new Error("Riparto non salvato. Verifica i permessi e ricarica la bozza.");
+      await scriviRiparto(db, effectiveCompany?.id, generaleId, inVista.id, inVista.criteri, criteri);
       const ultimo = await versioni.refetch();
       if (ultimo.isError) throw new Error("Riparto scritto. Ricarica per aggiornare la tabella.");
     },

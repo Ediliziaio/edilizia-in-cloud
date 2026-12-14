@@ -2,7 +2,7 @@ import type { Movimento } from "@/lib/orders/generali/investitoriConti";
 import { movimentoPrevisto } from "@/lib/orders/generali/movimentiFonti";
 import { useState } from "react";
 import type { ForecastMovement } from "@/lib/finance/forecastLedger";
-import { previsione13Settimane } from "@/lib/orders/generali/decisioniOperazione";
+import { cassaSemestre, previsione13Settimane } from "@/lib/orders/generali/decisioniOperazione";
 import { euroPreciso } from "../unita/aspetto";
 
 const dataIt = (iso: string) => iso.split("-").reverse().join("/");
@@ -11,6 +11,7 @@ const euro = (cent: number) => euroPreciso(cent / 100);
 export function OrizzonteCassa({ oggi, previsti, ritardo, avvisi, fonti = [] }: {
   oggi: string; previsti: ForecastMovement[]; ritardo: number; avvisi: boolean; fonti?: Movimento[];
 }) {
+  const [semestre, estendi] = useState(false);
   const [iniziale, cambia] = useState("0");
   const [includi, simula] = useState(false);
   const conFonti = fonti.some(f => f.tipo !== "accollo" && movimentoPrevisto(f, oggi));
@@ -20,6 +21,7 @@ export function OrizzonteCassa({ oggi, previsti, ritardo, avvisi, fonti = [] }: 
   const p = previsione13Settimane(oggi, previsti, valido ? saldo : 0, ritardo, scenario ? fonti : []);
   const parziale = avvisi || p.esclusi > 0;
   const movimenti = p.giorni.filter(g => g.entrate || g.uscite || g.finanziamenti);
+  const sei = semestre && valido ? cassaSemestre(oggi, previsti, saldo, ritardo, scenario ? fonti : []) : null;
   return <details className="rounded-lg border bg-card p-3 text-sm">
     <summary className="cursor-pointer font-medium">Cassa a 13 settimane · {scenario && "Con fonti previste · "}{parziale || !valido ? "Dati da verificare" :
       p.picco ? `Scoperto massimo ${euro(p.scoperto)} il ${dataIt(p.picco)}` : "Nessuno scoperto sui flussi inseriti"}</summary>
@@ -46,5 +48,21 @@ export function OrizzonteCassa({ oggi, previsti, ritardo, avvisi, fonti = [] }: 
           </tr>)}</tbody>
         </table></div>}
     </>}
+    <details className="mt-3 border-t pt-3" onToggle={e=>estendi(e.currentTarget.open)}>
+      <summary className="cursor-pointer font-medium">Estendi al mese corrente e ai cinque successivi</summary>
+      {sei && <div className="mt-2 space-y-2">
+        <p className="text-xs text-muted-foreground">Dal {dataIt(oggi)} al {dataIt(sei.giorni[sei.giorni.length-1].data)}. Solo flussi disponibili, arretrati riportati a oggi. Il minimo giornaliero evidenzia scoperti anche se il mese chiude in positivo.</p>
+        {avvisi || sei.esclusi ? <p role="status">Proiezione parziale. Controlla prima i movimenti esclusi.</p> :
+          <p className="font-medium">{sei.picco ? "Scoperto massimo " + euro(sei.scoperto) + " il " + dataIt(sei.picco) : "Nessuno scoperto sui flussi inseriti nel semestre"}</p>}
+        <div className="overflow-auto"><table aria-label="Cassa nei sei mesi" className="w-full whitespace-nowrap text-right text-xs tabular-nums">
+          <thead><tr><th className="text-left">Mese</th><th>Entrate</th><th>Uscite</th>{scenario && <th>Fonti nette</th>}<th>Minimo giornaliero</th><th>Saldo finale</th></tr></thead>
+          <tbody>{sei.mesi.map(m=><tr key={m.data} className="border-t">
+            <th className="py-2 text-left font-normal">{m.data.split("-").reverse().join("/")}</th>
+            <td>{euro(m.entrate)}</td><td>{euro(m.uscite)}</td>{scenario && <td>{euro(m.finanziamenti)}</td>}
+            <td className={m.minimo<0?"font-semibold text-destructive":""}>{euro(m.minimo)}</td><td>{euro(m.saldo)}</td>
+          </tr>)}</tbody>
+        </table></div>
+      </div>}
+    </details>
   </details>;
 }

@@ -27,8 +27,31 @@ const giornoMs = 86400000;
 
 /** Orizzonte mobile di 91 giorni. Flussi in centesimi, senza includere le fonti di finanziamento. */
 export function previsione13Settimane(oggi: string, flussi: readonly Flusso[], saldo: number, ritardoMesi: number, fonti: readonly Movimento[] = []) {
+  return proietta(oggi, flussi, saldo, ritardoMesi, fonti, 91);
+}
+
+/** Dal giorno corrente alla fine del sesto mese di calendario, primo mese incluso. */
+export function cassaSemestre(oggi: string, flussi: readonly Flusso[], saldo: number, ritardoMesi: number, fonti: readonly Movimento[] = []) {
+  const d = new Date(oggi);
+  const fine = Date.UTC(d.getUTCFullYear(), d.getUTCMonth()+6, 1);
+  const p = proietta(oggi, flussi, saldo, ritardoMesi, fonti, (fine-d.getTime())/giornoMs);
+  const mesi = new Map<string,{data:string;entrate:number;uscite:number;finanziamenti:number;saldo:number;minimo:number}>();
+  for (const g of p.giorni) {
+    const data = g.data.slice(0,7);
+    const m = mesi.get(data) ?? {data,entrate:0,uscite:0,finanziamenti:0,saldo:0,minimo:g.saldo};
+    m.entrate += g.entrate;
+    m.uscite += g.uscite;
+    m.finanziamenti += g.finanziamenti;
+    m.saldo = g.saldo;
+    m.minimo = Math.min(m.minimo,g.saldo);
+    mesi.set(data,m);
+  }
+  return {...p,mesi:[...mesi.values()]};
+}
+
+function proietta(oggi:string, flussi:readonly Flusso[], saldo:number, ritardoMesi:number, fonti:readonly Movimento[], durata:number) {
   const inizio = Date.parse(oggi);
-  const giorni = Array.from({length: 91}, (_, i) => ({
+  const giorni = Array.from({length: durata}, (_, i) => ({
     data: giorno(inizio + i * giornoMs), entrate: 0, uscite: 0, finanziamenti: 0, saldo: 0,
   }));
   let esclusi = 0, stimati = 0;

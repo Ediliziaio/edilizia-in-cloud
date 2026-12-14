@@ -3,7 +3,7 @@ import { leggiUnita } from "@/lib/orders/generali/pianoLettura";
 import { calcolaIpotesi, ipotesiDiPartenza, vociPiano } from "@/lib/orders/generali/simulatore";
 import { operazioneDaIpotesi } from "@/lib/orders/generali/simulatoreOperazione";
 import { calcolaPianoEconomico, ripartisciCostiComuni } from "@/lib/orders/generali/pianoConti";
-import { previsione13Settimane, sogliaVendita } from "@/lib/orders/generali/decisioniOperazione";
+import { cassaSemestre, previsione13Settimane, sogliaVendita } from "@/lib/orders/generali/decisioniOperazione";
 import { describe, expect, it } from "vitest";
 import {
   bloccoCambioStato, errorePagamentoUnita, erroriCambioStato, etichettaPiano, leggiElencoUnita, ordinePiano, prezzoProposto,
@@ -55,7 +55,7 @@ const mov = (tipo: MovimentoUnita["tipo"], importo: number | null, id = `${tipo}
 
 const permessi = { importi: true, costi: true, margini: true, modifica: true };
 const elenco = (lista: UnitaGenerale[], over: Partial<ElencoUnita> = {}): ElencoUnita => ({
-  modello: "sviluppo", costiGenerale: 0, unita: lista, permessi, ...over,
+  modello: "sviluppo", costiGenerale: 0, unita: lista, permessi: { ...permessi }, ...over,
 });
 
 describe("lettura dell'elenco", () => {
@@ -471,4 +471,25 @@ it("controlla prenotazioni, rinvii e permute senza sommare la madre divisa o sve
   expect(v[2].azioni.join()).toContain("superiori al prezzo");
   e.permessi.importi = false;
   expect(verificheVendite(e, "2026-01-31")[2].saldo).toBeNull();
+});
+
+it("calcola sei mesi di calendario con saldo minimo inframensile e ritardo oltre orizzonte",()=>{
+  const pagamento = {id:"p",date:"2027-05-04",direction:"out" as const,cents:10000,estimated:false};
+  const incasso = {...pagamento,id:"i",date:"2027-05-31",direction:"in" as const,cents:15000};
+  const dati = [pagamento,incasso,{...pagamento,id:"x",date:"2027-06-01"}];
+  const p = cassaSemestre("2026-12-14",dati,1000,0);
+  expect(p.mesi).toHaveLength(6);
+  expect(p.mesi[5]).toMatchObject({data:"2027-05",minimo:-9000,saldo:6000});
+  expect(p.picco).toBe("2027-05-04");
+  expect(cassaSemestre("2026-12-14",dati,1000,1).mesi[5].saldo).toBe(-9000);
+});
+
+it("distingue rogiti urgenti, saldi aperti e clienti da richiamare",()=>{
+  const dati = elenco([
+    unita({stato:"compromesso",rogitoPrevisto:"2026-12-14"}),
+    unita({stato:"rogitata",rogito:100000}),
+    unita({stato:"compromesso",rogitoPrevisto:"2026-12-28"}),
+    unita({stato:"prenotata",dataPrenotazione:"2026-11-14"}),
+  ]);
+  expect(verificheVendite(dati,"2026-12-14").map(v=>v.priorita)).toEqual([0,1,2,3]);
 });

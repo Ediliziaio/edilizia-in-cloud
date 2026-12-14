@@ -153,3 +153,16 @@ it("include una tranche solo su richiesta e solo con permesso sui margini", () =
   vista.rerender(pagina(false));
   expect(screen.queryByLabelText(/Simula anche/)).toBeNull();
 });
+
+it("estende le scadenze a sei mesi senza perdere il saldo iniziale simulato",async()=>{
+  vi.useFakeTimers({toFake:["Date"]});
+  vi.setSystemTime(new Date("2026-11-11T10:00:00Z"));
+  m.compensa = true;
+  render(<CassaScadenze riepilogo={{ generale:{id:"g"},permessi:{margini:true} } as RiepilogoGenerale} />);
+  fireEvent.click(screen.getByText(/Cassa a 13 settimane/));
+  fireEvent.change(screen.getByLabelText(/Saldo iniziale simulato/),{target:{value:"45"}});
+  fireEvent.click(screen.getByText(/Estendi al mese corrente/));
+  const tabella = await screen.findByRole("table",{name:"Cassa nei sei mesi"});
+  expect(within(tabella).getAllByRole("row")).toHaveLength(7);
+  expect(within(tabella).getByRole("row",{name:/04\/2027/})).toHaveTextContent(/5\s*€/);
+});

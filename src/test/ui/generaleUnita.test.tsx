@@ -593,3 +593,19 @@ it("non mostra le simulazioni agli utenti senza accesso ai margini", () => {
   disegna(false);
   expect(screen.queryByText("Simula il prezzo minimo di vendita")).toBeNull();
 });
+
+it("filtra le verifiche di vendita senza alterare la lista delle unità",()=>{
+  m.elenco=elencoPieno();
+  m.elenco.unita[1].rogitoPrevisto="2020-05-01";
+  m.elenco.unita[3].dataPrenotazione="2020-01-02";
+  disegna();
+  const titolo=screen.getByText(/Vendite da seguire/);
+  fireEvent.click(titolo);
+  const agenda=within(titolo.closest("details")!);
+  fireEvent.click(agenda.getByText(/Clienti da ricontattare/));
+  expect(agenda.getByText("A4")).toBeVisible();
+  expect(agenda.queryByText("A2")).toBeNull();
+  fireEvent.click(agenda.getByText(/Rogiti oggi o scaduti/));
+  expect(agenda.getByText("A2")).toBeVisible();
+  expect(agenda.queryByText("A4")).toBeNull();
+});

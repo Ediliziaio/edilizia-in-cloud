@@ -43,6 +43,11 @@ export function verificheVendite(elenco: ElencoUnita, oggi: string, documenti?: 
       if (saldo != null && saldo > 0) azioni.push("Controlla saldo da incassare");
     }
     if (saldo != null && saldo < 0) azioni.push("Versamenti e permute superiori al prezzo");
-    return { id: u.orderId, nome: [u.edificio, u.sigla].filter(Boolean).join(" · "), stato: u.stato, azioni, saldo };
+    const rogito = u.stato === "compromesso" && u.rogitoPrevisto ? giorniTra(oggi,u.rogitoPrevisto) : null;
+    const attesa = u.stato === "prenotata" && u.dataPrenotazione ? giorniTra(u.dataPrenotazione,oggi) : null;
+    const priorita = rogito != null && rogito <= 0 ? 0
+      : u.stato === "rogitata" && saldo != null && saldo > 0 ? 1
+      : rogito != null && rogito <= 14 ? 2 : attesa != null && attesa >= 30 ? 3 : 4;
+    return { priorita, giorni: rogito ?? -(attesa ?? 0), id: u.orderId, nome: [u.edificio, u.sigla].filter(Boolean).join(" · "), stato: u.stato, azioni, saldo };
   });
 }

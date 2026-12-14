@@ -97,6 +97,7 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
   const [schedaUnita, setSchedaUnita] = useState("vendita");
   const [serie, setSerie] = useState(false);
   const [caricaFile, setCaricaFile] = useState(false);
+  const [priorita, filtraPriorita] = useState("tutte");
   const [oggi, setOggi] = useState(false);
   const [iva, setIva] = useState("scheda");
   const [riordina, setRiordina] = useState(false);
@@ -181,7 +182,10 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
   const ordinate = vista === "tabella"
     ? ordinaPer([...filtrate].sort(ordineTabella), ordinamento, ordineEconomico)
     : raggruppaTabellone(filtrate).flatMap(e => e.piani.flatMap(p => p.unita));
-  const controlli = verificheVendite({ ...e, unita: filtrate }, oggiLocale()).filter(r => r.azioni.length);
+  const controlli = verificheVendite({ ...e, unita: filtrate }, oggiLocale()).filter(r => r.azioni.length)
+    .sort((a,b)=>a.priorita-b.priorita || a.giorni-b.giorni);
+  const gruppiAzioni = ["Rogiti oggi o scaduti","Saldi dopo il rogito","Rogiti entro 14 giorni","Clienti da ricontattare","Altre verifiche"];
+  const gruppo = controlli.some(c=>String(c.priorita)===priorita) ? priorita : "tutte";
   const dimensione = Number(parametri.get("righe-unita"));
   // Il tabellone sta su una pagina sola finché le caselle sono una schermata ragionevole: a pagine,
   // su Via Callimaco 28 due unità da 300 mila euro finivano a pagina 2 dietro 19 posti auto.
@@ -319,7 +323,16 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
       {controlli.length > 0 && <details className="rounded-lg border bg-card p-3 text-sm">
         <summary className="cursor-pointer font-medium">Vendite da seguire · {controlli.length}</summary>
         <p className="my-2 text-xs text-muted-foreground">Prenotazioni da almeno 30 giorni e rogiti entro 14 giorni sono promemoria interni. Nessuna scadenza contrattuale viene modificata.</p>
-        <ul className="max-h-72 divide-y overflow-auto">{controlli.map(c => <li key={c.id}>
+        <div className="mb-2 flex flex-wrap gap-2">
+          {["tutte","0","1","2","3","4"].map(k=>{
+            const n = k==="tutte" ? controlli.length : controlli.filter(c=>String(c.priorita)===k).length;
+            return n>0 && <button type="button" key={k} aria-pressed={gruppo===k} onClick={()=>filtraPriorita(k)}
+              className={cn("rounded-md border px-2 py-1 text-xs",gruppo===k && "border-primary bg-primary/5 text-primary")}>
+              {k==="tutte" ? "Tutte" : gruppiAzioni[Number(k)]} · {n}
+            </button>;
+          })}
+        </div>
+        <ul className="max-h-72 divide-y overflow-auto">{controlli.filter(c=>gruppo==="tutte" || String(c.priorita)===gruppo).map(c => <li key={c.id}>
           <button type="button" className="w-full py-2 text-left hover:underline" onClick={() => setAperta(c.id)}>
             <strong>{c.nome}</strong> · {c.azioni.join(" · ")}
           </button>
