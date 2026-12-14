@@ -1,3 +1,4 @@
+import { PrimaNotaConsulente } from "./PrimaNotaConsulente";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
@@ -80,5 +81,7 @@ export function ControlloPaghe({ companyId, anno, mese, righe }: {
       <p role="alert">Dettaglio incompleto o diverso dai cedolini. Controlla gli originali. <Button variant="link" onClick={() => void dettaglio.refetch()}>Riprova</Button></p> :
       dettaglio.data && <p>Trattenute da voci {valore(dettaglio.data.voci)} · Addizionali {valore(dettaglio.data.addizionali)} · Arrotondamenti netti {valore(dettaglio.data.precedente - dettaglio.data.attuale)}</p>}
     <p className="text-xs text-muted-foreground">Confronto tra i dati visibili del mese e questo singolo F24. Se ci sono più modelli, verifica anche gli altri versamenti.</p>
+  <PrimaNotaConsulente key={[companyId,anno,mese,righe[0]?.id].join("-")} companyId={companyId} anno={anno} mese={mese} righe={righe}
+      netti={paghe.reduce((s,p)=>s+(p.netto==null?NaN:Math.round(p.netto*100)),0)} />
   </section>;
 }
