@@ -200,7 +200,7 @@ Deno.serve(async (req) => {
       if (precedente.length !== originale.length || !precedente.every((byte, i) => byte === originale[i])) return json({ error: "Stesso numero e data, ma il file è diverso: verifica i documenti." }, 409);
       return json({ success: true, duplicate: true, id: esistenti[0].id, ids: esistenti.map((f) => f.id) });
     }
-    const riferimentoOriginale = await archiviaOriginaleEmessa(supabase, company_id, originale);
+    const riferimentoOriginale = await archiviaOriginaleEmessa(supabase, company_id, originale, base64 ? corpo.nome_originale : undefined);
     const documenti = fatture.map((f, indice) => ({
       documento: {
         company_id, document_type: f.documentType, status: "issued", invoice_number: f.numero,

@@ -72687,6 +72687,12 @@ export type Database = {
           },
         ]
       }
+      nomi_xml_importati: {
+        Row: { invoice_id: string; company_id: string; sha256: string; nome: string }
+        Insert: { invoice_id: string; company_id: string; sha256: string; nome: string }
+        Update: { nome?: string }
+        Relationships: []
+      }
       invoices: {
         Row: {
           bank_iban: string | null
@@ -72719,6 +72725,7 @@ export type Database = {
           external_status: string | null
           external_sync_at: string | null
           external_tax_summary: Json
+          external_xml_body_index: number | null
           external_xml_url: string | null
           footer_text: string | null
           id: string
@@ -72781,6 +72788,7 @@ export type Database = {
           external_status?: string | null
           external_sync_at?: string | null
           external_tax_summary?: Json
+          external_xml_body_index?: number | null
           external_xml_url?: string | null
           footer_text?: string | null
           id?: string
@@ -72843,6 +72851,7 @@ export type Database = {
           external_status?: string | null
           external_sync_at?: string | null
           external_tax_summary?: Json
+          external_xml_body_index?: number | null
           external_xml_url?: string | null
           footer_text?: string | null
           id?: string

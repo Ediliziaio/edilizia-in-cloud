@@ -37,6 +37,14 @@ export async function leggiOriginaleEmessa(ref: string, companyId: string) {
   }
   if (file.size > MAX_FILE) throw new Error("File originale troppo grande.");
   const bytes = new Uint8Array(await file.arrayBuffer());
+  if ("percorso" in riferimento && /^[a-f0-9-]{36}\.xml(?:\.p7m)?$/i.test(nome)) {
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+    const sha = Array.from(digest, b => b.toString(16).padStart(2, "0")).join("");
+    const { data, error } = await supabase.from("nomi_xml_importati").select("nome")
+      .eq("company_id", companyId).eq("sha256", sha).maybeSingle();
+    if (error) throw new Error("Impossibile verificare il nome originale. Riprova.");
+    if (data?.nome) nome = data.nome;
+  }
   const xml = xmlDaFile(bytes);
   if (!xml) throw new Error("Il file non contiene una fattura XML leggibile.");
   const estratto = contenutoP7m(bytes);

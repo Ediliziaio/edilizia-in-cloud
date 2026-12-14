@@ -1,3 +1,6 @@
+import { toast } from "sonner";
+import { zipOriginaliSdi } from "@/lib/fatturazione/scaricaXml";
+import { scaricaFileOriginale } from "@/lib/fatturazione/originaleEmessaImportata";
 import { useContiDocumenti } from "@/hooks/useContiDocumenti";
 import { ContoDocumentoCella } from "@/components/fatturazione/ContoDocumentoCella";
 import { useMemo, useState } from "react";
@@ -92,6 +95,24 @@ export default function FattureEmesseImportate() {
     if (!q) return emesse;
     return emesse.filter((f) => [f.invoice_number, f.client_company_name, f.client_fiscal_code, f.client_vat_number, f.client_address, f.client_city, f.client_zip].filter(Boolean).join(" ").toLowerCase().includes(q));
   }, [data, cerca, soloSenzaIncasso, senzaIncasso]);
+  const [progresso, setProgresso] = useState<number | null>(null);
+  const esporta = async () => {
+    if (!companyId || progresso !== null) return;
+    setProgresso(0);
+    try {
+      let mancanti = 0;
+      const righe = filtrate.map(f => ({ id: f.id, numero: f.invoice_number, origine: "importata", senzaFile: !f.external_xml_url, data_emissione: f.issue_date ?? "" }));
+      const zip = await zipOriginaliSdi(righe, companyId, (fatti, esclusi) => {
+        setProgresso(fatti);
+        mancanti = esclusi;
+      });
+      scaricaFileOriginale(zip, "Emesse-importate-" + new Date().toISOString().slice(0, 10) + ".zip");
+      if (mancanti) toast.warning(t("{n} originali non disponibili. Elenco nello ZIP.", { n: String(mancanti) }));
+      else toast.success(t("ZIP degli originali pronto"));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("Esportazione non riuscita"));
+    } finally { setProgresso(null); }
+  };
   const mesi = useMemo(() => raggruppaPerMese(filtrate), [filtrate]);
   const totale = useMemo(() => mesi.reduce((s, m) => s + m.totale, 0), [mesi]);
   // Colonne a scelta e ordinamento col clic sulla testa, dentro ogni mese (07/12/2026).
@@ -121,6 +142,10 @@ export default function FattureEmesseImportate() {
             {t("Dati cliente, descrizioni e scadenze direttamente nell’elenco. Apri «Dettagli» per consultare tutte le righe e l’XML collegato.")}
           </p>
         </div>
+        <Button variant="outline" size="sm" disabled={progresso !== null || !filtrate.some(f => f.external_xml_url)} onClick={() => void esporta()}>
+          <FileCode className="mr-1.5 h-4 w-4" />
+          {progresso === null ? t("Scarica XML disponibili (ZIP)") + " · " + filtrate.filter(f => f.external_xml_url).length : progresso + " / " + filtrate.length}
+        </Button>
         <div className="relative ml-auto w-full sm:w-72">
           <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder={t("Numero, cliente, CF/P.IVA o indirizzo…")} aria-label={t("Cerca fatture importate")} className="h-9 pl-8" />

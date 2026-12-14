@@ -1274,3 +1274,6 @@ verify_jwt = false
 
 [functions.whatsapp-personale]
 verify_jwt = false
+
+[functions.originale-sdi]
+verify_jwt = false
