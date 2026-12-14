@@ -200,7 +200,7 @@ export function CalendarMonthView({
       return {
         label: event.busySlot.team_name
           ? `${event.busySlot.team_name} · ${event.busySlot.summary || t("impegno")}`
-          : event.busySlot.summary || t("Occupato (Google)"),
+          : event.busySlot.summary || t("Occupato"),
         color: event.busySlot.team_color || event.color,
       };
     }

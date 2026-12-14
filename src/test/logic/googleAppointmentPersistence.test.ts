@@ -337,3 +337,43 @@ describe("Production calendar wiring", () => {
 
 it('moves an updated Google booking by deleting the old mapping target before creating its new destination',async()=>{const x=database();const operations:string[]=[];const update=entryFunction('updateEvent','// ---- DELETE EVENT',{getSupabaseAdmin:()=>x.db,explicitBookingProvider:async()=>'google',risolviBersaglio:async()=>({ok:true,bersaglio:{conn:{id:'new-connection'},userId:'new-user',calendarId:'new-calendar'}}),calendarDestinationChanged,migrateCalendarDestination,deleteEvent:async()=>{operations.push('delete-old');return new Response(null,{status:204})},pushEvent:async()=>{operations.push('create-new');return new Response(null,{status:201})},json:Response.json});expect((await update('new-user','company','apt',{effectId:'lease',action:'update-event'})).status).toBe(201);expect(operations).toEqual(['delete-old','create-new']);});
 it('uses a fresh deterministic event generation after booking version changes, avoiding deleted-event tombstones',async()=>{expect(await googleAppointmentEventId('company','apt','2')).not.toBe(await googleAppointmentEventId('company','apt','1'));expect(await googleAppointmentEventId('company','apt','2')).toBe(await googleAppointmentEventId('company','apt','2'));});
+
+describe("Sincronizzazione Google isolata", () => {
+  it.each(["full", "busy_only"])("mantiene l'origine CRM al ritorno da Google, privacy %s", async (privacy) => {
+    const { db, state } = database();
+    state.rows.google_calendar_event_map = [];
+    const post = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) =>
+      response({ ...JSON.parse(String(init?.body)), etag: "prima" }));
+    const result = await insertGoogleAppointmentEvent(url, "test", { summary: "Sopralluogo" },
+      scope.companyId, "apt", post);
+    const sent = await result.json();
+    expect(sent.summary).toBe("Sopralluogo");
+    await saveGoogleAppointmentMapping(db, {
+      ...mapping, source: "crm", google_event_id: sent.id, etag: sent.etag,
+    });
+    const events = [
+      { ...sent, etag: "dopo", summary: "Sopralluogo aggiornato" },
+      { id: "personal", summary: "[CRM] Riservato", visibility: "private" },
+      { id: "confidential", summary: "Riservato", visibility: "confidential" },
+      { id: "new", etag: "nuovo", summary: "Riunione esterna" },
+    ];
+    const reconcile = entryFunction("reconcileCalendario", "// ---- RECONCILE PRIMARY", {
+      listGoogleAppointmentEvents: async () => events,
+      loadGoogleAppointmentMappings: async () => structuredClone(state.rows.google_calendar_event_map),
+      isCrmOriginated: (event: { id: string }) => event.id === sent.id,
+      parseGoogleEventToCrmFields: (event: { summary: string }) => ({ title: event.summary, meetingProvider: "none" }),
+      applyGoogleAppointmentChange, importGoogleAppointment,
+      reconcileMissingGoogleAppointments: async () => 0,
+    });
+    const run = () => reconcile(db, "test", { event_privacy: privacy, import_google_events_to_crm: true },
+      scope.userId, scope.companyId, scope.calendarId, null, true);
+    const imports = privacy === "full" ? 1 : 0;
+    expect(await run()).toEqual({ created: imports, updated: 1, removed: 0 });
+    expect(await run()).toEqual({ created: 0, updated: 0, removed: 0 });
+    expect(state.rows.appointments.map(row => row.title)).toEqual(
+      imports ? ["Sopralluogo aggiornato", "Riunione esterna"] : ["Sopralluogo aggiornato"]);
+    expect(state.rows.google_calendar_event_map.map(row => row.source)).toEqual(
+      imports ? ["crm", "google"] : ["crm"]);
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+});
