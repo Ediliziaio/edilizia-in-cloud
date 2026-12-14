@@ -22,6 +22,11 @@ export class SaltTestDatabase {
   }
   from(table: string) { return new SaltQuery(this, table); }
   async rpc(name: string, args: Record<string, string>) {
+    if (name === "distyra_renew") {
+      const r = await this.pg.query<{value:number}>("select distyra_renew($1,$2,$3,$4,$5,$6,$7) as value",
+        [args.p_company,args.p_conn,args.p_old,args.p_new,args.p_start,JSON.stringify(args.p_accounts),args.p_expiry]);
+      return {data:r.rows[0].value,error:null as null};
+    }
     if (name === "saltedge_account_conflict") {
       const r = await this.pg.query<{ value: boolean }>("select saltedge_account_conflict($1,$2,$3) as value", [args.p_company, args.p_connection, args.p_iban]);
       return { data: r.rows[0].value, error: null as null };

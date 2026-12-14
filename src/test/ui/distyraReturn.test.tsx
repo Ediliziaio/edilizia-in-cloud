@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 vi.mock("@/components/tesoreria/BankAccountSelection",()=>({default:():null=>null}));
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useDistyraReturn } from "@/hooks/useDistyraReturn";
 import { invokeDistyra } from "@/lib/banking/distyra";
@@ -76,4 +76,17 @@ it("riprova il consenso in attesa e sincronizza una sola volta",async()=>{
   mount();
   await waitFor(()=>expect(state.toast.success).toHaveBeenCalled(),{timeout:4000});
   expect(state.invoke.mock.calls.map(([,o])=>o.body.action)).toEqual(["finalize","finalize","sync"]);
+});
+
+it("dopo il rinnovo apre Conti e banche eliminando i parametri del provider",async()=>{
+  state.invoke.mockResolvedValueOnce({data:{renewed:true,conti:1,connection_id:"conn"}})
+    .mockResolvedValueOnce({data:{movimenti:1}});
+  function Page(){
+    useDistyraReturn(state.company);
+    return <output>{useLocation().search}</output>;
+  }
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/azienda/tesoreria?bank_provider=distyra&dy=rif&renew=1"]}><Page /></MemoryRouter></QueryClientProvider>);
+  await screen.findByText("?tab=conti");
+  expect(state.invoke.mock.calls[0][1].body).toMatchObject({action:"finalize",renewal:true,state:"rif"});
+  expect(state.toast.success).toHaveBeenCalledWith("Consenso rinnovato e movimenti aggiornati.",{id:"toast"});
 });

@@ -18,6 +18,7 @@ beforeAll(async () => {
    create table bank_sync_settings(company_id uuid primary key,automatic_sync boolean);
    create table bank_sync_runs(id uuid primary key,company_id uuid,connection_id uuid,status text,started_at timestamptz,finished_at timestamptz,movements integer,error_message text);`);
   await db.pg.exec(await readFile("supabase/migrations/20290902090000_distyra_finestra_completa.sql", "utf8"));
+  await db.pg.exec(await readFile("supabase/migrations/20291214123000_distyra_rinnovo.sql", "utf8"));
   const source = ts.transpileModule(await readFile("supabase/functions/bank-distyra/index.ts", "utf8"), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   vm.runInNewContext(source, { exports: {}, Response, Request, URL, URLSearchParams, Date, Error, crypto, console, fetch: (...args: Parameters<typeof fetch>) => fetcher(...args),
     Deno: { serve: (h: typeof handler) => { handler = h; }, env: { get: () => "synthetic-only" } },
@@ -250,4 +251,46 @@ it("un riferimento estraneo non può autorizzare né rimuovere un tentativo",asy
   expect((await request()).status).toBe(500);
   expect((await request({action:"discard-attempt"})).status).toBe(500);
   expect((await db.pg.query("select status from bank_connections")).rows[0]).toMatchObject({status:"pending"});
+});
+
+describe("Rinnovo Distyra",()=>{
+  const account={account_id:"old",account_key:"key1",account_key_basis:"iban"};
+  const original={id:"remote",external_ref:"rif",aspsp_name:"UniCredit",bank_id:"uc",country:"IT",mode:"end_user",psu_type:"business",status:"expired"};
+  async function begin(){
+    provider([account]);
+    expect((await request()).status).toBe(200);
+    await db.pg.exec("update bank_connections set status='expired'; update bank_accounts set is_active=false");
+    fetcher.mockResolvedValueOnce(Response.json(original)).mockResolvedValueOnce(Response.json({url:"https://connect.distyra.com/example"}));
+    expect((await request({action:"renew"})).status).toBe(200);
+    const body=JSON.parse(String(fetcher.mock.calls.at(-1)?.[1]?.body));
+    expect(body.external_ref).toBe("rif");
+    expect(body.return_url).toBe("https://app.ediliziaincloud.com/azienda/tesoreria?bank_provider=distyra&dy=rif&tab=conti&renew=1");
+  }
+  function finish(key:string){
+    fetcher.mockResolvedValueOnce(Response.json({connections:[{...original,id:"new",status:"active",created_at:new Date(Date.now()+1000).toISOString()}]}))
+      .mockResolvedValueOnce(Response.json({accounts:[{...account,account_id:"changed",account_key:key}]}));
+    return request({renewal:true});
+  }
+  it("riusa id e selezione del conto anche dopo scadenza, senza duplicati",async()=>{
+    await begin();
+    const before=(await db.pg.query<{id:string}>("select id from bank_accounts")).rows[0];
+    const r=await finish("key1");
+    expect(await r.json()).toMatchObject({renewed:true,conti:1});
+    fetcher.mockResolvedValueOnce(Response.json({connections:[{...original,id:"new",status:"active"}]}))
+      .mockResolvedValueOnce(Response.json({accounts:[{...account,account_id:"changed"}]}));
+    expect((await request()).status).toBe(200);
+    expect((await db.pg.query("select id,external_account_id,is_active from bank_accounts")).rows).toEqual([{...before,external_account_id:"changed",is_active:false}]);
+    expect((await db.pg.query("select status,provider_connection_id from bank_connections")).rows).toEqual([{status:"linked",provider_connection_id:"new"}]);
+  });
+  it("non accetta il vecchio consenso, un'altra banca o un altro conto",async()=>{
+    await begin();
+    fetcher.mockResolvedValueOnce(Response.json({connections:[{...original,status:"active"},{...original,status:"active",bank_id:"other",id:"wrong",created_at:new Date(Date.now()+1000).toISOString()}]}));
+    expect((await request({renewal:true})).status).toBe(409);
+    expect((await finish("wrong")).status).toBe(409);
+    expect((await db.pg.query("select external_account_id from bank_accounts")).rows).toEqual([{external_account_id:"old"}]);
+  });
+  it("non avvia un rinnovo su un tentativo in attesa",async()=>{
+    expect((await request({action:"renew"})).status).toBe(409);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
 });

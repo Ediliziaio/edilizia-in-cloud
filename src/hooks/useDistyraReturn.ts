@@ -34,12 +34,15 @@ export function useDistyraReturn(companyId: string | null | undefined, onChanged
     if (!enabled || !companyId || inCorso.current || (params.has("bank_provider") && params.get("bank_provider") !== "distyra")) return;
     const rif = params.get("dy");
     const esplicito=params.get("bank_provider")==="distyra";
-    const id=riprendiTentativo(companyId);
+    const attempt=riprendiTentativo(companyId);
+    const id=attempt?.id;
+    const renewal=params.get("renew")==="1" || (!rif && attempt?.renewal);
     if (!esplicito && !id) return;
-    const pulisci = () => esplicito && setParams(attuali => {
+    const pulisci = () => setParams(attuali => {
       if (attuali.get("dy") !== rif) return attuali;
       const next = new URLSearchParams(attuali);
-      ["bank_provider", "dy", "status", "connection_id"].forEach(k => next.delete(k));
+      if (esplicito) ["bank_provider", "dy", "status", "connection_id","renew"].forEach(k => next.delete(k));
+      next.set("tab","conti");
       return next;
     }, { replace: true });
     if (!rif && !id) { toast.error("Collegamento non completato. Riprova da Collega conto."); pulisci(); return; }
@@ -55,7 +58,7 @@ export function useDistyraReturn(companyId: string | null | undefined, onChanged
           if (pausa) await new Promise(resolve=>setTimeout(resolve,pausa));
           if (azienda.current!==companyId) return;
           try {
-            conti = await invokeDistyra(companyId, {action:"finalize", ...(esplicito && rif ? {state:rif}:{connection_id:id})});
+            conti = await invokeDistyra(companyId, {action:"finalize", ...(renewal ? {renewal:true}:{}), ...(esplicito && rif ? {state:rif}:{connection_id:id})});
             break;
           } catch (e) {
             if (!(e instanceof ConsensoInAttesa) || pausa===7000) throw e;
@@ -63,13 +66,16 @@ export function useDistyraReturn(companyId: string | null | undefined, onChanged
         }
         if (azienda.current!==companyId) return;
         if (!conti?.conti) throw new Error("La banca sta ancora preparando i conti. Riprova senza ricollegare.");
+        if (renewal && !conti.renewed) throw new Error("Rinnovo non confermato.");
         let erroreMovimenti: string | null = null;
         const mov = await invokeDistyra(companyId, { action: "sync", connection_id: conti?.connection_id ?? undefined, state: esplicito ? rif : undefined }, { onScreen: true })
           // I conti sono collegati comunque: se i movimenti non arrivano subito si
           // riprendono al prossimo giro, senza far fallire il collegamento.
           .catch((e): null => { erroreMovimenti = e instanceof Error ? e.message : "Movimenti non ancora disponibili."; return null; });
         if (azienda.current!==companyId) return;
-        if (erroreMovimenti) toast.info(`Conto collegato (${conti.conti}). ${erroreMovimenti}`, { id: avviso });
+        if (conti.renewed && erroreMovimenti) toast.info(`Consenso rinnovato. ${erroreMovimenti}`,{id:avviso});
+        else if (conti.renewed) toast.success("Consenso rinnovato e movimenti aggiornati.",{id:avviso});
+        else if (erroreMovimenti) toast.info(`Conto collegato (${conti.conti}). ${erroreMovimenti}`, { id: avviso });
         else toast.success(`Conto collegato: ${conti.conti} conti, ${mov?.movimenti ?? 0} movimenti`, { id: avviso });
         BANKING_QUERY_KEYS.forEach(key => qc.invalidateQueries({ queryKey: [key] }));
         cambiato.current?.();

@@ -37,7 +37,7 @@ const GIORNI_DI_SICUREZZA = 7;
 const ISTITUTO_IGNOTO = "distyra-da-scegliere";
 
 // Il link può essere usato più volte. Un tentativo recente non deve nascondere un consenso attivo.
-async function cercaConsenso(rif: string, id?: string | null) {
+async function cercaConsenso(rif: string, id?: string | null, renewal?: { requested_at:string; bank_id:string|null; bank_name:string }) {
   const filtro = new URLSearchParams({ external_ref: rif });
   let nome: string | null = null;
   for (let pagina=0; pagina<10; pagina++) {
@@ -52,7 +52,9 @@ async function cercaConsenso(rif: string, id?: string | null) {
     const recente = elenco.connections.find((c: Record<string,unknown>) => c.external_ref === rif && (!id || id === c.id));
     nome ??= testo(recente?.aspsp_name);
     const attiva = elenco.connections.find((c: Record<string,unknown>) =>
-      c.external_ref === rif && c.status === "active" && (!id || id === c.id));
+      c.external_ref === rif && c.status === "active" && (!id || id === c.id)
+      && (!renewal || (Date.parse(String(c.created_at)) >= Date.parse(renewal.requested_at)
+        && (renewal.bank_id ? c.bank_id === renewal.bank_id : c.aspsp_name === renewal.bank_name))));
     if (attiva) return { attiva, nome };
     if (!elenco.next_cursor) return { attiva: null, nome };
     filtro.set("cursor", String(elenco.next_cursor));
@@ -140,6 +142,24 @@ function mappaMovimento(t: Record<string, any>, companyId: string, accountId: st
   };
 }
 
+// Mai abbinare i conti per intestatario, nome o IBAN mascherato.
+function identitaConti(accounts: Record<string, unknown>[]) {
+  const ids: Record<string,string> = Object.create(null);
+  if (!accounts.length) return null;
+  for (const a of accounts) {
+    const key = testo(a.account_key), id = testo(a.account_id);
+    if (!key || !id || ids[key] || !["iban","bank_identifier"].includes(String(a.account_key_basis))) return null;
+    ids[key] = id;
+  }
+  return new Set(Object.values(ids)).size === accounts.length ? ids : null;
+}
+
+async function elencoConti(id:string) {
+  const result = await distyra(`/v1/connect/connections/${id}/accounts?balances=false&allow_stored=true`);
+  if (!Array.isArray(result.accounts)) throw new Error("Elenco dei conti non disponibile.");
+  return result.accounts;
+}
+
 serveConMetricheRapida("bank-distyra", async (req) => {
   const corsH = getCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response(null, { headers: corsH });
@@ -204,16 +224,62 @@ serveConMetricheRapida("bank-distyra", async (req) => {
     }
 
     // ── 2. Dopo la banca: quali conti ha scelto ──────────────────────────────
-    if (azione === "finalize") {
+    if (azione === "finalize" || azione === "renew") {
       // Si arriva col nostro riferimento (`state`, quello messo nell'URL di ritorno)
       // oppure con l'id della riga, se l'app lo ha gia' in mano.
-      let q = admin.from("bank_connections").select("id, auth_state, provider_connection_id, provider_slug").eq("company_id", companyId).eq("provider_slug", PROVIDER).neq("status","disconnected");
+      let q = admin.from("bank_connections").select("id, auth_state, provider_connection_id, provider_slug, status").eq("company_id", companyId).eq("provider_slug", PROVIDER).neq("status","disconnected");
       q = corpo.state ? q.eq("auth_state", String(corpo.state)) : q.eq("id", String(corpo.connection_id ?? ""));
       const { data: conn, error: connectionError } = await q.maybeSingle();
       if (connectionError) throw new Error("Impossibile leggere il collegamento bancario");
       if (!conn) return errorResponse("Collegamento non trovato", 404, corsH);
 
       if (!conn.auth_state) return errorResponse("Riferimento bancario mancante", 409, corsH);
+      const old = conn.provider_connection_id;
+      const scope = {company_id:companyId, connection_id:conn.id, provider_id:old};
+      const {data: previous,error: readError} = old ? await admin.from("distyra_renewals")
+        .select("requested_at,bank_id,bank_name,account_ids").eq("company_id",companyId)
+        .eq("connection_id",conn.id).eq("provider_id",old).maybeSingle() : {data:null,error:null};
+      if (readError) throw new Error("Impossibile verificare il rinnovo.");
+      if (azione === "renew") {
+        if (!old || !/^[a-zA-Z0-9_-]+$/.test(old) || !["linked","expired","error"].includes(conn.status))
+          return errorResponse("Collegamento non rinnovabile.",409,corsH);
+        const info = await distyra("/v1/connect/connections/"+old);
+        if (info.id!==old || info.external_ref!==conn.auth_state || info.mode!=="end_user" ||
+            !testo(info.aspsp_name) || !testo(info.country) || !["business","personal"].includes(String(info.psu_type)))
+          return errorResponse("Identità della banca non confermata.",409,corsH);
+        let ids = previous?.account_ids;
+        if (!ids && info.status==="active") ids = identitaConti(await elencoConti(old));
+        const local = await admin.from("bank_accounts").select("external_account_id").eq("connection_id",conn.id).eq("company_id",companyId);
+        if (local.error || !ids || !local.data?.length || local.data.length!==Object.keys(ids).length ||
+            local.data.some(a=>!Object.values(ids).includes(a.external_account_id)))
+          return errorResponse("Impossibile riconoscere con certezza i vecchi conti. Contatta l’assistenza prima di ricollegare la banca. Lo storico è invariato.",409,corsH);
+        const start = new Date().toISOString();
+        const link = await distyra("/v1/connect/hosted-link",{method:"POST",body:JSON.stringify({
+          external_ref:conn.auth_state, mode:"end_user", country:info.country, psu_type:info.psu_type,
+          brand_name:"Edilizia in Cloud", return_url:ritornoCon(conn.auth_state)+"&tab=conti&renew=1",
+        })});
+        if (!testo(link.url)) throw new Error("Indirizzo di rinnovo non disponibile.");
+        const saved = await admin.from("distyra_renewals").upsert({...scope,account_ids:ids,
+          bank_id:testo(info.bank_id),bank_name:testo(info.aspsp_name),requested_at:start},
+          {onConflict:"company_id,connection_id,provider_id"});
+        if (saved.error) throw new Error("Impossibile avviare il rinnovo.");
+        return jsonResponse({ok:true,url:link.url,connection_id:conn.id},200,corsH);
+      }
+      if (previous?.requested_at) {
+        const {attiva: next} = await cercaConsenso(conn.auth_state,null,previous);
+        if (next && next.id!==old) {
+          const ids = identitaConti(await elencoConti(next.id));
+          const keys = Object.keys(previous.account_ids);
+          if (!ids || keys.length!==Object.keys(ids).length || !keys.every(key=>ids[key]))
+            return errorResponse("I conti autorizzati non coincidono con quelli precedenti. Verifica la selezione con l’assistenza. Storico invariato.",409,corsH);
+          const result = await admin.rpc("distyra_renew",{p_company:companyId,p_conn:conn.id,p_old:old,p_new:next.id,
+            p_start:previous.requested_at,p_accounts:ids,p_expiry:testo(next.consent_expires_at)});
+          if (result.error || !result.data) return errorResponse("Rinnovo non registrato. Aggiorna la pagina e verifica il collegamento.",409,corsH);
+          return jsonResponse({ok:true,renewed:true,conti:result.data,connection_id:conn.id},200,corsH);
+        }
+        if (corpo.renewal===true || corpo.state) return jsonResponse({code:"consenso_in_attesa",
+          error:"Rinnovo non confermato. Verifica di aver scelto la stessa banca e riprova con Aggiorna movimenti."},409,corsH);
+      } else if (corpo.renewal===true) return errorResponse("Nessun rinnovo in corso. Controlla lo stato del collegamento.",409,corsH);
       const { attiva: mia, nome } = await cercaConsenso(conn.auth_state, conn.provider_connection_id);
       if (!mia && nome) {
         const {error} = await admin.from("bank_connections").update({institution_name:nome})
@@ -232,11 +298,24 @@ serveConMetricheRapida("bank-distyra", async (req) => {
       }
       // Basta l'elenco già autorizzato: leggere i saldi qui consumava una delle
       // quattro richieste automatiche, anche quando il salvataggio poi falliva.
-      const conti = await distyra(`/v1/connect/connections/${mia.id}/accounts?balances=false&allow_stored=true`) as { accounts?: Record<string, any>[] };
-      if (!Array.isArray(conti.accounts) || !conti.accounts.length) return errorResponse("La banca non ha ancora reso disponibili i conti. Riprova fra poco senza ricollegare.", 409, corsH);
+      const conti = {accounts:await elencoConti(mia.id)};
+      if (!conti.accounts.length) return errorResponse("La banca non ha ancora reso disponibili i conti. Riprova fra poco senza ricollegare.",409,corsH);
+      const identities = identitaConti(conti.accounts);
+      if (identities && !previous) {
+        const saved = await admin.from("distyra_renewals").upsert({...scope,provider_id:mia.id,account_ids:identities},
+          {onConflict:"company_id,connection_id,provider_id"});
+        if (saved.error) throw new Error("Impossibile salvare gli identificativi della banca.");
+      }
+      // Una nuova verifica non deve riattivare conti esclusi dall’utente.
+      const existing = await admin.from("bank_accounts").select("external_account_id,is_active")
+        .eq("company_id",companyId).eq("connection_id",conn.id);
+      if (existing.error) throw new Error("Impossibile leggere la selezione dei conti.");
+      const inactive = new Set(existing.data?.filter(a=>!a.is_active).map(a=>a.external_account_id));
       let quanti = 0;
-      for (const a of conti.accounts ?? []) {
-        const { error } = await admin.from("bank_accounts").upsert(contoDistyra(a, companyId, conn.id), { onConflict: "company_id,external_account_id" });
+      for (const a of conti.accounts) {
+        const row = contoDistyra(a,companyId,conn.id);
+        if (inactive.has(row.external_account_id)) row.is_active=false;
+        const { error } = await admin.from("bank_accounts").upsert(row, { onConflict: "company_id,external_account_id" });
         if (error) throw new Error("Impossibile salvare i conti ricevuti dalla banca. Il consenso resta valido: riprova senza ricollegare.");
         quanti++;
       }
@@ -252,7 +331,7 @@ serveConMetricheRapida("bank-distyra", async (req) => {
         institution_id: nomeBanca ? `distyra:${nomeBanca.toLowerCase().replace(/[^a-z0-9]+/g, "-")}` : ISTITUTO_IGNOTO,
         institution_name: nomeBanca ?? "Banca collegata",
         institution_country: testo(mia.country), accounts_count: quanti,
-      }).eq("id", conn.id).eq("company_id",companyId).neq("status","disconnected").select("id").single();
+      }).eq("id", conn.id).eq("company_id",companyId).eq("provider_connection_id",mia.id).neq("status","disconnected").select("id").single();
       if (updateError) throw new Error("Conti salvati, ma il collegamento non è stato aggiornato. Riprova senza ricollegare.");
       return jsonResponse({ ok: true, conti: quanti, connection_id: conn.id }, 200, corsH);
     }
@@ -279,7 +358,7 @@ serveConMetricheRapida("bank-distyra", async (req) => {
         for (const a of saldi.accounts ?? []) {
           const riga = contoDistyra(a, companyId, conn.id);
           if (!perConto.has(riga.external_account_id)) continue;
-          const { company_id: _company, connection_id: _connection, external_account_id: _external, ...campi } = riga;
+          const { company_id: _company, connection_id: _connection, external_account_id: _external, is_active: _enabled, ...campi } = riga;
           const { error } = await admin.from("bank_accounts").update(campi).eq("company_id", companyId).eq("id", perConto.get(riga.external_account_id)!);
           if (error) throw new Error("Impossibile aggiornare i saldi bancari");
         }

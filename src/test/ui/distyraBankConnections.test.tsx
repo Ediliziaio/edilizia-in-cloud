@@ -46,3 +46,19 @@ it("non presenta la vecchia scadenza del link di tre giorni come scadenza del co
   await screen.findByText("UniCredit");
   expect(screen.queryByText(/Scaduto il|consenso scade/)).not.toBeInTheDocument();
 });
+
+it("rinnova solo la banca selezionata dopo conferma",async()=>{
+  state.rows=[{id:"b",provider_slug:"distyra",status:"linked",institution_name:"UniCredit",expires_at:"2020-12-05T09:12:53Z"}];
+  mount();
+  fireEvent.click(await screen.findByRole("button",{name:"Rinnova consenso"}));
+  expect(screen.getByText(/Su Distyra scegli/)).toBeInTheDocument();
+  expect(state.invoke).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"Continua"}));
+  await waitFor(()=>expect(state.invoke).toHaveBeenCalledWith("bank-distyra",{body:expect.objectContaining({action:"renew",connection_id:"b"})}));
+});
+it("nasconde il rinnovo a chi può solo leggere",async()=>{
+  state.manage=false;
+  state.rows=[{id:"b",provider_slug:"distyra",status:"expired",institution_name:"UniCredit"}];
+  mount(); await screen.findByText("UniCredit");
+  expect(screen.queryByRole("button",{name:"Rinnova consenso"})).toBeNull();
+});

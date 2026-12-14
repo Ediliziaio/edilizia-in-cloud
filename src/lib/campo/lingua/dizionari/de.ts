@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Su Distyra scegli la stessa banca e gli stessi conti. Dopo la conferma tornerai in Tesoreria. Il rinnovo può comportare un costo.": "Wählen Sie bei Distyra dieselbe Bank und dieselben Konten. Nach der Bestätigung gelangen Sie zurück zur Finanzverwaltung. Für die Erneuerung können Gebühren anfallen.",
+  "Rinnova consenso": "Einwilligung erneuern",
   "Collegamento bancario": "Bankverbindung",
   "Rimuovi tentativo": "Versuch entfernen",
   "Tentativo rimosso": "Versuch entfernt",

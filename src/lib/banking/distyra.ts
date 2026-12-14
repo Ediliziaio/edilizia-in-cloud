@@ -10,20 +10,20 @@ import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 
 export class ConsensoInAttesa extends Error {}
 
-export function ricordaTentativo(azienda:string, id:string) {
+export function ricordaTentativo(azienda:string, id:string, renewal=false) {
   try {
-    sessionStorage.setItem("distyra:"+azienda,JSON.stringify({id,quando:Date.now()}));
+    sessionStorage.setItem("distyra:"+azienda,JSON.stringify({id,renewal,quando:Date.now()}));
   } catch { /* Il ritorno con dy resta disponibile. */ }
 }
 
-export function riprendiTentativo(azienda:string):string|undefined {
+export function riprendiTentativo(azienda:string):{id:string;renewal:boolean}|undefined {
   try {
     const key="distyra:"+azienda;
     const raw=sessionStorage.getItem(key);
     if (!raw) return;
     sessionStorage.removeItem(key);
-    const {id,quando}=JSON.parse(raw);
-    if (typeof id==="string" && Date.now()-quando>=0 && Date.now()-quando<30*60000) return id;
+    const {id,quando,renewal}=JSON.parse(raw);
+    if (typeof id==="string" && Date.now()-quando>=0 && Date.now()-quando<30*60000) return {id,renewal:renewal===true};
   } catch { /* Nessun tentativo locale affidabile. */ }
 }
 

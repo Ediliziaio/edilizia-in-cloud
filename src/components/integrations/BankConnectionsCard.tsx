@@ -121,6 +121,12 @@ export default function BankConnectionsCard({
   const { canViewTesoreria, canViewBankBalances, canEditSettingsIntegrations, isLoading: permsLoading } = usePermissions();
   const qc = useQueryClient();
   const [connecting, setConnecting] = useState(false);
+  const [renewBank, setRenewBank] = useState<BankConnection | null>(null);
+  useEffect(() => {
+    const reset = () => setConnecting(false);
+    window.addEventListener("pageshow",reset);
+    return () => window.removeEventListener("pageshow",reset);
+  },[]);
   const [syncingId, setSyncingId] = useState<string | null>(null);
   const [daRimuovere, scegli] = useState<BankConnection | null>(null);
   const tentativo = daRimuovere?.status === "pending";
@@ -198,13 +204,13 @@ export default function BankConnectionsCard({
   if (!canViewTesoreria) return null;
 
   // Il server crea il link ospitato; qui si controlla solo che l'indirizzo sia davvero suo.
-  async function collegaConDistyra() {
+  async function collegaConDistyra(bank?: BankConnection) {
     if (connecting) return;
     setConnecting(true);
     try {
-      const data = await invokeDistyra(companyId, { action: "start-link" });
+      const data = await invokeDistyra(companyId, bank ? {action:"renew", connection_id:bank.id} : { action: "start-link" });
       if (!validDistyraUrl(data?.url)) throw new Error("Il servizio non ha restituito un indirizzo di collegamento valido.");
-      if (companyId && data.connection_id) ricordaTentativo(companyId, data.connection_id);
+      if (companyId && data.connection_id) ricordaTentativo(companyId, data.connection_id, !!bank);
       window.location.href = data.url;
     } catch (e) {
       toast.error(e instanceof Error ? e.message : tr("Collegamento non avviato"));
@@ -228,7 +234,7 @@ export default function BankConnectionsCard({
   ) : (
     [...connections].sort((a,b)=>Number(a.status==="pending")-Number(b.status==="pending")).map((c) => {
       const attesa = c.status === "pending";
-      const st = STATUS_LABEL[c.status ?? ""] ?? { label: c.status ?? "—", cls: "bg-muted text-muted-foreground" };
+      const st = STATUS_LABEL[c.status==="linked" && giorniAllaScadenza(c)<=0 ? "expired" : c.status ?? ""] ?? { label: c.status ?? "—", cls: "bg-muted text-muted-foreground" };
       const accs = accounts.filter((a) => a.connection_id === c.id);
       return (
         <div key={c.id} className="rounded-lg border p-3 space-y-2">
@@ -238,7 +244,14 @@ export default function BankConnectionsCard({
               <Badge className={`text-[10px] px-1.5 py-0 border-0 ${st.cls}`}>{tr(st.label)}</Badge>
               {attesa && c.created_at && <time className="text-xs text-muted-foreground" dateTime={c.created_at}>{new Date(c.created_at).toLocaleString(intlCampo())}</time>}
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {canEditSettingsIntegrations && canViewBankBalances && c.provider_slug==="distyra" &&
+                ["linked","expired","error"].includes(c.status ?? "") && (
+                <Button size="sm" variant={contoDaRicollegare(c) ? "default" : "outline"}
+                  disabled={connecting || syncingId===c.id} onClick={()=>setRenewBank(c)}>
+                  {tr("Rinnova consenso")}
+                </Button>
+              )}
               {c.provider_slug === "distyra" && (!attesa || (canEditSettingsIntegrations && canViewBankBalances)) && (
                 <Button size="sm" variant="outline" onClick={() => syncNow(c.id)} disabled={syncingId === c.id}>
                   {syncingId === c.id ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5 mr-1" />}
@@ -290,6 +303,21 @@ export default function BankConnectionsCard({
 
   const dialoghi = (
     <>
+      <AlertDialog open={!!renewBank} onOpenChange={open=>{if (!open) setRenewBank(null);}}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("Rinnova consenso")} · {renewBank?.institution_name}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {tr("Su Distyra scegli la stessa banca e gli stessi conti. Dopo la conferma tornerai in Tesoreria. Il rinnovo può comportare un costo.")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("Annulla")}</AlertDialogCancel>
+            <AlertDialogAction disabled={connecting || !canEditSettingsIntegrations || !canViewBankBalances}
+              onClick={()=>{if (renewBank) void collegaConDistyra(renewBank);}}>{tr("Continua")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={!!daRimuovere} onOpenChange={(o) => { if (!o && !disconnecting) scegli(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>

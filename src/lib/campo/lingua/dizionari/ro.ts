@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Su Distyra scegli la stessa banca e gli stessi conti. Dopo la conferma tornerai in Tesoreria. Il rinnovo può comportare un costo.": "În Distyra alege aceeași bancă și aceleași conturi. După confirmare vei reveni la Trezorerie. Reînnoirea poate implica un cost.",
+  "Rinnova consenso": "Reînnoiește consimțământul",
   "Collegamento bancario": "Conexiune bancară",
   "Rimuovi tentativo": "Elimină încercarea",
   "Tentativo rimosso": "Încercare eliminată",

@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Su Distyra scegli la stessa banca e gli stessi conti. Dopo la conferma tornerai in Tesoreria. Il rinnovo può comportare un costo.": "En Distyra elige el mismo banco y las mismas cuentas. Tras confirmar volverás a Tesorería. La renovación puede tener un coste.",
+  "Rinnova consenso": "Renovar consentimiento",
   "Collegamento bancario": "Conexión bancaria",
   "Rimuovi tentativo": "Eliminar intento",
   "Tentativo rimosso": "Intento eliminado",

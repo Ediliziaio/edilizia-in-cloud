@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Su Distyra scegli la stessa banca e gli stessi conti. Dopo la conferma tornerai in Tesoreria. Il rinnovo può comportare un costo.": "Në Distyra zgjidh të njëjtën bankë dhe të njëjtat llogari. Pas konfirmimit do të kthehesh te Thesari. Rinovimi mund të ketë kosto.",
+  "Rinnova consenso": "Rinovo miratimin",
   "Collegamento bancario": "Lidhja bankare",
   "Rimuovi tentativo": "Hiq përpjekjen",
   "Tentativo rimosso": "Përpjekja u hoq",

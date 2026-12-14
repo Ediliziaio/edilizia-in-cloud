@@ -2,6 +2,8 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Su Distyra scegli la stessa banca e gli stessi conti. Dopo la conferma tornerai in Tesoreria. Il rinnovo può comportare un costo.": "اختر نفس البنك والحسابات في Distyra. بعد التأكيد ستعود إلى الخزينة. قد تُطبق رسوم للتجديد.",
+  "Rinnova consenso": "تجديد الموافقة",
   "Collegamento bancario": "الربط البنكي",
   "Rimuovi tentativo": "حيد المحاولة",
   "Tentativo rimosso": "تحيدات المحاولة",
