@@ -52,6 +52,8 @@ export function FishNumberConnectionRequest({
   const usesExistingNumber = mode === "existing";
   const [number, setNumber] = useState("");
   const [carrier, setCarrier] = useState("");
+  const [kind,setKind]=useState("");
+  const [routing,setRouting]=useState("");
   const [sip, setSip] = useState("unknown");
   const [notes, setNotes] = useState("");
   const [reviewNotes, setReviewNotes] = useState("");
@@ -86,7 +88,7 @@ export function FishNumberConnectionRequest({
         existing_number: usesExistingNumber ? number : "",
         carrier: usesExistingNumber ? carrier : "",
         sip_available: usesExistingNumber ? sip : "unknown",
-        notes,
+        notes: [usesExistingNumber && kind && "Linea: "+kind, routing && "Risposta AI: "+routing,notes].filter(Boolean).join("\n"),
       });
     },
     onSuccess: (data) => {
@@ -290,6 +292,20 @@ export function FishNumberConnectionRequest({
               </p>
             </div>
           )}
+          {usesExistingNumber && <label className="block text-sm">{t("Tipo di linea")}
+            <select className="mt-1 h-11 w-full rounded-md border bg-background px-2" value={kind} onChange={e=>{setKind(e.target.value);setSip(e.target.value==="Centralino SIP"?"yes":"unknown")}}>
+              <option value="">{t("Da verificare")}</option>
+              {["Centralino SIP","Fisso","Cellulare"].map(v=><option key={v} value={v}>{t(v)}</option>)}
+            </select>
+            {kind && <span className="block py-1 text-xs text-muted-foreground">{t(kind==="Centralino SIP"?"Verifica il collegamento SIP con il gestore.":"Verifica deviazione, costi e numero del chiamante con il gestore.")}</span>}
+          </label>}
+          <label className="block text-sm">{t("Quando dovrebbe rispondere l’assistente?")}
+            <select className="mt-1 h-11 w-full rounded-md border bg-background px-2" value={routing} onChange={e=>setRouting(e.target.value)}>
+              <option value="">{t("Da concordare")}</option>
+              {["Dopo 20 secondi senza risposta","Fuori orario","Sempre"].map(v=><option key={v} value={v}>{t(v)}</option>)}
+            </select>
+            <span className="block text-xs text-muted-foreground">{t("La preferenza viene inviata per verifica. L’inoltro va attivato sul centralino o dal gestore.")}</span>
+          </label>
           <details className="rounded-lg border px-2.5 py-2">
             <summary className="cursor-pointer text-sm font-medium">
               {t("Dati facoltativi")}
@@ -342,7 +358,7 @@ export function FishNumberConnectionRequest({
                   id={`line-notes-${agentId}`}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  maxLength={1000}
+                  maxLength={900}
                   rows={2}
                   placeholder={t("Per esempio: AI fuori orario e richiami con lo stesso numero.")}
                   disabled={operation.isPending}

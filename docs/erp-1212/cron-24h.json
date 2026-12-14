@@ -1,0 +1,42 @@
+[
+  {
+    "jobname": "campo-promemoria-rapportino",
+    "runs": 2,
+    "failed": 0
+  },
+  {
+    "jobname": "clienti-da-fatture-importate",
+    "runs": 288,
+    "failed": 0
+  },
+  {
+    "jobname": "ddt-documenti-recovery",
+    "runs": 1440,
+    "failed": 0
+  },
+  {
+    "jobname": "ddt-prezzi-fatture",
+    "runs": 1440,
+    "failed": 0
+  },
+  {
+    "jobname": "giornale-aggiorna-dai-rapportini",
+    "runs": 144,
+    "failed": 0
+  },
+  {
+    "jobname": "materiali-promemoria-acquisti",
+    "runs": 1,
+    "failed": 0
+  },
+  {
+    "jobname": "openapi-fatture-ricevute-ora",
+    "runs": 24,
+    "failed": 0
+  },
+  {
+    "jobname": "subappalti-collega-fatture",
+    "runs": 96,
+    "failed": 0
+  }
+]

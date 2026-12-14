@@ -1,3 +1,5 @@
+import { usePermissions } from "@/hooks/usePermissions";
+import { useRegolePrezzo } from "@/hooks/useRegolePrezzo";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -14,8 +16,6 @@ import {
 } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import { toast } from "sonner";
-import { duplicaPreventivo } from "@/lib/quotes/duplicaPreventivo";
-import { avvisoSchedeNonAllegate } from "@/lib/quotes/allegatiPreventivo";
 import { QUOTE_STATUS_CONFIG, type QuoteStatus } from "@/lib/quoteStatus";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { RIGHE_SENZA_COSTO } from "@/hooks/usePreventivoCosti";
@@ -63,19 +63,17 @@ export function QuoteQuickViewSheet({ quoteId, open, onOpenChange }: Props) {
   const t = useT();
   const companyId = useEffectiveCompanyId();
   const navigate = useNavigate();
+  const {canViewMargins,canViewCosts}=usePermissions();
+  const {data:regole}=useRegolePrezzo(open&&canViewMargins?companyId:null);
+  const target=regole?.margineObiettivoPct??25,min=regole?.margineMinimoPct??15;
   const [duplicando, setDuplicando] = useState(false);
   const duplica = async () => {
     if (!quoteId || !companyId || duplicando) return;
     setDuplicando(true);
     try {
-      const { id: nuovoId, nonAllegate } = await duplicaPreventivo(quoteId, companyId, { comeRevisione: false });
-      const avviso = avvisoSchedeNonAllegate(nonAllegate);
-      if (avviso) {
-        toast.warning(t("Preventivo duplicato: {conteggio}", { conteggio: String(avviso.conteggio ?? "") }), { description: avviso.descrizione, duration: 10000 });
-      } else {
-        toast.success(t("Preventivo duplicato"), { description: t("La copia parte in bozza: aprila e adattala.") });
-      }
-      navigate(`/azienda/marketing/preventivi/${nuovoId}/modifica`);
+      const { copiaInComputo } = await import("@/lib/quotes/copiaInComputo");
+      const percorso = await copiaInComputo(quoteId, companyId);
+      if (percorso) navigate(percorso);
     } catch (e) {
       toast.error(t("Duplicazione non riuscita"), { description: messaggioErrore(e) });
     } finally {
@@ -244,14 +242,14 @@ export function QuoteQuickViewSheet({ quoteId, open, onOpenChange }: Props) {
                   value={formatCurrency(ricavoNetto)}
                   sub={quote.discount_percent ? `Sconto ${quote.discount_percent}%` : undefined}
                 />
-                <KpiBox
+                {canViewCosts && <KpiBox
                   icon={<TrendingDown className="h-3.5 w-3.5 text-orange-600" />}
                   label={t("Costo prodotti")}
                   value={formatCurrency(costoTotale)}
                   sub={quote.totale_overhead ? `+overhead ${formatCurrency(quote.totale_overhead)}` : undefined}
                   accent="orange"
-                />
-                {righeSenzaCosto > 0 ? (
+                />}
+                {!canViewMargins?null:righeSenzaCosto > 0 ? (
                   <KpiBox
                     icon={<TrendingUp className="h-3.5 w-3.5 text-muted-foreground" />}
                     label={t("Margine")}
@@ -260,17 +258,17 @@ export function QuoteQuickViewSheet({ quoteId, open, onOpenChange }: Props) {
                   />
                 ) : (
                   <KpiBox
-                    icon={<TrendingUp className={`h-3.5 w-3.5 ${marginePct >= 20 ? "text-green-600" : marginePct >= 10 ? "text-yellow-600" : "text-red-600"}`} />}
+                    icon={<TrendingUp className={`h-3.5 w-3.5 ${marginePct >= target ? "text-green-600" : marginePct >= min ? "text-yellow-600" : "text-red-600"}`} />}
                     label={t("Margine")}
                     value={`${marginePct.toFixed(1)}%`}
                     sub={formatCurrency(margineEur)}
-                    accent={marginePct >= 20 ? "green" : marginePct >= 10 ? "yellow" : "red"}
+                    accent={marginePct >= target ? "green" : marginePct >= min ? "yellow" : "red"}
                   />
                 )}
               </div>
 
               {/* Commerciale + provvigione */}
-              {salesperson && (
+              {canViewMargins && salesperson && (
                 <div className="p-4 border-b space-y-2">
                   <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                     <User className="h-3 w-3" /> {t("Commerciale assegnato")}
@@ -335,7 +333,7 @@ export function QuoteQuickViewSheet({ quoteId, open, onOpenChange }: Props) {
                           <Clock className="h-3 w-3" /> {t("In attesa di decisione admin")}
                         </div>
                       )}
-                      {a.margine_stimato_pct != null && (
+                      {canViewMargins && a.margine_stimato_pct != null && (
                         <div className="text-[11px] text-muted-foreground">{t("Margine stimato al momento della richiesta: {margine_stimato_pct}%", { margine_stimato_pct: String(a.margine_stimato_pct ?? "") })}</div>
                       )}
                     </div>
@@ -370,7 +368,7 @@ export function QuoteQuickViewSheet({ quoteId, open, onOpenChange }: Props) {
                       </div>
                       <div className="text-right">
                         <div className="font-medium">{formatCurrency(it.line_total ?? (it.quantity * it.unit_price))}</div>
-                        {it.prezzo_acquisto != null && it.prezzo_acquisto > 0 && (
+                        {canViewCosts && it.prezzo_acquisto != null && it.prezzo_acquisto > 0 && (
                           <div className="text-[10px] text-muted-foreground">{t("costo {valore}", { valore: formatCurrency(it.prezzo_acquisto * it.quantity) })}</div>
                         )}
                       </div>

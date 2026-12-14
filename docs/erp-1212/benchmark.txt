@@ -1,0 +1,30 @@
+RUN  v4.1.12 .
+
+stdout | src/test/logic/erpBenchmark.test.ts > 5000 articoli e 20000 righe
+durata_ms 877.5776669999999
+durata_ms 913.55375
+durata_ms 904.6424999999999
+durata_ms 827.9121250000003
+
+ ✓ src/test/logic/erpBenchmark.test.ts > 5000 articoli e 20000 righe 3528ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  21:56:35
+   Duration  4.07s (transform 53ms, setup 54ms, import 35ms, tests 3.53s, environment 298ms)
+
+
+ RUN  v4.1.12 .
+
+stdout | src/test/logic/erpBenchmark.test.ts > 5000 articoli e 20000 righe
+durata_ms 44.84837500000003
+durata_ms 23.75329099999999
+durata_ms 30.94095799999991
+durata_ms 14.797583999999915
+
+ ✓ src/test/logic/erpBenchmark.test.ts > 5000 articoli e 20000 righe 129ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  21:57:01
+   Duration  2.10s (transform 629ms, setup 695ms, import 113ms, tests 135ms, environment 883ms)

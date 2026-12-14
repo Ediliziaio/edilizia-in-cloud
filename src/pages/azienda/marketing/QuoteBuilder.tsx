@@ -993,8 +993,8 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
   // si salva e riaprendo si ritrova. `undefined` = nessuna scelta in questa pagina: vale quello salvato.
   const [customerIdScelto, setCustomerIdScelto] = useState<string | null | undefined>(undefined);
   const customerId = customerIdScelto !== undefined ? customerIdScelto : clienteDelPreventivo;
-  const { data: listinoCommittente } = useListinoCommittente(customerId, companyId);
-  const vociDalContratto = listinoCommittente?.tariffe ?? [];
+  const { data: listinoCommittente, isError: erroreListino } = useListinoCommittente(customerId, companyId);
+  const vociDalContratto = erroreListino ? [] : listinoCommittente?.tariffe ?? [];
 
   const applyContact = (c: ContactOption) => {
     setContactId(c.id);
@@ -2960,6 +2960,9 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
               <CardHeader className="max-sm:p-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <CardTitle className="max-sm:text-base">{tr("Prodotti e lavori")}</CardTitle>
+                  {(erroreListino || listinoCommittente?.avviso) && <p role="status" className="w-full text-sm text-amber-800">
+                    {erroreListino ? tr("Listino non disponibile. Riprova prima di usare i prezzi concordati.") : tr(listinoCommittente?.avviso ?? "")}
+                  </p>}
                     <DaCompletarePreventivo documento={title||"Preventivo"} voci={items.map((r,i)=>({id:identitaVoceProgressiva(r)||String(i),nome:r.name,progressione:r.progressione_dati}))} vediCosti={canViewImpresa} onApri={(id,campo)=>{const node=document.getElementById('quote-progress-'+id);node?.scrollIntoView?.({block:'center'});node?.querySelector<HTMLElement>('[data-progress-field="'+campo+'"] select')?.focus();}}/>
                   <Button type="button" size="sm" variant="outline" className="max-lg:hidden" onClick={() => addItemPro("nota")}><StickyNote className="mr-2 h-4 w-4" />{tr("Aggiungi descrizione")}</Button>
                   {preventivatoreUnifiedOn ? (
@@ -4375,7 +4378,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
           onClose={() => setVociContrattoOpen(false)}
           contratto={listinoCommittente?.contratto ?? null}
           tariffe={vociDalContratto}
-          onAggiungi={(scelte) => setItems((prev) => [...prev, ...righeDaContratto(scelte, { iva: ivaPredefinita(), ordine: prev.length })])}
+          onAggiungi={(scelte) => setItems((prev) => [...prev, ...righeDaContratto(scelte, { iva: ivaPredefinita(), ordine: prev.length, contratto: listinoCommittente?.contratto })])}
         />
       )}
 

@@ -30,5 +30,7 @@ export function useGarePilot() {
     userId: user?.id,
     role: eligibleCompany && !access.isError ? access.data : null,
     loading: eligibleCompany && access.isPending,
+    accessError: eligibleCompany && access.isError,
+    retryAccess: access.refetch,
   };
 }

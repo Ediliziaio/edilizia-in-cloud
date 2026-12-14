@@ -1,3 +1,5 @@
+import {regionPrompt} from "../../../shared/render-quality/regions.ts";
+import {renderEvidence} from "../../../shared/render-quality/verdict.ts";
 // 23/11/2026: ripubblicata per i nuovi campioni di finitura in shared/planimetrie/finiture.ts.
 import { rifiutaRenderStanza } from "../../../shared/render-planimetria/controlloRender.ts";
 import { validaColoriStanza } from "../../../shared/render-room/colours.ts";
@@ -508,6 +510,8 @@ Deno.serve(async (req: Request) => {
       // Misurato su infissi (sessione d655a562): diretto abortito a 53s quando
       // ne servivano ~60, quadrato consegnato con QA a zero segnalazioni.
       // Col diretto a budget pieno: 146s -> 58s e formato corretto.
+      const regionRules=regionPrompt(cfg);
+      if(regionRules) fullPrompt+="\n\n"+regionRules;
       let providerResult: Awaited<ReturnType<typeof generateCandidate>>;
       try {
         providerResult = await generateCandidate(fullPrompt, true);
@@ -529,7 +533,7 @@ Deno.serve(async (req: Request) => {
       // prospettiva cambiata. Check ~€0.002, 1 retry correttivo budget-gated.
       // Le foto restano compatibili; i render vincolati alla pianta richiedono un QA positivo.
       let renderNonConforme = false;
-      let qaAudit: { checked: boolean; pass: boolean; model: string; issues: Array<{ category: string; detail: string }> } | null = null;
+      let qaAudit: { checks?:import("../../../shared/render-quality/criteria.ts").Checks; checked: boolean; pass: boolean; model: string; issues: Array<{ category: string; detail: string }> } | null = null;
       const contestoQa = { daPianta: !!pianta, materiali: !!materialBoards, da3D: pianta?.partenza === "vista_3d" };
       const riferimentiQa = [...campioniMateriali, ...(pianta?.immagine ? [pianta.immagine] : [])];
       try {
@@ -558,6 +562,7 @@ Deno.serve(async (req: Request) => {
             "- selected_material_mismatch: flag a clear change of model or mounting visibly contradicted by Image 1, such as a floor pedestal added below a wall-hung toilet or a vessel placed on an inset countertop. Ignore small lighting differences and details hidden in the source. Honour explicit replacement requests for that item.",
           ] : []),
           pianta?.partenza === "vista_3d" ? "PASS only when visible items keep their identities and source positions, openings and selected materials are preserved, and no unrequested furniture or rug appears. Use supplied image coordinates to distinguish different objects. Compare what is visible at the edges without guessing the hidden part. A toilet swapped with a washing machine, a shifted bed or a missing desk is a geometry_change even when the total count matches. Explicitly requested additions, full furniture replacement, ceiling details and colour overrides remain allowed." : materialBoards ? "When in doubt, PASS. Fail only clear geometry violations or clear substitutions of the selected material/pattern/fixture shown in the boards. An intentional colour override from the brief is allowed." : "When in doubt, PASS. Style and furniture CHANGES are expected and fine — only duplications, invented openings and geometry breaks fail.",
+        regionRules,
         ].join("\n");
 
         const sourceBytes = new Uint8Array(await imgBlob.arrayBuffer());
@@ -565,8 +570,9 @@ Deno.serve(async (req: Request) => {
           imgBlob.type || "image/jpeg"
         };base64,${bytesToBase64(sourceBytes)}`;
 
+        let checkRetry = false;
         const qaResult = await callVisionQa({
-          requireExplicitPass: !!pianta,
+          requireExplicitPass: true,
           sourceImageDataUrl: sourceDataUrl,
           candidateImageDataUrl: providerResult.imageDataUrl,
           qaPrompt,
@@ -587,7 +593,7 @@ Deno.serve(async (req: Request) => {
         });
 
         renderNonConforme = rifiutaRenderStanza({ ...qaResult, issues: qaIssues }, contestoQa);
-        qaAudit = { checked: qaResult.checked, pass: qaResult.pass, model: qaResult.modelUsed, issues: qaIssues };
+        qaAudit = { checks:qaResult.checks, checked: qaResult.checked, pass: qaResult.pass, model: qaResult.modelUsed, issues: qaIssues };
         if (qaResult.checked && !qaResult.pass && qaIssues.length > 0 && jobElapsed() < (qualitaAlta ? 40_000 : 95_000)) {
           console.log(JSON.stringify({
             fn: "generate-room-render",
@@ -640,6 +646,7 @@ Regenerate applying the FULL brief. ABSOLUTE rules: never duplicate furniture (o
               providerResult = primoTentativo;
             } else {
               providerResult = retryResult;
+              checkRetry = true;
 
             }
           } catch (retryErr) {
@@ -669,9 +676,10 @@ Regenerate applying the FULL brief. ABSOLUTE rules: never duplicate furniture (o
             elapsed_ms: jobElapsed(),
           }));
         }
-        if (renderNonConforme && generationAttempts > 1) {
-          const verifica = await callVisionQa({ requireExplicitPass: !!pianta, sourceImageDataUrl: sourceDataUrl, candidateImageDataUrl: providerResult.imageDataUrl, qaPrompt, referenceImages: riferimentiQa.length ? riferimentiQa : undefined, timeoutMs: Math.max(1_000, Math.min(18_000, STANZA_BUDGET_MS - jobElapsed() - 8_000)), metadata: { task_kind: "render_image_qa", company_id: companyId as string, session_id } });
-          qaAudit = { checked: verifica.checked, pass: verifica.pass, model: verifica.modelUsed, issues: verifica.issues.map((issue) => typeof issue === "string" ? { category: "unspecified", detail: issue } : issue) };
+        if (checkRetry) {
+          qaAudit = null;
+          const verifica = await callVisionQa({ requireExplicitPass: true, sourceImageDataUrl: sourceDataUrl, candidateImageDataUrl: providerResult.imageDataUrl, qaPrompt, referenceImages: riferimentiQa.length ? riferimentiQa : undefined, timeoutMs: Math.max(1_000, Math.min(18_000, STANZA_BUDGET_MS - jobElapsed() - 8_000)), metadata: { task_kind: "render_image_qa", company_id: companyId as string, session_id } });
+          qaAudit = { checks:verifica.checks, checked: verifica.checked, pass: verifica.pass, model: verifica.modelUsed, issues: verifica.issues.map((issue) => typeof issue === "string" ? { category: "unspecified", detail: issue } : issue) };
           renderNonConforme = rifiutaRenderStanza(qaAudit, contestoQa, true);
         }
 
@@ -764,7 +772,7 @@ Regenerate applying the FULL brief. ABSOLUTE rules: never duplicate furniture (o
           prompt_validation: validation,
           input_image_meta: prepared.meta,
           provider_model_used: modelUsed,
-          qa_audit: qaAudit,
+          render_evidence:renderEvidence(requestStartedAt,catalogReferences), qa_audit: qaAudit,
           provider_attempts: providerResult.attempts,
           generation_attempts: generationAttempts,
           ...(pianta ? { planimetria: pianta.traccia } : {}),

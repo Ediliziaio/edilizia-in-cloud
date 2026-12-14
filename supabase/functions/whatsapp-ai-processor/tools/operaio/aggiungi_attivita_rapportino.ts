@@ -5,10 +5,11 @@ import type { ToolCtx, ToolResult, ToolDef } from "../shared/types.ts";
 import { errResult, okResult } from "../shared/types.ts";
 import { rigaMateriale } from "../shared/quantitaMateriale.ts";
 import { resolveCantiere } from "../shared/resolve_cantiere.ts";
+import { giornoConsentito, giornoRapportinoWhatsapp, verificaContestoRapportino } from "./rapportinoSquadra.ts";
 import { requireSiteAccess } from "../shared/siteAccess.ts";
 import { rapportinoContentIssue } from "../../../_shared/operationalDraftValidation.ts";
-import { giornalieroDelGiorno } from "../../../_shared/rapportoGiornaliero.ts";
-import { campiDelRapportino, valoriDaRisposte } from "../shared/moduloDelCantiere.ts";
+import { giornalieroVerificato, limiteRapportiGiorno } from "../../../_shared/rapportoGiornaliero.ts";
+import { leggiModuloWhatsapp, valoriDaRisposte } from "../shared/moduloDelCantiere.ts";
 import { componiValori, leggiValori, mancanti, valoriInBozza } from "../../../_shared/moduliCantiere.ts";
 
 export const aggiungiAttivitaRapportinoDef: Omit<ToolDef, "handler"> = {
@@ -63,6 +64,7 @@ export const aggiungiAttivitaRapportinoDef: Omit<ToolDef, "handler"> = {
 };
 
 interface Args {
+  versione_rapportino?: { id: string; updated_at: string | null };
   order_id?: string;
   cantiere_hint?: string;
   data_lavoro?: string;
@@ -105,27 +107,44 @@ export async function aggiungiAttivitaRapportino(
     orderId = resolved.cantiere_id;
   }
 
-  const dataLavoro = args.data_lavoro ?? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
   try { await requireSiteAccess(ctx, orderId); }
   catch { return errResult("cantiere_access_unavailable", "Non posso verificare l’accesso al cantiere. Nessuna modifica salvata."); }
+
+  let contesto: Awaited<ReturnType<typeof verificaContestoRapportino>>;
+  let dataLavoro: string;
+  try {
+    dataLavoro = giornoRapportinoWhatsapp(args.data_lavoro, ctx.sentAt ? new Date(ctx.sentAt) : new Date(), /^ieri\b/i.test(ctx.transcript ?? ""));
+    contesto = await verificaContestoRapportino(ctx, orderId, dataLavoro);
+    if (!giornoConsentito(dataLavoro, contesto.giorniIndietro)) {
+      return errResult("data_non_ammessa", "La data è fuori dal periodo consentito. Chiedi la rettifica all’ufficio.");
+    }
+    if (contesto.soloOre) return errResult("solo_ore_personali", "Puoi registrare solo le tue ore. Per le aggiunte rivolgiti al responsabile.");
+  } catch (e) {
+    return errResult("rapportino_contesto_non_valido", e instanceof Error ? e.message : "Non posso verificare le regole del rapportino.");
+  }
 
   // Il collaudo col cliente dello stesso giorno non si tocca da qui: solo il giornaliero.
   const { data: righeGiorno, error: readError } = await ctx.supabase
     .from("campo_rapportini")
-    .select("id, stato, updated_at, descrizione_lavori, materiali_usati, note, lavoro_completato, firma_cliente_url, campi_extra")
+    .select("id, stato, annullato_at, updated_at, descrizione_lavori, materiali_usati, note, lavoro_completato, firma_cliente_url, campi_extra")
     .eq("company_id", ctx.company_id)
     .eq("user_id", ctx.user_id)
     .eq("order_id", orderId)
     .eq("data_lavoro", dataLavoro)
-    .limit(5);
+    .limit(limiteRapportiGiorno);
   if (readError) return errResult("rapportino_lookup_failed", "Lettura rapportino non disponibile. Nessuna modifica salvata.");
-  const existing = giornalieroDelGiorno(righeGiorno);
+  const existing = giornalieroVerificato(righeGiorno);
 
+  if (existing === undefined) return errResult("rapportino_lookup_failed", "Rapportino annullato o non univoco. Controlla in Campo prima di riprovare.");
   if (!existing) {
     return errResult(
       "rapportino_not_found",
       `Non c’è un rapportino del ${dataLavoro.split("-").reverse().join("/")} su questo cantiere: dimmi quante ore hai fatto e lo preparo con questo materiale.`,
     );
+  }
+  const versione = args.versione_rapportino;
+  if (versione && (versione.id !== existing.id || versione.updated_at !== (existing.updated_at ?? null))) {
+    return errResult("rapportino_cambiato", "Il rapportino è cambiato dopo il riepilogo. Verifica le aggiunte in Campo prima di riprovare.");
   }
   // Un rapportino inviato e non ancora approvato riceve le aggiunte (07/12/2026, «il rapportino segni tutto
   // quello che uno chiede»), con una nota che l'ufficio vede; uno approvato o respinto no.
@@ -140,7 +159,10 @@ export async function aggiungiAttivitaRapportino(
   // Quello che l'azienda chiede su questa commessa (es. metri quadri del giorno): come
   // in crea_rapportino, si somma a quello che c'era già sulla riga (10/12/2026, provato
   // dal vivo con un campo obbligatorio «metri quadri lavorati oggi» rimasto senza strumento).
-  const campiModulo = await campiDelRapportino(ctx, orderId);
+  const modulo = await leggiModuloWhatsapp(ctx, orderId, contesto, args).catch((): null => null);
+  if (!modulo) return errResult("modulo_non_disponibile", "Non posso verificare il modulo della commessa. Nessuna modifica salvata. Riprova.");
+  if (modulo.problema) return errResult("modulo_incompatibile", modulo.problema);
+  const campiModulo = modulo.campi;
   const risposteModulo = valoriDaRisposte(campiModulo, args.campi_extra);
   const mergedCampiExtra = campiModulo.length
     ? componiValori(campiModulo, risposteModulo, leggiValori(existing.campi_extra))
@@ -195,7 +217,7 @@ export async function aggiungiAttivitaRapportino(
       ...(mergedCampiExtra ? { campi_extra: mergedCampiExtra } : {}),
       updated_at: new Date().toISOString(),
     })
-    .eq("id", existing.id).eq("company_id", ctx.company_id).eq("user_id", ctx.user_id).eq("order_id", orderId).eq("stato", existing.stato);
+    .is("annullato_at", null).eq("id", existing.id).eq("company_id", ctx.company_id).eq("user_id", ctx.user_id).eq("order_id", orderId).eq("stato", existing.stato);
   update = existing.updated_at == null ? update.is("updated_at", null) : update.eq("updated_at", existing.updated_at);
   const { data: updated, error } = await update.select("id").maybeSingle();
 

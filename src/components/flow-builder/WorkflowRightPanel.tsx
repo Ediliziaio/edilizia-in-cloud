@@ -152,8 +152,18 @@ function CatalogPanel({
             aria-label={tr("Cerca nel catalogo")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="h-7 pl-8 text-xs"
+            onKeyDown={event => {
+              if (search && event.key === "Escape") {
+                event.stopPropagation();
+                setSearch("");
+              }
+            }}
+            className="h-8 pl-8 pr-9 text-xs"
           />
+          {search && <button type="button" aria-label={tr("Azzera")}
+            className="absolute inset-y-0 right-0 px-2" onClick={() => setSearch("")}>
+            <X className="h-4 w-4" />
+          </button>}
         </div>
       </div>
 
@@ -179,7 +189,7 @@ function CatalogPanel({
       )}
 
       {/* Items */}
-      <ScrollArea className="flex-1">
+      <ScrollArea key={effectiveTab + search.trim()} className="min-h-0 flex-1">
         {effectiveTab === "trigger" && (
           <TriggerCatalogList search={search} onSelect={handleSelect} onDragStart={onDragStart} isAdmin={isAdmin} companyId={companyId} />
         )}

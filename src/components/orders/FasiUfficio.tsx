@@ -1,3 +1,5 @@
+import {useTaskStatuses} from "@/hooks/useTaskStatuses";
+import {isTaskDoneStatus,isTaskBlockedStatus} from "@/lib/taskStatuses";
 /**
  * Cantiere → «Ufficio»: le fasi d'ufficio della commessa in ordine — contratto, misure, ordini,
  * pratiche, detrazioni, SAL e fatture, consegna — ognuna con chi la fa, la scadenza e lo stato.
@@ -75,13 +77,14 @@ export function RiepilogoFasiUfficio({
       >;
     },
   });
+  const {statuses}=useTaskStatuses(effectiveCompany?.id);
   const righe = q.data ?? [];
   if (q.isError || righe.length === 0) return null;
-  const fatte = righe.filter((r) => r.status === "completata").length;
+  const fatte = righe.filter((r) => isTaskDoneStatus(r.status,statuses)).length;
   const prossima =
-    righe.find((r) => r.status !== "completata" && r.status !== "in_attesa") ??
-    righe.find((r) => r.status !== "completata");
-  const ritardo = righe.filter((r) => inRitardo(r)).length;
+    righe.find((r) => !isTaskDoneStatus(r.status,statuses) && !isTaskBlockedStatus(r.status,statuses)) ??
+    righe.find((r) => !isTaskDoneStatus(r.status,statuses));
+  const ritardo = righe.filter((r) => !isTaskDoneStatus(r.status,statuses)&&!isTaskBlockedStatus(r.status,statuses)&&!!r.due_date&&r.due_date.slice(0,10)<campoWorkDay()).length;
   return (
     <button
       type="button"

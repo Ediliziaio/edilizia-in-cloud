@@ -1,3 +1,5 @@
+import {CachedEvidence} from './CachedEvidence';
+import { useServiceStatus } from './useServiceStatus';
 import{DetailsHelp}from'../ui/DetailsHelp';
 import{ResultText}from'../ui/ResultText';
 import {SourceReader} from '../reader/SourceReader';
@@ -29,7 +31,7 @@ export function AiPanel({participation:p,tender}:{participation:Participation;te
  const defaults=new Set((defaultSources.length?defaultSources:current).slice(0,12).map(d=>d.id));
  const requestedPair = new Set(params.get('fonti_confronto')?.split(',') || []);
  const comparePair = canEdit && requestedPair.size === 2 && [...requestedPair].every(id => sources.some(d => d.id === id)) ? requestedPair : new Set<string>();
- const status=useQuery({queryKey:['gare',member.company_id,'ai-status'],queryFn:()=>api.ai<{available:boolean;model:string;backend?:'openrouter'|'ollama';profile?:'free'|'credits';error?:string}>('status'),staleTime:15_000,retry:0});
+ const status=useServiceStatus(true);
  const jobs=useQuery({queryKey:['gare',member.company_id,'ai-jobs',p.id],queryFn:async()=>{
   const{data,error}=await api.client.from('gare_ai_jobs').select('*').eq('company_id',member.company_id).eq('participation_id',p.id).order('created_at',{ascending:false}).limit(30);
   if(error)throw error;
@@ -57,6 +59,7 @@ export function AiPanel({participation:p,tender}:{participation:Participation;te
  const savedSegments=selected?.status!=='done'?selected?.result?.analysis_checkpoint?.completed||0:0;
  const manageSelected=!!selected&&(selected.created_by===member.user_id||member.role==='admin'||!selected.created_by);
  return <div className="ga-ai-workspace space-y-4"><div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-100 bg-accent/40 p-3 sm:p-4"><div className="flex items-start gap-3"><BrainCircuit className="mt-1 h-5 w-5 text-secondary"/><div><h2 className="font-semibold text-secondary">Assistente gare con fonti</h2><p className="mt-1 text-xs text-muted-foreground">Leggi, chiedi e prepara. Ogni proposta resta da verificare.</p></div></div><div className="space-y-2 text-right"><Status tone={status.data?.available?'success':'warning'}>{status.data?.available?'AI disponibile':'Motore AI in preparazione'}</Status><p className="text-[10px] text-muted-foreground">{status.data?.model||'Modello AI'}{status.data?.profile==='free'?' · gratuito':status.data?.profile==='credits'?' · crediti aziendali':''}</p>{status.data?.error&&<p role="status" className="max-w-xs text-xs text-muted-foreground">{status.data.error}</p>}{!status.data?.available&&<button className="text-xs underline" onClick={()=>status.refetch()}>Ricontrolla disponibilità</button>}</div></div>
+ <CachedEvidence key={p.id} documents={current}/>
  <div role="group" aria-label="Strumenti AI" className="grid grid-cols-2 gap-2 xl:grid-cols-4">{modes.map(m=><button key={m.id} aria-pressed={mode===m.id} disabled={!canEdit&&m.id!=='rispondi'} onClick={()=>{setMode(m.id);setComposerOpen(true);}} className={`flex items-center gap-2 rounded-lg border px-3 py-2.5 text-left text-sm font-medium disabled:opacity-40 ${mode===m.id?'border-secondary bg-accent text-secondary':'bg-white text-muted-foreground hover:bg-muted/40'}`}><m.icon className="h-5 w-5 shrink-0"/>{m.label}</button>)}</div>
  <details className="ga-fold-panel ga-ai-composer" open={composerOpen??(!jobs.isPending&&!jobs.data?.length)} onToggle={e=>setComposerOpen(e.currentTarget.open)}><summary><span>Nuova elaborazione · {modes.find(m=>m.id===mode)?.label}</span><small>{sources.length} fonti disponibili</small></summary><div className="ga-fold-content"><Panel title="Fonti e istruzioni">
  {sources.length===0?<Empty title="Servono i documenti della gara">Carica prima bando e disciplinare nella scheda Documenti.</Empty>:<ActionForm key={mode + [...comparePair].join(',')} label={mode==='analizza'?'Avvia analisi':mode==='rispondi'?'Cerca nelle fonti':mode==='bozza'?'Genera proposta revisionabile':'Confronta le fonti'} busyLabel="Avvio in corso…" pendingContent={<AIActivity compact status="queued" message="Invio la richiesta al motore locale."/>} onSave={async f=>{

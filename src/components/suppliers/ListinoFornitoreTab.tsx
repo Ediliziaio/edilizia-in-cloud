@@ -99,13 +99,14 @@ export function ListinoFornitoreTab({ supplierId }: { supplierId: string }) {
   const qc = useQueryClient();
 
   const testate = useQuery({
-    queryKey: ["listino-fornitore-testate", supplierId],
+    queryKey: ["listino-fornitore-testate", supplierId, companyId],
+    enabled: Boolean(companyId),
     queryFn: async (): Promise<TestataListino[]> => {
-      // `as any`: tabelle nuove (migration 20280201000000), fuori dai tipi
-      // generati — convenzione di progetto.
-      const { data, error } = await (supabase as any)
+      if (!companyId) return [];
+      const { data, error } = await supabase
         .from("listini_fornitore")
         .select("id, nome, sconto_default_pct, valido_dal, valido_al, attivo")
+        .eq("company_id", companyId)
         .eq("supplier_id", supplierId)
         .eq("attivo", true)
         .order("valido_dal", { ascending: false, nullsFirst: false })
@@ -305,6 +306,7 @@ function ValiditaListino({
   onSalvato: () => void;
 }) {
   const t = useT();
+  const companyId = useEffectiveCompanyId();
   // Lo stato parte dal listino aperto; il `key` sul componente lo rifa' da capo
   // quando si cambia listino dalla tendina.
   const qc = useQueryClient();
@@ -327,11 +329,18 @@ function ValiditaListino({
 
   const salva = useMutation({
     mutationFn: async (patch: { valido_dal?: string | null; valido_al?: string | null }) => {
-      const { error } = await (supabase as any)
-        .from("listini_fornitore")
-        .update(patch)
-        .eq("id", listino.id);
+      if (!companyId) throw new Error(t("Contesto azienda mancante"));
+      // Entrambi gli estremi fanno parte della versione vista dall'utente.
+      let query = supabase.from("listini_fornitore").update(patch)
+        .eq("company_id", companyId).eq("id", listino.id).eq("attivo", true);
+      const { dal, al } = confermati.current;
+      query = dal ? query.eq("valido_dal", dal) : query.is("valido_dal", null);
+      query = al ? query.eq("valido_al", al) : query.is("valido_al", null);
+      const { data, error } = await query.select("id");
       if (error) throw error;
+      if (data?.length !== 1 || data[0].id !== listino.id) {
+        throw new Error(t("Salvataggio non confermato. Ricarica la scheda prima di riprovare."));
+      }
       return patch;
     },
     onSuccess: (patch) => {
@@ -530,6 +539,10 @@ function ListinoEditor({
     mutationFn: async ({ righe, versioneBozza }: { righe: RigaVoce[]; versioneBozza: number }) => {
       if (!companyId) throw new Error(t("Contesto azienda mancante"));
       const valide = righe.filter((v) => v.descrizione.trim().length > 0);
+      for (const voce of valide) {
+        if (!Number.isFinite(voce.prezzo) || voce.prezzo < 0) throw new Error(t("Prezzo non valido"));
+        if (!Number.isFinite(voce.sconto_pct) || voce.sconto_pct < 0 || voce.sconto_pct > 100) throw new Error(t("Sconto non valido"));
+      }
       for (const voce of righe) {
         if (voce.configurazione_serramento && (!voce.descrizione.trim() || !voce.codice.trim()
           || !unitaTariffaSerramento(voce.unita) || prezzoNetto(voce.prezzo, voce.sconto_pct) <= 0)) {
@@ -602,7 +615,7 @@ function ListinoEditor({
                 modificaBozza();
                 setVoci((r) => [
                   ...r,
-                  { id: crypto.randomUUID(), codice: "", descrizione: "", unita: "", prezzo: 0, sconto_pct: 0 },
+                  { id: crypto.randomUUID(), codice: "", descrizione: "", unita: "", prezzo: Number.NaN, sconto_pct: 0 },
                 ]);
               }}
             >
@@ -678,9 +691,9 @@ function ListinoEditor({
                     <Input
                       aria-label={t("Prezzo voce {voce}", { voce: v.codice || v.descrizione || v.id })}
                       type="number" min={0} step="0.01"
-                      value={Number.isFinite(v.prezzo) ? v.prezzo : 0}
+                      value={Number.isFinite(v.prezzo) ? v.prezzo : ""}
                       readOnly={!puoModificare || primaCreazioneInCorso}
-                      onChange={(e) => aggiorna(v.id, { prezzo: parseFloat(e.target.value) || 0 })}
+                      onChange={(e) => aggiorna(v.id, { prezzo: e.target.valueAsNumber })}
                       className="h-8 text-sm text-right"
                     />
                   </td>
@@ -695,7 +708,7 @@ function ListinoEditor({
                     />
                   </td>
                   <td className="p-2 text-right font-medium tabular-nums">
-                    {formatCurrency(prezzoNetto(v.prezzo, v.sconto_pct))}
+                    {Number.isFinite(v.prezzo) ? formatCurrency(prezzoNetto(v.prezzo, v.sconto_pct)) : "—"}
                   </td>
                   <td className="p-1 text-center">
                     {puoModificare && (

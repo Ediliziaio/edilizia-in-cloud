@@ -36,6 +36,11 @@ export interface RigaFabbisogno {
   ordina_entro: string | null;
 }
 
+// Alcune importazioni storiche hanno assegnato natura materiale anche alle ore di posa.
+export function manodoperaDaVerificare(r: RigaFabbisogno): boolean {
+  return r.verifica_acquisto?.stato !== "confermata" && /^mano\s*d['’]?\s*opera\b/i.test(r.name.trim());
+}
+
 export type Urgenza = "ritardo" | "settimana" | "mese" | "dopo" | "senza_data" | "da_verificare";
 
 export const ETICHETTA_URGENZA: Record<Urgenza, string> = {
@@ -63,9 +68,7 @@ export function giorniAlLimite(ordinaEntro: string | null, oggi: string): number
  * ma qualcuno deve guardarla.
  */
 export function urgenza(r: RigaFabbisogno, oggi: string): Urgenza {
-  if (r.verifica_acquisto?.stato === "da_verificare") return "da_verificare";
-  const daOrdinare = r.residuo > 0 && !["consegnato", "installato"].includes(r.stato);
-  if (!daOrdinare) return "da_verificare";
+  if (!selezionabile(r) || r.verifica_acquisto?.stato === "da_verificare") return "da_verificare";
   const g = giorniAlLimite(r.ordina_entro, oggi);
   if (g == null) return "senza_data";
   if (g < 0) return "ritardo";
@@ -78,12 +81,14 @@ export function raggruppaPerUrgenza(righe: RigaFabbisogno[], oggi: string): Arra
   const gruppi = new Map<Urgenza, RigaFabbisogno[]>();
   for (const r of righe) {
     const u = urgenza(r, oggi);
-    gruppi.set(u, [...(gruppi.get(u) ?? []), r]);
+    if (!gruppi.has(u)) gruppi.set(u, []);
+    gruppi.get(u)!.push(r);
   }
   return ORDINE_URGENZA.filter((u) => gruppi.has(u)).map((u) => ({
     urgenza: u,
     righe: [...gruppi.get(u)!].sort((a, b) =>
-      (a.ordina_entro ?? "9999").localeCompare(b.ordina_entro ?? "9999")
+      Number(materialeConcluso(a)) - Number(materialeConcluso(b))
+      || (a.ordina_entro ?? "9999").localeCompare(b.ordina_entro ?? "9999")
       || (a.commessa ?? "").localeCompare(b.commessa ?? "")
       || a.name.localeCompare(b.name)),
   }));
@@ -106,7 +111,7 @@ export function linkMateriali(r: Pick<RigaFabbisogno, "order_id" | "phase_id">):
 
 /** Selezionabile per assegnare il fornitore o ordinare: c'è ancora da ordinare e non è già in un ordine. */
 export function selezionabile(r: RigaFabbisogno): boolean {
-  return r.residuo > 0 && ["da_ordinare", "in_offerta"].includes(r.stato);
+  return !manodoperaDaVerificare(r) && !r.unita_diversa && r.eccedenza === 0 && Number.isFinite(r.residuo) && r.residuo > 0 && ["da_ordinare", "in_offerta"].includes(r.stato);
 }
 
 /**
@@ -244,8 +249,23 @@ export function avanzamentoFasi(tutte: RigaFabbisogno[]): Map<string, { coperti:
     const k = r.fase?.trim() || "Senza fase";
     const a = esito.get(k) ?? { coperti: 0, totale: 0 };
     a.totale += 1;
-    if (r.residuo <= 0 || ["ordinato", "consegnato", "installato"].includes(r.stato)) a.coperti += 1;
+    if (!apertaFabbisogno(r)) a.coperti += 1;
     esito.set(k, a);
   }
   return esito;
+}
+
+// Lo stato riguarda la riga, non la chiusura dell’intera commessa.
+export function materialeConcluso(r: RigaFabbisogno) {
+  return r.stato === "installato" || r.stato === "consegnato";
+}
+
+export function motivoVerifica(r: RigaFabbisogno) {
+  if (r.unita_diversa) return "unita";
+  if (r.eccedenza > 0) return "eccedenza";
+  if (manodoperaDaVerificare(r)) return "manodopera";
+  if (r.verifica_acquisto?.stato === "da_verificare") return "tecnica";
+  if (r.stato === "ordinato") return "ordine";
+  if (r.stato === "in_bozza_oda") return "bozza";
+  return "altro";
 }

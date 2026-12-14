@@ -141,7 +141,9 @@ export default function QuoteDetail() {
       if (error) throw new Error(await messaggioDaErroreFirma(error, "Riprova tra qualche istante."));
       if (!data?.success) throw new Error(data?.error ?? "Invio non riuscito");
       toast.success(t("Preventivo inviato in PDF"), { description: t("Email con allegato mandata a {email}.", { email: String(email ?? "") }) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.quotes.detail(id) });
+      queryClient.invalidateQueries({ queryKey: ["preventivo-invii"] });
+    queryClient.invalidateQueries({ queryKey: ["hub-documento"] });
+    queryClient.invalidateQueries({ queryKey: queryKeys.quotes.detail(id) });
     } catch (e) {
       toast.error(t("Invio non riuscito"), { description: messaggioErrore(e) });
     } finally {
@@ -184,19 +186,23 @@ export default function QuoteDetail() {
     if (!id || !companyId || duplicando) return;
     setDuplicando(true);
     try {
+      if (!comeRevisione) {
+        const { copiaInComputo } = await import("@/lib/quotes/copiaInComputo");
+        const percorso = await copiaInComputo(id, companyId);
+        if (percorso) navigate(percorso);
+        return;
+      }
       const { id: nuovoId, nonAllegate, analisiNonCopiata } = await duplicaPreventivo(id, companyId, {
         comeRevisione,
         conAnalisiCosti: accessoAnalisi.accessLevel === "enabled" && permessi.canViewCosts && permessi.canViewMargins && permessi.canEditPreventivi,
       });
-      const titolo = comeRevisione ? "Nuova revisione creata" : "Preventivo duplicato";
+      const titolo = "Nuova revisione creata";
       const avviso = avvisoSchedeNonAllegate(nonAllegate);
       if (avviso) {
         toast.warning(`${titolo}: ${avviso.conteggio}`, { description: avviso.descrizione, duration: 10000 });
       } else {
         toast.success(titolo, {
-          description: comeRevisione
-            ? t("La revisione parte in bozza, agganciata a questo preventivo.")
-            : t("La copia parte in bozza: aprila e adattala."),
+          description: t("La revisione parte in bozza, agganciata a questo preventivo."),
         });
       }
       if (analisiNonCopiata) toast.warning(t("La revisione è stata creata. L’analisi costi è disponibile sull’originale."));

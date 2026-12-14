@@ -12,3 +12,15 @@ export function dataFotografia(
     .slice(0, 10);
   return data > fine ? fine : data;
 }
+
+/** Margini sui ricavi netti: gli apporti di capitale non entrano nel calcolo. */
+export function marginiPeriodo(f: {
+  ricaviPrevisti: number; costiPrevisti: number; ricaviStima: number; costiStima: number;
+}) {
+  const cent = (n: number) => Math.round(n*100);
+  const ricavo = cent(f.ricaviStima);
+  const budget = cent(f.ricaviPrevisti) - cent(f.costiPrevisti);
+  const stima = ricavo - cent(f.costiStima);
+  return {budget: budget/100, stima: stima/100, delta:(stima-budget)/100,
+    percentuale: ricavo > 0 ? Math.round(stima*10000/ricavo)/100 : null};
+}

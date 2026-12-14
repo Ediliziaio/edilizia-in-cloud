@@ -268,8 +268,15 @@ describe("le aggiunte al popup delle voci", () => {
   it("oltre le prime voci se ne mostrano altre, e nessuna resta irraggiungibile", async () => {
     const molte = { ...fonti, useVoci: () => ({ data: Array.from({ length: 350 }, (_, i) => ({ id: `m${i}`, descrizione: `Lavoro ${i}`, codice: null as string | null, unita_misura: "mq", prezzo_unitario: 1, costo_materiali: 0, costo_manodopera: 0 })) }) };
     apri({ fonti: molte });
-    fireEvent.click(await screen.findByRole("button", { name: /Mostra altre voci/ }));
-    expect(await screen.findByRole("checkbox", { name: "Scegli: Lavoro 349" })).toBeTruthy();
+    const altre = await screen.findByText(/Mostra altre voci/);
+    expect(altre.tagName).toBe("BUTTON");
+    expect(screen.queryByText("Lavoro 349")).toBeNull();
+    fireEvent.click(altre);
+    // Limita il calcolo del nome accessibile alla riga interessata tra le 350.
+    const ultima = (await screen.findByText("Lavoro 349")).closest("li")!;
+    const scelta = within(ultima).getByRole("checkbox", { name: "Scegli: Lavoro 349" });
+    fireEvent.click(scelta);
+    expect(scelta.getAttribute("aria-checked")).toBe("true");
   });
 
   it("la descrizione lunga si legge tutta sulla riga", async () => {

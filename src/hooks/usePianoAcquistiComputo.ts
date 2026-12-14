@@ -22,9 +22,9 @@ export async function caricaContestoPianoAcquisti(companyId: string, orderId: st
   if (!companyId) throw new Error("Azienda non disponibile");
   const [magazzino, esistenti, fasi, fornitori, articoli, conteggiTavole] = await Promise.all([
     pagine<VoceMagazzino>((da, a) => supabase.from("warehouse_stock")
-      .select("id, name, internal_code, unita_misura, quantity_available").eq("company_id", companyId).gt("quantity_available", 0).order("id").range(da, a)),
+      .select("id, name, internal_code, unita_misura, quantity_available, warehouse_id, deposito:warehouses!warehouse_stock_warehouse_id_fkey(company_id,is_active,linked_order_id)").eq("company_id", companyId).gt("quantity_available", 0).order("id").range(da, a)),
     orderId ? pagine<MaterialeEsistente>((da, a) => supabase.from("order_items")
-      .select("id, updated_at, name, description, riferimento, chiave_materiale, stock_item_id, auto_deducted, quantity_reserved, quantity, quantita_calcolata, unita_misura, specifiche, origini, data_fabbisogno, phase_id, supplier_id, article_template_id, product_code, orders!inner(company_id)")
+      .select("id, updated_at, name, description, riferimento, chiave_materiale, stock_item_id, auto_deducted, warehouse_supply_quantity, quantity_reserved, quantity, quantita_calcolata, unita_misura, specifiche, origini, data_fabbisogno, phase_id, supplier_id, article_template_id, product_code, orders!inner(company_id)")
       .eq("orders.company_id", companyId).eq("order_id", orderId).order("id").range(da, a))
       : Promise.resolve([]),
     orderId ? pagine<ContestoAcquisti["fasi"][number]>((da, a) => supabase.from("order_work_phases").select("id, start_date").eq("company_id", companyId).eq("order_id", orderId).order("id").range(da, a)) : Promise.resolve([]),
@@ -33,7 +33,7 @@ export async function caricaContestoPianoAcquisti(companyId: string, orderId: st
     orderId ? pagine<ConteggioTavola>((da, a) => supabase.from("planimetrie_conteggi").select("id,metodo,documento_id,documento_nome,pagina,simbolo,descrizione_legenda,quantita,unita,phase_id,locale,confermato,updated_at,dettaglio").eq("company_id", companyId).eq("order_id", orderId).order("id").range(da, a)) : Promise.resolve([]),
   ]);
   const [coperture, senzaCollegamento] = await Promise.all([loadMaterialCoverage(companyId, esistenti.map(e => e.id)), orderId ? loadUnmappedPurchaseOrders(companyId, orderId) : Promise.resolve([])]);
-  return { magazzino, esistenti, coperture, fasi, fornitori, conteggiTavole, coperturaIncompleta: senzaCollegamento.length > 0 || coperture.some(c => esistenti.some(e => e.id === c.order_item_id && !e.chiave_materiale)),
+  return { companyId, orderId, magazzino, esistenti, coperture, fasi, fornitori, conteggiTavole, coperturaIncompleta: senzaCollegamento.length > 0 || coperture.some(c => esistenti.some(e => e.id === c.order_item_id && !e.chiave_materiale)),
     codiciArticoli: { ...Object.fromEntries(articoli.map(a => [a.id, a.sku])),
       ...Object.fromEntries(esistenti.filter(e => e.article_template_id && e.product_code).map(e => [e.article_template_id!, e.product_code])) } };
 }

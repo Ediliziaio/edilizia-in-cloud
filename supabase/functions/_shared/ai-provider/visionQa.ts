@@ -8,6 +8,7 @@
 //
 // Passa SEMPRE via OpenRouter con chain di modelli vision-capable.
 
+import {criteriaPrompt,parseChecks,type Checks} from "../../../../shared/render-quality/criteria.ts";
 import { callOpenRouter } from "./openrouter.ts";
 import type { ChatMessage } from "./types.ts";
 import { AiTurnControl } from "../aiTurnControl.ts";
@@ -70,6 +71,7 @@ export interface VisionQaArgs {
 export type VisionQaIssue = string | { category: string; detail: string };
 
 export interface VisionQaResult {
+  checks?:Checks;
   pass: boolean;
   issues: VisionQaIssue[];
   modelUsed: string;
@@ -84,7 +86,7 @@ export async function callVisionQa(
     {
       role: "user",
       content: [
-        { type: "text", text: args.qaPrompt },
+        { type: "text", text: args.qaPrompt+(args.requireExplicitPass?criteriaPrompt:"") },
         { type: "image_url", image_url: { url: args.sourceImageDataUrl } },
         { type: "image_url", image_url: { url: args.candidateImageDataUrl } },
         ...(args.referenceImages ?? []).slice(0, 3).flatMap((r) => [
@@ -125,7 +127,7 @@ export async function callVisionQa(
       }
 
       try {
-        const parsed = JSON.parse(text) as { pass?: boolean; issues?: unknown };
+        const parsed = JSON.parse(text) as { pass?: boolean; issues?: unknown; checks?:unknown };
         if (args.requireExplicitPass && typeof parsed.pass !== "boolean") throw new Error("Missing explicit QA verdict");
         // v8.3.7 — Accetta sia stringhe che oggetti {category, detail}.
         const issues: VisionQaIssue[] = Array.isArray(parsed.issues)
@@ -146,8 +148,10 @@ export async function callVisionQa(
             })
             .filter((x): x is VisionQaIssue => x !== null)
           : [];
+        const checks=args.requireExplicitPass?parseChecks(parsed.checks):{};
         return {
-          pass: parsed.pass !== false,
+          checks,
+          pass: parsed.pass !== false && !Object.values(checks).includes("review"),
           issues,
           modelUsed: result.model,
           rawResponse: result as unknown as Record<string, unknown>,

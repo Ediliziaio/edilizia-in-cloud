@@ -1,3 +1,6 @@
+import { Benvenuto, invita, numeroLibero, type Linea } from "./LinkWhatsAppPersonale";
+import { numeroWhatsAppOperativo } from "../../../supabase/functions/_shared/telefonoE164";
+import { WhatsAppPersonale } from "./WhatsAppPersonale";
 import { PresenzeDaOrario } from "./PresenzeDaOrario";
 import { profiloAttivoAllaData } from "@/lib/personale/statoContratto";
 import { OrarioPersonaFields } from "./OrarioPersonaFields";
@@ -87,6 +90,10 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
   const [tab, setTab] = useState("anagrafica");
 
   const companyIdAttiva = useEffectiveCompanyId();
+  const adminWa = usePermissions().isAdmin;
+  const [numeroWa, setNumeroWa] = useState("");
+  const [lineaWa, setLineaWa] = useState<Linea | null>(null);
+  const [invioWa, setInvioWa] = useState(false);
   const catalogo = useHrMansioni(open ? companyIdAttiva : null);
   const { data: utentiAzienda } = useCompanyStaffUsers(companyIdAttiva);
   const accesso = profilo ? accessoPiattaforma(profilo, utentiAzienda) : null;
@@ -95,6 +102,11 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
     defaultValues: profilo || {},
   });
 
+  const nuovoOperaio = !profilo && adminWa && !!watch("lavora_in_cantiere");
+  useEffect(() => {
+    setNumeroWa("");
+    setLineaWa(null);
+  }, [open, companyIdAttiva, nuovoOperaio]);
   const mansione = watch("mansione") ?? "";
   const mansioneId = watch("mansione_id");
   const vociCatalogo = (catalogo.data ?? []).filter(m => m.attivo || m.id === mansioneId);
@@ -106,9 +118,10 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
 
   const normalizza = (v?: string | null) => (v ?? "").trim().toLocaleLowerCase("it");
   const [nome, cognome, email, cf] = watch(["nome", "cognome", "email", "codice_fiscale"]).map(normalizza);
-  const corrispondenze = isEditing ? [] : allProfili.filter(p =>
+  const corrispondenze = allProfili.filter(p => p.id !== profilo?.id && (
+    isEditing ? !!cf && cf !== normalizza(profilo?.codice_fiscale) && cf === normalizza(p.codice_fiscale) :
     (cf && normalizza(p.codice_fiscale) === cf) || (email && normalizza(p.email) === email) ||
-    (nome && cognome && normalizza(p.nome) === nome && normalizza(p.cognome) === cognome));
+    (nome && cognome && normalizza(p.nome) === nome && normalizza(p.cognome) === cognome)));
   const stessoCf = corrispondenze.some(p => cf && normalizza(p.codice_fiscale) === cf);
 
   /* Il Badge ID è unico per azienda: se è già di un altro, il salvataggio
@@ -213,19 +226,54 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
     try { Object.assign(sanitized, normalizeHrNumbers(sanitized)); }
     catch (error) { toast.error(error instanceof Error ? error.message : t("Controlla orario e saldi")); return; }
 
+    if (sanitized.data_assunzione && sanitized.data_cessazione && sanitized.data_cessazione < sanitized.data_assunzione) {
+      setTab("contratto");
+      toast.error(t("La cessazione precede l’assunzione."));
+      return;
+    }
     sanitized.attivo = profiloAttivoAllaData(sanitized);
     try { Object.assign(sanitized, normalizzaOrario(sanitized)); }
     catch (error) { toast.error(error instanceof Error ? error.message : "Controlla l’orario"); return; }
 
     if (isEditing && profilo) {
-      await updateMutation.mutateAsync({ id: profilo.id, ...sanitized });
+      try {
+        await updateMutation.mutateAsync({ ...sanitized, id: profilo.id });
+      } catch {
+        // La mutazione mostra l'errore. Conserva la scheda aperta per il confronto.
+        return;
+      }
     } else {
-      await createMutation.mutateAsync(sanitized);
+      const numero = nuovoOperaio && numeroWa.trim() ? numeroWhatsAppOperativo(numeroWa) : null;
+      if (nuovoOperaio && numeroWa.trim() && !numero) {
+        setTab("anagrafica");
+        toast.error("Controlla il numero WhatsApp");
+        return;
+      }
+      if (numero && companyIdAttiva) {
+        setInvioWa(true);
+        try {
+          if (!await numeroLibero(companyIdAttiva,numero)) {
+            toast.error("Numero già associato. Verifica la scheda esistente.");
+            return;
+          }
+          sanitized.wa_iniziale = "+" + numero;
+        } catch { toast.error("Verifica del numero non disponibile. Riprova."); return; }
+        finally { setInvioWa(false); }
+      }
+      let id: string;
+      try { id = await createMutation.mutateAsync(sanitized); }
+      catch { return; }
+      if (numero && lineaWa && companyIdAttiva) {
+        setInvioWa(true);
+        try { await invita(companyIdAttiva, numero, lineaWa, {hr:id}); }
+        catch { toast.error("Profilo creato. Verifica l’avviso in WhatsApp prima di riprovare."); }
+        finally { setInvioWa(false); }
+      }
     }
     onOpenChange(false);
   };
 
-  const isPending = updateMutation.isPending || createMutation.isPending;
+  const isPending = invioWa || updateMutation.isPending || createMutation.isPending;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -328,7 +376,8 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                       {!isEditing && <div><Label>Livello iniziale (facoltativo)</Label><Input {...register("livello_ccnl")} /></div>}
                       <div><Label>{t("Matricola")}</Label><Input {...register("matricola")} /></div>
                       <div><Label>{t("Data Assunzione")}</Label><Input type="date" {...register("data_assunzione")} /></div>
-                      <div><Label>{t("Data Cessazione")}</Label><Input type="date" {...register("data_cessazione")} /></div>
+                      <div><Label>{t("Data Cessazione")}</Label><Input aria-label={t("Data Cessazione")} type="date" {...register("data_cessazione")} /></div>
+                      {watch("data_cessazione") && <p className="col-span-2 text-sm text-amber-800">{t("Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.")}</p>}
                       <div className="col-span-2 max-sm:hidden"><Label>IBAN</Label><Input {...register("iban")} /></div>
                     </div>
                     {isEditing && (
@@ -387,13 +436,21 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                       {onApriProfilo && <Button type="button" size="sm" variant="link" onClick={() => onApriProfilo(p)}>{t("Apri profilo")}</Button>}
                     </div>)}
                   </div>}
+                  {!isEditing && <p className="text-sm text-muted-foreground">{t("La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.")}</p>}
+                  {isEditing && (watch("attivo") === false || watch("data_cessazione")) && (
+                    <div className="rounded-md border p-3 text-sm">
+                      <p>{t("Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.")}</p>
+                      <Button type="button" variant="link" onClick={() => setTab("documenti")}>{t("Documenti")}</Button>
+                      <Button type="button" variant="link" onClick={() => setTab("contratto")}>{t("Contratto e saldi")}</Button>
+                    </div>
+                  )}
                   {/* Dati Personali */}
                   <div>
                     <h4 className="text-sm font-semibold text-muted-foreground mb-3 max-sm:hidden">{t("DATI PERSONALI")}</h4>
                     <div className="grid grid-cols-2 gap-3 max-sm:gap-2">
                       <div><Label>{t("Nome *")}</Label><Input {...register("nome")} required /></div>
                       <div><Label>{t("Cognome *")}</Label><Input {...register("cognome")} required /></div>
-                      <div className="max-sm:hidden"><Label>{t("Codice Fiscale")}</Label><Input {...register("codice_fiscale")} /></div>
+                      <div><Label>{t("Codice Fiscale")}</Label><Input aria-label={t("Codice Fiscale")} {...register("codice_fiscale")} /></div>
                       <div className="max-sm:hidden">
                         <Label>{t("Sesso")}</Label>
                         <UniformSelect className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" {...register("sesso")}>
@@ -433,6 +490,15 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                       <div className="max-sm:hidden"><Label>{t("Email privata")}</Label><Input type="email" {...register("email_privata")} /></div>
                       <div className="max-sm:hidden"><Label>{t("Telefono privato")}</Label><Input {...register("telefono_privato")} /></div>
                     </div>
+                    {open && companyIdAttiva && profilo?.employee_id
+                      ? <WhatsAppPersonale azienda={companyIdAttiva} id={profilo.employee_id} />
+                      : nuovoOperaio && companyIdAttiva ? <section className="mt-3 space-y-2 rounded-xl border p-3 text-sm">
+                        <Label htmlFor="nuovo-whatsapp">WhatsApp operativo · facoltativo</Label>
+                        <Input id="nuovo-whatsapp" type="tel" placeholder="+39 333 1234567" value={numeroWa}
+                          onChange={e => { setNumeroWa(e.target.value); setLineaWa(null); }} />
+                        <p>Per inviare DDT e rapportini senza account. Anche il telefono ordinario può essere riconosciuto.</p>
+                        {numeroWhatsAppOperativo(numeroWa) && <Benvenuto azienda={companyIdAttiva} value={lineaWa} onChange={setLineaWa}/>}
+                      </section> : <p className="mt-2 text-xs text-muted-foreground">Per WhatsApp operativo, se la persona lavora in cantiere, attiva “Lavora in cantiere”. Il numero operativo si configura come amministratore. Per gli utenti di ufficio vale il telefono in Il mio profilo.</p>}
                   </div>
 
                   <Separator className="max-sm:hidden" />

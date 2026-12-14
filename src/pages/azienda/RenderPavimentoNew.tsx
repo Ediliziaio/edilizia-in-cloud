@@ -1,3 +1,4 @@
+import {ZoneFoto,useRenderHistory} from "@/components/render/ZoneFoto";
 import { salvaConfigurazioneSessione } from "@/lib/render/salvaConfigurazioneSessione";
 import { jsonPayload } from "@/lib/jsonPayload";
 import { useState, useRef, useCallback, useEffect } from "react";
@@ -76,7 +77,7 @@ export default function RenderPavimentoNew() {
   const [sessionId, setSessionId] = useState<string | null>(null);
 
   // ── Step 2: Config ─────────────────────────────────────────────────────
-  const [config, setConfig] = useState<ConfigurazionePavimento>(DEFAULT_PAVIMENTO_CONFIG);
+  const [config, setConfig, resetConfig, historyControls] = useRenderHistory<ConfigurazionePavimento>(DEFAULT_PAVIMENTO_CONFIG);
 
   // ── Step 3: Processing ─────────────────────────────────────────────────
   const [generating, setGenerating] = useState(false);
@@ -110,6 +111,7 @@ export default function RenderPavimentoNew() {
       toast.error(t("File troppo grande (max 20 MB)"));
       return;
     }
+    resetConfig(c=>({...c,zone_foto:undefined}));
     setPhoto(file);
     setPhotoPreview(URL.createObjectURL(file));
     setAnalisi(null);
@@ -369,7 +371,7 @@ export default function RenderPavimentoNew() {
     setAnalysisError(undefined);
     setSessionId(null);
     setResultUrls([]);
-    setConfig(DEFAULT_PAVIMENTO_CONFIG);
+    resetConfig(DEFAULT_PAVIMENTO_CONFIG);
   };
 
   // A ogni passo si riparte dalla testata (prima si restava a metà pagina).
@@ -538,13 +540,8 @@ export default function RenderPavimentoNew() {
       {step === 2 && (
         <div className="space-y-4 max-md:space-y-3">
           {/* Foto preview compatta */}
-          {photoPreview && (
-            <div className="rounded-xl overflow-hidden h-40 relative">
-              <img loading="lazy" src={photoPreview} alt={t("Stanza")} className="w-full h-full object-cover" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
-              <div className="absolute bottom-2 left-3 text-white text-xs font-medium max-md:text-[11px]">{t("Foto caricata")}</div>
-            </div>
-          )}
+          {photoPreview && <ZoneFoto moduleId="pavimento" key={photoPreview} url={photoPreview} zones={config.zone_foto}
+            onChange={zone_foto=>setConfig(c=>({...c,zone_foto}))} history={historyControls} disabled={generating}/>}
 
           {/* AI Analysis Card */}
           {analysisLoading && (

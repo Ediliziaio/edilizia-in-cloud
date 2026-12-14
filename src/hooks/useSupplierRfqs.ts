@@ -179,7 +179,7 @@ export function useSupplierRfqs() {
 
       const [fornitori, voci, righe] = await Promise.all([
         tutte<RfqSupplier>(
-          "supplier_rfq_suppliers", "id, rfq_id, supplier_id, status, totale_offerto, inviata_at, trasporto_tipo, costo_trasporto, validita_offerta"),
+          "supplier_rfq_suppliers", "id, rfq_id, supplier_id, status, totale_offerto, inviata_at, trasporto_tipo, costo_trasporto, validita_offerta, aggancio_da_confermare"),
         tutte<{ id: string; rfq_id: string }>("supplier_rfq_items", "id, rfq_id"),
         tutte<RfqQuote & { supplier_rfq_items: { quantita: number } | null }>(
           "supplier_rfq_quotes", "id, rfq_supplier_id, prezzo_unitario, sconto_percentuale, disponibile, supplier_rfq_items(quantita)"),

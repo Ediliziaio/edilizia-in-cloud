@@ -1,3 +1,4 @@
+import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 /**
  * Dialog completo per gestire un ordine dal calendario.
  * Mostra: info ordine, date (editabili), pagamenti, squadra (editabile), meteo cantiere, distanza sede.
@@ -419,6 +420,7 @@ export function EditOrderDatesDialog({
       void supabase.functions.invoke("google-calendar-sync", {
         body: { action: "push-order", companyId, orderId: order.id },
       });
+      commessaModificata(queryClient, companyId);
       queryClient.invalidateQueries({ queryKey: queryKeys.calendarOrders.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
       onSave?.();

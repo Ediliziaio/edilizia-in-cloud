@@ -11,6 +11,10 @@ import { chiamaMotoreOnline, motoreOnlineAttivo } from "./motoreOnline";
  *   2. il motore online su server, se acceso (VITE_PLANIMETRIE_MOTORE_ONLINE, 1 credito render);
  *   3. il path tracing nel browser di chi lo chiede: gratis, serve WebGL2 (23/11/2026).
  */
+export function costoVistaFotorealistica() {
+  return !fotorealisticoLocaleDisponibile() && motoreOnlineAttivo() ? 1 : 0;
+}
+
 export function fotorealisticoDisponibile() {
   return fotorealisticoLocaleDisponibile() || motoreOnlineAttivo() || pathTracingDisponibile();
 }

@@ -3,6 +3,7 @@
  * versione corrente. Salvando si aggiunge una versione, senza sovrascrivere quella di
  * qualcun altro salvata nel frattempo.
  */
+import { verificheDelDocumento } from "../../../shared/planimetrie/verificaDocumento.ts";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -40,27 +41,31 @@ export default function RenderPlanimetriaModifica() {
     );
   }
 
-  const ambito = params.get("ambito") ?? "";
+  const idVerifica = params.get("verifica");
+  const verifica = idVerifica ? verificheDelDocumento(data.versione.documento).find(v => v.id === idVerifica) : undefined;
+  const ambito = verifica ? "fatto" : params.get("ambito") ?? "";
   const proposta = ambito.startsWith("progetto:") ? ambito.slice("progetto:".length) : "";
   const piani = data.versione.documento.livelli;
-  const pianoRichiesto = params.get("livello");
+  const pianoRichiesto = verifica?.riferimento?.livelloId ?? params.get("livello");
   const piano = piani.find(p => p.id === pianoRichiesto) ?? piani.find(p => p.proposte.some(v => v.id === proposta));
   const livello = piano?.id;
   const propostaIniziale = piano?.proposte.find(v => v.id === proposta)?.id;
-  const muro = params.get("muro");
+  const muro = verifica ? null : params.get("muro");
   const pianoIniziale = piano ?? piani[0];
   const statoIniziale = pianoIniziale?.proposte.find(v => v.id === propostaIniziale) ?? pianoIniziale?.fatto;
   const muroIniziale = statoIniziale?.muri.find(m => m.id === muro)?.id;
   return (
     <EditorConSalvataggio
-      key={JSON.stringify([id, pianoRichiesto, ambito, muro])}
+      key={JSON.stringify([id, params.get("livello"), params.get("ambito"), params.get("muro"), idVerifica])}
       companyId={effectiveCompany.id}
       titoloPagina={data.riga.titolo}
       indietro={percorsiPlanimetrie.pianta(id, livello, propostaIniziale ? ambito : undefined)}
       iniziale={data.versione.documento}
+      impiantiIniziali={!verifica && params.get("impianti")==="1"}
       livelloIniziale={livello}
       propostaIniziale={propostaIniziale}
       vistaIniziale={ambito === "fatto" ? "fatto" : propostaIniziale ? "progetto" : undefined}
+      verificaIniziale={verifica?.id}
       muroIniziale={muroIniziale}
       planimetriaId={id}
       versioneAttesa={data.versione.numero}

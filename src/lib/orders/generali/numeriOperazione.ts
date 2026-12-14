@@ -129,11 +129,17 @@ export function numeriOperazione(o: {
   speso: number | null;
   superficie: SuperficieOperazione | null;
 }): NumeriOperazione {
-  const mq = o.superficie?.mq ?? null;
+  // La somma parziale rimane visibile, ma non è il denominatore dei totali di tutta l'operazione.
+  const mq = o.superficie?.unitaSenzaMq ? null : o.superficie?.mq ?? null;
   const previsionale = riga(o.venditaPrevista, o.costiPrevisti, mq);
   // Niente venduto = si sta costruendo: il margine reale non esiste ancora.
   const vendutoVero = o.venduto !== null && o.venduto > 0 ? o.venduto : null;
   const reale = riga(vendutoVero, o.speso, mq);
+  // Zero registrazioni non dimostra che l’operazione sia priva di costi.
+  if (o.speso === 0) {
+    reale.margine = null;
+    reale.marginePct = null;
+  }
   return {
     previsionale,
     reale,

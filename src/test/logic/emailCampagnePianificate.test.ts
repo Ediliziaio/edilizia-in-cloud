@@ -27,6 +27,21 @@ describe("process-scheduled-campaigns", () => {
     expect(funzione).toMatch(/update\(\{ status: "draft" \}\)[\s\S]{0,80}\.eq\("status", "scheduled"\)[\s\S]{0,80}\.lt\("scheduled_at", limiteRitardo\)/);
   });
 
+  it("non rimette in calendario invii interrotti senza una data", () => {
+    expect(funzione).toContain('.is("scheduled_at", null)');
+    expect(funzione).toContain('.not("scheduled_at", "is", null)');
+    expect(funzione).toContain('.gte("scheduled_at", limiteRitardo)');
+  });
+
+  it("salta campagne riprogrammate e non sovrascrive un esito successivo", () => {
+    const lock = funzione.slice(funzione.indexOf("data: lockedCampaign"), funzione.indexOf("if (lockError)"));
+    expect(lock).toContain('.eq("scheduled_at", campaign.scheduled_at)');
+    expect(lock).toContain('.eq("updated_at", campaign.updated_at)');
+    expect(lock).toContain('.eq("company_id", campaign.company_id)');
+    expect(funzione).toContain('.eq("sent_at", claimedAt)');
+    expect(funzione).toContain('outcome?.success !== true');
+  });
+
   it("prende in carico una campagna solo se è ancora pianificata", () => {
     expect(funzione).toMatch(/update\(\{ status: "sending"[\s\S]{0,160}\.eq\("status", "scheduled"\)/);
   });

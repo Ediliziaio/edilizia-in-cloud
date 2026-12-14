@@ -1,0 +1,86 @@
+== bis13 ==
+Importati e ricontati 31603 record Demo
+PASS 15 migrazioni in ordine, rollback e seconda applicazione
+Saldi, commesse con saldi, sospesi, negativi, incongruenti, duplicati 874|161|839|8|0|0
+PASS scheda sullo schema ricostruito, un carico e un costo dopo retry
+PASS rettifica da 2,75 a 2,50, dati obsoleti respinti, costo originario invariato
+PASS fusione, differenze di prezzo, prenotazioni e codici protetti, due movimenti e 15 metri dopo retry
+PASS costo interno 150, prezzo cliente 25, reso ulteriore zero, conflitto due salvataggi
+PASS 64 bozza, conferma ripetuta, 20→15, conflitto, disponibilità e unità, riapertura, annullamento
+PASS cantiere 1 458 424 34
+PASS cantiere 2 286 248 38
+PASS cantiere 3 352 306 46
+PASS cantiere 4 352 310 42
+PASS cantiere 5 203 173 30
+PASS cantiere 6 292 256 36
+PASS BIMESTRE 6 ODA, 178 DDT, 278 XML, 169 valorizzazioni, euro 16522 rapporti 113 metri 1943 1717 226
+PASS HTTP doppia conferma simultanea, permessi, consumo 20 e saldo 80
+PASS 80 due conferme DDT HTTP simultanee
+PASS HTTP consegna diretta 100, uso 30, residuo 70, deposito invariato e una bozza da rapportino
+PASS HTTP fattura successiva al consumo, costo 1000 una volta, saldo 70
+PASS 14/84/91 duplicato con nuovo UUID respinto, interruzione e ripresa del lotto 1100 invii, 1000 poi 0
+PASS backup ripristinato su database vuoto, impronte invariate 22
+RIPRODOTTO fusione precedente, 15 metri da 80 a 60 euro
+== scarichi13 ==
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+PASS 155000 rollback e applicazione ripetuta
+PASS registro, un solo scarico e un carico di ripristino sul medesimo articolo
+== anticipo13 ==
+PASS 155000 rollback e applicazione ripetuta
+PASS login GoTrue amministratore, lettore e dipendente esterno
+PASS 7/10/12 fattura con trasporto, doppia conferma, un carico di 50, listino unico con fornitore e prezzo 10
+PASS 39 fattura in cantiere, una voce operativa da 50 a 10, nessun transito in deposito
+PASS 9 fattura anticipata, zero prima della ricezione, DDT tardivo e doppio collegamento, 4 m e un solo carico
+== scorte13 ==
+PASS 155000 rollback e applicazione ripetuta
+PASS webkit 375 40 da coprire, 10 se trasferiti 30
+PASS chromium 360 40 da coprire, 10 se trasferiti 30
+PASS chromium 1280 40 da coprire, 10 se trasferiti 30
+PASS quantità e numero di movimenti invariati dopo tre simulazioni
+== portal13c ==
+PASS 155000 rollback e applicazione ripetuta
+PASS login GoTrue amministratore, lettore e dipendente esterno
+PASS 99 saldi storici con tre sessioni, amministratore ammesso, lettore ed esterno respinti
+PASS riepilogo prima articoli 69 valore verificato
+PASS HTTP doppia conferma simultanea, permessi, consumo 20 e saldo 80
+PASS 80 due conferme DDT HTTP simultanee
+PASS HTTP consegna diretta 100, uso 30, residuo 70, deposito invariato e una bozza da rapportino
+PASS HTTP fattura successiva al consumo, costo 1000 una volta, saldo 70
+PASS 14/84/91 duplicato con nuovo UUID respinto, interruzione e ripresa del lotto 1100 invii, 1000 poi 0
+PASS riepilogo dopo articoli 70 valore verificato
+PASS lettura autenticata magazzino_righe_da_abbinare
+PASS lettura autenticata ddt_arrivate_non_fatturate
+PASS lettura autenticata ddt_discordanze
+PASS lettura autenticata get_low_stock_alerts
+PASS 8 DDT senza ODA, doppia conferma simultanea, una sola voce operativa da 50
+PASS 11 conferma contemporanea listino, una famiglia con fornitore
+PASS 38 rapportino sulla stessa voce e replay DDT, consumati 20, residui 30
+PASS 6 copertura 20 su 50, prezzo sospeso, eccesso respinto e stock invariato
+PASS 4 due fatture con replay, 20 a 10 e 30 a 20, media 16 totale 800, residui 30
+PASS 13 doppio inserimento autenticato, numero normalizzato unico per fornitore e anno
+PASS 155000 stesso articolo o nome identico, bloccati entrambi senza movimenti
+PASS 16 due fatture concorrenti da 3 su 4, una respinta, recupero di 1 ripetuto e un solo carico
+PASS 53 uso 30 prima della creazione DDT, saldo -30 anche dopo acquisizione, poi 70 con una sola bozza
+404 /rest/v1/company_branding PGRST205
+403 /rest/v1/platform_settings 42501
+404 /rest/v1/platform_feature_flags PGRST205
+404 /rest/v1/passaggi_chiamata PGRST205
+404 /rest/v1/platform_changelog_entries PGRST205
+404 /rest/v1/rpc/gare_pilot_role PGRST202
+404 /rest/v1/platform_announcements PGRST205
+404 /rest/v1/company_task_statuses PGRST205
+404 /rest/v1/rpc/get_internal_chat_sidebar_state PGRST202
+404 /rest/v1/rpc/conversazioni_non_lette PGRST202
+404 /rest/v1/lifecycle_notifications PGRST205
+404 /rest/v1/rpc/silvio_alerts_stats PGRST202
+400 /rest/v1/campo_acquisti PGRST200
+404 /rest/v1/tasks_personali_e_aree PGRST205
+PASS conteggio protetto di una pratica, nessun dettaglio incompleto
+PASS Chromium login dal portale, sessione dopo navigazione e articolo della copia visibile
+== finali13 ==
+ Test Files  196 passed (196)
+      Tests  2639 passed (2639)
+== mig13 ==
+ Test Files  1 passed (1)
+      Tests  1 passed (1)

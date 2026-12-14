@@ -155,3 +155,13 @@ describe("il mese", () => {
     expect(feriali("2026-09", "2026-08-31")).toBe(0);
   });
 });
+
+it("conserva il quarto d'ora fra riga, aggregazioni, mappa e CSV", () => {
+  const righe = [riga({ id: "quarti", presenze: [{ employee_id: "a", nome: "Anna", ore: 7.25 }] })];
+  expect(totaliRapportini(righe).ore).toBe(7.25);
+  expect(perCantiere(righe)[0].ore).toBe(7.25);
+  expect(perGiorno(righe)[0].ore).toBe(7.25);
+  expect(perPersona(righe)[0].ore).toBe(7.25);
+  expect(mappaMese(righe).righe[0].celle["2026-09-02"].ore).toBe(7.25);
+  expect(righeCsv(righe, false)[0].ore).toBe("7,25");
+});

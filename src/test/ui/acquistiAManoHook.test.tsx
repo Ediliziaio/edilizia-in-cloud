@@ -77,3 +77,12 @@ describe("Lista acquisti: dal browser al database", () => {
     expect(db.scritture[0][1]).toMatchObject({ stato: "ordinato", ordinato_il: "2026-10-29" });
   });
 });
+
+it("senza visibilità dei costi nasconde importi e note senza riscrivere il record", async () => {
+  db.righe = [{id:"id",nome:"Viti",quantita:3,costo_unitario:100,aliquota_iva:22,note:"prezzo"}];
+  const {result}=renderHook(()=>useAcquistiAMano("az1",false,false),{wrapper:avvolgi()});
+  await waitFor(()=>expect(result.current.voci).toHaveLength(1));
+  expect(result.current.voci[0]).toMatchObject({name:"Viti",quantity:3,unitCost:0,notes:""});
+  act(()=>result.current.setVoci([]));
+  expect(db.scritture).toEqual([]);
+});

@@ -3,6 +3,7 @@ import { isRapportinoQueryKey } from "./refreshRapportinoQueries";
 import { FASI_PIPELINE, queryConteggioPipeline } from "./conteggiPipeline";
 
 const ORDER_FIRST = new Set([
+  "campo-quantita-sottofasi", "avanzamento-del-giorno", "avanzamento-del-giorno-voci", "avanzamento-del-giorno-importi", "prezzi-computo-rendiconto", "anteprima-computo",
   "order_work_phases", "order_work_subphases", "order-phases-progress", "order-avanzamento",
   "order-schedule-health", "order-employees", "order-external-teams", "oes-employees", "oes-external-teams",
   "order-economics-canonical", "order-economics-vehicles", "order-campo-assignments", "order-workforce-presence",

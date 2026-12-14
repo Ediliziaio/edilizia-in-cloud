@@ -115,10 +115,10 @@ export function PurchaseOrderItemRow({
   // viene: un prezzo di un listino scaduto si propone lo stesso, ma dicendolo.
   const daListino = useMemo(() => {
     const v = vociFornitore?.length
-      ? trovaVoce(vociFornitore, { codice: item.sku, descrizione: desc })
+      ? trovaVoce(vociFornitore, { codice: item.sku, descrizione: desc, unita: um })
       : null;
     return v ? { prezzo: prezzoNetto(v.prezzo, v.sconto_pct), scadutoIl: v.listinoScadutoIl ?? null } : null;
-  }, [vociFornitore, item.sku, desc]);
+  }, [vociFornitore, item.sku, desc, um]);
   const prezzoListino = daListino?.prezzo ?? null;
   const rollbackPrezzo = () => {
     setPrice(item.price_pending ? "" : String(item.unit_price));

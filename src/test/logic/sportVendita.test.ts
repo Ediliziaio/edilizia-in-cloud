@@ -57,7 +57,7 @@ it("applica il vincolo RST, duplica i modelli e rifiuta copie fra aziende", asyn
     await db.exec(`create table rst_progetti(company_id uuid, modello_snapshot jsonb);
       create function fixture() returns trigger language plpgsql as $$begin return new; end$$;
       create trigger preventivo_modello_immutabile before update on rst_progetti for each row execute function fixture();`);
-    await db.exec(readFileSync("supabase/migrations/20291213120000_sport_modelli_rst.sql","utf8"));
+    await db.exec(readFileSync("supabase/migrations/20291214180101_sport_modelli_rst.sql","utf8"));
     for (const {id} of sports) {
       const snapshot = creaModelloPreventivo("ristrutturazione",company,id,createFullRstTemplate(base,id));
       await db.query("insert into rst_progetti values ($1,$2)",[company,JSON.stringify(snapshot)]);

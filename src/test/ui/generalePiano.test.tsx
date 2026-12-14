@@ -13,6 +13,8 @@ const m = vi.hoisted(() => ({
   mobile: false,
   chiudi: vi.fn(),
   numeri: null as unknown,
+  aggiungi: vi.fn(),
+  modifica: vi.fn(),
   crea: vi.fn(),
   mutazione: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -32,8 +34,8 @@ vi.mock("@/hooks/useGeneralePiano", () => ({
   useNuovaVersionePiano: () => ({ mutate: m.crea, isPending: false }),
   useApprovaPiano: () => m.mutazione(),
   useEliminaBozzaPiano: () => m.mutazione(),
-  useModificaVoce: () => m.mutazione(),
-  useAggiungiVoci: () => m.mutazione(),
+  useModificaVoce: () => ({ ...m.mutazione(), mutateAsync: m.modifica }),
+  useAggiungiVoci: () => ({ mutate: m.aggiungi, isPending: false }),
   useImportaBusinessPlanPiano: () => m.mutazione(),
   useEliminaVoce: () => m.mutazione(),
   useFotografaOra: () => m.mutazione(),
@@ -110,6 +112,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("la scheda del piano economico", () => {
+  it("reinserisce una voce di progettazione anche quando la categoria è vuota", () => {
+    m.numeri = numeri("bozza");
+    disegna();
+    fireEvent.change(screen.getByLabelText("Aggiungi costo per categoria"), { target: { value: "progettazione" } });
+    expect(m.aggiungi).toHaveBeenCalledWith([expect.objectContaining({tipo:"costo", categoria:"progettazione", importo:0})], expect.anything());
+  });
   it("il filtro dal grafico mostra solo i costi selezionati e si può rimuovere", () => {
     m.numeri = numeri("approvata");
     const r = riepilogo();
@@ -196,6 +204,33 @@ describe("la scheda del piano economico", () => {
     document
       .querySelectorAll<HTMLButtonElement>('th[scope="rowgroup"] button[aria-expanded="false"]')
       .forEach((b) => fireEvent.click(b));
+
+  it("duplica una voce in bozza senza importare importi o collegamenti contabili",async()=>{
+    m.numeri = numeri("bozza");
+    disegna();
+    apriGruppi();
+    const azione = screen.getByRole("button",{name:"Azioni per Terreno e notaio"});
+    fireEvent.keyDown(azione,{key:"Enter"});
+    fireEvent.click(await screen.findByText("Duplica struttura senza importi"));
+    expect(m.aggiungi).toHaveBeenCalledWith([expect.objectContaining({
+      tipo:"costo", categoria:"terreno",descrizione:"Copia di Terreno e notaio",importo:0,nota:"[EIC:DA_STIMARE]"
+    })],expect.anything());
+  });
+  it("salva solo i campi cambiati e distingue zero dal residuo automatico", () => {
+    m.numeri = numeri("bozza");
+    disegna();
+    apriGruppi();
+    fireEvent.click(screen.getByRole("button", { name: "Modifica voce Costruzione" }));
+    const dialog = within(screen.getByRole("dialog"));
+    const salva = dialog.getByRole("button", { name: "Salva voce" });
+    expect(salva).toBeDisabled();
+    fireEvent.change(dialog.getByLabelText("Previsto (€)"), { target: { value: "-1" } });
+    expect(salva).toBeDisabled();
+    fireEvent.change(dialog.getByLabelText("Previsto (€)"), { target: { value: "1.230.000,25" } });
+    fireEvent.change(dialog.getByLabelText("A finire (€)"), { target: { value: "0" } });
+    fireEvent.click(salva);
+    expect(m.modifica).toHaveBeenCalledWith({ id: "c", attendiConferma: true, modifica: { importo: 1230000.25, aFinire: 0 } });
+  });
 
   it("una bozza: celle modificabili, totali, reale fuori piano e Approva", () => {
     m.numeri = numeri("bozza");
@@ -296,7 +331,7 @@ describe("il riquadro in Panoramica", () => {
     expect(screen.getByText("Capitale investito a oggi", { exact: false })).toBeVisible();
     expect(screen.queryByText("Margine previsto")).not.toBeInTheDocument();
     expect(screen.queryByText("Scostamento del margine")).not.toBeInTheDocument();
-    expect(screen.getByText(/compaiono quando il budget ha tutte le stime/)).toBeVisible();
+    expect(screen.getByText(/margine rimane provvisorio finché non completi tutte le stime/)).toBeVisible();
   });
 
   it("senza piano dice il prossimo passo; senza margini non c'è", () => {
@@ -357,4 +392,48 @@ it("da telefono cerca anche nei movimenti di costo e mantiene i totali del piano
   expect(riepilogoMobile.getByText("1.556.000 €")).toBeVisible();
   expect(riepilogoMobile.getByText("844.000 €")).toBeVisible();
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
+});
+
+it.each([true, false])("apre le scadenze senza versione del piano e torna al budget, telefono %s", telefono => {
+  m.mobile = telefono;
+  m.numeri = numeri(null);
+  const r = riepilogo();
+  render(<MemoryRouter initialEntries={["/azienda/ordini/G?scheda=piano&vista-piano=cassa"]}>
+    <PianoEconomico riepilogo={r} totali={totaliGenerale(r)} puoModificare={false} />
+  </MemoryRouter>);
+  expect(screen.getByText("Scadenze IVA inclusa")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Torna al piano economico" }));
+  expect(screen.queryByText("Scadenze IVA inclusa")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Apri cassa e scadenze" }));
+  expect(screen.getByText("Scadenze IVA inclusa")).toBeVisible();
+  expect(m.crea).not.toHaveBeenCalled();
+});
+it("non apre le scadenze con un collegamento diretto senza permesso sui costi", () => {
+  m.numeri = numeri(null);
+  const r = riepilogo();
+  r.permessi.costi = false;
+  render(<MemoryRouter initialEntries={["/azienda/ordini/G?scheda=piano&vista-piano=cassa"]}>
+    <PianoEconomico riepilogo={r} totali={totaliGenerale(r)} puoModificare={false} />
+  </MemoryRouter>);
+  expect(screen.queryByText("Scadenze IVA inclusa")).toBeNull();
+  expect(screen.queryByText("Apri cassa e scadenze")).toBeNull();
+});
+
+it("su telefono con piano conserva gli indicatori accanto alle scadenze", () => {
+  m.mobile = true;
+  m.numeri = numeri("approvata");
+  const r = riepilogo();
+  render(<MemoryRouter initialEntries={["/azienda/ordini/G?scheda=piano&vista-piano=cassa"]}>
+    <PianoEconomico riepilogo={r} totali={totaliGenerale(r)} puoModificare={false} />
+  </MemoryRouter>);
+  expect(screen.getByText("Scadenze IVA inclusa")).toBeVisible();
+  expect(screen.getByRole("region", { name: "Indicatori di cassa" })).toBeVisible();
+});
+
+it("distingue gli importi ancora da stimare dalle date mancanti in cassa", () => {
+  const piano = calcolaPianoEconomico({oggi:"2026-10-30",generaleId:"G",righe:[],incassi:[],figlie:[],
+    voci:[voce({id:"m",nota:"[EIC:DA_STIMARE]",mese:null})]});
+  render(<CassaIndicatori piano={piano} scenario={{ prezzoPct: 0, ritardoMesi: 0, costiPct: 0 }} onScenario={vi.fn()} conUnita={false} />);
+  expect(screen.getByText(/conferma esplicitamente zero/)).toBeVisible();
+  expect(screen.queryByText(/Completa il mese/)).toBeNull();
 });

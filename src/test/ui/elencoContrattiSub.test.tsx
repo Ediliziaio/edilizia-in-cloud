@@ -38,6 +38,8 @@ function riga(
       valore: i * 100,
       eseguito: 0,
       approvato: 0,
+      maturatoNonFatturato: 0,
+      residuoSuApprovato: i * 100,
       fatturato: 0,
       pagato: 0,
       daPagare: 0,

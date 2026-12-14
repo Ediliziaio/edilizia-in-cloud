@@ -91,6 +91,7 @@ const NON_LEGGONO_DOCUMENTI: Record<string, string> = {
   "generate-shutter-render": RENDER,
   "generate-technical-render": RENDER,
   "meta-api-proxy": "inoltra a Meta le creatività delle inserzioni; non legge",
+  "planimetria-video": "anima due viste del modello 3D con prompt fisso senza estrazione di dati o strumenti",
   "planimetria-conta-simboli": "conta simboli su riquadri di una tavola: stima salvata come bozza da confermare a mano",
   "silvio-chat": "chat con l'assistente: gli allegati sono dell'utente che scrive",
   "sr-ai-preventivo-draft": "bozza dal testo e dalle foto dell'utente; ogni posizione va approvata prima di entrare",

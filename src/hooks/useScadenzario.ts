@@ -47,9 +47,9 @@ export interface Scadenza {
   // joined
   suppliers?: { name: string } | null;
   invoices?: { invoice_number: string; client_company_name: string; issue_date?: string | null } | null;
-  orders?: { order_code: string; client_name?: string | null; client_company?: string | null } | null;
+  orders?: { order_code: string; description?: string | null; indirizzo_lavori?: string | null; client_name?: string | null; client_company?: string | null } | null;
   company_costs?: { name: string | null; order_id?: string | null; allocations?: unknown; notes?: string | null } | null;
-  commesse?: Array<{ id: string; codice: string }>;
+  commesse?: Array<{ id: string; codice: string; nome?: string | null }>;
   marketing_contacts?: { first_name: string; last_name: string; company_name: string | null } | null;
 }
 
@@ -114,6 +114,7 @@ export interface ScadenzarioFilters {
   /** Il cantiere (order_id). I costi ripartiti su più commesse non hanno order_id
    *  della quota: li raggiunge `orderCostIds`, risolti prima da `costiDellaCommessa`. */
   orderId?: string | null;
+  cartella?: string | null;
   orderCostIds?: string[] | null;
   /** Importo della scadenza da/a (28/11/2026, «Altri filtri»). */
   importoMin?: number | null;
@@ -144,11 +145,11 @@ export function useScadenzario(page: number = 1, pageSize: number = 50, filters:
   const { direction, status, dateFrom, dateTo, search, soloScadute, escludiIds, soloAperte, tipo, metodo, includiSenzaData, soloSenzaData, annoGrafico, supplierId, orderId, orderCostIds, attendi, importoMin, importoMax, soloConNote, soloConDocumento } = filters;
 
   const scadenzeQuery = useQuery({
-    queryKey: [...queryKeys.scadenzario.list(companyId), page, pageSize, direction, status, dateFrom, dateTo, search, soloScadute ?? false, escludiIds?.join(",") ?? null, tipo ?? null, soloAperte ?? false, metodo ?? null, includiSenzaData ?? false, soloSenzaData ?? false, supplierId ?? null, orderId ?? null, orderCostIds?.join(",") ?? null, importoMin ?? null, importoMax ?? null, soloConNote ?? false, soloConDocumento ?? false],
+    queryKey: [...queryKeys.scadenzario.list(companyId), page, pageSize, direction, status, dateFrom, dateTo, search, soloScadute ?? false, escludiIds?.join(",") ?? null, tipo ?? null, soloAperte ?? false, metodo ?? null, includiSenzaData ?? false, soloSenzaData ?? false, supplierId ?? null, filters.cartella ?? null, orderId ?? null, orderCostIds?.join(",") ?? null, importoMin ?? null, importoMax ?? null, soloConNote ?? false, soloConDocumento ?? false],
     queryFn: async () => {
-      const query = filtraScadenzario(queryFontiScadenzario(companyId!)
+      const query = filtraScadenzario(queryFontiScadenzario(companyId!, {cartella: filters.cartella})
         .select(`*, suppliers(name), invoices(invoice_number, client_company_name, issue_date),
-          orders(order_code, client_name, client_company), company_costs(name, order_id, allocations, notes),
+          orders(order_code, description, indirizzo_lavori, client_name, client_company), company_costs(name, order_id, allocations, notes),
           marketing_contacts(first_name, last_name, company_name)`), filters)
         .order("due_date", { ascending: true, nullsFirst: false }).order("id");
 

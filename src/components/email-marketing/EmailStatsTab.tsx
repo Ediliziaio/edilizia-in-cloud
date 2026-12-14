@@ -27,11 +27,11 @@ export function EmailStatsTab() {
     // "T00:00:00" = mezzanotte LOCALE (senza, "YYYY-MM-DD" è parsato come UTC
     // → il filtro escludeva le prime 1-2 ore del giorno scelto)
     p_date_from: dateFrom ? new Date(dateFrom + "T00:00:00").toISOString() : null,
-    p_date_to: dateTo ? new Date(dateTo + "T23:59:59").toISOString() : null,
+    p_date_to: dateTo ? new Date(dateTo + "T23:59:59.999").toISOString() : null,
   }), [company?.id, campaignFilter, dateFrom, dateTo]);
 
   // Campaign list for filter dropdown
-  const { data: campaigns = [] } = useQuery({
+  const { data: campaigns = [], isError: err0, isLoading: loading0, refetch: retry0 } = useQuery({
     queryKey: ["email-campaigns", company?.id],
     enabled: !!company?.id,
     queryFn: async () => {
@@ -48,7 +48,7 @@ export function EmailStatsTab() {
   });
 
   // 1) Summary stats via RPC
-  const { data: statsRaw } = useQuery({
+  const { data: statsRaw, isError: err1, isLoading: loading1, refetch: retry1 } = useQuery({
     queryKey: ["email-stats-summary", rpcParams],
     enabled: !!company?.id,
     queryFn: async () => {
@@ -73,7 +73,7 @@ export function EmailStatsTab() {
   const funnel = { ...stats, converted: 0 };
 
   // 2) Per-campaign stats via RPC
-  const { data: campaignPerf = [] } = useQuery({
+  const { data: campaignPerf = [], isError: err2, isLoading: loading2, refetch: retry2 } = useQuery({
     queryKey: ["email-stats-by-campaign", rpcParams],
     enabled: !!company?.id,
     queryFn: async () => {
@@ -92,7 +92,7 @@ export function EmailStatsTab() {
   });
 
   // 3) Daily stats by type via RPC
-  const { data: dailyRaw = [] } = useQuery({
+  const { data: dailyRaw = [], isError: err3, isLoading: loading3, refetch: retry3 } = useQuery({
     queryKey: ["email-stats-by-date", rpcParams],
     enabled: !!company?.id,
     queryFn: async () => {
@@ -195,7 +195,9 @@ export function EmailStatsTab() {
                 setDatePreset(days);
                 if (days === "all") { setDateFrom(""); setDateTo(""); return; }
                 const localDay = (d: Date) => d.toLocaleDateString("en-CA");
-                setDateFrom(localDay(new Date(Date.now() - Number(days) * 86400000)));
+                const start = new Date();
+                start.setDate(start.getDate() - Number(days) + 1);
+                setDateFrom(localDay(start));
                 setDateTo(localDay(new Date()));
               }}
               className={`tap-compact rounded-full border px-2.5 py-1 text-[11px] transition-colors max-md:flex-1 max-md:py-1.5 max-md:text-[13px] ${datePreset === days ? "border-primary bg-primary/10 text-primary font-medium" : "text-muted-foreground hover:bg-muted/50"}`}>
@@ -211,6 +213,18 @@ export function EmailStatsTab() {
         </div>
       </div>
 
+      {err0 || err1 || err2 || err3 ? (
+        <div role="alert" className="rounded-lg border p-5 text-center">
+          <button type="button" className="underline" onClick={() => {
+            if (err0) void retry0();
+            if (err1) void retry1();
+            if (err2) void retry2();
+            if (err3) void retry3();
+          }}>{tr("Riprova")}</button>
+        </div>
+      ) : loading0 || loading1 || loading2 || loading3 ? (
+        <div role="status" aria-busy="true" className="h-28 animate-pulse rounded-lg bg-muted" />
+      ) : <>
       {/* KPI headline: inviate + tassi consegna/apertura/clic con benchmark */}
       <EmailKpiHero stats={stats} />
 
@@ -237,6 +251,7 @@ export function EmailStatsTab() {
         onCampaignClick={(id, name) => setDetailTarget({ id, name })}
       />
 
+      </>}
       <CampaignDetailDialog
         campaignId={detailTarget?.id ?? null}
         campaignName={detailTarget?.name}

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Tesoreria from "@/pages/azienda/Tesoreria";
-const state=vi.hoisted(()=>({mobile:false,manage:true,sync:vi.fn(),toast:{error:vi.fn(),success:vi.fn(),warning:vi.fn(),info:vi.fn()}}));
+const state=vi.hoisted(()=>({count:3,fail:false,mobile:false,manage:true,sync:vi.fn(),toast:{error:vi.fn(),success:vi.fn(),warning:vi.fn(),info:vi.fn()}}));
 vi.mock("sonner",()=>({toast:state.toast}));
 vi.mock("@/contexts/AuthContext",()=>({useAuth:()=>({effectiveCompany:{id:"azienda"}})}));
 vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({canViewTesoreria:true,canViewBankBalances:true,canEditSettingsIntegrations:state.manage})}));
@@ -12,7 +12,7 @@ vi.mock("@/hooks/useDistyraReturn",()=>({useDistyraReturn:()=>false}));
 vi.mock("@/hooks/useManualTreasury",()=>({useManualTreasury:()=>({accounts:[] as unknown[],isLoading:false})}));
 vi.mock("@/hooks/useSubscriptionLimits",()=>({useSubscriptionLimits:()=>({isScopriPlan:false})}));
 vi.mock("@/lib/banking/sincronizzazione",()=>({sincronizzaBancheAzienda:(...args:unknown[])=>state.sync(...args)}));
-vi.mock("@/integrations/supabase/client",()=>({supabase:{from:()=>{const q:any={select:()=>q,eq:()=>q,neq:()=>q,then:(f:(v:unknown)=>unknown)=>Promise.resolve({count:3,error:null}).then(f)};return q;}}}));
+vi.mock("@/integrations/supabase/client",()=>({supabase:{from:()=>{const q:any={select:()=>q,eq:()=>q,neq:()=>q,then:(f:(v:unknown)=>unknown)=>Promise.resolve({count:state.count,error:state.fail?new Error("offline"):null}).then(f)};return q;}}}));
 vi.mock("@/components/tesoreria/TreasuryOverview",()=>({default:({refreshKey}:{refreshKey:number})=><div>Panoramica aggiornata {refreshKey}</div>}));
 vi.mock("@/components/tesoreria/BankAccountsList",()=>({default:()=> <div>Conti</div>}));
 vi.mock("@/components/tesoreria/TransactionsFeed",()=>({default:()=> <div>Movimenti</div>}));
@@ -21,9 +21,9 @@ vi.mock("@/components/tesoreria/BankReconciliation",()=>({default:():null=>null}
 vi.mock("@/pages/azienda/CashFlowForecast",()=>({default:():null=>null}));
 vi.mock("@/components/tesoreria/BankAlertRules",()=>({default:():null=>null}));
 vi.mock("@/components/tesoreria/CategorizationRules",()=>({default:():null=>null}));
-vi.mock("@/components/tesoreria/ExpenseReports",()=>({default:():null=>null}));
+vi.mock("@/components/tesoreria/ExpenseReports",()=>({default:()=> <div>Elenco note spese</div>}));
 vi.mock("@/components/tesoreria/ManualTreasuryPanel",()=>({ManualTreasuryPanel:():null=>null}));
-beforeEach(()=>{cleanup();vi.clearAllMocks();state.mobile=false;state.manage=true;state.sync.mockResolvedValue({totale:3,aggiornate:3,movimenti:12,avvisi:[],errori:[]});});
+beforeEach(()=>{cleanup();vi.clearAllMocks();state.count=3;state.fail=false;state.mobile=false;state.manage=true;state.sync.mockResolvedValue({totale:3,aggiornate:3,movimenti:12,avvisi:[],errori:[]});});
 function mount(route="/azienda/tesoreria"):void {
  render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false,gcTime:0}}})}><MemoryRouter initialEntries={[route]}><Tesoreria /></MemoryRouter></QueryClientProvider>);
 }
@@ -56,4 +56,23 @@ it("se i collegamenti sono stati rimossi indirizza alla gestione banche",async()
 it("Conti e Connessioni aprono la stessa schermata e i movimenti hanno una sola tab",async()=>{
  mount("/azienda/tesoreria?tab=connessioni");await screen.findByText("Gestione collegamenti Distyra");expect(screen.getAllByText("Conti").length).toBeGreaterThan(0);
  expect(screen.queryByRole("tab",{name:"Connessioni"})).not.toBeInTheDocument();const tabs=screen.getAllByRole("tab").map(t=>t.textContent?.trim());expect(tabs).not.toContain("Riconciliazione");expect(tabs.some(t=>t?.includes("Movimenti e riconciliazione"))).toBe(true);
+});
+
+it("un errore non equivale a zero banche e consente di riprovare",async()=>{
+ state.fail=true; mount();
+ await screen.findByRole("alert");
+ expect(screen.queryByText("Gestione collegamenti Distyra")).toBeNull();
+ state.fail=false;
+ fireEvent.click(screen.getByRole("button",{name:"Riprova"}));
+ await screen.findByText("Panoramica aggiornata 0");
+});
+it("per il primo conto mostra direttamente il collegamento in Tesoreria",async()=>{
+ state.count=0; mount();
+ await screen.findByText("Gestione collegamenti Distyra");
+ expect(state.sync).not.toHaveBeenCalled();
+});
+it("il collegamento alle note spese apre la scheda richiesta anche da telefono",async()=>{
+ state.mobile=true; mount("/azienda/tesoreria?tab=note-spese");
+ await screen.findByText("Elenco note spese");
+ expect(screen.queryByText("Panoramica aggiornata 0")).toBeNull();
 });

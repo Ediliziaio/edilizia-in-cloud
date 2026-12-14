@@ -35,7 +35,7 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: {
 vi.mock("@/integrations/supabase/client", () => {
   const catena: Record<string, unknown> = {};
   Object.assign(catena, { select: () => catena, eq: () => catena, order: () => catena, limit: async () => ({ data: [{ id: "s1", name: "Edilmarket" }], error: null as unknown }) });
-  return { supabase: { from: () => catena, rpc: async () => ({ error: null as unknown }) } };
+  return { supabase: { from: () => catena, rpc: async () => ({ data: [] as unknown[], error: null as unknown }) } };
 });
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -65,7 +65,7 @@ describe("fabbisogno: ordinare e datare", () => {
     pagina();
     // Senza fornitore si seleziona (per assegnarlo), ma nella bozza vanno solo quelli col fornitore.
     fireEvent.click(screen.getByLabelText("Seleziona Tasselli (C-001)"));
-    expect(screen.getByText(/1 selezionati · 1 senza fornitore/)).toBeTruthy();
+    expect(screen.getByText(/1 selezionato · 1 senza fornitore/)).toBeTruthy();
     expect(screen.getByRole("button", { name: /Crea la bozza d'ordine/ })).toBeDisabled();
     fireEvent.click(screen.getByLabelText("Seleziona EPS 10 cm (C-001)"));
     fireEvent.click(screen.getByLabelText("Seleziona Rasante (C-002)"));
@@ -120,5 +120,75 @@ describe("fabbisogno: ordinare e datare", () => {
     pagina();
     expect(screen.queryByLabelText(/^Seleziona EPS/)).toBeNull();
     expect(screen.queryByLabelText("Cambia quando serve EPS 10 cm in cantiere")).toBeNull();
+  });
+
+  it("cerca tra più commesse e azzera filtri e selezione prima di ordinare", () => {
+    pagina();
+    fireEvent.click(screen.getByLabelText("Seleziona EPS 10 cm (C-001)"));
+    const cerca = screen.getByLabelText("Cerca nel fabbisogno");
+    fireEvent.change(cerca, { target: { value: "rasante c-002" } });
+    expect(screen.queryByLabelText("Seleziona EPS 10 cm (C-001)")).toBeNull();
+    expect(screen.getByLabelText("Seleziona Rasante (C-002)")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Azzera filtri" }));
+    expect(screen.getByLabelText("Seleziona EPS 10 cm (C-001)")).not.toBeChecked();
+    expect(screen.queryByRole("button", { name: "Crea la bozza d'ordine" })).toBeNull();
+  });
+
+  it("separa la verifica storica dagli acquisti senza sollecitare materiale installato", () => {
+    righe.push(riga({ order_item_id:"storico", name:"Storico installato", stato:"installato", unita_diversa:true, residuo:0, ordina_entro:"2023-01-02" }));
+    try {
+      pagina();
+      fireEvent.click(screen.getByRole("button", { name:/Da verificare 1/ }));
+      expect(screen.getByText(/1 riga · Da verificare/)).toBeInTheDocument();
+    expect(screen.getByText("Storico installato")).toBeInTheDocument();
+      expect(screen.queryByText("Rasante")).toBeNull();
+      expect(screen.queryByText(/2023/)).toBeNull();
+      expect(screen.getByText("Confronta le unità")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name:/Da ordinare 3/ }));
+      expect(screen.queryByText("Storico installato")).toBeNull();
+      expect(screen.getByText("Rasante")).toBeInTheDocument();
+    } finally { righe.pop(); }
+  });
+
+  it("isola i residui già ordinati e le unità incompatibili", () => {
+    righe.push(riga({ order_item_id: "ord", stato: "ordinato" }), riga({ order_item_id: "ud", unita_diversa: true }));
+    try {
+      pagina();
+      fireEvent.click(screen.getByRole("button", { name: "Da verificare 2" }));
+      expect(screen.getByText("Verifica il residuo dell’ordine")).toBeInTheDocument();
+      expect(screen.getByText("Confronta le unità")).toBeInTheDocument();
+      expect(screen.queryByRole("checkbox")).toBeNull();
+    } finally { righe.splice(3); }
+  });
+
+  it("la selezione collettiva comprende solo le righe mostrate", () => {
+    for (let i = 0; i < 23; i++) righe.push(riga({ order_item_id: String(i), commessa: "C-003", name: "Vite " + (100 + i) }));
+    try {
+      pagina();
+      expect(screen.queryByText("Vite 122")).toBeNull();
+      fireEvent.click(screen.getByLabelText(/Seleziona i materiali visibili/));
+      fireEvent.click(screen.getByRole("button", { name: /Mostra altre righe/ }));
+      expect(screen.getByLabelText("Seleziona Vite 122 (C-003)")).not.toBeChecked();
+      expect(screen.getByLabelText("Seleziona Vite 121 (C-003)")).toBeChecked();
+    } finally { righe.splice(3); }
+  });
+});
+
+describe("verifiche materiali", () => {
+  it("distingue bozze, incongruenze storiche e verifiche in corso", () => {
+    righe.push(riga({ order_item_id:"b1", name:"Bozza PVC", stato:"in_bozza_oda" }),
+      riga({ order_item_id:"c1", name:"Già posato", stato:"installato", unita_diversa:true, residuo:0 }));
+    try {
+      pagina();
+      fireEvent.click(screen.getByRole("button", { name: "Da verificare 2" }));
+      fireEvent.click(screen.getByRole("button", { name: /In corso 1/ }));
+      expect(screen.queryByText("Già posato")).toBeNull();
+      expect(screen.getByText("Verifica la bozza")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: /Consegnati o installati 1/ }));
+      expect(screen.queryByText("Bozza PVC")).toBeNull();
+      expect(screen.getByText("Già posato")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Azzera filtri" }));
+      expect(screen.getByText("Bozza PVC")).toBeTruthy();
+    } finally { righe.splice(3); }
   });
 });

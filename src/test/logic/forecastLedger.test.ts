@@ -932,7 +932,7 @@ describe("giro 1: numeri giusti", () => {
     const fallback = emptyForecastSources();
     fallback.employees = [employee];
     const rows = buildForecastLedger(fallback, today);
-    expect(rows.movements.filter((m) => m.id.startsWith("stipendio:")).map((m) => m.date)).toEqual(["2026-10-31", "2026-11-30", "2026-12-31", "2027-01-31"]);
+    expect(rows.movements.filter((m) => m.id.startsWith("stipendio:")).map((m) => m.date)).toEqual(["2026-10-31", "2026-11-30", "2026-12-31", "2027-01-31", "2027-02-28", "2027-03-31"]);
     expect(rows.warnings.join(" ")).toMatch(/l’ultimo giorno del mese/);
     // 15/11/2026: F24 il 16 del mese dopo (2000 − 1500 + 30% di 2000 = 1100 €) e la tredicesima a dicembre.
     const f24 = rows.movements.filter((m) => m.id.startsWith("f24-stimato:"));
@@ -1065,4 +1065,37 @@ describe("Fattura emessa a rate", () => {
     s.deadlines = [rata(2, "2026-12-31", 600), rata(1, "2026-11-30", 400)] as never;
     expect(incassi(s).map((m) => [m.date, m.cents]).sort()).toEqual([["2026-12-31", 50000]]);
   });
+});
+
+it("copre 365 giorni senza raddoppiare il mese iniziale né saltare febbraio", () => {
+  const s = emptyForecastSources();
+  s.employees = [
+    {
+      id: "worker",
+      first_name: "A",
+      last_name: "B",
+      net_salary: 1500,
+      gross_salary: 2000,
+    },
+  ];
+  s.costs = [
+    {
+      id: "rent",
+      amount: 100,
+      name: "Affitto",
+      recurrence: "monthly",
+      due_date: "2024-01-31",
+      is_paid: true,
+      vat_rate: 0,
+    },
+  ];
+  const rows = buildForecastLedger(s, "2026-12-13", 1, 365).movements;
+  for (const key of ["stipendio:", "ricorrente:"]) {
+    const dates = rows.filter((m) => m.id.startsWith(key)).map((m) => m.date);
+    expect(dates).toHaveLength(12);
+    expect(dates).toContain("2027-02-28");
+    expect(dates).toContain("2027-11-30");
+    expect(dates).not.toContain("2027-12-31");
+  }
+  expect(rows.filter((m) => m.id.startsWith("tredicesima:"))).toHaveLength(1);
 });

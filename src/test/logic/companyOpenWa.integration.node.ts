@@ -1063,3 +1063,34 @@ describe("Unresolved identities cannot be guessed as phone numbers", () => {
     );
   });
 });
+
+it("syncs private marks independently from assignment and pauses the operative bridge",async()=>{
+  await seed();
+  await ctx.db.query("insert into profiles(id,company_id) values($1,$2)",[USER,A]);
+  await ctx.db.query("update company_openwa_sessions set purpose='operativo' where id=$1",[SA]);
+  const key={session_id:SA,chat_id:"393339876543@c.us"};
+  await ctx.db.query("insert into company_openwa_messages(company_id,session_id,chat_id,direction,status) values($1,$2,$3,'inbound','received')",[A,SA,key.chat_id]);
+  for(const [field,value] of [["pinned",true],["assignee",USER],["paused",true]]){
+    const res=await call("update_chat",A,{...key,field,value});
+    expect(res.status,await res.text()).toBe(200);
+  }
+  const result=await (await call("threads",A,{workspace:true})).json();
+  expect(result.threads[0].workspace).toMatchObject({pinned:true,assignee:USER,paused:true});
+  expect((await call("update_chat",A,{...key,field:"archived",value:true,last_id:"stale"})).status).toBe(409);
+  expect((await call("update_chat",B,{...key,field:"paused",value:false})).status).toBe(403);
+  expect((await hook({event:"message.received",session:"remote-a",data:{id:"paused-1",from:key.chat_id,body:"Presente"}})).status).toBe(200);
+  expect((await ctx.db.query("select id from company_openwa_messages")).rows).toHaveLength(2);
+});
+it("accepts a PCM voice file as a document and rejects spoofed audio",async()=>{
+  await seed();
+  remote.mockImplementation(async (path:string)=>path.endsWith("send-document")?ok({id:"wav-1"}):ok({status:"ready"}));
+  const args={session_id:SA,to:"+393339876543",text:"",request_id:USER,media_type:"audio/wav"};
+  expect((await call("send_media",A,{...args,media_base64:btoa("invalid")})).status).toBe(400);
+  const bytes=new Uint8Array(46);
+  const view=new DataView(bytes.buffer);
+  bytes.set(new TextEncoder().encode("RIFF"));bytes.set(new TextEncoder().encode("WAVEfmt "),8);bytes.set(new TextEncoder().encode("data"),36);
+  for(const [k,v] of [[4,38],[16,16],[20,1],[22,1],[24,16000],[28,32000],[32,2],[34,16],[40,2]])view.setUint16(k,v,true);
+  const res=await call("send_media",A,{...args,request_id:SA,media_base64:btoa(String.fromCharCode(...bytes))});
+  expect(res.status,await res.text()).toBe(200);
+  expect(remote.mock.calls.some(([p,o])=>p.endsWith("send-document")&&String(o?.body).includes("vocale.wav"))).toBe(true);
+});

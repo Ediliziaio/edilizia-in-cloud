@@ -1265,3 +1265,12 @@ verify_jwt = false
 
 [functions.commercial-booking-dispatch]
 verify_jwt = false
+
+[functions.gare-pilot-tools]
+verify_jwt = true
+
+[functions.quote-send-history]
+verify_jwt = false
+
+[functions.whatsapp-personale]
+verify_jwt = false

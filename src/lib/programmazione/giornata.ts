@@ -201,6 +201,7 @@ export interface MezzoGiorno {
   orderId: string | null;
   /** Attrezzatura (betoniera, trabattello…) e non mezzo con targa. */
   attrezzatura?: boolean;
+  stato?: string;
 }
 
 /** Squadra esterna o subappaltatore (external_teams). */
@@ -737,6 +738,7 @@ export function proponiRiempimento(input: {
   squadraDi: Map<string, string | null>;
   senzaDocumenti: Set<string>;
   puntoDi: (i: Intervento) => Punto | null;
+  verificaTrasferimenti?: boolean;
 }): Suggerimento[] {
   const { giornata, persone, squadraDi, senzaDocumenti, puntoDi } = input;
   const out: Suggerimento[] = [];
@@ -756,6 +758,18 @@ export function proponiRiempimento(input: {
     const punteggio = (p: PersonaGiorno): { voto: number; motivo: string } | null => {
       const sue = occupati.get(p.id) ?? [];
       if (sue.some((x) => x.id === i.id || siSovrappongono(x, i))) return null;
+      if (input.verificaTrasferimenti && qui && i.inizio && i.fine) {
+        const dal=minuti(i.inizio), al=minuti(i.fine);
+        for (const x of sue) {
+          if (!x.inizio || !x.fine) continue;
+          const altro = puntoDi(x);
+          if (!altro) continue;
+          const distanza = metriTra(qui, altro);
+          const disponibili = Math.max(dal-minuti(x.fine), minuti(x.inizio)-al);
+          // Filtro prudenziale per i suggerimenti automatici. L'assegnazione manuale rimane possibile.
+          if (distanza>300 && distanza>disponibili*1000) return null;
+        }
+      }
       let voto = 0;
       const motivi: string[] = [];
       if (sue.length === 0) { voto += 30; motivi.push("libero"); }

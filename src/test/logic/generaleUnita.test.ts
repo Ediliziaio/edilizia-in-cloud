@@ -1,3 +1,9 @@
+import { verificheVendite } from "@/lib/orders/generali/verificaOperazione";
+import { leggiUnita } from "@/lib/orders/generali/pianoLettura";
+import { calcolaIpotesi, ipotesiDiPartenza, vociPiano } from "@/lib/orders/generali/simulatore";
+import { operazioneDaIpotesi } from "@/lib/orders/generali/simulatoreOperazione";
+import { calcolaPianoEconomico, ripartisciCostiComuni } from "@/lib/orders/generali/pianoConti";
+import { cassaSemestre, previsione13Settimane, sogliaVendita } from "@/lib/orders/generali/decisioniOperazione";
 import { describe, expect, it } from "vitest";
 import {
   bloccoCambioStato, errorePagamentoUnita, erroriCambioStato, etichettaPiano, leggiElencoUnita, ordinePiano, prezzoProposto,
@@ -49,7 +55,7 @@ const mov = (tipo: MovimentoUnita["tipo"], importo: number | null, id = `${tipo}
 
 const permessi = { importi: true, costi: true, margini: true, modifica: true };
 const elenco = (lista: UnitaGenerale[], over: Partial<ElencoUnita> = {}): ElencoUnita => ({
-  modello: "sviluppo", costiGenerale: 0, unita: lista, permessi, ...over,
+  modello: "sviluppo", costiGenerale: 0, unita: lista, permessi: { ...permessi }, ...over,
 });
 
 describe("lettura dell'elenco", () => {
@@ -367,4 +373,123 @@ describe("ordine delle unità (07/12/2026)", () => {
     const elenco = [u("Posto auto 1", "Posto auto"), u("Unità 2", null), u("Posto moto 1", "Posto moto"), u("Unità 10", null), u("Unità 1", null, 2), u("Unità 3", null, 1)];
     expect([...elenco].sort(confrontaUnita).map((x) => x.sigla)).toEqual(["Unità 3", "Unità 1", "Unità 2", "Unità 10", "Posto auto 1", "Posto moto 1"]);
   });
+});
+
+
+describe("continuità dell'operazione immobiliare", () => {
+  it("ignora il vecchio importo dopo la cancellazione del prezzo e privilegia il rogito", () => {
+    const figlie = [{ id: "a", nome: "A", importo: 900 }, { id: "b", nome: "B", importo: 100 }];
+    const dati = (listino: number | null) => leggiUnita([
+      { order_id: "a", prezzo_listino: listino },
+      { order_id: "b", prezzo_listino: 100, prezzo_trattato: 150, prezzo_rogito: 200 },
+    ]);
+    expect(ripartisciCostiComuni(figlie, dati(null), 300, "importo").quote.map(q => q.importo)).toEqual([150, 150]);
+    expect(ripartisciCostiComuni(figlie, dati(100), 300, "importo").quote.map(q => q.importo)).toEqual([100, 200]);
+  });
+
+  it.each(["sviluppo", "compravendita"] as const)("dalla fattibilità al saldo di tutte le unità in %s", modello => {
+    const ip = ipotesiDiPartenza(modello, "2026-01");
+    const simulazione = calcolaIpotesi(ip);
+    const op = operazioneDaIpotesi(ip, { nome: "Test", conUnita: true });
+    const lista = op.unita.map(u => unita({ sigla: u.sigla, mq: u.mq_commerciali, listino: u.prezzo_listino }));
+    expect(lista.length).toBeGreaterThan(1);
+    expect(op.valore).toBe(simulazione.numeri.ricavi);
+    expect(riepilogoVendite(elenco(lista)).inVendita).toBe(op.valore);
+    const piano = calcolaPianoEconomico({
+      oggi: "2026-01-01", generaleId: "g", voci: vociPiano(ip), righe: [], incassi: [], immobiliare: true,
+      figlie: lista.map(u => ({ id: u.orderId, nome: u.sigla, importo: u.listino })),
+      unita: new Map(lista.map(u => [u.orderId, { mq: u.mq, millesimi: null as number | null }])),
+    });
+    expect(piano.confronto.totali.ricavi.previsto).toBe(op.valore);
+    expect(op.fonti.length).toBeGreaterThan(0);
+    for (const u of lista) {
+      u.stato = "prenotata";
+      u.movimenti = [mov("caparra", 10000)];
+      expect(riepilogoVendite(elenco([u])).venduto).toBe(0);
+      u.stato = "compromesso";
+      u.trattato = u.listino;
+      expect(pagamentiUnita(u).residuo).toBe(u.listino! - 10000);
+      u.stato = "rogitata";
+      u.rogito = u.listino;
+      u.movimenti.push(mov("saldo", u.listino! - 10000));
+    }
+    expect(riepilogoVendite(elenco(lista))).toMatchObject({ venduto: op.valore, incassato: op.valore, daIncassare: 0 });
+  });
+
+  it("riparto identico con un listino mancante, ordine inverso e centesimo residuo", () => {
+    const lista = [unita({ sigla: "B", listino: 100000 }), unita({ sigla: "A" })];
+    for (const criterio of ["auto", "importo", "parti_uguali"] as const) {
+      const c = contiUnita(elenco(lista, { costiGenerale: 10000.01 }), criterio);
+      const p = ripartisciCostiComuni([...lista].reverse().map(u => ({ id: u.orderId, nome: u.sigla, importo: u.listino })), null, 10000.01, criterio, true);
+      expect(p.quote.map(q => q.importo)).toEqual([5000.01, 5000]);
+      for (const q of p.quote) expect(c.perUnita.get(q.figliaId)?.quotaComuni).toBe(q.importo);
+    }
+  });
+
+  it("calcola la soglia sul ricavo, arrotonda in alto e rifiuta input incompleti", () => {
+    const c = contiUnita(elenco([unita({ listino: 300000, costoDiretto: 150000, provvigione: 5000 })], { costiGenerale: 15000 }));
+    const conto = c.perUnita.get("o-A1")!;
+    expect(sogliaVendita(conto, 30000, 15)).toMatchObject({ minimo: 235294.12, differenza: 64705.88 });
+    expect(sogliaVendita(conto, 0, 100)).toBeNull();
+    expect(sogliaVendita({ ...conto, costoDiretto: null }, 0, 0)).toBeNull();
+  });
+
+  it("trova il minimo inframensile e controlla ritardo, duplicati, fine mese e limite dei 91 giorni", () => {
+    const out = { id: "p", date: "2026-01-10", direction: "out" as const, cents: 12000, estimated: false };
+    const inc = { ...out, id: "i", direction: "in" as const, cents: 8000, date: "2026-01-31" };
+    const f = previsione13Settimane("2026-01-01", [out, out, inc, { ...out, id: "x", date: "2026-04-02" }, { ...out, id: "y", possibleDuplicate: true }], 0, 0);
+    expect(f).toMatchObject({ picco: out.date, scoperto: 12000, esclusi: 1 });
+    expect(f.giorni[90].saldo).toBe(-4000);
+    const ritardo = previsione13Settimane("2026-01-01", [out, inc], 10000, 1);
+    expect(ritardo.giorni[58]).toMatchObject({ data: "2026-02-28", saldo: 6000 });
+    expect(ritardo.scoperto).toBe(2000);
+  });
+});
+
+it("separa la prima carenza dal picco, senza duplicare capitale né ritardare la banca", () => {
+  const v = { id: "v", fonteId: "f", tipo: "versamento" as const, data: "2026-01-04", importo: 100, nota: null as string | null };
+  const p = previsione13Settimane("2026-01-01", [{ id: "f", date: "2026-01-02", cents: 8000, direction: "out", estimated: false }], 0, 1, [
+    v, v, { ...v, id: "gia", data: "2025-12-01" }, { ...v, id: "a", tipo: "accollo" },
+    { ...v, id: "r", tipo: "rimborso", data: "2026-01-20", importo: 120 },
+  ]);
+  expect(p.giorni[3]).toMatchObject({ finanziamenti: 10000, entrate: 0, saldo: 2000 });
+  expect(p).toMatchObject({ primo: "2026-01-02", picco: "2026-01-20", scoperto: 10000 });
+});
+
+it("controlla prenotazioni, rinvii e permute senza sommare la madre divisa o svelare saldi nascosti", () => {
+  const e = elenco([
+    unita({ divisaIl: "2025-01-01" }),
+    unita({ stato: "prenotata", dataPrenotazione: "2026-01-01" }),
+    unita({ stato: "compromesso", rogitoPrevisto: "2026-01-30" }),
+    unita({ stato: "rogitata", rogito: 100000, movimenti: [mov("permuta", 60000), mov("saldo", 50000)] }),
+  ]);
+  const v = verificheVendite(e, "2026-01-31");
+  expect(v).toHaveLength(3);
+  expect(v[0].azioni.join()).toContain("30 giorni");
+  expect(v[1].azioni.join()).toContain("verifica rinvio");
+  expect(v[2].saldo).toBe(-10000);
+  expect(v[2].azioni.join()).toContain("superiori al prezzo");
+  e.permessi.importi = false;
+  expect(verificheVendite(e, "2026-01-31")[2].saldo).toBeNull();
+});
+
+it("calcola sei mesi di calendario con saldo minimo inframensile e ritardo oltre orizzonte",()=>{
+  const pagamento = {id:"p",date:"2027-05-04",direction:"out" as const,cents:10000,estimated:false};
+  const incasso = {...pagamento,id:"i",date:"2027-05-31",direction:"in" as const,cents:15000};
+  const dati = [pagamento,incasso,{...pagamento,id:"x",date:"2027-06-01"}];
+  const p = cassaSemestre("2026-12-14",dati,1000,0);
+  expect(p.mesi).toHaveLength(6);
+  expect(p.mesi[5]).toMatchObject({data:"2027-05",minimo:-9000,saldo:6000});
+  expect(p.picco).toBe("2027-05-04");
+  expect(cassaSemestre("2026-12-14",dati,1000,1).mesi[5].saldo).toBe(-9000);
+});
+
+it("distingue rogiti urgenti, saldi aperti e clienti da richiamare",()=>{
+  const dati = elenco([
+    unita({stato:"compromesso",rogitoPrevisto:"2026-12-14"}),
+    unita({stato:"rogitata",rogito:100000}),
+    unita({stato:"compromesso",rogitoPrevisto:"2026-12-28"}),
+    unita({stato:"prenotata",dataPrenotazione:"2026-11-14"}),
+  ]);
+  expect(verificheVendite(dati,"2026-12-14").map(v=>v.priorita)).toEqual([0,1,2,3]);
 });

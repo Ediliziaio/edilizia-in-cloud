@@ -23,6 +23,11 @@ function db(employees: IdentityRow[], profiles: IdentityRow[], error = false, so
   } } as unknown as SupabaseClient;
 }
 describe("Identity ambiguity and revocation", () => {
+  it("riconosce il numero operativo senza creare un account", async () => {
+    const operaio = { ...employee, user_id: null as string | null, phone: null as string | null, phone_whatsapp: "333 123 4567", is_active: true } as const;
+    expect(await resolveIdentity(db([operaio], []), "393331234567", "company"))
+      .toMatchObject({ matched: true, employee_id: "employee", kind: "operaio" });
+  });
   it("does not choose one of two employees sharing the phone", async () => {
     expect((await resolveIdentity(db([employee, { ...employee, id: "other" }], []), "393331234567", "company")).matched).toBe(false);
     expect(roles).not.toHaveBeenCalled();

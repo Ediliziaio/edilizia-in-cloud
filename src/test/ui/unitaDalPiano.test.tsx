@@ -17,6 +17,8 @@ const m = vi.hoisted(() => ({
   dalPiano: null as UnitaDalPiano | null,
   serie: vi.fn(),
 }));
+vi.mock("@/hooks/useGeneralePiano", () => ({ useGeneralePianoNumeri: () => ({}) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda" }, user: { id: "utente" } }) }));
 vi.mock("@/hooks/useUnitaDalPiano", () => ({ useUnitaDalPiano: () => m.dalPiano }));
 vi.mock("@/hooks/useGeneraleRendiconto", () => ({ useAziendaDossier: (): { data: undefined } => ({ data: undefined }) }));
 vi.mock("@/hooks/useGeneraleVendita", () => ({ useFileVenditaUnita: (): { file: null; isLoading: boolean } => ({ file: null, isLoading: false }) }));
@@ -125,7 +127,7 @@ describe("unità dalle vendite del piano", () => {
         } };
       }),
     });
-    const prima = disegna("/?scheda=unita");
+    const prima = disegna("/?scheda=unita&vista-unita=tabellone");
     // 48 caselle stanno in una schermata: niente pagina 2 (07/12/2026).
     expect(screen.getByRole("button", { name: /^U48, / })).toBeInTheDocument();
     fireEvent.change(screen.getByRole("searchbox", { name: "Cerca unità" }), { target: { value: "palazzina b u48" } });

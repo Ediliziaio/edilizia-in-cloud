@@ -1,3 +1,5 @@
+import {renderEvidence} from "../../../shared/render-quality/verdict.ts";
+import {qualityAudit} from "../../../shared/render-quality/verdict.ts";
 import { parametriQualitaRender, qualitaImmagineRender, tempoQaRender } from "../../../shared/render-quality/quality.ts";
 // generate-render — Edge Function EiC
 // Render Infissi AI — pipeline unificata via _shared/ai-provider/
@@ -1343,7 +1345,8 @@ async function processRenderBackground(args: BackgroundRenderArgs): Promise<void
     // QA storicamente al 95%+ pass al primo tentativo. Skip = ~6s
     // salvati per render. Env RENDER_QA_FORCE_ON=1 per forzare debug.
     let qaIssuesForLog: QaIssue[] = [];
-    let qaModelUsed: string | null = null;
+    let deliveredAudit: ReturnType<typeof qualityAudit> | null = null;
+    const qaModels:string[]=[];
     const qaForceOn = Deno.env.get("RENDER_QA_FORCE_ON") === "1";
     // F2 (audit 16/07) — QA SEMPRE attiva di default. Il check vision costa
     // ~€0.002 (Claude Haiku) contro €0.05+ di un render difettoso consegnato
@@ -1390,10 +1393,11 @@ async function processRenderBackground(args: BackgroundRenderArgs): Promise<void
       setStage("controllo_qualita");
       // v8.6.22 — usa la helper cached invece di riconvertire sourceBlob
       const sourceDataUrl = await getSourceDataUrl();
-      const qaResult = await callVisionQa({
+      const inspectImage = (image:string) => callVisionQa({
+          requireExplicitPass:true,
           timeoutMs: tempoQaRender(requestStartedAt),
         sourceImageDataUrl: sourceDataUrl,
-        candidateImageDataUrl: candidate.imageDataUrl,
+        candidateImageDataUrl: image,
         qaPrompt: buildMultiCriterionQaPrompt(normalizedConfig),
         metadata: {
           task_kind: "render_image_qa",
@@ -1401,8 +1405,10 @@ async function processRenderBackground(args: BackgroundRenderArgs): Promise<void
           session_id,
         },
       });
+        const qaResult = await inspectImage(candidate.imageDataUrl);
+        deliveredAudit=qualityAudit(qaResult,1);
 
-      qaModelUsed = qaResult.modelUsed ?? null;
+      if(qaResult.checked) qaModels.push(qaResult.modelUsed);
 
       // v8.6.29 — Parse semplificato (3 categorie holistic, no string legacy).
       const parsedIssues: QaIssue[] = [];
@@ -1505,6 +1511,14 @@ async function processRenderBackground(args: BackgroundRenderArgs): Promise<void
           candidate = primoTentativo;
         } else {
           candidate = retryCandidate ?? primoTentativo;
+            deliveredAudit=null;
+            if(tempoQaRender(requestStartedAt)>1500){
+              const finalCheck=await inspectImage(candidate.imageDataUrl).catch(()=>null);
+              if(finalCheck) {
+                deliveredAudit=qualityAudit(finalCheck,2);
+                if(finalCheck.checked)qaModels.push(finalCheck.modelUsed);
+              }
+            }
         }
       } else if (qaResult.checked && !qaResult.pass && parsedIssues.length > 0 && !canRetry) {
         // QA fail ma siamo a corto di tempo. Logging speciale: consegniamo
@@ -1587,7 +1601,7 @@ async function processRenderBackground(args: BackgroundRenderArgs): Promise<void
     const AUX_COST_REWRITER_EUR = 0.001;
     const AUX_COST_QA_PASS_EUR = 0.002;
     const auxCostEur = AUX_COST_REWRITER_EUR +
-      (qaModelUsed ? AUX_COST_QA_PASS_EUR : 0);
+      qaModels.length * AUX_COST_QA_PASS_EUR;
     const costReal = capture.cost_eur * generationAttempts + auxCostEur;
     const { data: providerConfig } = await supabase
       .from("render_provider_config")
@@ -1610,7 +1624,7 @@ async function processRenderBackground(args: BackgroundRenderArgs): Promise<void
       provider_key: providerKey,
       cost_real: costReal,
       cost_billed: costBilled,
-      config_snapshot: activeConfig,
+      config_snapshot: {...activeConfig,render_evidence:renderEvidence(requestStartedAt,referenceImagesFetched), qa_audit:deliveredAudit},
       processing_completed_at: new Date().toISOString(),
     };
 
@@ -1650,7 +1664,8 @@ async function processRenderBackground(args: BackgroundRenderArgs): Promise<void
         // categories = categorie di failure rilevate al primo tentativo (vuoto = pass)
         // count     = totale issue rilevate (utile per dashboard %)
         // retried   = true se generationAttempts > 1 (QA ha forzato retry)
-        qa_vision_model: qaModelUsed,
+        qa_vision_model: deliveredAudit?.checked ? deliveredAudit.model : null,
+        qa_vision_attempt_models: qaModels,
         qa_issue_categories: qaIssuesForLog.map((i) => i.category),
         qa_issues: qaIssuesForLog.map((i) => ({
           category: i.category,

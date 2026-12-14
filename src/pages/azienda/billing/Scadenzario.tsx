@@ -7,7 +7,7 @@ import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, RICERCA_BARRA } from "@/components/o
 import { cn } from "@/lib/utils";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { LINGUETTE_CON_CONTEGGIO, type LinguettaConConteggio } from "@/lib/finance/riepilogoPeriodoTipi";
-import { costiDellaCommessa, filtraScadenzario, queryFontiScadenzario, linkFonteScadenza } from "@/lib/finance/fontiScadenzario";
+import { filtraScadenzario, queryFontiScadenzario, linkFonteScadenza } from "@/lib/finance/fontiScadenzario";
 import { lazy, Suspense, useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { withAbortableClientTimeout } from "@/lib/query-timeout";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -322,18 +322,7 @@ function ScadenzarioContenuto() {
   // rispondeva "nessuna scadenza trovata" pur essendoci. L'attesa è quella di
   // `useRicercaUrl`, che con le dita ferme scrive anche l'indirizzo.
   const searchServer = ricercaFerma.trim();
-  // I costi ripartiti su più commesse non hanno order_id = cantiere: i loro id si cercano sul server
-  // prima della lista, e finché non arrivano non si mostra né si esporta un elenco incompleto.
-  const costiCommessa = useQuery({
-    queryKey: ["scadenzario", "costi-commessa", companyId, filterCommessa?.id],
-    queryFn: () => costiDellaCommessa(companyId!, filterCommessa!.id),
-    enabled: !!companyId && !!filterCommessa,
-    staleTime: 60_000,
-  });
-  const commessaInAttesa = !!filterCommessa && costiCommessa.isLoading;
-  const commessaInErrore = !!filterCommessa && costiCommessa.isError;
-  const commessaTroncata = !!filterCommessa && !!costiCommessa.data?.troncato;
-  const ricercaInAttesa = search.trim() !== searchServer || commessaInAttesa || commessaInErrore;
+  const ricercaInAttesa = search.trim() !== searchServer;
   const dateInvertite = tab !== "senza_data" && datePreset === "custom" && !!customFrom && !!customTo && customFrom > customTo;
 
   // Da incassare e da pagare per mese di scadenza dell'anno scelto (16/11/2026): il grafico
@@ -372,16 +361,14 @@ function ScadenzarioContenuto() {
     escludiIds: escludiCoperti,
     soloAperte: tab === "aperte" || tab === "da_incassare" || tab === "da_pagare",
     supplierId: filterFornitore?.id ?? null,
-    orderId: filterCommessa?.id ?? null,
+    cartella: filterCommessa?.id ?? null,
     importoMin: importoDaTesto(filterAltri.importoMin), importoMax: importoDaTesto(filterAltri.importoMax),
     soloConNote: filterAltri.soloNote, soloConDocumento: filterAltri.soloDocumento,
-    orderCostIds: filterCommessa ? costiCommessa.data?.ids ?? null : null,
-    attendi: !!filterCommessa && !costiCommessa.data,
     metodo: filterMetodo && filterMetodo !== "all" ? (filterMetodo as GruppoMetodo) : null,
     // L'anno del grafico viaggia coi totali: i dodici mesi arrivano insieme al
     // riepilogo, da una sola costruzione dello scadenzario (23/11/2026).
     annoGrafico: conGraficoMesi ? annoDelGrafico : null,
-  }), [tabDirection, tabStatus, serverDateRange, searchServer, tab, filterMetodo, filterFornitore, filterCommessa, filterAltri, costiCommessa.data, datePreset, conGraficoMesi, annoDelGrafico, escludiCoperti]);
+  }), [tabDirection, tabStatus, serverDateRange, searchServer, tab, filterMetodo, filterFornitore, filterCommessa, filterAltri, datePreset, conGraficoMesi, annoDelGrafico, escludiCoperti]);
 
   const { scadenze, isLoading, isError, refetch, totalCount, totalPages, summary, mesiScadenze: mesiDalServer, markPaid, create, cancel, cancelMany, update, annullaIncasso, updateNotes } = useScadenzario(page, pageSize, serverFilters);
   const [daAnnullare, setDaAnnullare] = useState<Scadenza | null>(null);
@@ -446,7 +433,7 @@ function ScadenzarioContenuto() {
   // non solo la pagina visibile. Righe, colonne e file li costruisce esportaScadenzario.ts.
   const caricaPerEsportazione = async (): Promise<Scadenza[]> => {
     if (!companyId) return [];
-    const data = await readAllPages(async (from, to) => filtraScadenzario(queryFontiScadenzario(companyId)
+    const data = await readAllPages(async (from, to) => filtraScadenzario(queryFontiScadenzario(companyId, {cartella: serverFilters.cartella})
       .select(`*, suppliers(name), invoices(invoice_number, client_company_name, issue_date),
         orders(order_code, description, indirizzo_lavori, client_name, client_company),
         company_costs(name, order_id, allocations, notes, documento_riferimento),
@@ -471,7 +458,6 @@ function ScadenzarioContenuto() {
     ...(filterMetodo ? [tr("Pagamento: {m}", { m: GRUPPI_METODO.find((m) => m.value === filterMetodo)?.label ?? filterMetodo })] : []),
     ...(filterFornitore ? [tr("Fornitore: {f}", { f: filterFornitore.label })] : []),
     ...(filterCommessa ? [tr("Cantiere: {c}", { c: filterCommessa.label })] : []),
-    ...(commessaTroncata ? [tr("ATTENZIONE: questo cantiere ha più di 150 costi ripartiti, ne sono inclusi solo 150")] : []),
     ...(importoDaTesto(filterAltri.importoMin) !== null ? [tr("Importo da {i} €", { i: filterAltri.importoMin })] : []),
     ...(importoDaTesto(filterAltri.importoMax) !== null ? [tr("Importo fino a {i} €", { i: filterAltri.importoMax })] : []),
     ...(filterAltri.soloNote ? [tr("Solo con note")] : []),
@@ -643,7 +629,7 @@ function ScadenzarioContenuto() {
               <span className="hidden lg:inline">{tr("Mostra senza data")}</span>
               <span className="flex items-center gap-2 lg:hidden">
                 <CalendarClock aria-hidden="true" className="size-4 text-muted-foreground" />
-                {tr("{n} senza data", { n: nSenzaData })}
+                {tr("{n} senza data", { n: nSenzaData })}{filterCommessa && " in azienda"}
               </span>
               <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground lg:hidden" />
             </Button>
@@ -662,7 +648,7 @@ function ScadenzarioContenuto() {
       {graficoAperto && conGraficoMesi && conDatiMesi && (
         <GraficoEntrateUscite
           dati={mesiScadenze}
-          titolo={tr("Incassi e pagamenti per mese di scadenza, {yearFilter}", { yearFilter: String(annoDelGrafico ?? "") })}
+          titolo={(filterCommessa ? "Tutta l’azienda · " : "") + tr("Incassi e pagamenti per mese di scadenza, {yearFilter}", { yearFilter: String(annoDelGrafico ?? "") })}
           nomeEntrate={tr("Incassi")}
           nomeUscite={tr("Pagamenti")}
           notaPeriodo={tr("scadenze del {anno}", { anno: String(annoDelGrafico ?? "") })}
@@ -721,7 +707,7 @@ function ScadenzarioContenuto() {
             <Button size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "shrink-0")}
               title={tr("{nSenzaData} importi aperti senza data. Completa la data nella commessa o nel costo.", { nSenzaData: String(nSenzaData ?? "") })}
               onClick={() => { clearFilters(); setTab("senza_data"); }}>
-              <CalendarClock aria-hidden="true" className="text-amber-600" />{tr("{n} senza data", { n: nSenzaData })}
+              <CalendarClock aria-hidden="true" className="text-amber-600" />{tr("{n} senza data", { n: nSenzaData })}{filterCommessa && " in azienda"}
             </Button>
           ))}
           {conGraficoMesi && conDatiMesi && (
@@ -750,12 +736,12 @@ function ScadenzarioContenuto() {
         </div>
         {vistaElenco && <FiltriScadenzarioAttivi valore={valoriFiltri} cambia={cambiaFiltri} azzera={clearFilters} />}
         {/* L'errore del cantiere lo dice una volta sola, al posto dell'elenco (con «Riprova»). */}
-        {vistaElenco && commessaTroncata && <p role="alert" className="text-xs text-amber-700">{tr("Questo cantiere ha più di 150 costi ripartiti: elenco ed esportazione ne includono solo 150.")}</p>}
         {vistaElenco && nAltriFiltri > 0 && !isLoading && !ricercaInAttesa && <p className="text-xs text-muted-foreground">
           {tr("{n} scadenze trovate. Riquadri e linguette seguono gli stessi filtri dell'elenco.", { n: totalCount })}
         </p>}
       </div>
 
+      {vistaElenco && filterCommessa && <p className="text-xs text-muted-foreground">Il filtro include le fatture protocollate e i costi collegati. Le rate ripartite mostrano l’intero importo dovuto, una sola volta per elenco.</p>}
       {companyId && <RibaNonRegistrate companyId={companyId} dal={periodoRange?.from ?? null} al={periodoRange?.to ?? null} cerca={searchServer}
         fornitoreId={filterFornitore?.id ?? null}
         abilitato={filterMetodo === "riba" && permessi.canViewBilling && !filterCommessa && tab !== "annullate" && tab !== "pagate"} />}
@@ -763,11 +749,6 @@ function ScadenzarioContenuto() {
       {(
         dateInvertite ? (
           <p role="alert" className="text-sm text-destructive">{tr("La data finale deve essere uguale o successiva a quella iniziale.")}</p>
-        ) : commessaInErrore ? (
-          <div role="alert" className="flex items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm">
-            <p>{tr("Non riesco a leggere i costi di questo cantiere.")}</p>
-            <Button variant="outline" size="sm" onClick={() => void costiCommessa.refetch()}>{tr("Riprova")}</Button>
-          </div>
         ) : isLoading || ricercaInAttesa ? (
           <div role="status" aria-label={tr("Caricamento scadenze")} className="flex justify-center py-12">
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />

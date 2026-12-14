@@ -125,3 +125,17 @@ describe("Spostamento bagno dalla planimetria", () => {
     expect(calcolaIpotesi(ipotesi).voci.find(v=>v.chiave==="costruzione")?.importo).toBe(importo);
   });
 });
+
+it("lega una fornitura a ciascun pavimento spostato senza duplicare posa, ripristino o demolizione", async()=>{
+  const {configuraPavimento}=await import("@/lib/planimetrie/fornituraPavimento");
+  const {documento,id}=creaVarianteSpostamentoBagno(casa(),richiesta);
+  for(const l of documento.livelli[0].proposte[0].locali) l.finiture={...l.finiture,pavimento:"Gres",pavimentoSpecifico:true};
+  const righe=studioVariante(documento,id).righe;
+  const pose=righe.filter(r=>r.pavimento?.tipo==="posa");
+  expect(pose).toHaveLength(2);
+  const doc=pose.reduce((d,r)=>configuraPavimento(d,id,r,{sfrido:10,materiale:35,posa:15}),documento);
+  const dopo=studioVariante(doc,id).righe;
+  expect(dopo).toHaveLength(righe.length+2);
+  expect(dopo.filter(r=>r.pavimento?.tipo==="fornitura").map(r=>r.quantita).sort()).toEqual([5.5,8.25]);
+  expect(()=>configuraPavimento(doc,id,{...pose[0],id:"bagno-non-valido"},{sfrido:10,materiale:35,posa:15})).toThrow();
+});

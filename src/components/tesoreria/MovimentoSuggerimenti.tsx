@@ -1,3 +1,4 @@
+import { useCandidatiBanca } from "./useCandidatiBanca";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -34,12 +35,7 @@ export function useSuggerimentiMovimento(company: string, m: BankMovement, puoAb
   const uscita = m.transaction_type === "debit";
   const [inCorso, setInCorso] = useState<string | null>(null);
 
-  const candidati = useQuery({
-    queryKey: ["bank-candidati", company, m.id, false, ""],
-    enabled: puoAbbinare,
-    retry: false,
-    queryFn: () => bankRpc<CandidatoRipartizione[]>("bank_candidati_movimento", { p_company: company, p_tx: m.id, p_search: "", p_existing: false }),
-  });
+  const candidati = useCandidatiBanca(company, m.id, false, "", puoAbbinare);
 
   // Fornitore riconosciuto dal nome della controparte (solo uscite: i clienti stanno nelle fatture).
   const parola = paroleNome(controparte).sort((a, b) => b.length - a.length)[0];
@@ -72,7 +68,7 @@ export function useSuggerimentiMovimento(company: string, m: BankMovement, puoAb
   });
 
   const valutati = (candidati.data ?? [])
-    .map((c) => ({ c, ...punteggioCandidato({ importo: m.amount, controparte, causale }, c) }))
+    .map((c) => ({ c, ...punteggioCandidato({ importo: m.links.remaining, controparte, causale }, c) }))
     .sort((a, b) => b.punteggio - a.punteggio);
   const migliori = valutati.filter((v) => v.punteggio >= 30).slice(0, 4);
   const dellaControparte = controparte ? valutati.filter((v) => v.motivi.includes("Stessa controparte")) : [];
@@ -102,7 +98,7 @@ export function useSuggerimentiMovimento(company: string, m: BankMovement, puoAb
     }
   }
 
-  return { controparte, uscita, rifOda, fornitore, oda, candidati, migliori, dellaControparte, apertiControparte, abbina, inCorso, puoAbbinare };
+  return { movementId:m.id, controparte, uscita, rifOda, fornitore, oda, candidati, migliori, dellaControparte, apertiControparte, abbina, inCorso, puoAbbinare };
 }
 export type SuggerimentiMovimento = ReturnType<typeof useSuggerimentiMovimento>;
 
@@ -146,6 +142,7 @@ export function ControparteRiconosciuta({ s, onCollegaOda, odaCollegate = [] }: 
 export function SuggerimentiAbbinamento({ s, resto }: { s: SuggerimentiMovimento; resto: number }) {
   const t = useT();
   const { candidati, migliori, abbina, inCorso } = s;
+  const [review,setReview]=useState<string|null>(null);
   if (!s.puoAbbinare || candidati.isError) return null;
   if (candidati.isPending) return <p role="status" className="basis-full text-xs text-muted-foreground">{t("Cerco i documenti aperti…")}</p>;
   if (!migliori.length) return null;
@@ -158,20 +155,30 @@ export function SuggerimentiAbbinamento({ s, resto }: { s: SuggerimentiMovimento
         {migliori.map(({ c, punteggio, motivi }) => {
           const link = linkCandidato(c);
           const importo = Math.min(Number(c.residuo), resto);
+          const token = JSON.stringify([s.movementId,c.key,importo,resto,c.residuo,punteggio]);
+          const uncertain = punteggio < 70 || importo < resto || importo < Number(c.residuo) ||
+            migliori.some(other => other.c.key!==c.key && other.punteggio>=punteggio-5);
+          const reviewing = review===token;
           return (
-            <li key={c.key} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1.5 sm:flex-nowrap">
+            <li key={c.key} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1.5">
               <div className="min-w-0 flex-1 max-sm:order-first max-sm:basis-full">
                 <p className="truncate font-medium" title={c.titolo}>
                   {link ? <Link to={link} className="hover:underline">{c.titolo}</Link> : c.titolo}
                   {c.sottotitolo && <span className="font-normal text-muted-foreground"> · {c.sottotitolo}</span>}
                 </p>
-                <p className="truncate text-xs text-muted-foreground">{motivi.join(" · ")}</p>
+                <p className="text-xs text-muted-foreground">{motivi.join(" · ")}</p>
               </div>
-              <Badge variant="outline" className={punteggio >= 70 ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-200 bg-amber-50 text-amber-700"} title={t("Quanto il documento somiglia al movimento")}>{punteggio}%</Badge>
+              <Badge variant="outline" className={punteggio >= 70 ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-200 bg-amber-50 text-amber-700"} title={t("Quanto il documento somiglia al movimento")}>{punteggio}/100</Badge>
               <span className="shrink-0 tabular-nums">{money(Number(c.residuo))}</span>
-              <Button size="sm" className="h-7" variant={punteggio >= 70 ? "default" : "outline"} disabled={!!inCorso} onClick={() => void abbina(c)}
-                aria-label={t("Abbina {titolo} per {importo}", { titolo: String(c.titolo ?? ""), importo: String(money(importo) ?? "") })}>
-                {inCorso === c.key && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}{t("Abbina")}{importo < Number(c.residuo) ? ` ${money(importo)}` : ""}
+              {reviewing && <span role="status" className="basis-full rounded-md bg-muted p-2 text-xs">Da abbinare {money(importo)} · Residuo movimento {money(resto-importo)} · Residuo documento {money(Number(c.residuo)-importo)}</span>}
+              {reviewing && <Button size="sm" variant="ghost" onClick={()=>setReview(null)}>{t("Annulla")}</Button>}
+              <Button size="sm" className="h-7" variant={punteggio >= 70 ? "default" : "outline"} disabled={!!inCorso || !(importo>0)} onClick={() => {
+                  if (uncertain && !reviewing) return setReview(token);
+                  setReview(null);
+                  void abbina(c);
+                }}
+                aria-label={reviewing ? t("Conferma") : t("Abbina {titolo} per {importo}", { titolo: String(c.titolo ?? ""), importo: String(money(importo) ?? "") })}>
+                {inCorso === c.key && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}{reviewing ? t("Conferma") : t("Abbina")}{importo < Number(c.residuo) ? ` ${money(importo)}` : ""}
               </Button>
             </li>
           );

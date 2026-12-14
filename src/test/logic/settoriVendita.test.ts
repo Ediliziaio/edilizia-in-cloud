@@ -28,10 +28,10 @@ it("riapre le 133 proposte, conserva unità e modello e rifiuta lo scambio di az
       create trigger preventivo_modello_immutabile before update of modello_snapshot on rst_progetti
       for each row execute function public.preventivo_modello_immutabile();
     `);
-    await db.exec(readFileSync("supabase/migrations/20291213120000_sport_modelli_rst.sql", "utf8"));
+    await db.exec(readFileSync("supabase/migrations/20291214180101_sport_modelli_rst.sql", "utf8"));
     await db.exec(
       readFileSync(
-        "supabase/migrations/20291213121000_settori_modelli_rst.sql",
+        "supabase/migrations/20291214180102_settori_modelli_rst.sql",
         "utf8",
       ),
     );

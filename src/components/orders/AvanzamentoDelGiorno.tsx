@@ -73,7 +73,11 @@ function Barra({ percentuale }: { percentuale: number }) {
   );
 }
 
-export function AvanzamentoDelGiorno({ orderId, documentoId, data, origine, puoModificare, chiuso = false }: Props) {
+export function AvanzamentoDelGiorno(props: Props) {
+  return <GrigliaGiorno key={[props.orderId, props.origine, props.documentoId, props.data].join("/")} {...props} />;
+}
+
+function GrigliaGiorno({ orderId, documentoId, data, origine, puoModificare, chiuso = false }: Props) {
   const t = useT();
   const qc = useQueryClient();
   const [scritte, setScritte] = useState<Record<string, number | null>>({});
@@ -96,21 +100,60 @@ export function AvanzamentoDelGiorno({ orderId, documentoId, data, origine, puoM
   const importi = useQuery({
     enabled: coiSoldi,
     queryKey: ["avanzamento-del-giorno-importi", orderId],
-    queryFn: () => leggiImportiLavorazioni(orderId).catch(() => new Map<string, number>()),
+    queryFn: () => leggiImportiLavorazioni(orderId),
   });
 
   const salva = useMutation({
     mutationFn: async () => {
       if (!documentoId) throw new Error(t("Salva prima il documento."));
+      const verifica = new Map<string, { prima: number; altrove: number }>();
+      const originali = lavorazioni.data ?? [];
+      const modificate = originali.filter(l => righeDaSalvare([l], scritte).length);
+      // Rileggi prima di scrivere: un altro documento può essere arrivato a griglia aperta.
+      if (modificate.some(l => l.modo === "quantita")) {
+        const aggiornate = await leggiLavorazioniDelGiorno(orderId, origine, documentoId, data);
+        const perId = new Map(aggiornate.map(l => [chiaveLavorazione(l), l]));
+        const aggiunte: string[] = [];
+        for (const prima of modificate) {
+          const key = chiaveLavorazione(prima);
+          const l = perId.get(key);
+          if (!l || l.modo !== prima.modo || l.unita !== prima.unita ||
+              l.quantita_contratto !== prima.quantita_contratto || valoreDelGiorno(l) !== valoreDelGiorno(prima)) {
+            throw new Error(t("Il computo o il documento è cambiato. Controlla le quantità prima di salvare."));
+          }
+          if (l.modo === "quantita" && l.sottofase_id) {
+            verifica.set(l.sottofase_id, { prima: l.quantita_del_giorno ?? 0, altrove: l.altrove_quantita ?? 0 });
+          }
+          const altro = dichiaratoAltrove(l);
+          const valore = scritte[key] ?? 0;
+          if (altro && l.modo === "quantita" && valore > (l.quantita_del_giorno ?? 0)) {
+            aggiunte.push(t("{nome} · già registrati altrove {gia} {unita} · in questo documento {nuovo} {unita}", {
+              nome: l.lavorazione, gia: quantita(altro.quanto), unita: l.unita ?? "", nuovo: quantita(valore),
+            }));
+          }
+        }
+        if (aggiunte.length && !window.confirm([
+          t("Altri documenti riportano già lavoro per oggi."), ...aggiunte,
+          t("Confermi che si tratta di lavoro distinto? Annulla se stai riportando le stesse quantità."),
+        ].join("\n"))) {
+          void lavorazioni.refetch();
+          return null;
+        }
+      }
       return salvaAvanzamentoDelGiorno({
         orderId, data, origine, documentoId,
-        righe: righeDaSalvare(lavorazioni.data ?? [], scritte),
+        righe: righeDaSalvare(originali, scritte), verifica,
       });
     },
     onSuccess: async (esito) => {
-      setScritte({});
-      await qc.invalidateQueries({ queryKey: ["avanzamento-del-giorno", orderId, origine, documentoId, data] });
-      void qc.invalidateQueries({ queryKey: ["order-work-phases", orderId] });
+      if (!esito) return;
+      const ferme = new Set(esito.motivi.map(m => m.sottofase ? "sottofase:" + m.sottofase : "fase:" + m.fase));
+      setScritte(s => esito.fermi ? Object.fromEntries(Object.entries(s).filter(([id]) => ferme.has(id))) : {});
+      await qc.invalidateQueries({ queryKey: ["avanzamento-del-giorno", orderId] });
+      for (const nome of ["order-work-phases", "order_work_phases", "order_work_subphases", "anteprima-computo"]) {
+        void qc.invalidateQueries({ queryKey: [nome, orderId] });
+      }
+      void qc.invalidateQueries({ queryKey: ["campo-sottofasi", "commessa", orderId] });
       if (esito.fermi > 0) {
         toast.warning(esito.fermi === 1
           ? t("Una lavorazione non è stata scritta: {motivo}", { motivo: esito.motivi[0]?.motivo ?? "" })
@@ -119,10 +162,13 @@ export function AvanzamentoDelGiorno({ orderId, documentoId, data, origine, puoM
         toast.success(t("Avanzamento del giorno salvato"));
       }
     },
-    onError: (e) => toast.error(messaggioErrore(e)),
+    onError: (e) => {
+      toast.error(messaggioErrore(e));
+      void lavorazioni.refetch();
+    },
   });
 
-  const righe = lavorazioni.data ?? [];
+  const righe = useMemo(() => lavorazioni.data ?? [], [lavorazioni.data]);
   const soldiDi = (l: LavorazioneDelGiorno) => importi.data?.get(chiaveLavorazione(l)) ?? null;
   const valore = (l: LavorazioneDelGiorno) => {
     const chiave = chiaveLavorazione(l);
@@ -178,7 +224,7 @@ export function AvanzamentoDelGiorno({ orderId, documentoId, data, origine, puoM
     const aQuantita = l.modo === "quantita";
     return (
       <div className={aQuantita ? "sal-quantity-field" : "sal-percent-field"}>
-        <Input inputMode="decimal" className="h-8 text-right" disabled={!siScrive}
+        <Input inputMode="decimal" className="h-8 text-right" disabled={!siScrive || salva.isPending}
           aria-label={aQuantita
             ? t("Quantità fatta oggi di {nome}", { nome: l.lavorazione })
             : t("Percentuale raggiunta oggi di {nome}", { nome: l.lavorazione })}
@@ -186,6 +232,7 @@ export function AvanzamentoDelGiorno({ orderId, documentoId, data, origine, puoM
           onChange={(e) => {
             const testo = e.target.value.trim();
             const n = Number(testo.replace(",", "."));
+            if (!Number.isFinite(n) || n < 0) return;
             const chiave = chiaveLavorazione(l);
             setScritte((s) => ({
               ...s,
@@ -201,6 +248,9 @@ export function AvanzamentoDelGiorno({ orderId, documentoId, data, origine, puoM
   const avvisoAltrove = (l: LavorazioneDelGiorno) => {
     const a = dichiaratoAltrove(l);
     if (!a) return null;
+    if (l.modo === "percentuale") return <small className="sal-cell-helper text-amber-700">
+      {t("Un altro documento indica già il {n}% raggiunto oggi.", {n: quantita(a.quanto)})}
+    </small>;
     return (
       <small className="sal-cell-helper text-amber-700">
         {t("Oggi {dove} ha già dichiarato {quanto} {unita} su questa lavorazione: quello che scrivi qui si somma.", {
@@ -249,7 +299,7 @@ export function AvanzamentoDelGiorno({ orderId, documentoId, data, origine, puoM
     return <p className="text-sm text-muted-foreground">{t("Carico le lavorazioni…")}</p>;
   }
   if (lavorazioni.isError) {
-    return <p role="alert" className="text-sm text-amber-700">{messaggioErrore(lavorazioni.error)}</p>;
+    return <p role="alert" className="text-sm text-amber-700">{messaggioErrore(lavorazioni.error)} <button type="button" className="underline" onClick={() => void lavorazioni.refetch()}>{t("Riprova")}</button></p>;
   }
   if (!righe.length) {
     return (
@@ -261,6 +311,9 @@ export function AvanzamentoDelGiorno({ orderId, documentoId, data, origine, puoM
 
   return (
     <div className="space-y-2">
+      {coiSoldi && importi.isError && <p role="alert" className="text-sm text-amber-700">
+        {t("Importi contrattuali non disponibili.")} <button type="button" className="underline" onClick={() => void importi.refetch()}>{t("Riprova")}</button>
+      </p>}
       {!documentoId && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
           {t("Salva il documento e poi dichiara quanto hai fatto: l'avanzamento si appoggia a questo giorno.")}

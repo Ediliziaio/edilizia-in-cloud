@@ -39,3 +39,24 @@ it('keeps schedule out of personal details and saves eight net hours with a futu
  expect(state.save.mock.calls[0][0]).toMatchObject({giorni_lavorativi:['Lun','Sab']});
  expect(state.save.mock.calls[0][0]).toMatchObject({id:'person',nome:'Nome',cognome:'Persona',attivo:true,pausa_pranzo_inizio:'12:00',pausa_pranzo_fine:'13:00',ore_giornaliere:8,pausa_pranzo_minuti:60});
 });
+
+it("blocca il codice fiscale di un altro profilo anche in modifica", () => {
+ const p={id:'uno',company_id:'company',nome:'Nome',cognome:'Persona',attivo:true} as HrProfilo;
+ render(<HrProfiloSheet open onOpenChange={()=>{}} profilo={p} allProfili={[p,{...p,id:'due',codice_fiscale:'TEST'}]}/>);
+ fireEvent.change(screen.getByLabelText('Codice Fiscale'),{target:{value:' test '}});
+ expect(screen.getByText('Codice fiscale già presente')).toBeInTheDocument();
+ expect(screen.getByRole('button',{name:'Salva'})).toBeDisabled();
+});
+it("rifiuta la cessazione anteriore e consente di correggerla",async()=>{
+ const p={id:'uno',company_id:'company',nome:'Nome',cognome:'Persona',attivo:true,data_assunzione:'2026-03-01'} as HrProfilo;
+ render(<HrProfiloSheet open onOpenChange={()=>{}} profilo={p} allProfili={[p]}/>);
+ fireEvent.click(screen.getByRole('button',{name:'Gestisci contratto, orario e saldi'}));
+ const input=screen.getByLabelText('Data Cessazione');
+ fireEvent.change(input,{target:{value:'2026-02-28'}});
+ fireEvent.click(screen.getByRole('button',{name:'Salva rapporto e orario'}));
+ await waitFor(()=>expect(screen.getByText(/La data di cessazione non revoca/)).toBeInTheDocument());
+ expect(state.save).not.toHaveBeenCalled();
+ fireEvent.change(input,{target:{value:'2026-03-01'}});
+ fireEvent.click(screen.getByRole('button',{name:'Salva rapporto e orario'}));
+ await waitFor(()=>expect(state.save).toHaveBeenCalledOnce());
+});

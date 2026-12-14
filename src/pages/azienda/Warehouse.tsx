@@ -1,3 +1,5 @@
+import { INVENTORY_METRIC_LABELS } from "@/lib/magazzino/filtriInventario";
+import { InventoryPresets } from "@/components/warehouse/InventoryPresets";
 import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { useAuth } from "@/contexts/AuthContext";
 import { useScopedStorage } from "@/hooks/warehouse/useScopedStorage";
@@ -87,7 +89,7 @@ import {
 import { SlidersHorizontal } from "lucide-react";
 
 import type { InventoryFilter } from "@/lib/magazzino/filtriInventario";
-import { OperationalSummary } from "@/components/shared/OperationalSummary";
+
 import WarehouseStats, { type WarehouseOrderMetricKey } from "@/components/warehouse/WarehouseStats";
 import { useMagazzinoRiepilogo } from "@/hooks/useMagazzinoRiepilogo";
 import { useBolleNonFatturate, useDiscordanzeBolle, usePuoVedereControlliBolle } from "@/hooks/useControlliBolle";
@@ -217,16 +219,6 @@ const ORDER_METRIC_LABELS: Record<WarehouseOrderMetricKey, string> = {
   da_ordinare: "Da Ordinare",
 };
 
-const INVENTORY_METRIC_LABELS: Record<WarehouseInventoryMetricKey, string> = {
-  inventory_value: "Valore inventario",
-  stock_items: "Articoli a stock",
-  low_stock: "Sotto scorta",
-  incoming_7d: "In arrivo",
-  missing_cost: "Senza costo",
-  non_fatturate: "Arrivata, non fatturata",
-  non_tornano: "Bolla e fattura non tornano",
-};
-
 const LocalWarehouseShell = import.meta.env.DEV ? lazy(() => import("../../../dev/magazzino-local/LocalWarehouseShell")) : null;
 export default function Warehouse() {
   const t = useT();
@@ -239,6 +231,7 @@ export default function Warehouse() {
 }
 
 function WarehousePage() {
+  const { user } = useAuth();
   const t = useT();
   const navigate = useNavigate();
   // «Gestisci magazzini» (creare, zone, magazzinieri assegnati) è
@@ -247,13 +240,13 @@ function WarehousePage() {
   const gestisceMagazzini = permissions.isAdmin;
   const canViewCosts = permissions.canViewCosts && !permissions.isLoading;
   const [searchParams] = useSearchParams();
-  const isReadOnly = searchParams.get("commercialistaMode") === "1" || permissions.isLoading || !permissions.canEditWarehouse;
+  const isReadOnly = searchParams.get("commercialistaMode") === "1" || permissions.isLoading || permissions.solaLettura || !permissions.canEditWarehouse;
   const workflowReadOnly = isReadOnly || !permissions.canEditOrders;
   const {
     items,
     filteredItems,
     filteredGroups,
-    purchaseItems,
+    purchaseItems, loadingPurchases, purchaseError, reloadPurchases,
     suppliers,
     stockItems,
     isStockLoading,
@@ -300,7 +293,7 @@ function WarehousePage() {
     clearFilters,
     refetch,
     effectiveCompany,
-  } = useWarehouseData();
+  } = useWarehouseData(canViewCosts);
   // i riquadri si contano nel database su tutti i dati, non sulla pagina mostrata
   // L8: arrivata e non fatturata, bolla e fattura che non tornano (di tutta l'azienda).
   const puoControlliBolle = usePuoVedereControlliBolle();
@@ -350,7 +343,7 @@ function WarehousePage() {
   const [transferOpen, setTransferOpen] = useState(false);
   const [filtersSheetOpen, setFiltersSheetOpen] = useState(false);
   const [serialsSheetOpen, setSerialsSheetOpen] = useState(false);
-  const [stockMetricFilter, setStockMetricFilter] = useState<InventoryFilter>("all");
+  const [stockMetricFilter, setStockMetricFilter] = useState<InventoryFilter>(() => searchParams.get("scorta") === "minima" ? "low_stock" : "all");
   const [stockActionRequest, setStockActionRequest] = useState<StockActionRequest>(null);
   // «Registra arrivo merce» passa sempre dalla domanda «di quale ordine è?»:
   // il carico libero resta, ma come seconda scelta dichiarata.
@@ -361,10 +354,15 @@ function WarehousePage() {
   const [metricsDialogOpen, setMetricsDialogOpen] = useState(false);
   const [prelievoSettingsOpen, setPrelievoSettingsOpen] = useState(false);
   const [selectedMaterialMetricId, setSelectedMaterialMetricId] = useState<string>("");
-  const metricStorageKey = effectiveCompany?.id
+  const legacyMetricKey = effectiveCompany?.id
     ? `warehouse-metric-preferences:${effectiveCompany.id}`
     : null;
 
+  const metricStorageKey = legacyMetricKey && user?.id ? `${legacyMetricKey}:${user.id}` : null;
+  const permittedMetrics = ALL_INVENTORY_METRICS.filter(key => {
+    if (CONTROLLI_BOLLE_METRICS.includes(key)) return puoControlliBolle;
+    return canViewCosts || (key !== "inventory_value" && key !== "missing_cost");
+  });
   const [metricPreferences, setMetricPreferences] = useScopedStorage<MetricPreferences>(metricStorageKey, DEFAULT_METRIC_PREFERENCES, (raw) => {
       const parsed = JSON.parse(raw) as Partial<MetricPreferences>;
       return {
@@ -376,13 +374,14 @@ function WarehousePage() {
             ALL_INVENTORY_METRICS.includes(key as WarehouseInventoryMetricKey),
           );
           // chi aveva scelto solo riquadri tolti non deve ritrovarsi senza numeri
+          if (parsed.inventory?.length === 0 && parsed.controlliBolle) return [];
           if (!scelti || scelti.length === 0) return DEFAULT_INVENTORY_METRICS;
           return parsed.controlliBolle ? scelti : [...scelti, ...CONTROLLI_BOLLE_METRICS.filter((k) => !scelti.includes(k))];
         })(),
         materialCards: Array.isArray(parsed.materialCards) ? parsed.materialCards : [],
         controlliBolle: true,
       };
-  });
+  }, undefined, legacyMetricKey ?? undefined);
 
   const materialMetricCards = useMemo(
     () =>
@@ -406,7 +405,7 @@ function WarehousePage() {
       else next.add(itemId);
       return next;
     });
-  }, []);
+  }, [setSelectedItemIds]);
 
   // Le query a freddo restituiscono array vuoti con identità diversa: il
   // perimetro dipende dalle righe visibili, non dall’identità dell’array.
@@ -457,7 +456,7 @@ function WarehousePage() {
         handleStatusChange(itemId, newStatus as OrderItemStatus);
       }
     }
-  }, [workflowReadOnly, selectedItemIds, handleBatchSectionChange, filteredItems, handleStatusChange]);
+  }, [workflowReadOnly, selectedItemIds, setSelectedItemIds, handleBatchSectionChange, filteredItems, handleStatusChange]);
 
   // M9 — wrapper single-item per il dropdown sezione mobile
   const handleSingleSectionChange = useCallback((itemId: string, sectionId: string | null) => {
@@ -829,7 +828,7 @@ function WarehousePage() {
                     <FileText className="h-4 w-4 mr-2" />
                     {t("Documenti e DDT JSON")}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={exportCompletePackage} disabled={isStockLoading || isStockError}>
+                  <DropdownMenuItem onClick={exportCompletePackage} disabled={isStockLoading || isStockError || loadingPurchases || purchaseError}>
                     <Download className="h-4 w-4 mr-2" />
                     {t("Pacchetto completo JSON")}
                   </DropdownMenuItem>
@@ -848,8 +847,15 @@ function WarehousePage() {
       <WarehousePendingOperations />
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <div>
-          {/* Come la testata delle schede di Commesse (25/11/2026): titolo a 20px, senza la frase sotto. */}
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">{t("Magazzino")}</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t("Magazzino")}</h1>
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+            <WarehouseIcon className="size-4" aria-hidden />{activeWarehouse?.name ?? t("Tutti i magazzini")}
+            {riepilogoFetching && <span role="status">{t("Aggiornamento del riepilogo…")}</span>}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {(permissions.canViewOrders || permissions.canManagePurchasing) && <Button variant="outline" size="sm" onClick={() => navigate("/azienda/fabbisogno-materiali")}><Package className="mr-2 size-4" />{t("Fabbisogno materiali")}</Button>}
+          <Button size="sm" variant="outline" onClick={() => setMetricsDialogOpen(true)}><SlidersHorizontal className="mr-2 size-4" />{t("Personalizza")}</Button>
         </div>
       </div>
 
@@ -876,29 +882,10 @@ function WarehousePage() {
 
       {isStockError && <Alert variant="destructive"><AlertTriangle className="h-4 w-4" /><AlertTitle>{t("Inventario non disponibile")}</AlertTitle><AlertDescription>{t("Articoli ed esportazione dell’inventario non sono aggiornati.")} <Button variant="outline" size="sm" onClick={() => void refetchStock()}>{t("Riprova inventario")}</Button></AlertDescription></Alert>}
 
-      {/* Banner avvisi RIMOSSI completamente — riducono il rumore visivo
-          e duplicano informazioni già presenti nelle KPI cliccabili sotto. */}
-
-      {/* Prelievi dal cantiere: impostazione (libero/conferma) + coda da confermare. */}
-      <div className="space-y-3 print:hidden">
-        {!isReadOnly && <PrelieviCampoCard />}
-        <AcquistiCampoCard />
-        <div className="max-md:hidden"><RigheDaAbbinareCard /></div>
-      </div>
-
-      <div className="space-y-3 print:hidden">
-        {/* «Personalizza i riquadri» sta nel menu ⋯ della testata: qui era una
-            riga intera sopra i numeri per un bottone. */}
-        <OperationalSummary
-          compatto
-          fascia
-          inLinea
-          label={t("Riepilogo magazzino")}
-          title={activeWarehouse?.name ?? t("Tutti i magazzini")}
-          icon={WarehouseIcon}
-          error={riepilogoError}
-          note={<>{riepilogoFetching ? t("Aggiornamento del riepilogo…") : t("Totali del magazzino selezionato, indipendenti dai filtri dell’elenco.")}{riepilogoError && <Button variant="ghost" size="sm" className="ml-2 text-white hover:bg-white/10 hover:text-white" onClick={() => void refetchRiepilogo()}>{t("Riprova riepilogo")}</Button>}</>}
-        >
+      <section aria-label={t("Riepilogo magazzino")} className="space-y-3 print:hidden">
+        {riepilogoError && <Alert variant="destructive"><AlertDescription>
+          {t("Riepilogo non aggiornato")} <Button variant="outline" size="sm" onClick={() => void refetchRiepilogo()}>{t("Riprova riepilogo")}</Button>
+        </AlertDescription></Alert>}
         <div className="col-span-full min-w-0 flex-1 space-y-3">
           {gruppoAttivo === "preparare" ? (
             <WarehouseStats riepilogo={riepilogo?.righe} activeFilter={activeStatsFilter} onCardClick={handleStatsCardClick} isLoading={riepilogoLoading} canViewCosts={canViewCosts} visibleCards={metricPreferences.order} />
@@ -938,7 +925,11 @@ function WarehousePage() {
             </div>
           )}
         </div>
-        </OperationalSummary>
+      </section>
+      <div className="space-y-2 empty:hidden print:hidden">
+        {!isReadOnly && <PrelieviCampoCard />}
+        <AcquistiCampoCard />
+        <RigheDaAbbinareCard />
       </div>
 
       <Dialog open={prelievoSettingsOpen} onOpenChange={setPrelievoSettingsOpen}>
@@ -946,13 +937,16 @@ function WarehousePage() {
       </Dialog>
 
       <Dialog open={metricsDialogOpen} onOpenChange={setMetricsDialogOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+        <DialogContent struttura="scorrevole" className="sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>{t("Personalizza card magazzino")}</DialogTitle>
             <DialogDescription>
               {t("Mostra solo le metriche utili e aggiungi card dedicate alla giacenza dei singoli materiali.")}
             </DialogDescription>
           </DialogHeader>
+
+          <InventoryPresets permitted={permittedMetrics} selected={metricPreferences.inventory}
+            onChange={inventory => setMetricPreferences(current => ({ ...current, inventory }))} />
 
           <div className="grid gap-5 py-2 lg:grid-cols-2">
             <section className="space-y-3">
@@ -962,7 +956,7 @@ function WarehousePage() {
               </div>
               <div className="space-y-2">
                 {DEFAULT_ORDER_METRICS.map((metric) => (
-                  <Label key={metric} className="flex items-center gap-3 rounded-md border p-3 text-sm">
+                  <Label key={metric} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm sm:min-h-9">
                     <Checkbox
                       checked={metricPreferences.order.includes(metric)}
                       onCheckedChange={() => toggleOrderMetric(metric)}
@@ -979,8 +973,8 @@ function WarehousePage() {
                 <p className="text-xs text-muted-foreground">{t("Metriche sintetiche su giacenze e valore.")}</p>
               </div>
               <div className="space-y-2">
-                {ALL_INVENTORY_METRICS.map((metric) => (
-                  <Label key={metric} className="flex items-center gap-3 rounded-md border p-3 text-sm">
+                {permittedMetrics.map((metric) => (
+                  <Label key={metric} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm sm:min-h-9">
                     <Checkbox
                       checked={metricPreferences.inventory.includes(metric)}
                       onCheckedChange={() => toggleInventoryMetric(metric)}
@@ -1373,9 +1367,14 @@ function WarehousePage() {
 
       {/* Content based on view mode */}
       {viewMode === "purchase_list" ? (
+        purchaseError || isStockError ? (
+          <Alert variant="destructive"><AlertDescription>{t("Dati non disponibili")} <Button variant="outline" size="sm"
+            onClick={() => { void reloadPurchases(); void refetchStock(); }}>{t("Riprova")}</Button></AlertDescription></Alert>
+        ) : loadingPurchases || isStockLoading ? <p role="status">{t("Caricamento…")}</p> :
         <WarehousePurchaseListTab
           companyId={effectiveCompany.id}
           items={purchaseItems}
+          onReorder={!isReadOnly && permissions.canManagePurchasing ? () => setReorderOpen(true) : undefined}
           stockItems={stockItems}
           suppliers={suppliers}
           warehouseFilter={warehouseFilter}
@@ -1577,7 +1576,7 @@ function WarehousePage() {
       />
 
       {/* Arrivo merce: prima l'ordine, poi il gesto. */}
-      {!isReadOnly && (
+      {!isReadOnly && arrivoChooserOpen && (
         <ArrivoMerceEntryDialog
           open={arrivoChooserOpen}
           onOpenChange={setArrivoChooserOpen}

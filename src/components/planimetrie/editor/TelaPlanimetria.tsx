@@ -100,6 +100,7 @@ interface Props extends Gestori {
   gruppo?: { elementi: string[]; quote: string[]; testi: string[] };
   lineeImpianti?: Percorso[];
   statoOpere?: StatoPianta;
+  lavoriLocali?: import("../../../../shared/planimetrie/pacchettiLocali").PacchettiLocali;
   interventiEdilizi?: InterventoEdilizio[];
   statoRadiante?: StatoPianta;
   statoBattiscopa?: StatoPianta;
@@ -141,7 +142,7 @@ const SELEZIONE = "#2563eb";
 
 export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPlanimetria(
     { pianta, dati, latiModificabili, misureSoloSelezione, vista, selezione, verificaEvidenziata, animazioneChat, confrontoChat, confrontoTramezzo, layerDwg, gruppo,
-      lineeImpianti, statoOpere, interventiEdilizi, statoRadiante, statoBattiscopa, modificaTracciati, tracciato, tracciatoPrima, attraversamentiTracciato, puntoTracciatoAttivo,
+      lineeImpianti, statoOpere, interventiEdilizi, lavoriLocali, statoRadiante, statoBattiscopa, modificaTracciati, tracciato, tracciatoPrima, attraversamentiTracciato, puntoTracciatoAttivo,
       sfondo, camera, larghezza, altezza, sovrapposizioni, inModifica, className, ...gestori },
     ref,
   ) {
@@ -272,8 +273,8 @@ export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPla
               key={l.id}
               points={punti(l.contorno)}
               fill={COLORE_STANZA[l.destinazione] ?? COLORE_STANZA.altro}
-              stroke={sel("locale", l.id) ? SELEZIONE : l.aperto ? "#64748b" : "none"}
-              strokeWidth={px(sel("locale", l.id) ? 3 : 1)}
+              stroke={sel("locale", l.id) ? SELEZIONE : lavoriLocali?.[l.id]?.voci?.length ? "#0d9488" : l.aperto ? "#64748b" : "none"}
+              strokeWidth={px(sel("locale", l.id) ? 3 : lavoriLocali?.[l.id]?.voci?.length ? 2 : 1)}
               strokeDasharray={l.aperto ? `${px(4)} ${px(3)}` : undefined}
               data-tipo="locale"
               data-id={l.id}
@@ -389,9 +390,13 @@ export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPla
             const larghezzaPx = (Math.max(...xs) - Math.min(...xs)) * camera.s;
             const ys = interno.map((p) => p.y);
             const altezzaPx = (Math.max(...ys) - Math.min(...ys)) * camera.s;
-            const nomeCiSta = larghezzaPx > Math.min(l.nome.length, 22) * 7.5 + 8;
+            const nomeCiSta = larghezzaPx > l.nome.length * 7.5 + 8 && altezzaPx >= 36;
+            const misura = (q.stimata ? "≈ " : "") + scriviMq(q.mq);
+            const fontMq = Math.max(10, Math.min(12, (larghezzaPx - 5) / (misura.length * 0.56)));
+            const areaCiSta = larghezzaPx >= misura.length * 5.3 && altezzaPx >= 18;
+            const alone = { paintOrder:"stroke",stroke:"white",strokeOpacity:0.92,strokeWidth:px(3),strokeLinejoin:"round" } as const;
             const centroStanza = baricentro(interno);
-            const larghezzaTesto = px(Math.max(nomeCiSta ? l.nome.length * 7.5 : 0, scriviMq(q.mq).length * 7) + 5);
+            const larghezzaTesto = px(Math.max(nomeCiSta ? l.nome.length * 7.5 : 0, misura.length * fontMq * 0.56) + 5);
             const altezzaTesto = px(nomeCiSta ? 35 : 20);
             const copreArredo = ostacoliEtichette.some(r => centroStanza.x + larghezzaTesto / 2 > r.minX && centroStanza.x - larghezzaTesto / 2 < r.maxX
               && centroStanza.y + px(16) > r.minY && centroStanza.y - altezzaTesto + px(16) < r.maxY);
@@ -409,6 +414,7 @@ export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPla
             return (
               <g key={`m-${l.id}`}>
                 {nomeCiSta && <text
+                  {...alone}
                   x={centro.x}
                   y={centro.y - px(4)}
                   textAnchor="middle"
@@ -421,19 +427,19 @@ export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPla
                 >
                   {l.nome}
                 </text>}
-                <text
+                {areaCiSta && <text
+                  {...alone}
                   x={centro.x}
-                  y={centro.y + px(13)}
+                  y={centro.y + px(nomeCiSta ? 13 : 4)}
                   textAnchor="middle"
-                  fontSize={px(12)}
+                  fontSize={px(fontMq)}
                   fill={coloreTesto}
                   data-tipo="locale"
                   data-id={l.id}
                   pointerEvents="none"
                 >
-                  {q.stimata ? "≈ " : ""}
-                  {scriviMq(q.mq)}
-                </text>
+                  {misura}
+                </text>}
                 {latiVisibili && interno.map((a, i) => {
                   const b = interno[(i + 1) % interno.length];
                   const lunghezza = q.lati[i];
@@ -472,7 +478,9 @@ export const TelaPlanimetria = forwardRef<SVGSVGElement, Props>(function TelaPla
           {/* misure delle pareti che non chiudono una stanza (o selezionate) */}
           {muri.map((m) => {
             const lunghezza = lunghezzaMuro(m);
-            const mostra = !dellaStanza.has(m.id) || sel("muro", m.id);
+            // Le quote automatiche dei muri isolati coprivano le stanze sui piccoli schermi.
+            // Se non ci sono ancora locali, lascia le misure utili per chiudere il perimetro.
+            const mostra = sel("muro", m.id) || ((!misureSoloSelezione || !locali.length) && !dellaStanza.has(m.id));
             if (!mostra || lunghezza * camera.s < 40 || inModifica === `muro:${m.id}`) return null;
             const off = m.spessore / 2 + px(14);
             return (

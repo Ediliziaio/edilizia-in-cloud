@@ -71,6 +71,7 @@ export interface Punto {
 }
 
 export interface Muro {
+  misureIniziali?: MuroModello["origineMisure"];
   id: string;
   muroDiFattoId?: string;
   p1: Punto;
@@ -116,6 +117,7 @@ export interface Apertura {
 }
 
 export interface Locale {
+  misureIniziali?: LocaleModello["origineMisure"];
   id: string;
   nome: string;
   destinazione: Destinazione;
@@ -210,6 +212,8 @@ export interface Pianta {
   prezziProgetto?: Record<string, PrezzoVocePlanimetria>;
   /** Dati canonici con y verso l'alto: nessuna conversione della geometria delle opere. */
   superficiFiniture?: Partial<Record<"fatto" | "progetto", SuperficieFinituraProgetto[]>>;
+  riscontriLocali?: Proposta["misureLavorazioni"];
+  pacchettiLocali?: Proposta["pacchettiLocali"];
   interventiEdilizi?: InterventoEdilizio[];
   sezioniProgetto?: Partial<Record<"fatto" | "progetto", TaglioNominato[]>>;
 }
@@ -566,6 +570,8 @@ export function daPlanimetria(doc: Planimetria, livelloId?: string, propostaId: 
   for (const a of proposta?.aree ?? []) if (!aree.some((x) => x.id === a.id)) aree.push(areaDaModello(a, "nuovo"));
   return { ...piantaVuota(), ambitoDocumento: doc.ambitoDocumento, ...(doc.letturaDocumento ? { letturaDocumento: { ...doc.letturaDocumento, protocolloVerifica: 1 as const } } : {}), muri, aperture, locali, elementi, quote, testi,
     ...(fatto.superficiFiniture || proposta?.superficiFiniture ? { superficiFiniture: { fatto: fatto.superficiFiniture ?? [], progetto: proposta?.superficiFiniture ?? [] } } : {}),
+    ...(proposta?.misureLavorazioni ? { riscontriLocali: proposta.misureLavorazioni } : {}),
+    ...(proposta?.pacchettiLocali ? { pacchettiLocali: proposta.pacchettiLocali } : {}),
     ...(proposta?.interventiEdilizi ? { interventiEdilizi: proposta.interventiEdilizi } : {}),
     ...(fatto.sezioniProgetto || proposta?.sezioniProgetto ? { sezioniProgetto: { fatto: fatto.sezioniProgetto ?? [], progetto: proposta?.sezioniProgetto ?? [] } } : {}),
     ...(aree.length ? { aree } : {}), ...(Object.keys(nomiProgetto).length ? { nomiProgetto } : {}),
@@ -694,7 +700,9 @@ const testoAModello = (t: TestoLavoro, prima?: TestoModello): TestoModello => ({
 });
 
 function muroAModello(m: Muro, stato: StatoLavori, prima?: MuroModello): MuroModello {
-  const provenienza = origineVerso(m.origine, prima);
+  const provenienza = m.misureIniziali && m.origine === "stimata" && !prima
+    ? { origine: m.origine, origineMisure: m.misureIniziali }
+    : origineVerso(m.origine, prima);
   const altezzaCambiata = m.origineAltezza && m.origineAltezza !== (provenienza.origineMisure?.altezza ?? provenienza.origine);
   // Un rilievo può avere più decimali della griglia dell'editor. Recupera la coordinata
   // originale di ogni asse rimasto fermo, anche quando viene spostato l'altro estremo.
@@ -765,7 +773,9 @@ function localeAModello(pianta: Pick<Pianta, "muri">, l: Locale, prima?: LocaleM
     ...(l.aperto ? { aperto: true } : {}),
     ...(l.finiture ? { finiture: l.finiture } : {}),
     ...(l.unita ? { unita: l.unita } : {}),
-    ...origineVerso(l.origine, prima),
+    ...(l.misureIniziali && l.origine === "stimata" && !prima
+      ? { origine: l.origine, origineMisure: l.misureIniziali }
+      : origineVerso(l.origine, prima)),
   };
 }
 
@@ -788,7 +798,7 @@ export function aPlanimetria(pianta: Pianta, base: Planimetria = nuovaPlanimetri
   const livelloBase: Livello = base.livelli[indice] ?? { id: "pt", nome: "Piano terra", quota: 0, fatto: statoVuoto(), proposte: [] };
   const fattoBase = livelloBase.fatto;
   const propostaBase = livelloBase.proposte.find((p) => p.id === propostaId);
-  const campiOpere = ["superficiFiniture", "interventiEdilizi", "sezioniProgetto"] as const;
+  const campiOpere = ["superficiFiniture", "interventiEdilizi", "sezioniProgetto", "pacchettiLocali", "prezziProgetto", "riscontriLocali"] as const;
   // Cambiare una scheda o un rivestimento non ripassa i contorni importati nel solver:
   // preserva esattamente geometria, altri piani e altre varianti, anche con Annulla/Ripeti.
   if (precedente && campiOpere.some(k => pianta[k] !== precedente[k]) &&
@@ -797,9 +807,12 @@ export function aPlanimetria(pianta: Pianta, base: Planimetria = nuovaPlanimetri
       ...(pianta.superficiFiniture?.fatto ? { superficiFiniture: pianta.superficiFiniture.fatto } : {}),
       ...(pianta.sezioniProgetto?.fatto ? { sezioniProgetto: pianta.sezioniProgetto.fatto } : {}),
     };
-    const creaProposta = !!(pianta.superficiFiniture?.progetto?.length || pianta.interventiEdilizi?.length || pianta.sezioniProgetto?.progetto?.length);
+    const creaProposta = !!(pianta.superficiFiniture?.progetto?.length || pianta.interventiEdilizi?.length || !!Object.keys(pianta.pacchettiLocali ?? {}).length || pianta.sezioniProgetto?.progetto?.length);
     const proposta = propostaBase || creaProposta ? { ...(propostaBase ?? { ...fattoBase, id: propostaId, nome: "Progetto" }),
+      ...(pianta.prezziProgetto ? { prezziLavorazioni: pianta.prezziProgetto } : {}),
       ...(pianta.superficiFiniture?.progetto ? { superficiFiniture: pianta.superficiFiniture.progetto } : {}),
+      ...(pianta.riscontriLocali ? { misureLavorazioni: pianta.riscontriLocali } : {}),
+      ...(pianta.pacchettiLocali ? { pacchettiLocali: pianta.pacchettiLocali } : {}),
       ...(pianta.interventiEdilizi ? { interventiEdilizi: pianta.interventiEdilizi } : {}),
       ...(pianta.sezioniProgetto?.progetto ? { sezioniProgetto: pianta.sezioniProgetto.progetto } : {}),
     } : undefined;
@@ -893,7 +906,7 @@ export function aPlanimetria(pianta: Pianta, base: Planimetria = nuovaPlanimetri
 
   const serveProposta =
     !!propostaBase ||
-    !!pianta.interventiEdilizi?.length || !!pianta.superficiFiniture?.progetto?.length || !!pianta.sezioniProgetto?.progetto?.length ||
+    !!pianta.interventiEdilizi?.length || !!Object.keys(pianta.pacchettiLocali ?? {}).length || !!pianta.superficiFiniture?.progetto?.length || !!pianta.sezioniProgetto?.progetto?.length ||
     Object.keys(pianta.nomiProgetto ?? {}).length > 0 ||
     pianta.aperture.some(a => a.stato === "esistente" && pianta.zanzariereProgetto?.[a.id] !== undefined) ||
     pianta.muri.some((m) => m.stato !== "esistente" || !!m.muroDiFattoId) ||
@@ -934,6 +947,8 @@ export function aPlanimetria(pianta: Pianta, base: Planimetria = nuovaPlanimetri
       nome: propostaBase?.nome ?? (propostaId === ID_PROPOSTA ? NOME_PROPOSTA : `Proposta ${propostaId}`),
       ...(pianta.prezziProgetto ? { prezziLavorazioni: pianta.prezziProgetto } : {}),
       ...(pianta.superficiFiniture?.progetto ? { superficiFiniture: pianta.superficiFiniture.progetto } : {}),
+      ...(pianta.riscontriLocali ? { misureLavorazioni: pianta.riscontriLocali } : {}),
+      ...(pianta.pacchettiLocali ? { pacchettiLocali: pianta.pacchettiLocali } : {}),
       ...(pianta.interventiEdilizi ? { interventiEdilizi: pianta.interventiEdilizi } : {}),
       ...(pianta.sezioniProgetto?.progetto ? { sezioniProgetto: pianta.sezioniProgetto.progetto } : {}),
       muri,
@@ -1186,6 +1201,10 @@ function localiDelProgetto(pianta: Pianta, muri: MuroModello[], propostaBase: Pr
       continue;
     }
     const nomi = pianta.nomiProgetto?.[id];
+    // Se la ricostruzione ha ritrovato gli stessi lati interni dichiarati,
+    // uno spessore stimato non rende stimata anche la superficie misurata.
+    const stessoContorno = fonte?.origineMisure?.contorno === "rilevata" &&
+      (contornoCiclicoUguale(fonte.contorno, f.contorno) || contornoCiclicoUguale(fonte.contorno, [...f.contorno].reverse()));
     const origini = f.muriIds.map((mid) => muri.find((m) => m.id === mid)).filter((m): m is MuroModello => !!m).map(origineDi);
     out.push({
       id,
@@ -1197,6 +1216,7 @@ function localiDelProgetto(pianta: Pianta, muri: MuroModello[], propostaBase: Pr
       ...((nomi?.finiture ?? fonte?.finiture) ? { finiture: nomi?.finiture ?? fonte?.finiture } : {}),
       unita: nomi?.unita === undefined ? fonte?.unita : nomi.unita ?? undefined,
       origine: originePeggiore(...origini, ...contorniSovrapposti.map(s => origineMisura(s, "contorno"))),
+      ...(stessoContorno ? { origineMisure: { contorno: "rilevata" as const, altezza: origineMisura(fonte, "altezza") } } : {}),
     });
   }
   // Stanze senza pareti intorno (disegnate solo come contorno): restano come sono.

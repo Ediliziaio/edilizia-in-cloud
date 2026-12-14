@@ -4,13 +4,13 @@ import type { ToolCtx } from "./tools/shared/types.ts";
 import { sceltaCantiere, cantiereDalTesto } from "./tools/shared/sceltaCantiere.ts";
 import { cantieriInOrdine, cercaCommesseUfficio, type CommessaAperta } from "./tools/shared/cantieriAperti.ts";
 import { descriviFattura } from "./tools/ufficio/assegna_fattura.ts";
-import { giornoRapportinoWhatsapp, NomeRapportinoAmbiguo, verificaContestoRapportino, type OrePersona } from "./tools/operaio/rapportinoSquadra.ts";
+import { giornoConsentito, giornoRapportinoWhatsapp, NomeRapportinoAmbiguo, verificaContestoRapportino, type OrePersona } from "./tools/operaio/rapportinoSquadra.ts";
 import { preparaAttivitaUfficio } from "./tools/operaio/crea_attivita_ufficio.ts";
 import { requireSiteAccess } from "./tools/shared/siteAccess.ts";
 import { faseNominata } from "./tools/operaio/segna_fase.ts";
 import { resolveCantiere } from "./tools/shared/resolve_cantiere.ts";
 import { rigaMateriale } from "./tools/shared/quantitaMateriale.ts";
-import { giornalieroDelGiorno } from "../_shared/rapportoGiornaliero.ts";
+import { giornalieroVerificato, limiteRapportiGiorno } from "../_shared/rapportoGiornaliero.ts";
 import { cantiereFuoriSquadraUnico, cercaCantiereNominato, etichettaCommessa, permessoAutoassegnazione } from "./tools/shared/cantiereFuoriSquadra.ts";
 import { buildInteractivePayload, idRispostaInterattiva } from "./interactive.ts";
 import { elencoPersoneRapportino } from "./sceltaPersonaRapportino.ts";
@@ -266,10 +266,7 @@ async function hintDelCantiereDescritto(ctx: ToolCtx, hint: string): Promise<boo
 /** Stesso limite che crea_rapportino applica al Sì (07/12/2026): meglio dirlo prima della conferma. */
 export function controllaGiorniRapportino(data: string, giorniIndietro: number, now: Date): void {
   if (!Number.isFinite(giorniIndietro)) return;
-  const oggi = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(now);
-  const primo = new Date(`${oggi}T12:00:00Z`);
-  primo.setUTCDate(primo.getUTCDate() - giorniIndietro);
-  if (data <= oggi && data >= primo.toISOString().slice(0, 10)) return;
+  if (giornoConsentito(data, giorniIndietro, now)) return;
   throw new Error(giorniIndietro === 0
     ? "Nella tua azienda il rapportino si manda solo per oggi. Per un altro giorno chiedi all’ufficio."
     : `Nella tua azienda il rapportino si manda per oggi o per ${giorniIndietro === 1 ? "ieri" : `gli ultimi ${giorniIndietro} giorni`}. Per il ${dataIt(data)} chiedi all’ufficio.`);
@@ -459,9 +456,11 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
         // Il suo rapportino di quel giorno su quel cantiere è già all'ufficio (07/12/2026): prima la
         // conferma si mostrava e il Sì rispondeva «già all'ufficio». Lo si dice subito, con la via d'uscita.
         if (!persone?.length) {
-          const { data: righe } = await ctx.supabase.from("campo_rapportini").select("id, stato, ore_lavorate, lavoro_completato, firma_cliente_url")
-            .eq("company_id", ctx.company_id).eq("user_id", ctx.user_id!).eq("order_id", String(args.order_id)).eq("data_lavoro", data).limit(5);
-          const giornaliero = giornalieroDelGiorno(righe as Array<Record<string, unknown>> | null);
+          const { data: righe, error: erroreLettura } = await ctx.supabase.from("campo_rapportini").select("id, stato, annullato_at, ore_lavorate, lavoro_completato, firma_cliente_url")
+            .eq("company_id", ctx.company_id).eq("user_id", ctx.user_id!).eq("order_id", String(args.order_id)).eq("data_lavoro", data).limit(limiteRapportiGiorno);
+          const giornaliero = giornalieroVerificato(righe as Array<Record<string, unknown>> | null);
+          if (erroreLettura || giornaliero === undefined) throw new ConfirmationReviewError("rapportino_non_verificabile",
+            "Non posso identificare il rapportino con certezza. Controlla in Campo prima di riprovare.");
           if (giornaliero && (giornaliero.stato === "inviato" || giornaliero.stato === "approvato")) {
             const ore = Number(giornaliero.ore_lavorate);
             throw new Error(`Il tuo rapportino del ${dataIt(data)} su questo cantiere è già all’ufficio${Number.isFinite(ore) && ore > 0 ? ` (${numeroIt(ore)} h)` : ""}` +
@@ -502,6 +501,10 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
   // Il rapportino a cui aggiungere si cerca PRIMA del Sì (08/12/2026: «ho preso dal magazzino 5 sacchi
   // di cemento per Marchetti» → Sì → «Non c'è un rapportino», e il materiale non finiva da nessuna parte).
   if (action === "aggiungi_attivita_rapportino" && ctx.user_id) {
+    delete args.versione_rapportino;
+    const giorno = giornoRapportinoWhatsapp(typeof args.data_lavoro === "string" ? args.data_lavoro : undefined,
+      ctx.sentAt ? new Date(ctx.sentAt) : now, /^ieri\b/i.test(ctx.transcript ?? ""));
+    args.data_lavoro = giorno;
     let orderId = typeof args.order_id === "string" ? args.order_id : null;
     if (!orderId && typeof args.cantiere_hint === "string" && args.cantiere_hint.trim()) {
       const trovato = await resolveCantiere(ctx, args.cantiere_hint);
@@ -510,19 +513,24 @@ export async function freezeConfirmation(ctx: ToolCtx, action: string, input: Re
         trovato.ask_user ?? `Non trovo il cantiere «${testo(args.cantiere_hint, 60)}». Dimmi il cliente, l’indirizzo o il codice.`);
     }
     if (orderId) {
-      const giorno = typeof args.data_lavoro === "string" && args.data_lavoro
-        ? args.data_lavoro : new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(now);
+      args.order_id = orderId;
+      const regole = await verificaContestoRapportino(ctx, orderId, giorno);
+      controllaGiorniRapportino(giorno, regole.giorniIndietro, now);
+      if (regole.soloOre) throw new ConfirmationReviewError("solo_ore_personali", "Puoi registrare solo le tue ore. Per le aggiunte rivolgiti al responsabile.");
       const { data: righe, error } = await ctx.supabase.from("campo_rapportini")
-        .select("id, stato, updated_at, descrizione_lavori, materiali_usati, note, lavoro_completato, firma_cliente_url")
-        .eq("company_id", ctx.company_id).eq("user_id", ctx.user_id).eq("order_id", orderId).eq("data_lavoro", giorno).limit(5);
+        .select("id, stato, annullato_at, updated_at, descrizione_lavori, materiali_usati, note, lavoro_completato, firma_cliente_url")
+        .eq("company_id", ctx.company_id).eq("user_id", ctx.user_id).eq("order_id", orderId).eq("data_lavoro", giorno).limit(limiteRapportiGiorno);
       if (error) throw new Error("rapportino_non_letto");
-      const esistente = giornalieroDelGiorno(righe);
+      const esistente = giornalieroVerificato(righe);
+      if (esistente === undefined) throw new ConfirmationReviewError("rapportino_non_verificabile",
+        "Rapportino annullato o non univoco. Controlla in Campo prima di riprovare.");
       const quando = giorno === new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(now)
         ? "Oggi" : `Il ${giorno.split("-").reverse().join("/")}`;
       if (!esistente) {
         throw new ConfirmationReviewError("rapportino_non_trovato",
           `${quando} non hai ancora un rapportino su questo cantiere: dimmi quante ore hai fatto e lo preparo con questo materiale.`);
       }
+      args.versione_rapportino = { id: esistente.id, updated_at: esistente.updated_at ?? null };
       if (esistente.stato !== "bozza" && esistente.stato !== "inviato") {
         throw new ConfirmationReviewError("rapportino_chiuso", esistente.stato === "approvato"
           ? "Il rapportino di quel giorno è già approvato dall’ufficio: non lo modifico. Scrivi all’ufficio cosa aggiungere."

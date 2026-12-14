@@ -1,3 +1,4 @@
+import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import { QuickContactSendDialog } from "@/components/contacts/QuickContactSendDialog";
 import { useMemo, lazy, Suspense } from "react";
 import { PlanimetrieAssociate } from "@/components/planimetrie/PlanimetrieAssociate";
@@ -779,6 +780,7 @@ export default function CompanyCustomerDetail() {
             onSaved={() => {
               setAppointmentDialogOpen(false);
               queryClient.invalidateQueries({ queryKey: ["scheda-cliente", id, effectiveCompany?.id] });
+              commessaModificata(queryClient, effectiveCompany?.id);
               queryClient.invalidateQueries({ queryKey: queryKeys.calendarOrders.all });
             }}
           />

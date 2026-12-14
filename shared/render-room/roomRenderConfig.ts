@@ -1,3 +1,5 @@
+import {allowsBond} from "../render-floor/floorReplacementRules.ts";
+import {isEffect,variableFloors} from "../render-floor/effects.ts";
 import { vincoloInfissiProgetto, type InfissiProgetto } from "../planimetrie/materialiProgetto.ts";
 import { buildFloorPrompt } from "../render-floor/floorPromptBuilder.ts";
 import type { ConfigurazionePavimento, FloorPhotoMeta, PatternPosa, TipoPavimento } from "../render-floor/types.ts";
@@ -179,7 +181,7 @@ function mapRoomFloorPattern(value: unknown): PatternPosa {
     spina_pesce: "spina_di_pesce",
     spina_di_pesce: "spina_di_pesce",
     spina_ungherese: "spina_ungherese",
-    cassero_regolare: "a_correre",
+    cassero_regolare: "a_correre", doppia_fila:"doppia_fila",
     cassero_irregolare: "cassero_irregolare",
     opus_romano: "opus_romanum",
     opus_romanum: "opus_romanum",
@@ -217,7 +219,7 @@ function mapRoomFloorFinish(value: unknown): ConfigurazionePavimento["finitura"]
  * «concrete look must show subtle mineral clouds» (e un «Laminato effetto legno» con la foto
  * di un gres effetto cemento).
  */
-export const ROOM_FLOOR_TYPES_WITH_FREE_EFFECT: TipoPavimento[] = ["gres_porcellanato", "ceramica", "vinile_lvt"];
+export const ROOM_FLOOR_TYPES_WITH_FREE_EFFECT: TipoPavimento[] = variableFloors;
 
 export function normalizeRoomFloorConfig(rawFloor: Record<string, unknown>): ConfigurazionePavimento {
   const type = mapRoomFloorType(rawFloor.tipo);
@@ -231,7 +233,7 @@ export function normalizeRoomFloorConfig(rawFloor: Record<string, unknown>): Con
     colore_mode: "free",
     colore_nome: str(rawFloor.colore_nome, type.replace(/_/g, " ")),
     colore_hex: str(rawFloor.colore_hex, "#b0b0b0"),
-    effetto_visivo: (ROOM_FLOOR_TYPES_WITH_FREE_EFFECT.includes(type)
+    effetto_visivo: (ROOM_FLOOR_TYPES_WITH_FREE_EFFECT.includes(type) && isEffect(rawFloor.effetto_visivo) && !(type==="laminato" && rawFloor.effetto_visivo==="cemento" && !rawFloor.effetto_scelto)
       ? str(rawFloor.effetto_visivo, isWood ? "legno" : isSeamless ? "resina" : undefined) || undefined
       : undefined) as ConfigurazionePavimento["effetto_visivo"],
     essenza_legno: (str(rawFloor.essenza_legno) || undefined) as ConfigurazionePavimento["essenza_legno"],
@@ -242,7 +244,7 @@ export function normalizeRoomFloorConfig(rawFloor: Record<string, unknown>): Con
     soglie_porte: (str(rawFloor.soglie_porte, "mantieni") as ConfigurazionePavimento["soglie_porte"]),
     giunto_perimetrale: (str(rawFloor.giunto_perimetrale, "standard_nascosto") as ConfigurazionePavimento["giunto_perimetrale"]),
     fasce_bordo: (str(rawFloor.fasce_bordo, "nessuna") as ConfigurazionePavimento["fasce_bordo"]),
-    pattern_posa: pattern,
+    pattern_posa: allowsBond(type,pattern)?pattern:"rettilineo_dritto",
     formato_piastrella: str(rawFloor.formato_piastrella, isWood || isSeamless ? "" : "60x60") || undefined,
     larghezza_listello_mm: typeof rawFloor.larghezza_listello_mm === "number" ? rawFloor.larghezza_listello_mm : undefined,
     lunghezza_listello_mm: typeof rawFloor.lunghezza_listello_mm === "number" ? rawFloor.lunghezza_listello_mm : undefined,

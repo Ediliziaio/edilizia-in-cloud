@@ -45,7 +45,7 @@ export function commesseDellaRiga(r: RigaUscitaFiltrabile): string[] {
 }
 
 export function filtraUscite<T extends RigaUscitaFiltrabile>(righe: readonly T[], f: FiltriUscite, nomeCommessa: (id: string) => string = () => ""): T[] {
-  const parole = norm(f.cerca).split(/\s+/).filter(Boolean);
+  const parole = norm(f.cerca).split(/[\s_]+/).filter(Boolean);
   const fuori = righe.filter((r) => {
     const g = giorno(r);
     if (f.anno && g.slice(0, 4) !== f.anno) return false;

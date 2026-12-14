@@ -47,7 +47,8 @@ try {
     insert into public.whatsapp_messages values ('${vocale}','${azienda}','inbound');
   `);
   const migrazione = await readFile(new URL("../supabase/migrations/20290422230000_whatsapp_rapportini_squadra.sql", import.meta.url), "utf8");
-  await db.exec(`begin; ${migrazione} commit; begin; ${migrazione} commit;`);
+  const ruoloModulo = await readFile(new URL("../supabase/migrations/20291213212000_rapporto_whatsapp_ruolo.sql", import.meta.url), "utf8");
+  await db.exec(`begin; ${migrazione} commit; begin; ${migrazione} ${ruoloModulo} ${ruoloModulo} commit;`);
 
   await db.exec("set role authenticated;");
   const leggi = (utente, tenant = azienda) => db.query(
@@ -59,10 +60,12 @@ try {
 
   await db.exec("set role service_role;");
   const permesso = (await leggi(capo)).rows[0].risposta;
+  assert.equal(permesso.responsabile, true);
   assert.equal(permesso.persone[0].user_id, capo);
   assert.equal(permesso.giorni_indietro, 5);
   assert.equal(permesso.solo_timbratura, false);
   const oreProprie = (await leggi(operaio)).rows[0].risposta;
+  assert.equal(oreProprie.responsabile, false);
   assert.deepEqual(oreProprie.persone, []);
   assert.equal(oreProprie.solo_timbratura, true);
   await assert.rejects(leggi(sospeso), /Permessi/);

@@ -1,3 +1,4 @@
+import { campaignAttachments } from "../_shared/campaignAttachments.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 
@@ -151,7 +152,7 @@ serveConMetriche("send-test-email", async (req) => {
 
     const { data: campaign, error: campError } = await adminClient
       .from("email_campaigns")
-      .select("company_id, subject, html_content, sender_email, sender_name")
+      .select("company_id, subject, html_content, sender_email, sender_name, attachment_manifest")
       .eq("id", campaignId)
       .single();
 
@@ -172,6 +173,12 @@ serveConMetriche("send-test-email", async (req) => {
     const esito = await destinatarioAmmesso(campaign.company_id);
     if (!esito.ammesso) return json({ error: esito.motivo }, 403);
 
+    const attachments = await campaignAttachments(campaign.company_id, campaign.attachment_manifest, async key => {
+      const { data,error } = await adminClient.storage.from("campaign-attachments").download(key);
+      if (error) throw error;
+      return data;
+    }).catch(() => null);
+    if (!attachments) return json({error:"Verifica gli allegati prima di riprovare"},409);
     let htmlBody = campaign.html_content ||
       `<html><body><p>Nessun contenuto HTML disponibile.</p></body></html>`;
 
@@ -217,6 +224,7 @@ serveConMetriche("send-test-email", async (req) => {
       to:           [destinatario],
       subject:      `[TEST] ${campaign.subject || "Senza oggetto"}`,
       html:         htmlBody,
+      attachments,
       templateName: "test_email",
       skipCredits:  true,
       adminClient:  adminClient,

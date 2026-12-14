@@ -1,3 +1,5 @@
+import type { PromoteNoMatchResult } from "@/hooks/warehouse/useBatchScannerEntries";
+import { movementLayout, movementHeader, movementTitle, movementIcon } from "./movementLayout";
 /**
  * CaricoRapidoSheet — wizard 2-step per il carico merce rapido via scansione.
  *
@@ -62,6 +64,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMovementBalances } from "@/hooks/warehouse/useMovementBalances";
 import type { StockItem } from "@/types/warehouse";
+import { leggiQuantitaMovimento, leggiQuantitaNonNegativa } from "@/lib/magazzino/quantitaMovimento";
 import { rigaMovimentoIniziale } from "@/lib/magazzino/righeMovimento";
 import { useBatchCarico } from "@/hooks/warehouse/useBatchCarico";
 import { validateWarehouseFile, WAREHOUSE_DOCUMENT_ACCEPT, WAREHOUSE_PHOTO_ACCEPT, MAX_WAREHOUSE_PHOTOS } from "@/lib/magazzino/allegatiMagazzino";
@@ -117,7 +120,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
   const permissions = usePermissions();
-  const canWrite = !permissions.isLoading && permissions.canEditWarehouse;
+  const canWrite = !permissions.isLoading && !permissions.solaLettura && permissions.canEditWarehouse;
   const canViewCosts = !permissions.isLoading && permissions.canViewCosts;
   const queryClient = useQueryClient();
   // BUG FIX (mobile UX): useWarehouses(true) faceva INNER JOIN con
@@ -252,7 +255,8 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
   const [productPhotos, setProductPhotos] = useState<File[]>([]);
   const [entries, setEntries] = useState<BatchScanEntry[]>(() => initialStockItem ? [rigaMovimentoIniziale(initialStockItem, canViewCosts)] : []);
   const costAmount = entries.reduce((sum, entry) => sum + Math.round((entry.purchasePrice ?? 0) * entry.quantity * 100) / 100, 0);
-  const costProblem = registerCost && (!canViewCosts ? t("Non hai il permesso di registrare costi.") : !/^\d{4}-\d{2}-\d{2}$/.test(costDate) ? t("Indica la data del costo.") : entries.some(e => e.purchasePrice == null || !Number.isFinite(e.purchasePrice) || e.purchasePrice < 0) ? t("Indica il prezzo d’acquisto di ogni articolo per registrare il costo.") : costAmount <= 0 && entries.length > 0 ? t("Il costo deve avere un imponibile maggiore di zero.") : null);
+  const invalidPrice = canViewCosts && entries.some(e => e.purchasePrice != null && (!Number.isFinite(e.purchasePrice) || e.purchasePrice < 0));
+  const costProblem = invalidPrice ? t("Verifica i prezzi d’acquisto.") : registerCost && (!canViewCosts ? t("Non hai il permesso di registrare costi.") : !/^\d{4}-\d{2}-\d{2}$/.test(costDate) ? t("Indica la data del costo.") : entries.some(e => e.purchasePrice == null || !Number.isFinite(e.purchasePrice) || e.purchasePrice < 0) ? t("Indica il prezzo d’acquisto di ogni articolo per registrare il costo.") : costAmount <= 0 && entries.length > 0 ? t("Il costo deve avere un imponibile maggiore di zero.") : null);
   const balances = useMovementBalances(companyId, entries.flatMap((entry) => entry.stockItemId ? [entry.stockItemId] : []), step === "review");
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [partialResult, setPartialResult] = useState<import("@/hooks/warehouse/useBatchCarico").BatchCaricoResult | null>(null);
@@ -268,7 +272,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
   const [createPrefillBarcode, setCreatePrefillBarcode] = useState<string | undefined>();
   const [createPending, setCreatePending] = useState(false);
   const createResolverRef = useRef<
-    | ((value: { stockItemId: string; itemName: string; trackingMode: "fungible" | "serialized" } | null) => void)
+    | ((value: PromoteNoMatchResult | null) => void)
     | null
   >(null);
 
@@ -315,12 +319,6 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
     ];
     return parts.filter(Boolean).join(" · ");
   }, [ddtFile, selectedRelatedOrders.length, supplierObj, warehouseObj]);
-  const progressItems = [
-    { label: t("Fornitore facoltativo"), done: true },
-    { label: t("DDT facoltativo"), done: receiveMode !== "ddt" || !!ddtFile },
-    { label: t("Righe"), done: entries.length > 0 },
-    { label: t("Magazzino"), done: !!warehouseId },
-  ];
   const toggleRelatedOrder = (orderId: string) => {
     setRelatedOrderIds((current) =>
       current.includes(orderId)
@@ -343,11 +341,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
     setCreatePrefillBarcode(rawCode);
     setCreatePrefillSerials(hint?.serials && hint.serials.length >= 2 ? hint.serials : undefined);
     setCreateDialogOpen(true);
-    return new Promise<{
-      stockItemId: string;
-      itemName: string;
-      trackingMode: "fungible" | "serialized";
-    } | null>((resolve) => {
+    return new Promise<PromoteNoMatchResult | null>((resolve) => {
       createResolverRef.current = resolve;
     });
   };
@@ -357,6 +351,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
     description?: string;
     quantity: number;
     unit_cost: number;
+    unita_misura?: string;
     vat_rate: number;
     supplier_id?: string;
     section_id?: string;
@@ -367,21 +362,24 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
     requires_warranty?: boolean;
     default_warranty_months?: number | null;
   }) {
-    if (!effectiveCompany?.id) return;
+    if (!effectiveCompany?.id || !warehouseId || !canProceedToScan || createPending) return;
     setCreatePending(true);
     try {
       const { data: inserted, error } = await supabase
         .from("warehouse_stock")
         .insert({
           company_id: effectiveCompany.id,
+          warehouse_id: warehouseId,
+          unita_misura: data.unita_misura || "pz",
           name: data.name,
           description: data.description ?? null,
           // quantity iniziale: 0 — il carico aggiungerà la qty scansionata.
           quantity: 0,
-          unit_cost: data.unit_cost,
+          unit_cost: canViewCosts ? data.unit_cost : 0,
+          prezzo_da_definire: !canViewCosts || data.unit_cost === 0,
           vat_rate: data.vat_rate,
           supplier_id: data.supplier_id ?? null,
-          section_id: data.section_id ?? null,
+          section_id: sectionId ?? null,
           min_stock_level: data.min_stock_level,
           barcode: data.barcode ?? null,
           internal_code: data.internal_code ?? null,
@@ -402,6 +400,8 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
       createResolverRef.current?.({
         stockItemId: inserted.id,
         itemName: inserted.name,
+        unitOfMeasure: data.unita_misura || "pz",
+        purchasePrice: canViewCosts && data.unit_cost > 0 ? data.unit_cost : undefined,
         trackingMode,
       });
       createResolverRef.current = null;
@@ -528,10 +528,9 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
       const ts = Date.now();
       const newEntries: BatchScanEntry[] = items.map((it, i) => {
         const m = matches.find((x) => x.index === i);
-        const qtyNum = Number(it.quantity);
-        const quantity = Number.isFinite(qtyNum) && qtyNum > 0 ? Math.round(qtyNum) : 1;
-        const priceNum = it.unit_price != null ? Number(it.unit_price) : NaN;
-        const purchasePrice = Number.isFinite(priceNum) && priceNum >= 0 ? priceNum : undefined;
+        // Mantieni le frazioni. Una quantità illeggibile richiede correzione prima della conferma.
+        const quantity = leggiQuantitaMovimento(String(it.quantity ?? "")) ?? 0;
+        const purchasePrice = canViewCosts ? leggiQuantitaNonNegativa(String(it.unit_price ?? "")) ?? undefined : undefined;
         return {
           clientUuid:
             typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${ts}-${i}`,
@@ -571,12 +570,12 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
     } finally {
       setDdtAiLoading(false);
     }
-  }, [ddtFile, companyId, warehouseId, suppliers, supplierId]);
+  }, [ddtFile, companyId, warehouseId, suppliers, supplierId, canViewCosts, t]);
 
   async function handleConfirm() {
     if (!warehouseId) return;
     if (!canWrite || commitInFlight.current || batchCarico.isPending) return;
-    const invalid = validaRigheUscita(entries) || (entries.some((e) => e.purchasePrice != null && (!Number.isFinite(e.purchasePrice) || e.purchasePrice < 0)) ? t("Verifica i prezzi d’acquisto.") : null);
+    const invalid = validaRigheUscita(entries);
     if (invalid || costProblem) { setSubmitError(invalid || costProblem); return; }
     commitInFlight.current = true;
     setSubmitError(null);
@@ -615,7 +614,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
       const result = await batchCarico.mutateAsync({
         warehouseId,
         supplierId: supplierId ?? null,
-        entries,
+        entries: canViewCosts ? entries : entries.map((entry): BatchScanEntry => ({ ...entry, purchasePrice: undefined })),
         notes: mergedNotes || undefined,
         sectionId: sectionId ?? null,
         companyCost: registerCost && canViewCosts ? { date: costDate, category: costCategory, vat_rate: Number(costVat), is_paid: costPaid } : undefined,
@@ -775,11 +774,11 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
             open={open}
             onOpenChange={(v) => {
               if (!v) {
-                // Chiudi tutto se l'utente chiude lo scanner sheet
-                onOpenChange(false);
+                setStep("context");
               }
             }}
             mode="carico"
+            canViewCosts={canViewCosts}
             contextLabel={
               scannerContextLabel
             }
@@ -803,6 +802,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
           onSave={handleSaveNewItem}
           isPending={createPending}
           canViewCosts={canViewCosts}
+          fromReceipt
           prefillBarcode={createPrefillBarcode}
           prefillSupplierId={supplierId}
           prefillSerials={createPrefillSerials}
@@ -813,47 +813,25 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="!fixed !inset-0 !flex !flex-col !w-auto !max-w-none !translate-x-0 !translate-y-0 gap-0 overflow-hidden rounded-none border-0 p-0 sm:!inset-auto sm:!left-[50%] sm:!top-[50%] sm:!w-full sm:!max-w-3xl sm:!max-h-[90svh] sm:!translate-x-[-50%] sm:!translate-y-[-50%] sm:rounded-lg sm:border">
-        <DialogHeader className="shrink-0 border-b px-4 py-3 pr-12 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5 sm:py-4 sm:pt-4">
-          <DialogTitle className="flex items-center gap-2 text-base">
-            <ArrowDownToLine className="h-5 w-5 text-primary" />
+      <DialogContent className={movementLayout}>
+        <DialogHeader className={movementHeader}>
+          <DialogTitle className={movementTitle}>
+            <ArrowDownToLine className={movementIcon} aria-hidden />
             {t("Registra arrivo merce")}
           </DialogTitle>
-          <DialogDescription className="text-xs">
-            {t("Scegli gli articoli, controlla le quantità e conferma. Puoi usare elenco, scanner o documento di arrivo.")}
+          <DialogDescription className="text-xs leading-5 sm:pl-9">
+            {t("Carico libero senza ordine. La giacenza aumenta solo alla conferma.")}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3 space-y-3">
-          {/* 26/11/2026: i passi come pillole su una riga (erano quattro riquadri alti 80px). */}
-          <div className="flex flex-wrap gap-1.5">
-            {progressItems.map((item) => (
-              <span
-                key={item.label}
-                className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] font-medium ${
-                  item.done
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-                    : "border-border bg-muted/30 text-muted-foreground"
-                }`}
-              >
-                {item.done ? (
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                ) : (
-                  <span className="h-3 w-3 rounded-full border-2 border-current opacity-40" />
-                )}
-                {item.label}
-              </span>
-            ))}
-          </div>
-
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 space-y-3 sm:px-5">
           {/* Modalità — scelta principale: bottoni grandi e tap-friendly (icona+
               testo impilati su mobile, inline su desktop). */}
           <div className="space-y-2">
             <p className="text-xs font-medium text-muted-foreground">
               {t("Come registri l'arrivo?")}
             </p>
-            {/* Scelta in arancio tenue come i filtri del resto dell'app (era blu pieno), bottoni da 36px. */}
-            <div className="grid grid-cols-3 gap-2 [&>button]:font-medium [&>button[aria-pressed=true]]:border-orange-300 [&>button[aria-pressed=true]]:bg-orange-50 [&>button[aria-pressed=true]]:text-orange-700">
+            <div className="grid grid-cols-3 gap-2 [&>button]:font-medium [&>button[aria-pressed=true]]:border-eic-navy-deep [&>button[aria-pressed=true]]:bg-eic-navy-deep [&>button[aria-pressed=true]]:text-white">
               <Button type="button" variant="outline" aria-pressed={receiveMode === "manual"} className="h-auto min-h-[3.25rem] flex-col gap-1 py-2.5 sm:h-9 sm:min-h-0 sm:flex-row sm:gap-2 sm:py-0" onClick={() => { setReceiveMode("manual"); setManualSectionOpen(true); }}><PackagePlus className="h-5 w-5 sm:h-4 sm:w-4" /><span className="text-sm">{t("Da elenco")}</span></Button>
               <Button
                 type="button"
@@ -891,6 +869,11 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
                   <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${confirmEachScan ? "left-[22px]" : "left-0.5"}`} />
                 </span>
               </button>
+            )}
+            {receiveMode === "scan" && entries.length > 0 && (
+              <Button type="button" className="w-full" variant="outline" disabled={!canProceedToScan} onClick={() => setStep("scan")}>
+                {t("Inizia scansione")}
+              </Button>
             )}
             <p className="text-[11px] text-muted-foreground">{t("Inserimento {insertedAt} · {insertedBy}", { insertedAt: insertedAt.toLocaleString(intlCampo()), insertedBy: String(insertedBy ?? "") })}</p>
           </div>
@@ -951,6 +934,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
             ) : (
               <Select
                 value={warehouseId}
+                disabled={entries.length > 0}
                 onValueChange={(v) => {
                   setWarehouseId(v);
                   setSectionId(undefined); // sezioni dipendono dal magazzino

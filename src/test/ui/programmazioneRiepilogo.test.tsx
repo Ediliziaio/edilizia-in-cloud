@@ -55,3 +55,19 @@ it("stampa e messaggio individuale conservano indicazioni e avviso delle fonti",
   fireEvent.click(screen.getByRole("button", { name: "Copia"})); await waitFor(() => expect(m.copy).toHaveBeenCalled());
   const testo = m.copy.mock.calls[0][0]; expect(testo).toContain("Verificare le misure"); expect(testo).toContain("Portare i campioni"); expect(testo).toContain(avvisoFonti); expect(testo).toContain("2026-12-04");
 });
+
+it("limita anteprima e link WhatsApp a tutte le fasi dello stesso cantiere", () => {
+  const prima = giornata.interventi[0];
+  const interventi = [prima, {...prima,id:"j",titolo:"Collaudo"}, {...prima,id:"k",orderId:"altra",titolo:"Altro cliente",note:"Nota riservata"}];
+  render(<RiepilogoGiornata {...dati} giornata={{...giornata,interventi}} aperto onChiudi={vi.fn()} onStampa={vi.fn()} />);
+  fireEvent.mouseDown(screen.getByRole("tab",{name:/Gruppo/}),{button:0});
+  fireEvent.change(screen.getByRole("combobox"),{target:{value:"c:o"}});
+  const anteprima = screen.getByLabelText("Messaggio per il gruppo").textContent;
+  expect(anteprima).toContain("Posa pannelli");
+  expect(anteprima).toContain("Collaudo");
+  expect(anteprima).not.toContain("Altro cliente");
+  expect(anteprima).not.toContain("Nota riservata");
+  const link=screen.getByRole("link",{name:/Apri in WhatsApp/}) as HTMLAnchorElement;
+  expect(new URL(link.href).searchParams.get("text")).toBe(anteprima);
+  expect(m.copy).not.toHaveBeenCalled();
+});

@@ -38,6 +38,16 @@ Deno.serve(async (req) => {
     const companyId = profile?.company_id;
     if (!companyId) return errorResponse("Azienda non trovata", 400, cors);
 
+    const body = await req.json().catch(() => null);
+    if (!body || body.company_id !== companyId) return errorResponse("Azienda non autorizzata", 403, cors);
+    const scoped = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data: lines, error: scopeError } = await scoped.rpc("centralino_lines", { p_company: companyId });
+    const line = lines?.find((row: {browser:boolean;line_id:string;numero:string}) =>
+      row.browser && row.line_id === body.line_id && row.numero === body.caller_number);
+    if (scopeError || !line) return errorResponse("Linea voce non autorizzata o non più disponibile", 403, cors);
+
     // ── Config Telnyx (stesso account SMS) ──
     // L'API key arriva dalla tabella telnyx_settings o, in fallback, dal secret
     // di ambiente TELNYX_API_KEY (lo stesso usato per gli SMS): così la centralina
@@ -125,34 +135,7 @@ Deno.serve(async (req) => {
       return errorResponse("Errore generazione token WebRTC", 502, cors);
     }
 
-    // ── Numeri chiamante disponibili (caller ID) — stesso account ──
-    const callerNumbers: string[] = [];
-    const { data: smsNums } = await admin
-      .from("sms_telnyx_numbers")
-      .select("numero_e164, stato")
-      .eq("company_id", companyId)
-      .eq("stato", "attivo");
-    (smsNums ?? []).forEach((n: { numero_e164?: string | null }) => n.numero_e164 && callerNumbers.push(n.numero_e164));
-    const { data: vNums } = await admin
-      .from("virtual_phone_numbers")
-      .select("phone_number, is_active")
-      .eq("company_id", companyId)
-      .eq("is_active", true);
-    (vNums ?? []).forEach((n: { phone_number?: string | null }) => n.phone_number && callerNumbers.push(n.phone_number));
-
-    // I numeri del centralino AI (pool v2) mancavano: un operatore non poteva
-    // chiamare mostrando il numero dell'azienda usato dall'agente.
-    const { data: aiNums } = await admin
-      .from("ai_phone_numbers_v2")
-      .select("numero, attivo")
-      .eq("company_id", companyId)
-      .eq("attivo", true);
-    (aiNums ?? []).forEach((n: { numero?: string | null }) => n.numero && callerNumbers.push(n.numero));
-
-    return jsonResponse({
-      login_token: loginToken,
-      caller_numbers: [...new Set(callerNumbers)],
-    }, 200, cors);
+    return jsonResponse({ login_token: loginToken, caller_number: line.numero }, 200, cors);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Errore interno";
     console.error("[telnyx-webrtc-token] error:", message);

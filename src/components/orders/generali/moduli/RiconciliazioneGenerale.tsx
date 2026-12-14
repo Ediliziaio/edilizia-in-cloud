@@ -106,12 +106,13 @@ export function RiconciliazioneGenerale({ riepilogo, commessaId, onApriPagamenti
         {t("Nessun ordine emesso o DDT da confrontare in questo ambito.")}
       </p>}
       {righe.length > 0 && <>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {(
           [
             ["Ordinato", "impegnato"],
             ["Ricevuto al prezzo d’ordine", "maturato"],
             ["Fatturato abbinato", "fatturato"],
+            ["Residuo ordini stimato", "residuoOrdine"],
           ] as const
         ).map(([titolo, campo]) => (
           <div key={campo} className="rounded-lg border bg-muted/25 p-3">
@@ -126,7 +127,7 @@ export function RiconciliazioneGenerale({ riepilogo, commessaId, onApriPagamenti
           </div>
         ))}
       </div>
-      <p className="text-xs text-muted-foreground">{t("Importi al netto IVA. Il ricevuto è valorizzato al prezzo d’ordine.")}</p>
+      <p className="text-xs text-muted-foreground">{t("Importi al netto IVA. Il ricevuto è valorizzato al prezzo d’ordine. Il residuo sottrae il fatturato netto abbinato a ogni riga, senza compensare le eccedenze tra righe. Verifica gli abbinamenti prima di usarlo.")}</p>
       </>}
       {haDocumenti && <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={soloProblemi} onChange={(e) => setSoloProblemi(e.target.checked)} />
@@ -278,7 +279,9 @@ export function RiconciliazioneGenerale({ riepilogo, commessaId, onApriPagamenti
         <div className="mt-3 space-y-2">
           {pagamenti.map((x) => (
             <div key={x.orderId} className="flex flex-wrap justify-between gap-2 border-b py-2 text-sm">
-              <span>{nomi.get(x.orderId)}</span>
+              <span>{nomi.get(x.orderId)}{x.totali.pagamentoScaduto > 0 && <strong className="ml-2 text-destructive">
+                {t("Di cui scaduto {importo}", { importo: euro(x.totali.pagamentoScaduto) })}
+              </strong>}</span>
               <span>
                 {t("Pagato {pagato} · da pagare {daPagare} · ordinato senza fattura {impegnato}", { pagato: euro(x.totali.pagato), daPagare: euro(x.totali.daPagare), impegnato: euro(x.totali.impegnato) })}
               </span>

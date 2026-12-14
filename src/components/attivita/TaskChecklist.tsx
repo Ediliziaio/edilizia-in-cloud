@@ -50,11 +50,11 @@ export function TaskChecklist({ taskId, companyId, taskTitle }: TaskChecklistPro
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const [newItem, setNewItem] = useState("");
-  const queryKey = ["task-checklist", taskId];
+  const queryKey = ["task-checklist", taskId,companyId,user?.id];
   const { data: staff = [] } = useCompanyStaffUsers(companyId ?? null);
 
-  const { data: items = [] } = useQuery<VoceChecklist[]>({
-    queryKey,
+  const { data: items = [],isError,refetch } = useQuery<VoceChecklist[]>({
+    queryKey,refetchInterval:30000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("task_checklist_items")
@@ -139,6 +139,7 @@ export function TaskChecklist({ taskId, companyId, taskTitle }: TaskChecklistPro
 
   const completed = items.filter((i) => i.is_completed).length;
   const total = items.length;
+  if(isError)return <Button variant="outline" onClick={()=>refetch()}>{t("Checklist")} · {t("Riprova")}</Button>;
   const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
 
   return (

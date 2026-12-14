@@ -48,7 +48,7 @@ export interface PersonaDelRapportino {
   ditta: boolean;
 }
 
-const tondo = (n: number) => Math.round(n * 10) / 10;
+const tondo = (n: number) => Math.round(n * 100) / 100;
 const NON_INDICATO = "Non indicato";
 const CHIAVE_NON_INDICATO = `n:${NON_INDICATO.toLowerCase()}`;
 const nomeDi = (p?: { first_name?: string | null; last_name?: string | null } | null) =>

@@ -1,3 +1,6 @@
+import { usePianoUscite } from "@/hooks/usePianoUscite";
+import { assegnaConto, nomeConto, risolviConto, type ContoUscita } from "@/lib/costi/contoUscita";
+import { SelettoreContoPiano } from "./SelettoreContoPiano";
 /**
  * Le uscite senza fattura: bollo, tassa, F24 di un cantiere. Stanno accanto alle fatture dei fornitori con
  * un'etichetta chiara, ma non sono fatture: fuori dal registro IVA e dai totali dei documenti.
@@ -39,6 +42,7 @@ const NESSUNO = "__nessuno__";
 const VOCE_NUOVO_CONTO = "__nuovo_conto__";
 
 interface Uscita {
+  conto_generale_id?: string | null;
   category: string | null;
   id: string; name: string; amount: number; vat_rate: number | null; documento_data: string | null; due_date: string; documento_riferimento: string | null;
   mese_competenza: string | null; is_paid: boolean; notes: string | null; allocations: Array<{ order_id: string; pct: number }> | null;
@@ -50,7 +54,11 @@ interface Uscita {
  * `variante="pillola"` (16/11/2026): pulsante compatto accanto ai filtri delle ricevute, con
  * conteggio e totale; l'elenco e «Nuova uscita» si aprono in una finestra.
  */
-export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fascia", moduloAperto, onModuloChange }: { moduloAperto?: boolean; onModuloChange?: (open: boolean) => void; companyId: string; puoModificare: boolean; variante?: "fascia" | "pillola" }) {
+export function UsciteSenzaFattura(props: PropsUscite) {
+  return <UsciteAzienda key={props.companyId} {...props} />;
+}
+type PropsUscite = { moduloAperto?: boolean; onModuloChange?: (open: boolean) => void; companyId: string; puoModificare: boolean; variante?: "fascia" | "pillola" };
+function UsciteAzienda({ companyId, puoModificare, variante = "fascia", moduloAperto, onModuloChange }: PropsUscite) {
   const t = useT();
   const qc = useQueryClient();
   const [aperto, setAperto] = useState(false);
@@ -67,8 +75,12 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
   const fileInput = useRef<HTMLInputElement>(null);
   // Un'uscita già registrata si riapre nella stessa finestra e si corregge (12/11/2026).
   const [inModifica, setInModifica] = useState<string | null>(null);
-  const chiudi = () => { setDialogo(false); setForm(vuoto); setFile([]); setInModifica(null); };
-  const apriModifica = (u: Uscita) => { setForm(formDaUscita(u)); setFile([]); setInModifica(u.id); setDialogo(true); };
+  const [scelta, scegli] = useState<ContoUscita>();
+  const piano = usePianoUscite(companyId, aperto || dialogo || !!dettaglio);
+  const contiPiano = piano.isError ? undefined : piano.data;
+  const statoPiano = piano.isError ? <Button type="button" variant="outline" size="sm" onClick={() => void piano.refetch()}>{t("Piano dei conti non caricato")} · {t("Riprova")}</Button> : <span>{t("Caricamento…")}</span>;
+  const chiudi = () => { scegli(undefined); setDialogo(false); setForm(vuoto); setFile([]); setInModifica(null); };
+  const apriModifica = (u: Uscita) => { scegli(undefined); setForm(formDaUscita(u)); setFile([]); setInModifica(u.id); setDialogo(true); };
   const cambiaCommessa = (i: number, id: string) => set("commesse", form.commesse.map((c, j) => (j === i ? { ...c, id } : c)));
   const inEuro = form.modoQuota === "euro";
   const cambiaModoQuota = (euro: boolean) => {
@@ -83,7 +95,7 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
   const { data: uscite = [] } = useQuery({
     queryKey: ["uscite-senza-fattura", companyId],
     queryFn: () => tutteLePagine<Uscita>((from, to) => db.from("company_costs")
-      .select("id, name, category, amount, vat_rate, documento_data, due_date, paid_date, documento_riferimento, mese_competenza, is_paid, notes, allocations, supplier_id, order_id, mezzo_id, suppliers(name), orders(order_code), mezzi(nome)")
+      .select("id, name, category, conto_generale_id, amount, vat_rate, documento_data, due_date, paid_date, documento_riferimento, mese_competenza, is_paid, notes, allocations, supplier_id, order_id, mezzo_id, suppliers(name), orders(order_code), mezzi(nome)")
       .eq("company_id", companyId).eq("senza_fattura", true).order("due_date", { ascending: false }).order("id").range(from, to)),
   });
   const { data: scelte } = useQuery({
@@ -105,7 +117,8 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
   };
   const salva = useMutation({
     mutationFn: async () => {
-      const riga = rigaUscita(form, companyId);
+      const riga: Record<string, unknown> = { ...rigaUscita(form, companyId), ...(scelta ? assegnaConto(scelta) : {}) };
+      if (inModifica && contiPiano && !scelta) delete riga.category;
       const { data, error } = inModifica
         ? await db.from("company_costs").update(riga).eq("id", inModifica).eq("company_id", companyId).eq("senza_fattura", true).select("id").single()
         : await db.from("company_costs").insert(riga).select("id").single();
@@ -149,7 +162,7 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
   const errore = erroreUscita(form);
   const { data: categorie = [] } = useQuery({
     queryKey: queryKeys.costCategories.list(companyId),
-    enabled: aperto || dialogo || !!dettaglio,
+    enabled: contiPiano === null && (aperto || dialogo || !!dettaglio),
     queryFn: async () => {
       const { data, error } = await supabase.from("cost_categories").select("*").eq("company_id", companyId).order("name");
       if (error) throw error;
@@ -191,14 +204,19 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
     }));
   }, [scelte]);
   const costo = costoAperto;
+  const contoForm = scelta ?? (contiPiano && risolviConto(contiPiano, form.categoria, uscite.find(u => u.id === inModifica)?.conto_generale_id));
+  const classificate = useMemo(() => contiPiano ? uscite.map(u => {
+    const conto = risolviConto(contiPiano, u.category, u.conto_generale_id);
+    return conto ? { ...u, category: nomeConto(conto) } : u;
+  }) : uscite, [uscite, contiPiano]);
   const nomiCommesse = useMemo(() => new Map((scelte?.commesse ?? []).map((r) => [r.id, [eGenerale(r) ? "Macrocommessa" : "Commessa", r.order_code, r.description].filter(Boolean).join(" · ")])), [scelte]);
   const totale = uscite.reduce((s, u) => s + Number(u.amount ?? 0), 0);
   // Filtri, ricerca e ordinamento (11/12/2026): sulle righe già caricate.
   const [filtri, setFiltri] = useState<FiltriUscite>(FILTRI_VUOTI);
   const imposta = <K extends keyof FiltriUscite>(k: K, v: FiltriUscite[K]) => setFiltri((f) => ({ ...f, [k]: v }));
   const nomeCommessaCorto = (id: string) => nomiCommesse.get(id) ?? "";
-  const visibili = useMemo(() => filtraUscite(uscite, filtri, nomeCommessaCorto), [uscite, filtri, nomiCommesse]); // eslint-disable-line react-hooks/exhaustive-deps
-  const opzioni = useMemo(() => opzioniUscite(uscite), [uscite]);
+  const visibili = useMemo(() => filtraUscite(classificate, filtri, nomeCommessaCorto), [classificate, filtri, nomiCommesse]); // eslint-disable-line react-hooks/exhaustive-deps
+  const opzioni = useMemo(() => opzioniUscite(classificate), [classificate]);
   const nFiltri = filtriAttivi(filtri);
   const [selezionate, setSelezionate] = useState<Set<string>>(new Set());
   const idVisibili = visibili.map((u) => u.id);
@@ -211,6 +229,11 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
   // In blocco: a lotti da 100, sempre dentro l'azienda e solo uscite senza fattura.
   const applicaInBlocco = useMutation({
     mutationFn: async ({ patch, ids: idsScelti }: { patch: Record<string, unknown>; ids?: string[] }) => {
+      if (typeof patch.category === "string" && contiPiano !== null) {
+        const c = contiPiano && risolviConto(contiPiano, patch.category, typeof patch.conto_generale_id === "string" ? patch.conto_generale_id : null);
+        if (!c) throw new Error(t("Nessun conto trovato."));
+        patch = assegnaConto(c);
+      }
       const ids = idsScelti ?? [...selezionate];
       let fatte = 0;
       for (let i = 0; i < ids.length; i += 100) {
@@ -225,7 +248,13 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
     onError: (e) => toast.error(t("Uscite non aggiornate"), { description: userErrorMessage(e, t("Non sono riuscito ad aggiornarle. Riprova.")) }),
   });
   // «Conti di solito»: le uscite ancora da classificare prendono il conto che le simili hanno già.
-  const suggerimenti = useMemo(() => suggerimentiPerConto(uscite, visibili.filter((u) => daClassificare(u.category))), [uscite, visibili]);
+  const suggerimenti = useMemo(() => {
+    const m = suggerimentiPerConto(classificate, visibili.filter(u => daClassificare(u.category)));
+    if (contiPiano !== null) for (const nome of m.keys()) {
+      if (!contiPiano || !risolviConto(contiPiano, nome)) m.delete(nome);
+    }
+    return m;
+  }, [classificate, visibili, contiPiano]);
   const nSuggeriti = [...suggerimenti.values()].reduce((n, ids) => n + ids.length, 0);
   const applicaSuggerimenti = async () => {
     for (const [conto, ids] of suggerimenti) { try { await applicaInBlocco.mutateAsync({ patch: { category: conto }, ids }); } catch { return; } }
@@ -287,9 +316,11 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
       {puoModificare && selezionate.size > 0 && (
         <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-md border border-primary/40 bg-primary/5 p-2 text-xs shadow-sm backdrop-blur" role="region" aria-label={t("Azioni sulle uscite selezionate")}>
           <strong>{t("{n} selezionate", { n: selezionate.size })}</strong>
+          {contiPiano === undefined ? statoPiano : contiPiano ?
+            <SelettoreContoPiano conti={contiPiano} etichetta={t("Assegna conto…")} disabled={applicaInBlocco.isPending} scegli={c => applicaInBlocco.mutate({ patch: assegnaConto(c) })} /> :
           <select aria-label={t("Assegna conto di costo")} className={campoSel} value="" disabled={applicaInBlocco.isPending} onChange={(e) => e.target.value && applicaInBlocco.mutate({ patch: { category: e.target.value } })}>
             <option value="">{t("Assegna conto…")}</option>{conti.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
+          </select>}
           <select aria-label={t("Assegna mezzo")} className={campoSel} value="" disabled={applicaInBlocco.isPending} onChange={(e) => e.target.value && applicaInBlocco.mutate({ patch: { mezzo_id: e.target.value } })}>
             <option value="">{t("Assegna mezzo…")}</option>{(scelte?.mezzi ?? []).map((m) => <option key={m.id} value={m.id}>{m.targa ? `${m.nome} · ${m.targa}` : m.nome}</option>)}
           </select>
@@ -340,10 +371,10 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
               </div>}
             </div>
           </DialogHeader>
-          <DettaglioUscitaSenzaFattura key={costo.id} costo={costo} companyId={companyId} puoModificare={puoModificare} conti={conti} opzioniCommesse={opzioniCommesse} nomiCommesse={nomiCommesse}
+          <DettaglioUscitaSenzaFattura key={costo.id} piano={contiPiano} statoPiano={statoPiano} costo={costo} companyId={companyId} puoModificare={puoModificare} conti={conti} opzioniCommesse={opzioniCommesse} nomiCommesse={nomiCommesse}
             mezzi={(scelte?.mezzi ?? []).map((x) => ({ value: x.id, label: x.targa ? `${x.nome} · ${x.targa}` : x.nome }))}
             onModifica={() => apriModifica(costo)} onElimina={() => setDaEliminare(costo)} onChiudi={() => setDettaglio(null)} aggiorna={aggiornaCosti}
-            simili={usciteSimili(uscite, costo)} suggerimento={suggerisciConto(uscite, costo)} onApplicaASimili={(ids, conto) => applicaInBlocco.mutate({ patch: { category: conto }, ids })} />
+            simili={usciteSimili(uscite, costo)} suggerimento={suggerisciConto(classificate, costo)} onApplicaASimili={(ids, conto) => applicaInBlocco.mutate({ patch: { category: conto }, ids })} />
         </DialogContent>
       </Dialog>}
       <Dialog open={dialogo} onOpenChange={(v) => (v ? setDialogo(true) : chiudi())}>
@@ -387,7 +418,7 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
                       value={c.id || NESSUNO}
                       onValueChange={(v) => cambiaCommessa(i, v === NESSUNO ? "" : v)}
                       emptyMessage={t("Nessuna corrispondenza.")}
-                      options={[{ value: NESSUNO, label: "Nessuna" }, ...opzioniCommesse]}
+                      options={[{ value: NESSUNO, label: form.commesse.length === 1 ? "Spese generali · senza commessa" : "Nessuna" }, ...opzioniCommesse]}
                     />
                   </div>
                   {form.commesse.length > 1 && (
@@ -403,7 +434,10 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
             </div>
             <div className="space-y-1">
               <Label>{t("Conto di costo")}</Label>
-              {nuovoConto !== null ? (
+              {contiPiano === undefined ? statoPiano : contiPiano ?
+                <SelettoreContoPiano conti={contiPiano} corrente={contoForm?.id}
+                  etichetta={contoForm ? nomeConto(contoForm) : inModifica && form.categoria ? form.categoria : t("Da scegliere")}
+                  scegli={scegli} /> : nuovoConto !== null ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <Input autoFocus value={nuovoConto} onChange={(e) => setNuovoConto(e.target.value)} placeholder={t("Nome del conto, per esempio Leasing")}
                     aria-label={t("Nome del conto di costo nuovo")}
@@ -439,7 +473,7 @@ export function UsciteSenzaFattura({ companyId, puoModificare, variante = "fasci
           {errore && form.descrizione && <p className="text-xs text-muted-foreground">{errore}</p>}
           <DialogFooter>
             <Button variant="outline" onClick={chiudi}>{t("Annulla")}</Button>
-            <Button disabled={!!errore || salva.isPending} onClick={() => salva.mutate()}>{inModifica ? t("Salva modifiche") : t("Salva")}</Button>
+            <Button disabled={!!errore || salva.isPending || contiPiano === undefined} onClick={() => salva.mutate()}>{inModifica ? t("Salva modifiche") : t("Salva")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

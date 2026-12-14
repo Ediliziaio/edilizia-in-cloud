@@ -1,3 +1,4 @@
+import { matchesCatalog } from "./catalogSearch";
 import { useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
 import { useState, useMemo } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -58,7 +59,7 @@ export function TriggerCatalogList({ search, onSelect, onDragStart, isAdmin = fa
       if (!triggers) continue;
       const items = triggers
         .filter(t => t.id !== "whatsapp_locale_azienda_ricevuto" || companyLocalEnabled)
-        .filter(t => !q || t.label.toLowerCase().includes(q) || t.description.toLowerCase().includes(q))
+        .filter(t => !q || matchesCatalog(q, t.id, t.label, t.description, tr(t.label), tr(t.description), tr(CATEGORY_LABELS[cat] ?? cat)))
         .map(t => ({
           id: t.id, label: t.label, description: t.description, icon: t.icon,
           category: t.categoria, categoryLabel: CATEGORY_LABELS[t.categoria] ?? t.categoria,
@@ -67,10 +68,10 @@ export function TriggerCatalogList({ search, onSelect, onDragStart, isAdmin = fa
       if (items.length > 0) result.push({ category: cat, items });
     }
     return result;
-  }, [search, CATEGORY_ORDER, companyLocalEnabled]);
+  }, [tr, search, CATEGORY_ORDER, companyLocalEnabled]);
 
   const recentItems = useMemo(() => {
-    if (search) return [];
+    if (search.trim()) return [];
     return recents
       .map(id => TRIGGER_CATALOG.find(t => t.id === id))
       // Separazione: nel builder azienda i "recenti" non possono riproporre
@@ -117,14 +118,18 @@ export function TriggerCatalogList({ search, onSelect, onDragStart, isAdmin = fa
       )}
 
       {/* Categories */}
-      {filteredByCategory.map(({ category, items }) => {
-        const isOpen = search || expanded.has(category);
+      {filteredByCategory.map(({ category, items: available }) => {
+        const items = available.filter(item => !recentItems.some(recent => recent.id === item.id));
+        if (!items.length) return null;
+        const isOpen = !!search.trim() || expanded.has(category);
         const colors = getCategoryColor(category);
         const CatIcon = getTriggerIcon(items[0]?.id ?? "");
 
         return (
           <div key={category}>
             <button
+              aria-expanded={!!isOpen}
+              disabled={!!search.trim()}
               onClick={() => toggle(category)}
               className="w-full flex items-center gap-2 px-4 py-2 hover:bg-accent/30 transition-colors"
             >

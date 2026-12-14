@@ -17,13 +17,14 @@ const stato = vi.hoisted(() => ({ rpc: vi.fn(async (fn: string) => (fn === "camp
 const chiamataCrea = () => stato.rpc.mock.calls.find(([fn]) => fn === "ufficio_crea_rapportini") as unknown as [string, Record<string, unknown>] | undefined;
 // Ditte e articoli della commessa: una ditta collegata a un subappaltatore, un articolo.
 const db = vi.hoisted(() => {
-  const righe = (t: string) => t === "order_external_teams"
+  const righe = (t: string) => t === "article_families" ? [{ id: "fam", nome: "Malta rapida", codice: "M45", unit_of_measure: "kg" }]
+    : t === "order_external_teams"
     ? [{ team: { name: "Edil Savoca", subappaltatore_id: "sub9" } }]
     : [{ id: "i1", name: "Cemento", unita_misura: "q" }];
   const from = (t: string) => {
     const risposta = () => Promise.resolve({ data: righe(t), error: null });
     const q: Record<string, unknown> = {};
-    Object.assign(q, { select: () => q, eq: () => q, order: () => q, limit: risposta, then: (ok: (v: unknown) => void) => risposta().then(ok) });
+    Object.assign(q, { select: () => q, eq: () => q, order: () => q, is: () => q, range: risposta, limit: risposta, then: (ok: (v: unknown) => void) => risposta().then(ok) });
     return q;
   };
   return { from };
@@ -59,7 +60,7 @@ describe("Rapportini dall'ufficio", () => {
     fireEvent.change(screen.getByLabelText("Giorno del rapportino 1"), { target: { value: "2026-10-27" } });
     await scegli("A nome di, rapportino 1", /Marco Operaio/);
     fireEvent.change(screen.getByLabelText("Cosa si è fatto, rapportino 1"), { target: { value: "Tracce al piano terra" } });
-    fireEvent.click(screen.getByRole("button", { name: "Impianti" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Impianti" }));
     fireEvent.click(screen.getByRole("button", { name: "Tracce: finita" }));
     fireEvent.change(screen.getByLabelText("Cavi: percentuale raggiunta oggi"), { target: { value: "30" } });
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi un altro giorno" }));
@@ -76,6 +77,21 @@ describe("Rapportini dall'ufficio", () => {
     expect(args.p_rapportini[0]).toMatchObject({ data_lavoro: "2026-10-27", autore: "u9", descrizione: "Tracce al piano terra",
       fasi_lavorate: [{ phase_id: "f1", percentuale: 65, sottofasi_fatte: ["s1"], sottofasi_lavorate: ["s2"] }] });
     expect(args.p_rapportini[1]).toMatchObject({ data_lavoro: "2026-10-28", autore: "u9", descrizione: "Cavi" });
+  });
+
+  it("aggiunge dal listino senza inventare ordini o movimenti di magazzino", async () => {
+    stato.rpc.mockClear();
+    render(<QueryClientProvider client={new QueryClient()}><RapportiniUfficio orderId="o1" /></QueryClientProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Scrivi rapportini" }));
+    fireEvent.change(screen.getByLabelText("Cosa si è fatto, rapportino 1"), { target: { value: "Ripristino" } });
+    await waitFor(() => expect(document.querySelector('option[value="Malta rapida · M45"]')).not.toBeNull());
+    fireEvent.change(screen.getByLabelText("Listino o nuovo materiale"), { target: { value: "M45" } });
+    fireEvent.click(screen.getByRole("button", { name: "Aggiungi alla giornata" }));
+    fireEvent.change(screen.getByLabelText("Malta rapida: quantità"), { target: { value: "2,5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salva il rapportino" }));
+    await waitFor(() => expect(chiamataCrea()).toBeDefined());
+    const [, args] = chiamataCrea() as unknown as [string, { p_rapportini: Array<Record<string, unknown>> }];
+    expect(args.p_rapportini[0].materiali_usati).toEqual([{ nome: "Malta rapida", quantita: 2.5, unita: "kg", article_family_id: "fam" }]);
   });
 
   it("come in cantiere: chi ha lavorato con le ore, mezzi usati, materiali, meteo", async () => {
@@ -147,7 +163,7 @@ describe("Rapportini dall'ufficio", () => {
     fireEvent.click(screen.getByRole("button", { name: "Scrivi rapportini" }));
     fireEvent.change(screen.getByLabelText("Cosa si è fatto, rapportino 1"), { target: { value: "Posa" } });
     fireEvent.change(screen.getByLabelText("Pezzi"), { target: { value: "1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Impianti" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Impianti" }));
     expect(screen.getAllByText("Impianti").length).toBeGreaterThan(1);
     fireEvent.change(screen.getByLabelText("Pezzi"), { target: { value: "5" } });
     fireEvent.click(screen.getByRole("button", { name: "Salva il rapportino" }));

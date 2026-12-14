@@ -1,3 +1,4 @@
+import { nomiAmbienti } from "@/lib/planimetrie/nomiAmbienti";
 /**
  * Prima e dopo: i lavori che la pianta dice, stanza per stanza, con un costo di massima.
  *
@@ -19,11 +20,13 @@ import { NOMI_AREA, origineMisura, originePeggiore, type TipoArea } from "../../
 import { areaPoligono, puntoNelPoligono } from "../../../shared/planimetrie/geometria.ts";
 import { calcolaQuantita } from "../../../shared/planimetrie/quantita.ts";
 import { LISTINO_IMPIANTI } from "./listinoImpianti";
+import { studioVariante } from "./studioImmobiliare";
 import { REGOLE_LAVORAZIONI } from "./prezziProposti";
 
-export type GenereLavoro = "demolizione" | "costruzione" | "serramenti" | "impianti" | "arredi" | "esterni" | "uso";
+export type GenereLavoro = "demolizione" | "costruzione" | "serramenti" | "impianti" | "arredi" | "esterni" | "uso" | "fornitura" | "posa";
 
 export interface Lavoro {
+  origineStudio?: string;
   genere: GenereLavoro;
   descrizione: string;
   quantita: number;
@@ -75,7 +78,7 @@ export const PREZZI_OPERE = {
 
 const NOMI_GENERE: Record<GenereLavoro, string> = {
   demolizione: "Demolizioni", costruzione: "Murature", serramenti: "Porte e finestre", impianti: "Impianti",
-  arredi: "Arredi", esterni: "Esterni", uso: "Destinazione",
+  fornitura: "Fornitura pavimenti", posa: "Posa pavimenti", arredi: "Arredi", esterni: "Esterni", uso: "Destinazione",
 };
 export const nomeGenere = (g: GenereLavoro) => NOMI_GENERE[g];
 
@@ -116,10 +119,35 @@ function puntoApertura(a: Apertura, muri: Muro[]): Punto | null {
 }
 
 export function lavoriDaPianta(doc: Planimetria, livelloId: string, propostaId?: string, riceviMisura?: (stanza: string, lavoro: Lavoro, dettaglio: DettaglioLavoro) => void): RiepilogoLavori {
-  const livello: Livello | undefined = doc.livelli.find((l) => l.id === livelloId) ?? doc.livelli[0];
-  const proposta = livello?.proposte.find((p) => p.id === propostaId) ?? livello?.proposte[0];
+  const livello: Livello | undefined = doc.livelli.find((l) => l.id === livelloId);
+  const proposta = propostaId === undefined ? livello?.proposte[0] : livello?.proposte.find((p) => p.id === propostaId);
   if (!livello || !proposta) return { stanze: [], totale: 0, righe: 0 };
-  return confronta(doc, livello.fatto, proposta, proposta.id, riceviMisura);
+  const distinti = (stato: StatoPianta) => {
+    const nomi = nomiAmbienti(stato.locali);
+    return { ...stato, locali: stato.locali.map(l => ({ ...l, nome: nomi.get(l.id)! })) };
+  };
+  const progetto = distinti(proposta);
+  const lavori = confronta(doc, distinti(livello.fatto), progetto, proposta.id, riceviMisura);
+  // Il computo con callback usa direttamente le righe dello studio, senza duplicarle.
+  if (!riceviMisura) {
+    for (const r of studioVariante(doc, proposta.id).righe) {
+      if (r.livelloId !== livello.id || !r.pavimento || r.quantita === null || r.quantificazioneSospesa || r.riscontroScaduto) continue;
+      const locale = progetto.locali.find(l => l.id === r.riferimento?.id);
+      if (!locale) continue;
+      let s = lavori.stanze.find(s => s.stanza === locale.nome);
+      if (!s) {
+        s = { stanza: locale.nome, totale: 0, lavori: [] };
+        lavori.stanze.push(s);
+      }
+      const prezzo = r.prezzo?.importo ?? null;
+      const importo = prezzo === null ? 0 : arrot(prezzo * r.quantita);
+      s.lavori.push({ descrizione: r.descrizione, genere: r.pavimento.tipo, unita: "mq", quantita: r.quantita, prezzo, importo, origineStudio: r.id });
+      s.totale = arrot(s.totale + importo);
+      lavori.totale = arrot(lavori.totale + importo);
+      lavori.righe++;
+    }
+  }
+  return lavori;
 }
 
 function confronta(doc: Planimetria, fatto: StatoPianta, progetto: StatoPianta, propostaId: string, riceviMisura?: (stanza: string, lavoro: Lavoro, dettaglio: DettaglioLavoro) => void): RiepilogoLavori {
@@ -245,7 +273,7 @@ function confronta(doc: Planimetria, fatto: StatoPianta, progetto: StatoPianta, 
 }
 
 /** La chiave di un lavoro, stabile fra un salvataggio e l'altro: stanza, descrizione, unità. */
-export const chiaveLavoro = (stanza: string, l: Pick<Lavoro, "descrizione" | "unita">) => `${stanza}|${l.descrizione}|${l.unita}`;
+export const chiaveLavoro = (stanza: string, l: Pick<Lavoro, "descrizione" | "unita" | "origineStudio">) => l.origineStudio ? "studio:" + l.origineStudio : `${stanza}|${l.descrizione}|${l.unita}`;
 
 /** Quanto è fatto: per stanza e in tutto, in euro e in percentuale dell'importo (i lavori senza prezzo contano 0). */
 export function avanzamento(r: RiepilogoLavori, fatti: ReadonlySet<string>) {
@@ -255,11 +283,20 @@ export function avanzamento(r: RiepilogoLavori, fatti: ReadonlySet<string>) {
     return { stanza: s.stanza, eseguito, percento: s.totale > 0 ? Math.round((eseguito / s.totale) * 100) : fattiN === s.lavori.length ? 100 : 0, fatti: fattiN, totali: s.lavori.length };
   });
   const eseguito = stanze.reduce((t, s) => t + s.eseguito, 0);
-  return { stanze, eseguito, percento: r.totale > 0 ? Math.round((eseguito / r.totale) * 100) : 0 };
+  const completati = stanze.reduce((n, s) => n + s.fatti, 0);
+  const totali = stanze.reduce((n, s) => n + s.totali, 0);
+  // Il 100% operativo è riservato all'ultima spunta, anche con più di 200 voci.
+  const percentoLavori = totali ? (completati === totali ? 100 : Math.min(99, Math.round(100 * completati / totali))) : 0;
+  return { stanze, eseguito, completati, totali, percentoLavori,
+    percento: r.totale > 0 ? Math.round((eseguito / r.totale) * 100) : percentoLavori };
+
 }
 
 // Migliaia sempre separate («1.589 €»): in italiano i numeri di quattro cifre altrimenti restano attaccati.
-export const euro = (v: number) => `${String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")} €`;
+export const euro = (v: number) => {
+  const [intero, decimali] = v.toFixed(2).split(".");
+  return intero.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + (decimali === "00" ? "" : "," + decimali) + " €";
+};
 export const scriviQuantita = (l: Lavoro) => `${l.quantita.toLocaleString("it-IT", { maximumFractionDigits: 2 })} ${l.unita === "n" ? "n." : l.unita === "ml" ? "m" : l.unita === "mc" ? "m³" : "m²"}`;
 
 /**

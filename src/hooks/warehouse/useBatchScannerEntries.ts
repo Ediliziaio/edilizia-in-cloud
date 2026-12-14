@@ -8,7 +8,9 @@ interface UseBatchScannerEntriesOptions {
   onEntriesChange?: (entries: BatchScanEntry[]) => void;
 }
 
-interface PromoteNoMatchResult {
+export interface PromoteNoMatchResult {
+  unitOfMeasure?: string;
+  purchasePrice?: number;
   stockItemId: string;
   itemName: string;
   trackingMode: "fungible" | "serialized";
@@ -131,6 +133,8 @@ export function useBatchScannerEntries({
               stockItemId: result.stockItemId,
               itemName: result.itemName,
               trackingMode: result.trackingMode,
+              unitOfMeasure: result.unitOfMeasure ?? entry.unitOfMeasure,
+              purchasePrice: result.purchasePrice ?? entry.purchasePrice,
               serialNumbers:
                 result.trackingMode === "serialized" && entry.serialNumbers.length === 0
                   ? [entry.rawCode]

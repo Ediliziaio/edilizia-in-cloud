@@ -18,8 +18,11 @@ try {
     insert into public.unita_movimenti values (1,1,25000,null),(1,1,10000,now()),(1,2,900000,null);
   `);
   const migration = readFileSync(new URL(process.env.EIC_QA_MIGRATION ?? '../supabase/migrations/20290901640000_unita_prezzo_copre_pagamenti.sql', import.meta.url), 'utf8');
+  const correzione = readFileSync(new URL('../supabase/migrations/20291214020000_unita_prezzo_varianti_approvate.sql', import.meta.url), 'utf8');
   await db.exec(migration);
   await db.exec(migration); // idempotenza
+  await db.exec(correzione);
+  await db.exec(correzione);
   const deny = async sql => {
     await assert.rejects(db.exec(sql), e => e.code === '22023'); passed++;
   };
@@ -29,7 +32,7 @@ try {
   await db.exec('update public.unita_immobiliari set prezzo_listino=100 where id=1'); passed++;
   await deny('update public.unita_immobiliari set prezzo_trattato=null where id=1');
   await deny("update public.unita_immobiliari set stato_vendita='libera' where id=1");
-  await db.exec("insert into public.ordini_variazione values(1,1,5000,'accettata'),(1,1,10000,'bozza'),(1,2,900000,'accettata')");
+  await db.exec("insert into public.ordini_variazione values(1,1,5000,'approvato'),(1,1,10000,'bozza'),(1,2,900000,'approvato')");
   await db.exec('update public.unita_immobiliari set prezzo_trattato=20000 where id=1'); passed++;
   await deny('update public.unita_immobiliari set prezzo_trattato=19999.99 where id=1');
   await deny("update public.unita_immobiliari set prezzo_rogito=19000,stato_vendita='rogitata' where id=1");

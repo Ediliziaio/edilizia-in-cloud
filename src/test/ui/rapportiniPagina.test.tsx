@@ -7,14 +7,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RegoleCampo } from "@/lib/campo/regoleCampo";
 
 const state = vi.hoisted(() => ({
-  role: "company_admin", modifica: false, caricamentoPermessi: false, azienda: "azienda-1",
+  invalido: "", role: "company_admin", modifica: false, caricamentoPermessi: false, azienda: "azienda-1",
   regole: { chiCompila: "ognuno", oreDalle: "capo", avvisoScostamentoMinuti: null } as unknown as RegoleCampo,
   sceltaFatta: true, errore: false, letturaIn: false,
-  mutate: vi.fn(), salvaModulo: vi.fn(async (): Promise<boolean> => true), pending: false, successo: vi.fn(), erroreToast: vi.fn(), ricarica: vi.fn(),
+  mutate: vi.fn(), salvaModulo: vi.fn(async (_payload?: unknown): Promise<boolean> => true), pending: false, successo: vi.fn(), erroreToast: vi.fn(), ricarica: vi.fn(),
 }));
 vi.mock("@/components/settings/ModuliCantiereConfig", () => ({
   ModuliCantiereConfig: ({ tipo, onStato }: { tipo: string; onStato?: (s: unknown) => void }) => (
-    <button type="button" onClick={() => onStato?.({ modificato: true, inCorso: false, salva: state.salvaModulo, annulla: (): void => undefined })}>{`modello finto ${tipo}`}</button>
+    <button type="button" onClick={() => onStato?.({ modificato: true, inCorso: false, salva: state.salvaModulo, prepara: () => state.invalido === tipo ? null : ({tipo, nome:tipo, schema:{}, attivo:true, id:null as string | null}), confermato: vi.fn(), annulla: (): void => undefined })}>{`modello finto ${tipo}`}</button>
   ),
 }));
 vi.mock("@/components/settings/BozzaGiornaleSerale", () => ({
@@ -33,7 +33,11 @@ vi.mock("@/hooks/useRegoleCampo", () => ({
     data: state.errore || state.letturaIn ? undefined : { regole: state.regole, sceltaFatta: state.sceltaFatta },
     isLoading: state.letturaIn, isError: state.errore, refetch: state.ricarica,
   }),
-  useSalvaRegoleAzienda: () => ({ mutate: state.mutate, isPending: state.pending }),
+  useSalvaRegoleAzienda: () => ({ mutate: state.mutate, isPending: state.pending,
+    pacchetto: { mutate: async (payload: unknown, cb: {onSuccess:(r:{ids:Record<string,string>})=>void; onError:(e:unknown)=>void}) => {
+      if (await state.salvaModulo(payload)) cb.onSuccess({ids:{rapportino:"r",verbale:"v"}});
+      else cb.onError(new Error());
+    }} }),
 }));
 
 import RegoleCampoConfig from "@/components/settings/RegoleCampoConfig";
@@ -44,7 +48,7 @@ const apri = () => render(<MemoryRouter><RegoleCampoConfig /></MemoryRouter>);
 beforeEach(() => {
   vi.clearAllMocks();
   Object.assign(state, {
-    role: "company_admin", modifica: false, caricamentoPermessi: false, azienda: "azienda-1",
+    invalido: "", role: "company_admin", modifica: false, caricamentoPermessi: false, azienda: "azienda-1",
     regole: { chiCompila: "ognuno", oreDalle: "capo", avvisoScostamentoMinuti: null },
     sceltaFatta: true, errore: false, letturaIn: false, pending: false,
   });
@@ -323,4 +327,64 @@ describe("Rapportini: anteprima fedele e preferenze conservate", () => {
     render(<MemoryRouter initialEntries={["/azienda/impostazioni/rapportini-cantiere#avviso"]}><RegoleCampoConfig /></MemoryRouter>);
     expect(document.getElementById("avviso")).toHaveAttribute("data-evidenziata", "true");
   });
+});
+
+it("la guida prepara le scelte senza scritture anticipate", () => {
+  apri();
+  const premi = (name:string) => fireEvent.click(screen.getByRole("button",{name}));
+  premi("Configurazione guidata");
+  premi("Il responsabile compila per la squadra");
+  premi("Avanti");
+  premi("Il capo controlla le ore timbrate");
+  premi("Avanti");
+  premi("Applica alla bozza");
+  expect(state.mutate).not.toHaveBeenCalled();
+  premi("Salva modifiche");
+  expect(state.mutate.mock.calls[0][0]).toMatchObject({chiCompila:"capo",oreDalle:"timbrature"});
+});
+
+it("un verbale invalido blocca anche le regole e il modello di rapportino", () => {
+  state.invalido = "verbale";
+  apri();
+  fireEvent.click(screen.getAllByRole("radio")[1]);
+  for (const tipo of ["rapportino","verbale"]) fireEvent.click(screen.getByText("modello finto "+tipo));
+  fireEvent.click(screen.getByRole("button",{name:"Salva modifiche"}));
+  expect(state.mutate).not.toHaveBeenCalled();
+  expect(state.salvaModulo).not.toHaveBeenCalled();
+  expect(screen.getByRole("tab",{name:"Verbali"})).toHaveAttribute("aria-selected","true");
+});
+
+it("il cambio di azienda scarta anche i riferimenti ai modelli in bozza", () => {
+  const view = apri();
+  fireEvent.click(screen.getByText("modello finto rapportino"));
+  state.azienda = "azienda-2";
+  view.rerender(<MemoryRouter><RegoleCampoConfig /></MemoryRouter>);
+  expect(screen.getByRole("button",{name:"Salva modifiche"})).toBeDisabled();
+});
+
+it("salva una sola volta regole e due modelli validi",async () => {
+  apri();
+  fireEvent.click(screen.getAllByRole("radio")[1]);
+  for (const tipo of ["rapportino","verbale"]) fireEvent.click(screen.getByText("modello finto "+tipo));
+  fireEvent.click(screen.getByRole("button",{name:"Salva modifiche"}));
+  await waitFor(()=>expect(state.successo).toHaveBeenCalledTimes(1));
+  expect(state.salvaModulo).toHaveBeenCalledTimes(1);
+  expect(state.salvaModulo.mock.calls[0][0]).toMatchObject({
+    regole:{chiCompila:"capo"},modelli:[{tipo:"rapportino"},{tipo:"verbale"}],
+  });
+  expect(state.mutate).not.toHaveBeenCalled();
+});
+
+it("salta la domanda sulle ore di squadra se le ore sono individuali e permette di tornare indietro", () => {
+  apri();
+  const premi = (name:string) => fireEvent.click(screen.getByRole("button",{name}));
+  premi("Configurazione guidata");
+  premi("Ciascuno indica le ore e il responsabile descrive i lavori");
+  premi("Avanti");
+  expect(screen.getByText(/Passaggio 2 di 2/)).toBeVisible();
+  premi("Indietro");
+  expect(screen.getByText(/Passaggio 1 di 2/)).toBeVisible();
+  premi("Annulla");
+  expect(state.mutate).not.toHaveBeenCalled();
+  expect(screen.getByRole("button",{name:"Salva modifiche"})).toBeDisabled();
 });

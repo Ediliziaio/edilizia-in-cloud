@@ -1,10 +1,10 @@
 import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { GareWorkspace, LegacyGareSection } from '@/modules/gare-appalti/GareWorkspace';
 import { GareHub, GareEntry } from '@/modules/gare-appalti/pages/GareHub';
 import { WorkspaceProvider } from '@/modules/gare-appalti/WorkspaceContext';
-import { gareRoot, gareSections } from '@/modules/gare-appalti/navigation';
+import { gareRoot, gareSections, isGarePage } from '@/modules/gare-appalti/navigation';
 import { gareClient, gareLocalOnly, useGarePilot } from '@/modules/gare-appalti/useGarePilot';
 import { GareJobSession } from '@/modules/gare-appalti/ai/GareJobSession';
 import type { Company } from '@/modules/gare-appalti/types';
@@ -20,6 +20,7 @@ const DraftEditor = lazy(() => import('@/modules/gare-appalti/ai/AiDraftEditor')
 
 export default function GareAppalti() {
   const pilot = useGarePilot();
+  const location = useLocation();
   const enabled = !!pilot.role && !!pilot.company && !!pilot.userId;
   const company = useQuery({
     queryKey: ['gare', pilot.company?.id, 'company', pilot.userId],
@@ -35,13 +36,19 @@ export default function GareAppalti() {
   if (pilot.loading || (enabled && company.isPending)) {
     return <p role="status" className="p-6 text-sm text-muted-foreground">Apertura Gare e appalti…</p>;
   }
+  if (pilot.accessError || (enabled && company.isError)) {
+    return <div role="alert" className="p-6 text-sm">
+      <p>Impossibile verificare l’accesso alle gare. Controlla la connessione e riprova.</p>
+      <button className="mt-3 underline" onClick={() => pilot.accessError ? pilot.retryAccess() : company.refetch()}>Riprova</button>
+    </div>;
+  }
   if (!pilot.role || !pilot.userId || !company.data || company.isError) return <Navigate to="/azienda" replace />;
 
   const member = { user_id: pilot.userId, company_id: company.data.id, company: company.data, role: pilot.role };
   return (
     <div className="gare-app ga-pages-root min-w-0 rounded-xl p-3 sm:p-4">
       {gareLocalOnly&&<p className="ga-local-trial-banner" role="status"><strong>Prova locale isolata</strong> · Dati e bozze di Gare salvati su questo Mac. Atti reali, impresa dimostrativa.</p>}
-      <WorkspaceProvider key={`${member.company_id}:${member.user_id}`} member={member} client={gareClient}>
+      <WorkspaceProvider summary={isGarePage(location.pathname)} key={`${member.company_id}:${member.user_id}`} member={member} client={gareClient}>
         <GareJobSession />
         <GareWorkspace>
           <Suspense fallback={<p role="status" className="p-6 text-sm text-muted-foreground">Apertura scheda…</p>}>

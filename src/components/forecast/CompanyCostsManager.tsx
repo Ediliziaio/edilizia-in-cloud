@@ -1,3 +1,5 @@
+import { useRicorrenzeCosti } from "@/hooks/useRicorrenzeCosti";
+import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { METODI_PAGAMENTO_COSTO } from "@/lib/costi/metodiPagamento";
 import { registerExpensePayment } from "@/lib/orders/expensePayments";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
@@ -438,10 +440,15 @@ export default function CompanyCostsManager({
     },
   });
 
-  // Reset selection when filters change
-  useEffect(() => {
+  // Non lasciare selezioni o conferme di eliminazione su righe ormai invisibili.
+  const ambito = JSON.stringify([companyId, periodFilter, customDateRange, statusFilter,
+    searchQuery, supplierFilter, categoryFilter, methodFilter, originFilter, statusTabFilter]);
+  const [ambitoSelezione, setAmbitoSelezione] = useState(ambito);
+  if (ambitoSelezione !== ambito) {
+    setAmbitoSelezione(ambito);
     setSelectedIds(new Set());
-  }, [periodFilter, statusFilter, searchQuery, supplierFilter, categoryFilter, methodFilter, originFilter, statusTabFilter]);
+    setBulkDeleteConfirm(false);
+  }
 
   // Handlers
   const openCreate = (type: string) => {
@@ -662,13 +669,9 @@ export default function CompanyCostsManager({
     enabled: !!companyId,
     staleTime: 2 * 60 * 1000,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("v_uscite_stato")
-        .select("id, data_pagamento, giorni_al_pagamento, stato_uscita")
-        .eq("company_id", companyId!)
-        .eq("is_paid", false)
-        .limit(2000);
-      if (error) throw error;
+      const data=await leggiTutteLeRighe((da,a)=>supabase.from("v_uscite_stato")
+        .select("id, data_pagamento, giorni_al_pagamento, stato_uscita",{count:"exact"})
+        .eq("company_id",companyId!).eq("is_paid",false).order("id").range(da,a));
       const mappa = new Map<string, { data_pagamento: string | null; giorni: number | null; stato: string }>();
       for (const r of (data ?? []) as Array<{ id: string; data_pagamento: string | null; giorni_al_pagamento: number | null; stato_uscita: string }>) {
         mappa.set(r.id, { data_pagamento: r.data_pagamento, giorni: r.giorni_al_pagamento, stato: r.stato_uscita });
@@ -677,31 +680,7 @@ export default function CompanyCostsManager({
     },
   });
 
-  const ricorrentiSintesi = useQuery({
-    queryKey: ["costi-ricorrenti-sintesi", companyId],
-    queryFn: async () => {
-      const { data: rows, error } = await supabase
-        .from("company_costs")
-        .select("amount, recurrence, recurrence_end_date, recurrence_auto")
-        .eq("company_id", companyId!)
-        .neq("recurrence", "once");
-      if (error) throw error;
-      const oggi = new Date();
-      let mensile = 0;
-      let attive = 0;
-      let senzaAuto = 0;
-      (rows || []).forEach((r: { amount: number | string | null; recurrence: string; recurrence_end_date: string | null; recurrence_auto: boolean | null }) => {
-        if (r.recurrence_end_date && new Date(r.recurrence_end_date) < oggi) return;
-        attive += 1;
-        if (!r.recurrence_auto && !r.recurrence_end_date) senzaAuto += 1;
-        const div = r.recurrence === "monthly" ? 1 : r.recurrence === "quarterly" ? 3 : 12;
-        mensile += (Number(r.amount) || 0) / div;
-      });
-      return { attive, mensile, senzaAuto };
-    },
-    enabled: !!companyId && view === "spese" && typeLock === "fixed",
-    staleTime: 60 * 1000,
-  });
+  const ricorrentiSintesi = useRicorrenzeCosti(companyId,view==="spese"&&typeLock==="fixed");
 
   if (data.isLoading) {
     return (
@@ -767,7 +746,7 @@ export default function CompanyCostsManager({
   // ── Vista SPESE: gestione operativa (filtri, tabella, pagamenti) ───────────
   // Numeri della fascia in testata: pochi, nudi, cliccabili. Seguono i filtri.
   const eur0 = (v: number) => new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(v);
-  const vociTipo = getItemsForTab(typeLock) as { amount?: number | string | null; isFromOrder?: boolean; supplier_id?: string | null; supplierName?: string | null }[];
+  const vociTipo = getItemsForTab(typeLock).filter(c=>!c.annullato_il) as { amount?: number | string | null; isFromOrder?: boolean; supplier_id?: string | null; supplierName?: string | null }[];
   const sommaVoci = (list: { amount?: number | string | null }[]) => list.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
   const perTipo = (list: { cost_type?: string }[]) => list.filter((c) => c.cost_type === typeLock);
   const scadutiTipo = perTipo(data.statusTabLists.inRitardo) as { amount?: number | string | null }[];
@@ -809,10 +788,10 @@ export default function CompanyCostsManager({
             />
             {typeLock === "fixed" ? (
               <NavyStatCard
-                label={t("Ricorrenti")}
-                value={<>{eur0(ricorrentiSintesi.data?.mensile ?? 0)}<span className="text-sm font-normal text-blue-50/70">/mese</span></>}
+                label={t("Ricorrenti aziendali")}
+                value={ricorrentiSintesi.isError || !ricorrentiSintesi.data ? "—" : <>{eur0(ricorrentiSintesi.data.mensile)}<span className="text-sm font-normal text-blue-50/70">/mese</span></>}
                 // 15/11/2026: le voci senza generazione automatica non creano i mesi in Costi
-                sub={`${ricorrentiSintesi.data?.attive ?? 0} voci${ricorrentiSintesi.data?.senzaAuto ? ` · ${ricorrentiSintesi.data.senzaAuto} non si generano` : ""}${soloLettura ? "" : " · gestisci"}`}
+                sub={ricorrentiSintesi.isError ? "Dati non disponibili" : !ricorrentiSintesi.data ? "Caricamento…" : `${ricorrentiSintesi.data.attive} voci${ricorrentiSintesi.data?.senzaAuto ? ` · ${ricorrentiSintesi.data.senzaAuto} non si generano` : ""}${soloLettura ? "" : " · gestisci"}`}
                 icon={Repeat}
                 onClick={soloLettura ? undefined : () => setRicorrentiOpen(true)}
               />
@@ -1364,7 +1343,7 @@ export default function CompanyCostsManager({
         open={ricorrentiOpen}
         onOpenChange={setRicorrentiOpen}
         companyId={companyId}
-        onGenerated={() => data.refetchAll()}
+        onGenerated={() => setRicorrentiOpen(false)}
       />
       <CostiBankReconcileDialog
         open={bankReconcileOpen}

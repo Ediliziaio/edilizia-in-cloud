@@ -1,3 +1,4 @@
+import {automaticTone,staleTone} from "./effects.ts";
 import {
   DEFAULT_INTEGRITY_CONSTRAINTS,
   DEFAULT_QUALITY_DIRECTIVES,
@@ -8,6 +9,7 @@ import {
   buildFloorMaterialSpecification,
   buildFloorReplacementManifest,
   floorUsesTileFormat,
+  allowsBond,
   inferVisualEffect,
   woodEssenceApplies,
 } from "./floorReplacementRules.ts";
@@ -70,15 +72,19 @@ export function normalizeFloorLegacyConfig(raw?: unknown): ConfigurazionePavimen
   const source = asRecord(raw);
   const battiscopa = asRecord(source.battiscopa);
   const tipo = normalizeTipo(source.tipo);
-  const effettoVisivo = source.effetto_visivo as ConfigurazionePavimento["effetto_visivo"] | undefined;
+  const effettoVisivo = inferVisualEffect(tipo,source.effetto_visivo as ConfigurazionePavimento["effetto_visivo"]);
+  const reset = !source.colore_ral && staleTone(source.colore_nome,effettoVisivo);
+  const tone=automaticTone(effettoVisivo);
+  const requested=(source.pattern_posa as ConfigurazionePavimento["pattern_posa"])||"a_correre"
+  const bond=allowsBond(tipo,requested)?requested:"a_correre"
   const essenza = source.essenza_legno as ConfigurazionePavimento["essenza_legno"] | undefined;
 
   return {
     tipo,
     finitura: (source.finitura as ConfigurazionePavimento["finitura"]) || "opaco",
     colore_mode: (source.colore_mode as ConfigurazionePavimento["colore_mode"]) || "free",
-    colore_nome: typeof source.colore_nome === "string" ? source.colore_nome : "Grigio chiaro",
-    colore_hex: typeof source.colore_hex === "string" ? source.colore_hex : "#b0b0b0",
+    colore_nome: reset ? tone.colore_nome : typeof source.colore_nome === "string" ? source.colore_nome : "Grigio chiaro",
+    colore_hex: reset ? tone.colore_hex : typeof source.colore_hex === "string" ? source.colore_hex : "#b0b0b0",
     colore_ral: typeof source.colore_ral === "string" ? source.colore_ral : undefined,
     effetto_visivo: effettoVisivo,
     // Un'essenza rimasta da un parquet non descrive un marmo o un gres effetto cemento.
@@ -90,8 +96,8 @@ export function normalizeFloorLegacyConfig(raw?: unknown): ConfigurazionePavimen
     soglie_porte: (source.soglie_porte as ConfigurazionePavimento["soglie_porte"]) || "mantieni",
     giunto_perimetrale: (source.giunto_perimetrale as ConfigurazionePavimento["giunto_perimetrale"]) || "standard_nascosto",
     fasce_bordo: (source.fasce_bordo as ConfigurazionePavimento["fasce_bordo"]) || "nessuna",
-    pattern_posa: (source.pattern_posa as ConfigurazionePavimento["pattern_posa"]) || "a_correre",
-    formato_piastrella: normalizeTileFormat(tipo, source.formato_piastrella),
+    pattern_posa: bond,
+    formato_piastrella: bond==="esagonale"?undefined:normalizeTileFormat(tipo, source.formato_piastrella),
     larghezza_listello_mm: numberOr(source.larghezza_listello_mm, undefined),
     lunghezza_listello_mm: numberOr(source.lunghezza_listello_mm, undefined),
     fuga_larghezza_mm: numberOr(source.fuga_larghezza_mm, 2),

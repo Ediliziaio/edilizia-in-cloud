@@ -1,3 +1,4 @@
+import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import {AvvisoAttesaCommesse} from "@/components/orders/AvvisoAttesaCommesse";
 import {withAbortableClientTimeout} from "@/lib/query-timeout";
 import { useBillingMode } from "@/contexts/BillingModeContext";
@@ -33,6 +34,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useRiepilogoCommesse } from "@/hooks/useRiepilogoCommesse";
 import { RiepilogoCommesseScelta } from "@/components/orders/RiepilogoCommesseScelta";
 import { CATALOGO_RIQUADRI, commesseInRitardo, margineDelPeriodo, riquadriVisibili, serieVisibili, usaGenerali, type RiquadroRiepilogo } from "@/lib/orders/riepilogoCommesse";
+import { CantieriPreferiti } from "@/components/orders/generali/CantieriPreferiti";
 import { useCruscottoGenerali } from "@/hooks/useCruscottoGenerali";
 import { Plus, Package, LayoutList, Columns3, Upload, MoreHorizontal, ChevronLeft, ChevronRight, ClipboardList, ShoppingCart, AlertTriangle, PieChart, SlidersHorizontal, Columns, ArrowUpDown, FileCheck, FileText, FileSpreadsheet, ChevronDown, Users as UsersIcon, Target, ShieldCheck, ShoppingBag, Euro, TrendingUp, AlertCircle, Settings2, Clock, Wrench, CheckCircle2, FolderOpen, Coins, Percent, Wallet, History, Receipt, Landmark, Hammer, Building2, Map as MapIcon, FileQuestion, NotebookPen } from "lucide-react";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
@@ -171,9 +173,10 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const refreshOrderScope = useCallback(() => {
     for (const key of ["orders", "orders-global-stats", "orders-pipeline", "orders-monthly-sales-chart"])
       void queryClient.invalidateQueries({queryKey:[key]});
+    commessaModificata(queryClient, effectiveCompany?.id);
     for (const queryKey of [queryKeys.calendarOrders.all, queryKeys.dashboard.all, queryKeys.cruscotto.all, queryKeys.cashflow.all])
       void queryClient.invalidateQueries({queryKey});
-  }, [queryClient]);
+  }, [queryClient, effectiveCompany?.id]);
   const { params: urlFilters, setParam: setURLParam, setParams: setURLParams } = useURLFilters({
     searchQuery: { key: "q", defaultValue: "" },
     statusFilter: { key: "status", defaultValue: "all" },
@@ -875,7 +878,6 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     },
     onSuccess: () => {
       refreshOrderScope();
-      queryClient.invalidateQueries({ queryKey: queryKeys.calendarOrders.all });
       toast({ title: t("Stato aggiornato"), description: t("La commessa è stata spostata al nuovo stato") });
     },
     onError: () => {
@@ -902,7 +904,6 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     },
     onSuccess: () => {
       refreshOrderScope();
-      queryClient.invalidateQueries({ queryKey: queryKeys.calendarOrders.all });
       toast({ title: t("Commessa nel cestino"), description: t("Puoi ripristinarla dal cestino dell’elenco commesse") });
     },
     onError: (error) => {
@@ -978,7 +979,6 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     const failed = results.filter((r) => r.status === "rejected").length - trattenute.length;
     const ok = results.length - failed - trattenute.length;
     refreshOrderScope();
-    queryClient.invalidateQueries({ queryKey: queryKeys.calendarOrders.all });
     setBloccateDaDocumenti(trattenute);
     const primoErrore = (results.find((r) => r.status === "rejected" && !commessaTrattenutaDaiDocumenti(r.reason)) as PromiseRejectedResult | undefined)?.reason?.message;
     if (ok > 0) {
@@ -1877,6 +1877,9 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
           </button>
         ))}
       </div>}
+      {user?.id && effectiveCompany?.id && !!mappaGenerali.nomiGenerali?.size && (
+        <CantieriPreferiti profilo={`${effectiveCompany.id}:${user.id}`} nomi={mappaGenerali.nomiGenerali} />
+      )}
       <section id="riepilogo-commesse" aria-labelledby="titolo-riepilogo-commesse" hidden={!riepilogoVisibile} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         {riepilogoVisibile && <div className={`grid gap-0 ${analisiAperta && orderPerms.canViewOrderAmounts && !isMobile ? "xl:grid-cols-2" : ""}`}>
           <div className="flex flex-col bg-eic-navy-deep px-3 py-2 text-white">

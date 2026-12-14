@@ -13118,6 +13118,7 @@ export type Database = {
           assigned_to: string | null
           booking_email: string | null
           booking_member_calendar_id: string | null
+          booking_outbox_managed: boolean
           booking_reminders_handled: boolean
           calendar_id: string | null
           cancelled_at: string | null
@@ -13886,6 +13887,7 @@ export type Database = {
       }
       article_families: {
         Row: {
+          acquisto_origine: Json | null
           attivo: boolean | null
           categoria_id: string | null
           codice: string | null
@@ -13931,6 +13933,7 @@ export type Database = {
           vertical: string
         }
         Insert: {
+          acquisto_origine?: Json | null
           attivo?: boolean | null
           categoria_id?: string | null
           codice?: string | null
@@ -13976,6 +13979,7 @@ export type Database = {
           vertical: string
         }
         Update: {
+          acquisto_origine?: Json | null
           attivo?: boolean | null
           categoria_id?: string | null
           codice?: string | null
@@ -31205,6 +31209,7 @@ export type Database = {
           annullato_il: string | null
           annullato_motivo: string | null
           category: string | null
+          conto_generale_id: string | null
           company_id: string
           cost_type: string
           created_at: string
@@ -31250,6 +31255,7 @@ export type Database = {
           annullato_il?: string | null
           annullato_motivo?: string | null
           category?: string | null
+          conto_generale_id?: string | null
           company_id: string
           cost_type?: string
           created_at?: string
@@ -31295,6 +31301,7 @@ export type Database = {
           annullato_il?: string | null
           annullato_motivo?: string | null
           category?: string | null
+          conto_generale_id?: string | null
           company_id?: string
           cost_type?: string
           created_at?: string
@@ -31331,6 +31338,13 @@ export type Database = {
           vat_rate?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "company_costs_conto_generale_id_fkey"
+            columns: ["conto_generale_id"]
+            isOneToOne: false
+            referencedRelation: "contabilita_conti"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "company_costs_company_id_fkey"
             columns: ["company_id"]
@@ -45652,8 +45666,21 @@ export type Database = {
           },
         ]
       }
+      email_studio_items: {
+        Row: { id: string; company_id: string; owner_id: string; campaign_id: string | null; kind: string; name: string; content: Json; created_at: string; automatic: boolean }
+        Insert: { company_id: string; campaign_id: string | null; kind: string; name: string; content: Json }
+        Update: never
+        Relationships: []
+      }
+      email_saved_segments: {
+        Row: { id: string; company_id: string; owner_id: string; name: string; filters: Json }
+        Insert: { id?: string; company_id: string; owner_id?: string; name: string; filters: Json }
+        Update: { name?: string; filters?: Json }
+        Relationships: []
+      }
       email_campaigns: {
         Row: {
+          attachment_manifest: Json
           ab_html_content_b: string | null
           ab_split_percent: number | null
           ab_subject_b: string | null
@@ -45694,6 +45721,7 @@ export type Database = {
           utm_tracking: boolean
         }
         Insert: {
+          attachment_manifest?: Json
           ab_html_content_b?: string | null
           ab_split_percent?: number | null
           ab_subject_b?: string | null
@@ -45734,6 +45762,7 @@ export type Database = {
           utm_tracking?: boolean
         }
         Update: {
+          attachment_manifest?: Json
           ab_html_content_b?: string | null
           ab_split_percent?: number | null
           ab_subject_b?: string | null
@@ -78107,6 +78136,7 @@ export type Database = {
       }
       marketing_custom_fields: {
         Row: {
+          anagrafica: Json
           company_id: string
           created_at: string
           deleted_at: string | null
@@ -78123,6 +78153,7 @@ export type Database = {
           section: string
         }
         Insert: {
+          anagrafica?: Json
           company_id: string
           created_at?: string
           deleted_at?: string | null
@@ -78139,6 +78170,7 @@ export type Database = {
           section?: string
         }
         Update: {
+          anagrafica?: Json
           company_id?: string
           created_at?: string
           deleted_at?: string | null
@@ -108028,6 +108060,7 @@ export type Database = {
       }
       rapportino_materiali_regolarizzati: {
         Row: {
+          quantita_netta: number | null
           chiave: string
           ddt_ricezione_id: string | null
           fatto_da: string | null
@@ -108037,6 +108070,7 @@ export type Database = {
           rapportino_id: string
         }
         Insert: {
+          quantita_netta?: number | null
           chiave: string
           ddt_ricezione_id?: string | null
           fatto_da?: string | null
@@ -108046,6 +108080,7 @@ export type Database = {
           rapportino_id: string
         }
         Update: {
+          quantita_netta?: number | null
           chiave?: string
           ddt_ricezione_id?: string | null
           fatto_da?: string | null
@@ -159614,6 +159649,22 @@ export type Database = {
         Args: { p_autore: string; p_tipo: string }
         Returns: boolean
       }
+      registro_accesso: { Args: { p_company: string }; Returns: boolean }
+      registro_configura: {
+        Args: { p_company: string; p_salva?: boolean; p_destinatario?: string | null; p_giornaliero?: boolean }
+        Returns: Json
+      }
+      attivita_registro_giorno: {
+        Args: {
+          p_company: string
+          p_day: string
+          p_person?: string | null
+          p_area?: string
+          p_search?: string
+          p_offset?: number
+        }
+        Returns: Json
+      }
       attivita_prendi_in_carico: {
         Args: { p_rilascia?: boolean; p_task: string }
         Returns: string
@@ -166000,6 +166051,26 @@ export type Database = {
         Returns: Json
       }
       get_effective_company_id: { Args: never; Returns: string }
+      email_contact_history: {
+        Args: { p_company: string; p_campaign: string; p_log: string; p_offset: number }
+        Returns: { log_id: string; contact_id: string; campaign_name: string; kind: string; occurred_at: string }[]
+      }
+      email_month_results: {
+        Args: { p_company: string; p_start: string; p_end: string }
+        Returns: { id: string; name: string; subject: string; status: string; run_at: string; sent: number; opened: number; clicked: number }[]
+      }
+      email_click_paths: {
+        Args: { p_company: string; p_campaign: string }
+        Returns: { destination: string; clicks: number; contacts: number }[]
+      }
+      flow_step_results: {
+        Args: { p_company: string; p_flow: string }
+        Returns: { node_id: string; ok: number; errors: number; skipped: number }[]
+      }
+      email_click_outcomes: {
+        Args: { p_company: string; p_campaign: string }
+        Returns: Json
+      }
       get_email_campaign_recipients: {
         Args: {
           p_campaign_id: string
@@ -167370,6 +167441,18 @@ export type Database = {
         }
         Returns: Json
       }
+      listino_da_ricezione: {
+        Args: {
+          p_company: string
+          p_documento: string
+          p_dopo?: string | null
+          p_fonte: string
+          p_impronta?: string | null
+          p_riga?: string | null
+          p_tipo: string
+        }
+        Returns: Json
+      }
       listino_modello_installa: {
         Args: {
           p_company_id: string
@@ -168433,6 +168516,20 @@ export type Database = {
           p_riga: string
         }
         Returns: Json
+      }
+      costi_fase_ddt_diretto: {
+        Args: { p_order_id: string }
+        Returns: { acquisto: string; quantita: number; importo: number }[]
+      }
+      saldi_materiali_cantiere: {
+        Args: { p_order_id: string }
+        Returns: {
+          riga: string
+          consegnati: number
+          usati: number
+          rientrati: number
+          disponibili: number | null
+        }[]
       }
       materiali_da_regolarizzare: {
         Args: { p_order_id: string }
@@ -172256,6 +172353,50 @@ export type Database = {
       }
       scadenzario_fonti: {
         Args: { p_company_id: string }
+        Returns: {
+          alert_days_before: number | null
+          alert_sent_at: string | null
+          amount: number
+          auto_source: string | null
+          company_id: string
+          contact_id: string | null
+          cost_id: string | null
+          created_at: string
+          created_by: string | null
+          description: string
+          direction: string | null
+          due_date: string
+          email_documento_estratto_id: string | null
+          email_id: string | null
+          id: string
+          invoice_id: string | null
+          is_auto_generated: boolean | null
+          is_previsionale: boolean
+          is_recurring: boolean
+          notes: string | null
+          order_id: string | null
+          order_item_id: string | null
+          paid_amount: number
+          paid_date: string | null
+          payment_method: string | null
+          prima_nota_entry_id: string | null
+          rata_numero: number | null
+          recurrence_rule: string | null
+          status: string
+          supplier_id: string | null
+          ticket_id: string | null
+          tipo: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "scadenze"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      scadenzario_fonti_cartella: {
+        Args: { p_company_id: string; p_cartella: string }
         Returns: {
           alert_days_before: number | null
           alert_sent_at: string | null
@@ -176964,6 +177105,10 @@ export type Database = {
           p_request_id: string
         }
         Returns: Json
+      }
+      warehouse_salva_scheda_articolo: {
+        Args: { p_company_id: string; p_id: string; p_articolo: Json; p_costo?: Json; p_vista?: Json }
+        Returns: string
       }
       warehouse_rettifica_giacenza: {
         Args: {

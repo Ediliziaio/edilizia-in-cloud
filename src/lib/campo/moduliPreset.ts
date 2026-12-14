@@ -85,6 +85,19 @@ export const PRESET_RAPPORTINO: PresetModulo[] = [
       campo("materiale_trasportato", "Materiale trasportato", "text"),
       campo("viaggi", "Viaggi", "number", { unita: "nr" }),
     ]) },
+  { id: "trasporti", nome: "Trasporti e consegne",
+    descrizione: "Registra il riferimento della consegna e chi ha ricevuto la merce. Mezzo e chilometri restano nel registro viaggi.",
+    schema: rapportino([
+      campo("riferimento_consegna", "Riferimento consegna", "text"),
+      campo("consegna_ricevuta_da", "Merce ricevuta da", "text"),
+    ]) },
+  { id: "manutenzioni", nome: "Manutenzione e assistenza",
+    descrizione: "Descrivi il guasto, il lavoro svolto e se serve un secondo intervento.",
+    schema: rapportino([
+      campo("guasto_rilevato", "Guasto rilevato", "textarea"),
+      campo("intervento_risolutivo", "Problema risolto", "boolean"),
+      campo("note_ritorno", "Note per il prossimo intervento", "textarea"),
+    ]) },
 ];
 
 export const PRESET_VERBALE: PresetModulo[] = [
