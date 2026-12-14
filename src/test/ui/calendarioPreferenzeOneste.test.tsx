@@ -87,11 +87,11 @@ describe("Preferenze del calendario Google", () => {
     expect(onSave.mock.calls[0][0].import_google_events_to_crm).toBe(false);
   });
 
-  it("nessun lettore per le due colonne: lo dice il codice della sincronizzazione", () => {
+  it("il motore oscura i titoli delle fasce e non crea contatti dagli invitati", () => {
     // La prova per cui sono uscite: se un giorno qualcuno le legge, questo test lo ricorda e il comando può tornare.
     for (const cartella of ["supabase/functions/google-calendar-sync/index.ts", "supabase/functions/google-calendar-auth/index.ts"]) {
       const codice = readFileSync(resolve(process.cwd(), cartella), "utf8");
-      expect(codice, cartella).not.toContain("event_privacy");
+      if (cartella.includes("calendar-sync")) expect(codice).toContain('hideTitles:settings?.event_privacy==="busy_only"');
       expect(codice, cartella).not.toContain("create_contacts_from_guests");
     }
   });

@@ -1,3 +1,4 @@
+import { teamCalendar } from "./team.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getPlatformSetting } from "../_shared/getPlatformSetting.ts";
 import { getEncryptionKey, encrypt, decrypt } from "../_shared/encryption.ts";
@@ -557,28 +558,20 @@ async function handleListCalendars(
     accessToken = r.accessToken;
   }
 
-  const calRes = await fetch(
-    "https://www.googleapis.com/calendar/v3/users/me/calendarList",
-    { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(15000) }
-  );
-
-  if (!calRes.ok) {
-    const errText = await calRes.text();
-    console.error("Google Calendar list failed:", errText);
-    return new Response(JSON.stringify({ error: "Failed to fetch calendars" }), {
-      status: 502,
-      headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
+  const calendars = [];
+  let pageToken: string | undefined;
+  do {
+    const url = new URL("https://www.googleapis.com/calendar/v3/users/me/calendarList");
+    url.searchParams.set("maxResults","250");
+    if (pageToken) url.searchParams.set("pageToken",pageToken);
+    const calRes = await fetch(url, {headers:{Authorization: `Bearer ${accessToken}`},signal:AbortSignal.timeout(15000)});
+    if (!calRes.ok) return respond({error:"Failed to fetch calendars"},502);
+    const page = await calRes.json();
+    for (const c of page.items ?? []) calendars.push({
+      id:c.id, summary:c.summary, primary:!!c.primary, backgroundColor:c.backgroundColor, accessRole:c.accessRole,
     });
-  }
-
-  const calData = await calRes.json();
-  const calendars = (calData.items || []).map((c: any) => ({
-    id: c.id,
-    summary: c.summary,
-    primary: c.primary || false,
-    backgroundColor: c.backgroundColor,
-    accessRole: c.accessRole,
-  }));
+    pageToken=page.nextPageToken;
+  } while (pageToken);
 
   return new Response(JSON.stringify({ calendars }), {
     headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
@@ -674,6 +667,9 @@ Deno.serve(async (req) => {
     }
 
     switch (action) {
+      case "team-overview":
+      case "team-save":
+        return await teamCalendar(req,admin,userId,companyId,body,id=>handleListCalendars(req,userId,companyId,id));
       case "start":
         return handleStart(req, userId, companyId);
       case "disconnect": {

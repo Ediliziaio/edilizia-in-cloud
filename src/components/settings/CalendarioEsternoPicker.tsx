@@ -44,7 +44,7 @@ export function CalendarioEsternoPicker({
   disabled?: boolean;
 }) {
   const t = useT();
-  const { data: caselle = [], isLoading: caricoCaselle } = useCaselleCalendario();
+  const { data: caselle = [], isLoading: caricoCaselle, isError: erroreCaselle } = useCaselleCalendario();
   // Nessun effect: finché l'utente non tocca la tendina vale la casella salvata
   // sul calendario, così aprendo un calendario già collegato si vede subito.
   const [sceltaUtente, setSceltaUtente] = useState<string | null>(null);
@@ -76,6 +76,7 @@ export function CalendarioEsternoPicker({
     ? [...calendari, { id: value.external_calendar_id, nome: value.external_calendar_name || t("Calendario collegato"), colore: null }]
     : calendari;
 
+  if (erroreCaselle) return <p role="alert">Account non verificabili. Riprova.</p>;
   if (!caricoCaselle && caselle.length === 0) {
     return (
       <p className="text-xs text-muted-foreground">
@@ -148,7 +149,7 @@ export function CalendarioEsternoPicker({
             </SelectTrigger>
             <SelectContent>
               {calendariVisibili.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
+                <SelectItem key={c.id} value={c.id} disabled={"scrivibile" in c && c.scrivibile === false}>
                   <span className="flex items-center gap-2">
                     <span
                       className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"

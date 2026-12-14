@@ -1,3 +1,4 @@
+import { TeamCalendars } from "@/components/integrations/TeamCalendars";
 import { cn } from "@/lib/utils";
 import { useCommercialCapabilities } from "@/hooks/useCommercialAccess";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
@@ -169,6 +170,7 @@ export default function MarketingCalendarsConfig() {
   // selezionabile fino al ricaricamento.
   const invalidaCalendari = () => {
     for (const chiave of [
+      "team-calendars",
       "marketing-calendars",
       "marketing-calendars-con-orari",
       "appointment-calendars",
@@ -1281,26 +1283,20 @@ export default function MarketingCalendarsConfig() {
             proprie connessioni o quelle di tutti. */}
         <TabsContent value="connections" className="space-y-8">
           <section className="space-y-3">
-            <div>
-              <h2 className="text-sm font-semibold">{t("Il tuo account")}</h2>
-              <p className="text-xs text-muted-foreground">
-                {t("Vale solo per te: collega qui il calendario dove vuoi ricevere i tuoi appuntamenti. Ogni persona del team collega il proprio dal suo profilo.")}
-              </p>
-            </div>
-            <GoogleCalendarConnectionTab />
-            <OutlookCalendarConnectionTab />
-            <AppleCalendarConnectionTab />
+            <h2 className="text-sm font-semibold">{t("Tutta l'azienda")}</h2>
+            {canManageCalendars ? <TeamCalendars canEdit={canConfigureCalendar} edit={id => {
+              const cal = calendars.find(c => c.id === id);
+              if (cal) { setWizardCreate(false); setEditingCalendar(cal); setDialogOpen(true); }
+            }}/> : <CompanyCalendarsOverview />}
           </section>
-
-          <section className="space-y-3">
-            <div>
-              <h2 className="text-sm font-semibold">{t("Tutta l'azienda")}</h2>
-              <p className="text-xs text-muted-foreground">
-                {t("Chi ha collegato un account, con quale indirizzo, quando ha sincronizzato l'ultima volta e quali calendari del gestionale ci scrivono dentro.")}
-              </p>
+          <details className="rounded-lg border p-4" open={!canManageCalendars}>
+            <summary className="cursor-pointer text-sm font-semibold">{t("Il tuo account")}</summary>
+            <div className="mt-4 space-y-3">
+              <GoogleCalendarConnectionTab />
+              <OutlookCalendarConnectionTab />
+              <AppleCalendarConnectionTab />
             </div>
-            <CompanyCalendarsOverview />
-          </section>
+          </details>
         </TabsContent>
       </Tabs>
 

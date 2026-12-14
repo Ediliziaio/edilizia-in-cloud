@@ -194,3 +194,11 @@ describe("busy slot reconciliation without redundant writes", () => {
     expect(calendarMidnight("2026-02-30","Europe/Rome")).toBeNull();
   });
 });
+
+it("oscura il titolo senza riscrivere ogni volta la stessa fascia",async()=>{
+  const db=database([slot()]);
+  const privateScope={...scope,hideTitles:true};
+  expect((await syncGoogleBusySlots(db,privateScope,google([event()]))).written).toBe(1);
+  expect(db.rows[0].summary).toBeNull();
+  expect((await syncGoogleBusySlots(db,privateScope,google([event()]))).written).toBe(0);
+});

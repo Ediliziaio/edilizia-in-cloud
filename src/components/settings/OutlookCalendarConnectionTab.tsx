@@ -126,6 +126,7 @@ export default function OutlookCalendarConnectionTab() {
       if (!data || data.source !== "outlook-calendar-oauth") return;
       if (data.status === "ok") {
         toast.success(t("Outlook Calendar collegato"));
+        void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
         queryClient.invalidateQueries({ queryKey: ["outlook-calendar-connection"] });
         // Prima sync subito: senza, dopo il collegamento il calendario restava
         // vuoto finche' qualcuno non premeva "Sincronizza".
@@ -183,6 +184,7 @@ export default function OutlookCalendarConnectionTab() {
     },
     onSuccess: (data) => {
       toast.success(t("Sincronizzazione completata: {n} eventi", { n: data?.synced ?? 0 }));
+      void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["outlook-calendar-connection"] });
       setSyncing(false);
     },
@@ -213,6 +215,7 @@ export default function OutlookCalendarConnectionTab() {
       if (error) throw error;
     },
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["outlook-calendar-connection"] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -234,6 +237,7 @@ export default function OutlookCalendarConnectionTab() {
     },
     onSuccess: () => {
       toast.success(t("Outlook Calendar scollegato"));
+      void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["outlook-calendar-connection"] });
       setDisconnectOpen(false);
     },

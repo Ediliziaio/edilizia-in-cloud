@@ -24,19 +24,21 @@ const DEFAULT_PREFS: UserCalendarPrefs = {
   block_busy_slots: true,
 };
 
-export function useUserCalendarPrefs(userId: string | undefined) {
+export function useUserCalendarPrefs(userId: string | undefined, companyId: string | undefined) {
   return useQuery({
-    queryKey: ["user-calendar-prefs", userId],
+    queryKey: ["user-calendar-prefs", userId, companyId],
     queryFn: async (): Promise<UserCalendarPrefs> => {
-      if (!userId) return DEFAULT_PREFS;
-      const { data } = await supabase
+      if (!userId || !companyId) return DEFAULT_PREFS;
+      const { data, error } = await supabase
         .from("user_calendar_preferences")
         .select("id, sync_enabled, sync_direction, default_calendar_id, default_calendar_name, buffer_before_min, buffer_after_min, block_busy_slots")
+        .eq("company_id", companyId)
         .eq("user_id", userId)
         .maybeSingle();
+      if (error) throw error;
       return (data as unknown as UserCalendarPrefs) || DEFAULT_PREFS;
     },
-    enabled: !!userId,
+    enabled: !!userId && !!companyId,
     staleTime: 5 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
   });
@@ -47,12 +49,13 @@ export function useGoogleCalendarConnection(userId: string | undefined, companyI
     queryKey: ["google-calendar-connection", companyId, userId],
     queryFn: async () => {
       if (!companyId || !userId) return null;
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("google_calendar_connections")
         .select("id, status, google_account_email, updated_at")
         .eq("company_id", companyId)
         .eq("user_id", userId)
         .maybeSingle();
+      if (error) throw error;
       return data;
     },
     enabled: !!companyId && !!userId,
