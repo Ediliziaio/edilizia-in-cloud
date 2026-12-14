@@ -35,7 +35,7 @@ it("riapre le 473 proposte, conserva unità e modello e rifiuta lo scambio di az
         "utf8",
       ),
     );
-    await db.exec(readFileSync("supabase/migrations/20291214200007_servizi_modelli_rst.sql", "utf8"));
+    await db.exec(readFileSync("supabase/migrations/20291214210101_servizi_modelli_rst.sql", "utf8"));
     expect(new Set(specialita.map((s) => s.id)).size).toBe(473);
     for (const s of specialita) {
       const t = createFullRstTemplate(
@@ -80,7 +80,7 @@ it("imposta il solo computo alla creazione, lasciando intatte le aziende precede
       insert into companies values ('00000000-0000-0000-0000-000000000001');
       insert into company_modulo_preferenze select id,'area:sport',true from companies;
     `);
-    await db.exec(readFileSync("supabase/migrations/20291214200008_nuove_aziende_computo.sql","utf8"));
+    await db.exec(readFileSync("supabase/migrations/20291214210102_nuove_aziende_computo.sql","utf8"));
     await db.exec("insert into companies values ('00000000-0000-0000-0000-000000000002')");
     expect((await db.query("select right(company_id::text,1) as id, modulo_slug, visibile from company_modulo_preferenze order by company_id")).rows).toEqual([
       {id:"1",modulo_slug:"area:sport",visibile:true},

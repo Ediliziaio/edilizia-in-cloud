@@ -1,3 +1,4 @@
+import { settoriServizi } from "./settoriServizi";
 import { isSpeciale, specialita, specializzazione, type IdIntervento } from "@/lib/moduli-vendita/settori";
 import { contenutoSettore, esempioSettore } from "./settoriEditorial";
 import { esempiSport } from "./sportEsempi";
@@ -57,7 +58,7 @@ export function createFullRstTemplate(base: RstTemplatePdf, id: FullRstModuleId)
     cover_title: c.title, cover_subtitle: c.subtitle, cover_image_url: c.cover,
     pdf_cover_hero: null, pdf_cover_subhero: null, pdf_cover_subhero_template: null,
     pdf_cover_eyebrow: c.eyebrow, pdf_cover_image_url: c.cover,
-    pdf_cover_bg_color: "#263638", pdf_cover_text_color: "#ffffff", pdf_cover_overlay_opacity: 74,
+    pdf_cover_bg_color: "#263638", pdf_cover_text_color: "#ffffff", pdf_cover_overlay_opacity: settoriServizi.some(a => a.id === specializzazione(id)?.area.id) ? 32 : 74,
     pdf_cover_overlay_style: "gradient", pdf_cover_text_align: "left", pdf_cover_text_vertical: "bottom",
     pdf_cover_title_size: 36, pdf_cover_subtitle_size: 13, pdf_cover_eyebrow_size: 10,
     pdf_cover_show_decoration: false, pdf_cover_decoration_style: "none", pdf_cover_show_client_card: true,

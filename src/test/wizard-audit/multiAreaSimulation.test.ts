@@ -46,6 +46,7 @@ type Work = [
   price: number,
 ];
 const specialistAreas = [
+  "trasporti", "subappalti", "florovivaismo", "verde-ciclico", "noli", "igiene", "spurghi", "recupero", "bonifiche", "terra", "stabili", "impianti-fabbrica", "urgenze", "rurale", "memoriali", "segnaletica", "urbano", "officina", "interni-legno", "tecnici",
   "sport", "costruzioni", "scavi", "industria", "metallo", "legno", "strade", "risanamento",
   "condomini", "strutture", "ponteggi", "antincendio", "ascensori", "falegnameria", "pulizie", "studi",
 ];
@@ -195,7 +196,7 @@ const operation = (
   fields: Object.entries(data).map(([key, value]) => ({ key, value })),
 });
 
-it("covers all 30 actual sales areas, with dedicated technical scenarios for Serramenti and FV", () => {
+it("covers all 50 actual sales areas, with dedicated technical scenarios for Serramenti and FV", () => {
   expect(
     [...cases.map((c) => c.area), "serramenti", "fotovoltaico"].sort(),
   ).toEqual(SALES_AREAS.map((a) => a.id).sort());

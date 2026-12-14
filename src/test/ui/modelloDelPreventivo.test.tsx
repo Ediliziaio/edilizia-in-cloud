@@ -96,7 +96,7 @@ describe("il modello del preventivo", () => {
     expect(interventiPerTipo("ristrutturazione", "ristrutturazione_completa")[0].id).toBe("completa");
     const altro = interventiPerTipo("ristrutturazione", "altro").map((i) => i.id);
     expect(altro[0]).toBe("computo");
-    expect(altro).toHaveLength(152);
+    expect(altro).toHaveLength(492);
     expect([...altro].sort()).toEqual(["computo", ...sports.map(s => s.id), ...specialita.map(s => s.id)].sort());
     expect(interventiPerTipo("bagni", null).length).toBeGreaterThan(1);
   });
