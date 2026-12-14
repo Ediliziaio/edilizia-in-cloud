@@ -237,7 +237,10 @@ async function pullBusySlots(userId: string, companyId: string, giro?: LettureGi
   const timeMin = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
   const timeMax = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000).toISOString();
 
-  const result = await syncGoogleBusySlots(admin, { companyId, userId,connectionId:conn.id, hideTitles:settings?.event_privacy==="busy_only", calendarIds, accessToken, timeMin, timeMax });
+  const result = await syncGoogleBusySlots(admin, {
+    companyId, userId, connectionId: conn.id, hideTitles: settings?.event_privacy === "busy_only",
+    calendarIds, accessToken, timeMin, timeMax,
+  });
   if (result.failedCalendars.length > 0) {
     return json({ ...result, error: "Sincronizzazione incompleta: conservati gli impegni dei calendari non verificati" }, 502);
   }

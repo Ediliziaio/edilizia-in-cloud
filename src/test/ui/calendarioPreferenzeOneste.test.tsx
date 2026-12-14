@@ -91,7 +91,7 @@ describe("Preferenze del calendario Google", () => {
     // La prova per cui sono uscite: se un giorno qualcuno le legge, questo test lo ricorda e il comando può tornare.
     for (const cartella of ["supabase/functions/google-calendar-sync/index.ts", "supabase/functions/google-calendar-auth/index.ts"]) {
       const codice = readFileSync(resolve(process.cwd(), cartella), "utf8");
-      if (cartella.includes("calendar-sync")) expect(codice).toContain('hideTitles:settings?.event_privacy==="busy_only"');
+      if (cartella.includes("calendar-sync")) expect(codice).toContain('hideTitles: settings?.event_privacy === "busy_only"');
       expect(codice, cartella).not.toContain("create_contacts_from_guests");
     }
   });

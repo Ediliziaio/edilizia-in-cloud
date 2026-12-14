@@ -357,6 +357,10 @@ function Account(
           },
         },
       );
+      if (error?.context?.status === 409 && op === "save") {
+        await refresh();
+        throw new Error("Preferenze modificate altrove. Chiudi e riapri per verificare i nuovi valori.");
+      }
       if (
         error || data?.error || data?.skipped || (op === "save" && !data?.saved)
       ) throw new Error("Operazione non confermata");
@@ -572,8 +576,7 @@ function Account(
             </p>
             {action.isError && (
               <p role="alert">
-                Operazione non confermata. Verifica i permessi e ricarica prima
-                di riprovare.
+                {action.error.message.startsWith("Preferenze modificate") ? action.error.message : "Operazione non confermata. Verifica i permessi e ricarica prima di riprovare."}
               </p>
             )}
             <div className="flex flex-wrap gap-2 border-t pt-4">
