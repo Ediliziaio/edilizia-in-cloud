@@ -86,18 +86,24 @@ end;
 $function$;
 
 -- La lettura: il netto esce dalla stessa funzione che dà già il lordo, con gli stessi controlli.
--- I corpi sono due (con e senza restrizioni per risorsa): si aggiunge la stessa riga a entrambi.
+-- I corpi stanno in funzioni il cui nome porta un numero interno, diverso da un database all'altro
+-- (20290801124900): si cercano per contenuto, mai per nome.
 do $netto$
 declare
   f regprocedure;
   d text;
+  trovate int := 0;
   ancora constant text := '''stipendio_lordo'', v_e.gross_salary,';
 begin
-  foreach f in array array['private.commercial_raw_rpc_746438(uuid)', 'private.commercial_rls_rpc_746438(uuid)']::regprocedure[] loop
+  for f in
+    select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname in ('public', 'private') and position(ancora in p.prosrc) > 0
+  loop
+    trovate := trovate + 1;
     d := pg_get_functiondef(f);
     if position('stipendio_netto' in d) > 0 then continue; end if;
-    if position(ancora in d) = 0 then raise exception 'Riga del lordo non trovata in %', f; end if;
     execute replace(d, ancora, ancora || ' ''stipendio_netto'', nullif(v_e.net_salary, 0),');
   end loop;
+  if trovate = 0 then raise exception 'Lettura del costo della persona non trovata'; end if;
 end
 $netto$;
