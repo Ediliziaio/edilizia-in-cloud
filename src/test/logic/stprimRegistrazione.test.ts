@@ -47,7 +47,12 @@ begin
  return '{}';end $$;`)
 for(const r of data.paghe)await db.query("insert into hr_cedolini values(auth.uid(),2026,9,'emesso',$1,$2,$3,$4,$5)",[r.lordo,r.ritenute_irpef,r.contributi_dipendente,r.contributi_datore,r.netto])
 for(const a of data.righe)await db.query("insert into f24_versamenti_righe values(auth.uid(),auth.uid(),$6,9,$1,$2,$3,$4,$5)",[...a,['3802','3848'].includes(String(a[1]))?2025:2026])
-await db.exec(txt('supabase/migrations/20291214174000_stprim_paghe.sql'))
+const migration = txt('supabase/migrations/20291214174000_stprim_paghe.sql')
+await db.exec(migration)
+const generator = "select pg_get_functiondef('public.contabilita_genera_da_documenti(uuid,integer,uuid)'::regprocedure) as body"
+const first = await db.query(generator)
+await db.exec(migration)
+assert.deepEqual((await db.query(generator)).rows, first.rows)
 const call=async (ok=true,docu=doc,company=c)=>(await db.query<{val: {centesimi:number}[]}>("select paghe_conferma_stprim($1,auth.uid(),repeat('a',64),$2,$3) val",[company,docu,ok])).rows[0].val
 await assert.rejects(call(true,doc,'00000000-0000-0000-0000-000000000002'),/Accesso negato/)
 const preview=await call(false)

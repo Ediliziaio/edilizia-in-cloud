@@ -1,5 +1,5 @@
 -- Permesso paghe_prospetti: archivio interno, solo RPC di amministratori con scrittura contabile.
-CREATE TABLE public.paghe_prospetti (
+CREATE TABLE IF NOT EXISTS public.paghe_prospetti (
  company_id uuid NOT NULL REFERENCES public.companies(id),
  origine_id uuid NOT NULL,
  versamento_id uuid NOT NULL REFERENCES public.f24_versamenti(id),
@@ -16,7 +16,7 @@ ALTER TABLE public.paghe_prospetti ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.paghe_prospetti FROM PUBLIC, anon, authenticated;
 
 -- L'aggiornamento periodico non deve ripristinare il riepilogo dei soli cedolini.
-CREATE FUNCTION public.paghe_righe_confermate(c uuid, o uuid, base jsonb)
+CREATE OR REPLACE FUNCTION public.paghe_righe_confermate(c uuid, o uuid, base jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE p public.paghe_prospetti;
 BEGIN
@@ -36,19 +36,22 @@ GRANT EXECUTE ON FUNCTION public.paghe_righe_confermate(uuid,uuid,jsonb) TO auth
 DO $patch$
 DECLARE f text; originale text; n int:=0;
  ancora text:='-- Il mese si registra una volta';
+ innesto text:='v_righe := public.paghe_righe_confermate(p_company,e.id,v_righe); ';
 BEGIN
  FOREACH f IN ARRAY ARRAY['private.commercial_raw_rpc_1159044','private.commercial_rls_rpc_1159044',
    'private.fattura_conto_generale_genera','public.contabilita_genera_da_documenti'] LOOP
    originale:=pg_get_functiondef(to_regprocedure(f||'(uuid,integer,uuid)'));
    IF originale IS NULL OR (f LIKE 'public.%' AND strpos(originale,'v_cedolini')=0) THEN CONTINUE; END IF;
    IF cardinality(string_to_array(originale,ancora))<>2 THEN RAISE EXCEPTION 'Generatore non riconosciuto %',f; END IF;
-   EXECUTE replace(originale,ancora,'v_righe := public.paghe_righe_confermate(p_company,e.id,v_righe); '||ancora);
+   IF strpos(originale,innesto||ancora)=0 THEN
+     EXECUTE replace(originale,ancora,innesto||ancora);
+   END IF;
    n:=n+1;
  END LOOP;
  IF n=0 THEN RAISE EXCEPTION 'Generatore paghe assente'; END IF;
 END $patch$;
 
-CREATE FUNCTION public.paghe_conferma_stprim(p_company uuid,p_f24 uuid,p_hash text,p_dati jsonb,p_conferma boolean DEFAULT false)
+CREATE OR REPLACE FUNCTION public.paghe_conferma_stprim(p_company uuid,p_f24 uuid,p_hash text,p_dati jsonb,p_conferma boolean DEFAULT false)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE f public.f24_versamenti; mese date; v_origine uuid; k jsonb; h record; base jsonb; v jsonb; righe jsonb:='[]';
  vecchia public.contabilita_scritture; esistente public.paghe_prospetti; x record; valori jsonb; saldo numeric:=0;
