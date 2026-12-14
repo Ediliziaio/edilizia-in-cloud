@@ -228,6 +228,15 @@ describe("Ripresa delle pagine bancarie", () => {
     expect(JSON.stringify((await db.pg.query("select error_message from bank_sync_logs")).rows)).not.toContain("dato riservato");
     expect((await db.pg.query<{error_message:string|null}>("select error_message from bank_connections")).rows[0].error_message).not.toBeNull();
   });
+  it("nessun nuovo movimento con storico disponibile non genera l'avviso di conto vuoto", async () => {
+    await preparaConto();
+    fetcher.mockResolvedValueOnce(Response.json({ complete:true, transactions:[movimento("storico")] }))
+      .mockImplementation(async () => Response.json({ complete:true, transactions:[] }));
+    expect((await request({action:"sync"})).status).toBe(200);
+    expect((await db.pg.query("select id from bank_transactions")).rows).toHaveLength(1);
+    expect((await request({action:"sync"})).status).toBe(200);
+    expect((await db.pg.query("select status from bank_sync_logs")).rows).toEqual([{status:"success"},{status:"success"}]);
+  });
   it("una sincronizzazione che non porta niente resta distinguibile da una riuscita", async () => {
     await preparaConto();
     fetcher.mockImplementation(async () => Response.json({ complete: true, transactions: [] }));

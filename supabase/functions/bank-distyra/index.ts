@@ -589,13 +589,15 @@ serveConMetricheRapida("bank-distyra", async (req) => {
       const {error:syncError}=await admin.from("bank_connections").update({ last_sync_at: new Date().toISOString(), error_message:null }).eq("id", conn.id).eq("company_id",companyId);
       if(syncError) throw new Error("Movimenti salvati, ma aggiornamento dello stato non riuscito");
       if (registroSync) {
-        // `empty` non e' un errore, ma non e' nemmeno un successo da dimenticare: e' un
-        // giro andato a buon fine che non ha portato niente, ed e' quello che il canarino
-        // guarda per dire «collegato da giorni e ancora zero movimenti».
-        const { count, error: erroreConteggio } = await admin.from("bank_transactions").select("id", { count: "exact", head: true })
-          .eq("company_id", companyId).in("account_id", [...perConto.values()]);
+        // Solo una lettura riuscita e senza righe conferma l'assenza di storico.
+        let vuoto = false;
+        if (scritti === 0) {
+          const { data: storico, error } = await admin.from("bank_transactions")
+            .select("id").eq("company_id", companyId).in("account_id", [...perConto.values()]).limit(1);
+          vuoto = !error && storico?.length === 0;
+        }
         await admin.from("bank_sync_logs").update({
-          status: scritti > 0 || erroreConteggio || count !== 0 ? "success" : "empty",
+          status: vuoto ? "empty" : "success",
           transactions_fetched: scritti, accounts_synced: perConto.size,
           completed_at: new Date().toISOString(),
         }).eq("id", registroSync);
