@@ -73690,6 +73690,5 @@ const dizionario: Dizionario = {
   "Apri un settore e seleziona la stella sulla copertina.": "Hap një sektor dhe zgjidh yllin në kopertinë.",
   "Identità aziendale": "Identiteti i kompanisë",
   "Il modello dell'area resta invariato.": "Modeli i sektorit mbetet i pandryshuar.",
-  " · Fuori distinta": " · Jashtë listës së pagesave",
 };
 export default dizionario;

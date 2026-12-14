@@ -73401,6 +73401,5 @@ const dizionario: Dizionario = {
   "Impossibile aprire il PDF. Riprova.": "No se puede abrir el PDF. Reintenta.",
   "Identità aziendale": "Identidad de la empresa",
   "Il modello dell'area resta invariato.": "La plantilla del área no cambia.",
-  " · Fuori distinta": " · Fuera de la remesa",
 };
 export default dizionario;
