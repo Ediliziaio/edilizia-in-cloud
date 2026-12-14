@@ -118,22 +118,52 @@ const categoryChoices = [
   "Bancario",
   "Entrata",
 ];
-export default function TransactionsFeed({
-  companyId,
-  refreshKey = 0,
-  mode = "all",
-}: {
+type FeedProps = {
   companyId: string;
   refreshKey?: number;
   mode?: "all" | "reconcile";
-}) {
+};
+
+function savedColumns(key: string): Column[] {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+    return Array.isArray(raw)
+      ? raw.filter((k): k is Column => typeof k === "string" && Object.hasOwn(columns, k))
+      : defaults;
+  } catch {
+    return defaults;
+  }
+}
+
+export default function TransactionsFeed(props: FeedProps) {
+  const { user } = useAuth();
+  const scope = JSON.stringify([props.companyId, user?.id]);
+  const [params, setParams] = useSearchParams();
+  const [initialScope] = useState(scope);
+  useEffect(() => {
+    if (initialScope !== scope && params.has("movimento")) {
+      const next = new URLSearchParams(params);
+      next.delete("movimento");
+      setParams(next, { replace: true });
+    }
+  }, [scope, initialScope, params, setParams]);
+
+  // Il cambio di azienda o di utente chiude anche selezioni ed esportazioni pendenti.
+  return <ScopedFeed key={scope} {...props} initialMovement={initialScope === scope ? params.get("movimento") : null} />;
+}
+
+function ScopedFeed({
+  companyId,
+  refreshKey = 0,
+  mode = "all",
+  initialMovement,
+}: FeedProps & { initialMovement: string | null }) {
   const tr = useT();
   const perms = usePermissions();
   const { user } = useAuth();
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
   const [speseBancarie, setSpeseBancarie] = useState(false);
-  const previousCompany = useRef(companyId);
   const until = params.get("apertiAl");
   const [filters, setFilters] = useState<BankFilters>(() =>
     mode==="reconcile" && until && /^\d{4}-\d{2}-\d{2}$/.test(until)
@@ -152,46 +182,12 @@ export default function TransactionsFeed({
   const [reconciling, setReconciling] = useState(false);
   // «Fai lo stesso per i simili» (lotto D): la conferma in blocco si apre solo su questi movimenti.
   const [simili, setSimili] = useState<string[] | null>(null);
-  const [selected, setSelected] = useState<string | null>(() =>
-    params.get("movimento"),
-  );
+  const [selected, setSelected] = useState(initialMovement);
   const [detailSection, setDetailSection] = useState<BankDetailSection>();
   // v2 (14/11/2026): la colonna Categoria è diventata di serie; le scelte salvate
   // prima non la contenevano e l'avrebbero tenuta nascosta.
   const prefKey = `eic:bank-columns:v2:${user?.id ?? "user"}:${companyId}`;
-  const [visible, setVisible] = useState<Column[]>(defaults);
-  useEffect(() => {
-    try {
-      const raw = JSON.parse(localStorage.getItem(prefKey) ?? "null");
-      setVisible(
-        Array.isArray(raw)
-          ? raw.filter(
-              (k): k is Column => typeof k === "string" && k in columns,
-            )
-          : defaults,
-      );
-    } catch {
-      setVisible(defaults);
-    }
-  }, [prefKey]);
-  useEffect(() => {
-    setPage(0);
-    if (previousCompany.current !== companyId) {
-      previousCompany.current = companyId;
-      setSelected(null);
-      setDetailSection(undefined);
-      setSearch("");
-      setFilters({
-        ...EMPTY_BANK_FILTERS,
-        state: mode === "reconcile" ? "work" : "all",
-      });
-      if (params.has("movimento")) {
-        const next = new URLSearchParams(params);
-        next.delete("movimento");
-        setParams(next, { replace: true });
-      }
-    } else setSelected(params.get("movimento"));
-  }, [companyId]);
+  const [visible, setVisible] = useState<Column[]>(() => savedColumns(prefKey));
   useEffect(() => {
     if (filters.search === search) return;
     const t = setTimeout(() => {

@@ -130,6 +130,19 @@ beforeEach(() => {
   });
 });
 describe("popup e registro dei movimenti", () => {
+  it("isola le colonne per azienda quando si cambia contesto senza ricaricare", async () => {
+    const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+    const feed = (id: string) => <MemoryRouter><QueryClientProvider client={client}>
+      <TransactionsFeed companyId={id} />
+    </QueryClientProvider></MemoryRouter>;
+    localStorage.setItem("eic:bank-columns:v2:user:company", JSON.stringify(["notes"]));
+    localStorage.setItem("eic:bank-columns:v2:user:other", JSON.stringify(["value_date"]));
+    const page = render(feed("company"));
+    expect(await screen.findByRole("columnheader",{name:"Note interne"})).toBeInTheDocument();
+    page.rerender(feed("other"));
+    expect(await screen.findByRole("columnheader",{name:"Data valuta"})).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader",{name:"Note interne"})).not.toBeInTheDocument();
+  });
   it("mantiene la causale originale, anche se somiglia a un codice tecnico", () => {
     expect(bankCausale({ description: "sepa_credit_transfer" })).toBe(
       "sepa_credit_transfer",
