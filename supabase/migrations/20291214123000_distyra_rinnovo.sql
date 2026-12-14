@@ -5,6 +5,7 @@ create table public.distyra_renewals (
   provider_id text not null,
   account_ids jsonb not null,
   requested_at timestamptz,
+  expected_id text,
   bank_id text,
   bank_name text,
   primary key(company_id,connection_id,provider_id)
@@ -40,7 +41,7 @@ begin
   if changed<>n then raise exception 'Incomplete update'; end if;
   update public.bank_connections set status='linked',provider_connection_id=p_new,expires_at=p_expiry,error_message=null,
     accounts_count=n where company_id=p_company and id=p_conn;
-  update public.distyra_renewals set provider_id=p_new,account_ids=p_accounts,requested_at=null
+  update public.distyra_renewals set provider_id=p_new,account_ids=p_accounts,requested_at=null,expected_id=null
     where company_id=p_company and connection_id=p_conn and provider_id=p_old;
   return n;
 end $$;

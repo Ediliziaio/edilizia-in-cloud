@@ -1,3 +1,5 @@
+import { BankConsentScreen } from "./BankConsentScreen";
+import { isNative } from "@/lib/mobile/platform";
 /** Collegamento, recupero e sincronizzazione dei conti tramite Distyra. */
 import BankAccountSelection from "@/components/tesoreria/BankAccountSelection";
 import { useEffect, useRef, useState } from "react";
@@ -122,11 +124,17 @@ export default function BankConnectionsCard({
   const qc = useQueryClient();
   const [connecting, setConnecting] = useState(false);
   const [renewBank, setRenewBank] = useState<BankConnection | null>(null);
-  useEffect(() => {
-    const reset = () => setConnecting(false);
-    window.addEventListener("pageshow",reset);
-    return () => window.removeEventListener("pageshow",reset);
-  },[]);
+  const [starting,setStarting]=useState(false);
+  const [external,setExternal]=useState<{url:string;id:string;renewal:boolean;company:string}|null>(null);
+  const startingRef=useRef(false);
+  const currentCompany=useRef(companyId);
+  useEffect(()=>{
+    currentCompany.current=companyId;
+    setStarting(false);
+    setRenewBank(null);
+    setExternal(null);
+    return ()=>{currentCompany.current=null;};
+  },[companyId]);
   const [syncingId, setSyncingId] = useState<string | null>(null);
   const [daRimuovere, scegli] = useState<BankConnection | null>(null);
   const tentativo = daRimuovere?.status === "pending";
@@ -203,24 +211,39 @@ export default function BankConnectionsCard({
   if (permsLoading) return null;
   if (!canViewTesoreria) return null;
 
-  // Il server crea il link ospitato; qui si controlla solo che l'indirizzo sia davvero suo.
   async function collegaConDistyra(bank?: BankConnection) {
-    if (connecting) return;
+    if (startingRef.current || !companyId || !canEditSettingsIntegrations || !canViewBankBalances) return;
+    startingRef.current=true;
     setConnecting(true);
     try {
-      const data = await invokeDistyra(companyId, bank ? {action:"renew", connection_id:bank.id} : { action: "start-link" });
-      if (!validDistyraUrl(data?.url)) throw new Error("Il servizio non ha restituito un indirizzo di collegamento valido.");
-      if (companyId && data.connection_id) ricordaTentativo(companyId, data.connection_id, !!bank);
-      window.location.href = data.url;
+      const data = await invokeDistyra(companyId, bank ? {action:"renew", connection_id:bank.id,screen:"v1"} : {action:"start-link"});
+      if (currentCompany.current!==companyId) return;
+      if (!validDistyraUrl(data?.url,data?.direct===true) || !data.connection_id)
+        throw new Error("Il servizio non ha restituito un indirizzo di collegamento valido.");
+      setStarting(false);
+      setRenewBank(null);
+      const standalone = window.matchMedia?.("(display-mode: standalone)").matches ||
+        (navigator as Navigator & {standalone?:boolean}).standalone || window.top!==window.self;
+      if (standalone && !isNative) {
+        // Un vero clic su un link fuori dallo scope della PWA, senza popup asincrono.
+        setExternal({url:data.url,id:data.connection_id,company:companyId,renewal:!!bank});
+      } else {
+        // Capacitor delega le navigazioni esterne al sistema (ACTION_VIEW / UIApplication.open).
+        ricordaTentativo(companyId, data.connection_id, !!bank);
+        window.location.assign(data.url);
+      }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : tr("Collegamento non avviato"));
+      if (currentCompany.current===companyId) toast.error(e instanceof Error ? e.message : tr("Collegamento non avviato"));
+    } finally {
+      startingRef.current=false;
       setConnecting(false);
+      void qc.invalidateQueries({queryKey:["bank-connections",companyId]});
     }
   }
 
   // Un unico canale attivo per tutti i pulsanti: Distyra.
   const pulsanteCollega = (
-    <Button size="sm" onClick={() => void collegaConDistyra()} disabled={connecting || !canEditSettingsIntegrations || !canViewBankBalances} className="shrink-0">
+    <Button size="sm" onClick={() => setStarting(true)} disabled={connecting || !canEditSettingsIntegrations || !canViewBankBalances} className="shrink-0">
       <Plus className="h-4 w-4 mr-1" /> {tr("Collega conto")}
     </Button>
   );
@@ -303,21 +326,26 @@ export default function BankConnectionsCard({
 
   const dialoghi = (
     <>
-      <AlertDialog open={!!renewBank} onOpenChange={open=>{if (!open) setRenewBank(null);}}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{tr("Rinnova consenso")} · {renewBank?.institution_name}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {tr("Su Distyra scegli la stessa banca e gli stessi conti. Dopo la conferma tornerai in Tesoreria. Il rinnovo può comportare un costo.")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{tr("Annulla")}</AlertDialogCancel>
-            <AlertDialogAction disabled={connecting || !canEditSettingsIntegrations || !canViewBankBalances}
-              onClick={()=>{if (renewBank) void collegaConDistyra(renewBank);}}>{tr("Continua")}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {(starting || renewBank) && <BankConsentScreen bank={renewBank?.institution_name ?? undefined}
+        busy={connecting} retry={starting && connections.some(c=>c.status==="pending")}
+        onClose={()=>{setStarting(false);setRenewBank(null);}}
+        onContinue={()=>void collegaConDistyra(renewBank ?? undefined)} />}
+      {external && external.company===companyId && canEditSettingsIntegrations && canViewBankBalances &&
+        <AlertDialog open onOpenChange={open=>{if(!open)setExternal(null);}}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Continua nel browser</AlertDialogTitle>
+              <AlertDialogDescription>Completa la procedura nella scheda esterna. Al rientro verificheremo il consenso. Se il browser non si apre, usa «Verifica collegamento» prima di riprovare.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{tr("Annulla")}</AlertDialogCancel>
+              <AlertDialogAction asChild>
+                <a href={external.url} target="_blank" rel="noopener noreferrer"
+                  onClick={()=>ricordaTentativo(external.company,external.id,external.renewal)}>Apri nel browser</a>
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>}
       <AlertDialog open={!!daRimuovere} onOpenChange={(o) => { if (!o && !disconnecting) scegli(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>

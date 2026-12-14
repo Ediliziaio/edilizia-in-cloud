@@ -37,7 +37,7 @@ const GIORNI_DI_SICUREZZA = 7;
 const ISTITUTO_IGNOTO = "distyra-da-scegliere";
 
 // Il link può essere usato più volte. Un tentativo recente non deve nascondere un consenso attivo.
-async function cercaConsenso(rif: string, id?: string | null, renewal?: { requested_at:string; bank_id:string|null; bank_name:string }) {
+async function cercaConsenso(rif: string, id?: string | null, renewal?: { requested_at:string; expected_id?:string|null; bank_id:string|null; bank_name:string }) {
   const filtro = new URLSearchParams({ external_ref: rif });
   let nome: string | null = null;
   for (let pagina=0; pagina<10; pagina++) {
@@ -53,7 +53,7 @@ async function cercaConsenso(rif: string, id?: string | null, renewal?: { reques
     nome ??= testo(recente?.aspsp_name);
     const attiva = elenco.connections.find((c: Record<string,unknown>) =>
       c.external_ref === rif && c.status === "active" && (!id || id === c.id)
-      && (!renewal || (Date.parse(String(c.created_at)) >= Date.parse(renewal.requested_at)
+      && (!renewal || ((renewal.expected_id ? c.id===renewal.expected_id : Date.parse(String(c.created_at)) >= Date.parse(renewal.requested_at))
         && (renewal.bank_id ? c.bank_id === renewal.bank_id : c.aspsp_name === renewal.bank_name))));
     if (attiva) return { attiva, nome };
     if (!elenco.next_cursor) return { attiva: null, nome };
@@ -197,6 +197,11 @@ serveConMetricheRapida("bank-distyra", async (req) => {
 
     // ── 1. Il link che il cliente apre per scegliere la banca ────────────────
     if (azione === "start-link") {
+      const recent = await admin.from("bank_connections").select("id")
+        .eq("company_id",companyId).eq("created_by",userId).eq("provider_slug",PROVIDER)
+        .eq("status","pending").gt("created_at",new Date(Date.now()-60000).toISOString()).limit(1);
+      if (recent.error) throw new Error("Impossibile controllare i tentativi in corso.");
+      if (recent.data?.length) return errorResponse("Collegamento già avviato. Usa Verifica collegamento oppure attendi un minuto prima di riprovare.",409,corsH);
       const nostroRif = crypto.randomUUID();
       const link = await distyra("/v1/connect/hosted-link", {
         method: "POST",
@@ -245,12 +250,14 @@ serveConMetricheRapida("bank-distyra", async (req) => {
       const old = conn.provider_connection_id;
       const scope = {company_id:companyId, connection_id:conn.id, provider_id:old};
       const {data: previous,error: readError} = old ? await admin.from("distyra_renewals")
-        .select("requested_at,bank_id,bank_name,account_ids").eq("company_id",companyId)
+        .select("requested_at,expected_id,bank_id,bank_name,account_ids").eq("company_id",companyId)
         .eq("connection_id",conn.id).eq("provider_id",old).maybeSingle() : {data:null,error:null};
       if (readError) throw new Error("Impossibile verificare il rinnovo.");
       if (azione === "renew") {
         if (!old || !/^[a-zA-Z0-9_-]+$/.test(old) || !["linked","expired","error"].includes(conn.status))
           return errorResponse("Collegamento non rinnovabile.",409,corsH);
+        if (previous?.requested_at && Date.now()-Date.parse(previous.requested_at)<60000)
+          return errorResponse("Rinnovo già avviato. Controlla il collegamento prima di riprovare.",409,corsH);
         const info = await distyra("/v1/connect/connections/"+old);
         if (info.id!==old || info.external_ref!==conn.auth_state || info.mode!=="end_user" ||
             !testo(info.aspsp_name) || !testo(info.country) || !["business","personal"].includes(String(info.psu_type)))
@@ -262,16 +269,43 @@ serveConMetricheRapida("bank-distyra", async (req) => {
             local.data.some(a=>!Object.values(ids).includes(a.external_account_id)))
           return errorResponse("Impossibile riconoscere con certezza i vecchi conti. Contatta l’assistenza prima di ricollegare la banca. Lo storico è invariato.",409,corsH);
         const start = new Date().toISOString();
-        const link = await distyra("/v1/connect/hosted-link",{method:"POST",body:JSON.stringify({
-          external_ref:conn.auth_state, mode:"end_user", country:info.country, psu_type:info.psu_type,
-          brand_name:"Edilizia in Cloud", return_url:ritornoCon(conn.auth_state)+"&tab=conti&renew=1",
-        })});
-        if (!testo(link.url)) throw new Error("Indirizzo di rinnovo non disponibile.");
+        const payload = {
+          external_ref:conn.auth_state, mode:"end_user", country:String(info.country), psu_type:String(info.psu_type),
+          return_url:ritornoCon(conn.auth_state)+"&tab=conti&renew=1",
+        };
+        let url:string|null=null, expected:string|null=null;
+        // Attivare lato server solo dopo l'approvazione della schermata v1.
+        if (corpo.screen==="v1" && Deno.env.get("DISTYRA_DIRECT_RENEWAL")==="v1" && testo(info.bank_id)) {
+          const filters = new URLSearchParams({country:payload.country,psu_type:payload.psu_type});
+          const list = await distyra("/v1/connect/aspsps?"+filters);
+          if (Array.isArray(list.aspsps) && list.aspsps.some(b=>b.bank_id===info.bank_id && b.country===payload.country)) {
+            try {
+              const direct = await distyra("/v1/connect/connections",{method:"POST",
+                body:JSON.stringify({...payload,bank_id:info.bank_id})});
+              expected=testo(direct.connection_id);
+              url=testo(direct.authorization_url);
+              if (!expected || expected===old || !url) throw new Error("La banca non ha restituito un rinnovo valido.");
+              const link=new URL(url);
+              if (link.protocol!=="https:" || link.username || link.password || link.port ||
+                  !/(^|\.)(distyra|enablebanking)\.com$/.test(link.hostname))
+                throw new Error("Indirizzo di autorizzazione non riconosciuto. Contatta l’assistenza.");
+            } catch (e) {
+              // Solo un rifiuto esplicito, senza connessione creata, permette il ripiego.
+              if (!(e instanceof DistyraError && e.status===403 && e.code==="connect_screen_approval_required")) throw e;
+            }
+          }
+        }
+        if (!expected) {
+          const hosted = await distyra("/v1/connect/hosted-link",{method:"POST",
+            body:JSON.stringify({...payload,brand_name:"Edilizia in Cloud"})});
+          url=testo(hosted.url);
+        }
+        if (!url) throw new Error("Indirizzo di rinnovo non disponibile.");
         const saved = await admin.from("distyra_renewals").upsert({...scope,account_ids:ids,
-          bank_id:testo(info.bank_id),bank_name:testo(info.aspsp_name),requested_at:start},
+          bank_id:testo(info.bank_id),bank_name:testo(info.aspsp_name),requested_at:start,expected_id:expected},
           {onConflict:"company_id,connection_id,provider_id"});
         if (saved.error) throw new Error("Impossibile avviare il rinnovo.");
-        return jsonResponse({ok:true,url:link.url,connection_id:conn.id},200,corsH);
+        return jsonResponse({ok:true,url,direct:!!expected,connection_id:conn.id},200,corsH);
       }
       if (previous?.requested_at) {
         const {attiva: next} = await cercaConsenso(conn.auth_state,null,previous);

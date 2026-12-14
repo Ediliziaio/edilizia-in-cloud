@@ -9,11 +9,12 @@ const company = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa", user = "cccccccc-cccc-4c
 const conn = "dddddddd-dddd-4ddd-dddd-dddddddddddd";
 const db = new SaltTestDatabase();
 let handler: (req: Request) => Promise<Response>;
+let directEnabled=false;
 let denied = false;
 const fetcher = vi.fn<typeof fetch>();
 beforeAll(async () => {
   await db.setup();
-  await db.pg.exec(`alter table bank_connections add column auth_state text, add column if not exists requisition_link text;
+  await db.pg.exec(`alter table bank_connections add column auth_state text, add column if not exists created_at timestamptz default now(), add column if not exists requisition_link text;
    create table bank_account_choices(company_id uuid,account_id uuid);
    create table bank_sync_settings(company_id uuid primary key,automatic_sync boolean);
    create table bank_sync_runs(id uuid primary key,company_id uuid,connection_id uuid,status text,started_at timestamptz,finished_at timestamptz,movements integer,error_message text);`);
@@ -21,7 +22,7 @@ beforeAll(async () => {
   await db.pg.exec(await readFile("supabase/migrations/20291214123000_distyra_rinnovo.sql", "utf8"));
   const source = ts.transpileModule(await readFile("supabase/functions/bank-distyra/index.ts", "utf8"), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   vm.runInNewContext(source, { exports: {}, Response, Request, URL, URLSearchParams, Date, Error, crypto, console, fetch: (...args: Parameters<typeof fetch>) => fetcher(...args),
-    Deno: { serve: (h: typeof handler) => { handler = h; }, env: { get: () => "synthetic-only" } },
+    Deno: { serve: (h: typeof handler) => { handler = h; }, env: { get: (key:string) => directEnabled && key==="DISTYRA_DIRECT_RENEWAL" ? "v1" : "synthetic-only" } },
     require: (p: string) => {
       if (p.includes("supabase-js")) return { createClient: () => db };
       if (p.endsWith("/withMetricsRapida.ts")) return {serveConMetricheRapida: (_name:string,h:typeof handler)=>{handler=h;}};
@@ -35,7 +36,7 @@ beforeAll(async () => {
   });
 }, 30000);
 beforeEach(async () => {
-  db.failTable = ""; denied = false; fetcher.mockReset();
+  db.failTable = ""; denied = false; directEnabled=false; fetcher.mockReset();
   await db.pg.exec(`delete from bank_account_choices;delete from bank_transactions;delete from bank_sync_runs;delete from bank_sync_settings;delete from bank_accounts; delete from bank_connections;
     insert into bank_connections(id,company_id,provider_slug,institution_id,institution_name,status,auth_state,created_by)
       values('${conn}','${company}','distyra','ignoto','Banca da scegliere','pending','rif','${user}');`);
@@ -256,6 +257,35 @@ it("un riferimento estraneo non può autorizzare né rimuovere un tentativo",asy
 describe("Rinnovo Distyra",()=>{
   const account={account_id:"old",account_key:"key1",account_key_basis:"iban"};
   const original={id:"remote",external_ref:"rif",aspsp_name:"UniCredit",bank_id:"uc",country:"IT",mode:"end_user",psu_type:"business",status:"expired"};
+  it("non genera un secondo link per lo stesso utente entro un minuto",async()=>{
+    expect((await request({action:"start-link"})).status).toBe(409);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it("rinnovo diretto con banca verificata e consenso vincolato alla richiesta",async()=>{
+    provider([account]);
+    expect((await request()).status).toBe(200);
+    directEnabled=true;
+    fetcher.mockResolvedValueOnce(Response.json(original))
+      .mockResolvedValueOnce(Response.json({aspsps:[{bank_id:"uc",country:"IT"}]}))
+      .mockResolvedValueOnce(Response.json({connection_id:"new",authorization_url:"https://authorize.enablebanking.com/test"}));
+    const r=await request({action:"renew",screen:"v1",bank_id:"client-injection"});
+    expect(await r.json()).toMatchObject({direct:true,url:"https://authorize.enablebanking.com/test"});
+    expect(JSON.parse(String(fetcher.mock.calls.at(-1)?.[1]?.body))).toMatchObject({external_ref:"rif",bank_id:"uc"});
+    expect((await request({action:"renew",screen:"v1"})).status).toBe(409);
+    fetcher.mockResolvedValueOnce(Response.json({connections:[{...original,id:"different",status:"active",created_at:new Date().toISOString()}]}));
+    expect((await request({renewal:true})).status).toBe(409);
+    expect((await finish("key1")).status).toBe(200);
+  });
+  it("approvazione scaduta: usa la lista bancaria solo su rifiuto esplicito",async()=>{
+    provider([account]);
+    await request();
+    directEnabled=true;
+    fetcher.mockResolvedValueOnce(Response.json(original))
+      .mockResolvedValueOnce(Response.json({aspsps:[{bank_id:"uc",country:"IT"}]}))
+      .mockResolvedValueOnce(Response.json({error:"connect_screen_approval_required"},{status:403}))
+      .mockResolvedValueOnce(Response.json({url:"https://connect.distyra.com/test"}));
+    expect(await (await request({action:"renew",screen:"v1"})).json()).toMatchObject({direct:false,url:"https://connect.distyra.com/test"});
+  });
   async function begin(){
     provider([account]);
     expect((await request()).status).toBe(200);

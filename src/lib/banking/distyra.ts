@@ -44,17 +44,13 @@ export async function invokeDistyra(companyId: string | null | undefined, body: 
   return data;
 }
 
-/**
- * Si apre solo un indirizzo di Distyra. La specifica non dichiara il dominio della pagina
- * ospitata, quindi si accetta qualunque sottodominio di distyra.com in https e nient'altro:
- * un indirizzo che arrivasse manomesso porterebbe il cliente a mettere le credenziali della
- * banca su un sito altrui.
- */
-export function validDistyraUrl(value: unknown): value is string {
+/** Enable Banking è ammesso solo per il rinnovo diretto verificato dal server. */
+export function validDistyraUrl(value: unknown, direct=false): value is string {
   if (typeof value !== "string") return false;
   try {
     const u = new URL(value);
     return u.protocol === "https:" && !u.username && !u.password
-      && (u.hostname === "distyra.com" || u.hostname.endsWith(".distyra.com"));
+      && !u.port && (u.hostname === "distyra.com" || u.hostname.endsWith(".distyra.com")
+        || (direct && (u.hostname === "enablebanking.com" || u.hostname.endsWith(".enablebanking.com"))));
   } catch { return false; }
 }

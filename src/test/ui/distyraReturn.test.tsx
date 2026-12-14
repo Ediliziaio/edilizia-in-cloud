@@ -91,3 +91,23 @@ it("dopo il rinnovo apre Conti e banche eliminando i parametri del provider",asy
   expect(state.invoke.mock.calls[0][1].body).toMatchObject({action:"finalize",renewal:true,state:"rif"});
   expect(state.toast.success).toHaveBeenCalledWith("Consenso rinnovato e movimenti aggiornati.",{id:"toast"});
 });
+
+it("rientro app senza redirect, focus e visibilitychange non duplicano la verifica",async()=>{
+ const {ricordaTentativo}=await import("@/lib/banking/distyra");
+ results(1);
+ render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/azienda/tesoreria"]}><Root /></MemoryRouter></QueryClientProvider>);
+ ricordaTentativo(state.company,"tentativo-app");
+ fireEvent(document,new Event("visibilitychange"));
+ fireEvent(window,new Event("focus"));
+ await waitFor(()=>expect(state.toast.success).toHaveBeenCalledTimes(1));
+ expect(state.invoke.mock.calls.map(([,o])=>o.body.action)).toEqual(["finalize","sync"]);
+ expect(state.invoke.mock.calls[0][1].body).toMatchObject({connection_id:"tentativo-app",return_source:"session"});
+});
+
+it("se il servizio segnala un errore non conferma o importa il conto",async()=>{
+ results(3);
+ render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/azienda/tesoreria?bank_provider=distyra&dy=rif&status=error"]}><Root /></MemoryRouter></QueryClientProvider>);
+ await waitFor(()=>expect(state.toast.error).toHaveBeenCalled());
+ expect(state.invoke).not.toHaveBeenCalled();
+ expect(state.toast.success).not.toHaveBeenCalled();
+});
