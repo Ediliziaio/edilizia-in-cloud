@@ -54,7 +54,7 @@ vi.mock("@/integrations/supabase/client", () => {
   return {
     supabase: {
       from: (t: string) => builder(t),
-      rpc: async (name: string) => ({ data: name === "resolve_company_features" ? [] : { ok: true }, error: null as unknown }),
+      rpc: async (name: string) => ({ data: name === "resolve_company_features" ? ([] as unknown[]) : { ok: true }, error: null as unknown }),
       functions: {
         invoke: async (nome: string, opzioni: { body: Record<string, unknown> }) => {
           stato.invocazioni.push({ nome, body: opzioni.body });
