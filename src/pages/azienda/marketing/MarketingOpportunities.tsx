@@ -840,7 +840,7 @@ function MarketingOpportunitiesContent() {
           {/* Il totale viene dal database: tutte le opportunità che passano i
               filtri, non solo quelle caricate nelle colonne. */}
           <Badge className="hidden h-6 shrink-0 gap-1 bg-orange-100 md:inline-flex px-2 text-xs tabular-nums text-orange-700 hover:bg-orange-100">
-            {riepilogo && totaleStati != null ? t("{n} di {tot}", { n: formatCount(totaleFiltrate), tot: formatCount(totaleStati) }) : <Loader2 className="h-3 w-3 animate-spin" />}
+            {riepilogo && totaleStati != null ? t("{n} di {totale}", { n: formatCount(totaleFiltrate), totale: formatCount(totaleStati) }) : <Loader2 className="h-3 w-3 animate-spin" />}
             {/* Tablet e fino a 1280: solo il numero, così la testata sta su una
                 riga (a 1024 con le etichette andava a capo). */}
             <span className="hidden xl:inline">{t("opportunità")}</span>
@@ -926,7 +926,7 @@ function MarketingOpportunitiesContent() {
         <OpportunityStatsStrip riepilogo={contatori} filtroAttivo={filtroStrip} onFiltro={setFiltroStrip}
           stati={filters.statuses} onStato={cambiaStati} />
         <div className="flex items-center gap-2 overflow-x-auto whitespace-nowrap text-xs">
-          {riepilogo && totaleStati != null && <span className="md:hidden">{formatCount(totaleFiltrate)} {t("di")} {formatCount(totaleStati)}</span>}
+          {riepilogo && totaleStati != null && <span className="md:hidden">{t("{n} di {totale}", { n: formatCount(totaleFiltrate), totale: formatCount(totaleStati) })}</span>}
           {STATUS_OPTIONS.filter(o => filters.statuses.includes(o.value)).map(o => (
             <button type="button" className="rounded-full bg-primary/10 px-2 py-1 text-primary" key={o.value}
               onClick={() => cambiaStati(o.value)}>{t(o.label)} ×</button>
