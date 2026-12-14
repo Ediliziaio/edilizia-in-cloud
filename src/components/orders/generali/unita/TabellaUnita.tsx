@@ -104,6 +104,9 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
   const margini = p.margini && p.importi && valori.size > 0;
   const [dettaglio, apri] = useState<string | null>(null);
   const aliquota = (u: UnitaGenerale) => iva === "scheda" ? u.aliquotaIva ?? null : Number(iva);
+  const primaIva = selezione.length ? aliquota(selezione[0]) : null;
+  const ivaUnica = primaIva != null && selezione.every(u => aliquota(u) === primaIva);
+  const testoLordo = ivaUnica ? `Totale con IVA ${primaIva}%` : "Totale IVA inclusa";
   const risultato = (u: UnitaGenerale) => {
     const r = valori.get(u.orderId);
     return (stima ? r?.margine : r?.c?.margine) ?? null;
@@ -133,7 +136,7 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
       p.importi && { chiave: "varianti", etichetta: "Varianti", destra: true, spentaDiSerie: vuota((u) => u.variantiAccettate) },
       { chiave: "stato", etichetta: "Stato" },
       margini && { chiave: "margine", etichetta: stima ? "Margine stimato" : "Margine oggi", destra: true },
-      margini && { chiave: "lordo", etichetta: "Prezzo con IVA", destra: true },
+      margini && { chiave: "lordo", etichetta: testoLordo, destra: true },
       { chiave: "acquirente", etichetta: "Acquirente", spentaDiSerie: vuota(u => u.acquirente) },
       { chiave: "agenzia", etichetta: "Agenzia", spentaDiSerie: true },
       p.importi && { chiave: "provvigione", etichetta: "Provvigione", destra: true, spentaDiSerie: true },
@@ -145,7 +148,7 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
       margini && { chiave: "marginePct", etichetta: stima ? "Margine stimato %" : "Margine oggi %", destra: true, spentaDiSerie: true },
     ];
     return colonne.filter((c): c is ColonnaUnita => !!c).map((c) => (c.chiave === "pagato" ? { ...c, destra: true } : c));
-  }, [tutte, p.importi, p.costi, margini, mqScrivibili, stima]);
+  }, [tutte, p.importi, p.costi, margini, mqScrivibili, stima, testoLordo]);
   const colonne = useColonneTabella("unita_generale", def);
   const visibili = colonne.colonne as ColonnaUnita[];
 
@@ -162,7 +165,7 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
             </button>
             {/* Con la colonna Tipologia spenta la tipologia resta accanto al nome, come prima. */}
             {u.tipologia && !colonne.visibili.has("tipologia") && <span className="ml-1.5 text-xs text-muted-foreground">{u.tipologia}</span>}
-            {u.edificio && !colonne.visibili.has("edificio") && <p className="text-xs text-muted-foreground" dir="auto">{u.edificio}</p>}
+            {u.edificio && !colonne.visibili.has("edificio") && <span className="ml-2 text-xs text-muted-foreground" dir="auto">{u.edificio}</span>}
           </>
         );
       case "tipologia": return u.tipologia ?? vuoto;
@@ -213,8 +216,8 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
           generaleId={generaleId!} orderId={u.orderId} sigla={u.sigla}
           campo={u.stato === "rogitata" ? "prezzo_rogito" : "prezzo_trattato"}
           valore={u.stato === "rogitata" ? u.rogito : u.trattato} etichetta="Prezzo di vendita" />;
-        if (mqScrivibili && u.stato === "libera") return <button type="button" className="rounded px-2 py-1 text-xs font-medium text-primary hover:underline"
-          aria-label={`Apri vendita · ${u.sigla}`} onClick={() => onApri(u.orderId)}>Apri vendita →</button>;
+        if (mqScrivibili && u.stato === "libera") return <button type="button" className="rounded py-1 text-xs text-muted-foreground hover:text-primary hover:underline"
+          aria-label={`Apri vendita · ${u.sigla}`} onClick={() => onApri(u.orderId)}>Apri vendita</button>;
         const v = u.stato === "libera" ? null : u.rogito ?? u.trattato;
         return v !== null ? <span className="font-medium">{euro(v)}</span> : vuoto;
       }
@@ -248,30 +251,27 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
         const avviso = minimo != null && base != null && base < minimo
           ? (prezzoVenduto(u) == null ? "Listino sotto il minimo" : "Vendita sotto il minimo")
           : minimo != null && costo != null && minimo < costo ? "Minimo sotto costo stimato" : "";
-        return <>
+        return <div className="flex items-center justify-end gap-2">
           {mqScrivibili ? <PrezzoUnitaCella generaleId={generaleId!} orderId={u.orderId} sigla={u.sigla}
             campo="prezzo_minimo" valore={minimo} etichetta="Prezzo minimo" /> : euro(minimo)}
-          {avviso && <span className="block text-xs text-amber-800 dark:text-amber-300">{avviso}</span>}
-        </>;
+          {avviso && <span className="text-xs text-amber-800 dark:text-amber-300">{avviso}</span>}
+        </div>;
       }
-      case "lordo": return <span title={aliquota(u) == null ? "Aliquota da verificare" : `IVA ${aliquota(u)}%`}>
+      case "lordo": return <span title={aliquota(u) == null ? "Aliquota da verificare" : `${u.rogito != null ? "Rogito" : u.trattato != null ? "Trattativa" : "Listino"} netto con varianti ${euro(conto?.prezzo ?? null)} + IVA ${aliquota(u)}%`}>
         {euro(lordoScenario(conto?.prezzo ?? null, aliquota(u)))}
+        {!ivaUnica && aliquota(u) != null && <small className="ml-2 text-muted-foreground">{aliquota(u)}%</small>}
       </span>;
       case "costoTotale": return <span title="Quota simulata del costo finale del piano">{euro(valori.get(u.orderId)?.stimato ?? null)}</span>;
       case "registrato": return <span title="Costi attribuiti finora, inclusa la quota comune">{euro(valori.get(u.orderId)?.registrato ?? null)}</span>;
       case "margine": {
         const v = risultato(u);
         if (v == null) return vuoto;
-        return <button type="button" title="Mostra il calcolo del margine" aria-expanded={dettaglio === u.orderId} aria-label={`Calcolo margine · ${u.sigla}`}
+        return <button type="button" title={stima ? "Prezzo netto − costo stimato. Clic per il dettaglio" : "Prezzo netto − costo reale a oggi. Clic per il dettaglio"} aria-expanded={dettaglio === u.orderId} aria-label={`Calcolo margine · ${u.sigla}`}
           onClick={ev => { ev.stopPropagation(); apri(dettaglio === u.orderId ? null : u.orderId); }}
-          className={cn("inline-flex items-center gap-1 rounded px-1 py-1 font-semibold hover:bg-muted", v < 0 && "text-destructive")}>
-          <span className="text-right">{euro(v)}
-            <span className="block text-[11px] font-normal text-muted-foreground">
-              {u.rogito != null ? "Rogito" : u.trattato != null ? "Trattativa" : "Listino"}{conto?.varianti ? " + varianti" : ""} − {stima ? "costo stimato" : "costo reale"}
-            </span>
-          </span>
+          className={cn("inline-flex items-center gap-2 rounded py-1 font-medium hover:underline", v < 0 && "text-destructive")}>
+          {euro(v)}
           {!colonne.visibili.has("marginePct") && !!conto?.prezzo &&
-            <span className={cn("rounded px-1.5 py-0.5 text-xs", v < 0 ? "bg-destructive/10" : "bg-muted text-muted-foreground")}>{percentuale(v, conto.prezzo)}</span>}
+            <span className={cn("min-w-12 text-right text-xs font-normal", v < 0 ? "text-destructive" : "text-muted-foreground")}>{percentuale(v, conto.prezzo)}</span>}
           <ChevronDown aria-hidden="true" className={cn("size-3.5 text-muted-foreground", dettaglio === u.orderId && "rotate-180")} />
         </button>;
       }
@@ -312,9 +312,9 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
     }
   };
 
-  const spazio = (c: ColonnaUnita, i: number) => cn(i === 0 ? "sticky left-0 z-10 min-w-36 border-r bg-card px-4" : i === visibili.length - 1 ? "pl-2 pr-4" : "px-3",
-    c.destra && "text-right", ["listino","prezzo","minimo","costoTotale","registrato","lordo"].includes(c.chiave) && "min-w-40",
-    ["listino","margine"].includes(c.chiave) && "border-l", c.chiave === "margine" && "min-w-56");
+  const spazio = (c: ColonnaUnita, i: number) => cn(i === 0 ? "unita-fissa min-w-32 px-4" : i === visibili.length - 1 ? "pl-2 pr-4" : "px-3",
+    c.destra && "text-right", ["listino","prezzo","minimo","costoTotale","registrato","lordo"].includes(c.chiave) && "min-w-36",
+    c.chiave === "margine" && "min-w-48");
 
   return (
     <div className="min-w-0 max-w-full overflow-hidden rounded-lg border bg-card">
@@ -326,7 +326,7 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
             {v ? "Stima finale" : "Oggi"}
           </button>)}
         </div>}
-        {margini && conPiano && <span className="text-xs text-muted-foreground">{origine} · Riparto simulato</span>}
+        {margini && conPiano && <span className="text-xs text-muted-foreground">{stima ? origine + " · Riparto simulato" : "Prezzo netto − costi attribuiti finora"}</span>}
         <div className="flex-1" />
         {margini && <label className="text-xs text-muted-foreground">Simula IVA
           <select className="ml-1 rounded border bg-background p-1 text-foreground" value={iva} onChange={e => cambiaIva(e.target.value)}>
@@ -337,26 +337,36 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
         <div className="flex items-center rounded-md border bg-background">
           {[-1, 1].map(verso => <button key={verso} type="button" className="p-1.5 hover:bg-muted"
             aria-label={verso < 0 ? "Scorri a sinistra" : "Scorri a destra"}
-            onClick={() => scorrimento.current?.scrollBy({ left: verso * Math.max(180, scorrimento.current.clientWidth - 250), behavior: "smooth" })}>
+            onClick={() => {
+              const area = scorrimento.current;
+              if (!area) return;
+              const intestazioni = Array.from(area.querySelectorAll("thead th"));
+              const origineX = intestazioni[1]?.getBoundingClientRect().left;
+              if (origineX == null) return;
+              const passi = intestazioni.slice(1).map(th => th.getBoundingClientRect().left - origineX);
+              const x = verso > 0 ? passi.find(n => n > area.scrollLeft + 2)
+                : passi.reverse().find(n => n < area.scrollLeft - 2);
+              area.scrollTo({ left: x ?? (verso > 0 ? area.scrollWidth : 0), behavior: "auto" });
+            }}>
             {verso < 0 ? <ChevronLeft className="size-4" /> : <ChevronRight className="size-4" />}
           </button>)}
         </div>
       </div>
-      <div ref={scorrimento} role="region" aria-label="Tabella unità scorrevole" tabIndex={0} className="overflow-x-auto overscroll-x-contain focus-visible:ring-2 focus-visible:ring-inset">
-        <table className="w-max min-w-full text-sm [&_tfoot]:text-[13px]">
+      <div ref={scorrimento} role="region" aria-label="Tabella unità scorrevole" tabIndex={0} className="unita-scorrimento overflow-auto overscroll-x-contain focus-visible:ring-2 focus-visible:ring-inset">
+        <table className="unita-griglia w-max min-w-full text-sm [&_tfoot]:text-[13px]">
           <thead>
             <tr className="border-b text-xs text-muted-foreground">
               {visibili.map((c, i) => (
                 <TestaOrdinabile key={c.chiave} chiave={c.chiave} etichetta={tr(c.etichetta)} destra={c.destra}
                   ordinamento={ordinamento} onOrdina={onOrdina}
-                  className={cn("whitespace-nowrap bg-muted/40 py-3 font-semibold text-foreground", spazio(c, i))} />
+                  className={cn("whitespace-nowrap font-medium", spazio(c, i))} />
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y">
+          <tbody className="text-foreground">
             {vive.map((u) => (
               <Fragment key={u.orderId}>
-              <tr className="group cursor-pointer transition-colors hover:bg-muted/40" onClick={() => onApri(u.orderId)}>
+              <tr className="unita-riga group cursor-pointer" onClick={() => onApri(u.orderId)}>
                 {visibili.map((c, i) => (
                   <td key={c.chiave}
                     className={cn("whitespace-nowrap py-2.5", spazio(c, i), c.destra && "tabular-nums", c.chiave !== "unita" && c.chiave !== "stato" && "text-[13px]")}

@@ -267,6 +267,11 @@ describe("da computer", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Tabella" }));
     expect(screen.getAllByRole("table")).toHaveLength(1);
     expect(screen.queryByText(/Confronta costi/)).toBeNull();
+    const area = screen.getByRole("region", {name: "Tabella unità scorrevole"});
+    expect(area.querySelectorAll("thead .unita-fissa, tfoot .unita-fissa")).toHaveLength(2);
+    expect(area.querySelectorAll("tbody .unita-fissa")).toHaveLength(4);
+    expect(screen.queryByText(/Listino − costo stimato/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Scorri a destra" })).toBeVisible();
     const riga = screen.getByRole("button", { name: "A1" }).closest("tr")!;
     expect(riga).toHaveTextContent("200.000 €");
     expect(riga).toHaveTextContent("100.000 €");
@@ -279,6 +284,8 @@ describe("da computer", () => {
     expect(teste.slice(teste.indexOf("Costo stimato"), teste.indexOf("Prezzo di listino")+1)).toEqual(["Costo stimato","Costo reale","Prezzo di listino"]);
     const iva = screen.getByRole("region", { name: "Totali IVA della selezione" });
     expect(iva).toHaveTextContent("Totale con IVA 4%");
+    expect(iva).toHaveTextContent("Imponibile 1.200.000 € + IVA 4% 48.000 € = Totale con IVA 4% 1.248.000 €");
+    expect(screen.getByRole("columnheader", { name: "Totale con IVA 4%" })).toBeVisible();
     fireEvent.click(screen.getByText(/Simula IVA a debito/));
     fireEvent.change(screen.getByLabelText(/IVA a credito ipotizzata/), {target:{value:"999999"}});
     expect(iva).toHaveTextContent("Saldo a credito");

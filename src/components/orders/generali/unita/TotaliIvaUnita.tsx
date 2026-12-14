@@ -14,22 +14,31 @@ export function TotaliIvaUnita({ righe, iva }: Props) {
   const saldo = credito == null || debito == null ? null : centesimi(debito - credito);
   const vendute = righe.filter(r => r.vendita != null);
   const vendite = totaliScenario(vendute.map(r => ({ ...r, prezzo: r.vendita })));
-  const scenario = iva === "scheda" ? "da scheda" : iva + "%";
+  const aliquota = righe[0]?.aliquota;
+  const unica = aliquota != null && righe.every(r => r.aliquota === aliquota);
+  const scenario = unica ? aliquota + "%" : lordo == null ? "da verificare" : "mista";
   return (
-    <section aria-label="Totali IVA della selezione" className="border-t bg-muted/20 px-4 py-3 text-xs tabular-nums">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>Valore previsto · {righe.length} unità
-          <div className="text-muted-foreground">Prezzi netti con varianti, listino se manca la vendita</div>
-        </div>
-        <div>Totale imponibile<strong className="block text-base">{euro(netto)}</strong></div>
-        <div>Totale con IVA 4%<strong className="block text-base">{euro(quattro)}</strong></div>
-        {iva !== "10" && <div>Totale con IVA 10%<strong className="block text-base">{euro(dieci)}</strong></div>}
-        {iva !== "4" && <div>Totale con IVA {scenario}<strong className="block text-base">{euro(lordo)}</strong></div>}
+    <section aria-label="Totali IVA della selezione" className="border-t bg-card px-4 py-3 text-xs tabular-nums">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2 text-sm">
+        <strong>Valore previsto · {righe.length} unità</strong>
+        <span className="whitespace-nowrap">Imponibile <b>{euro(netto)}</b></span>{" "}
+        <span className="whitespace-nowrap">+ IVA {scenario} <b>{euro(debito)}</b></span>{" "}
+        <span className="whitespace-nowrap">= Totale con IVA {scenario} <strong>{euro(lordo)}</strong></span>
       </div>
+      <p className="mt-1 text-muted-foreground">
+        Include le unità libere a listino. Usa il prezzo di trattativa o rogito quando presente e somma le varianti accettate.
+        {iva !== "scheda" && " Aliquota simulata su tutte le unità."}
+      </p>
       {lordo == null && <p className="mt-2">Verifica i prezzi e le aliquote mancanti.</p>}
-      <div className="mt-2 text-muted-foreground">Vendite confermate · {vendute.length} · Netto {euro(vendite.netto)} · Con IVA {scenario} {euro(vendite.lordo)}</div>
+      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
+        <span>Confronto sullo stesso imponibile</span>
+        {(!unica || aliquota !== 4) && <span>Totale con IVA 4% <b>{euro(quattro)}</b></span>}
+        {(!unica || aliquota !== 10) && <span>Totale con IVA 10% <b>{euro(dieci)}</b></span>}
+      </div>
+      <div className="mt-2 font-medium">Vendite confermate · {vendute.length} {vendute.length > 0 &&
+        <> · Netto {euro(vendite.netto)} · Totale IVA inclusa {euro(vendite.lordo)}{iva !== "scheda" && " (simulazione)"}</>}</div>
       <details className="mt-2 border-t pt-2">
-        <summary className="cursor-pointer font-medium">Simula IVA a debito e a credito · IVA sulle vendite previste {euro(debito)}</summary>
+        <summary className="cursor-pointer font-medium">Simula IVA a debito e a credito</summary>
         <div className="my-2 flex flex-wrap items-center gap-4">
           <span>IVA a debito ({scenario}) <b>{euro(debito)}</b></span>
           <label>IVA a credito ipotizzata (€)

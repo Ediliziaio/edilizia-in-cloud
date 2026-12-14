@@ -20,11 +20,11 @@ export function PrezzoUnitaCella({ generaleId, orderId, sigla, campo, valore, et
   const numero = bozza === null ? valore : leggiCampo(bozza);
   const invalido = numero !== null && (!Number.isFinite(numero) || numero < 0 || numero >= 1e12);
   const nome = `${t(etichetta)} · ${sigla}`;
-  if (bozza === null) return <button type="button" className="inline-flex min-h-8 w-full items-center justify-end gap-2 rounded px-2 hover:bg-muted focus-visible:ring-2" title={t("Modifica") + " · " + nome}
+  if (bozza === null) return <button type="button" className="relative inline-flex min-h-7 w-full items-center justify-end rounded hover:bg-muted focus-visible:ring-2" title={t("Modifica") + " · " + nome}
     aria-label={nome} onClick={() => { iniziale.current = valore; setBozza(inCampo(valore)); }}>
       {valore == null ? <span className="text-xs text-muted-foreground">Imposta</span> : euro(valore)}
-      <Pencil aria-hidden="true" className="size-3 text-muted-foreground" /></button>;
-  return <form className="flex min-w-60 flex-wrap justify-end gap-1" aria-busy={salva.isPending} onSubmit={ev => {
+      <Pencil aria-hidden="true" className="absolute -left-2 size-3 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100" /></button>;
+  return <form className="ml-auto flex w-28 flex-wrap justify-between gap-y-1 whitespace-normal" aria-busy={salva.isPending} onSubmit={ev => {
     ev.preventDefault();
     if (invalido || salva.isPending) return;
     if (numero === valore) { setBozza(null); return; }
@@ -37,8 +37,8 @@ export function PrezzoUnitaCella({ generaleId, orderId, sigla, campo, valore, et
       className="w-28 rounded border bg-background px-2 py-1 text-right tabular-nums"
       value={bozza} disabled={salva.isPending} onChange={ev => setBozza(ev.target.value)}
       onKeyDown={ev => { if (ev.key === "Escape" && !salva.isPending) { ev.preventDefault(); setBozza(null); } }} />
-    <button type="submit" className="rounded border px-2 py-1 text-xs disabled:opacity-50" disabled={invalido || salva.isPending}>{t("Salva")}</button>
-    <button type="button" className="rounded border px-2 py-1 text-xs" disabled={salva.isPending} onClick={() => setBozza(null)}>{t("Annulla")}</button>
+    <button type="submit" className="rounded border px-1 py-1 text-xs disabled:opacity-50" disabled={invalido || salva.isPending}>{t("Salva")}</button>
+    <button type="button" className="rounded border px-1 py-1 text-xs" disabled={salva.isPending} onClick={() => setBozza(null)}>{t("Annulla")}</button>
     {invalido && <span id={erroreId} role="alert" className="w-full whitespace-normal text-xs text-destructive">{t("Controlla i campi numerici evidenziati.")}</span>}
   </form>;
 }
