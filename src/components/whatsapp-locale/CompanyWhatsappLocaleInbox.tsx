@@ -1,3 +1,8 @@
+import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
+import { ChatComposerTools } from "./ChatComposerTools";
+import { lazy,Suspense } from "react";
+import type { CrmRights } from "./ChatCrm";
+const ChatCrm=lazy(()=>import("./ChatCrm"));
 import { salvaFileBozza } from "@/lib/conversazioni/bozzaEmail";
 import { useAuth } from "@/contexts/AuthContext";
 import { useConversationDraftField } from "@/hooks/useConversationDraftField";
@@ -43,7 +48,7 @@ function useChatMarks(key: string) {
 }
 
 export default function CompanyWhatsappLocaleInbox(
-  { companyId, canSend = false, initialChat = "", initialLine="", canViewOpportunities=false, canViewContacts=false }: { companyId: string; canSend?: boolean; initialChat?:string; initialLine?:string; canViewOpportunities?:boolean; canViewContacts?:boolean },
+  { companyId, canSend = false, initialChat = "", initialLine="", canSchedule=false, access, canViewOpportunities=false, canViewContacts=false }: { companyId: string; canSend?: boolean; initialChat?:string; initialLine?:string; canSchedule?:boolean;access?:CrmRights;canViewOpportunities?:boolean; canViewContacts?:boolean },
 ) {
   const { user } = useAuth();
   const state = useCompanyWhatsappLocale(companyId);
@@ -57,8 +62,8 @@ export default function CompanyWhatsappLocaleInbox(
   const [unseen, setUnseen] = useState(false);
   const [line,setLine] = useState(initialLine);
   const scope = "wa-view:"+companyId+":"+user?.id;
-  const [pinned,pin]=useChatMarks(scope+":pins");
-  const [archived,archive]=useChatMarks(scope+":archive");
+  const [localPins,pin]=useChatMarks(scope+":pins");
+  const [localArchive,archive]=useChatMarks(scope+":archive");
   const [showArchive,setArchive]=useState(false);
   const [waiting,setWaiting] = useState(false);
   const [details,setDetails] = useState(false);
@@ -75,13 +80,15 @@ export default function CompanyWhatsappLocaleInbox(
     | "direction"
     | "status"
     | "created_at"
-  >;
+  > & {workspace?:{assignee:string|null;paused:boolean;pinned:boolean;archived:string|null}};
+  const [updating,update]=useState(false);
+  const [mine,onlyMine]=useState(false);
   const q = useInfiniteQuery({
-    queryKey: ["company-openwa-threads", companyId],
+    queryKey: ["company-openwa-threads", companyId,user?.id],
     initialPageParam: null as Cursor | null,
     queryFn: ({ pageParam }) =>
       companyWaInvoke<Page<{ threads: Thread[] }>>("threads", companyId, {
-        ...pageParam,
+        ...pageParam, workspace:true,
         limit: 50,
       }),
     getNextPageParam: (last) => last.next_cursor ?? undefined,
@@ -90,6 +97,8 @@ export default function CompanyWhatsappLocaleInbox(
     retry: false,
   });
   const [chat, setChat] = useState(initialChat);
+  const [recording,setRecording]=useState(false);
+  const [compose,setCompose]=useState<"ai"|"schedule"|null>(null);
   const [busy, setBusy] = useState(false);
   const draftKey = user?.id && chat
     ? `company-wa-draft:${user.id}:${companyId}:${chat}`
@@ -116,7 +125,7 @@ export default function CompanyWhatsappLocaleInbox(
   ];
   const [sessionId, chatId] = chat.split("|");
   const history = useInfiniteQuery({
-    queryKey: ["company-openwa-thread-messages", companyId, sessionId, chatId],
+    queryKey: ["company-openwa-thread-messages", companyId, sessionId, chatId,user?.id],
     enabled: !!chat,
     initialPageParam: null as Cursor | null,
     queryFn: ({ pageParam }) =>
@@ -154,6 +163,15 @@ export default function CompanyWhatsappLocaleInbox(
     },
   });
   const rows = new Map(threadRows.slice().reverse().map(t=>[t.session_id+"|"+t.chat_id,t]));
+  const shared=rows.get(chat)?.workspace;
+  const staff=useCompanyStaffUsers(shared && details && canSend ? companyId : undefined,"sales");
+  const pinned={...localPins},archived={...localArchive};
+  for(const [key,row] of rows){
+    if(row.workspace){
+      pinned[key]=row.workspace.pinned?"1":"";
+      archived[key]=row.workspace.archived??"";
+    }
+  }
   const contact = (key:string)=>names.data?.[rows.get(key)?.contact_id??""];
   const crmId = canViewContacts && contact(chat) ? rows.get(chat)?.contact_id : undefined;
   const opportunities=useQuery({
@@ -192,7 +210,7 @@ export default function CompanyWhatsappLocaleInbox(
       }
     } finally { if(scan.current===run) setScanning(false); }
   };
-  const choose=(key:string)=>{stopSearch();setChat(key);setUnseen(false);setDetails(false);setFind("");};
+  const choose=(key:string)=>{stopSearch();setRecording(false);setCompose(null);setChat(key);setUnseen(false);setDetails(false);setFind("");};
   const day=(iso:string)=>new Date(iso).toLocaleDateString("it-IT");
   const clock=(iso:string)=>new Date(iso).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
   const messages=selected.slice().reverse().filter(m=>!find.trim()||m.body?.toLowerCase().includes(find.trim().toLowerCase()));
@@ -200,6 +218,7 @@ export default function CompanyWhatsappLocaleInbox(
   const phoneLabel = (id: string) => /^\d+@c\.us$/.test(id) ? `+${id.split("@")[0]}` : "Contatto da identificare";
   const visibleChats = chats.filter(c => {
     const row = rows.get(c);
+    if(mine && row?.workspace?.assignee!==user?.id) return false;
     if((!!archived[c] && archived[c]===row?.id)!==showArchive) return false;
     if((line && row?.session_id!==line) || (waiting && row?.direction!=="inbound")) return false;
     const sender = state.data?.sessions.find(t => t.id === row?.session_id);
@@ -211,7 +230,23 @@ export default function CompanyWhatsappLocaleInbox(
     );
   const canReply = canSend && connected &&
     /^\d+@c\.us$/.test(chatId ?? "");
-  const send = async () => {
+  const changeChat=async(field:"archived"|"pinned"|"assignee"|"paused",value:string|boolean|null)=>{
+    if(updating)return;
+    const id=rows.get(chat)?.id;
+    if(!shared){
+      if(field==="pinned")pin(chat,value?"1":"");
+      if(field==="archived"){archive(chat,value?id??"":"");choose("")}
+      return;
+    }
+    update(true);
+    try{
+      await companyWaInvoke("update_chat",companyId,{session_id:sessionId,chat_id:chatId,field,value,last_id:id});
+      await q.refetch();
+      if(field==="archived"&&draftKey===activeDraft.current)choose("");
+    }catch(error){toast.error((error as Error).message)}
+    finally{update(false)}
+  };
+  const send = async (schedule?:{at:string;purpose:string}) => {
     if (!draftKey || !canReply || fileLoading || sending.current || (!text.trim() && !file)) return;
     sending.current = true;
     if (!requestIds.current.has(draftKey)) requestIds.current.set(draftKey, crypto.randomUUID());
@@ -225,7 +260,7 @@ export default function CompanyWhatsappLocaleInbox(
       if (text.trim().length > (file ? 1024 : 4096)) throw new Error("Il messaggio supera il limite di caratteri.");
       let media_base64: string | undefined;
       if (file) {
-        const error = whatsappAttachmentError(file);
+        const error = whatsappAttachmentError(file,true);
         if (error) throw new Error(error);
         const bytes = new Uint8Array(await file.arrayBuffer());
         let binary = "";
@@ -234,7 +269,15 @@ export default function CompanyWhatsappLocaleInbox(
         }
         media_base64 = btoa(binary);
       }
-      await companyWaInvoke(file ? "send_media" : "send_text", companyId, {
+      if(schedule){
+        if(!canSchedule || !crmId || file || !text.trim()) throw new Error("Per programmare serve una bozza di testo con contatto CRM.");
+        await companyWaInvoke("schedule_chat",companyId,{
+          session_id:sessionId,chat_id:chatId,contact_id:crmId,text,request_id:request.id,
+          ...schedule,timezone:"Europe/Rome",window_start:"08:00",window_end:"20:00"
+        });
+        toast.success("Invio programmato. Verifica lo stato in Invii programmati.");
+        void queryClient.invalidateQueries({queryKey:["company-openwa-queue",companyId]});
+      } else await companyWaInvoke(file ? "send_media" : "send_text", companyId, {
         session_id: sessionId,
         to: chatId,
         text,
@@ -246,6 +289,7 @@ export default function CompanyWhatsappLocaleInbox(
       // or draft the user opened while the request was in flight.
       if ((draftVersions.current.get(request.key) ?? 0) === request.version) {
         if (activeDraft.current === request.key) {
+          setCompose(null);
           setText("");
           setFile(null);
         } else {
@@ -274,8 +318,9 @@ export default function CompanyWhatsappLocaleInbox(
             </div>
             <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" aria-label="Cerca conversazioni" placeholder="Cerca nome, numero o anteprima…" value={search} onChange={e => setSearch(e.target.value)} /></div>
             <div className="flex flex-wrap items-center gap-1 text-xs">
-              <button type="button" className="rounded-full bg-muted px-2.5 py-1.5 aria-pressed:bg-primary aria-pressed:text-primary-foreground" aria-pressed={!waiting && !showArchive} onClick={()=>{setWaiting(false);setArchive(false)}}>Tutte</button>
+              <button type="button" className="rounded-full bg-muted px-2.5 py-1.5 aria-pressed:bg-primary aria-pressed:text-primary-foreground" aria-pressed={!waiting && !showArchive && !mine} onClick={()=>{setWaiting(false);setArchive(false);onlyMine(false)}}>Tutte</button>
               <button type="button" className="rounded-full bg-muted px-2.5 py-1.5 aria-pressed:bg-primary aria-pressed:text-primary-foreground" aria-pressed={waiting} onClick={()=>{setWaiting(true);setArchive(false)}}>Da rispondere</button>
+              {threadRows.some(r=>r.workspace) && <button type="button" aria-pressed={mine} onClick={()=>onlyMine(!mine)} className="rounded-full bg-muted px-2.5 py-1.5 aria-pressed:bg-primary aria-pressed:text-primary-foreground">Assegnate a me</button>}
               <button type="button" className="rounded-full bg-muted px-2.5 py-1.5 aria-pressed:bg-primary aria-pressed:text-primary-foreground" aria-pressed={showArchive} onClick={()=>{setWaiting(false);setArchive(true)}}>Archiviate</button>
             </div>
             {(line || (state.data?.sessions.length??0)>1) && <select className="w-full rounded-md border bg-background p-2 text-xs" aria-label="Numero aziendale" value={line} onChange={e=>{setLine(e.target.value);choose("")}}>
@@ -305,10 +350,11 @@ export default function CompanyWhatsappLocaleInbox(
         </aside>
         <div className={`${chat ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col`}>
           {!chat ? <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center"><span className="rounded-full bg-emerald-50 p-5 text-emerald-600"><MessageCircle className="h-10 w-10" /></span><h3 className="font-semibold">Le conversazioni del tuo numero aziendale</h3><p className="max-w-sm text-sm text-muted-foreground">Seleziona una chat per leggere i messaggi, consultare gli allegati e rispondere.</p><p className="max-w-sm text-xs text-muted-foreground">Puoi iniziare una conversazione dal pulsante Contatta di clienti, commesse e opportunità.</p></div> : <>
-            <header className="flex items-center gap-3 border-b p-3">
+            <header className="flex flex-wrap items-center gap-2 border-b p-3">
               <Button className="md:hidden" variant="ghost" size="icon" aria-label="Torna alle conversazioni" onClick={() => { choose(""); }}><ArrowLeft className="h-4 w-4" /></Button>
-              <div className="min-w-0 flex-1"><h3 className="truncate font-semibold">{contact(chat)||phoneLabel(chatId)}</h3><p className="sr-only">Canale: WhatsApp Locale</p><p className="text-xs text-muted-foreground">Numero aziendale: {state.data?.sessions.find(s => s.id === sessionId)?.phone ? `+${state.data.sessions.find(s => s.id === sessionId)!.phone}` : "Identità da verificare"}</p></div>
-              <span className={`flex items-center gap-1 rounded-full px-2 py-1 text-[11px] ${connected ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}><Smartphone className="h-3 w-3" />{connected ? "Connesso" : "Da ricollegare"}</span>
+              <div className="min-w-[120px] flex-1"><h3 className="truncate font-semibold">{contact(chat)||phoneLabel(chatId)}</h3><p className="sr-only">Canale: WhatsApp Locale</p><p className="text-xs text-muted-foreground">Numero aziendale: {state.data?.sessions.find(s => s.id === sessionId)?.phone ? `+${state.data.sessions.find(s => s.id === sessionId)!.phone}` : "Identità da verificare"}</p></div>
+              <span className={`flex items-center gap-1 rounded-full px-2 py-1 text-[11px] ${connected?"max-sm:sr-only":""} ${connected ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}><Smartphone className="h-3 w-3" />{connected ? "Connesso" : "Da ricollegare"}</span>
+              {shared?.paused && <span className="order-last w-full text-center text-xs text-amber-700 sm:order-none sm:w-auto">Silvio in pausa</span>}
               <Button size="sm" variant="outline" aria-expanded={details} onClick={()=>{setDetails(!details);if(details){stopSearch();setFind("")}}}>Dettagli</Button>
             </header>
             <div className="relative flex min-h-0 flex-1">
@@ -321,13 +367,27 @@ export default function CompanyWhatsappLocaleInbox(
                 <p className="mb-1 text-xs text-muted-foreground">Opportunità aperte</p>
                 {opportunities.isError ? "Dati non disponibili" : !opportunities.data ? "Caricamento…" : <strong>{opportunities.data.length} · {opportunities.data.reduce((sum,row)=>sum+Number(row.value??0),0).toLocaleString("it-IT",{style:"currency",currency:"EUR"})}</strong>}
               </div>}
+              {shared && canSend && <div className="space-y-2 border-y py-3">
+                <label className="block text-xs">Assegna a
+                  <select className="mt-1 w-full rounded border bg-background p-2" value={shared.assignee??""} disabled={updating||!staff.data} onChange={e=>void changeChat("assignee",e.target.value||null)}>
+                    <option value="">Nessun assegnatario</option>
+                    {shared.assignee&&!staff.data?.some(r=>r.id===shared.assignee)&&<option value={shared.assignee}>Collaboratore</option>}
+                    {staff.data?.map(r=><option key={r.id} value={r.id}>{r.first_name} {r.last_name}</option>)}
+                  </select>
+                </label>
+                {state.data?.sessions.some(r=>r.id===sessionId && r.purpose==="operativo") && <>
+                  <Button size="sm" variant="outline" disabled={updating} onClick={()=>void changeChat("paused",!shared.paused)}>{shared.paused?"Riattiva Silvio":"Metti in pausa Silvio"}</Button>
+                  <p className="text-xs text-muted-foreground">Vale per i nuovi messaggi di questa chat, per tutta la squadra.</p>
+                </>}
+              </div>}
+              {crmId && access && <Suspense fallback={<p>Caricamento…</p>}><ChatCrm key={crmId} companyId={companyId} contactId={crmId} name={contact(chat)} access={access}/></Suspense>}
               <Input type="search" className="h-9 w-full" placeholder="Cerca nei messaggi caricati" aria-label="Cerca nei messaggi caricati" value={find} onChange={e=>{stopSearch();setFind(e.target.value)}}/>
               {find.trim() && (history.hasNextPage || scanning) && <Button variant="outline" size="sm" onClick={()=>scanning?stopSearch():void scanHistory()}>{scanning?"Interrompi ricerca":"Cerca in tutto lo storico"}</Button>}
               {find && <span>{messages.length} {messages.length===1?"risultato":"risultati"}</span>}
               {rows.has(chat) && <>
-                <Button size="sm" variant="outline" onClick={()=>pin(chat,pinned[chat]?"":"1")}>{pinned[chat]?"Rimuovi dai preferiti":"Fissa in alto"}</Button>
-                <Button size="sm" variant="outline" onClick={()=>{archive(chat,archived[chat]===rows.get(chat)?.id?"":rows.get(chat)?.id??"");choose("")}}>{archived[chat]===rows.get(chat)?.id?"Ripristina":"Archivia"}</Button>
-                <small className="text-muted-foreground">Preferiti e archivio restano in questa scheda del browser. Un nuovo messaggio riporta la chat in elenco.</small>
+                <Button size="sm" variant="outline" disabled={updating} onClick={()=>void changeChat("pinned",!pinned[chat])}>{pinned[chat]?"Rimuovi dai preferiti":"Fissa in alto"}</Button>
+                <Button size="sm" variant="outline" disabled={updating} onClick={()=>void changeChat("archived",archived[chat]!==rows.get(chat)?.id)}>{archived[chat]===rows.get(chat)?.id?"Ripristina":"Archivia"}</Button>
+                <small className="text-muted-foreground">{shared?"Preferiti e archivio sono personali e sincronizzati.":"Preferiti e archivio restano in questa scheda del browser."} Un nuovo messaggio riporta la chat in elenco.</small>
               </>}
               <Button className="xl:hidden" onClick={()=>setDetails(false)}>Mostra messaggi</Button>
             </aside>}
@@ -351,9 +411,13 @@ export default function CompanyWhatsappLocaleInbox(
               </article></div>)}
             </div>
             {unseen && <Button variant="secondary" size="sm" onClick={()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight;follow.current=true;setUnseen(false);}}>Vai agli ultimi messaggi ↓</Button>}
-            <div className="max-h-[50%] shrink-0 overflow-auto border-t p-2">
-              {canSend ? <><CompanyWhatsappEditor key={chat} compact label="Risposta WhatsApp Locale" text={text} onTextChange={value => { changeDraft(); setText(value); }} file={file}
-                onFileChange={value => { changeDraft(); setFile(value); }} busy={busy} disabled={!canReply || fileLoading} onSend={() => void send()} sendLabel="Invia con questo numero WhatsApp Locale" />
+            <div className="max-h-[80%] shrink-0 overflow-auto border-t p-2">
+              {canSend && canReply && !recording && <ChatComposerTools key={chat} companyId={companyId} mode={compose} setMode={setCompose}
+                canSchedule={!!(crmId && canSchedule && !file)} to={phoneLabel(chatId)} busy={busy||fileLoading} text={text}
+                last={selected.find(m=>m.direction==="inbound")?.body??""}
+                apply={value=>{changeDraft();setText(value);setCompose(null)}} schedule={send}/>}
+              {canSend ? <><CompanyWhatsappEditor key={chat} compact onRecording={setRecording} label="Risposta WhatsApp Locale" text={text} onTextChange={value => { changeDraft(); setText(value); }} file={file}
+                onFileChange={value => { changeDraft(); setFile(value); }} busy={busy} disabled={!!compose || !canReply || fileLoading} onSend={() => void send()} sendLabel="Invia con questo numero WhatsApp Locale" />
                 {fileError && <p role="alert" className="mt-2 text-xs text-destructive">Non riesco a conservare l’allegato su questo dispositivo. Mantieni aperta la conversazione.</p>}
                 {!canReply && <p className="mt-2 text-xs text-muted-foreground">Ricollega il numero o verifica l’identità del mittente per rispondere.</p>}</> : <p className="text-sm text-muted-foreground">Stai consultando i messaggi. Per inviare serve il permesso di modifica del CRM o delle integrazioni.</p>}
             </div>

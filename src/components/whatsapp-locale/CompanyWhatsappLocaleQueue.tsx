@@ -64,7 +64,7 @@ export function CompanyWhatsappLocaleQueue(
     <div className="space-y-4 rounded-lg border p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-semibold">Invii dalle automazioni</h2>
+          <h2 className="font-semibold">Invii da chat e automazioni</h2>
           <p className="text-sm text-muted-foreground">
             Ultimi 50 invii programmati con il numero WhatsApp Locale
             dell’azienda.

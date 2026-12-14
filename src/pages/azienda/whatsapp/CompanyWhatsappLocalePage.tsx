@@ -187,6 +187,7 @@ function CompanyWhatsappLocaleWorkspace(
           <CompanyWhatsappLocaleInbox
             key={companyId}
             companyId={companyId}
+            canSchedule={queueAllowed} access={{quotes:p.canEditPreventivi,activities:p.canViewMarketingActivities,appointments:p.canViewMarketingAppointments,readOnly:p.solaLettura}}
             canViewOpportunities={p.canViewMarketingOpportunities} canViewContacts={p.canViewMarketingContacts} initialLine={params.get("line") ?? ""} canSend={canSend}
           />
         )

@@ -375,3 +375,19 @@ describe("Worker gates and outcome handling", () => {
     expect(send).not.toHaveBeenCalled();
   });
 });
+
+it("schedules atomically for the visible thread, rejecting a changed number and duplicate requests",async()=>{
+  const chat="393330000000@c.us";
+  const scheduled={at:new Date(Date.now()+3600000).toISOString(),chat};
+  await expect(enqueueCompanyOpenWa(admin,input({scheduled}))).rejects.toThrow();
+  await ctx.db.query("insert into company_openwa_messages(company_id,session_id,contact_id,chat_id,direction,status) values($1,$2,$3,$4,'inbound','received')",[A,SESSION,CONTACT,chat]);
+  await ctx.db.query("update marketing_contacts set phone='393330000001' where id=$1",[CONTACT]);
+  await expect(enqueueCompanyOpenWa(admin,input({scheduled}))).rejects.toThrow();
+  expect(await row()).toBeUndefined();
+  await ctx.db.query("update marketing_contacts set phone='393330000000' where id=$1",[CONTACT]);
+  const first=await enqueueCompanyOpenWa(admin,input({scheduled}));
+  expect(new Date((await row()).available_at).toISOString()).toBe(scheduled.at);
+  expect(await enqueueCompanyOpenWa(admin,input({scheduled}))).toMatchObject({id:first.id,duplicate:true});
+  await expect(enqueueCompanyOpenWa(admin,input({scheduled:{...scheduled,at:"2020-01-01"}}))).rejects.toThrow();
+  expect((await ctx.db.query("select id from company_openwa_jobs")).rows).toHaveLength(1);
+});
