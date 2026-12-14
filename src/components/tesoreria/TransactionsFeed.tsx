@@ -896,7 +896,7 @@ export default function TransactionsFeed({
           {daControllare.map(r => {
             const e = analisi.data![r.id];
             const stati: Record<string,string> = {scelta:"Più alternative", proposta:"Proposta", conflitto:"Conflitto", scartato:"Scartato"};
-            const nature: Record<string,string> = {stipendi:"Stipendi", f24:"F24", acconto:"Acconto", parziale:"Parziale", documento:"Documento", finanziamento:"Finanziamento", spesa_bancaria:"Spesa bancaria"};
+            const nature: Record<string,string> = {possibile_acconto:"Possibile acconto", riba_distinta:"Distinta Ri.Ba.", addebito_diretto:"Addebito diretto", spesa_bancaria:"Spesa bancaria", anticipo_fatture:"Anticipo fatture", spesa_carta:"Carta", bollettino:"Bollettino", sconosciuta:"Da identificare", stipendi:"Stipendi", f24:"F24", acconto:"Acconto", parziale:"Parziale", documento:"Documento", finanziamento:"Finanziamento"};
             return <button key={r.id} onClick={() => openMovement(r.id)}
               className="flex w-full gap-3 border-t py-2 text-left hover:bg-muted">
               <span>{tr(stati[e.esito!] ?? "Da gestire")}</span>

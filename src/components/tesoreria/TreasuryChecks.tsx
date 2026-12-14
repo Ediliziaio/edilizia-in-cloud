@@ -40,6 +40,7 @@ export function DuplicateChecks({rows,open}:{rows:BankMovement[];open:(id:string
     <summary className="cursor-pointer font-medium">Possibili duplicati in questa pagina · {groups.length} gruppi</summary>
     <p className="my-2 text-xs">Stesso conto, giorno, importo, valuta e causale. Controlla i riferimenti prima di riconciliare.</p>
     {groups.map(group=><div key={group[0].id} className="flex flex-wrap items-center gap-2 border-t py-2">
+      {/\b(comm|commissioni?|spese|canone)\b/i.test(group[0].description ?? "") && <strong>Spese ripetute · verifica se si riferiscono a operazioni diverse</strong>}
       <span>{group[0].booking_date} · {formatTreasuryCurrency(group[0].amount,"—",group[0].currency)} · {group[0].description}</span>
       {group.map((row,i)=><button key={row.id} className="underline" onClick={()=>open(row.id)}>Apri {i+1}{row.reference ? " · "+row.reference : ""}</button>)}
     </div>)}

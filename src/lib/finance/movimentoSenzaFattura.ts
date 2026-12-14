@@ -49,7 +49,7 @@ export function voceSenzaFatturaProposta(categoria: string | null | undefined, u
 ): VoceSenzaFattura | null {
   if (esito?.scartato_at || esito?.conflitti?.length || esito?.candidati?.length || esito?.esito === "conflitto") return null;
   const natura = esito?.natura;
-  if (natura && ["documento", "acconto", "parziale", "eccedenza", "anticipo", "anticipo_fatture", "gia_riconciliato"].includes(natura)) return null;
+  if (natura && ["possibile_acconto", "documento", "acconto", "parziale", "eccedenza", "anticipo", "anticipo_fatture", "gia_riconciliato"].includes(natura)) return null;
   if (natura && ["stipendi", "f24", "tributi", "finanziamento"].includes(natura)) {
     const nome = natura === "stipendi" ? "Stipendi"
       : natura === "f24" || natura === "tributi" ? "F24 e tasse"
