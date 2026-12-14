@@ -53,6 +53,181 @@ export { FLO_AVATAR };
 
 const blogPostsBase: BlogPost[] = [
 {
+  "id": "eic-20261213-costo-a-finire",
+  "slug": "costo-a-finire-commessa-edile",
+  "title": "Costo a finire di una commessa edile: come calcolarlo",
+  "excerpt": "Calcola il costo a finire di una commessa edile: separa costi maturati, impegni e stime e verifica il margine con un caso da 72.000 euro.",
+  "category": "Gestione Cantieri",
+  "tags": [
+    "costo a finire commessa edile",
+    "controllo costi cantiere",
+    "margine previsto"
+  ],
+  "readTime": 10,
+  "coverImage": "/blog/covers/costo-a-finire-commessa-edile.jpg",
+  "content": [
+    {
+      "type": "intro",
+      "body": "Per calcolare il costo a finire di una commessa edile, fissa una data di rilevazione e somma gli impegni residui con fornitori e subappaltatori, il costo delle ore e dei materiali ancora da coprire e le altre spese necessarie fino alla consegna. Aggiungi questa cifra ai costi già maturati per ottenere il costo finale previsto. Confrontalo con i ricavi confermati, senza contare due volte gli ordini e senza trattare come ricavo una variante non ancora approvata. Il calcolo serve a decidere oggi, non a spiegare a lavori finiti perché il margine è sparito."
+    },
+    {
+      "type": "section",
+      "body": "Una commessa può sembrare in ordine nel prospetto delle fatture e andare fuori budget nella realtà. A metà di una ristrutturazione, la squadra potrebbe aver già consumato più ore del previsto, mentre il noleggio è stato esteso e la fattura delle ultime forniture non è ancora arrivata. Il bilancio di ciò che è già registrato non risponde alla domanda del titolare: quanto dovremo spendere ancora per consegnare quello che abbiamo promesso? Per rispondere, il capocantiere misura il residuo; l’ufficio lo valorizza e riconcilia gli impegni con le evidenze."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/costo-a-finire-commessa-edile.jpg",
+      "alt": "Calcolatrice, matita e metro su un banco accanto a una scala in costruzione",
+      "caption": "Immagine illustrativa generata con IA; non documenta un cantiere reale.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "heading": "Tre numeri che non vanno confusi",
+      "body": "Il preventivo di costo iniziale è la base con cui hai deciso di accettare il lavoro. Non è il prezzo al cliente, e non va riscritto per far sparire un errore di stima. Il costo maturato alla data scelta misura il lavoro e le forniture già ricevuti o consumati secondo le regole del tuo controllo interno. Il costo a finire misura soltanto quello che resta da sostenere. Puoi mantenere una colonna per l’obiettivo iniziale e una per l’obiettivo approvato dopo le varianti, purché le etichette siano chiare e le due versioni restino consultabili."
+    },
+    {
+      "type": "section",
+      "body": "Il costo finale previsto è la somma di costo maturato e costo a finire. Il margine finale previsto è la differenza tra ricavi confermati e costo finale previsto, a parità di perimetro e trattamento degli importi. Se esprimi il margine in percentuale, dividi la differenza per i ricavi confermati, non per il costo: quest’ultimo rapporto è un ricarico. Tieni a parte le date di incasso e pagamento. Anche un cantiere con margine ancora positivo può generare un problema di liquidità, se anticipa stipendi e fornitori prima che il cliente paghi."
+    },
+    {
+      "type": "section",
+      "body": "Il [Dipartimento dell’Energia statunitense](https://www.energy.gov/projectmanagement/project-management-lexicon-terms) distingue la stima finale del progetto dai costi già sostenuti; la [guida GAO alle stime dei costi](https://www.gao.gov/products/gao-20-195g) descrive la scomposizione del lavoro e l’aggiornamento delle stime con i dati effettivi. Sono riferimenti metodologici, non norme contabili italiane. L’adattamento qui proposto usa le righe che un’impresa edile può verificare in cantiere e in ufficio: quantità misurate, ore, ordini, consegne e giornate di attrezzatura."
+    },
+    {
+      "type": "section",
+      "heading": "Parti dalle lavorazioni che restano",
+      "body": "Scegli una data comune, come il venerdì alla chiusura del cantiere. Non confrontare le ore registrate fino a giovedì con quantità rilevate il lunedì successivo: il dato mescola due istanti e può trasformare un semplice ritardo di registrazione in una perdita apparente. Al momento del taglio conserva un prospetto con data, responsabile e documenti usati. Segna il numero della versione, così che un aggiornamento a metà settimana non cancelli il punto da cui eri partito per spiegare gli scostamenti."
+    },
+    {
+      "type": "section",
+      "body": "Scomponi il lavoro per fasi verificabili in modo diverso: in una scala condominiale, verifica alzate e pianerottoli; per gli impianti, contano i punti ancora da installare e collaudare; per le finiture, misuri superfici o ambienti. La quantità da completare è quella ancora necessaria per raggiungere il perimetro concordato. Una parte posata ma da rifare può avere un costo residuo, anche se compare nell’avanzamento della scorsa settimana: annota il rifacimento su una riga separata anziché riscrivere il dato storico o attribuirlo a una presunta variante."
+    },
+    {
+      "type": "section",
+      "body": "Valorizza le attività ancora aperte in base a come sarà svolto il lavoro. Per la manodopera, chiedi le ore residue e la composizione della squadra; per un materiale, distingui quantità necessaria, disponibilità in cantiere e quantità già ordinata ma non consegnata. Per un nolo, usa giorni o settimane fino alla restituzione, includendo il ritiro se rientra nell’accordo. Non aggiungere importi generici per “imprevisti” se conosci già la causa: una seconda mobilitazione, per esempio, merita una riga che dica chi può evitarla e da quale data."
+    },
+    {
+      "type": "section",
+      "body": "Controlla infine che le unità siano confrontabili. Ottanta ore uomo non sono ottanta ore di squadra se lavorano due persone insieme. Sedici m² di materiale non sono sedici m² utili quando servono tagli o scarti, e una confezione intera può costare più del solo fabbisogno teorico. Conviene scrivere la quantità, l’unità e il prezzo sulla stessa riga. Due persone che aprono il prospetto devono poter ripetere il calcolo senza dover chiedere a chi lo ha preparato che cosa intendesse con la parola “giornata”."
+    },
+    {
+      "type": "section",
+      "heading": "Riconcilia ciò che è ordinato con ciò che è maturato",
+      "body": "Usa un riferimento univoco a ordine, consegna o prestazione. Se hai ordinato cento pezzi e ne sono arrivati sessanta, la parte dei sessanta che hai già valorizzato nel maturato non deve restare dentro il costo futuro. I quaranta pezzi da ricevere appartengono invece al residuo impegnato, se servono ancora e non sono già coperti altrove. Se dopo il rilievo scopri che ne servono altri dieci, apri una riga per la parte non ancora ordinata. In questo modo è leggibile sia il fabbisogno sia il punto dove cambiano i prezzi."
+    },
+    {
+      "type": "section",
+      "body": "La fattura ricevuta dopo la consegna può confermare o rettificare il costo che avevi stimato per la quantità già consegnata. Non deve aggiungersi integralmente a quella stima se rappresenta gli stessi pezzi. Conserva la quantità, il riferimento e lo scostamento di prezzo in modo da poter seguire la sostituzione. Allo stesso modo, uno stanziamento per un subappaltatore non si somma alla quota contrattuale residua se i due importi descrivono esattamente lo stesso lavoro, nello stesso luogo e nello stesso periodo."
+    },
+    {
+      "type": "section",
+      "body": "Non tutte le righe hanno lo stesso grado di certezza. Un nolo già esteso con tariffa confermata è diverso dalla previsione di una proroga che dovrà approvare il responsabile. Usa uno stato leggibile per ogni cifra: maturata, impegnata, da stimare o condizionata. In caso di dubbi sul prezzo, mostra un intervallo o indica il giorno in cui avrai la conferma. Una previsione documentata ma provvisoria è più utile di un totale preciso al centesimo che non permette di distinguere una consegna da un’ipotesi."
+    },
+    {
+      "type": "section",
+      "heading": "Esempio: la scala è quasi finita, ma il margine non è quello atteso",
+      "body": "Prendiamo una riqualificazione condominiale ipotetica con ricavi confermati di 72.000 euro e un preventivo di costo iniziale di 60.000 euro, entrambi su un perimetro omogeneo e al netto dell’IVA per l’esempio. Il margine iniziale era 12.000 euro. Al venerdì di riferimento l’ufficio ricostruisce 43.000 euro di maturato, comprendendo i costi della squadra registrati fino a quel giorno e 2.800 euro di materiali arrivati con consegna registrata, non ancora fatturati. Il numero dipende dalla valorizzazione usata nel controllo interno, non dall’estratto conto."
+    },
+    {
+      "type": "section",
+      "body": "I rivestimenti appartengono a un ordine da 7.000 euro. Di questo ordine, 2.800 euro sono i materiali già compresi nei 43.000 euro e 4.200 euro restano da ricevere. I 4.200 euro entrano una sola volta nel residuo. Restano poi 120 ore uomo a 32 euro, per 3.840 euro. Non sono un’autorizzazione a spendere: sono la previsione condivisa dal capocantiere per completare posa, riprese e lavori finali, dopo aver verificato le attività rimanenti una per una."
+    },
+    {
+      "type": "section",
+      "body": "Il resto del prospetto comprende 1.800 euro di nolo per tre giornate, 7.500 euro di prestazioni del subappaltatore ancora da eseguire, 1.260 euro di minuterie e materiali non ordinati, e 1.400 euro per protezioni e pulizia finale. Il residuo totale è 20.000 euro. Il costo finale previsto sale quindi a 63.000 euro, oltre il preventivo di 3.000 euro. Restano 9.000 euro di margine previsto, pari al 12,5% dei ricavi indicati, contro circa il 16,7% di partenza. Il risultato non dipende da quanto il cliente abbia già versato."
+    },
+    {
+      "type": "table",
+      "heading": "Il costo residuo dell’esempio",
+      "headers": [
+        "Voce residua",
+        "Importo"
+      ],
+      "rows": [
+        [
+          "Ordine rivestimenti ancora da ricevere",
+          "€ 4.200"
+        ],
+        [
+          "120 ore uomo × € 32",
+          "€ 3.840"
+        ],
+        [
+          "Tre giornate di nolo",
+          "€ 1.800"
+        ],
+        [
+          "Subappalto residuo",
+          "€ 7.500"
+        ],
+        [
+          "Materiali non ordinati",
+          "€ 1.260"
+        ],
+        [
+          "Protezioni e pulizia finale",
+          "€ 1.400"
+        ],
+        [
+          "Costo a finire",
+          "€ 20.000"
+        ]
+      ]
+    },
+    {
+      "type": "section",
+      "body": "Se il gestionale sommasse al residuo l’intero ordine rivestimenti, mostrerebbe 65.800 euro di costo finale e 6.200 euro di margine. L’apparente perdita ulteriore di 2.800 euro non richiederebbe una trattativa: sarebbe una duplicazione da correggere, risalendo alla consegna già compresa nel maturato. Se invece ignorasse i 1.260 euro dei materiali non ordinati, farebbe apparire il margine più alto proprio quando la squadra deve ancora acquistare ciò che le serve. Questi due errori spingono a decisioni opposte, anche se partono dalla stessa cattiva abitudine di leggere soltanto il totale."
+    },
+    {
+      "type": "section",
+      "heading": "Una variante non approvata merita uno scenario, non un incasso immaginario",
+      "body": "Nello stesso esempio, il cliente chiede un nuovo rivestimento per l’ingresso. La proposta vale 5.000 euro e le lavorazioni aggiuntive costerebbero altri 3.200 euro, oltre alla base. Finché non c’è conferma da usare nel controllo di commessa, il prospetto principale resta a 72.000 euro di ricavi e 63.000 euro di costo. Lo scenario con variante approvata porterebbe il ricavo a 77.000 euro, il costo a 66.200 euro e il margine a 10.800 euro. Mostra questi tre numeri separati e annota l’evento che consente il passaggio da ipotesi a base."
+    },
+    {
+      "type": "section",
+      "body": "Se alcuni costi sono già stati sostenuti senza attendere la decisione, non puoi semplicemente lasciare tutto fuori dal prospetto principale. Per esempio, se la squadra ha già fatto 600 euro di lavoro extra e non ha un ricavo confermato, il maturato deve mostrarlo secondo la regola di controllo scelta. Nello scenario con variante rimangono allora altri 2.600 euro da sostenere, non tutti i 3.200 euro. È lo stesso principio della consegna già valorizzata: gli stati cambiano, ma la stessa voce non va contata una seconda volta."
+    },
+    {
+      "type": "section",
+      "body": "Una piccola analisi di sensibilità basta a individuare cosa controllare prima. Se servono venti ore residue in più, al costo unitario dell’esempio aggiungi 640 euro. Se resta anche un giorno di nolo da 600 euro, aggiungi 1.240 euro in tutto; il margine di base scende da 9.000 a 7.760 euro. Chiedere oggi se il lavoro residuo può essere concentrato prima della restituzione del mezzo vale più che distribuire un taglio arbitrario su tutte le voci del prospetto. Conserva entrambe le versioni per vedere che cosa è cambiato e per quale ragione."
+    },
+    {
+      "type": "section",
+      "heading": "Come verificare la previsione nel gestionale",
+      "body": "Per provare un gestionale edile non serve riempire l’anagrafica di decine di lavori. Prepara una singola commessa dimostrativa con un ordine consegnato parzialmente, una fattura non ancora arrivata, un materiale da acquistare e una rilevazione delle ore residue. Digita accanto il risultato atteso calcolato a mano. Il test supera il primo controllo se sai aprire il totale, raggiungere i riferimenti di ogni cifra e distinguere ciò che è già maturato da ciò che è soltanto impegnato o stimato."
+    },
+    {
+      "type": "section",
+      "body": "Fai poi due prove mirate. Prima collega la fattura tardiva dei materiali già ricevuti allo stesso riferimento e osserva se il costo viene confermato, corretto o duplicato. Poi aumenta le ore residue senza cambiare ore storiche e ricavo: deve cambiare la previsione futura, non il totale delle ore già lavorate. Se vedi importi diversi fra elenco e dettaglio, verifica filtri, data di rilevazione e perimetro prima di concludere che uno dei due numeri è necessariamente sbagliato. Chiedi che un altro utente ripeta la verifica con gli accessi previsti per il suo lavoro."
+    },
+    {
+      "type": "section",
+      "body": "Non presumere che qualunque software gestisca tutti gli stati nello stesso pannello. Se le stime del residuo stanno in un prospetto separato, l’importante è che abbiano riferimenti riconciliabili, una versione e una persona responsabile. La [scheda Margini di cantiere](/funzionalita/margini-cantiere/) descrive il supporto di Edilizia in Cloud al confronto fra preventivo e consuntivo; questa guida propone invece un criterio indipendente per chiedere come si costruisce la previsione. Il [calcolatore del margine di commessa](/strumenti/calcolatore-margine-commessa/) può aiutare a controllare il rapporto fra costo e prezzo, ma non stabilisce da solo quali righe siano già maturate."
+    },
+    {
+      "type": "section",
+      "heading": "Una revisione breve che porta a una decisione",
+      "body": "Inizia da una sola commessa aperta che abbia ancora tempo per reagire. Fai aggiornare prima le quantità fisiche al responsabile di cantiere e gli impegni all’ufficio; nella stessa finestra chiudi i riferimenti dubbi e confronta la previsione con la settimana precedente. Per ogni scostamento rilevante chiedi subito una causa verificabile: variazione di quantità, costo a unità diverso, produttività, durata di un nolo o semplice ritardo di registrazione. Se non c’è una causa verificabile, annota chi deve ricostruirla e quando."
+    },
+    {
+      "type": "section",
+      "body": "Scegli una soglia di intervento coerente con la commessa, non una percentuale universale. Per un lavoro piccolo, un extra di due giornate può erodere buona parte del margine anche se in un cantiere grande sarebbe trascurabile. Assegna un nome e una scadenza soltanto alle azioni che possono cambiare il risultato, come verificare la reale disponibilità di materiale prima di un nuovo ordine o ridurre giorni di nolo non necessari senza rinviare la consegna. Cancellare una riga dal foglio non riduce un costo che l’impresa continuerà a sostenere."
+    },
+    {
+      "type": "section",
+      "body": "Alla rilevazione successiva confronta la promessa operativa con quello che è accaduto: il mezzo è stato davvero restituito, materiale e squadra erano disponibili e la lavorazione attesa è stata completata? Quando chiudi il cantiere, confronta l’ultima previsione con i costi finali e usa le differenze per migliorare il prossimo preventivo. Il risultato utile non è un numero sempre favorevole. È sapere da dove viene il numero, quale parte è già irreversibile e quale decisione può ancora difendere margine e consegna."
+    }
+  ],
+  "publishedAt": "2026-12-14",
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  }
+},
+{
   "id": "eic-20261214-prova-permessi",
   "slug": "permessi-gestionale-edile-prova-ruoli-commesse",
   "title": "Permessi in un gestionale edile: la prova con tre ruoli e due commesse",

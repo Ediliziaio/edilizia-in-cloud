@@ -49,6 +49,26 @@ export const blogIndice: BlogPostScheda[] = [
     }
   },
   {
+    "id": "eic-20261213-costo-a-finire",
+    "slug": "costo-a-finire-commessa-edile",
+    "title": "Costo a finire di una commessa edile: come calcolarlo",
+    "excerpt": "Calcola il costo a finire di una commessa edile: separa costi maturati, impegni e stime e verifica il margine con un caso da 72.000 euro.",
+    "category": "Gestione Cantieri",
+    "tags": [
+      "costo a finire commessa edile",
+      "controllo costi cantiere",
+      "margine previsto"
+    ],
+    "readTime": 10,
+    "coverImage": "/blog/covers/costo-a-finire-commessa-edile.jpg",
+    "publishedAt": "2026-12-14",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
     "id": "eic-20261214-prova-permessi",
     "slug": "permessi-gestionale-edile-prova-ruoli-commesse",
     "title": "Permessi in un gestionale edile: la prova con tre ruoli e due commesse",
