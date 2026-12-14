@@ -133,3 +133,18 @@ it("combina tutti o almeno uno dei tag senza perdere i filtri storici", () => {
   expect(() => readAudience({ source: "web", tag_match: "all" })).toThrow();
   expect(() => readAudience({ tags, tag_match: "all" }, true)).toThrow();
 });
+
+it("richiede almeno un tag di ogni gruppo e blocca gruppi vuoti", () => {
+  const calls: string[][] = [];
+  const query = {
+    contains() { return this; },
+    overlaps(_: string, tags: string[]) { calls.push(tags); return this; },
+    eq() { return this; },
+  };
+  const groups = [["nord", "centro"], ["cliente", "lead"]];
+  applyAudience(query, readAudience({ groups }), {});
+  expect(calls).toEqual(groups);
+  for (const invalid of [[], [[]], [[""]], [1], Array(5).fill(["a"])]) {
+    expect(() => readAudience({ groups: invalid })).toThrow();
+  }
+});

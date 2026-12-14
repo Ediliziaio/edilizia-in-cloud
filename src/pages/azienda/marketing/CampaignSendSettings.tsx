@@ -1,3 +1,4 @@
+import { SavedSegments } from "@/components/email-marketing/SavedSegments";
 import { useDebounce } from "@/hooks/useDebounce";
 import { applyAudience, readAudience } from "../../../../supabase/functions/send-email-campaign/policy";
 import { checkFiles, fileDigest, filePath, readFiles, type CampaignFile } from "../../../../supabase/functions/_shared/campaignAttachments";
@@ -127,9 +128,11 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
   const [recipientMode, setRecipientMode] = useState(raw == null ? "list" : "segment");
   const [tagInput, setTagInput] = useState(Array.isArray(seg?.tags) ? seg.tags.join(", ") : "");
   const [allTags, setAllTags] = useState(seg?.tag_match === "all");
+  const [groups, setGroups] = useState<string[]>(() => seg?.groups?.map(g => g.join(", ")) ?? []);
+  const parsedGroups = groups.map(group => [...new Set(group.split(",").map(tag => tag.trim()).filter(Boolean))]);
   const [showSample, setShowSample] = useState(false);
-  const settledInput = useDebounce(tagInput);
-  const editing = recipientMode === "segment" && settledInput !== tagInput;
+  const settledInput = useDebounce(JSON.stringify([tagInput, groups]));
+  const editing = recipientMode === "segment" && settledInput !== JSON.stringify([tagInput, groups]);
   const segmentTags = [...new Set(tagInput.split(",").map(tag => tag.trim()).filter(Boolean))];
   const [segmentSource, setSegmentSource] = useState(typeof seg?.source === "string" ? seg.source : "");
   const [segmentContactType, setSegmentContactType] = useState(typeof seg?.contact_type === "string" ? seg.contact_type : "");
@@ -156,10 +159,12 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
     try { return readAudience(campaign.recipient_filter, true).tags ?? []; }
     catch { return []; } // Il conteggio rifiuta i filtri non validi e impedisce l’invio.
   })();
-  const emptySegment = recipientMode === "segment" && !segmentTags.length && !segmentSource && !segmentContactType;
+  const emptySegment = recipientMode === "segment" && (parsedGroups.some(group => !group.length) ||
+    (!groups.length && !segmentTags.length && !segmentSource && !segmentContactType));
   const buildSegmentJson = () => {
     if (recipientMode !== "segment") return null;
     return {
+      ...(parsedGroups.length ? { groups: parsedGroups } : {}),
       tags: segmentTags.length > 0 ? segmentTags : undefined,
       ...(segmentTags.length && allTags ? { tag_match: "all" as const } : {}),
       source: segmentSource || undefined,
@@ -196,7 +201,21 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
   });
   const counting = editing || fetching;
   const estimate = audience?.count;
-  const recipientCount = emptySegment || counting || countError ? 0 : estimate ?? 0;
+  const verification = useQuery({
+    queryKey: ["email-audience-check", ...audienceKey.slice(0, -1), campaign.updated_at],
+    enabled: false, gcTime: 0, retry: false,
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke("preview-email-audience", {
+        body: { companyId: company?.id, campaignId: campaign.id, segment: buildSegmentJson() },
+      });
+      if (error || !data || !["candidates", "eligible", "invalid", "duplicates", "suppressed", "alreadySent"]
+        .every(key => Number.isSafeInteger(data[key]) && data[key] >= 0)) throw new Error("Verifica non disponibile");
+      return data as Record<string, number>;
+    },
+  });
+  const verified = !verification.isError && !verification.isFetching && verification.data?.candidates === estimate
+    ? verification.data : undefined;
+  const recipientCount = emptySegment || counting || countError || verification.isFetching ? 0 : verified?.eligible ?? estimate ?? 0;
 
   const quota = useQuery({
     queryKey: ["company-email-quota", company?.id],
@@ -290,7 +309,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
       if (!subject.trim()) throw new Error("Oggetto obbligatorio");
       if (!campaign?.html_content) throw new Error("Contenuto email obbligatorio");
       if (!hasUnsubscribeToken(campaign.html_content)) throw new Error("Inserisci il link di disiscrizione {{unsubscribe_url}} nel footer prima dell'invio");
-      if (emptySegment || recipientCount <= 0) throw new Error("Nessun destinatario valido per questa campagna");
+      if (!verified || emptySegment || recipientCount <= 0) throw new Error("Nessun destinatario valido per questa campagna");
       if (sendMode === "scheduled" && !isFutureDatetime(scheduledAt)) throw new Error("La data di programmazione deve essere futura");
       if (abTestEnabled && !abSubjectB?.trim()) throw new Error("Oggetto variante B obbligatorio per A/B test");
 
@@ -448,7 +467,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
           </Button>}
           {/* disabilitato anche su campagne già inviate/in invio: il server
               rifiuta comunque (409), ma la UI non deve invitare al doppio invio */}
-          <Button size="sm" onClick={() => setConfirmSendOpen(true)}
+          <Button size="sm" onClick={() => { setConfirmSendOpen(true); void verification.refetch(); }}
             disabled={locked || saveMut.isPending || sendMut.isPending || missingCount > 0 || ["sending", "sent", "completed"].includes(campaign?.status ?? "")}
             title={["sending", "sent", "completed"].includes(campaign?.status ?? "") ? tr("Campagna già inviata o in invio — duplicala per rispedirla") : undefined}>
             <Send className="h-4 w-4 mr-1" />
@@ -680,6 +699,14 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
 
               {recipientMode === "segment" && (
                 <div className="space-y-3 p-3 rounded-md border bg-muted/30">
+                  {company?.id && user?.id && <SavedSegments companyId={company.id} owner={user.id}
+                    segment={emptySegment ? null : buildSegmentJson()} apply={value => {
+                      setTagInput(value.tags?.join(", ") ?? "");
+                      setAllTags(value.tag_match === "all");
+                      setGroups(value.groups?.map(group => group.join(", ")) ?? []);
+                      setSegmentSource(value.source ?? "");
+                      setSegmentContactType(value.contact_type ?? "");
+                    }} />}
                   <div className="space-y-1">
                     <Label className="text-xs">{tr("Filtra per tag")}</Label>
                     <Input
@@ -700,6 +727,15 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                       {segmentTags.length ? segmentTags.join(allTags ? " AND " : " OR ") : tr("Filtra per tag")}
                     </p>
                   </div>
+                  {groups.map((group, i) => <div key={i} className="space-y-1">
+                    <label className="text-xs" htmlFor={"tag-group-" + i}>AND · {tr("Gruppo")} {i+2} · {tr("Qualsiasi")} (OR)</label>
+                    <div className="flex gap-2">
+                      <Input id={"tag-group-" + i} placeholder={tr("Inserisci tag separati da virgola...")} value={group}
+                        onChange={e => setGroups(groups.map((v, j) => i === j ? e.target.value : v))} />
+                      <Button type="button" size="sm" variant="outline" onClick={() => setGroups(groups.filter((_, j) => i !== j))}>{tr("Rimuovi")}</Button>
+                    </div>
+                  </div>)}
+                  {groups.length < 4 && <Button type="button" variant="outline" size="sm" onClick={() => setGroups([...groups, ""])}>+ {tr("Gruppo")} · AND</Button>}
                   <div className="space-y-1">
                     <Label className="text-xs">{tr("Filtra per sorgente")}</Label>
                     <Select value={segmentSource || "all"} onValueChange={(v) => setSegmentSource(v === "all" ? "" : v)}>
@@ -811,13 +847,24 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                 <div aria-live="polite">
                   {campaign.reinvio_di ? "—" : emptySegment ? <p className="text-sm font-medium text-amber-800">{tr("Filtra per tag")} / {tr("Filtra per sorgente")} / {tr("Tipo contatto")}</p>
                     : countError ? <Button type="button" variant="outline" onClick={() => retryCount()}>{tr("Riprova")}</Button>
-                    : <p className="text-2xl font-bold">{counting ? "…" : recipientCount.toLocaleString(intlCampo())}</p>}
+                    : <p className="text-2xl font-bold">{counting || verification.isFetching ? "…" : recipientCount.toLocaleString(intlCampo())}</p>}
                 </div>
                 {campaign.reinvio_di ? <p className="text-xs">{tr("Rinvia a chi non ha aperto")}</p> : <>
                   <p className="text-xs text-muted-foreground">{tr("contatti iscritti con email")}</p>
+                  <Button type="button" size="sm" variant="outline" className="mt-2 w-full" disabled={emptySegment || counting || countError || verification.isFetching}
+                    onClick={() => verification.refetch()}>
+                    {verification.isFetching ? tr("Caricamento…") : verification.isError ? tr("Riprova") : tr("Verifica destinatari")}
+                  </Button>
+                  {(verification.isError || (verification.data && !verified && !counting && !verification.isFetching)) && <p role="alert" className="text-xs text-destructive">{tr("Verifica non disponibile")}</p>}
+                  {verified && !counting && !emptySegment && !countError && <dl className="mt-2 space-y-1 text-xs tabular-nums">
+                    {[[tr("Contatti"), verified.candidates], [tr("Indirizzi non validi"), verified.invalid],
+                      [tr("Indirizzi duplicati"), verified.duplicates], [tr("Esclusioni"), verified.suppressed],
+                      [tr("Inviate"), verified.alreadySent], [tr("Destinatari"), verified.eligible]].map(([label, count]) =>
+                      <div key={label} className="flex justify-between last:border-t last:pt-1 last:font-semibold"><dt>{label}</dt><dd>{count}</dd></div>)}
+                  </dl>}
                   <button type="button" className="mt-2 text-xs font-medium text-primary underline underline-offset-4"
                     aria-expanded={showSample} onClick={() => setShowSample(value => !value)}>
-                    {showSample ? tr("Nascondi") : tr("Mostra")} · {tr("Campione")}
+                    {showSample ? tr("Nascondi") : tr("Mostra")} · {tr("Campione prima delle esclusioni")}
                   </button>
                   {showSample && !campaign.reinvio_di && audience && !counting && !countError && !emptySegment && (
                     <div className="mt-2 space-y-2 text-xs">
@@ -941,11 +988,18 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                 <p>{tr("Stai per")} {sendMode === "scheduled" ? tr("programmare") : tr("inviare")} {tr("la campagna con i seguenti parametri:")}</p>
                 <div className="bg-muted rounded-md p-3 space-y-1.5 text-sm [&>div]:gap-3 [&>div>span:last-child]:text-right">
                   <strong className="block text-foreground">{campaign.name}</strong>
+                  {verification.isFetching || counting ? <p role="status">{tr("Verifica destinatari")}…</p>
+                    : !verified ? <div role="alert" className="flex items-center justify-between text-destructive">
+                      {tr("Verifica non disponibile")}
+                      <Button type="button" variant="outline" onClick={() => { void retryCount(); void verification.refetch(); }}>{tr("Riprova")}</Button>
+                    </div> : <div className="flex justify-between">
+                      <span>{tr("Esclusioni")}</span><strong>{verified.candidates - verified.eligible}</strong>
+                    </div>}
                   {resendToUnopened && <div className="font-medium text-foreground">{tr("Invia nuovamente dopo 48h a chi non ha aperto")}</div>}
                   {abTestEnabled && <div>{tr("Oggetto variante B")} · {abSubjectB}</div>}
-                  <div>{recipientMode === "segment" ? [tr("Filtra per segmento"), segmentTags.join(allTags ? " AND " : " OR "), segmentSource, segmentContactType].filter(Boolean).join(" · ") : !inheritedTags.length && tr("Invia a tutti i contatti iscritti")}</div>
+                  <div>{recipientMode === "segment" ? [tr("Filtra per segmento"), segmentTags.join(allTags ? " AND " : " OR "), ...parsedGroups.map(group => "AND (" + group.join(" OR ") + ")"), segmentSource, segmentContactType].filter(Boolean).join(" · ") : !inheritedTags.length && tr("Invia a tutti i contatti iscritti")}</div>
                   {!!inheritedTags.length && <div>{tr("Tag")} · {inheritedTags.join(", ")}</div>}
-                  {pricing && <div className="flex justify-between"><span>{tr("Costo stimato")}</span><strong>≈ {money(pricing.total)}</strong></div>}
+                  {verified && !counting && pricing && <div className="flex justify-between"><span>{tr("Costo stimato")}</span><strong>≈ {money(pricing.total)}</strong></div>}
                   {pricing && <div className="flex justify-between"><span>{tr("Saldo")}</span><span>{money(pricing.balance)}</span></div>}
                   {pricing?.blocked && <p role="alert" className="text-destructive">{tr("Campagna") + " · " + tr("Bloccata")}</p>}
                   {!pricing && <Button variant="outline" disabled={quota.isFetching} onClick={() => quota.refetch()}>{tr("Riprova")}</Button>}
@@ -959,7 +1013,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">{tr("Destinatari:")}</span>
-                    <span className="font-medium text-foreground">{tr("~{recipientCount} contatti", { recipientCount: recipientCount.toLocaleString(intlCampo()) })}</span>
+                    <span className="font-medium text-foreground">{!verified || counting ? "—" : tr("~{recipientCount} contatti", { recipientCount: recipientCount.toLocaleString(intlCampo()) })}</span>
                   </div>
                   {sendMode === "scheduled" && scheduledAt && (
                     <div className="flex justify-between">
@@ -979,7 +1033,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tr("Annulla")}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => sendMut.mutate()} disabled={locked || !!missingCount || saveMut.isPending || sendMut.isPending || !pricing || pricing.blocked}>
+            <AlertDialogAction onClick={() => sendMut.mutate()} disabled={!verified || locked || !!missingCount || saveMut.isPending || sendMut.isPending || !pricing || pricing.blocked}>
               {sendMut.isPending ? tr("Invio...") : sendMode === "scheduled" ? tr("Programma") : tr("Invia adesso")}
             </AlertDialogAction>
           </AlertDialogFooter>

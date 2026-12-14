@@ -9,7 +9,7 @@ export function readAudience(raw: unknown, legacy = false) {
   if (!keys.length && legacy) return {};
   if (
     keys.some((key) =>
-      !(legacy ? ["tags"] : ["tags", "source", "contact_type", "tag_match"]).includes(key)
+      !(legacy ? ["tags"] : ["tags", "source", "contact_type", "tag_match", "groups"]).includes(key)
     )
   ) {
     throw Error("Filtro non supportato");
@@ -17,6 +17,10 @@ export function readAudience(raw: unknown, legacy = false) {
   const text = (v: unknown) => typeof v === "string" && v.trim().length > 0;
   if (obj.tags != null && (!Array.isArray(obj.tags) || !obj.tags.every(text))) {
     throw Error("Tag non validi");
+  }
+  if ("groups" in obj && (!Array.isArray(obj.groups) || !obj.groups.length || obj.groups.length > 4 ||
+      !obj.groups.every((group: unknown) => Array.isArray(group) && group.length > 0 && group.every(text)))) {
+    throw Error("Gruppo di tag non valido");
   }
   if ("tag_match" in obj && (!obj.tags?.length || !["all", "any"].includes(obj.tag_match))) {
     throw Error("Combinazione tag non valida");
@@ -26,10 +30,10 @@ export function readAudience(raw: unknown, legacy = false) {
       throw Error("Filtro non valido");
     }
   }
-  if (!obj.tags?.length && !obj.source && !obj.contact_type) {
+  if (!obj.groups?.length && !obj.tags?.length && !obj.source && !obj.contact_type) {
     throw Error("Segmento vuoto");
   }
-  return obj as { tags?: string[]; tag_match?: "any" | "all"; source?: string; contact_type?: string };
+  return obj as { groups?: string[][]; tags?: string[]; tag_match?: "any" | "all"; source?: string; contact_type?: string };
 }
 
 export async function sentIds(
@@ -131,6 +135,7 @@ export function applyAudience<T extends {
   if (seg.tags?.length) {
     query = seg.tag_match === "all" ? query.contains("tags", seg.tags) : query.overlaps("tags", seg.tags);
   }
+  for (const group of seg.groups ?? []) query = query.overlaps("tags", group);
   if (seg.source) query = query.eq("source", seg.source);
   if (seg.contact_type) query = query.eq("contact_type", seg.contact_type);
   if (filter.tags?.length) query = query.overlaps("tags", filter.tags);

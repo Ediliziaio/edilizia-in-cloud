@@ -45656,6 +45656,12 @@ export type Database = {
           },
         ]
       }
+      email_saved_segments: {
+        Row: { id: string; company_id: string; owner_id: string; name: string; filters: Json }
+        Insert: { id?: string; company_id: string; owner_id?: string; name: string; filters: Json }
+        Update: { name?: string; filters?: Json }
+        Relationships: []
+      }
       email_campaigns: {
         Row: {
           attachment_manifest: Json
@@ -166029,6 +166035,14 @@ export type Database = {
         Returns: Json
       }
       get_effective_company_id: { Args: never; Returns: string }
+      email_contact_history: {
+        Args: { p_company: string; p_campaign: string; p_log: string; p_offset: number }
+        Returns: { log_id: string; contact_id: string; campaign_name: string; kind: string; occurred_at: string }[]
+      }
+      email_click_outcomes: {
+        Args: { p_company: string; p_campaign: string }
+        Returns: Json
+      }
       get_email_campaign_recipients: {
         Args: {
           p_campaign_id: string
