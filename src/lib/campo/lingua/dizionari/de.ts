@@ -73421,5 +73421,12 @@ const dizionario: Dizionario = {
   "Invito al portale inviato.": "Portaleinladung gesendet.",
   "Verifica i dati prima di confermare.": "Daten vor dem Bestätigen prüfen.",
   "Verifica i dati prima di creare il cliente": "Daten vor dem Anlegen des Kunden prüfen",
+  "Abband.": "Abgebr.",
+  "Colonne precedenti": "Vorherige Spalten",
+  "Colonne successive": "Nächste Spalten",
+  "Elenco opportunità": "Liste der Verkaufschancen",
+  "Seleziona le opportunità caricate": "Geladene Verkaufschancen auswählen",
+  "Sono inclusi tutti gli stati in tutte le fasi.": "Alle Status in allen Phasen sind enthalten.",
+  "{n} di {tot}": "{n} von {tot}",
 };
 export default dizionario;

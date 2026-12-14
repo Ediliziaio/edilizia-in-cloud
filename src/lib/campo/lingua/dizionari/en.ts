@@ -73421,5 +73421,12 @@ const dizionario: Dizionario = {
   "Invito al portale inviato.": "Portal invitation sent.",
   "Verifica i dati prima di confermare.": "Check the details before confirming.",
   "Verifica i dati prima di creare il cliente": "Check the details before creating the customer",
+  "Abband.": "Aband.",
+  "Colonne precedenti": "Previous columns",
+  "Colonne successive": "Next columns",
+  "Elenco opportunità": "Opportunity list",
+  "Seleziona le opportunità caricate": "Select loaded opportunities",
+  "Sono inclusi tutti gli stati in tutte le fasi.": "All statuses in all stages are included.",
+  "{n} di {tot}": "{n} of {tot}",
 };
 export default dizionario;

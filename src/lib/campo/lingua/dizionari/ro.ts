@@ -73730,5 +73730,12 @@ const dizionario: Dizionario = {
   "Invito al portale inviato.": "Invitația la portal a fost trimisă.",
   "Verifica i dati prima di confermare.": "Verifică datele înainte de confirmare.",
   "Verifica i dati prima di creare il cliente": "Verifică datele înainte de a crea clientul",
+  "Abband.": "Aband.",
+  "Colonne precedenti": "Coloanele anterioare",
+  "Colonne successive": "Coloanele următoare",
+  "Elenco opportunità": "Lista oportunităților",
+  "Seleziona le opportunità caricate": "Selectează oportunitățile încărcate",
+  "Sono inclusi tutti gli stati in tutte le fasi.": "Sunt incluse toate stările din toate etapele.",
+  "{n} di {tot}": "{n} din {tot}",
 };
 export default dizionario;

@@ -73421,5 +73421,12 @@ const dizionario: Dizionario = {
   "Invito al portale inviato.": "تم إرسال دعوة البوابة.",
   "Verifica i dati prima di confermare.": "راجع البيانات قبل التأكيد.",
   "Verifica i dati prima di creare il cliente": "راجع البيانات قبل إنشاء العميل",
+  "Abband.": "متروكة",
+  "Colonne precedenti": "الأعمدة السابقة",
+  "Colonne successive": "الأعمدة التالية",
+  "Elenco opportunità": "قائمة الفرص",
+  "Seleziona le opportunità caricate": "تحديد الفرص المحمّلة",
+  "Sono inclusi tutti gli stati in tutte le fasi.": "كل الحالات في جميع المراحل مشمولة.",
+  "{n} di {tot}": "{n} من {tot}",
 };
 export default dizionario;

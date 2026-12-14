@@ -73421,5 +73421,12 @@ const dizionario: Dizionario = {
   "Invito al portale inviato.": "Invitación al portal enviada.",
   "Verifica i dati prima di confermare.": "Revisa los datos antes de confirmar.",
   "Verifica i dati prima di creare il cliente": "Revisa los datos antes de crear el cliente",
+  "Abband.": "Aband.",
+  "Colonne precedenti": "Columnas anteriores",
+  "Colonne successive": "Columnas siguientes",
+  "Elenco opportunità": "Lista de oportunidades",
+  "Seleziona le opportunità caricate": "Seleccionar las oportunidades cargadas",
+  "Sono inclusi tutti gli stati in tutte le fasi.": "Se incluyen todos los estados de todas las etapas.",
+  "{n} di {tot}": "{n} de {tot}",
 };
 export default dizionario;

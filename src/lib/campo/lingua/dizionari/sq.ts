@@ -73710,5 +73710,12 @@ const dizionario: Dizionario = {
   "Invito al portale inviato.": "Ftesa për portalin u dërgua.",
   "Verifica i dati prima di confermare.": "Kontrollo të dhënat para konfirmimit.",
   "Verifica i dati prima di creare il cliente": "Kontrollo të dhënat para krijimit të klientit",
+  "Abband.": "Brakt.",
+  "Colonne precedenti": "Kolonat e mëparshme",
+  "Colonne successive": "Kolonat pasuese",
+  "Elenco opportunità": "Lista e mundësive",
+  "Seleziona le opportunità caricate": "Zgjidh mundësitë e ngarkuara",
+  "Sono inclusi tutti gli stati in tutte le fasi.": "Përfshihen të gjitha statuset në të gjitha fazat.",
+  "{n} di {tot}": "{n} nga {tot}",
 };
 export default dizionario;
