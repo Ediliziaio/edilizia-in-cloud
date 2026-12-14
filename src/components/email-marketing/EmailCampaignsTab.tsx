@@ -99,7 +99,7 @@ export function EmailCampaignsTab() {
   // Una sola lista. Le sezioni «Campagne di flusso» e «Azione in blocco»
   // filtravano su tipi che nessuna schermata crea (24/09/2026): erano sempre
   // vuote. I flussi stanno in Automazioni.
-  const { data: campaignData, isLoading } = useEmailCampaignsPaginated(
+  const { data: campaignData, isLoading, isError, refetch } = useEmailCampaignsPaginated(
     company?.id,
     { search, category: "all", folderId: currentFolderId, status: statusFilter },
     { page, perPage }
@@ -149,8 +149,9 @@ export function EmailCampaignsTab() {
       const { error } = await supabase
         .from("email_campaigns")
         .delete()
+        .neq("status", "sending")
         .eq("id", id)
-        .eq("company_id", company.id);
+        .eq("company_id", company.id).select("id").single();
       if (error) throw error;
     },
     onSuccess: () => {
@@ -189,6 +190,8 @@ export function EmailCampaignsTab() {
         json_content: campaign.json_content,
         // Advanced settings (Bug 4 fix)
         segment_json: campaign.segment_json,
+        recipient_filter: campaign.recipient_filter ?? {},
+        ab_html_content_b: campaign.ab_html_content_b ?? null,
         ab_test_enabled: campaign.ab_test_enabled ?? false,
         ab_subject_b: campaign.ab_subject_b,
         ab_split_percent: campaign.ab_split_percent ?? 50,
@@ -220,7 +223,7 @@ export function EmailCampaignsTab() {
         .from("email_campaigns")
         .update({ name })
         .eq("id", id)
-        .eq("company_id", company.id);
+        .eq("company_id", company.id).select("id").single();
       if (error) throw error;
     },
     onSuccess: () => {
@@ -238,7 +241,7 @@ export function EmailCampaignsTab() {
         .from("email_campaigns")
         .update({ folder_id })
         .eq("id", id)
-        .eq("company_id", company.id);
+        .eq("company_id", company.id).select("id").single();
       if (error) throw error;
     },
     onSuccess: () => {
@@ -347,7 +350,9 @@ export function EmailCampaignsTab() {
       )}
 
       {/* Table */}
-      {isLoading ? (
+      {isError ? (
+        <div role="alert" className="p-6 text-center"><Button variant="outline" onClick={() => refetch()}>{t("Riprova")}</Button></div>
+      ) : isLoading ? (
         <div className="py-12 text-center text-muted-foreground">{t("Caricamento...")}</div>
       ) : campaigns.length === 0 ? (
         <Card>

@@ -30,6 +30,49 @@ const PREVIEW_WIDTHS = {
 const MAX_HISTORY = 50;
 
 export default function DragDropEmailBuilder() {
+  const { id } = useParams();
+  const { effectiveCompany: company } = useAuth();
+  const t = useT();
+  const navigate = useNavigate();
+  const emailBase = useEmailMarketingBase();
+  const { data: campaign, isLoading } = useQuery({
+    queryKey: [...queryKeys.campaignEditor.builder(id), company?.id],
+    refetchOnWindowFocus: false,
+    enabled: !!id && !!company?.id,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("email_campaigns")
+        .select("*")
+        .eq("id", id!)
+        .eq("company_id", company!.id)
+        .single();
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (!campaign) {
+    return (
+      <div className="flex flex-col items-center justify-center h-screen gap-4">
+        <p className="text-muted-foreground">{t("Campagna non trovata")}</p>
+        <Button onClick={() => navigate(emailBase)}>{t("Torna alla lista")}</Button>
+      </div>
+    );
+  }
+
+  return <EditorSession key={[company?.id, id].join(":")} initialName={campaign.name}
+    initialBlocks={Array.isArray(campaign.json_content) ? campaign.json_content as unknown as BuilderBlock[] : []} />;
+}
+
+function EditorSession({initialName, initialBlocks}: {initialName:string; initialBlocks:BuilderBlock[]}) {
   const t = useT();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -37,17 +80,17 @@ export default function DragDropEmailBuilder() {
   const qc = useQueryClient();
   const { effectiveCompany: company } = useAuth();
 
-  const [blocks, setBlocks] = useState<BuilderBlock[]>([]);
+  const [blocks, setBlocks] = useState<BuilderBlock[]>(initialBlocks);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [selectedChildBlock, setSelectedChildBlock] = useState<BuilderBlock | null>(null);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initialName);
   const [editingName, setEditingName] = useState(false);
   const [previewMode, setPreviewMode] = useState<"desktop" | "tablet" | "mobile">("desktop");
   const [previewOpen, setPreviewOpen] = useState(false);
   const [autoSaveStatus, setAutoSaveStatus] = useState<"saved" | "saving" | "unsaved">("saved");
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const initialLoadDone = useRef(false);
+
 
   // Undo/Redo stacks
   const [undoStack, setUndoStack] = useState<BuilderBlock[][]>([]);
@@ -63,33 +106,19 @@ export default function DragDropEmailBuilder() {
     };
   }, []);
 
-  const { data: campaign, isLoading } = useQuery({
-    queryKey: queryKeys.campaignEditor.builder(id),
-    enabled: !!id && !!company?.id,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("email_campaigns")
-        .select("*")
-        .eq("id", id!)
-        .eq("company_id", company!.id)
-        .single();
-      if (error) throw error;
-      return data;
-    },
-  });
-
+  const revision = useRef(0);
   useEffect(() => {
-    if (campaign && !initialLoadDone.current) {
-      setName(campaign.name);
-      const jsonContent = campaign.json_content as unknown as BuilderBlock[] | null;
-      if (jsonContent && Array.isArray(jsonContent) && jsonContent.length > 0) {
-        setBlocks(jsonContent);
-      }
-      initialLoadDone.current = true;
-    }
-  }, [campaign]);
+    if (autoSaveStatus === "saved") return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [autoSaveStatus]);
 
   const saveMut = useMutation({
+    scope: { id: ["email-save", company?.id, id].join(":") },
     mutationFn: async (payload: { name?: string; html_content?: string; json_content?: Json }) => {
       if (!company?.id) throw new Error("Azienda non disponibile");
       const { error } = await supabase
@@ -98,11 +127,13 @@ export default function DragDropEmailBuilder() {
         .eq("id", id!)
         // scope esplicito come in tutte le altre mutazioni del flusso
         // (difesa in profondità oltre alla RLS)
-        .eq("company_id", company.id);
+        .eq("company_id", company.id)
+        .in("status", ["draft", "scheduled", "failed"])
+        .select("id").single();
       if (error) throw error;
     },
     onSuccess: () => {
-      setAutoSaveStatus("saved");
+      qc.invalidateQueries({ queryKey: queryKeys.campaignEditor.builder(id) });
       qc.invalidateQueries({ queryKey: queryKeys.emailCampaigns.all });
       qc.invalidateQueries({ queryKey: queryKeys.campaignEditor.detail(id) });
       qc.invalidateQueries({ queryKey: queryKeys.campaignEditor.sendSettings(id) });
@@ -113,25 +144,35 @@ export default function DragDropEmailBuilder() {
     },
   });
 
+  const persist = useCallback((payload: Parameters<typeof saveMut.mutate>[0], next?: string) => {
+    const current = ++revision.current;
+    saveMut.mutate(payload, { onSuccess: () => {
+      if (current !== revision.current) return;
+      setAutoSaveStatus("saved");
+      if (next) navigate(next);
+    } });
+  }, [saveMut, navigate]);
+
   const triggerAutoSave = useCallback((newBlocks: BuilderBlock[], newName?: string) => {
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    revision.current++;
     setAutoSaveStatus("unsaved");
     autoSaveTimer.current = setTimeout(() => {
       setAutoSaveStatus("saving");
       const html = generateEmailHtml(newBlocks);
-      saveMut.mutate({
+      persist({
         html_content: html,
         json_content: newBlocks as unknown as Json,
         name: newName ?? name,
       });
     }, 2000);
-  }, [name, saveMut]);
+  }, [name, persist]);
 
-  const handleManualSave = () => {
+  const handleManualSave = (next?: string) => {
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
     setAutoSaveStatus("saving");
     const html = generateEmailHtml(blocks);
-    saveMut.mutate({ html_content: html, json_content: blocks as unknown as Json, name });
+    persist({ html_content: html, json_content: blocks as unknown as Json, name }, next);
   };
 
   const updateBlocks = useCallback((newBlocks: BuilderBlock[]) => {
@@ -359,29 +400,12 @@ export default function DragDropEmailBuilder() {
     ? handleUpdateChildBlockProps
     : handleUpdateBlockProps;
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-screen">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-
-  if (!campaign) {
-    return (
-      <div className="flex flex-col items-center justify-center h-screen gap-4">
-        <p className="text-muted-foreground">{t("Campagna non trovata")}</p>
-        <Button onClick={() => navigate(emailBase)}>{t("Torna alla lista")}</Button>
-      </div>
-    );
-  }
-
   return (
     <div className="flex flex-col h-screen bg-muted/30">
       {/* Top bar */}
       <div className="flex items-center justify-between px-4 py-2 bg-background border-b shrink-0">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" className="hidden md:inline-flex" onClick={() => navigate(emailBase)}>
+          <Button variant="ghost" size="sm" className="hidden md:inline-flex" onClick={() => autoSaveStatus === "saved" ? navigate(emailBase) : handleManualSave(emailBase)}>
             <ArrowLeft className="h-4 w-4 mr-1" /> {t("Indietro")}
           </Button>
           <Separator orientation="vertical" className="h-6" />
@@ -407,7 +431,7 @@ export default function DragDropEmailBuilder() {
               <Input
                 className="h-8 w-64 text-center font-medium"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => { setName(e.target.value); triggerAutoSave(blocks, e.target.value); }}
                 onKeyDown={(e) => { if (e.key === "Enter") { setEditingName(false); handleManualSave(); } }}
                 autoFocus
               />
@@ -445,10 +469,10 @@ export default function DragDropEmailBuilder() {
           <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
             <Eye className="h-4 w-4 mr-1" /> {t("Anteprima")}
           </Button>
-          <Button variant="outline" size="sm" onClick={handleManualSave} disabled={saveMut.isPending}>
+          <Button variant="outline" size="sm" onClick={() => handleManualSave()} disabled={saveMut.isPending}>
             <Save className="h-4 w-4 mr-1" /> {t("Salva")}
           </Button>
-          <Button size="sm" onClick={() => { handleManualSave(); navigate(`${emailBase}/campagna/${id}/impostazioni`); }}>
+          <Button size="sm" disabled={saveMut.isPending} onClick={() => handleManualSave(`${emailBase}/campagna/${id}/impostazioni`)}>
             <Send className="h-4 w-4 mr-1" /> {t("Invia")}
           </Button>
         </div>

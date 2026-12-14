@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useRef } from "react";
 import DOMPurify from "dompurify";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ const VARIABLES = [
 
 export function TemplateEditor({ value, onChange }: TemplateEditorProps) {
   const t = useT();
+  const input = useRef<HTMLTextAreaElement>(null);
   const [preview, setPreview] = useState(false);
   const previewHtml = useMemo(
     () => DOMPurify.sanitize(value || "<p>Anteprima vuota</p>"),
@@ -28,7 +29,14 @@ export function TemplateEditor({ value, onChange }: TemplateEditorProps) {
   );
 
   const insertVariable = (variable: string) => {
-    onChange(value + variable);
+    const start = input.current?.selectionStart ?? value.length;
+    const end = input.current?.selectionEnd ?? start;
+    onChange(value.slice(0,start) + variable + value.slice(end));
+    setPreview(false);
+    requestAnimationFrame(() => {
+      input.current?.focus();
+      input.current?.setSelectionRange(start + variable.length, start + variable.length);
+    });
   };
 
   return (
@@ -75,6 +83,7 @@ export function TemplateEditor({ value, onChange }: TemplateEditorProps) {
         />
       ) : (
         <Textarea
+          ref={input}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           className="font-mono text-sm min-h-[320px]"

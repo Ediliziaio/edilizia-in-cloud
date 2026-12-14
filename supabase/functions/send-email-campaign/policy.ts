@@ -1,0 +1,104 @@
+// Null segment means an explicit whole-list selection. Legacy recipient_filter defaults to {}.
+export function readAudience(raw: unknown, legacy = false) {
+  if (raw == null) return {};
+  const obj = typeof raw === "string" ? JSON.parse(raw) : raw;
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+    throw Error("Filtro non valido");
+  }
+  const keys = Object.keys(obj);
+  if (!keys.length && legacy) return {};
+  if (
+    keys.some((key) =>
+      !(legacy ? ["tags"] : ["tags", "source", "contact_type"]).includes(key)
+    )
+  ) {
+    throw Error("Filtro non supportato");
+  }
+  const text = (v: unknown) => typeof v === "string" && v.trim().length > 0;
+  if (obj.tags != null && (!Array.isArray(obj.tags) || !obj.tags.every(text))) {
+    throw Error("Tag non validi");
+  }
+  for (const value of [obj.source, obj.contact_type]) {
+    if (value != null && value !== "" && !text(value)) {
+      throw Error("Filtro non valido");
+    }
+  }
+  if (!obj.tags?.length && !obj.source && !obj.contact_type) {
+    throw Error("Segmento vuoto");
+  }
+  return obj as { tags?: string[]; source?: string; contact_type?: string };
+}
+
+export async function sentIds(
+  page: (from: number, to: number) => PromiseLike<{
+    data: { contact_id: string }[] | null;
+    error: unknown;
+  }>,
+) {
+  const ids = new Set<string>();
+  for (let offset = 0;;) {
+    const { data, error } = await page(offset, offset + 999);
+    if (error || !data) throw Error("Storico invii non disponibile");
+    if (!data.length) return ids;
+    for (const row of data) ids.add(row.contact_id);
+    offset += data.length;
+  }
+}
+
+export function linkEmail(
+  html: string,
+  unsub: string,
+  track: null | ((url: string) => string),
+) {
+  if (track) {
+    html = html.replace(
+      /(\shref\s*=\s*)(["'])(https?:\/\/[^"']+)\2/gi,
+      (match, attr, quote, url) =>
+        url.includes("{{")
+          ? match
+          : attr + quote + track(url.replace(/&amp;/gi, "&")) + quote,
+    );
+  }
+  const token = /\{\{\s*unsubscribe_url\s*\}\}/g;
+  const hasLink =
+    /<a\b[^>]*\shref\s*=\s*(["'])\s*\{\{\s*unsubscribe_url\s*\}\}\s*\1/i.test(
+      html,
+    );
+  html = html.replace(token, () => unsub);
+  if (hasLink) return html;
+  const footer = '<p><a href="' + unsub + '">Disiscriviti</a></p>';
+  return /<\/body\s*>/i.test(html)
+    ? html.replace(/<\/body\s*>/i, (end) => footer + end)
+    : html + footer;
+}
+
+export function htmlValue(value: unknown): string {
+  const entities: Record<string, string> = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+    "{": "&#123;",
+    "}": "&#125;",
+  };
+  return String(value ?? "").replace(/[&<>"'{}]/g, (c) => entities[c]);
+}
+
+export function personalizeBody(
+  html: string,
+  contact: Record<string, unknown>,
+  brand = "",
+  escape = true,
+) {
+  return html.replace(
+    /\{\{\s*(company\.name|(?:contact\.)?(?:first_name|last_name|email|phone|city|province|contact_company))\s*\}\}/g,
+    (_, key: string) => {
+      const field = key.replace(/^contact\./, "");
+      const value = key === "company.name"
+        ? brand
+        : contact[field === "contact_company" ? "company_name" : field];
+      return escape ? htmlValue(value) : String(value ?? "");
+    },
+  );
+}

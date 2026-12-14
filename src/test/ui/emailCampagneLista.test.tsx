@@ -23,7 +23,7 @@ const navigate = vi.fn();
 const INTERA: Riga = {
   id: "c-inviata", name: "Newsletter settembre", type: "newsletter", subject: "Novità di settembre",
   html_content: "<p>ciao</p>", json_content: null, preview_text: null, sender_name: "Flo", sender_email: "flo@x.it",
-  folder_id: null, segment_json: { tags: ["clienti"] }, ab_test_enabled: true, ab_subject_b: "Oggetto B",
+  folder_id: null, recipient_filter: {tags:["posa"]}, ab_html_content_b: "<p>Variante B</p>", segment_json: { tags: ["clienti"] }, ab_test_enabled: true, ab_subject_b: "Oggetto B",
   ab_split_percent: 30, ab_winner_criteria: "open_rate", ab_test_duration_hours: 6, track_clicks: true,
   utm_tracking: false, auto_tag: false, resend_to_unopened: false, template_id: null,
 };
@@ -155,6 +155,8 @@ describe("Email Marketing › Campagne", () => {
     const copia = stato.inserite[0];
     expect(copia.name).toBe("Copia di Newsletter settembre");
     expect(copia.status).toBe("draft");
+    expect(copia.recipient_filter).toEqual({tags:["posa"]});
+    expect(copia.ab_html_content_b).toBe("<p>Variante B</p>");
     expect(copia.segment_json).toEqual({ tags: ["clienti"] });
     expect(copia.ab_subject_b).toBe("Oggetto B");
     expect(copia.company_id).toBe("az-1");
