@@ -1,4 +1,7 @@
-import {VideoCasaAI} from "./VideoCasaAI";
+import {MatitaVideo} from "./MatitaVideo";
+import {direzione} from "@/lib/planimetrie/trattoCamera";
+import {Pencil} from "lucide-react";
+import {FilmatoDemo,VideoCasaAI} from "./VideoCasaAI";
 import { nomiAmbienti } from "@/lib/planimetrie/nomiAmbienti";
 import { nomeDelTipo } from "./editor/catalogo";
 import {
@@ -106,7 +109,7 @@ export default function VideoCasaDialog({
   const [nota, setNota] = useState(
     bozza ? "Sequenza ripristinata da questo browser." : "",
   );
-  const [anteprima, mostraFoto] = useState<{ blob: Blob; nome: string }>();
+  const [anteprima, mostraFoto] = useState<{ blob: Blob; nome: string; matita:boolean }>();
   const foto = useBlobRef<HTMLImageElement>(anteprima?.blob, "src");
   function conserva(nuove: ScenaCasa[], f: FormatoCasa) {
     mostraFoto(undefined);
@@ -176,7 +179,7 @@ export default function VideoCasaDialog({
     [nuova[i], nuova[j]] = [nuova[j], nuova[i]];
     modifica(nuova);
   }
-  async function visualizza(s: ScenaCasa, i: number) {
+  async function visualizza(s: ScenaCasa, i: number,matita=false) {
     if (stop.current) return;
     const c = new AbortController();
     stop.current = c;
@@ -185,8 +188,8 @@ export default function VideoCasaDialog({
     mostraFoto(undefined);
     try {
       const { anteprimaScena } = await import("./tred/filmatoCasa");
-      const blob = await anteprimaScena(s, vista, formato);
-      if (!c.signal.aborted) mostraFoto({ blob, nome: i + 1 + ". " + s.nome });
+      const blob = await anteprimaScena(s, vista, formato,matita?null:0);
+      if (!c.signal.aborted) mostraFoto({ blob, matita,nome: i + 1 + ". " + s.nome });
     } catch {
       if (!c.signal.aborted)
         segnala("Anteprima non disponibile. Controlla il 3D del progetto.");
@@ -244,6 +247,7 @@ export default function VideoCasaDialog({
             riprendere la stessa stanza da più angoli.
           </DialogDescription>
         </DialogHeader>
+        {pilota && vista==="fatto" && <FilmatoDemo {...pilota} />}
         <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
           <span role="status">{nota}</span>
           {scene.length > 0 && (
@@ -444,7 +448,7 @@ export default function VideoCasaDialog({
                       modifica(
                         scene.map((t, j) =>
                           i === j
-                            ? { ...t, arredoId: e.target.value || undefined }
+                            ? { ...t,tratto:undefined, arredoId: e.target.value || undefined }
                             : t,
                         ),
                       )
@@ -461,17 +465,18 @@ export default function VideoCasaDialog({
                 <select
                   aria-label={"Movimento " + s.nome}
                   className="w-full rounded border bg-background p-1 text-sm"
-                  value={s.movimento}
+                  value={s.tratto?"matita":s.movimento}
                   onChange={(e) =>
                     modifica(
                       scene.map((t) =>
                         s === t
-                          ? { ...t, movimento: e.target.value as Movimento }
+                          ? { ...t,tratto:undefined, movimento: e.target.value as Movimento }
                           : t,
                       ),
                     )
                   }
                 >
+                  {s.tratto&&<option disabled value="matita">Movimento disegnato</option>}
                   {Object.entries(movimenti).map(([m, n]) => (
                     <option key={m} value={m}>
                       {n}
@@ -485,6 +490,9 @@ export default function VideoCasaDialog({
                     onClick={() => void visualizza(s, i)}
                   >
                     Anteprima
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={()=>void visualizza(s,i,true)}>
+                    <Pencil/>{s.tratto?"Modifica tratto":"Disegna movimento"}
                   </Button>
                   {soggettiScena(s).length > 0 && (
                     <Button
@@ -501,7 +509,7 @@ export default function VideoCasaDialog({
                           ) ?? soggettiScena(s)[0];
                         modifica([
                           ...scene.slice(0, i + 1),
-                          { ...s, movimento: "zoom", arredoId: oggetto.id },
+                          { ...s,tratto:undefined, movimento: "zoom", arredoId: oggetto.id },
                           ...scene.slice(i + 1),
                         ]);
                       }}
@@ -510,7 +518,10 @@ export default function VideoCasaDialog({
                     </Button>
                   )}
                 </div>
-                {anteprima?.nome === i + 1 + ". " + s.nome && (
+                {anteprima?.nome === i + 1 + ". " + s.nome && (anteprima.matita ?
+                  <MatitaVideo blob={anteprima.blob} iniziale={s.tratto} formato={formato}
+                    chiudi={()=>mostraFoto(undefined)}
+                    applica={tratto=>modifica(scene.map((v,j)=>i===j?{...v,tratto,movimento:direzione(tratto)}:v))}/> :
                   <img
                     ref={foto}
                     alt={"Inizio scena " + anteprima.nome}
@@ -531,7 +542,7 @@ export default function VideoCasaDialog({
             {errore}
           </p>
         )}
-        {pilota && !stato && <VideoCasaAI {...pilota} key={JSON.stringify([formato,scene.map(s=>[s.id,s.movimento,s.arredoId])])} vista={vista} formato={formato} scene={scene}/>}
+        {pilota && !stato && <VideoCasaAI {...pilota} key={JSON.stringify([formato,scene.map(s=>[s.id,s.movimento,s.arredoId,s.tratto])])} vista={vista} formato={formato} scene={scene}/>}
         {file && (
           <video
             controls

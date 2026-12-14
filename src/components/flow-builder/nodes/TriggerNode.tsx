@@ -41,7 +41,7 @@ function TriggerNodeComponent({ data, selected }: NodeProps) {
   return (
     <div className="relative group w-[300px]">
       <div
-        className={`w-full rounded-xl border-2 bg-card shadow-sm transition-shadow duration-150 hover:shadow-md border-emerald-400 dark:border-emerald-600 ${selected ? "ring-2 ring-primary ring-offset-1 shadow-lg" : ""} ${data.hasError ? "!border-destructive ring-1 ring-destructive" : data.hasWarning ? "!border-amber-500 ring-1 ring-amber-300" : ""}`}
+        className={`w-full rounded-xl border-2 bg-card shadow-sm transition-shadow duration-150 hover:shadow-md border-emerald-400 dark:border-emerald-600 ${selected && !data.hasError && !data.hasWarning ? "ring-2 ring-primary ring-offset-1 shadow-lg" : ""} ${data.hasError ? "!border-destructive ring-1 ring-destructive" : data.hasWarning ? "!border-amber-500 ring-1 ring-amber-300" : ""}`}
       >
         {/* Colored header bar */}
         <div className="flex items-center gap-2 rounded-t-[10px] bg-emerald-50 dark:bg-emerald-950/40 px-4 py-2.5">
@@ -57,15 +57,17 @@ function TriggerNodeComponent({ data, selected }: NodeProps) {
           <p className="truncate text-sm font-medium text-foreground">
             {(data.label as string) || (catalog?.label ? t(catalog.label) : t("Trigger"))}
           </p>
-          {catalog?.description && (
+          {!data.validationMessage && catalog?.description && (
             <p className="mt-0.5 text-[11px] leading-tight text-muted-foreground line-clamp-2">
-              {catalog.description}
+              {t(catalog.description)}
             </p>
           )}
           {(data.hasError || data.hasWarning) && (
             <p className={`mt-1.5 flex items-center gap-1 text-[10px] font-medium ${data.hasError ? "text-destructive" : "text-amber-600"}`}>
               <AlertTriangle className="h-3 w-3" />
-              {t("Da verificare")}
+              <span className="line-clamp-2 text-[11px]" title={data.validationMessage as string | undefined}>
+                {(data.validationMessage as string) || t("Da verificare")}
+              </span>
             </p>
           )}
         </div>

@@ -43,7 +43,7 @@ export function EmailTemplatesTab() {
 
   // La pagina torna alla prima dove cambiano ricerca e cartella, non in un effetto.
 
-  const { data: templateData, isLoading } = useEmailTemplatesPaginated(
+  const { data: templateData, isLoading, isError, refetch } = useEmailTemplatesPaginated(
     company?.id,
     { search, folderId: currentFolderId },
     { page, perPage }
@@ -88,7 +88,8 @@ export function EmailTemplatesTab() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("email_templates").delete().eq("id", id);
+      if (!company?.id) throw new Error("Azienda non disponibile");
+      const { error } = await supabase.from("email_templates").delete().eq("id", id).eq("company_id",company.id).select("id").single();
       if (error) throw error;
     },
     onSuccess: () => {
@@ -101,6 +102,7 @@ export function EmailTemplatesTab() {
 
   const duplicateMutation = useMutation({
     mutationFn: async (template: any) => {
+      if (!company?.id) throw new Error("Azienda non disponibile");
       const { error } = await supabase.from("email_templates").insert({
         company_id: company!.id,
         created_by: user!.id,
@@ -123,7 +125,8 @@ export function EmailTemplatesTab() {
 
   const moveMutation = useMutation({
     mutationFn: async ({ id, folder_id }: { id: string; folder_id: string | null }) => {
-      const { error } = await supabase.from("email_templates").update({ folder_id }).eq("id", id);
+      if (!company?.id) throw new Error("Azienda non disponibile");
+      const { error } = await supabase.from("email_templates").update({ folder_id }).eq("id", id).eq("company_id",company.id).select("id").single();
       if (error) throw error;
     },
     onSuccess: () => {
@@ -205,7 +208,9 @@ export function EmailTemplatesTab() {
       )}
 
       {/* Table */}
-      {isLoading ? (
+      {isError ? (
+        <div role="alert" className="p-6 text-center"><Button variant="outline" onClick={() => refetch()}>{tr("Riprova")}</Button></div>
+      ) : isLoading ? (
         <div className="py-12 text-center text-muted-foreground">{tr("Caricamento...")}</div>
       ) : templates.length === 0 ? (
         <Card>

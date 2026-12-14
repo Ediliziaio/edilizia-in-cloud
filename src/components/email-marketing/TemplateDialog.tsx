@@ -19,16 +19,33 @@ interface TemplateDialogProps {
   defaultFolderId?: string | null;
 }
 
-export function TemplateDialog({ open, onOpenChange, template, defaultFolderId }: TemplateDialogProps) {
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogCancel, AlertDialogAction, AlertDialogFooter } from "@/components/ui/alert-dialog";
+
+export function TemplateDialog(props: TemplateDialogProps) {
+  const { effectiveCompany } = useAuth();
+  return props.open ? <TemplateSession key={effectiveCompany?.id + ":" + props.template?.id} {...props} /> : null;
+}
+
+function TemplateSession({ open, onOpenChange, template, defaultFolderId }: TemplateDialogProps) {
   const t = useT();
   const { user, effectiveCompany: company } = useAuth();
   const qc = useQueryClient();
   const isEdit = !!template;
 
-  const [name, setName] = useState("");
-  const [subject, setSubject] = useState("");
-  const [htmlContent, setHtmlContent] = useState("");
-  const [folderId, setFolderId] = useState<string>("none");
+  const [initial] = useState(() => ({
+    name: String(template?.name ?? ""),
+    subject: String(template?.subject ?? ""),
+    html: String(template?.html_content ?? ""),
+    folder: String(template?.folder_id || defaultFolderId || "none"),
+    version: template?.updated_at,
+  }));
+  const [name, setName] = useState(initial.name);
+  const [subject, setSubject] = useState(initial.subject);
+  const [htmlContent, setHtmlContent] = useState(initial.html);
+  const [folderId, setFolderId] = useState(initial.folder);
+  const [confirmClose, setConfirmClose] = useState(false);
+  const dirty = name !== initial.name || subject !== initial.subject ||
+    htmlContent !== initial.html || folderId !== initial.folder;
 
   const { data: folders = [] } = useQuery({
     queryKey: ["email-folders", company?.id, "template"],
@@ -45,15 +62,14 @@ export function TemplateDialog({ open, onOpenChange, template, defaultFolderId }
   });
 
   useEffect(() => {
-    if (open) {
-      setName(template?.name || "");
-      setSubject(template?.subject || "");
-      setHtmlContent(template?.html_content || "");
-      // nuovo template creato dentro una cartella → finisce in QUELLA cartella
-      // (prima partiva sempre da "none" e finiva in Home)
-      setFolderId(template?.folder_id || defaultFolderId || "none");
-    }
-  }, [open, template, defaultFolderId]);
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -66,11 +82,13 @@ export function TemplateDialog({ open, onOpenChange, template, defaultFolderId }
         type: "html" as const,
       };
       if (isEdit) {
-        const { error } = await supabase
+        const update = supabase
           .from("email_templates")
           .update(base)
           .eq("id", template.id)
           .eq("company_id", company.id);
+        if (initial.version) update.eq("updated_at",initial.version);
+        const { error } = await update.select("id").single();
         if (error) throw error;
       } else {
         const { error } = await supabase.from("email_templates").insert({
@@ -89,9 +107,14 @@ export function TemplateDialog({ open, onOpenChange, template, defaultFolderId }
     onError: (e: any) => toast.error(e.message),
   });
 
+  const close = () => {
+    if (mutation.isPending) return;
+    if (dirty) setConfirmClose(true);
+    else onOpenChange(false);
+  };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+    <Dialog open={open} onOpenChange={next => { if (!next) close(); }}>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{isEdit ? t("Modifica template") : t("Nuovo template")}</DialogTitle>
           <DialogDescription>
@@ -129,11 +152,20 @@ export function TemplateDialog({ open, onOpenChange, template, defaultFolderId }
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>{t("Annulla")}</Button>
-          <Button onClick={() => mutation.mutate()} disabled={!name || mutation.isPending}>
+          <Button variant="outline" onClick={close}>{t("Annulla")}</Button>
+          <Button onClick={() => mutation.mutate()} disabled={!name.trim() || mutation.isPending}>
             {mutation.isPending ? t("Salvataggio...") : isEdit ? t("Salva") : t("Crea template")}
           </Button>
         </DialogFooter>
+        <AlertDialog open={confirmClose} onOpenChange={setConfirmClose}>
+          <AlertDialogContent aria-describedby={undefined}>
+            <AlertDialogHeader><AlertDialogTitle>{t("Modifiche non salvate")}</AlertDialogTitle></AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{t("Continua a modificare")}</AlertDialogCancel>
+              <AlertDialogAction onClick={() => onOpenChange(false)}>{t("Scarta modifiche")}</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </DialogContent>
     </Dialog>
   );

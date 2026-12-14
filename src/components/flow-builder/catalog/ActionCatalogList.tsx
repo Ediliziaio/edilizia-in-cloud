@@ -1,3 +1,4 @@
+import { matchesCatalog } from "./catalogSearch";
 import { useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
 import { useState, useMemo } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -75,7 +76,7 @@ export function ActionCatalogList({ search, onSelect, onDragStart, includeCondit
       if (!actions) continue;
       const items = actions
         .filter(a=>a.id!=="invia_whatsapp_locale_azienda"||companyLocalEnabled)
-        .filter(a => !q || a.label.toLowerCase().includes(q) || a.description.toLowerCase().includes(q))
+        .filter(a => !q || matchesCatalog(q, a.id, a.label, a.description, t(a.label), t(a.description), t(CATEGORY_LABELS[cat] ?? cat)))
         .map(a => ({
           id: a.id, label: a.label, description: a.description, icon: a.icon,
           category: a.categoria, categoryLabel: CATEGORY_LABELS[a.categoria] ?? a.categoria,
@@ -87,7 +88,7 @@ export function ActionCatalogList({ search, onSelect, onDragStart, includeCondit
     // Add conditions as "Logica" category
     if (includeConditions) {
       const condItems: CatalogItem[] = [...CONDITION_CATALOG, ...(ACTIONS_BY_CATEGORY.logica ?? [])]
-        .filter(c => !q || c.label.toLowerCase().includes(q) || c.description.toLowerCase().includes(q))
+        .filter(c => !q || matchesCatalog(q, c.id, c.label, c.description, t(c.label), t(c.description), t("Logica & Flusso")))
         .map(c => ({
           id: c.id, label: c.label, description: c.description, icon: c.icon,
           category: "logica", categoryLabel: "Logica & Flusso",
@@ -98,7 +99,7 @@ export function ActionCatalogList({ search, onSelect, onDragStart, includeCondit
 
       // Add note
       const note = NOTE_CATALOG_ITEM;
-      if (!q || note.label.toLowerCase().includes(q)) {
+      if (!q || matchesCatalog(q, note.label, t(note.label), t(note.description))) {
         condItems.push(note);
       }
 
@@ -106,10 +107,10 @@ export function ActionCatalogList({ search, onSelect, onDragStart, includeCondit
     }
 
     return result;
-  }, [search, includeConditions, onlyConditions, CATEGORY_ORDER,companyLocalEnabled]);
+  }, [t, search, includeConditions, onlyConditions, CATEGORY_ORDER,companyLocalEnabled]);
 
   const recentItems = useMemo(() => {
-    if (search || onlyConditions) return [];
+    if (search.trim() || onlyConditions) return [];
     return recents
       .map(id => ACTION_CATALOG.find(a => a.id === id))
       // Separazione: nel builder azienda i "recenti" non possono riproporre
@@ -155,14 +156,18 @@ export function ActionCatalogList({ search, onSelect, onDragStart, includeCondit
       )}
 
       {/* Categories */}
-      {filteredByCategory.map(({ category, items }) => {
-        const isOpen = search || expanded.has(category);
+      {filteredByCategory.map(({ category, items: available }) => {
+        const items = available.filter(item => !recentItems.some(recent => recent.id === item.id));
+        if (!items.length) return null;
+        const isOpen = !!search.trim() || expanded.has(category);
         const colors = getCategoryColor(category);
         const CatIcon = getActionIcon(items[0]?.id ?? "");
 
         return (
           <div key={category}>
             <button
+              aria-expanded={!!isOpen}
+              disabled={!!search.trim()}
               onClick={() => toggle(category)}
               className="w-full flex items-center gap-2 px-4 py-2 hover:bg-accent/30 transition-colors"
             >

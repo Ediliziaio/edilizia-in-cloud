@@ -34,29 +34,27 @@ it("impone consenso e parametri fissi senza trasmettere altri dati", () => {
     "last_frame",
   ]);
   expect(JSON.stringify(r)).not.toContain("Riservato");
-  for (
-    const bad of [
-      { conferma: false },
-      { formato: "9:16" },
-      { viste: [frame(1), frame(1)] },
-      { viste: ["https://example.com", frame(2)] },
-      { movimento: "libero" },
-    ]
-  ) expect(() => richiesta({ ...input, ...bad })).toThrow();
+  for (const bad of [
+    { conferma: false },
+    { formato: "9:16" },
+    { viste: [frame(1), frame(1)] },
+    { viste: ["https://example.com", frame(2)] },
+    { movimento: "libero" },
+  ])
+    expect(() => richiesta({ ...input, ...bad })).toThrow();
 });
 it("limita le richieste con chiave alle risorse video del provider", () => {
   const base = "https://openrouter.ai/api/v1/videos/";
   expect(collegamento(base + "abc")).toBe(base + "abc");
-  for (
-    const url of [
-      "https://example.com",
-      base + "../other",
-      base.replace(".ai/", ".ai.example/"),
-      base.replace("https:", "http:"),
-    ]
-  ) expect(() => collegamento(url)).toThrow();
+  for (const url of [
+    "https://example.com",
+    base + "../other",
+    base.replace(".ai/", ".ai.example/"),
+    base.replace("https:", "http:"),
+  ])
+    expect(() => collegamento(url)).toThrow();
 });
-it("riserva una sola generazione e nega accesso diretto ai client", async () => {
+it("riserva una sola generazione e nega accesso diretto ai client", { timeout: 30000 }, async () => {
   const db = new PGlite();
   try {
     await db.exec(
@@ -73,9 +71,50 @@ it("riserva una sola generazione e nega accesso diretto ai client", async () => 
     await db.exec(insert);
     await expect(db.exec(insert)).rejects.toMatchObject({ code: "23505" });
     await db.exec("set role authenticated");
-    await expect(db.exec("select * from planimetria_video_pilota")).rejects
-      .toMatchObject({ code: "42501" });
+    await expect(
+      db.exec("select * from planimetria_video_pilota"),
+    ).rejects.toMatchObject({ code: "42501" });
   } finally {
     await db.close();
+  }
+});
+
+import { fasiTratto, istruzioniVideo } from "@/lib/planimetrie/regiaCasa";
+import { promptPilota } from "../../../shared/planimetrie/regiaSeedance";
+it("usa la stessa curva in anteprima e nel payload e ignora testo libero", () => {
+  const tratto: [number, number][] = [
+    [0.3, 0.5],
+    [0.5, 0.3],
+    [0.7, 0.5],
+  ];
+  const regia = { taglio: false, fasi: fasiTratto(tratto, "16:9") };
+  const r = richiesta({ ...input, regia, prompt: "Riservato" });
+  expect(r.prompt).toBe(promptPilota("destra", regia));
+  for (const s of [
+    r.prompt,
+    istruzioniVideo([{ movimento: "destra", tratto }], "16:9"),
+  ]) {
+    expect(s).toContain("pan right and tilt up");
+    expect(s).toContain("pan right and tilt down");
+    expect(s).not.toContain("Riservato");
+    expect(s).toContain("contact shadows");
+  }
+});
+it("separa le stanze e rifiuta una regia alterata", () => {
+  expect(richiesta({ ...input, regia: { taglio: true } }).prompt).toContain(
+    "clean cut",
+  );
+  for (const regia of [
+    { taglio: "true" },
+    { taglio: false, fasi: [] },
+    {
+      taglio: false,
+      fasi: [
+        { x: "constructor", y: "giu" },
+        { x: "destra", y: "su" },
+      ],
+    },
+  ]) {
+    expect(() => richiesta({ ...input, regia })).toThrow();
   }
 });

@@ -45656,8 +45656,21 @@ export type Database = {
           },
         ]
       }
+      email_studio_items: {
+        Row: { id: string; company_id: string; owner_id: string; campaign_id: string | null; kind: string; name: string; content: Json; created_at: string; automatic: boolean }
+        Insert: { company_id: string; campaign_id: string | null; kind: string; name: string; content: Json }
+        Update: never
+        Relationships: []
+      }
+      email_saved_segments: {
+        Row: { id: string; company_id: string; owner_id: string; name: string; filters: Json }
+        Insert: { id?: string; company_id: string; owner_id?: string; name: string; filters: Json }
+        Update: { name?: string; filters?: Json }
+        Relationships: []
+      }
       email_campaigns: {
         Row: {
+          attachment_manifest: Json
           ab_html_content_b: string | null
           ab_split_percent: number | null
           ab_subject_b: string | null
@@ -45698,6 +45711,7 @@ export type Database = {
           utm_tracking: boolean
         }
         Insert: {
+          attachment_manifest?: Json
           ab_html_content_b?: string | null
           ab_split_percent?: number | null
           ab_subject_b?: string | null
@@ -45738,6 +45752,7 @@ export type Database = {
           utm_tracking?: boolean
         }
         Update: {
+          attachment_manifest?: Json
           ab_html_content_b?: string | null
           ab_split_percent?: number | null
           ab_subject_b?: string | null
@@ -166026,6 +166041,26 @@ export type Database = {
         Returns: Json
       }
       get_effective_company_id: { Args: never; Returns: string }
+      email_contact_history: {
+        Args: { p_company: string; p_campaign: string; p_log: string; p_offset: number }
+        Returns: { log_id: string; contact_id: string; campaign_name: string; kind: string; occurred_at: string }[]
+      }
+      email_month_results: {
+        Args: { p_company: string; p_start: string; p_end: string }
+        Returns: { id: string; name: string; subject: string; status: string; run_at: string; sent: number; opened: number; clicked: number }[]
+      }
+      email_click_paths: {
+        Args: { p_company: string; p_campaign: string }
+        Returns: { destination: string; clicks: number; contacts: number }[]
+      }
+      flow_step_results: {
+        Args: { p_company: string; p_flow: string }
+        Returns: { node_id: string; ok: number; errors: number; skipped: number }[]
+      }
+      email_click_outcomes: {
+        Args: { p_company: string; p_campaign: string }
+        Returns: Json
+      }
       get_email_campaign_recipients: {
         Args: {
           p_campaign_id: string

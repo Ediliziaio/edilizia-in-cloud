@@ -1,3 +1,9 @@
+import { useBlobRef } from "./useBlobRef";
+import {
+  haFilmatoDemo,
+  promptPilota,
+} from "../../../shared/planimetrie/regiaSeedance";
+import { regiaPilota } from "@/lib/planimetrie/regiaCasa";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormatoCasa, ScenaCasa } from "@/lib/planimetrie/regiaCasa";
 import { Button } from "@/components/ui/button";
@@ -33,7 +39,13 @@ function immagine(blob: Blob): Promise<string> {
   });
 }
 
-export function VideoCasaAI({ pianta, versione, scene, vista, formato }: {
+export function VideoCasaAI({
+  pianta,
+  versione,
+  scene,
+  vista,
+  formato,
+}: {
   pianta: string;
   versione: number;
   scene: ScenaCasa[];
@@ -46,8 +58,9 @@ export function VideoCasaAI({ pianta, versione, scene, vista, formato }: {
   const [attivo, attendi] = useState(false);
   const lock = useRef(false);
   const tentativi = useRef(0);
+  const singola = scene.length === 1 && !!scene[0].tratto;
   async function prepara() {
-    if (scene.length !== 2 || lock.current) return;
+    if ((!singola && scene.length !== 2) || lock.current) return;
     lock.current = true;
     attendi(true);
     consenti(false);
@@ -55,8 +68,17 @@ export function VideoCasaAI({ pianta, versione, scene, vista, formato }: {
     try {
       const { anteprimaScena } = await import("./tred/filmatoCasa");
       const immagini = [];
-      for (const s of scene) {
-        immagini.push(await immagine(await anteprimaScena(s, vista, formato)));
+      for (const [i, s] of (singola ? [scene[0], scene[0]] : scene).entries()) {
+        immagini.push(
+          await immagine(
+            await anteprimaScena(
+              s,
+              vista,
+              formato,
+              i === 1 && s.tratto ? 1 : 0,
+            ),
+          ),
+        );
       }
       if (immagini[0] === immagini[1]) throw Error("Viste uguali");
       mostra(immagini);
@@ -69,42 +91,53 @@ export function VideoCasaAI({ pianta, versione, scene, vista, formato }: {
       lock.current = false;
     }
   }
-  const esegui = useCallback(async (azione: "crea" | "stato" | "scarica") => {
-    if (
-      lock.current || (azione === "crea" && (!conferma || viste.length !== 2))
-    ) return;
-    lock.current = true;
-    attendi(true);
-    try {
-      const body = {
-        pianta,
-        versione,
-        azione,
-        ...(azione === "crea"
-          ? { conferma, viste, formato, movimento: scene[0].movimento }
-          : {}),
-      };
-      if (azione === "crea") {
-        consenti(false);
-        mostra([]);
-      }
-      const { data, error } = await supabase.functions.invoke(
-        "planimetria-video",
-        { body },
-      );
-      if (error) throw error;
-      if (azione === "scarica" && data instanceof Blob && data.size > 0) {
-        scaricaBlob(data, "casa-seedance.mp4");
+  const esegui = useCallback(
+    async (azione: "crea" | "stato" | "scarica") => {
+      if (
+        lock.current ||
+        (azione === "crea" && (!conferma || viste.length !== 2))
+      )
         return;
+      lock.current = true;
+      attendi(true);
+      try {
+        const body = {
+          pianta,
+          versione,
+          azione,
+          ...(azione === "crea"
+            ? {
+                conferma,
+                viste,
+                formato,
+                regia: regiaPilota(scene, formato),
+                movimento: scene[0].movimento,
+              }
+            : {}),
+        };
+        if (azione === "crea") {
+          consenti(false);
+          mostra([]);
+        }
+        const { data, error } = await supabase.functions.invoke(
+          "planimetria-video",
+          { body },
+        );
+        if (error) throw error;
+        if (azione === "scarica" && data instanceof Blob && data.size > 0) {
+          scaricaBlob(data, "casa-seedance.mp4");
+          return;
+        }
+        segnala(data?.stato in messaggi ? data.stato : "riprova");
+      } catch {
+        segnala("riprova");
+      } finally {
+        lock.current = false;
+        attendi(false);
       }
-      segnala(data?.stato in messaggi ? data.stato : "riprova");
-    } catch {
-      segnala("riprova");
-    } finally {
-      lock.current = false;
-      attendi(false);
-    }
-  }, [pianta, versione, formato, viste, conferma, scene]);
+    },
+    [pianta, versione, formato, viste, conferma, scene],
+  );
   useEffect(() => {
     if (stato !== "attesa" || attivo || tentativi.current >= 24) return;
     const timer = setTimeout(() => {
@@ -120,18 +153,37 @@ export function VideoCasaAI({ pianta, versione, scene, vista, formato }: {
       </summary>
       <div className="mt-3 grid gap-3">
         <p>
-          Scegli due scene in ordine di ripresa. La prima indica la partenza e
-          la seconda l’arrivo. Il video è indicativo e può differire dalla
-          geometria del progetto.
+          Disegna il movimento su una scena oppure scegli due scene. Seedance
+          usa la prima e l’ultima vista e il movimento principale. La
+          traiettoria intermedia può variare. Il video è indicativo e può
+          differire dalla geometria del progetto.
         </p>
+        {(singola || scene.length === 2) && (
+          <details className="rounded-lg border p-2">
+            <summary className="cursor-pointer">
+              Leggi il prompt di ripresa
+            </summary>
+            <p className="my-2 text-muted-foreground">
+              Le viste 3D fissano gli estremi del video e possono conservarne lo
+              stile. Il prompt descrive il movimento senza inviare nomi o
+              indirizzi.
+            </p>
+            <p
+              lang="en"
+              className="whitespace-pre-line text-xs leading-relaxed"
+            >
+              {promptPilota(scene[0].movimento, regiaPilota(scene, formato))}
+            </p>
+          </details>
+        )}
         <div className="flex flex-wrap gap-2">
           {(!stato || stato === "assente" || !(stato in messaggi)) && (
             <Button
-              disabled={attivo || scene.length !== 2}
+              disabled={attivo || (!singola && scene.length !== 2)}
               variant="outline"
               onClick={() => void prepara()}
             >
-              Prepara anteprima · {scene.length}/2
+              Prepara anteprima · {singola ? 2 : scene.length}/2
             </Button>
           )}
           <Button
@@ -153,7 +205,7 @@ export function VideoCasaAI({ pianta, versione, scene, vista, formato }: {
                     src={src}
                   />
                   <figcaption>
-                    {i ? "Arrivo" : "Partenza"} · {scene[i].nome}
+                    {i ? "Arrivo" : "Partenza"} · {scene[singola ? 0 : i].nome}
                   </figcaption>
                 </figure>
               ))}
@@ -178,17 +230,79 @@ export function VideoCasaAI({ pianta, versione, scene, vista, formato }: {
           </>
         )}
         <p role="status">
-          {attivo ? "Operazione in corso…" : messaggi[stato] ?? stato}
+          {attivo ? "Operazione in corso…" : (messaggi[stato] ?? stato)}
         </p>
         {stato === "completato" && (
-          <Button
-            disabled={attivo}
-            onClick={() => void esegui("scarica")}
-          >
+          <Button disabled={attivo} onClick={() => void esegui("scarica")}>
             Scarica MP4
           </Button>
         )}
       </div>
     </details>
+  );
+}
+
+export function FilmatoDemo({
+  pianta,
+  versione,
+}: {
+  pianta: string;
+  versione: number;
+}) {
+  const [file, setFile] = useState<Blob>();
+  const [stato, setStato] = useState<"pronto" | "caricamento" | "errore">(
+    "pronto",
+  );
+  const ref = useBlobRef<HTMLVideoElement>(file, "src");
+  if (!haFilmatoDemo(pianta, versione)) return null;
+  async function apri() {
+    setStato("caricamento");
+    try {
+      const { data, error } = await supabase.functions.invoke(
+        "planimetria-video",
+        { body: { pianta, versione, azione: "demo" } },
+      );
+      if (error || !(data instanceof Blob) || !data.size) throw Error();
+      setFile(data.slice(0, data.size, "video/mp4"));
+      setStato("pronto");
+    } catch {
+      setStato("errore");
+    }
+  }
+  return (
+    <section className="space-y-2 rounded-xl border bg-muted/20 p-3 text-sm">
+      <strong>Soggiorno in rovere · Seedance 2.5</strong>
+      <p>
+        Filmato dimostrativo · 5 s · 720p. Luce e decorazioni sono indicative.
+        La visione non consuma crediti.
+      </p>
+      {file ? (
+        <>
+          <video
+            aria-label="Soggiorno in rovere"
+            className="mx-auto max-h-[45dvh] w-full rounded-lg bg-black"
+            controls
+            playsInline
+            ref={ref}
+            onError={() => setStato("errore")}
+          />
+          <Button
+            variant="outline"
+            onClick={() => scaricaBlob(file, "Trilocale-rovere-720p.mp4")}
+          >
+            Scarica MP4 · 720p
+          </Button>
+        </>
+      ) : (
+        <Button disabled={stato === "caricamento"} onClick={() => void apri()}>
+          {stato === "caricamento" ? "Caricamento…" : "Apri video demo"}
+        </Button>
+      )}
+      {stato === "errore" && (
+        <p role="alert">
+          Video non disponibile per la riproduzione. Riprova tra poco.
+        </p>
+      )}
+    </section>
   );
 }

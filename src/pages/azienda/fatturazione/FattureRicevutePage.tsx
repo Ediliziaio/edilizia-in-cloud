@@ -1,3 +1,4 @@
+import { corrispondePagamento, filtroPagamento, pagamentiRicevute, type FiltroPagamento } from "@/lib/fatturazione/filtroPagamentoRicevute";
 import { verificaPianoRicevuta } from "@/lib/fatturazione/verificaPianoRicevuta";
 import { classificaLotti } from "../../../../shared/finance/classificazioneLotti";
 import { useContiDocumenti } from "@/hooks/useContiDocumenti";
@@ -26,8 +27,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { useContabilizzaPerPagare } from "@/hooks/useContabilizzaPerPagare";
 import { AzioniInBloccoRicevute } from "@/components/fatturazione/AzioniInBloccoRicevute";
-import type { RicevutaInBlocco } from "@/lib/fatturazione/azioniInBlocco";
+import { motivoEsclusione, type RicevutaInBlocco } from "@/lib/fatturazione/azioniInBlocco";
 import { PagamentoRicevutaCella, etichettaTipoRicevuta, isNotaCreditoRicevuta } from "@/components/fatturazione/PagamentoRicevuta";
+import { useAddebitiRicevute } from "@/hooks/useAddebitiRicevute";
+import { verificaAddebito, type MetodoAddebito } from "@/lib/fatturazione/addebitiRicevute";
 import { useSaldiRicevute, type SaldoRicevuta } from "@/hooks/useSaldiRicevute";
 import { imponibileIvaFornitori, importoFornitori, nonSiPaga } from "@/lib/fatturazione/noteDiCredito";
 import { importoNotaCredito } from "@/lib/fatturazione/notaCreditoStorno";
@@ -168,6 +171,7 @@ function DataArrivo({ f }: { f: { data_fattura: string; data_ricezione_sdi: stri
 }
 
 interface FatturaRicevuta {
+  pagata_il?: string | null;
   id: string;
   riepilogo_iva?: unknown;
   aliquota_reverse_charge?: number | null;
@@ -527,6 +531,8 @@ export default function FattureRicevutePage() {
   const [perchePermesso, setPerchePermesso] = useState(false);
   const setAnnoFilter = (anno: string) => {
     if (anno === annoFilter) return;
+    setAddebito(null);
+    setSelezionate(new Set());
     salvaAnno(anno);
     setMeseScelto(null);
   };
@@ -560,8 +566,9 @@ export default function FattureRicevutePage() {
   const [filtriMobileAperti, setFiltriMobileAperti] = useState(false);
   const [selezioneMobile, setDettaglioMobile] = useState<FatturaRicevuta | null>(null);
   // «Da pagare»: le fatture dei fornitori non ancora pagate (né a mano né con tutte le rate).
-  const pagamentoFilter = filtriUrl.valori.pagamento as "all" | "da_pagare";
-  const setPagamentoFilter = (v: Aggiorna<"all" | "da_pagare">) => cambiaFiltro("pagamento", v, pagamentoFilter);
+  const pagamentoFilter = filtroPagamento(filtriUrl.valori.pagamento);
+  const sceltePagamento = Object.entries(pagamentiRicevute).map(([value,label])=>({value,label:tr(label)}));
+  const setPagamentoFilter = (v: Aggiorna<FiltroPagamento>) => cambiaFiltro("pagamento", v, pagamentoFilter);
   // «Note da collegare»: una nota di credito ricevuta che non storna ancora nessuna fattura. Finché
   // non è collegata il debito verso quel fornitore resta più alto del vero, e quel lavoro non si
   // vedeva da nessuna parte: su Impresa Vulcano erano 33 note per 71.581 € (30/11/2026).
@@ -571,7 +578,8 @@ export default function FattureRicevutePage() {
     (f: FatturaRicevuta) => isNotaCreditoRicevuta(f.tipo_documento) && f.stato !== "rifiutata" && !storni?.perNota.has(f.id),
     [storni],
   );
-  const { data: saldi, isError: erroreSaldi, refetch: rileggiSaldi } = useSaldiRicevute(companyId, annoFilter);
+  const { data: saldi, isLoading: caricaSaldi, isError: erroreSaldi, refetch: rileggiSaldi } = useSaldiRicevute(companyId, annoFilter);
+  const filtroSenzaSaldi = pagamentoFilter !== "all" && (!saldi || erroreSaldi);
   const pagataIl = useCallback((id: string) => {
     const s = saldi?.get(id);
     return saldoRicevutaConfermato(s) && !s?.stornata ? s?.pagata_il ?? null : null;
@@ -582,7 +590,7 @@ export default function FattureRicevutePage() {
     const s = storni?.perFattura.get(f.id);
     return !!s && s.importo >= importoNotaCredito(f) - 0.01;
   }, [saldi, storni]);
-  const daPagare = useCallback((f: FatturaRicevuta) => (saldi?.get(f.id)?.residuo ?? 0) > 0, [saldi]);
+  const daPagare = useCallback((f: FatturaRicevuta) => corrispondePagamento("da_pagare", f, saldi?.get(f.id)), [saldi]);
 
   const { data: partitaIvaAzienda } = useQuery({
     queryKey: ["azienda-partita-iva", companyId],
@@ -644,7 +652,7 @@ export default function FattureRicevutePage() {
       let q = supabase
         .from("fatture_ricevute" as never)
         .select(
-          "id, da_leggere, company_id, sdi_id_trasmissione, cedente_piva, cedente_cf, cedente_ragione_sociale, cedente_paese, tipo_documento, numero_fattura, data_fattura, data_ricezione_sdi, imponibile_totale, iva_totale, totale_documento, ritenuta_importo, trattenuta_garanzia, xml_url, stato, note, created_at, purchase_order_id, company_cost_id, aggancio_oda_manuale, categoria_ai, sottocategoria_ai, categoria_confidenza, storico_esterno, fornitore_id, note_interne, piano_pagamento, netto_a_pagare, rettifica_motivo, riepilogo_iva, aliquota_reverse_charge, cedente_indirizzo, cedente_cap, cedente_comune, cedente_provincia, pdf_storage_bucket, pdf_storage_path, protocollo_commessa_id, protocollo_commessa_numero, protocollo_spese_generali" as never,
+          "id, pagata_il, da_leggere, company_id, sdi_id_trasmissione, cedente_piva, cedente_cf, cedente_ragione_sociale, cedente_paese, tipo_documento, numero_fattura, data_fattura, data_ricezione_sdi, imponibile_totale, iva_totale, totale_documento, ritenuta_importo, trattenuta_garanzia, xml_url, stato, note, created_at, purchase_order_id, company_cost_id, aggancio_oda_manuale, categoria_ai, sottocategoria_ai, categoria_confidenza, storico_esterno, fornitore_id, note_interne, piano_pagamento, netto_a_pagare, rettifica_motivo, riepilogo_iva, aliquota_reverse_charge, cedente_indirizzo, cedente_cap, cedente_comune, cedente_provincia, pdf_storage_bucket, pdf_storage_path, protocollo_commessa_id, protocollo_commessa_numero, protocollo_spese_generali" as never,
         )
         .eq("company_id", companyId!)
         .order("data_fattura", { ascending: false })
@@ -871,9 +879,15 @@ export default function FattureRicevutePage() {
     [fatture, haCollegamento, verificata, verifiche, daPagare, storni, notaDaCollegare],
   );
   // Quelli dentro «Altri filtri»: si contano sul bottone, altrimenti non si vedono.
+  const [addebito, setAddebito] = useState<MetodoAddebito | null>(null);
+  const [dal, setDal] = useState(oggiIso.slice(0,4) + "-01-01");
+  const [al, setAl] = useState(oggiIso);
+  const periodoOk = !!dal && !!al && dal <= al && al <= oggiIso;
+  const rateFiltro = useAddebitiRicevute(companyId, periodoOk ? addebito : null, dal, al);
+  const rateVisibili = periodoOk && !rateFiltro.isError ? rateFiltro.data : undefined;
   const opzioniMetodo = useMemo(() => [...new Set(fatture.flatMap((f) => metodiPagamento(f.piano_pagamento)))].sort(), [fatture]);
-  const altriFiltriAttivi = (metodoFilter !== "all" ? 1 : 0) + (allegatiFilter !== "all" ? 1 : 0) + (statoFilter !== "all" ? 1 : 0) + (tipoFilter !== "all" ? 1 : 0) + (categoriaFilter !== "all" ? 1 : 0) + (ordineFilter !== "all" ? 1 : 0);
-  const filtriAttivi =
+  const altriFiltriAttivi = (pagamentoFilter !== "all" ? 1 : 0) + (metodoFilter !== "all" ? 1 : 0) + (allegatiFilter !== "all" ? 1 : 0) + (statoFilter !== "all" ? 1 : 0) + (tipoFilter !== "all" ? 1 : 0) + (categoriaFilter !== "all" ? 1 : 0) + (ordineFilter !== "all" ? 1 : 0);
+  const filtriAttivi = (addebito ? 1 : 0) +
     (cartella !== "all" ? 1 : 0) +
     (noteFilter !== "all" ? 1 : 0) +
     (statoFilter !== "all" ? 1 : 0) +
@@ -891,6 +905,8 @@ export default function FattureRicevutePage() {
   // fra loro e l'ultima avrebbe vinto sulle altre.
   const azzeraFiltri = () => {
     setSearchQuery("");
+    setAddebito(null);
+    setSelezionate(new Set());
     filtriUrl.azzera();
   };
 
@@ -928,6 +944,7 @@ export default function FattureRicevutePage() {
 
   const filtered = useMemo(() => {
     let result = cartella === "all" ? fatture : fatture.filter(f => nellaCartella(f, cartella));
+    if (addebito) result = result.filter(f => rateVisibili?.has(f.id));
     if (meseScelto) result = result.filter((f) => f.data_fattura?.startsWith(meseScelto));
     if (statoFilter !== "all") {
       result = result.filter((f) => statoFilter === "non_letta" ? ricevutaDaLeggere(f) : statoFilter === "letta" ? !ricevutaDaLeggere(f) : f.stato === statoFilter);
@@ -952,8 +969,8 @@ export default function FattureRicevutePage() {
     if (contabFilter === "da_contabilizzare") {
       result = result.filter((f) => !f.company_cost_id && f.stato !== "rifiutata" && !storni?.perNota.has(f.id));
     }
-    if (pagamentoFilter === "da_pagare") {
-      result = result.filter(daPagare);
+    if (pagamentoFilter !== "all") {
+      result = filtroSenzaSaldi ? [] : result.filter(f => corrispondePagamento(pagamentoFilter, f, saldi?.get(f.id)));
     }
     if (noteFilter === "da_collegare") {
       result = result.filter(notaDaCollegare);
@@ -976,7 +993,7 @@ export default function FattureRicevutePage() {
       }
       return segno * (a.data_fattura < b.data_fattura ? -1 : a.data_fattura > b.data_fattura ? 1 : 0);
     });
-  }, [cartella, protocolliCantiere, searchQuery, fatture, haCollegamento, verificata, verifiche, verifichePronte, metodoFilter, allegatiFilter, conteggiAllegati, soloDaRettificare, daPagare, soloDaVerificare, statoFilter, tipoFilter, categoriaFilter, ordineFilter, contabFilter, pagamentoFilter, noteFilter, notaDaCollegare, storni, usaIndice, ricercaInCorso, ricercaIndice.isError, ricercaIndice.errors.length, ricercaIndice.ids, ricercaDifferita, testiRicerca, ordinamento, meseScelto]);
+  }, [cartella, protocolliCantiere, searchQuery, addebito, rateVisibili, fatture, haCollegamento, verificata, verifiche, verifichePronte, metodoFilter, allegatiFilter, conteggiAllegati, soloDaRettificare, saldi, filtroSenzaSaldi, soloDaVerificare, statoFilter, tipoFilter, categoriaFilter, ordineFilter, contabFilter, pagamentoFilter, noteFilter, notaDaCollegare, storni, usaIndice, ricercaInCorso, ricercaIndice.isError, ricercaIndice.errors.length, ricercaIndice.ids, ricercaDifferita, testiRicerca, ordinamento, meseScelto]);
 
   // Modifiche in blocco: si selezionano le fatture che l'elenco mostra, anche dopo aver filtrato.
   const puoInBlocco = !permessiCosti.solaLettura;
@@ -993,10 +1010,11 @@ export default function FattureRicevutePage() {
       return dopo;
     });
   }, []);
-  const righeInBlocco = useMemo<RicevutaInBlocco[]>(() => filtered.filter((f) => selezionate.has(f.id)).map((f) => ({
+  const righeCandidate = useMemo<RicevutaInBlocco[]>(() => filtered.filter((f) => addebito || selezionate.has(f.id)).map((f) => ({
     id: f.id,
     numero: f.numero_fattura,
-    totale: f.totale_documento,
+    totale: addebito ? saldi?.get(f.id)?.dovuto ?? null : f.totale_documento,
+    bloccoAddebito: addebito ? verificaAddebito(rateVisibili?.get(f.id) ?? [], saldi?.get(f.id), f.pagata_il) : null,
     stato: f.stato,
     tipo: f.tipo_documento,
     saldoIncerto: !saldi?.has(f.id) || conflittoPagamento(saldi.get(f.id)),
@@ -1008,8 +1026,11 @@ export default function FattureRicevutePage() {
     storico: !!f.storico_esterno,
     notaSenzaOrdine: isNotaCreditoRicevuta(f.tipo_documento) && !f.purchase_order_id,
     conOrdine: !!f.purchase_order_id,
-    scadenze: Array.isArray(f.piano_pagamento) ? (f.piano_pagamento as Array<{ scadenza?: string | null }>).map((r) => r?.scadenza ?? null) : [],
-  })), [filtered, selezionate, saldi, pagataIl, pagataSulCosto, verificata, stornataDelTutto]);
+    scadenze: addebito ? (rateVisibili?.get(f.id) ?? []).map(r => r.scadenza) : Array.isArray(f.piano_pagamento) ? (f.piano_pagamento as Array<{ scadenza?: string | null }>).map((r) => r?.scadenza ?? null) : [],
+  })), [addebito, rateVisibili, filtered, selezionate, saldi, pagataIl, pagataSulCosto, verificata, stornataDelTutto]);
+  const righeInBlocco = useMemo(() => righeCandidate.filter(r => selezionate.has(r.id)), [righeCandidate, selezionate]);
+  const proposte = useMemo(() => addebito && pagamentoFilter === "da_pagare"
+    ? righeCandidate.filter(r => !motivoEsclusione("pagate", r)) : [], [addebito, pagamentoFilter, righeCandidate]);
   const tutteSelezionate = filtered.length > 0 && righeInBlocco.length === filtered.length;
   const [quanteTelefono, setQuanteTelefono] = useState(40);
   const selezionaTutte = useCallback(() => setSelezionate(new Set(filtered.map((f) => f.id))), [filtered]);
@@ -1403,13 +1424,51 @@ export default function FattureRicevutePage() {
         ]}
       />}
 
+      {permessiCosti.canViewCosts && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <Button size="sm" variant={addebito ? "secondary" : "outline"} aria-expanded={!!addebito}
+            onClick={() => {
+              setSelezionate(new Set());
+              if (addebito) { setAddebito(null); return; }
+              const anno = annoFilter === "all" ? annoCorrente : annoFilter;
+              setDal(anno + "-01-01");
+              setAl(anno < annoCorrente ? anno + "-12-31" : oggiIso);
+              setAddebito("rid");
+              setPagamentoFilter("da_pagare");
+            }}>{tr("SEPA e carte")}{addebito ? " ×" : ""}</Button>
+          {addebito && <>
+            <select className="h-9 rounded-md border bg-background px-2" aria-label={tr("Metodo di addebito")} value={addebito}
+              onChange={e => { setAddebito(e.target.value as MetodoAddebito); setSelezionate(new Set()); }}>
+              <option value="rid">SEPA Direct Debit / RID</option><option value="carta">{tr("Carta di credito")}</option>
+            </select>
+            <label>{tr("Scadenza dal")} <input type="date" className="h-9 rounded-md border bg-background px-2" max={oggiIso}
+              value={dal} onChange={e => { setDal(e.target.value); setSelezionate(new Set()); }} /></label>
+            <label>{tr("al")} <input type="date" className="h-9 rounded-md border bg-background px-2" max={oggiIso}
+              value={al} onChange={e => { setAl(e.target.value); setSelezionate(new Set()); }} /></label>
+            <Button size="sm" variant="outline" onClick={() => { setSelezionate(new Set()); setPagamentoFilter(pagamentoFilter === "pagate" ? "da_pagare" : "pagate"); }}>
+              {tr(pagamentoFilter === "pagate" ? "Mostra da pagare" : "Mostra pagate")}</Button>
+            {puoInBlocco && pagamentoFilter === "da_pagare" && proposte.length > 0 &&
+              <Button size="sm" disabled={rateFiltro.isFetching || caricaSaldi}
+                onClick={() => setSelezionate(new Set(proposte.map(r => r.id)))}>
+                {tr("Seleziona {n} da confermare", { n: proposte.length })} · {formatCurrency(proposte.reduce((somma,r) => somma + Number(r.totale), 0))}
+              </Button>}
+            <p className="w-full text-xs text-muted-foreground" role="status">
+              {!periodoOk ? tr("Controlla le date. La fine del periodo non può superare oggi.") :
+                rateFiltro.isError ? tr("Impossibile leggere le rate. Riprova.") :
+                rateFiltro.isLoading || caricaSaldi ? tr("Controllo le rate…") :
+                tr("{n} fatture nei filtri attivi. Controlla gli addebiti sul conto prima di confermare. Le scadenze non provano il pagamento.", { n: filtered.length })}
+            </p>
+          </>}
+        </div>
+      )}
+
       {/* Mobile: ricerca e bottone dei filtri (anno e stato nel pannello). */}
       <CercaConFiltriVeloce
         className="sm:hidden"
         valore={searchQuery}
         onCambia={setSearchQuery}
         segnaposto={tr("Cerca fornitore, fattura o note")}
-        filtriAttivi={(annoFilter !== annoCorrente ? 1 : 0) + (statoFilter !== "all" ? 1 : 0)}
+        filtriAttivi={(annoFilter !== annoCorrente ? 1 : 0) + (statoFilter !== "all" ? 1 : 0) + (pagamentoFilter !== "all" ? 1 : 0)}
         onApriFiltri={() => setFiltriMobileAperti(true)}
       />
 
@@ -1435,7 +1494,15 @@ export default function FattureRicevutePage() {
                 {altriFiltriAttivi > 0 && <Badge variant="secondary" className="ml-0.5 h-5 px-1.5 text-xs">{altriFiltriAttivi}</Badge>}
               </Button>
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-72 space-y-3">
+            <PopoverContent align="end" className="w-72 space-y-3 max-h-[75dvh] overflow-y-auto">
+              <label className="block space-y-1 text-sm"><span className="font-medium">{tr("Pagamento")}</span>
+                <Select value={pagamentoFilter} onValueChange={v=>setPagamentoFilter(filtroPagamento(v))}>
+                  <SelectTrigger aria-label={tr("Pagamento")}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {sceltePagamento.map(o=><SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </label>
               {opzioniMetodo.length > 0 && (
                 <label className="block space-y-1 text-sm"><span className="font-medium">{tr("Modalità di pagamento")}</span>
                   <Select value={metodoFilter} onValueChange={setMetodoFilter}>
@@ -1547,6 +1614,8 @@ export default function FattureRicevutePage() {
           ]).filter((c) => (verifichePronte || !["Da verificare", "Da rettificare"].includes(c.testo)) && (c.n > 0 || c.attivo)).map((c) => (
             <ChipFiltro key={c.testo} attivo={c.attivo} onClick={c.fai} conteggio={c.n}>{c.testo}</ChipFiltro>
           ))}
+          {pagamentoFilter !== "all" && pagamentoFilter !== "da_pagare" &&
+            <ChipFiltro attivo onClick={()=>setPagamentoFilter("all")}>{tr("Pagamento")} · {tr(pagamentiRicevute[pagamentoFilter])} ×</ChipFiltro>}
           {filtriAttivi > 0 && (
             <Button variant="ghost" size="sm" onClick={azzeraFiltri} className="h-7 text-muted-foreground">
               <X className="mr-1 h-3.5 w-3.5" />{tr("Azzera")}
@@ -1579,6 +1648,7 @@ export default function FattureRicevutePage() {
           if (erroreOrdini) void rileggiOrdini();
         }}>{tr("Rileggi riferimenti")}</Button>
       </div>}
+      {pagamentoFilter !== "all" && caricaSaldi && <p role="status">{tr("Caricamento saldi…")}</p>}
       {!erroreFatture && erroreSaldi && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 p-3 text-sm">
         <span>{tr("Pagato e residuo non disponibili.")}</span>
         <Button variant="outline" size="sm" onClick={() => void rileggiSaldi()}>{tr("Riprova pagamenti")}</Button>
@@ -1592,7 +1662,7 @@ export default function FattureRicevutePage() {
           <span>{tr("Non riesco a caricare le fatture ricevute.")}</span>
           <Button variant="outline" size="sm" onClick={() => void rileggiFatture()}>{tr("Riprova fatture")}</Button>
         </div>
-      ) : isLoading || ricercaInCorso || (ricercaRiferimentiInCorso && !filtered.length) ? (
+      ) : filtroSenzaSaldi && erroreSaldi ? null : isLoading || (filtroSenzaSaldi && caricaSaldi) || ricercaInCorso || (ricercaRiferimentiInCorso && !filtered.length) ? (
         <div className="flex items-center justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
@@ -1616,7 +1686,7 @@ export default function FattureRicevutePage() {
       ) : (
         <>
         {puoInBlocco && companyId && righeInBlocco.length > 0 && (
-          <AzioniInBloccoRicevute companyId={companyId} righe={righeInBlocco} filtrate={filtered.length} onSelezionaTutte={selezionaTutte} onSvuota={() => setSelezionate(new Set())} />
+          <AzioniInBloccoRicevute metodoAddebito={addebito} companyId={companyId} righe={righeInBlocco} filtrate={filtered.length} onSelezionaTutte={selezionaTutte} onSvuota={() => setSelezionate(new Set())} />
         )}
         {/* Mobile: una riga per fattura (fornitore, numero · data, totale e
             stato); si apre un riquadro dal basso. Via la tabella a dieci colonne. */}
@@ -1965,9 +2035,9 @@ export default function FattureRicevutePage() {
       <PannelloFiltri
         aperto={filtriMobileAperti}
         onAperto={setFiltriMobileAperti}
-        attivi={(annoFilter !== annoCorrente ? 1 : 0) + (statoFilter !== "all" ? 1 : 0)}
-        onAzzera={() => { setAnnoFilter(annoCorrente); setStatoFilter("all"); }}
-        risultati={isLoading || erroreFatture ? undefined : filtered.length}
+        attivi={(annoFilter !== annoCorrente ? 1 : 0) + (statoFilter !== "all" ? 1 : 0) + (pagamentoFilter !== "all" ? 1 : 0)}
+        onAzzera={() => { salvaAnno(annoCorrente); azzeraFiltri(); }}
+        risultati={isLoading || erroreFatture || filtroSenzaSaldi ? undefined : filtered.length}
       >
         <PilloleFiltro
           titolo={tr("Anno")}
@@ -1975,6 +2045,8 @@ export default function FattureRicevutePage() {
           onScegli={setAnnoFilter}
           scelte={[...anniDisponibili.map((a) => ({ value: a, label: a })), { value: "all", label: tr("Tutti") }]}
         />
+        <PilloleFiltro titolo={tr("Pagamento")} valore={pagamentoFilter}
+          onScegli={v=>setPagamentoFilter(filtroPagamento(v))} scelte={sceltePagamento} />
         <PilloleFiltro
           titolo={tr("Stato")}
           valore={statoFilter}

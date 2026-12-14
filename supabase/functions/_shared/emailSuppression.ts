@@ -100,6 +100,7 @@ export async function getSuppressedEmailMap(
   emails: string[],
   companyId: string | null,
   stream: EmailStream,
+  strict = false,
 ): Promise<Map<string, SuppressionHit>> {
   const normalizedEmails = [
     ...new Set(emails.map(normalizeEmailAddress).filter((email) => EMAIL_RE.test(email))),
@@ -119,6 +120,7 @@ export async function getSuppressedEmailMap(
       : query.is("company_id", null);
 
     const { data, error } = await query;
+    if (strict && (error || !data)) throw Error("Elenco esclusioni non disponibile");
     if (error) {
       console.error("[emailSuppression] lookup failed:", error.message);
       continue;

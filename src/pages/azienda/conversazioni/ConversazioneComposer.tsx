@@ -1,3 +1,5 @@
+import { verificaInvioPiattaforma } from "@/lib/email/esitoInvio";
+import { inviaDaCasella } from "@/lib/email/inviaDaCasella";
 import { ConversationMailComposer } from '@/components/conversazioni/ConversationMailComposer';
 import { useState } from "react";
 import { useConversationDrafts } from "@/hooks/useConversationDrafts";
@@ -226,8 +228,7 @@ export default function ConversazioneComposer({ entitaTipo, entitaId, email, tel
       },
     });
     if (error) throw new Error(error.message ?? "Invio fallito");
-    const r = data as { ok?: boolean; error?: string } | null;
-    if (r?.ok === false || r?.error) throw new Error(r?.error ?? "Invio fallito");
+    verificaInvioPiattaforma(data, email ?? "");
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (supabase as any).from("email_outbox").insert({
@@ -283,19 +284,8 @@ export default function ConversazioneComposer({ entitaTipo, entitaId, email, tel
       const outboxId = row?.id as string;
       if (!outboxId) throw new Error("Errore creazione bozza");
 
-      // 2) Invoke email-send con hang-protection 30s
-      const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 30_000);
-      try {
-        const { data, error } = await supabase.functions.invoke("email-send", {
-          body: { outbox_id: outboxId },
-        });
-        if (error) throw new Error(error.message ?? "Invio fallito");
-        const r = data as { ok?: boolean; error?: string } | null;
-        if (r?.ok === false) throw new Error(r?.error ?? "Invio fallito");
-      } finally {
-        clearTimeout(t);
-      }
+      await inviaDaCasella(outboxId);
+
     },
     onSuccess: () => {
       setSubject("");

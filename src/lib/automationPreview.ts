@@ -5,7 +5,7 @@ import { eOperatoreData } from "../../supabase/functions/_shared/condizioniData"
 
 export type PreviewNode = { id: string; type?: string; data: Record<string, any> };
 export type PreviewEdge = { source: string; target: string; label?: unknown };
-export type PreviewStep = { nodeId: string; label: string; status: "planned" | "blocked" | "skipped" | "unverified"; detail: string; text?: string };
+export type PreviewStep = { nodeId: string; label: string; targets?: string[]; status: "planned" | "blocked" | "skipped" | "unverified"; detail: string; text?: string };
 export type PlatformPreviewScenario = { triggerId: string; payload: Record<string, unknown> };
 
 export function previewAutomationConfiguration(nodes: PreviewNode[]) {
@@ -108,8 +108,22 @@ export function previewAutomationPath(nodes: PreviewNode[], edges: PreviewEdge[]
       if (itemId === "end_automation") { outgoing = []; step.detail = "Termine dell’iscrizione: nessun passo successivo previsto."; }
       if (["vai_a", "wait_for_event", "drip_sequenza"].includes(itemId)) { outgoing = []; step.detail += " Salti, eventi attesi e ripetizioni richiedono il collaudo specifico del motore."; }
     } else { step.status = "unverified"; step.detail = "Tipo di passo non supportato dalla simulazione."; outgoing = []; }
+    if (outgoing.length) step.targets = outgoing.map(edge => edge.target);
     steps.push(step);
     pending.push(...outgoing.map(edge => edge.target));
   }
   return steps;
+}
+
+/** Confronto locale limitato ai risultati della ricerca già visibili. */
+export function compareAutomationPaths(
+  nodes: PreviewNode[], edges: PreviewEdge[], contacts: Array<Record<string, unknown> & { id: string }>,
+  timeZone = "Europe/Rome",
+) {
+  return contacts.slice(0, 10).map(contact => {
+    const path = previewAutomationPath(nodes, edges, contact, timeZone);
+    const counts = { planned: 0, skipped: 0, blocked: 0, unverified: 0 };
+    for (const step of path) counts[step.status]++;
+    return { id: contact.id, counts };
+  });
 }

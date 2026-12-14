@@ -1,3 +1,4 @@
+import { firmaNota } from "@/lib/marketing/autoreNota";
 import { queryKeys } from "@/lib/queryKeys";
 import { gruppoPreventivo } from "@/lib/quotes/riepilogoPreventivi";
 import { regioneDaProvincia } from "@/lib/geo/provinceRegioni";
@@ -172,7 +173,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
   const { data: staff = [] } = useCompanyStaff(opportunity?.company_id);
   const { data: salespeople = [] } = useCompanySalespeople(opportunity?.company_id);
   const { data: callCenterUsers = [] } = useCompanyCallCenterUsers(opportunity?.company_id);
-  const { data: notes = [] } = useOpportunityNotes(opportunity?.id || null, opportunity?.contact_id || null);
+  const { data: notes = [], isError: erroreNote, isLoading: caricaNote, refetch: rileggiNote } = useOpportunityNotes(opportunity?.id || null, opportunity?.contact_id || null);
   const addNote = useAddOpportunityNote();
   const { data: pipelines = [] } = usePipelines();
 
@@ -257,6 +258,8 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
   // «Prossima azione» occupava un blocco intero: ora è una riga, si apre solo se serve.
   const [prossimaAperta, setProssimaAperta] = useState(false);
   const [tuttoStorico,setTuttoStorico] = useState(false);
+  const [ricercaNote, setRicercaNote] = useState("");
+  const invioNota = useRef(false);
   const [newNote, setNewNote] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -345,7 +348,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
   const [errore, setErrore] = useState("");
   const [iniziale] = useState(opportunity);
   const versione = useRef({ statoAtteso: iniziale.status, faseAttesa: iniziale.stage_id });
-  const versioneScheda = useRef<string | undefined>(iniziale.updated_at);
+  const baseSalvataggio = useRef(iniziale);
   const [faseInAttesa, setFaseInAttesa] = useState("");
 
   // Sales OS state
@@ -481,12 +484,17 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
       return esiti.some(r=>r?.data?.length);
     },
   });
-  const {data:prossimoCompito}=useQuery({
-    queryKey:[...queryKeys.tasks.all,"opp-scadenza",companyId,user?.id,viewAsUserId,opportunity.id],
+  const {data:prossimoCompito,isError:erroreCompiti,isLoading:caricaCompiti}=useQuery({
+    queryKey:[...queryKeys.tasks.all,"opp-scadenza",companyId,user?.id,viewAsUserId,opportunity.id,opportunity.contact_id],
     enabled:!!companyId && vedeAttivita,
     queryFn:async()=>{
-      const {data,error}=await supabase.from("tasks").select("title,due_date")
-        .eq("company_id",companyId!).eq("opportunity_id",opportunity.id).neq("status","completata")
+      const compiti=supabase.from("tasks").select("title,due_date")
+        .eq("company_id",companyId!).neq("status","completata");
+      // Stesso perimetro di LinkedTasks, senza le attività di altre trattative.
+      const filtro=opportunity.contact_id
+        ? compiti.or(`opportunity_id.eq.${opportunity.id},and(contact_id.eq.${opportunity.contact_id},opportunity_id.is.null)`)
+        : compiti.eq("opportunity_id",opportunity.id);
+      const {data,error}=await filtro
         .order("due_date",{ascending:true,nullsFirst:false}).limit(1).maybeSingle();
       if(error)throw error;
       return data;
@@ -546,7 +554,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
     .some((v,i)=>(v||"")!==([iniziale.stage_id,iniziale.pipeline_id,iniziale.status,iniziale.assigned_to,iniziale.call_center_id,iniziale.follower_id,iniziale.source,iniziale.product_line_id,iniziale.package_id][i]||"")) ||
     JSON.stringify(oppTags)!==JSON.stringify(iniziale.tags||[]);
   const lascia=(url="")=>{
-    if(blocco.current || prenotando)return;
+    if(blocco.current || prenotando || invioNota.current)return;
     if(modificata){setUscita(url);return}
     onOpenChange(false);
     if(url)navigate(url);
@@ -600,7 +608,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
       };
       const delta = Object.fromEntries(Object.entries(changes).filter(([k, v]) => v !== (iniziale[k] ?? null)));
       if (Object.keys(delta).length) await updateOpp.mutateAsync({
-        id: opportunity.id, ...delta, aggiornamentoAtteso: versioneScheda.current, statoAtteso: iniziale.status, faseAttesa: iniziale.stage_id,
+        id: opportunity.id, ...delta, baseAttesa: baseSalvataggio.current, aggiornamentoAtteso: baseSalvataggio.current.updated_at, statoAtteso: iniziale.status, faseAttesa: iniziale.stage_id,
       });
       onOpenChange(false);
       return;
@@ -717,7 +725,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
       // Spostamento in un'altra pipeline: senza questo la fase cambierebbe ma
       // l'opportunità resterebbe agganciata alla pipeline vecchia.
       ...(canMoveOpportunity && pipelineId && pipelineId !== opportunity.pipeline_id ? { pipeline_id: pipelineId } : {}),
-      ...(canSeeValue ? { value: numericValue } : {}),
+      ...(canSeeValue && numericValue !== Number(iniziale.value ?? 0) ? { value: numericValue } : {}),
       source: source || null,
       ...(canAssignOpportunity ? { assigned_to: assignedTo || null, follower_id: followerId || null, call_center_id: callCenterId || null } : {}),
       company_name: companyName || null,
@@ -743,9 +751,9 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
       delta.lost_reason = motivoDettaglio;
     }
     if (Object.keys(delta).length) {
-      await updateOpp.mutateAsync({ id: opportunity.id, ...delta, aggiornamentoAtteso: versioneScheda.current, ...versione.current });
+      const esito = await updateOpp.mutateAsync({ id: opportunity.id, ...delta, baseAttesa: baseSalvataggio.current, aggiornamentoAtteso: baseSalvataggio.current.updated_at, ...versione.current });
       // Se la sincronizzazione dei tag fallisce, un secondo tentativo parte dallo stato confermato.
-      versioneScheda.current = undefined;
+      baseSalvataggio.current = { ...baseSalvataggio.current, ...delta, updated_at: esito?.updated_at };
       versione.current = { statoAtteso: status, faseAttesa: stageId };
       void queryClient.invalidateQueries({queryKey:["sales-os"]});
     }
@@ -799,13 +807,55 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
     deleteOpp.mutate(opportunity.id, { onSuccess: () => { setConfirmDelete(false); onOpenChange(false); } });
   };
 
-  const handleAddNote = () => {
-    if (!newNote.trim()) return;
-    if (!canEditContact) {
-      toast.error(tr("Non hai i permessi per aggiungere appunti"));
-      return;
+  const puoAnnotare = canEditContact && contattoStabile && !!user?.id && !viewAsUserId;
+  const puoPianificare = registra && testoBozza === undefined && dataBozza === undefined;
+  const handleAddNote = async (pianifica = false) => {
+    const content = newNote.trim();
+    if (!content || !puoAnnotare || invioNota.current || isSaving || (pianifica && !puoPianificare)) return;
+    invioNota.current = true;
+    try {
+      await addNote.mutateAsync({ opportunityId: opportunity.id, contactId: opportunity.contact_id, content });
+      setNewNote("");
+      setRicercaNote("");
+      eliminaBozza();
+      if (pianifica) apriEsito("schedule");
+    } catch {
+      // La mutation segnala l'errore. Lascia il testo disponibile per riprovare.
+    } finally {
+      invioNota.current = false;
     }
-    addNote.mutate({ opportunityId: opportunity.id, contactId: opportunity.contact_id, content: newNote.trim() }, { onSuccess: () => { setNewNote(""); eliminaBozza(); } });
+  };
+
+  const editorNota = (compatto: boolean) => {
+    if (!puoAnnotare) return compatto ? null : <p className="text-sm text-muted-foreground">
+      {canEditContact && !contattoStabile ? tr("Conferma il contatto prima di aggiungere appunti.") : tr("Appunti in sola lettura")}
+    </p>;
+    const disabilitato = addNote.isPending || isSaving;
+    return <div className={cn("space-y-2", compatto ? "border-t pt-3" : "rounded-xl border bg-background p-3 focus-within:border-primary/50")}>
+      <Textarea
+        aria-label={tr("Nuovo appunto")} placeholder={tr("Scrivi un appunto...")}
+        disabled={disabilitato} value={newNote} rows={compatto ? 2 : 3}
+        className={cn("resize-y text-sm", compatto ? "min-h-16" : "min-h-20 border-0 shadow-none px-1 focus-visible:ring-0")}
+        onChange={e=>setNewNote(e.target.value)}
+        onKeyDown={e=>{
+          if (e.key==="Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            if (!e.repeat) void handleAddNote();
+          }
+        }}
+      />
+      <div className="flex items-center flex-wrap gap-2">
+        {!compatto && <span className="hidden sm:inline text-xs text-muted-foreground mr-auto">{tr("Ctrl o ⌘ + Invio per salvare")}</span>}
+        <Button type="button" size="sm" className={compatto ? "w-full" : ""} disabled={disabilitato || !newNote.trim()} onClick={()=>void handleAddNote()}>
+          {addNote.isPending && <Loader2 className="h-4 w-4 animate-spin"/>}{tr("Salva appunto")}
+        </Button>
+        {puoPianificare && newNote.trim() && <Button type="button" size="sm" variant="outline" className={compatto ? "w-full" : ""}
+          disabled={disabilitato} onClick={()=>void handleAddNote(true)}>
+          {richiamo(azione) ? tr("Salva e sposta richiamo") : tr("Salva e pianifica richiamo")}
+        </Button>}
+      </div>
+      {addNote.isError && <p role="alert" className="text-xs text-destructive">{tr("Salvataggio non confermato. Controlla gli appunti prima di riprovare.")}</p>}
+    </div>;
   };
 
   const handleSelectExistingContact = (c: any) => {
@@ -832,7 +882,11 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
   // opportunità importate da GHL, che sembravano senza note.
   const totaleNote = notes.length;
   const pertinenti=notes.filter(n=>!n.opportunity_id || n.opportunity_id===opportunity.id);
-  const elencate=tuttoStorico ? notes : pertinenti;
+  const storico = tuttoStorico ? notes : pertinenti;
+  const filtroNote = ricercaNote.trim().toLocaleLowerCase("it");
+  const elencate = filtroNote ? storico.filter(n =>
+    [n.content, firmaNota(n.created_at, n.profiles)].join(" ").toLocaleLowerCase("it").includes(filtroNote)
+  ) : storico;
   const ultimaNotaRegistro=pertinenti[0] ?? null;
 
   // La scheda in formato A4 (si stampa con il bottone «Stampa» o con Ctrl/Cmd+P).
@@ -872,10 +926,10 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
 
   const sidebarTabs: { key: Tab; label: string; mobileLabel?: string; icon: React.ReactNode; enabled: boolean }[] = [
     { key: "details", label: tr("Dettagli dell'opportunità"), mobileLabel: tr("Dettagli"), icon: <FileText className="h-4 w-4" />, enabled: true },
+    { key: "notes", label: totaleNote ? tr("Appunti ({n})", { n: totaleNote }) : tr("Appunti"), mobileLabel: totaleNote ? tr("Appunti {n}", { n: totaleNote }) : tr("Appunti"), icon: <StickyNote className="h-4 w-4" />, enabled: true },
     { key: "appointments", label: tr("Prenota/aggiorna appuntamento"), mobileLabel: tr("Appuntamento"), icon: <CalendarDays className="h-4 w-4" />, enabled: vedeAgenda },
     { key: "registro", label: tr("Registro attività"), mobileLabel: tr("Registro"), icon: <History className="h-4 w-4" />, enabled: true },
     { key: "activities", label: tr("Attività"), icon: <Activity className="h-4 w-4" />, enabled: vedeAttivita },
-    { key: "notes", label: totaleNote ? tr("Appunti ({n})", { n: totaleNote }) : tr("Appunti"), mobileLabel: totaleNote ? tr("Appunti {n}", { n: totaleNote }) : tr("Appunti"), icon: <StickyNote className="h-4 w-4" />, enabled: true },
     { key: "documents", label: tr("Documenti"), icon: <Folder className="h-4 w-4" />, enabled: true },
     // Nel CRM di piattaforma non si fanno preventivi con i preventivatori: niente scheda.
     ...(!vedePreventivi ? [] : [{ key: "quotes" as Tab, label: tr("Preventivi"), icon: <FileText className="h-4 w-4" />, enabled: true }]),
@@ -911,7 +965,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
         {dataAzione && " · "+(dataAzione===oggi?tr("Oggi"):dataAzione.split("-").reverse().join("/"))}
         {orario && " "+tr("alle")+" "+orario}
       </div>
-      <strong className="break-words">{richiamo(azione)?[fullName,azione.split(" · ")[2] && tr("Chi richiama")+" · "+azione.split(" · ")[2]].filter(Boolean).join("  /  "):azione || impegni[0]?.titolo || tr("Nessuna attività pianificata")}</strong>
+      <strong className="break-words">{richiamo(azione)?[fullName,azione.split(" · ")[2] && tr("Chi richiama")+" · "+azione.split(" · ")[2]].filter(Boolean).join("  /  "):azione || impegni[0]?.titolo || (vedeAttivita && erroreCompiti ? tr("Attività non disponibili") : vedeAttivita && caricaCompiti ? tr("Caricamento attività…") : tr("Nessuna attività pianificata"))}</strong>
     </div>
     {!azione && impegni[0] && <Button variant="outline" size="sm" className={impegni[0].data && impegni[0].data<oggi?"text-destructive":"text-primary"} onClick={()=>setTab(impegni[0].tab)}>
       {tr("Apri")}{impegni[0].data && " · "+impegni[0].data.split("-").reverse().join("/")}
@@ -938,7 +992,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
     {canEditOpportunity && !viewAsUserId && contactEmail && <Button size="sm" variant="outline" onClick={()=>setQuickSend({open:true,channel:"email"})}><Mail className="h-4 w-4"/>{tr("Email")}</Button>}
     {canEditOpportunity && !viewAsUserId && contactPhone && <><Button size="sm" variant="outline" onClick={()=>setQuickSend({open:true,channel:"whatsapp"})}><MessageCircle className="h-4 w-4"/>WhatsApp</Button>
     <Button size="sm" variant="outline" onClick={()=>setQuickSend({open:true,channel:"sms"})}>SMS</Button></>}
-    {registra && <Button size="sm" variant="outline" className={cn("col-span-full w-full text-primary",(tab==="details"||tab==="activities")&&"max-lg:hidden")} onClick={()=>apriEsito("log")}><PhoneOutgoing className="h-4 w-4"/>{tr("Registra chiamata")}</Button>}
+    {registra && <Button size="sm" variant="outline" className={cn("col-span-full w-full text-primary",(tab==="details"||tab==="activities"||tab==="notes")&&"max-lg:hidden")} onClick={()=>apriEsito("log")}><PhoneOutgoing className="h-4 w-4"/>{tr("Registra chiamata")}</Button>}
   </div>;
 
   return (
@@ -1063,7 +1117,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
               <Button size="sm" variant="outline" onClick={eliminaBozza}>{tr("Elimina bozza")}</Button>
             </div>}
             {duplicati.data && tab==="details" && <p role="status" className="mx-4 mt-3 p-2 text-sm rounded-lg bg-orange-50 text-orange-900">{tr("Possibile duplicato. Un altro contatto usa questo telefono o questa email. Controlla prima di salvare.")}</p>}
-            {(tab==="details"||tab==="activities")&&<div className="px-4 sm:px-5 pt-4 -mb-5">{banner}</div>}
+            {(tab==="details"||tab==="activities"||tab==="notes")&&<div className="px-4 sm:px-5 pt-4 -mb-5">{banner}</div>}
             <div className="p-4 sm:p-5" ref={element => { if (element) element.inert = isSaving; }}>
               {tab === "details" && (
                 <div onChangeCapture={()=>setBozza(true)} className="flex flex-col gap-5">
@@ -1451,10 +1505,9 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                       </div>
                       </div>)}
                       {puoGestire && <Button size="sm" variant="outline" disabled={definizioni.isLoading||definizioni.isError} onClick={()=>setModello(true)}><Settings2 className="h-4 w-4"/>{tr("Modelli e campi")}</Button>}
-                      <details className="space-y-3"><summary className="cursor-pointer font-medium text-sm">{tr("Azienda, provenienza e appunti")}</summary>
-                      {/* Mobile no: azienda, fonte, etichette e campi personalizzati sono da scrivania;
-                          gli appunti hanno la loro scheda. */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-sm:hidden">
+                      <details className="space-y-3" open={!!(iniziale.company_name || iniziale.source || iniziale.tags?.length) || undefined}><summary className="cursor-pointer font-medium text-sm">{tr("Azienda, provenienza e appunti")}</summary>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="space-y-1">
                           <Label className="text-xs text-muted-foreground">{tr("Nome dell'azienda")}</Label>
                           <Input disabled={!canEditOpportunity} value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="h-10 sm:h-8 text-sm" />
@@ -1465,12 +1518,12 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                         </div>
                       </div>
 
-                      <div className="space-y-1 max-sm:hidden">
+                      <div className="space-y-1">
                         <Label className="text-xs text-muted-foreground">{tr("Etichette")}</Label>
                         <fieldset disabled={!canEditOpportunity}><TagSelector selectedTags={oppTags} onTagsChange={v => { if (canEditOpportunity) setOppTags(v); }} /></fieldset>
                       </div>
 
-                      <div className="space-y-1 max-sm:hidden">
+                      <div className="space-y-1">
                         <Label className="text-xs text-muted-foreground">{tr("Appunti")}</Label>
                         {/* Un posto solo (23/09/2026): gli appunti della sezione
                             «Appunti». Qui se ne vede l'ultimo e un clic porta a
@@ -1665,32 +1718,19 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                     <span className="text-xs font-medium">{tr("Appunti")}</span>
                     <span className="text-[11px] text-muted-foreground">{tr("ognuno con data e autore")}</span>
                   </div>
-                  <div className="flex gap-2">
-                    <Textarea
-                      disabled={!canEditContact || addNote.isPending} placeholder={tr("Scrivi un appunto...")}
-                      value={newNote}
-                      onChange={(e) => setNewNote(e.target.value)}
-                      rows={2}
-                      className="text-sm flex-1"
-                    />
-                    {/* Le note finiscono su marketing_contact_notes, che la RLS apre a
-                        can_edit_marketing_contacts: serve quel permesso, non l'opportunità. */}
-                    <Button
-                      size="sm"
-                      onClick={handleAddNote}
-                      disabled={addNote.isPending || !newNote.trim() || !canEditContact}
-                      title={!permissions.canEditMarketingContacts ? (permissions.solaLettura ? tr("Sei in sola lettura") : tr("Non hai il permesso di modifica")) : undefined}
-                      className="self-end"
-                    >
-                      {addNote.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : tr("Aggiungi")}
-                    </Button>
+                  {editorNota(false)}
+                  <div className="flex flex-wrap gap-2 items-center">
+                    {(storico.length > 1 || ricercaNote) && <Input type="search" className="flex-1 min-w-40 h-9"
+                      aria-label={tr("Cerca negli appunti")} placeholder={tr("Cerca testo, autore o data")}
+                      value={ricercaNote} onChange={e=>setRicercaNote(e.target.value)} />}
+                    {pertinenti.length < totaleNote && <Button variant="outline" size="sm" aria-pressed={tuttoStorico} onClick={()=>setTuttoStorico(v=>!v)}>
+                      {tuttoStorico ? tr("Nascondi le altre opportunità") : tr("Mostra anche gli appunti delle altre opportunità")}
+                    </Button>}
+                    {storico.length > 0 && <span role="status" className="text-xs text-muted-foreground">{elencate.length} / {totaleNote}</span>}
                   </div>
-                  <Separator className="max-sm:hidden" />
-                  {pertinenti.length < totaleNote && <Button variant="outline" size="sm" onClick={()=>setTuttoStorico(v=>!v)}>
-                    {tuttoStorico ? tr("Nascondi le altre opportunità") : tr("Mostra anche gli appunti delle altre opportunità")}
-                  </Button>}
-                  {elencate.length === 0 ? (
-                    <p className="text-sm text-muted-foreground text-center py-6 max-sm:py-3 max-sm:text-[13px]">{tr("Nessun appunto")}</p>
+                  {erroreNote && <div role="alert">{tr("Appunti non disponibili")} <Button variant="outline" size="sm" onClick={()=>void rileggiNote()}>{tr("Riprova")}</Button></div>}
+                  {caricaNote ? <p role="status">{tr("Caricamento appunti…")}</p> : erroreNote && !elencate.length ? null : elencate.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-6 max-sm:py-3 max-sm:text-[13px]">{filtroNote ? tr("Nessun appunto trovato") : tr("Nessun appunto")}</p>
                   ) : (
                     <div className="space-y-3">
                       {elencate.map((note: any) => (
@@ -1793,6 +1833,19 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
               {azioni}
               {contattoStabile && <button className="text-xs font-semibold text-primary" onClick={()=>lascia(`${routePrefix}/contatti/${opportunity.contact_id}`)}>{tr("Apri scheda contatto")} ↗</button>}
             </div>
+            {tab !== "notes" && <section className="rounded-xl border bg-background p-3 space-y-3">
+              <button type="button" className="block w-full text-left space-y-1.5" onClick={()=>{setRicercaNote("");setTab("notes")}}>
+                <span className="flex items-center justify-between gap-2">
+                  <strong className="text-sm">{tr("Ultimo appunto")}</strong>
+                  <span className="text-xs text-primary">{tr("Vedi tutti")} →</span>
+                </span>
+                {ultimaNotaRegistro && <span className="block text-xs text-muted-foreground break-words">
+                  {ultimaNotaRegistro.opportunity_id ? tr("Opportunità") : tr("Contatto")} · {firmaNota(ultimaNotaRegistro.created_at, ultimaNotaRegistro.profiles)}
+                </span>}
+                <span className="text-sm line-clamp-3 break-words whitespace-pre-wrap">{erroreNote ? tr("Appunti non disponibili") : caricaNote ? tr("Caricamento appunti…") : ultimaNotaRegistro?.content || tr("Nessun appunto")}</span>
+              </button>
+              {editorNota(true)}
+            </section>}
             {prossimaVisita}
             {telefonate && <div className="rounded-xl border bg-background p-4 text-xs space-y-2">
               <h3 className="font-semibold text-sm">{tr("Chiamate del contatto")}</h3>
@@ -1800,11 +1853,6 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
               {telefonate.ultima && <p>{tr("Ultima chiamata")} · {format(new Date(telefonate.ultima),"dd/MM HH:mm")}</p>}
               {telefonate.risposta && <p>{tr("Ultima risposta")} · {format(new Date(telefonate.risposta),"dd/MM HH:mm")}</p>}
             </div>}
-            <button type="button" className="block rounded-xl border bg-background p-4 text-left w-full space-y-2" onClick={()=>setTab("notes")}>
-              <strong className="text-sm">{tr("Ultimo appunto")}</strong>
-              {ultimaNotaRegistro && <p className="text-xs text-muted-foreground">{ultimaNotaRegistro.opportunity_id?tr("Opportunità"):tr("Contatto")} · {format(new Date(ultimaNotaRegistro.created_at),"dd/MM/yyyy")}</p>}
-              <p className="text-sm line-clamp-4 break-words">{ultimaNotaRegistro?.content || tr("Aggiungi appunto")}</p>
-            </button>
             {vedePreventivi && contattoStabile && <Button variant="outline" className="w-full text-blue-700 border-blue-200 dark:text-blue-200" onClick={()=>setTab("quotes")}><FileText className="w-4 h-4"/>{catena?.preventivoAccettato?.quote_number || tr("Preventivi collegati")}</Button>}
           </aside>
           </div>
@@ -1837,7 +1885,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
             </Button>
             {/* Mobile no: c'è la freccia in alto. */}
             <Button variant="outline" size="sm" onClick={chiudi} className="h-10 sm:h-9 px-3 sm:px-4 max-sm:hidden">{tr("Annulla")}</Button>
-            <Button size="sm" onClick={()=>void handleSave()} disabled={prenotando || isSaving || definizioni.isError || lettura.isError || definizioni.isLoading || lettura.isLoading || !(canEditOpportunity||canAssignOpportunity||canMoveOpportunity)} className="h-10 sm:h-9 px-4 max-sm:flex-1">
+            <Button size="sm" onClick={()=>void handleSave()} disabled={prenotando || isSaving || addNote.isPending || definizioni.isError || lettura.isError || definizioni.isLoading || lettura.isLoading || !(canEditOpportunity||canAssignOpportunity||canMoveOpportunity)} className="h-10 sm:h-9 px-4 max-sm:flex-1">
               {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               {tr("Aggiorna")}
             </Button>
@@ -1867,7 +1915,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
     {dialogo && canEditOpportunity && contattoStabile && companyId && <EsitoOpportunita modo={dialogo.modo} azienda={companyId} opportunita={opportunity.id} contatto={opportunity.contact_id}
       nome={fullName} telefono={contactPhone} azione={dialogo.azione} data={dialogo.data} preferenza={preferenza} incaricati={nomiStaff}
       proposto={callCenterId || assignedTo || user?.id || ""} chiudi={()=>setDialogo(null)}
-      conferma={(next_action,next_action_date)=>{versioneScheda.current=undefined;setUltimaAzione({next_action,next_action_date});setDialogo(null)}}/>}
+      conferma={(next_action,next_action_date)=>{baseSalvataggio.current={...baseSalvataggio.current,next_action,next_action_date};setUltimaAzione({next_action,next_action_date});setDialogo(null)}}/>}
     {isPlatformCrm && (
       <ConvertiClienteServizioDialog
         opportunity={{ ...opportunity, product_line_id: productLineId, package_id: packageId }}

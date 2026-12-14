@@ -1,5 +1,11 @@
-import type { TablesUpdate } from "@/integrations/supabase/types";
-import { useState, useEffect, useRef } from "react";
+import { CampaignReview, PersonalizedPreview } from "@/components/email-marketing/CampaignReview";
+import { SavedSegments } from "@/components/email-marketing/SavedSegments";
+import { useDebounce } from "@/hooks/useDebounce";
+import { applyAudience, readAudience } from "../../../../supabase/functions/send-email-campaign/policy";
+import { checkFiles, fileDigest, filePath, readFiles, type CampaignFile } from "../../../../supabase/functions/_shared/campaignAttachments";
+import { campaignCost } from "../../../../supabase/functions/_shared/campaignCost";
+import type { Tables, TablesUpdate } from "@/integrations/supabase/types";
+import { useState, useRef } from "react";
 import DOMPurify from "dompurify";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -11,7 +17,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -63,52 +68,15 @@ const isFutureDatetime = (value: string) => {
   return !!iso && new Date(iso).getTime() > Date.now();
 };
 const hasUnsubscribeToken = (html?: string | null) => /\{\{\s*unsubscribe_url\s*\}\}/.test(html || "");
-const sanitizeFileName = (name: string) => name.replace(/[^a-zA-Z0-9._-]/g, "_");
+
 
 export default function CampaignSendSettings() {
+  const { id } = useParams();
+  const { effectiveCompany: company } = useAuth();
   const tr = useT();
-  const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-  const emailBase = useEmailMarketingBase();
-  const qc = useQueryClient();
-  const { effectiveCompany: company, user, role } = useAuth();
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const [senderName, setSenderName] = useState("");
-  const [senderEmail, setSenderEmail] = useState("");
-  const [subject, setSubject] = useState("");
-  const [previewText, setPreviewText] = useState("");
-  const [sendMode, setSendMode] = useState("immediate");
-  const [scheduledAt, setScheduledAt] = useState("");
-  const [trackClicks, setTrackClicks] = useState(false);
-  const [utmTracking, setUtmTracking] = useState(false);
-  const [autoTag, setAutoTag] = useState(false);
-  const [resendToUnopened, setResendToUnopened] = useState(false);
-  const [customReplyTo, setCustomReplyTo] = useState(false);
-  const [replyToEmail, setReplyToEmail] = useState("");
-  const [recipientMode, setRecipientMode] = useState("list");
-  const [segmentTags, setSegmentTags] = useState<string[]>([]);
-  const [segmentSource, setSegmentSource] = useState("");
-  const [segmentContactType, setSegmentContactType] = useState("");
-  const [additionalOpen, setAdditionalOpen] = useState(false);
-  const [confirmSendOpen, setConfirmSendOpen] = useState(false);
-
-  // New state for 3 features
-  const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("desktop");
-  const [testEmailOpen, setTestEmailOpen] = useState(false);
-  const [testEmailAddress, setTestEmailAddress] = useState("");
-
-  // A/B Testing state
-  const [abTestEnabled, setAbTestEnabled] = useState(false);
-  const [abSubjectB, setAbSubjectB] = useState("");
-  const [abSplitPercent, setAbSplitPercent] = useState(50);
-  const [abWinnerCriteria, setAbWinnerCriteria] = useState("open_rate");
-  const [abTestDurationHours, setAbTestDurationHours] = useState(4);
-
-  const { data: campaign, isLoading } = useQuery({
-    queryKey: ["campaign-send-settings", id],
+  const { data: campaign, isLoading, refetch } = useQuery({
+    queryKey: ["campaign-send-settings", id, company?.id],
+    refetchOnWindowFocus: false,
     enabled: !!id && !!company?.id,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -122,103 +90,177 @@ export default function CampaignSendSettings() {
     },
   });
 
-  const { data: recipientCount = 0 } = useQuery({
-    queryKey: ["recipient-count", company?.id, recipientMode, segmentTags, segmentSource, segmentContactType],
-    enabled: !!company?.id,
-    queryFn: async () => {
-      let query = (supabase
-        .from("marketing_contacts")
-        .select("id", { count: "exact", head: true }) as any)
-        .eq("company_id", company!.id)
-        // colonne reali: unsubscribed (globale) + optout_email (canale email)
-        .eq("unsubscribed", false)
-        .not("optout_email", "is", true)
-        .not("email", "is", null);
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
-      if (recipientMode === "segment") {
-        if (segmentTags.length > 0) query = query.overlaps("tags", segmentTags);
-        if (segmentSource) query = query.eq("source", segmentSource);
-        if (segmentContactType) query = query.eq("contact_type", segmentContactType);
-      }
+  if (!campaign) return <Button onClick={() => refetch()}>{tr("Riprova")}</Button>;
+  return <CampaignForm key={company?.id + ":" + campaign.id} campaign={campaign} />;
+}
 
-      const { count } = await query;
-      return count || 0;
-    },
-  });
+function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
+  const version = useRef(campaign.updated_at);
+  const raw = campaign.segment_json;
+  const seg = (() => {
+    try { return readAudience(raw); } catch { return null; }
+  })();
+  const tr = useT();
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const emailBase = useEmailMarketingBase();
+  const qc = useQueryClient();
+  const { effectiveCompany: company, user, role } = useAuth();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Email credits balance
-  const { data: creditsData } = useQuery({
-    queryKey: ["email-credits-balance", company?.id],
-    enabled: !!company?.id,
-    queryFn: async () => {
-      const { data } = await (supabase
-        .from("email_credits")
-        .select("balance_eur, total_spent_eur") as any)
-        .eq("company_id", company!.id)
-        .maybeSingle();
-      return data as { balance_eur: number; total_spent_eur: number } | null;
-    },
-  });
+  const [senderName, setSenderName] = useState(campaign.sender_name || "");
+  const [senderEmail, setSenderEmail] = useState(campaign.sender_email || "");
+  const [subject, setSubject] = useState(campaign.subject || "");
+  const [previewText, setPreviewText] = useState(campaign.preview_text || "");
+  const [sendMode, setSendMode] = useState(campaign.send_mode || "immediate");
+  const [scheduledAt, setScheduledAt] = useState(toDatetimeLocal(campaign.scheduled_at));
+  const [trackClicks, setTrackClicks] = useState(campaign.track_clicks || false);
+  const [utmTracking, setUtmTracking] = useState(campaign.utm_tracking || false);
+  const [autoTag, setAutoTag] = useState(campaign.auto_tag || false);
+  const [resendToUnopened, setResendToUnopened] = useState(campaign.resend_to_unopened || false);
+  const [recipientMode, setRecipientMode] = useState(raw == null ? "list" : "segment");
+  const [tagInput, setTagInput] = useState(Array.isArray(seg?.tags) ? seg.tags.join(", ") : "");
+  const [allTags, setAllTags] = useState(seg?.tag_match === "all");
+  const [groups, setGroups] = useState<string[]>(() => seg?.groups?.map(g => g.join(", ")) ?? []);
+  const parsedGroups = groups.map(group => [...new Set(group.split(",").map(tag => tag.trim()).filter(Boolean))]);
+  const [showSample, setShowSample] = useState(false);
+  const settledInput = useDebounce(JSON.stringify([tagInput, groups]));
+  const editing = recipientMode === "segment" && settledInput !== JSON.stringify([tagInput, groups]);
+  const segmentTags = [...new Set(tagInput.split(",").map(tag => tag.trim()).filter(Boolean))];
+  const [segmentSource, setSegmentSource] = useState(typeof seg?.source === "string" ? seg.source : "");
+  const [segmentContactType, setSegmentContactType] = useState(typeof seg?.contact_type === "string" ? seg.contact_type : "");
+  const [additionalOpen, setAdditionalOpen] = useState(false);
+  const [confirmSendOpen, setConfirmSendOpen] = useState(false);
 
-  useEffect(() => {
-    if (campaign) {
-      setSenderName(campaign.sender_name || "");
-      setSenderEmail(campaign.sender_email || "");
-      setSubject(campaign.subject || "");
-      setPreviewText(campaign.preview_text || "");
-      setSendMode(campaign.send_mode || "immediate");
-      setScheduledAt(toDatetimeLocal(campaign.scheduled_at));
-      setTrackClicks(campaign.track_clicks || false);
-      setUtmTracking(campaign.utm_tracking || false);
-      setAutoTag(campaign.auto_tag || false);
-      setResendToUnopened(campaign.resend_to_unopened || false);
-      // A/B Testing
-      setAbTestEnabled(campaign.ab_test_enabled || false);
-      setAbSubjectB(campaign.ab_subject_b || "");
-      setAbSplitPercent((campaign as any).ab_split_percent ?? 50);
-      setAbWinnerCriteria((campaign as any).ab_winner_criteria || "open_rate");
-      setAbTestDurationHours((campaign as any).ab_test_duration_hours ?? 4);
-      // Restore segment settings from DB (Bug 1 fix)
-      const seg = campaign.segment_json as any;
-      if (seg && typeof seg === "object") {
-        setRecipientMode("segment");
-        setSegmentTags(Array.isArray(seg.tags) ? seg.tags : []);
-        setSegmentSource(seg.source || "");
-        setSegmentContactType(seg.contact_type || "");
-      } else {
-        setRecipientMode("list");
-        setSegmentTags([]);
-        setSegmentSource("");
-        setSegmentContactType("");
-      }
-    }
-  }, [campaign]);
+  // New state for 3 features
+  const [attachedFiles, setAttachedFiles] = useState<(File | CampaignFile)[]>(() => readFiles(campaign.attachment_manifest));
+  const [filesDirty, setFilesDirty] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("desktop");
+  const [testEmailOpen, setTestEmailOpen] = useState(false);
+  const [testEmailAddress, setTestEmailAddress] = useState("");
 
-  // Upload attached files to storage
-  const uploadFiles = async () => {
-    if (!attachedFiles.length || !id) return;
-    for (const file of attachedFiles) {
-      const path = `${id}/${Date.now()}_${sanitizeFileName(file.name)}`;
-      const { error } = await supabase.storage
-        .from("campaign-attachments")
-        .upload(path, file);
-      if (error) throw new Error(`Upload fallito: ${file.name}`);
-    }
-  };
+  // A/B Testing state
+  const [abTestEnabled, setAbTestEnabled] = useState(campaign.ab_test_enabled || false);
+  const [abSubjectB, setAbSubjectB] = useState(campaign.ab_subject_b || "");
+  const [abSplitPercent, setAbSplitPercent] = useState(campaign.ab_split_percent ?? 50);
+  const [abWinnerCriteria, setAbWinnerCriteria] = useState(campaign.ab_winner_criteria || "open_rate");
+  const [abTestDurationHours, setAbTestDurationHours] = useState(campaign.ab_test_duration_hours ?? 4);
 
+  // I filtri delle campagne precedenti si sommano al segmento scelto.
+  const inheritedTags = (() => {
+    try { return readAudience(campaign.recipient_filter, true).tags ?? []; }
+    catch { return []; } // Il conteggio rifiuta i filtri non validi e impedisce l’invio.
+  })();
+  const emptySegment = recipientMode === "segment" && (parsedGroups.some(group => !group.length) ||
+    (!groups.length && !segmentTags.length && !segmentSource && !segmentContactType));
   const buildSegmentJson = () => {
     if (recipientMode !== "segment") return null;
     return {
+      ...(parsedGroups.length ? { groups: parsedGroups } : {}),
       tags: segmentTags.length > 0 ? segmentTags : undefined,
+      ...(segmentTags.length && allTags ? { tag_match: "all" as const } : {}),
       source: segmentSource || undefined,
       contact_type: segmentContactType || undefined,
     };
   };
 
+  const audienceKey = ["recipient-count", company?.id, user?.id, campaign.id, campaign.recipient_filter, buildSegmentJson(), showSample];
+  const { data: audience, isError: countError, refetch: retryCount, isFetching: fetching } = useQuery({
+    queryKey: audienceKey,
+    enabled: !!company?.id && !emptySegment && !editing && !campaign.reinvio_di,
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const segment = readAudience(buildSegmentJson());
+      const filter = readAudience(campaign.recipient_filter, true);
+      const base = (fields: string, head = true) => applyAudience(
+        supabase.from("marketing_contacts").select(fields, { count: "exact", head })
+          .eq("company_id", company!.id).is("deleted_at", null) as any, segment, filter);
+      const eligible = base(showSample ? "id,first_name,last_name,email" : "id", !showSample)
+        .eq("unsubscribed", false).not("optout_email", "is", true).not("email", "is", null);
+      const [result, optedOut, missing] = await Promise.all([
+        (showSample ? eligible.order("id").limit(5) : eligible).abortSignal(signal),
+        showSample ? base("id").or("unsubscribed.eq.true,optout_email.eq.true").abortSignal(signal) : null,
+        showSample ? base("id").eq("unsubscribed", false).not("optout_email", "is", true).is("email", null).abortSignal(signal) : null,
+      ]);
+      if (result.error) throw result.error;
+      return {
+        count: Number(result.count ?? 0),
+        sample: (result.data ?? []) as Pick<Tables<"marketing_contacts">, "id" | "first_name" | "last_name" | "email">[],
+        optedOut: optedOut?.count ?? "—", missing: missing?.count ?? "—",
+      };
+    },
+  });
+  const counting = editing || fetching;
+  const estimate = audience?.count;
+  const verification = useQuery({
+    queryKey: ["email-audience-check", ...audienceKey.slice(0, -1), campaign.updated_at],
+    enabled: false, gcTime: 0, retry: false,
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke("preview-email-audience", {
+        body: { companyId: company?.id, campaignId: campaign.id, segment: buildSegmentJson() },
+      });
+      if (error || !data || !["candidates", "eligible", "invalid", "duplicates", "suppressed", "alreadySent"]
+        .every(key => Number.isSafeInteger(data[key]) && data[key] >= 0)) throw new Error("Verifica non disponibile");
+      return data as Record<string, number>;
+    },
+  });
+  const verified = !verification.isError && !verification.isFetching && verification.data?.candidates === estimate
+    ? verification.data : undefined;
+  const recipientCount = emptySegment || counting || countError || verification.isFetching ? 0 : verified?.eligible ?? estimate ?? 0;
+
+  const quota = useQuery({
+    queryKey: ["company-email-quota", company?.id],
+    enabled: !!company?.id,
+    staleTime: 30000,
+    queryFn: async () => {
+      const {data,error} = await supabase.rpc("get_company_email_quota", {p_company_id: company!.id});
+      if (error) throw error;
+      return data;
+    },
+  });
+  const pricing = quota.isError ? null : campaignCost(quota.data, company?.id ?? "", recipientCount);
+  const money = (n: number) => n.toLocaleString(intlCampo(), {style:"currency",currency:"EUR",maximumFractionDigits:6});
+
+  // Upload before scheduling. Reusing the same immutable object makes a retry safe.
+  const uploadFiles = async () => {
+    if (!company?.id) throw new Error("Azienda non disponibile");
+    checkFiles(attachedFiles);
+    const manifest: CampaignFile[] = [];
+    for (const file of attachedFiles) {
+      if ("digest" in file) {
+        manifest.push(file);
+        continue;
+      }
+      const entry = {name:file.name,size:file.size,digest:await fileDigest(await file.arrayBuffer())};
+      const bucket = supabase.storage.from("campaign-attachments");
+      const key = filePath(company.id,entry);
+      const {error} = await bucket.upload(key, file, {upsert:false});
+      if (error) {
+        const {data} = await bucket.download(key);
+        if (!data || data.size !== file.size || await fileDigest(await data.arrayBuffer()) !== entry.digest)
+          throw new Error("Upload fallito: " + file.name);
+      }
+      manifest.push(entry);
+    }
+    return manifest;
+  };
+
   const saveMut = useMutation({
     mutationFn: async () => {
       if (!company?.id) throw new Error("Azienda non disponibile");
+      const manifest = await uploadFiles();
       const payload: TablesUpdate<"email_campaigns"> = {
+        attachment_manifest: manifest,
         sender_name: senderName || null,
         sender_email: senderEmail || null,
         subject,
@@ -236,18 +278,25 @@ export default function CampaignSendSettings() {
         ab_winner_criteria: abTestEnabled ? abWinnerCriteria : "open_rate",
         ab_test_duration_hours: abTestEnabled ? abTestDurationHours : 4,
       };
-      const { error } = await supabase
+      const { data: saved, error } = await supabase
         .from("email_campaigns")
         .update(payload)
         .eq("id", id!)
-        .eq("company_id", company.id);
+        .eq("company_id", company.id)
+        .eq("updated_at", version.current)
+        .eq("status", campaign.status)
+        .in("status", ["draft", "scheduled", "failed"])
+        .select("id,updated_at").single();
       if (error) throw error;
-      await uploadFiles();
+      version.current = saved.updated_at;
+      setAttachedFiles(manifest);
+      setFilesDirty(false);
     },
     onSuccess: () => {
       toast.success(tr("Impostazioni salvate"));
-      setAttachedFiles([]);
+
       qc.invalidateQueries({ queryKey: queryKeys.emailCampaigns.all });
+      qc.invalidateQueries({queryKey:queryKeys.campaignEditor.sendSettings(id)});
       qc.invalidateQueries({ queryKey: ["campaign-editor", id] });
       qc.invalidateQueries({ queryKey: ["campaign-builder", id] });
     },
@@ -258,16 +307,17 @@ export default function CampaignSendSettings() {
     mutationFn: async () => {
       if (!company?.id) throw new Error("Azienda non disponibile");
       if (!isValidEmail(senderEmail)) throw new Error("Email del mittente non valida");
-      if (customReplyTo && replyToEmail && !isValidEmail(replyToEmail)) throw new Error("Email di risposta non valida");
       if (!subject.trim()) throw new Error("Oggetto obbligatorio");
       if (!campaign?.html_content) throw new Error("Contenuto email obbligatorio");
       if (!hasUnsubscribeToken(campaign.html_content)) throw new Error("Inserisci il link di disiscrizione {{unsubscribe_url}} nel footer prima dell'invio");
-      if (recipientCount <= 0) throw new Error("Nessun destinatario valido per questa campagna");
+      if (!verified || emptySegment || recipientCount <= 0) throw new Error("Nessun destinatario valido per questa campagna");
       if (sendMode === "scheduled" && !isFutureDatetime(scheduledAt)) throw new Error("La data di programmazione deve essere futura");
       if (abTestEnabled && !abSubjectB?.trim()) throw new Error("Oggetto variante B obbligatorio per A/B test");
 
       // Save settings first
+      const manifest = await uploadFiles();
       const payload: TablesUpdate<"email_campaigns"> = {
+        attachment_manifest: manifest,
         sender_name: senderName || null,
         sender_email: senderEmail,
         subject,
@@ -286,13 +336,19 @@ export default function CampaignSendSettings() {
         ab_winner_criteria: abTestEnabled ? abWinnerCriteria : "open_rate",
         ab_test_duration_hours: abTestEnabled ? abTestDurationHours : 4,
       };
-      const { error: saveError } = await supabase
+      const { data: saved, error: saveError } = await supabase
         .from("email_campaigns")
         .update(payload)
         .eq("id", id!)
-        .eq("company_id", company.id);
+        .eq("company_id", company.id)
+        .eq("updated_at", version.current)
+        .eq("status", campaign.status)
+        .in("status", ["draft", "scheduled", "failed"])
+        .select("id,updated_at").single();
       if (saveError) throw saveError;
-      await uploadFiles();
+      version.current = saved.updated_at;
+      setAttachedFiles(manifest);
+      setFilesDirty(false);
 
       if (sendMode === "scheduled") {
         return { scheduled: true, sent: 0, failed: 0 };
@@ -319,7 +375,9 @@ export default function CampaignSendSettings() {
         toast.success(tr("Campagna inviata! {inviate} email inviate, {fallite} fallite.", { inviate: data?.sent || 0, fallite: data?.failed || 0 }));
       }
       qc.invalidateQueries({ queryKey: queryKeys.emailCampaigns.all });
+      qc.invalidateQueries({queryKey:queryKeys.campaignEditor.sendSettings(id)});
       qc.invalidateQueries({ queryKey: ["email-credits-balance"] });
+      qc.invalidateQueries({queryKey:["company-email-quota",company?.id]});
       navigate(emailBase);
     },
     onError: (e: any) => toast.error(e.message),
@@ -327,6 +385,7 @@ export default function CampaignSendSettings() {
 
   const testEmailMut = useMutation({
     mutationFn: async () => {
+      if (filesDirty) throw new Error("Salva gli allegati prima di inviare la prova.");
       if (!isValidEmail(testEmailAddress)) throw new Error("Inserisci un indirizzo email valido");
       const { data, error } = await supabase.functions.invoke("send-test-email", {
         body: { to: testEmailAddress, campaignId: id },
@@ -346,52 +405,71 @@ export default function CampaignSendSettings() {
 
   const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    setAttachedFiles((prev) => [...prev, ...files]);
     e.target.value = "";
+    if (!files.length) return;
+    try {
+      checkFiles([...attachedFiles,...files]);
+      setAttachedFiles([...attachedFiles,...files]);
+      setFilesDirty(true);
+    } catch (error) {
+      if (error instanceof Error) toast.error(error.message);
+    }
   };
 
   const removeFile = (index: number) => {
+    setFilesDirty(true);
     setAttachedFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
   const requiredFields = [
-    { label: tr("Email mittente valida"), ok: isValidEmail(senderEmail) },
-    ...(customReplyTo ? [{ label: tr("Email di risposta valida"), ok: !replyToEmail || isValidEmail(replyToEmail) }] : []),
-    { label: tr("Oggetto"), ok: !!subject.trim() },
-    { label: tr("Contenuto email"), ok: !!(campaign?.html_content) },
-    { label: tr("Link disiscrizione"), ok: hasUnsubscribeToken(campaign?.html_content) },
-    { label: tr("Destinatari validi"), ok: recipientCount > 0 },
-    ...(sendMode === "scheduled" ? [{ label: tr("Data programmazione futura"), ok: isFutureDatetime(scheduledAt) }] : []),
-    ...(abTestEnabled ? [{ label: tr("Oggetto variante B"), ok: !!abSubjectB?.trim() }] : []),
+    { target: "senderEmail", label: tr("Email mittente valida"), ok: isValidEmail(senderEmail) },
+    { target: "subject", label: tr("Oggetto"), ok: !!subject.trim() },
+    { target: "builder", label: tr("Contenuto email"), ok: !!(campaign?.html_content) },
+    { target: "builder", label: tr("Link disiscrizione"), ok: hasUnsubscribeToken(campaign?.html_content) },
+    { target: "audience", label: tr("Destinatari validi"), ok: recipientCount > 0 },
+    ...(sendMode === "scheduled" ? [{ target: "scheduledAt", label: tr("Data programmazione futura"), ok: isFutureDatetime(scheduledAt) }] : []),
+    ...(abTestEnabled ? [{ target: "abSubjectB", label: tr("Oggetto variante B"), ok: !!abSubjectB?.trim() }] : []),
   ];
+  const locked = !!campaign.reinvio_di || !["draft", "scheduled", "failed"].includes(campaign.status);
+  const firstMissing = requiredFields.find(field => !field.ok);
+  const goToField = (target: string) => {
+    if (target === "builder") {
+      const openEditor = () => navigate(`${emailBase}/campagna/${id}/${campaign.json_content ? "builder" : "editor"}`);
+      if (campaign.status === "draft") saveMut.mutate(undefined, { onSuccess: openEditor });
+      else openEditor();
+      return;
+    }
+    const field = document.getElementById("campaign-" + target);
+    field?.scrollIntoView?.({ block: "center" });
+    field?.focus({ preventScroll: true });
+  };
   const missingCount = requiredFields.filter((f) => !f.ok).length;
 
-  const spamScore = Math.max(0, Math.min(100, 15 + (subject.length > 50 ? 10 : 0) + (!previewText ? 5 : 0)));
-  const spamColor = spamScore < 30 ? "text-green-500" : spamScore < 60 ? "text-yellow-500" : "text-red-500";
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-screen">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
 
   return (
     <div className="flex flex-col h-screen bg-muted/30">
       {/* Top bar */}
-      <div className="flex items-center justify-between px-4 py-2 bg-background border-b shrink-0">
-        <Button variant="ghost" size="sm" className="hidden md:inline-flex" onClick={() => navigate(`${emailBase}/campagna/${id}/editor`)}>
-          <ArrowLeft className="h-4 w-4 mr-1" /> {tr("Torna al builder")}
+      <div className="flex flex-wrap items-center gap-2 justify-between px-2 md:px-4 py-2 bg-background border-b shrink-0">
+        <Button variant="ghost" size="sm" aria-label={tr("Torna al builder")} disabled={saveMut.isPending || sendMut.isPending} onClick={() => goToField("builder")}>
+          <ArrowLeft className="h-4 w-4 mr-1" /> <span className="hidden md:inline">{tr("Torna al builder")}</span>
         </Button>
+        <div className="order-last flex w-full min-w-0 items-center gap-3 md:order-none md:w-auto md:flex-1">
+          <strong className="truncate text-sm">{campaign.name}</strong>
+          <span className="text-xs tabular-nums text-muted-foreground">{requiredFields.length - missingCount}/{requiredFields.length}</span>
+          {firstMissing && !locked && <button type="button" disabled={saveMut.isPending || sendMut.isPending}
+            className="truncate text-xs text-primary underline underline-offset-4" onClick={() => goToField(firstMissing.target)}>
+            {tr("Da completare")} · {firstMissing.label}
+          </button>}
+        </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => saveMut.mutate()} disabled={saveMut.isPending}>
+          {campaign.status !== "scheduled" && <Button variant="outline" size="sm" onClick={() => saveMut.mutate()} disabled={locked || saveMut.isPending || sendMut.isPending}>
             {saveMut.isPending ? tr("Salvataggio...") : tr("Salva")}
-          </Button>
+          </Button>}
           {/* disabilitato anche su campagne già inviate/in invio: il server
               rifiuta comunque (409), ma la UI non deve invitare al doppio invio */}
-          <Button size="sm" onClick={() => setConfirmSendOpen(true)}
-            disabled={sendMut.isPending || missingCount > 0 || ["sending", "sent", "completed"].includes(campaign?.status ?? "")}
+          <Button size="sm" onClick={() => { setConfirmSendOpen(true); void verification.refetch(); }}
+            disabled={locked || saveMut.isPending || sendMut.isPending || missingCount > 0 || ["sending", "sent", "completed"].includes(campaign?.status ?? "")}
             title={["sending", "sent", "completed"].includes(campaign?.status ?? "") ? tr("Campagna già inviata o in invio — duplicala per rispedirla") : undefined}>
             <Send className="h-4 w-4 mr-1" />
             {sendMut.isPending ? tr("Invio...") : campaign?.status === "sent" || campaign?.status === "completed" ? tr("Già inviata") : campaign?.status === "sending" ? tr("In invio…") : tr("Rivedi e invia")}
@@ -422,13 +500,13 @@ export default function CampaignSendSettings() {
                   className="hidden"
                   onChange={handleFilesSelected}
                 />
-                <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
+                <Button variant="outline" size="sm" disabled={saveMut.isPending || sendMut.isPending} onClick={() => fileInputRef.current?.click()}>
                   <Paperclip className="h-4 w-4 mr-1" /> {tr("Allega file")}
                 </Button>
               </div>
             </div>
 
-            {/* Attached files chips */}
+            <p className="text-xs text-muted-foreground">PDF, PNG, JPG, XLSX · {attachedFiles.length}/10 · {(attachedFiles.reduce((sum,file)=>sum+file.size,0)/1048576).toLocaleString(intlCampo(),{maximumFractionDigits:2})}/5 MB {filesDirty && tr("● Modifiche non salvate")}</p>
             {attachedFiles.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {attachedFiles.map((file, i) => (
@@ -437,10 +515,10 @@ export default function CampaignSendSettings() {
                     className="inline-flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-xs text-foreground"
                   >
                     <Paperclip className="h-3 w-3" />
-                    {file.name}
+                    {file.name} · {Math.ceil(file.size/1024)} KB
                     <button
                       type="button"
-                      onClick={() => removeFile(i)}
+                      disabled={saveMut.isPending || sendMut.isPending} aria-label={tr("Rimuovi") + " " + file.name} onClick={() => removeFile(i)}
                       className="ml-1 rounded-full hover:bg-destructive/20 p-0.5"
                     >
                       <X className="h-3 w-3" />
@@ -465,7 +543,7 @@ export default function CampaignSendSettings() {
                 <Label>{tr("Data e ora di invio")}</Label>
                 <Input
                   type="datetime-local"
-                  value={scheduledAt}
+                  id="campaign-scheduledAt" value={scheduledAt}
                   onChange={(e) => setScheduledAt(e.target.value)}
                 />
               </div>
@@ -489,7 +567,7 @@ export default function CampaignSendSettings() {
                 <Input
                   type="email"
                   placeholder="noreply@tuodominio.com"
-                  value={senderEmail}
+                  id="campaign-senderEmail" value={senderEmail}
                   onChange={(e) => setSenderEmail(e.target.value)}
                 />
                 <p className="text-xs text-muted-foreground">
@@ -498,29 +576,6 @@ export default function CampaignSendSettings() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="custom-reply"
-                checked={customReplyTo}
-                onCheckedChange={(v) => setCustomReplyTo(!!v)}
-              />
-              <Label htmlFor="custom-reply" className="text-sm cursor-pointer">
-                {tr("Imposta indirizzo di risposta personalizzato")}
-              </Label>
-            </div>
-
-            {customReplyTo && (
-              <div className="space-y-2">
-                <Label>{tr("Email di risposta")}</Label>
-                <Input
-                  type="email"
-                  placeholder="risposte@tuodominio.com"
-                  value={replyToEmail}
-                  onChange={(e) => setReplyToEmail(e.target.value)}
-                />
-              </div>
-            )}
-
             <Separator />
 
             {/* Subject */}
@@ -528,7 +583,7 @@ export default function CampaignSendSettings() {
               <Label>{tr("Oggetto *")}</Label>
               <Input
                 placeholder={tr("L'oggetto della tua email...")}
-                value={subject}
+                id="campaign-subject" value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 maxLength={200}
               />
@@ -547,6 +602,8 @@ export default function CampaignSendSettings() {
 
             <Separator />
 
+            <CampaignReview companyId={company?.id ?? ""} subject={subject} html={campaign.html_content ?? ""}
+              apply={value => { setAbSubjectB(value); setAbTestEnabled(true); }} />
             {/* A/B Testing */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
@@ -567,7 +624,7 @@ export default function CampaignSendSettings() {
                     <Label className="text-xs">{tr("Oggetto variante B *")}</Label>
                     <Input
                       placeholder={tr("L'oggetto alternativo...")}
-                      value={abSubjectB}
+                      id="campaign-abSubjectB" value={abSubjectB}
                       onChange={(e) => setAbSubjectB(e.target.value)}
                       maxLength={200}
                       className="h-8 text-xs"
@@ -626,13 +683,13 @@ export default function CampaignSendSettings() {
               <Label className="text-base font-medium">{tr("Destinatari")}</Label>
               <div className="space-y-2">
                 {[
-                  { value: "list", label: tr("Invia a tutti i contatti iscritti") },
+                  { value: "list", label: inheritedTags.length ? tr("Tag") + " · " + inheritedTags.join(", ") : tr("Invia a tutti i contatti iscritti") },
                   { value: "segment", label: tr("Filtra per segmento") },
                 ].map((opt) => (
                   <label key={opt.value} className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="radio"
-                      name="recipient-mode"
+                      id={recipientMode === opt.value ? "campaign-audience" : undefined} name="recipient-mode"
                       value={opt.value}
                       checked={recipientMode === opt.value}
                       onChange={(e) => setRecipientMode(e.target.value)}
@@ -645,15 +702,43 @@ export default function CampaignSendSettings() {
 
               {recipientMode === "segment" && (
                 <div className="space-y-3 p-3 rounded-md border bg-muted/30">
+                  {company?.id && user?.id && <SavedSegments companyId={company.id} owner={user.id}
+                    segment={emptySegment ? null : buildSegmentJson()} apply={value => {
+                      setTagInput(value.tags?.join(", ") ?? "");
+                      setAllTags(value.tag_match === "all");
+                      setGroups(value.groups?.map(group => group.join(", ")) ?? []);
+                      setSegmentSource(value.source ?? "");
+                      setSegmentContactType(value.contact_type ?? "");
+                    }} />}
                   <div className="space-y-1">
                     <Label className="text-xs">{tr("Filtra per tag")}</Label>
                     <Input
                       placeholder={tr("Inserisci tag separati da virgola...")}
-                      value={segmentTags.join(", ")}
-                      onChange={(e) => setSegmentTags(e.target.value.split(",").map(t => t.trim()).filter(Boolean))}
+                      value={tagInput}
+                      onChange={(e) => setTagInput(e.target.value)}
                     />
-                    <p className="text-[10px] text-muted-foreground">{tr("Solo contatti che hanno almeno uno di questi tag")}</p>
+                    <div className="flex items-center gap-1 pt-1">
+                      {[false, true].map(all => (
+                        <Button key={String(all)} type="button" size="sm" className="h-7 text-xs"
+                          variant={allTags === all ? "default" : "outline"} aria-pressed={allTags === all}
+                          onClick={() => setAllTags(all)}>
+                          {all ? tr("Tutti") + " · AND" : tr("Qualsiasi") + " · OR"}
+                        </Button>
+                      ))}
+                    </div>
+                    <p className="break-words text-xs text-muted-foreground">
+                      {segmentTags.length ? segmentTags.join(allTags ? " AND " : " OR ") : tr("Filtra per tag")}
+                    </p>
                   </div>
+                  {groups.map((group, i) => <div key={i} className="space-y-1">
+                    <label className="text-xs" htmlFor={"tag-group-" + i}>AND · {tr("Gruppo")} {i+2} · {tr("Qualsiasi")} (OR)</label>
+                    <div className="flex gap-2">
+                      <Input id={"tag-group-" + i} placeholder={tr("Inserisci tag separati da virgola...")} value={group}
+                        onChange={e => setGroups(groups.map((v, j) => i === j ? e.target.value : v))} />
+                      <Button type="button" size="sm" variant="outline" onClick={() => setGroups(groups.filter((_, j) => i !== j))}>{tr("Rimuovi")}</Button>
+                    </div>
+                  </div>)}
+                  {groups.length < 4 && <Button type="button" variant="outline" size="sm" onClick={() => setGroups([...groups, ""])}>+ {tr("Gruppo")} · AND</Button>}
                   <div className="space-y-1">
                     <Label className="text-xs">{tr("Filtra per sorgente")}</Label>
                     <Select value={segmentSource || "all"} onValueChange={(v) => setSegmentSource(v === "all" ? "" : v)}>
@@ -739,16 +824,18 @@ export default function CampaignSendSettings() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-2xl font-bold">€{(creditsData?.balance_eur ?? 0).toFixed(2)}</p>
-                {/* BUGFIX: prima si confrontava n° email con il saldo in EURO
-                    (1 email = 1 €!) → falsi "crediti insufficienti". Il gate
-                    reale è lato server al momento dell'invio. */}
-                <p className="text-xs text-muted-foreground">{tr("Invio previsto a ~{recipientCount} destinatari · il costo viene scalato dal saldo al momento dell'invio", { recipientCount: String(recipientCount ?? "") })}</p>
-                {(creditsData?.balance_eur ?? 0) <= 0 && recipientCount > 0 && (
-                  <p className="text-xs text-destructive mt-1 font-medium">
-                    {tr("⚠️ Saldo crediti esaurito: ricarica prima di inviare")}
-                  </p>
+                <p className="text-2xl font-bold">{pricing ? money(pricing.balance) : "—"}</p>
+                {pricing && recipientCount > 0 && (
+                  <div className="mt-2 space-y-1 text-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <span>{tr("Destinatari stimati")} · {recipientCount.toLocaleString(intlCampo())}</span>
+                      <strong>≈ {money(pricing.total)}</strong>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{tr("Invio previsto a ~{recipientCount} destinatari · il costo viene scalato dal saldo al momento dell'invio", { recipientCount: String(recipientCount) })}</p>
+                    {pricing.total > 0 && pricing.balance <= 0 && <p className="text-xs text-destructive">{tr("⚠️ Saldo crediti esaurito: ricarica prima di inviare")}</p>}
+                  </div>
                 )}
+                {!pricing && !quota.isLoading && <Button variant="outline" type="button" onClick={() => quota.refetch()}>{tr("Riprova")}</Button>}
               </CardContent>
             </Card>
 
@@ -760,30 +847,55 @@ export default function CampaignSendSettings() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-2xl font-bold">{recipientCount.toLocaleString(intlCampo())}</p>
-                <p className="text-xs text-muted-foreground">{tr("contatti iscritti con email")}</p>
+                <div aria-live="polite">
+                  {campaign.reinvio_di ? "—" : emptySegment ? <p className="text-sm font-medium text-amber-800">{tr("Filtra per tag")} / {tr("Filtra per sorgente")} / {tr("Tipo contatto")}</p>
+                    : countError ? <Button type="button" variant="outline" onClick={() => retryCount()}>{tr("Riprova")}</Button>
+                    : <p className="text-2xl font-bold">{counting || verification.isFetching ? "…" : recipientCount.toLocaleString(intlCampo())}</p>}
+                </div>
+                {campaign.reinvio_di ? <p className="text-xs">{tr("Rinvia a chi non ha aperto")}</p> : <>
+                  <p className="text-xs text-muted-foreground">{tr("contatti iscritti con email")}</p>
+                  <Button type="button" size="sm" variant="outline" className="mt-2 w-full" disabled={emptySegment || counting || countError || verification.isFetching}
+                    onClick={() => verification.refetch()}>
+                    {verification.isFetching ? tr("Caricamento…") : verification.isError ? tr("Riprova") : tr("Verifica destinatari")}
+                  </Button>
+                  {(verification.isError || (verification.data && !verified && !counting && !verification.isFetching)) && <p role="alert" className="text-xs text-destructive">{tr("Verifica non disponibile")}</p>}
+                  {verified && !counting && !emptySegment && !countError && <dl className="mt-2 space-y-1 text-xs tabular-nums">
+                    {[[tr("Contatti"), verified.candidates], [tr("Indirizzi non validi"), verified.invalid],
+                      [tr("Indirizzi duplicati"), verified.duplicates], [tr("Esclusioni"), verified.suppressed],
+                      [tr("Inviate"), verified.alreadySent], [tr("Destinatari"), verified.eligible]].map(([label, count]) =>
+                      <div key={label} className="flex justify-between last:border-t last:pt-1 last:font-semibold"><dt>{label}</dt><dd>{count}</dd></div>)}
+                  </dl>}
+                  <button type="button" className="mt-2 text-xs font-medium text-primary underline underline-offset-4"
+                    aria-expanded={showSample} onClick={() => setShowSample(value => !value)}>
+                    {showSample ? tr("Nascondi") : tr("Mostra")} · {tr("Campione prima delle esclusioni")}
+                  </button>
+                  {showSample && !campaign.reinvio_di && audience && !counting && !countError && !emptySegment && (
+                    <div className="mt-2 space-y-2 text-xs">
+                      <ul className="divide-y">
+                        {audience.sample.map(row => <li key={row.id} className="break-words py-1.5">
+                          <span className="block font-medium">{row.first_name} {row.last_name}</span>
+                          <span className="text-muted-foreground">{row.email}</span>
+                        </li>)}
+                      </ul>
+                      <div className="flex justify-between"><span>{tr("Disiscritti")} / opt-out</span><strong>{audience.optedOut}</strong></div>
+                      <div className="flex justify-between"><span>{tr("Senza email")}</span><strong>{audience.missing}</strong></div>
+                    </div>
+                  )}
+                </>}
               </CardContent>
             </Card>
 
-            {/* Spam score */}
             <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm">{tr("Punteggio spam")}</CardTitle>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">{tr("Anteprima email")}</CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="flex items-center gap-3">
-                  <div className={`text-3xl font-bold ${spamColor}`}>{spamScore}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {spamScore < 30 ? tr("Ottimo! Bassa probabilità di finire in spam") :
-                     spamScore < 60 ? tr("Discreto, ma ci sono margini di miglioramento") :
-                     tr("Alto rischio spam, rivedi il contenuto")}
-                  </div>
-                </div>
-                <div className="w-full bg-muted rounded-full h-2 mt-3">
-                  <div
-                    className={`h-2 rounded-full transition-all ${spamScore < 30 ? "bg-green-500" : spamScore < 60 ? "bg-yellow-500" : "bg-red-500"}`}
-                    style={{ width: `${spamScore}%` }}
-                  />
+              <CardContent className="space-y-1 text-sm">
+                <p className="text-xs text-muted-foreground">{senderName || senderEmail || "—"}</p>
+                <p className="break-words font-semibold">{subject || tr("Oggetto")}</p>
+                <p className="line-clamp-2 break-words text-muted-foreground">{previewText || "—"}</p>
+                <div className="flex justify-between border-t pt-2 text-xs text-muted-foreground">
+                  <span>{tr("Oggetto")} · {subject.length}</span>
+                  <span>{tr("Testo di anteprima")} · {previewText.length}</span>
                 </div>
               </CardContent>
             </Card>
@@ -852,14 +964,14 @@ export default function CampaignSendSettings() {
               </CardHeader>
               <CardContent className="space-y-2">
                 {requiredFields.map((f) => (
-                  <div key={f.label} className="flex items-center gap-2 text-xs">
+                  <button type="button" disabled={locked || sendMut.isPending || saveMut.isPending} onClick={() => goToField(f.target)} key={f.label} className="flex items-center gap-2 text-xs hover:underline">
                     {f.ok ? (
                       <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
                     ) : (
                       <AlertCircle className="h-3.5 w-3.5 text-destructive" />
                     )}
                     <span className={f.ok ? "text-muted-foreground" : "text-foreground font-medium"}>{f.label}</span>
-                  </div>
+                  </button>
                 ))}
               </CardContent>
             </Card>
@@ -869,7 +981,7 @@ export default function CampaignSendSettings() {
 
       {/* Send confirmation dialog */}
       <AlertDialog open={confirmSendOpen} onOpenChange={setConfirmSendOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-h-[90dvh] overflow-y-auto [overflow-wrap:anywhere]">
           <AlertDialogHeader>
             <AlertDialogTitle>
               {sendMode === "scheduled" ? tr("Conferma programmazione") : tr("Conferma invio")}
@@ -877,7 +989,23 @@ export default function CampaignSendSettings() {
             <AlertDialogDescription asChild>
               <div className="space-y-3">
                 <p>{tr("Stai per")} {sendMode === "scheduled" ? tr("programmare") : tr("inviare")} {tr("la campagna con i seguenti parametri:")}</p>
-                <div className="bg-muted rounded-md p-3 space-y-1.5 text-sm">
+                <div className="bg-muted rounded-md p-3 space-y-1.5 text-sm [&>div]:gap-3 [&>div>span:last-child]:text-right">
+                  <strong className="block text-foreground">{campaign.name}</strong>
+                  {verification.isFetching || counting ? <p role="status">{tr("Verifica destinatari")}…</p>
+                    : !verified ? <div role="alert" className="flex items-center justify-between text-destructive">
+                      {tr("Verifica non disponibile")}
+                      <Button type="button" variant="outline" onClick={() => { void retryCount(); void verification.refetch(); }}>{tr("Riprova")}</Button>
+                    </div> : <div className="flex justify-between">
+                      <span>{tr("Esclusioni")}</span><strong>{verified.candidates - verified.eligible}</strong>
+                    </div>}
+                  {resendToUnopened && <div className="font-medium text-foreground">{tr("Invia nuovamente dopo 48h a chi non ha aperto")}</div>}
+                  {abTestEnabled && <div>{tr("Oggetto variante B")} · {abSubjectB}</div>}
+                  <div>{recipientMode === "segment" ? [tr("Filtra per segmento"), segmentTags.join(allTags ? " AND " : " OR "), ...parsedGroups.map(group => "AND (" + group.join(" OR ") + ")"), segmentSource, segmentContactType].filter(Boolean).join(" · ") : !inheritedTags.length && tr("Invia a tutti i contatti iscritti")}</div>
+                  {!!inheritedTags.length && <div>{tr("Tag")} · {inheritedTags.join(", ")}</div>}
+                  {verified && !counting && pricing && <div className="flex justify-between"><span>{tr("Costo stimato")}</span><strong>≈ {money(pricing.total)}</strong></div>}
+                  {pricing && <div className="flex justify-between"><span>{tr("Saldo")}</span><span>{money(pricing.balance)}</span></div>}
+                  {pricing?.blocked && <p role="alert" className="text-destructive">{tr("Campagna") + " · " + tr("Bloccata")}</p>}
+                  {!pricing && <Button variant="outline" disabled={quota.isFetching} onClick={() => quota.refetch()}>{tr("Riprova")}</Button>}
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">{tr("Oggetto:")}</span>
                     <span className="font-medium text-foreground">{subject || "—"}</span>
@@ -888,18 +1016,18 @@ export default function CampaignSendSettings() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">{tr("Destinatari:")}</span>
-                    <span className="font-medium text-foreground">{tr("~{recipientCount} contatti", { recipientCount: recipientCount.toLocaleString(intlCampo()) })}</span>
+                    <span className="font-medium text-foreground">{!verified || counting ? "—" : tr("~{recipientCount} contatti", { recipientCount: recipientCount.toLocaleString(intlCampo()) })}</span>
                   </div>
                   {sendMode === "scheduled" && scheduledAt && (
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">{tr("Data invio:")}</span>
-                      <span className="font-medium text-foreground">{new Date(scheduledAt).toLocaleString(intlCampo())}</span>
+                      <span className="font-medium text-foreground">{new Date(scheduledAt).toLocaleString(intlCampo(), { timeZoneName: "short" })}</span>
                     </div>
                   )}
                   {attachedFiles.length > 0 && (
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">{tr("Allegati:")}</span>
-                      <span className="font-medium text-foreground">{tr("{n} file", { n: attachedFiles.length })}</span>
+                      <span className="font-medium text-foreground">{attachedFiles.map(file => file.name).join(", ")}</span>
                     </div>
                   )}
                 </div>
@@ -908,7 +1036,7 @@ export default function CampaignSendSettings() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tr("Annulla")}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => sendMut.mutate()} disabled={sendMut.isPending}>
+            <AlertDialogAction onClick={() => sendMut.mutate()} disabled={!verified || locked || !!missingCount || saveMut.isPending || sendMut.isPending || !pricing || pricing.blocked}>
               {sendMut.isPending ? tr("Invio...") : sendMode === "scheduled" ? tr("Programma") : tr("Invia adesso")}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -941,27 +1069,8 @@ export default function CampaignSendSettings() {
               </div>
             </DialogTitle>
           </DialogHeader>
-          <div className="flex-1 overflow-auto flex justify-center bg-muted/50 rounded-md p-4">
-            <div
-              className="bg-background border rounded-md overflow-auto"
-              style={{
-                width: previewDevice === "mobile" ? "375px" : "100%",
-                maxWidth: "100%",
-                minHeight: "400px",
-              }}
-            >
-              {campaign?.html_content ? (
-                <div
-                  className="p-4"
-                  dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(campaign.html_content) }}
-                />
-              ) : (
-                <div className="flex items-center justify-center h-64 text-muted-foreground text-sm">
-                  {tr("Nessun contenuto HTML disponibile")}
-                </div>
-              )}
-            </div>
-          </div>
+          <PersonalizedPreview companyId={company?.id ?? ""} brand={company?.name ?? ""} subject={subject}
+            html={campaign.html_content ?? ""} mobile={previewDevice === "mobile"} />
         </DialogContent>
       </Dialog>
 

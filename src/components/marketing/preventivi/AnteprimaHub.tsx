@@ -9,6 +9,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Sheet, SheetHeader, SheetTitle, SheetContent, SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import { CronologiaInvii } from "./CronologiaInvii";
+import { useAuth } from "@/contexts/AuthContext";
 import type { UnifiedRow } from "./UnifiedPreventiviList";
 
 function Pdf({ path }: { path: string }) {
@@ -129,15 +131,16 @@ export function AnteprimaHub({
 }) {
   const t = useT(),
     perm = usePermissions();
+  const { user } = useAuth();
   const [pdf, mostra] = useState(false);
   const { data: q, isError } = useQuery({
-    queryKey: ["hub-documento", company, r.tipo, r.id],
+    queryKey: ["hub-documento", company, r.tipo, r.id, user?.id],
     enabled: !!company && !!(r.tipo === "classico" || moduli[r.tipo]),
     queryFn: async () => {
       const base = supabase
         .from("quotes")
         .select(
-          "id,total,pdf_storage_path,internal_notes,sent_at,viewed_at,signed_at,revision_number,totale_costo_interno,margine_totale_percentuale",
+          "id,status,created_at,total,pdf_storage_path,internal_notes,sent_at,viewed_at,signed_at,revision_number,totale_costo_interno,margine_totale_percentuale",
         )
         .eq("company_id", company)
         .is("deleted_at", null);
@@ -156,30 +159,30 @@ export function AnteprimaHub({
       }}
     >
       <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
-        <SheetHeader>
+        <SheetHeader className="pr-7 text-left">
           <SheetTitle>
             {r.cliente} · {r.numero}
           </SheetTitle>
-          <SheetDescription>{r.titolo || r.stato_raw}</SheetDescription>
+          <SheetDescription>{[r.titolo,r.stato_raw].filter(Boolean).join(" · ")}</SheetDescription>
         </SheetHeader>
         <div className="mt-5 space-y-4 break-words text-sm">
-          <div className="rounded-xl border bg-muted/40 p-4">
+          <div className="grid gap-1 rounded-lg border bg-muted/40 p-4">
             <p>{t("Totale")}</p>
-            <b className="text-xl tabular-nums">{r.totale == null ? "—" : eur(r.totale)}</b>
+            <b className="text-xl tabular-nums">{(q?.total ?? r.totale) == null ? "—" : eur((q?.total ?? r.totale)!)}</b>
             {r.scadenza && (
               <p>
                 {t("Scadenza")} · {new Date(r.scadenza).toLocaleDateString("it-IT")}
               </p>
             )}
-            {perm.canViewCosts && q?.totale_costo_interno != null && (
+            {perm.canViewCosts && q && (
               <p>
-                {t("Costo")} · {eur(q.totale_costo_interno)}
+                {t("Costo")} · {q.totale_costo_interno == null ? "—" : q.totale_costo_interno === 0 ? "0 € · Da verificare" : eur(q.totale_costo_interno)}
               </p>
             )}
             {perm.canViewMargins && q?.margine_totale_percentuale != null && (
               <p>
                 {t("Margine")} ·{" "}
-                {q.totale_costo_interno ? q.margine_totale_percentuale.toLocaleString("it-IT") + "%" : "—"}
+                {q.totale_costo_interno && q.total ? q.margine_totale_percentuale.toLocaleString("it-IT") + "%" : "—"}
               </p>
             )}
           </div>
@@ -187,6 +190,11 @@ export function AnteprimaHub({
             <Button asChild>
               <Link to={r.href}>{t("Apri")}</Link>
             </Button>
+            {perm.canEditPreventivi && r.tipo==="classico" && q && ["bozza","inviata"].includes(q.status??"") && (
+              <Button asChild variant="outline"><Link to={r.href} state={{apriInvioFirma:true}}>
+                {q.status==="inviata"?"Reinvia per firma":"Invia per firma"}
+              </Link></Button>
+            )}
             {duplica && (
               <Button variant="outline" onClick={duplica}>
                 {t("Duplica")}
@@ -198,15 +206,20 @@ export function AnteprimaHub({
               </Button>
             )}
           </div>
-          <p>{[r.referente, r.telefono, r.email, r.commerciale_nome].filter(Boolean).join(" · ")}</p>
+          {(r.referente || r.telefono || r.email) && <p className="text-muted-foreground">{[r.referente,r.telefono,r.email].filter(Boolean).join(" · ")}</p>}
+          {q && <CronologiaInvii company={company} q={q} commerciale={r.commerciale_nome}/>}
+          {!q && r.commerciale_nome && <p>{r.commerciale_nome}</p>}
           {isError && <p role="alert">{t("Errore nel caricamento dei dati")}</p>}
+          <div className="flex flex-wrap gap-2">
           {q?.pdf_storage_path && (
             <Button variant="outline" aria-expanded={pdf} onClick={() => mostra(!pdf)}>
               {t("Anteprima PDF")}
             </Button>
           )}
-          {pdf && q?.pdf_storage_path && <Pdf key={q.pdf_storage_path} path={q.pdf_storage_path} />}
           {q && <Confronto company={company} id={q.id} total={q.total} />}
+          </div>
+          {pdf && q?.pdf_storage_path && <Pdf key={q.pdf_storage_path} path={q.pdf_storage_path} />}
+
           {q && !q.pdf_storage_path && <p className="text-muted-foreground">{t("Nessun PDF salvato")}</p>}
           {q?.internal_notes && <p className="whitespace-pre-line">{q.internal_notes}</p>}
           {q?.revision_number != null && (
@@ -214,19 +227,7 @@ export function AnteprimaHub({
               {t("Versione")} · {q.revision_number}
             </p>
           )}
-          {[
-            [t("Aggiornato"), r.data],
-            [t("Inviato"), q?.sent_at],
-            [t("Visualizzato"), q?.viewed_at],
-            [t("Firmato"), q?.signed_at],
-          ].map(([k, v]) =>
-            v ? (
-              <p key={k} className="flex justify-between border-t pt-2">
-                {k}
-                <span>{new Date(v).toLocaleString("it-IT")}</span>
-              </p>
-            ) : null,
-          )}
+          {r.data&&<p className="flex justify-between border-t pt-2 text-xs text-muted-foreground">{t("Aggiornato")}<span>{new Date(r.data).toLocaleString("it-IT")}</span></p>}
         </div>
       </SheetContent>
     </Sheet>
