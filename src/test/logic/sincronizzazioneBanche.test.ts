@@ -18,6 +18,7 @@ describe("Unico flusso Distyra per tutti i pulsanti di Tesoreria",()=>{
     expect(state.filters).toContainEqual(["eq","company_id","azienda"]);
     expect(state.filters).toContainEqual(["eq","provider_slug","distyra"]);
     expect(state.filters).toContainEqual(["neq","status","disconnected"]);
+    expect(state.filters).toContainEqual(["neq","status","pending"]);
     expect(state.invoke.mock.calls.map(([,b])=>[b.action,b.connection_id])).toEqual([1,2,3].flatMap(n=>[["finalize",`banca-${n}`],["sync",`banca-${n}`]]));
     expect(state.invoke.mock.calls.filter(([,b])=>b.action==="sync").every(([c,,o])=>c==="azienda"&&o.onScreen===true)).toBe(true);
   });

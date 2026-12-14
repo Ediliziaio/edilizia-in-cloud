@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Collegamento bancario": "الربط البنكي",
+  "Rimuovi tentativo": "إزالة المحاولة",
+  "Tentativo rimosso": "تمت إزالة المحاولة",
+  "Rimuovi solo il tentativo dal gestionale. I conti e i consensi bancari restano invariati.": "ستتم إزالة المحاولة فقط من التطبيق. لن تتغير الحسابات والموافقات البنكية.",
   "Calendario senza orari configurati": "لم يتم تحديد أوقات التقويم",
   "Nessuna fascia oraria attiva": "لا توجد فترات زمنية نشطة",
   "Chiedi al responsabile del calendario di impostare gli orari.": "اطلب من مسؤول التقويم تحديد الأوقات.",

@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Collegamento bancario": "Conexiune bancară",
+  "Rimuovi tentativo": "Elimină încercarea",
+  "Tentativo rimosso": "Încercare eliminată",
+  "Rimuovi solo il tentativo dal gestionale. I conti e i consensi bancari restano invariati.": "Elimini doar încercarea din aplicație. Conturile și acordurile bancare rămân neschimbate.",
   "Calendario senza orari configurati": "Calendar fără program configurat",
   "Nessuna fascia oraria attiva": "Niciun interval orar activ",
   "Chiedi al responsabile del calendario di impostare gli orari.": "Cere responsabilului calendarului să configureze programul.",

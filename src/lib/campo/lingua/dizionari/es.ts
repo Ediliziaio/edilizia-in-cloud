@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Collegamento bancario": "Conexión bancaria",
+  "Rimuovi tentativo": "Eliminar intento",
+  "Tentativo rimosso": "Intento eliminado",
+  "Rimuovi solo il tentativo dal gestionale. I conti e i consensi bancari restano invariati.": "Solo se eliminará el intento de la aplicación. Las cuentas y los consentimientos bancarios no cambiarán.",
   "Calendario senza orari configurati": "Calendario sin horarios configurados",
   "Nessuna fascia oraria attiva": "No hay franjas horarias activas",
   "Chiedi al responsabile del calendario di impostare gli orari.": "Pide al responsable del calendario que configure los horarios.",

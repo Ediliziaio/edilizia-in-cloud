@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Collegamento bancario": "Lidhja bankare",
+  "Rimuovi tentativo": "Hiq përpjekjen",
+  "Tentativo rimosso": "Përpjekja u hoq",
+  "Rimuovi solo il tentativo dal gestionale. I conti e i consensi bancari restano invariati.": "Hiqet vetëm përpjekja nga aplikacioni. Llogaritë dhe autorizimet bankare mbeten të pandryshuara.",
   "Calendario senza orari configurati": "Kalendar pa orar të caktuar",
   "Nessuna fascia oraria attiva": "Nuk ka intervale aktive",
   "Chiedi al responsabile del calendario di impostare gli orari.": "Kërkoji përgjegjësit të kalendarit të caktojë orarin.",

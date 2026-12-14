@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Collegamento bancario": "Bankverbindung",
+  "Rimuovi tentativo": "Versuch entfernen",
+  "Tentativo rimosso": "Versuch entfernt",
+  "Rimuovi solo il tentativo dal gestionale. I conti e i consensi bancari restano invariati.": "Nur der Versuch wird aus der Anwendung entfernt. Konten und Bankfreigaben bleiben unverändert.",
   "Calendario senza orari configurati": "Keine Kalenderzeiten eingerichtet",
   "Nessuna fascia oraria attiva": "Keine aktiven Zeitfenster",
   "Chiedi al responsabile del calendario di impostare gli orari.": "Bitte die Kalenderverwaltung, die Zeiten einzurichten.",

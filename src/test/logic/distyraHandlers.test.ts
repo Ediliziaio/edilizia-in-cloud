@@ -13,7 +13,7 @@ let denied = false;
 const fetcher = vi.fn<typeof fetch>();
 beforeAll(async () => {
   await db.setup();
-  await db.pg.exec(`alter table bank_connections add column auth_state text;
+  await db.pg.exec(`alter table bank_connections add column auth_state text, add column if not exists requisition_link text;
    create table bank_account_choices(company_id uuid,account_id uuid);
    create table bank_sync_settings(company_id uuid primary key,automatic_sync boolean);
    create table bank_sync_runs(id uuid primary key,company_id uuid,connection_id uuid,status text,started_at timestamptz,finished_at timestamptz,movements integer,error_message text);`);
@@ -42,7 +42,7 @@ beforeEach(async () => {
 afterAll(() => db.pg.close());
 const request = (body: Record<string, unknown> = {}) => handler(new Request("https://local.invalid", { method: "POST", body: JSON.stringify({ company_id: company, action: "finalize", connection_id: conn, ...body }) }));
 function provider(accounts: Record<string, unknown>[], status = "active") {
-  fetcher.mockImplementation(async url => String(url).endsWith("/v1/connect/connections")
+  fetcher.mockImplementation(async url => new URL(String(url)).pathname === "/v1/connect/connections"
     ? Response.json({ connections: [{ id: "remote", external_ref: "rif", aspsp_name: "Banca esempio", status }] })
     : Response.json({ accounts }));
 }
@@ -214,4 +214,40 @@ describe("Ripresa delle pagine bancarie", () => {
 
 it("disconnettere libera i posti e disattiva i conti soltanto dopo la revoca",async()=>{
  await db.pg.exec(`update bank_connections set status='linked',provider_connection_id='remote';insert into bank_accounts(id,company_id,connection_id,external_account_id,is_active) values('eeeeeeee-eeee-4eee-aeee-eeeeeeeeeeee','${company}','${conn}','a1',true);insert into bank_account_choices values('${company}','eeeeeeee-eeee-4eee-aeee-eeeeeeeeeeee');`);fetcher.mockResolvedValue(Response.json({ok:true}));expect((await request({action:"disconnect"})).status).toBe(200);expect((await db.pg.query("select * from bank_account_choices")).rows).toHaveLength(0);expect((await db.pg.query<{is_active:boolean}>("select is_active from bank_accounts")).rows[0].is_active).toBe(false);
+});
+
+describe("Tentativi Distyra",()=>{
+ it("riconosce una conferma oltre la prima pagina e salva la scadenza del consenso",async()=>{
+   fetcher.mockResolvedValueOnce(Response.json({connections:[{external_ref:"rif",status:"pending",id:"altro"}],next_cursor:"seconda"}))
+     .mockResolvedValueOnce(Response.json({connections:[{id:"bpm",external_ref:"rif",status:"active",aspsp_name:"Banco BPM",consent_expires_at:"2027-06-11T00:00:00Z"}]}))
+     .mockResolvedValueOnce(Response.json({accounts:[{account_id:"a"}]}));
+   expect((await request()).status).toBe(200);
+   expect(String(fetcher.mock.calls[0][0])).toContain("external_ref=rif");
+   expect(String(fetcher.mock.calls[1][0])).toContain("cursor=seconda");
+   expect((await db.pg.query("select institution_name,expires_at::date::text as fine from bank_connections")).rows[0]).toMatchObject({institution_name:"Banco BPM",fine:"2027-06-11"});
+ });
+ it("distingue la banca in attesa e archivia senza revocare il consenso",async()=>{
+   await db.pg.exec("update bank_connections set accounts_count=0");
+   provider([],"pending");
+   expect(await (await request()).json()).toMatchObject({code:"consenso_in_attesa"});
+   expect((await request({action:"discard-attempt"})).status).toBe(200);
+   expect(fetcher.mock.calls.every(([,init])=>!init?.method || init.method==="GET")).toBe(true);
+   expect((await db.pg.query("select institution_name,status from bank_connections")).rows[0]).toMatchObject({institution_name:"Banca esempio",status:"disconnected"});
+   expect((await request()).status).toBe(404);
+ });
+ it("non elimina un tentativo diventato attivo sul provider o fuori azienda",async()=>{
+   await db.pg.exec("update bank_connections set accounts_count=0");
+   provider([]);
+   expect((await request({action:"discard-attempt",company_id:"altra"})).status).toBe(403);
+   expect((await request({action:"discard-attempt"})).status).toBe(409);
+   expect((await request({action:"disconnect"})).status).toBe(404);
+   expect((await db.pg.query("select status from bank_connections")).rows[0]).toMatchObject({status:"pending"});
+ });
+});
+it("un riferimento estraneo non può autorizzare né rimuovere un tentativo",async()=>{
+  await db.pg.exec("update bank_connections set accounts_count=0");
+  fetcher.mockImplementation(async()=>Response.json({connections:[{external_ref:"altra",id:"altro",status:"active"}]}));
+  expect((await request()).status).toBe(500);
+  expect((await request({action:"discard-attempt"})).status).toBe(500);
+  expect((await db.pg.query("select status from bank_connections")).rows[0]).toMatchObject({status:"pending"});
 });

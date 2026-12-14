@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Collegamento bancario": "Connexion bancaire",
+  "Rimuovi tentativo": "Supprimer la tentative",
+  "Tentativo rimosso": "Tentative supprimée",
+  "Rimuovi solo il tentativo dal gestionale. I conti e i consensi bancari restano invariati.": "Seule la tentative sera supprimée du logiciel. Les comptes et les autorisations bancaires resteront inchangés.",
   "Calendario senza orari configurati": "Aucun horaire configuré pour ce calendrier",
   "Nessuna fascia oraria attiva": "Aucun créneau actif",
   "Chiedi al responsabile del calendario di impostare gli orari.": "Demandez au responsable du calendrier de définir les horaires.",

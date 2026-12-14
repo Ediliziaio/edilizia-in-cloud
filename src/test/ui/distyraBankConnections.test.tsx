@@ -1,6 +1,6 @@
-vi.mock("@/components/tesoreria/BankAccountSelection",()=>({default:():null=>null}));
 import { beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+vi.mock("@/components/tesoreria/BankAccountSelection",()=>({default:():null=>null}));
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import BankConnectionsCard from "@/components/integrations/BankConnectionsCard";
@@ -30,4 +30,19 @@ it("chi consulta non avvia nuovi consensi",()=>{state.manage=false;mount();expec
 it("una vecchia connessione in cache non riattiva pulsanti o servizi dismessi",async()=>{
   state.rows=[{id:"old",provider_slug:"saltedge",institution_name:"Banca dismessa",status:"expired"}];mount();await screen.findByText(/Collega il conto corrente/);
   expect(screen.queryByText("Banca dismessa")).not.toBeInTheDocument();expect(state.invoke).not.toHaveBeenCalled();
+});
+it("il tentativo usa un comando separato dalla disconnessione",async()=>{
+  state.rows=[{id:"tentativo",provider_slug:"distyra",status:"pending",institution_name:"Banco BPM"}];
+  state.invoke.mockResolvedValue({data:{ok:true}});
+  mount();
+  fireEvent.click(await screen.findByRole("button",{name:"Rimuovi tentativo"}));
+  expect(state.invoke).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"Rimuovi"}));
+  await waitFor(()=>expect(state.invoke).toHaveBeenCalledWith("bank-distyra",{body:expect.objectContaining({action:"discard-attempt",connection_id:"tentativo"})}));
+});
+it("non presenta la vecchia scadenza del link di tre giorni come scadenza del consenso",async()=>{
+  state.rows=[{id:"b",provider_slug:"distyra",status:"linked",institution_name:"UniCredit",created_at:"2026-12-02T09:12:53.088Z",expires_at:"2026-12-05T09:12:53Z"}];
+  mount();
+  await screen.findByText("UniCredit");
+  expect(screen.queryByText(/Scaduto il|consenso scade/)).not.toBeInTheDocument();
 });

@@ -42,6 +42,7 @@ class SaltQuery {
     this.op = "upsert"; this.values = Array.isArray(value) ? value : [value]; this.conflict = options.onConflict; return this;
   }
   eq(c: string, v: unknown) { this.filters.push([c, "=", v]); return this; }
+  is(c: string, v: null) { this.filters.push([c, "IS NULL", v]); return this; }
   neq(c: string, v: unknown) { this.filters.push([c, "<>", v]); return this; }
   gt(c: string, v: unknown) { this.filters.push([c, ">", v]); return this; }
   in(c: string, v: unknown[]) { this.filters.push([c, "IN", v]); return this; }
@@ -54,7 +55,7 @@ class SaltQuery {
     const params: unknown[] = [];
     const param = (v: unknown) => { params.push(v && typeof v === "object" && !Array.isArray(v) ? JSON.stringify(v) : v); return `$${params.length}`; };
     const columns = this.columns === "*" ? "*" : this.columns.split(",").map(c => identifier(c.trim())).join(",");
-    const where = () => this.filters.length ? " where " + this.filters.map(([c, op, v]) => op === "IN" ? (Array.isArray(v)&&v.length?`${identifier(c)} in (${v.map(x=>param(x)).join(",")})`:"false") : `${identifier(c)} ${op} ${param(v)}`).join(" and ") : "";
+    const where = () => this.filters.length ? " where " + this.filters.map(([c, op, v]) => op === "IS NULL" ? `${identifier(c)} is null` : op === "IN" ? (Array.isArray(v)&&v.length?`${identifier(c)} in (${v.map(x=>param(x)).join(",")})`:"false") : `${identifier(c)} ${op} ${param(v)}`).join(" and ") : "";
     let sql: string;
     if (this.op === "select") sql = `select ${columns} from ${identifier(this.table)}${where()}${this.sort}${this.max ? ` limit ${this.max}` : ""}`;
     else if (this.op === "delete") sql = `delete from ${identifier(this.table)}${where()} returning ${columns}`;

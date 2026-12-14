@@ -1,6 +1,6 @@
-vi.mock("@/components/tesoreria/BankAccountSelection",()=>({default:():null=>null}));
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+vi.mock("@/components/tesoreria/BankAccountSelection",()=>({default:():null=>null}));
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useDistyraReturn } from "@/hooks/useDistyraReturn";
@@ -59,4 +59,21 @@ describe("Distyra: ritorno dalla banca e recupero manuale", () => {
     await waitFor(()=>expect(state.toast.success).toHaveBeenCalledWith("Sincronizzati 9 movimenti",{id:"toast"}));
     expect(state.invoke.mock.calls.some(([,o])=>o.body.action==="finalize")).toBe(false);
   });
+});
+
+it("recupera nella stessa scheda il tentativo dell'azienda anche se manca dy",async()=>{
+  const {ricordaTentativo}=await import("@/lib/banking/distyra");
+  ricordaTentativo(state.company,"tentativo");
+  results(3);
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/azienda/tesoreria"]}><Root /></MemoryRouter></QueryClientProvider>);
+  await waitFor(()=>expect(state.toast.success).toHaveBeenCalled());
+  expect(state.invoke.mock.calls[0][1].body).toMatchObject({action:"finalize",connection_id:"tentativo"});
+  expect(sessionStorage.getItem("distyra:"+state.company)).toBeNull();
+});
+it("riprova il consenso in attesa e sincronizza una sola volta",async()=>{
+  results(3);
+  state.invoke.mockResolvedValueOnce({error:{context:Response.json({code:"consenso_in_attesa",error:"Attesa"},{status:409})}});
+  mount();
+  await waitFor(()=>expect(state.toast.success).toHaveBeenCalled(),{timeout:4000});
+  expect(state.invoke.mock.calls.map(([,o])=>o.body.action)).toEqual(["finalize","finalize","sync"]);
 });

@@ -36,6 +36,30 @@ const GIORNI_DI_SICUREZZA = 7;
 /** Finche' il cliente non ha scelto la banca non ne conosciamo il codice. */
 const ISTITUTO_IGNOTO = "distyra-da-scegliere";
 
+// Il link può essere usato più volte. Un tentativo recente non deve nascondere un consenso attivo.
+async function cercaConsenso(rif: string, id?: string | null) {
+  const filtro = new URLSearchParams({ external_ref: rif });
+  let nome: string | null = null;
+  for (let pagina=0; pagina<10; pagina++) {
+    const elenco = await distyra("/v1/connect/connections?" + filtro);
+    if (!Array.isArray(elenco.connections)) throw new Error("Elenco dei consensi non disponibile.");
+    for (const voce of elenco.connections) {
+      if (voce?.external_ref !== rif || !["active","pending","expired","revoked","error"].includes(voce.status)
+        || typeof voce.id !== "string" || !/^[a-zA-Z0-9_-]+$/.test(voce.id)) {
+        throw new Error("Il servizio non ha confermato il riferimento del collegamento.");
+      }
+    }
+    const recente = elenco.connections.find((c: Record<string,unknown>) => c.external_ref === rif && (!id || id === c.id));
+    nome ??= testo(recente?.aspsp_name);
+    const attiva = elenco.connections.find((c: Record<string,unknown>) =>
+      c.external_ref === rif && c.status === "active" && (!id || id === c.id));
+    if (attiva) return { attiva, nome };
+    if (!elenco.next_cursor) return { attiva: null, nome };
+    filtro.set("cursor", String(elenco.next_cursor));
+  }
+  throw new Error("Verifica incompleta. Riprova fra poco.");
+}
+
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
@@ -173,7 +197,7 @@ serveConMetricheRapida("bank-distyra", async (req) => {
         // connessioni in attesa li mostra; `finalize` li sostituisce con la banca vera.
         institution_id: ISTITUTO_IGNOTO, institution_name: "Banca da scegliere",
         auth_state: nostroRif, requisition_link: testo(link.url),
-        expires_at: testo(link.expires_at), created_by: userId,
+        expires_at: null, created_by: userId,
       }).select("id").single();
       if (error) return errorResponse(`Collegamento non salvato: ${error.message}`, 500, corsH);
       return jsonResponse({ ok: true, url: link.url, connection_id: riga.id }, 200, corsH);
@@ -189,12 +213,23 @@ serveConMetricheRapida("bank-distyra", async (req) => {
       if (connectionError) throw new Error("Impossibile leggere il collegamento bancario");
       if (!conn) return errorResponse("Collegamento non trovato", 404, corsH);
 
-      // Distyra elenca le connessioni: si riconosce la nostra dall'external_ref.
-      const elenco = await distyra("/v1/connect/connections") as { connections?: Record<string, any>[] };
-      const mia = (elenco.connections ?? []).find((c) => c.external_ref === conn.auth_state);
-      if (!mia) return errorResponse("La banca non ha ancora confermato il collegamento", 409, corsH);
-      if (mia.status === "pending") return errorResponse("La banca sta ancora completando il consenso. Riprova fra poco senza creare un nuovo collegamento.", 409, corsH);
+      if (!conn.auth_state) return errorResponse("Riferimento bancario mancante", 409, corsH);
+      const { attiva: mia, nome } = await cercaConsenso(conn.auth_state, conn.provider_connection_id);
+      if (!mia && nome) {
+        const {error} = await admin.from("bank_connections").update({institution_name:nome})
+          .eq("company_id",companyId).eq("id",conn.id).eq("status","pending").neq("institution_name",nome);
+        if (error) throw new Error("Impossibile aggiornare il nome della banca.");
+      }
+      if (!mia) return jsonResponse({ code: "consenso_in_attesa", error: "Conferma non ancora ricevuta. Usa Verifica collegamento senza creare un altro tentativo." },409,corsH);
 
+      // Prenota la riga prima di salvare i conti. Un tentativo archiviato nel frattempo non può riattivarsi.
+      if (!conn.provider_connection_id) {
+        const presa = await admin.from("bank_connections").update({ provider_connection_id: mia.id })
+          .eq("company_id", companyId).eq("id",conn.id).eq("provider_slug",PROVIDER)
+          .neq("status","disconnected").is("provider_connection_id",null).select("id").maybeSingle();
+        if (presa.error) throw new Error("Impossibile registrare il consenso.");
+        if (!presa.data) return errorResponse("Collegamento già modificato. Aggiorna la pagina.",409,corsH);
+      }
       // Basta l'elenco già autorizzato: leggere i saldi qui consumava una delle
       // quattro richieste automatiche, anche quando il salvataggio poi falliva.
       const conti = await distyra(`/v1/connect/connections/${mia.id}/accounts?balances=false&allow_stored=true`) as { accounts?: Record<string, any>[] };
@@ -210,13 +245,14 @@ serveConMetricheRapida("bank-distyra", async (req) => {
         status: quanti > 0 ? "linked" : "error",
         error_message: quanti > 0 ? null : "La banca non ha dato nessun conto",
         provider_connection_id: String(mia.id),
+        expires_at: testo(mia.consent_expires_at),
         // institution_id e institution_name sono NOT NULL. Distyra non espone un codice
         // dell'istituto nell'elenco delle connessioni: si ricava dal nome, e se manca anche
         // quello restano i segnaposto.
         institution_id: nomeBanca ? `distyra:${nomeBanca.toLowerCase().replace(/[^a-z0-9]+/g, "-")}` : ISTITUTO_IGNOTO,
         institution_name: nomeBanca ?? "Banca collegata",
         institution_country: testo(mia.country), accounts_count: quanti,
-      }).eq("id", conn.id);
+      }).eq("id", conn.id).eq("company_id",companyId).neq("status","disconnected").select("id").single();
       if (updateError) throw new Error("Conti salvati, ma il collegamento non è stato aggiornato. Riprova senza ricollegare.");
       return jsonResponse({ ok: true, conti: quanti, connection_id: conn.id }, 200, corsH);
     }
@@ -384,9 +420,26 @@ serveConMetricheRapida("bank-distyra", async (req) => {
 
     // ── 4. Staccare la banca ─────────────────────────────────────────────────
     // Serve davvero: ogni connessione viva costa, quindi chi collega deve poter chiudere.
+    if (azione === "discard-attempt") {
+      const id = String(corpo.connection_id ?? "");
+      const {data: tentativo, error} = await admin.from("bank_connections")
+        .select("id,auth_state").eq("company_id",companyId).eq("provider_slug",PROVIDER).eq("id",id)
+        .eq("status","pending").eq("accounts_count",0).is("provider_connection_id",null).maybeSingle();
+      if (error || !tentativo?.auth_state) return errorResponse("Tentativo non disponibile.",409,corsH);
+      const conti = await admin.from("bank_accounts").select("id").eq("company_id",companyId).eq("connection_id",id).limit(1);
+      if (conti.error || conti.data?.length || (await cercaConsenso(tentativo.auth_state)).attiva) {
+        return errorResponse("Consenso o conti già presenti. Usa Verifica collegamento.",409,corsH);
+      }
+      const archivia = await admin.from("bank_connections")
+        .update({status:"disconnected",requisition_link:null,error_message:null})
+        .eq("company_id",companyId).eq("provider_slug",PROVIDER).eq("id",id).eq("status","pending")
+        .eq("accounts_count",0).is("provider_connection_id",null).select("id").maybeSingle();
+      if (archivia.error || !archivia.data) return errorResponse("Tentativo già modificato. Aggiorna la pagina.",409,corsH);
+      return jsonResponse({ok:true},200,corsH);
+    }
     if (azione === "disconnect") {
       const { data: conn } = await admin.from("bank_connections")
-        .select("id, provider_connection_id").eq("company_id", companyId)
+        .select("id, provider_connection_id").neq("status","pending").eq("company_id", companyId)
         .eq("id", String(corpo.connection_id ?? "")).eq("provider_slug",PROVIDER).maybeSingle();
       if (!conn) return errorResponse("Collegamento non trovato", 404, corsH);
       if (conn.provider_connection_id) {
@@ -409,7 +462,7 @@ serveConMetricheRapida("bank-distyra", async (req) => {
       return jsonResponse({ ok: true }, 200, corsH);
     }
 
-    return errorResponse("Azione sconosciuta: usa start-link, finalize, sync o disconnect", 400, corsH);
+    return errorResponse("Azione sconosciuta: usa start-link, finalize, sync, discard-attempt o disconnect", 400, corsH);
   } catch (e) {
     if(scheduledRun) {
       const message=e instanceof Error?e.message:"Aggiornamento non riuscito";

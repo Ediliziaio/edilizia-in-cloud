@@ -16,9 +16,9 @@ import {
 import { formatTreasuryCurrency } from "@/lib/treasury";
 import { toast } from "sonner";
 import { BANKING_QUERY_KEYS } from "@/lib/banking/queryKeys";
-import { invokeDistyra, validDistyraUrl } from "@/lib/banking/distyra";
+import { invokeDistyra, ricordaTentativo, validDistyraUrl } from "@/lib/banking/distyra";
 import { aggiornaConnessioneBanca } from "@/lib/banking/sincronizzazione";
-import { Circle, Landmark, Plus, RefreshCw, Loader2, CheckCircle2, Unlink, AlertTriangle } from "lucide-react";
+import { Circle, Landmark, Plus, RefreshCw, Loader2, CheckCircle2, Unlink, Trash2, AlertTriangle } from "lucide-react";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 interface BankConnection {
@@ -42,6 +42,7 @@ interface BankAccount {
 }
 
 const STATUS_LABEL: Record<string, { label: string; cls: string }> = {
+  pending: { label: "In attesa di conferma", cls: "bg-amber-100 text-amber-700" },
   created: { label: "In attesa di consenso", cls: "bg-amber-100 text-amber-700" },
   linked: { label: "Collegato", cls: "bg-emerald-100 text-emerald-700" },
   expired: { label: "Scaduto — ricollega", cls: "bg-rose-100 text-rose-700" },
@@ -61,14 +62,17 @@ interface BankConnectionsCardProps {
 }
 
 /** Giorni al termine del consenso comunicato dal provider. */
-export function giorniAllaScadenza(c: { expires_at: string | null }): number {
+export function giorniAllaScadenza(c: { expires_at: string | null; created_at?: string; provider_slug?: string }): number {
   if (!c.expires_at) return Infinity;
-  return Math.ceil((new Date(c.expires_at).getTime() - Date.now()) / 864e5);
+  // Le vecchie righe Distyra conservavano la durata del link (72 ore), non quella del consenso.
+  const fine = Date.parse(c.expires_at);
+  if (c.provider_slug==="distyra" && c.created_at && Math.abs(fine-Date.parse(c.created_at)-72*3600000)<60000) return Infinity;
+  return Math.ceil((fine - Date.now()) / 864e5);
 }
 
 /** Va ricollegato: consenso scaduto, errore, o scadenza entro 7 giorni (lo stesso caso del pulsante «Ricollega»). */
 export function contoDaRicollegare(c: BankConnection): boolean {
-  return c.status === "expired" || c.status === "error" || giorniAllaScadenza(c) <= 7;
+  return c.status !== "pending" && (c.status === "expired" || c.status === "error" || giorniAllaScadenza(c) <= 7);
 }
 
 export type { BankConnection };
@@ -118,7 +122,8 @@ export default function BankConnectionsCard({
   const qc = useQueryClient();
   const [connecting, setConnecting] = useState(false);
   const [syncingId, setSyncingId] = useState<string | null>(null);
-  const [disconnectId, setDisconnectId] = useState<string | null>(null);
+  const [daRimuovere, scegli] = useState<BankConnection | null>(null);
+  const tentativo = daRimuovere?.status === "pending";
   const [disconnecting, setDisconnecting] = useState(false);
   const observedSync = useRef<string | null>(null);
   const invalidateBanking = () => {
@@ -165,23 +170,24 @@ export default function BankConnectionsCard({
       invalidateBanking();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : tr("Errore sincronizzazione"), { id: t });
+      void qc.invalidateQueries({queryKey:["bank-connections",companyId]});
     } finally {
       setSyncingId(null);
     }
   };
 
   const disconnectConnection = async () => {
-    if (!disconnectId) return;
+    if (!daRimuovere) return;
     setDisconnecting(true);
     try {
-      await invokeDistyra(companyId, { action: "disconnect", connection_id: disconnectId });
-      toast.success(tr("Conto disconnesso"));
+      await invokeDistyra(companyId, { action: tentativo ? "discard-attempt" : "disconnect", connection_id: daRimuovere.id });
+      toast.success(tentativo ? tr("Tentativo rimosso") : tr("Conto disconnesso"));
       invalidateBanking();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : tr("Errore disconnessione"));
     } finally {
       setDisconnecting(false);
-      setDisconnectId(null);
+      scegli(null);
     }
   };
 
@@ -198,6 +204,7 @@ export default function BankConnectionsCard({
     try {
       const data = await invokeDistyra(companyId, { action: "start-link" });
       if (!validDistyraUrl(data?.url)) throw new Error("Il servizio non ha restituito un indirizzo di collegamento valido.");
+      if (companyId && data.connection_id) ricordaTentativo(companyId, data.connection_id);
       window.location.href = data.url;
     } catch (e) {
       toast.error(e instanceof Error ? e.message : tr("Collegamento non avviato"));
@@ -219,25 +226,27 @@ export default function BankConnectionsCard({
         : tr("Collega il conto corrente dell'azienda per importare i movimenti e riconciliarli con fatture e costi.")}
     </p>
   ) : (
-    connections.map((c) => {
+    [...connections].sort((a,b)=>Number(a.status==="pending")-Number(b.status==="pending")).map((c) => {
+      const attesa = c.status === "pending";
       const st = STATUS_LABEL[c.status ?? ""] ?? { label: c.status ?? "—", cls: "bg-muted text-muted-foreground" };
       const accs = accounts.filter((a) => a.connection_id === c.id);
       return (
         <div key={c.id} className="rounded-lg border p-3 space-y-2">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2">
-              <Circle aria-hidden="true" className={`h-2.5 w-2.5 fill-current ${c.status==="linked"&&!contoDaRicollegare(c)?"text-emerald-500":c.status==="disconnected"?"text-red-500":"text-amber-500"}`} /><span className="font-medium text-sm">{c.institution_name ?? tr("Banca")}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <Circle aria-hidden="true" className={`h-2.5 w-2.5 fill-current ${c.status==="linked"&&!contoDaRicollegare(c)?"text-emerald-500":c.status==="disconnected"?"text-red-500":"text-amber-500"}`} /><span className="font-medium text-sm">{attesa && c.institution_name==="Banca da scegliere" ? tr("Collegamento bancario") : c.institution_name ?? tr("Banca")}</span>
               <Badge className={`text-[10px] px-1.5 py-0 border-0 ${st.cls}`}>{tr(st.label)}</Badge>
+              {attesa && c.created_at && <time className="text-xs text-muted-foreground" dateTime={c.created_at}>{new Date(c.created_at).toLocaleString(intlCampo())}</time>}
             </div>
             <div className="flex items-center gap-1.5">
-              {c.provider_slug === "distyra" && (
+              {c.provider_slug === "distyra" && (!attesa || (canEditSettingsIntegrations && canViewBankBalances)) && (
                 <Button size="sm" variant="outline" onClick={() => syncNow(c.id)} disabled={syncingId === c.id}>
                   {syncingId === c.id ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5 mr-1" />}
                   {c.status === "pending" ? tr("Verifica collegamento") : tr("Aggiorna movimenti")}
                 </Button>
               )}
-              {canEditSettingsIntegrations && canViewBankBalances && c.provider_slug === "distyra" && <Button size="sm" variant="ghost" className="text-muted-foreground hover:text-rose-600" onClick={() => setDisconnectId(c.id)} aria-label={tr("Disconnetti conto")}>
-                <Unlink className="h-3.5 w-3.5" />
+              {canEditSettingsIntegrations && canViewBankBalances && c.provider_slug === "distyra" && <Button size="sm" variant="ghost" className="text-muted-foreground hover:text-rose-600" disabled={syncingId===c.id} onClick={() => scegli(c)} aria-label={attesa ? tr("Rimuovi tentativo") : tr("Disconnetti conto")}>
+                {attesa ? <><Trash2 className="mr-1 h-3.5 w-3.5" />{tr("Rimuovi")}</> : <Unlink className="h-3.5 w-3.5" />}
               </Button>}
 
             </div>
@@ -252,7 +261,7 @@ export default function BankConnectionsCard({
             <p className="flex items-start gap-1.5 text-[11px] text-amber-700">
               <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
               {giorniAllaScadenza(c) <= 0
-                ? tr("Il consenso scade il {data} (oggi): ricollega il conto prima, così i movimenti non si fermano.", { data: new Date(c.expires_at).toLocaleDateString(intlCampo()) })
+                ? tr("Scaduto il {data}", { data: new Date(c.expires_at).toLocaleDateString(intlCampo()) })
                 : tr("Il consenso scade il {data} (fra {giorni} giorni): ricollega il conto prima, così i movimenti non si fermano.", { data: new Date(c.expires_at).toLocaleDateString(intlCampo()), giorni: giorniAllaScadenza(c) })}
             </p>
           )}
@@ -281,18 +290,18 @@ export default function BankConnectionsCard({
 
   const dialoghi = (
     <>
-      <AlertDialog open={!!disconnectId} onOpenChange={(o) => { if (!o && !disconnecting) setDisconnectId(null); }}>
+      <AlertDialog open={!!daRimuovere} onOpenChange={(o) => { if (!o && !disconnecting) scegli(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{tr("Disconnettere il conto?")}</AlertDialogTitle>
+            <AlertDialogTitle>{tentativo ? tr("Rimuovi tentativo") : tr("Disconnettere il conto?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {tr("Il consenso PSD2 viene revocato e il conto disattivato. I movimenti già importati restano salvati. Potrai ricollegarlo quando vuoi.")}
+              {tentativo ? tr("Rimuovi solo il tentativo dal gestionale. I conti e i consensi bancari restano invariati.") : tr("Il consenso PSD2 viene revocato e il conto disattivato. I movimenti già importati restano salvati. Potrai ricollegarlo quando vuoi.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={disconnecting}>{tr("Annulla")}</AlertDialogCancel>
             <AlertDialogAction onClick={(e) => { e.preventDefault(); disconnectConnection(); }} disabled={disconnecting}>
-              {disconnecting ? tr("Disconnessione…") : tr("Disconnetti")}
+              {tentativo ? tr("Rimuovi") : disconnecting ? tr("Disconnessione…") : tr("Disconnetti")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

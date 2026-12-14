@@ -8,12 +8,35 @@
 import { supabase } from "@/integrations/supabase/client";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 
+export class ConsensoInAttesa extends Error {}
+
+export function ricordaTentativo(azienda:string, id:string) {
+  try {
+    sessionStorage.setItem("distyra:"+azienda,JSON.stringify({id,quando:Date.now()}));
+  } catch { /* Il ritorno con dy resta disponibile. */ }
+}
+
+export function riprendiTentativo(azienda:string):string|undefined {
+  try {
+    const key="distyra:"+azienda;
+    const raw=sessionStorage.getItem(key);
+    if (!raw) return;
+    sessionStorage.removeItem(key);
+    const {id,quando}=JSON.parse(raw);
+    if (typeof id==="string" && Date.now()-quando>=0 && Date.now()-quando<30*60000) return id;
+  } catch { /* Nessun tentativo locale affidabile. */ }
+}
+
 export async function invokeDistyra(companyId: string | null | undefined, body: Record<string, unknown>, options: { onScreen?: boolean } = {}) {
   if (!companyId) throw new Error("Seleziona un'azienda per collegare il conto.");
   const onScreen = options.onScreen === true && typeof document !== "undefined" && document.visibilityState === "visible";
   const { data, error } = await supabase.functions.invoke("bank-distyra", { body: { ...body, company_id: companyId, on_screen: onScreen } });
   if (error) {
     const ripiego = "Collegamento bancario non disponibile. Riprova fra poco.";
+    if (body.action === "finalize" && error.context instanceof Response && error.context.status===409) {
+      const dettaglio=await error.context.clone().json().catch(():null=>null);
+      if (dettaglio?.code==="consenso_in_attesa") throw new ConsensoInAttesa(dettaglio.error);
+    }
     const messaggio = await edgeErrorMessage(error, ripiego);
     throw new Error(/Failed to (send|fetch)|non-2xx|NetworkError|Load failed/i.test(messaggio) ? ripiego : messaggio);
   }

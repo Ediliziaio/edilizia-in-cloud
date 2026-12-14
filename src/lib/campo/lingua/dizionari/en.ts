@@ -2,6 +2,10 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Collegamento bancario": "Bank connection",
+  "Rimuovi tentativo": "Remove attempt",
+  "Tentativo rimosso": "Attempt removed",
+  "Rimuovi solo il tentativo dal gestionale. I conti e i consensi bancari restano invariati.": "Only this attempt will be removed from the app. Bank accounts and consents will remain unchanged.",
   "Calendario senza orari configurati": "Calendar hours not set",
   "Nessuna fascia oraria attiva": "No active time slots",
   "Chiedi al responsabile del calendario di impostare gli orari.": "Ask the calendar manager to set the hours.",
