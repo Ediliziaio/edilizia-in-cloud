@@ -7,7 +7,7 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 // garanzie per gli immobili da costruire, nuove unità in serie, l'unità aperta.
 // Da telefono si guarda il tabellone e si cambia lo stato di vendita, nient'altro.
 import { CaricaFileUnita } from "@/components/orders/generali/unita/CaricaFileUnita";
-import { confrontoUnita, lordoScenario, minimoNumerico } from "@/lib/orders/generali/confrontoUnita";
+import { confrontoUnita, lordoScenario } from "@/lib/orders/generali/confrontoUnita";
 import { useGeneralePianoNumeri } from "@/hooks/useGeneralePiano";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -96,7 +96,6 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
   const [caricaFile, setCaricaFile] = useState(false);
   const [oggi, setOggi] = useState(false);
   const [iva, setIva] = useState("scheda");
-  const [minimi, setMinimi] = useState<Record<string, string>>({});
   const [riordina, setRiordina] = useState(false);
 
   const criterio = useCriterioRipartizione(riepilogo.generale.id);
@@ -159,7 +158,6 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
   const ordineEconomico = (u: typeof vive[number], chiave: string) => {
     const r = valori.get(u.orderId);
     if (r) {
-      if (chiave === "minimo") return minimoNumerico(minimi[u.orderId]);
       if (chiave === "lordo") return lordoScenario(r.prezzo, iva === "scheda" ? u.aliquotaIva ?? null : Number(iva));
       if (chiave === "costoTotale") return r.stimato;
       if (chiave === "registrato") return r.registrato;
@@ -359,8 +357,7 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
       ) : vista === "tabella" && !telefono ? (
         <TabellaUnita valori={valori} stima={stima} conPiano={budget != null && budget > 0}
           origine={pianoUnita.inVista ? `Piano v${pianoUnita.inVista.numero} · ${pianoUnita.inVista.stato}` : ""}
-          cambiaStima={v => setOggi(!v)} iva={iva} cambiaIva={setIva} minimi={minimi}
-          cambiaMinimo={(id, testo) => setMinimi(m => ({ ...m, [id]: testo }))}
+          cambiaStima={v => setOggi(!v)} iva={iva} cambiaIva={setIva}
           elenco={elencoInVista} selezione={ordinate} tutte={vive} conti={conti} ordinamento={ordinamento}
           onOrdina={(chiave) => aggiornaFiltro({ "pagina-unita": "", "ordina-unita": scriviOrdinamento(prossimoOrdinamento(ordinamento, chiave)) })} riepilogo={venditeInVista} onApri={setAperta} generaleId={generaleId}
           puoModificare={gestisci} totale={pagine > 1 ? t("Totale pagina") : conFiltri ? t("Totale selezione") : t("Totale")} />

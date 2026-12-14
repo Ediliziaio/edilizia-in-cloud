@@ -13,9 +13,9 @@
 // testa ordina tutte le unità (non solo la pagina): l'ordinamento lo fa SchedaUnita.
 import { TotaliIvaUnita } from "./TotaliIvaUnita";
 import { ConfrontoUnita } from "./ConfrontoUnita";
-import { lordoScenario, minimoNumerico, percentuale, type RigaEconomica } from "@/lib/orders/generali/confrontoUnita";
-import { ChevronDown } from "lucide-react";
-import { Fragment, useMemo, useState } from "react";
+import { lordoScenario, percentuale, type RigaEconomica } from "@/lib/orders/generali/confrontoUnita";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { NOMI_STATO, etichettaPiano, type ElencoUnita, type UnitaGenerale } from "@/lib/orders/generali/unita";
 import { formattaNumero, pagamentiUnita, type ContiUnita, type RiepilogoVendite } from "@/lib/orders/generali/unitaConti";
 import { STILE_STATO, dataBreve, euroPreciso as euro } from "@/components/orders/generali/unita/aspetto";
@@ -48,6 +48,7 @@ export function valoreUnita(u: UnitaGenerale, chiave: string, conti: ContiUnita)
     case "piano": return u.piano;
     case "mq": return u.mq;
     case "millesimi": return u.millesimi;
+    case "minimo": return u.minimo ?? null;
     case "listino": return u.listino;
     case "listinoMq": return euroMq(u.listino, u.mq);
     case "prezzo": return prezzoVenduto(u);
@@ -76,8 +77,6 @@ interface Props {
   cambiaStima: (v: boolean) => void;
   iva: string;
   cambiaIva: (v: string) => void;
-  minimi: Record<string, string>;
-  cambiaMinimo: (id: string, valore: string) => void;
   elenco: ElencoUnita;
   /** Tutte le unità vive, non solo la pagina: decidono quali colonne sono vuote. */
   tutte: UnitaGenerale[];
@@ -93,8 +92,9 @@ interface Props {
   onOrdina?: (chiave: string) => void;
 }
 
-export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iva, cambiaIva, minimi, cambiaMinimo, elenco, tutte, selezione, conti, riepilogo, onApri, generaleId, puoModificare, totale = "Totale", ordinamento = null, onOrdina }: Props) {
+export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iva, cambiaIva, elenco, tutte, selezione, conti, riepilogo, onApri, generaleId, puoModificare, totale = "Totale", ordinamento = null, onOrdina }: Props) {
   const tr = useT();
+  const scorrimento = useRef<HTMLDivElement>(null);
   const p = elenco.permessi;
   const vive = elenco.unita;
   const [inModifica, setInModifica] = useState<string | null>(null);
@@ -104,10 +104,6 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
   const margini = p.margini && p.importi && valori.size > 0;
   const [dettaglio, apri] = useState<string | null>(null);
   const aliquota = (u: UnitaGenerale) => iva === "scheda" ? u.aliquotaIva ?? null : Number(iva);
-  const costo = (u: UnitaGenerale) => {
-    const r = valori.get(u.orderId);
-    return (stima ? r?.stimato : r?.registrato) ?? null;
-  };
   const risultato = (u: UnitaGenerale) => {
     const r = valori.get(u.orderId);
     return (stima ? r?.margine : r?.c?.margine) ?? null;
@@ -130,7 +126,7 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
       margini && { chiave: "costoTotale", etichetta: "Costo stimato", destra: true },
       margini && { chiave: "registrato", etichetta: "Costo reale", destra: true },
       p.importi && { chiave: "listino", etichetta: "Prezzo di listino", destra: true },
-      margini && { chiave: "minimo", etichetta: "Minimo di prova", destra: true },
+      p.importi && { chiave: "minimo", etichetta: "Prezzo minimo", destra: true },
       p.importi && { chiave: "listinoMq", etichetta: "Listino €/m²", destra: true, spentaDiSerie: vuota((u) => euroMq(u.listino, u.mq)) },
       p.importi && { chiave: "prezzo", etichetta: "Prezzo di vendita", destra: true },
       p.importi && { chiave: "prezzoMq", etichetta: "Prezzo €/m²", destra: true, spentaDiSerie: true },
@@ -217,6 +213,8 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
           generaleId={generaleId!} orderId={u.orderId} sigla={u.sigla}
           campo={u.stato === "rogitata" ? "prezzo_rogito" : "prezzo_trattato"}
           valore={u.stato === "rogitata" ? u.rogito : u.trattato} etichetta="Prezzo di vendita" />;
+        if (mqScrivibili && u.stato === "libera") return <button type="button" className="rounded px-2 py-1 text-xs font-medium text-primary hover:underline"
+          aria-label={`Apri vendita · ${u.sigla}`} onClick={() => onApri(u.orderId)}>Apri vendita →</button>;
         const v = u.stato === "libera" ? null : u.rogito ?? u.trattato;
         return v !== null ? <span className="font-medium">{euro(v)}</span> : vuoto;
       }
@@ -243,17 +241,17 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
       }
       case "quotaComuni": return conto?.quotaComuni != null ? euro(conto.quotaComuni) : vuoto;
       case "minimo": {
-        const testo = minimi[u.orderId] ?? "";
-        const minimo = minimoNumerico(testo);
-        const avviso = testo && minimo == null ? "Importo non valido"
-          : minimo != null && conto?.prezzo != null && conto.prezzo < minimo ? "Sotto il minimo"
-          : minimo != null && minimo < (costo(u) ?? 0) ? "Minimo sotto costo" : "";
+        const base = prezzoVenduto(u) ?? u.listino;
+        const minimo = u.minimo;
+        if (minimo === undefined) return <span className="text-xs text-muted-foreground">{u.scheda ? "Da ricaricare" : "Crea scheda"}</span>;
+        const costo = valori.get(u.orderId)?.stimato;
+        const avviso = minimo != null && base != null && base < minimo
+          ? (prezzoVenduto(u) == null ? "Listino sotto il minimo" : "Vendita sotto il minimo")
+          : minimo != null && costo != null && minimo < costo ? "Minimo sotto costo stimato" : "";
         return <>
-          <input aria-label={`Minimo di prova ${u.sigla}`} placeholder="—" inputMode="decimal" value={testo}
-            title="Prova temporanea in euro, senza salvataggio" aria-invalid={!!testo && minimo == null}
-            className="w-20 rounded border border-dashed bg-transparent px-2 py-1 text-right hover:border-primary focus:border-primary"
-            onChange={ev => cambiaMinimo(u.orderId, ev.target.value)} />
-          {avviso && <span className="block text-xs text-destructive">{avviso}</span>}
+          {mqScrivibili ? <PrezzoUnitaCella generaleId={generaleId!} orderId={u.orderId} sigla={u.sigla}
+            campo="prezzo_minimo" valore={minimo} etichetta="Prezzo minimo" /> : euro(minimo)}
+          {avviso && <span className="block text-xs text-amber-800 dark:text-amber-300">{avviso}</span>}
         </>;
       }
       case "lordo": return <span title={aliquota(u) == null ? "Aliquota da verificare" : `IVA ${aliquota(u)}%`}>
@@ -264,10 +262,14 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
       case "margine": {
         const v = risultato(u);
         if (v == null) return vuoto;
-        return <button type="button" aria-expanded={dettaglio === u.orderId} aria-label={`Calcolo margine · ${u.sigla}`}
+        return <button type="button" title="Mostra il calcolo del margine" aria-expanded={dettaglio === u.orderId} aria-label={`Calcolo margine · ${u.sigla}`}
           onClick={ev => { ev.stopPropagation(); apri(dettaglio === u.orderId ? null : u.orderId); }}
           className={cn("inline-flex items-center gap-1 rounded px-1 py-1 font-semibold hover:bg-muted", v < 0 && "text-destructive")}>
-          {euro(v)}
+          <span className="text-right">{euro(v)}
+            <span className="block text-[11px] font-normal text-muted-foreground">
+              {u.rogito != null ? "Rogito" : u.trattato != null ? "Trattativa" : "Listino"}{conto?.varianti ? " + varianti" : ""} − {stima ? "costo stimato" : "costo reale"}
+            </span>
+          </span>
           {!colonne.visibili.has("marginePct") && !!conto?.prezzo &&
             <span className={cn("rounded px-1.5 py-0.5 text-xs", v < 0 ? "bg-destructive/10" : "bg-muted text-muted-foreground")}>{percentuale(v, conto.prezzo)}</span>}
           <ChevronDown aria-hidden="true" className={cn("size-3.5 text-muted-foreground", dettaglio === u.orderId && "rotate-180")} />
@@ -284,7 +286,7 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
       case "mq": return riepilogo.mq ? formattaNumero(riepilogo.mq) : "—";
       case "millesimi": return formattaNumero(riepilogo.millesimi);
       case "listino": return <span className="text-muted-foreground">{euro(somma((u) => u.listino))}</span>;
-      case "prezzo": return euro(somma(prezzoVenduto));
+      case "prezzo": return vive.some(u => prezzoVenduto(u) != null) ? euro(somma(prezzoVenduto)) : "—";
       case "varianti": return euro(somma((u) => conti.perUnita.get(u.orderId)?.varianti));
       case "provvigione": return euro(somma((u) => u.provvigione));
       case "pagato": return euro((riepilogo.incassato ?? 0) + (riepilogo.permute ?? 0));
@@ -310,13 +312,15 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
     }
   };
 
-  const spazio = (c: ColonnaUnita, i: number) => cn(i === 0 ? "sticky left-0 z-10 bg-card pl-4 pr-2" : i === visibili.length - 1 ? "pl-2 pr-4" : "px-1.5", c.destra && "text-right");
+  const spazio = (c: ColonnaUnita, i: number) => cn(i === 0 ? "sticky left-0 z-10 min-w-36 border-r bg-card px-4" : i === visibili.length - 1 ? "pl-2 pr-4" : "px-3",
+    c.destra && "text-right", ["listino","prezzo","minimo","costoTotale","registrato","lordo"].includes(c.chiave) && "min-w-40",
+    ["listino","margine"].includes(c.chiave) && "border-l", c.chiave === "margine" && "min-w-56");
 
   return (
-    <div className="overflow-hidden rounded-lg border bg-card">
+    <div className="min-w-0 max-w-full overflow-hidden rounded-lg border bg-card">
       <div className="flex flex-wrap items-center gap-3 border-b bg-muted/30 px-3 py-2">
         {margini && conPiano && <div role="group" aria-label="Base di calcolo" className="flex items-center rounded-md border bg-background p-0.5">
-          <span className="px-2 text-xs text-muted-foreground">Margine</span>
+          <span className="px-2 text-xs text-muted-foreground">Calcola margine</span>
           {[true,false].map(v => <button key={String(v)} type="button" aria-pressed={stima === v} onClick={() => cambiaStima(v)}
             className={cn("rounded px-3 py-1 text-xs font-medium", stima === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>
             {v ? "Stima finale" : "Oggi"}
@@ -330,34 +334,41 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
           </select>
         </label>}
         <SceltaColonne colonne={colonne} />
+        <div className="flex items-center rounded-md border bg-background">
+          {[-1, 1].map(verso => <button key={verso} type="button" className="p-1.5 hover:bg-muted"
+            aria-label={verso < 0 ? "Scorri a sinistra" : "Scorri a destra"}
+            onClick={() => scorrimento.current?.scrollBy({ left: verso * Math.max(180, scorrimento.current.clientWidth - 250), behavior: "smooth" })}>
+            {verso < 0 ? <ChevronLeft className="size-4" /> : <ChevronRight className="size-4" />}
+          </button>)}
+        </div>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm [&_tfoot]:text-[13px]">
+      <div ref={scorrimento} role="region" aria-label="Tabella unità scorrevole" tabIndex={0} className="overflow-x-auto overscroll-x-contain focus-visible:ring-2 focus-visible:ring-inset">
+        <table className="w-max min-w-full text-sm [&_tfoot]:text-[13px]">
           <thead>
             <tr className="border-b text-xs text-muted-foreground">
               {visibili.map((c, i) => (
                 <TestaOrdinabile key={c.chiave} chiave={c.chiave} etichetta={tr(c.etichetta)} destra={c.destra}
                   ordinamento={ordinamento} onOrdina={onOrdina}
-                  className={cn("bg-muted/40 py-2 font-medium [&_button>span]:whitespace-normal [&_button>span]:text-balance [&_button>span]:max-w-20", spazio(c, i))} />
+                  className={cn("whitespace-nowrap bg-muted/40 py-3 font-semibold text-foreground", spazio(c, i))} />
               ))}
             </tr>
           </thead>
           <tbody className="divide-y">
             {vive.map((u) => (
               <Fragment key={u.orderId}>
-              <tr className="cursor-pointer transition-colors hover:bg-muted/40" onClick={() => onApri(u.orderId)}>
+              <tr className="group cursor-pointer transition-colors hover:bg-muted/40" onClick={() => onApri(u.orderId)}>
                 {visibili.map((c, i) => (
                   <td key={c.chiave}
                     className={cn("whitespace-nowrap py-2.5", spazio(c, i), c.destra && "tabular-nums", c.chiave !== "unita" && c.chiave !== "stato" && "text-[13px]")}
-                    onClick={c.chiave === "minimo" || (mqScrivibili && ["mq", "listino", "prezzo"].includes(c.chiave)) ? (ev) => ev.stopPropagation() : undefined}>
+                    onClick={mqScrivibili && (["mq", "listino", "prezzo"].includes(c.chiave) || (c.chiave === "minimo" && u.minimo !== undefined)) ? (ev) => ev.stopPropagation() : undefined}>
                     {cella(c, u)}
                   </td>
                 ))}
               </tr>
               {margini && dettaglio === u.orderId && colonne.visibili.has("margine") && valori.has(u.orderId) && (
-                <tr className="bg-muted/30"><td colSpan={visibili.length}>
+                <tr className="bg-muted/30"><td colSpan={visibili.length}><div className="sticky left-0 max-w-[min(960px,70vw)]">
                   <ConfrontoUnita riga={valori.get(u.orderId)!} conti={conti} origine={origine} />
-                </td></tr>
+                </div></td></tr>
               )}
               </Fragment>
             ))}

@@ -62,6 +62,7 @@ export interface UnitaGenerale {
   mq: number | null;
   millesimi: number | null;
   listino: number | null;
+  minimo?: number | null;
   trattato: number | null;
   rogito: number | null;
   provvigione: number | null;

@@ -64,7 +64,7 @@ import { RiquadroUnita } from "@/components/orders/generali/unita/RiquadroUnita"
 const mov = (tipo: MovimentoUnita["tipo"], importo: number): MovimentoUnita => ({ id: `${tipo}-${importo}`, tipo, importo, data: "2026-10-01", descrizione: null });
 const unita = (sigla: string, over: Partial<UnitaGenerale> = {}): UnitaGenerale => ({
   orderId: `o-${sigla}`, codice: `O-${sigla}`, nome: sigla, scheda: true, id: `u-${sigla}`, sigla, edificio: null, piano: "1", tipologia: "Appartamento",
-  mq: 100, millesimi: 250, listino: 300000, trattato: null, rogito: null, provvigione: null, stato: "libera",
+  mq: 100, millesimi: 250, listino: 300000, minimo: null, trattato: null, rogito: null, provvigione: null, stato: "libera",
   dataPrenotazione: null, dataCompromesso: null, rogitoPrevisto: null, dataRogito: null, acquirenteId: null, acquirente: null,
   agenzia: null, note: null, origineId: null, divisaIl: null, movimenti: [], importoCommessa: 300000, costoDiretto: 100000, ...over,
 });
@@ -175,7 +175,8 @@ describe("da computer", () => {
   it("il prezzo reale mancante resta vuoto; salva trattato e rogito nei campi distinti", () => {
     disegna();
     fireEvent.click(screen.getByRole("radio", { name: "Tabella" }));
-    expect(screen.getByRole("button", { name: "Prezzo di vendita · A4" })).toHaveTextContent("—");
+    expect(screen.getByRole("button", { name: "Prezzo di vendita · A4" })).toHaveTextContent("Imposta");
+    expect(screen.getByRole("button", { name: "Apri vendita · A1" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Prezzo di vendita · A1" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Prezzo di vendita · A2" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Prezzo di vendita · A2" }), { target: { value: "280000" } });
@@ -248,6 +249,18 @@ describe("da computer", () => {
     expect(screen.queryByRole("note")).toBeNull();
   });
 
+  it("modifica solo il minimo salvato, avvisa sul listino e mantiene invariato il prezzo", () => {
+    m.elenco!.unita[0].minimo = 315000;
+    disegna();
+    fireEvent.click(screen.getByRole("radio", { name: "Tabella" }));
+    expect(screen.getByText("Listino sotto il minimo")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Prezzo minimo · A1" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Prezzo minimo · A1" }), {target:{value:"270000,99"}});
+    fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+    expect(m.salva).toHaveBeenCalledWith({orderId:"o-A1",dati:{prezzo_minimo:270000.99},precedente:315000}, expect.any(Object));
+    expect(screen.getByRole("button", { name: "Prezzo di listino · A1" })).toHaveTextContent("300.000 €");
+  });
+
   it("mostra costi, simulazioni e calcolo nella sola tabella delle unità", () => {
     m.piano = { piano: { confronto: { totali: { costi: { stima: 800000 } } } }, inVista: { numero: 1, stato: "bozza" } };
     disegna();
@@ -257,8 +270,9 @@ describe("da computer", () => {
     const riga = screen.getByRole("button", { name: "A1" }).closest("tr")!;
     expect(riga).toHaveTextContent("200.000 €");
     expect(riga).toHaveTextContent("100.000 €");
-    fireEvent.change(screen.getByLabelText("Minimo di prova A1"), { target: { value: "315000" } });
-    expect(riga).toHaveTextContent("Sotto il minimo");
+    fireEvent.click(screen.getByRole("button", { name: "Prezzo minimo · A1" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Prezzo minimo · A1" }), { target: { value: "315000" } });
+    fireEvent.click(within(riga).getByRole("button", {name: "Annulla"}));
     fireEvent.change(screen.getByLabelText("Simula IVA"), { target: { value: "4" } });
     expect(riga).toHaveTextContent("312.000 €");
     const teste = screen.getAllByRole("columnheader").map(n => n.textContent);

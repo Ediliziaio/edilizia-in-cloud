@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { Pencil } from "lucide-react";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useSalvaUnita } from "@/hooks/useGeneraleUnita";
 import { messaggioGenerale } from "@/hooks/useCommesseGenerali";
@@ -8,23 +9,26 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 /** Salvataggio esplicito: uscire dalla cella o premere Esc non modifica gli importi. */
 export function PrezzoUnitaCella({ generaleId, orderId, sigla, campo, valore, etichetta }: {
   generaleId: string; orderId: string; sigla: string;
-  campo: "prezzo_listino" | "prezzo_trattato" | "prezzo_rogito";
+  campo: "prezzo_minimo" | "prezzo_listino" | "prezzo_trattato" | "prezzo_rogito";
   valore: number | null; etichetta: string;
 }) {
   const t = useT();
   const erroreId = useId();
   const salva = useSalvaUnita(generaleId);
   const [bozza, setBozza] = useState<string | null>(null);
+  const iniziale = useRef(valore);
   const numero = bozza === null ? valore : leggiCampo(bozza);
-  const invalido = numero !== null && (!Number.isFinite(numero) || numero < 0);
+  const invalido = numero !== null && (!Number.isFinite(numero) || numero < 0 || numero >= 1e12);
   const nome = `${t(etichetta)} · ${sigla}`;
-  if (bozza === null) return <button type="button" className="w-full rounded px-1 text-right hover:bg-muted hover:underline"
-    aria-label={nome} onClick={() => setBozza(inCampo(valore))}>{euro(valore)}</button>;
-  return <form className="flex flex-wrap justify-end gap-1" aria-busy={salva.isPending} onSubmit={ev => {
+  if (bozza === null) return <button type="button" className="inline-flex min-h-8 w-full items-center justify-end gap-2 rounded px-2 hover:bg-muted focus-visible:ring-2" title={t("Modifica") + " · " + nome}
+    aria-label={nome} onClick={() => { iniziale.current = valore; setBozza(inCampo(valore)); }}>
+      {valore == null ? <span className="text-xs text-muted-foreground">Imposta</span> : euro(valore)}
+      <Pencil aria-hidden="true" className="size-3 text-muted-foreground" /></button>;
+  return <form className="flex min-w-60 flex-wrap justify-end gap-1" aria-busy={salva.isPending} onSubmit={ev => {
     ev.preventDefault();
     if (invalido || salva.isPending) return;
     if (numero === valore) { setBozza(null); return; }
-    salva.mutate({ orderId, dati: { [campo]: numero } }, {
+    salva.mutate({ orderId, dati: { [campo]: numero }, ...(campo === "prezzo_minimo" ? { precedente: iniziale.current } : {}) }, {
       onSuccess: () => { setBozza(null); toast.success(t("{sigla} salvata", { sigla })); },
       onError: e => toast.error(messaggioGenerale(e, "l'unità")),
     });
