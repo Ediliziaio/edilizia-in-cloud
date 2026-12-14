@@ -1,9 +1,13 @@
 // Un solo budget per il recupero Vite e quello dell'ErrorBoundary.
 // Il parametro URL conserva il limite anche quando sessionStorage non funziona.
+import { assetDaControllare, riparaCacheAssets } from "./riparaCacheAssets";
+
 const STORAGE_KEYS = ["_chunk_err_reload_v2", "vite_preload_recovered_v2"];
 const URL_KEY = "_chunk_recovery";
 export const MAX_CHUNK_RELOADS = 3;
 const TTL_MS = 5 * 60 * 1000;
+/** Oltre questo si ricarica comunque: la riparazione non deve mai bloccare. */
+const ATTESA_RIPARAZIONE_MS = 8000;
 export interface ChunkRecoveryAttempt { count: number; firstAt: number }
 let pending: ChunkRecoveryAttempt | null = null;
 let navigationStarted = false;
@@ -75,7 +79,21 @@ export function navigateChunkRecovery(attempt: ChunkRecoveryAttempt, stampKey: "
   const url = new URL(window.location.href);
   url.searchParams.set(URL_KEY, `${attempt.count}:${attempt.firstAt}`);
   url.searchParams.set(stampKey, String(Date.now()));
-  window.location.replace(url.toString());
+  const ricarica = () => window.location.replace(url.toString());
+  const daControllare = assetDaControllare();
+  if (!daControllare.length) return ricarica();
+  const controllo = new AbortController();
+  let fatto = false;
+  const concludi = () => {
+    if (fatto) return;
+    fatto = true;
+    window.clearTimeout(limite);
+    controllo.abort();
+    // Un «Riprova» a mano nel frattempo annulla questa navigazione.
+    if (attempt === pending) ricarica();
+  };
+  const limite = window.setTimeout(concludi, ATTESA_RIPARAZIONE_MS);
+  void riparaCacheAssets(daControllare, controllo.signal).then(concludi, concludi);
 }
 
 export function reloadChunkForDeploy() {

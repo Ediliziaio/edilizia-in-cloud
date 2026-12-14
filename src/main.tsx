@@ -2,6 +2,7 @@
 import "./lib/polyfillBrowserVecchi";
 import { deployNuovo } from "./lib/deployNuovo";
 import { reloadChunkForDeploy as ricaricaPerDeploy } from "./lib/chunkRecovery";
+import { annotaAssetFallito } from "./lib/riparaCacheAssets";
 import { createRoot } from "react-dom/client";
 import { installInvalidAuthSessionRecovery } from "./lib/authInvalidSessionRecovery";
 import App from "./App.tsx";
@@ -98,7 +99,8 @@ if (typeof window !== "undefined" && "requestIdleCallback" in window) {
 // When a lazy-loaded chunk fails (e.g. after a new deploy the old hash no
 // longer exists on the server), Vite fires this event. Force a hard reload so
 // the browser picks up the fresh index.html + new chunk hashes.
-window.addEventListener("vite:preloadError", () => {
+window.addEventListener("vite:preloadError", (evento) => {
+  annotaAssetFallito((evento as Event & { payload?: unknown }).payload);
   // Niente preventDefault: così Vite rilancia l'errore a chi ha chiamato l'import, che sa gestirlo. Si ricarica
   // dopo, e solo se online c'è davvero una versione nuova: un modulo rotto su questo browser non guarisce
   // ricaricando, e la pagina perdeva il lavoro in corso (vedi deployNuovo.ts).
