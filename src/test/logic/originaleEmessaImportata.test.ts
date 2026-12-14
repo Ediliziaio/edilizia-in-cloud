@@ -182,11 +182,12 @@ describe("Originale emessa: confronto prima di collegarlo allo storico", () => {
 describe("Gestore vero importa-fattura-attiva-xml (database e storage finti)", () => {
   it("archivia l'XML in privato senza sovrascriverlo e conserva i dettagli fiscali", async () => {
     const originale = new TextEncoder().encode(XML.replace(/\n/g, "\r\n"));
-    const result = await importa({ originale_base64: bytesToBase64(originale) });
+    const result = await importa({ originale_base64: bytesToBase64(originale), nome_originale: "IT01234567890_X123.xml" });
     expect(result.status).toBe(200);
     const invoice = runtime.db.tabelle.invoices[0];
     expect(invoice).toMatchObject({ client_fiscal_code: letta.cliente.cf, client_address: "Via Prova 10", total: 122.02, status: "issued" });
     expect(invoice.external_xml_url).toMatch(/^fatture-xml\/az-1\/emesse-importate\/.*\.xml$/);
+    expect(String(invoice.external_xml_url).endsWith("/IT01234567890_X123.xml")).toBe(true);
     expect(carica).toHaveBeenCalledWith(expect.stringMatching(/^az-1\//), expect.any(Blob), { upsert: false });
     const blob = carica.mock.calls[0][1] as Blob;
     expect(Array.from(new Uint8Array(await blob.arrayBuffer()))).toEqual(Array.from(originale));

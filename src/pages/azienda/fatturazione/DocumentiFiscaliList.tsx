@@ -6,7 +6,7 @@ import { FatturaDaDdtDialog } from "@/components/fatturazione/FatturaDaDdtDialog
 import { BOTTONE_SECONDARIO, BOTTONE_NUOVO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { SoloDaTabletOComputer } from "@/components/shared/SoloDaTabletOComputer";
 import { useContabilitaGeneraleAttiva } from "@/components/contabilita/ContabilitaInCasa";
-import { supabase } from "@/integrations/supabase/client";
+
 import { nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
 import { CelleEmesse, IntestazioniEmesse, SceltaColonneEmesse, STICKY_SELEZIONE, useColonneEmesse } from "@/components/fatturazione/ColonneFattureEmesse";
 import { InviiEmailDocumenti } from "@/components/fatturazione/StoricoEmailDocumento";
@@ -24,7 +24,7 @@ import { mesiVuoti, useMonthlyTimeline } from "@/hooks/billing/useMonthlyTimelin
 import { useDocumentCounts } from "@/hooks/billing/useDocumentCounts";
 import { downloadNativePDF } from "@/lib/fatturazione/generatePDF";
 import { useShipmentDDTPDF } from "@/hooks/useShipmentDDTPDF";
-import { scaricaXmlFattura } from "@/lib/fatturazione/scaricaXml";
+import { zipOriginaliSdi, scaricaXmlFattura } from "@/lib/fatturazione/scaricaXml";
 import { siPuoRipristinare } from "@/lib/fatturazione/cestino";
 import { creaNotaCredito } from "@/lib/fatturazione/noteCredito";
 import { creaNotaCreditoDaImportata } from "@/lib/fatturazione/notaCreditoImportata";
@@ -524,26 +524,9 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
   // Gli XML partiti allo SDI dei documenti selezionati, in uno zip (quello che chiede il
   // commercialista). Solo quelli già trasmessi: l'XML di una bozza non è ancora un documento.
   const handleBulkExportXml = async () => {
-    const conXml = selectedDocs.filter((d) => !!d.sdi_file_xml_url);
-    if (conXml.length === 0) {
-      toast.info(tr("Nessun XML da esportare"), { description: tr("Gli XML ci sono solo per le fatture già inviate allo SDI.") });
-      return;
-    }
+    if (!selectedDocs.length || !effectiveCompany?.id) return;
     try {
-      const { default: JSZip } = await import("jszip");
-      const zip = new JSZip();
-      const usati = new Set<string>();
-      let mancanti = 0;
-      for (const d of conXml) {
-        const { data, error } = await supabase.storage.from("fatture-xml").download(d.sdi_file_xml_url as string);
-        if (error || !data) { mancanti++; continue; }
-        let nome = `${d.data_emissione}_${String(d.numero).replace(/[^a-zA-Z0-9-]+/g, "_")}.xml`;
-        for (let n = 2; usati.has(nome); n++) nome = nome.replace(/(_\d+)?\.xml$/, `_${n}.xml`);
-        usati.add(nome);
-        zip.file(nome, await data.text());
-      }
-      if (usati.size === 0) throw new Error("Nessun file trovato nell'archivio");
-      const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
+      const blob = await zipOriginaliSdi(selectedDocs, effectiveCompany.id);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -552,9 +535,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      const senza = selectedDocs.length - conXml.length + mancanti;
-      if (senza > 0) toast.warning(tr("{size} XML esportati, {senza} senza file", { size: String(usati.size ?? ""), senza: String(senza ?? "") }), { description: tr("Mancano le bozze, le fatture non ancora inviate e i file non trovati.") });
-      else toast.success(tr("{size} XML esportati", { size: String(usati.size ?? "") }));
+      toast.success(tr("{size} XML esportati", { size: String(selectedDocs.length) }));
     } catch (err) {
       toast.error(tr("Esportazione non riuscita"), { description: err instanceof Error ? err.message : undefined });
     }

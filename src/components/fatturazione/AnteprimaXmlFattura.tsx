@@ -12,7 +12,7 @@ import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { generateFatturaPAXML } from "@/lib/fatturazione/generateXML";
 import { fatturaXmlTabellareHtml } from "@/lib/fatturazione/fatturaXmlTabellare";
-import { esigiOriginaleSeTrasmesso, leggiXmlFattura } from "@/lib/fatturazione/scaricaXml";
+import { usaOriginale, esigiOriginaleSeTrasmesso, leggiXmlFattura } from "@/lib/fatturazione/scaricaXml";
 import { sezioniFatturaXml, versioneFatturaXml, type NodoXml } from "@/lib/fatturazione/xmlLeggibile";
 import { stampaPreventivoNativo } from "@/lib/fotovoltaico/htmlToPdf";
 import type { EditorState } from "@/pages/azienda/fatturazione/editor/useEditorState";
@@ -73,9 +73,9 @@ function Blocco({ nodo, livello, indice }: { nodo: NodoXml; livello: number; ind
 
 export function AnteprimaXmlFattura({ documento, azienda, scale = 1, mostraStampa = false }: Props) {
   const t = useT();
-  const archiviato = !!documento.sdi_file_xml_url;
+  const archiviato = usaOriginale(documento as DocumentoFiscale);
   const { data: originale, error: erroreOriginale } = useQuery({
-    queryKey: ["anteprima-xml-emessa", documento.company_id, documento.id, documento.sdi_file_xml_url],
+    queryKey: ["anteprima-xml-emessa", documento.company_id, documento.id, (documento as DocumentoFiscale).sdi_id_trasmissione, documento.sdi_file_xml_url],
     enabled: archiviato,
     queryFn: () => leggiXmlFattura(documento as DocumentoFiscale, null),
     retry: false,
