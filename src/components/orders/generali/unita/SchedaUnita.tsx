@@ -7,7 +7,7 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 // garanzie per gli immobili da costruire, nuove unità in serie, l'unità aperta.
 // Da telefono si guarda il tabellone e si cambia lo stato di vendita, nient'altro.
 import { CaricaFileUnita } from "@/components/orders/generali/unita/CaricaFileUnita";
-import { ConfrontoUnita } from "./ConfrontoUnita";
+import { confrontoUnita, lordoScenario, minimoNumerico } from "@/lib/orders/generali/confrontoUnita";
 import { useGeneralePianoNumeri } from "@/hooks/useGeneralePiano";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -47,14 +47,6 @@ function conValoriInEvidenza(frase: string, pezzi: Record<string, ReactNode>): R
     const nome = /^\{(\w+)\}$/.exec(parte)?.[1];
     return nome && nome in pezzi ? <Fragment key={i}>{pezzi[nome]}</Fragment> : parte;
   });
-}
-
-function ConfrontoPiano({ riepilogo, ...props }: Pick<PropsScheda, "riepilogo"> & Pick<React.ComponentProps<typeof ConfrontoUnita>, "unita" | "conti">) {
-  const { piano, inVista, isLoading, isError, refetch } = useGeneralePianoNumeri(riepilogo);
-  if (isLoading) return <Skeleton className="h-48" />;
-  if (isError) return <div role="alert">Piano non disponibile. <Button onClick={() => void refetch()}>Riprova</Button></div>;
-  return <ConfrontoUnita {...props} budget={piano?.confronto.totali.costi.stima ?? null}
-    origine={inVista ? `Piano v${inVista.numero} · ${inVista.stato} · Stima finale` : "Piano non disponibile"} />;
 }
 
 const RIGHE_UNITA = [24, 48, 96];
@@ -102,11 +94,18 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
   const [schedaUnita, setSchedaUnita] = useState("vendita");
   const [serie, setSerie] = useState(false);
   const [caricaFile, setCaricaFile] = useState(false);
-  const [confronta, setConfronta] = useState(false);
+  const [oggi, setOggi] = useState(false);
+  const [iva, setIva] = useState("scheda");
+  const [minimi, setMinimi] = useState<Record<string, string>>({});
   const [riordina, setRiordina] = useState(false);
 
   const criterio = useCriterioRipartizione(riepilogo.generale.id);
   const conti = useMemo(() => (e ? contiUnita(e, criterio.data?.criterio ?? "auto") : null), [e, criterio.data]);
+  const analisi = vista === "tabella" && !!e?.permessi.importi && !!e.permessi.margini && riepilogo.permessi.margini && conti?.costiComuni != null;
+  const pianoUnita = useGeneralePianoNumeri(riepilogo, { enabled: analisi });
+  const budget = analisi && !pianoUnita.isError && !criterio.isError && !criterio.isLoading ? pianoUnita.piano?.confronto.totali.costi.stima ?? null : null;
+  const stima = !oggi && budget != null && budget > 0;
+  const valori = useMemo(() => new Map((analisi && e && conti ? confrontoUnita(e.unita, conti, budget) : []).map(r => [r.u.orderId, r])), [analisi, e, conti, budget]);
   const vendite = useMemo(() => (e ? riepilogoVendite(e) : null), [e]);
 
   // Le vendite del piano che non sono ancora unità: si propongono già compilate.
@@ -157,8 +156,19 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
   // Prima le unità abitative e commerciali, poi box, posti moto e cantine (07/12/2026).
   // In tabella un clic sulla testa ordina tutte le unità filtrate, prima delle pagine (07/12/2026).
   const ordinamento = leggiOrdinamento(parametri.get("ordina-unita"));
+  const ordineEconomico = (u: typeof vive[number], chiave: string) => {
+    const r = valori.get(u.orderId);
+    if (r) {
+      if (chiave === "minimo") return minimoNumerico(minimi[u.orderId]);
+      if (chiave === "lordo") return lordoScenario(r.prezzo, iva === "scheda" ? u.aliquotaIva ?? null : Number(iva));
+      if (chiave === "costoTotale") return stima ? r.stimato : r.registrato;
+      if (stima && chiave === "margine") return r.margine;
+      if (stima && chiave === "marginePct") return r.prezzo && r.margine != null ? r.margine / r.prezzo : null;
+    }
+    return valoreUnita(u, chiave, conti);
+  };
   const ordinate = vista === "tabella"
-    ? ordinaPer([...filtrate].sort(confrontaUnita), ordinamento, (u, chiave) => valoreUnita(u, chiave, conti))
+    ? ordinaPer([...filtrate].sort(confrontaUnita), ordinamento, ordineEconomico)
     : raggruppaTabellone(filtrate).flatMap(e => e.piani.flatMap(p => p.unita));
   const controlli = verificheVendite({ ...e, unita: filtrate }, oggiLocale()).filter(r => r.azioni.length);
   const dimensione = Number(parametri.get("righe-unita"));
@@ -277,18 +287,6 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
         </div>
       )}
 
-      {!vuota && e.permessi.margini && e.permessi.importi && riepilogo.permessi.margini && conti.costiComuni != null && (
-        <div className="min-w-0 space-y-2">
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <Button size="sm" variant="outline" aria-expanded={confronta} onClick={() => setConfronta(x => !x)}>
-              {confronta ? "Chiudi confronto" : "Confronta costi, margini e IVA"}
-            </Button>
-            <span className="text-muted-foreground">Margine oggi = prezzo netto con varianti − costi attribuiti finora. Restano esclusi i lavori a finire.</span>
-          </div>
-          {confronta && <ConfrontoPiano key={generaleId} riepilogo={riepilogo} unita={[...vive].sort(confrontaUnita)} conti={conti} />}
-        </div>
-      )}
-
       {garanzie && (telefono ? (
         <details className="generale-freccia-apribile rounded-md border border-amber-300 bg-amber-50 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
           <summary className="cursor-pointer px-3 py-2.5 font-medium">
@@ -358,7 +356,11 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
         <IncassiUnita generaleId={generaleId} unita={ordinate} vedeImporti={e.permessi.importi} gestisci={gestisci}
           onApri={(id) => { setSchedaUnita("pagamenti"); setAperta(id); }} />
       ) : vista === "tabella" && !telefono ? (
-        <TabellaUnita elenco={elencoInVista} tutte={vive} conti={conti} ordinamento={ordinamento}
+        <TabellaUnita valori={valori} stima={stima} conPiano={budget != null && budget > 0}
+          origine={pianoUnita.inVista ? `Piano v${pianoUnita.inVista.numero} · ${pianoUnita.inVista.stato}` : ""}
+          cambiaStima={v => setOggi(!v)} iva={iva} cambiaIva={setIva} minimi={minimi}
+          cambiaMinimo={(id, testo) => setMinimi(m => ({ ...m, [id]: testo }))}
+          elenco={elencoInVista} tutte={vive} conti={conti} ordinamento={ordinamento}
           onOrdina={(chiave) => aggiornaFiltro({ "ordina-unita": scriviOrdinamento(prossimoOrdinamento(ordinamento, chiave)) })} riepilogo={venditeInVista} onApri={setAperta} generaleId={generaleId}
           puoModificare={gestisci} totale={pagine > 1 ? t("Totale pagina") : conFiltri ? t("Totale selezione") : t("Totale")} />
       ) : (

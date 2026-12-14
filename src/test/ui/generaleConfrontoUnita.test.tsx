@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+
 import { contiUnita } from "@/lib/orders/generali/unitaConti";
 import { leggiElencoUnita } from "@/lib/orders/generali/unita";
 import {
   confrontoUnita,
   lordoScenario,
 } from "@/lib/orders/generali/confrontoUnita";
-import { ConfrontoUnita } from "@/components/orders/generali/unita/ConfrontoUnita";
+
 
 const elenco = leggiElencoUnita({
   permessi: { margini: true, importi: true, costi: true },
@@ -35,26 +35,11 @@ it("ripartisce tutti i centesimi e separa il margine di oggi dal piano", () => {
     confrontoUnita(elenco.unita.slice(0, 5), conti, 1892608.63)[0].stimato,
   ).toBeNull();
 });
-it("simula il minimo senza cambiare il prezzo, distingue IVA assente, zero, 4 e 10", () => {
+it("distingue IVA assente, zero, 4 e 10", () => {
   expect([null, 0, 4, 10].map((i) => lordoScenario(365000, i))).toEqual([
     null,
     365000,
     379600,
     401500,
   ]);
-  render(
-    <ConfrontoUnita
-      unita={elenco.unita}
-      conti={conti}
-      origine="Bozza"
-      budget={1892608.63}
-    />,
-  );
-  fireEvent.change(screen.getByLabelText("Minimo di prova U0"), {
-    target: { value: "375000" },
-  });
-  expect(screen.getByText("Sotto il minimo")).toBeVisible();
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "4" } });
-  expect(screen.getAllByText(/379.600,00/)).toHaveLength(3);
-  expect(elenco.unita[0].listino).toBe(365000);
 });

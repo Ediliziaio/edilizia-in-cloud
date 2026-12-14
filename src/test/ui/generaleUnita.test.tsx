@@ -10,6 +10,7 @@ import type { RiepilogoGenerale, TotaliGenerale } from "@/lib/orders/commesseGen
  */
 const m = vi.hoisted(() => ({
   elenco: null as ElencoUnita | null,
+  piano: {} as unknown,
   mobile: false,
   companyId: "azienda-1",
   cambia: vi.fn(),
@@ -20,6 +21,7 @@ const m = vi.hoisted(() => ({
   storna: vi.fn(),
 }));
 
+vi.mock("@/hooks/useGeneralePiano", () => ({ useGeneralePianoNumeri: () => m.piano }));
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ effectiveCompany: { id: m.companyId }, user: { id: "utente-1" } }),
 }));
@@ -86,6 +88,7 @@ const casella = (sigla: string) => screen.getByRole("button", { name: new RegExp
 beforeEach(() => {
   localStorage.clear();
   m.elenco = elencoPieno();
+  m.piano = {};
   m.mobile = false;
   m.companyId = "azienda-1";
   m.cambia.mockReset();
@@ -242,6 +245,29 @@ describe("da computer", () => {
     m.elenco = { ...elencoPieno(), modello: "compravendita" };
     disegna();
     expect(screen.queryByRole("note")).toBeNull();
+  });
+
+  it("mostra costi, simulazioni e calcolo nella sola tabella delle unità", () => {
+    m.piano = { piano: { confronto: { totali: { costi: { stima: 800000 } } } }, inVista: { numero: 1, stato: "bozza" } };
+    disegna();
+    fireEvent.click(screen.getByRole("radio", { name: "Tabella" }));
+    expect(screen.getAllByRole("table")).toHaveLength(1);
+    expect(screen.queryByText(/Confronta costi/)).toBeNull();
+    const riga = screen.getByRole("button", { name: "A1" }).closest("tr")!;
+    expect(riga).toHaveTextContent("200.000 €");
+    expect(riga).toHaveTextContent("100.000 €");
+    fireEvent.change(screen.getByLabelText("Minimo di prova A1"), { target: { value: "315000" } });
+    expect(riga).toHaveTextContent("Sotto il minimo");
+    fireEvent.change(screen.getByLabelText("Simula IVA"), { target: { value: "4" } });
+    expect(riga).toHaveTextContent("312.000 €");
+    fireEvent.click(screen.getByRole("button", { name: "Calcolo margine · A1" }));
+    expect(riga.nextElementSibling).toHaveTextContent("Quota comune");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Oggi" }));
+    expect(riga).toHaveTextContent("190.000 €");
+    expect(m.salva).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "A1" }));
+    expect(screen.getByRole("dialog")).toBeVisible();
   });
 
   it("la tabella ha prezzi, pagato e margine con i costi comuni ripartiti", () => {

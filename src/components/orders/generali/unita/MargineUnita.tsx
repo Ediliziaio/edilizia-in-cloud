@@ -30,7 +30,7 @@ export function MargineUnita({ unita: u, conti }: { unita: UnitaGenerale; conti:
   ];
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">Il calcolo usa i costi attribuiti finora. Per includere il lavoro ancora da fare, apri «Confronta costi, margini e IVA» in Unità e vendite.</p>
+      <p className="text-sm text-muted-foreground">Il calcolo usa i costi attribuiti finora. Per il confronto con il piano, seleziona il margine nella tabella delle unità.</p>
       <dl aria-label={t("Riepilogo del margine")} className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-lg border bg-card px-4 py-3">
           <dt className="text-xs text-muted-foreground">{c.varianti ? t("Prezzo con varianti") : descrizionePrezzo}</dt>

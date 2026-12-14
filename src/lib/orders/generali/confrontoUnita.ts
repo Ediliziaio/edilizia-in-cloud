@@ -43,3 +43,12 @@ export function confrontoUnita(
     return { u, c, prezzo, registrato, stimato, margine, vendita };
   });
 }
+
+export type RigaEconomica = ReturnType<typeof confrontoUnita>[number];
+export function minimoNumerico(testo?: string) {
+  return testo && /^\d{1,10}([,.]\d{1,2})?$/.test(testo) ? Number(testo.replace(",", ".")) : null;
+}
+
+export function percentuale(v: number | null | undefined, prezzo: number | null | undefined) {
+  return v == null || !prezzo ? "" : (v / prezzo).toLocaleString("it-IT", { style: "percent", maximumFractionDigits: 1 });
+}
