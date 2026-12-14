@@ -79,12 +79,6 @@ export function OpportunityFiltersSheet({ open, onOpenChange, filters, onApply, 
   const tr = useT();
   const [local, setLocal] = useState<OpportunityFilters>(filters);
 
-  // Sync when opening
-  const handleOpenChange = (o: boolean) => {
-    if (o) setLocal(filters);
-    onOpenChange(o);
-  };
-
   const toggleStatus = (val: string) => {
     setLocal((prev) => ({
       ...prev,
@@ -127,7 +121,7 @@ export function OpportunityFiltersSheet({ open, onOpenChange, filters, onApply, 
   };
 
   return (
-    <Sheet open={open} onOpenChange={handleOpenChange}>
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full sm:w-[380px] sm:max-w-[380px] flex flex-col p-4 sm:p-6">
         <SheetHeader>
           <SheetTitle className="text-base">{tr("Filtri Avanzati")}</SheetTitle>
@@ -139,7 +133,7 @@ export function OpportunityFiltersSheet({ open, onOpenChange, filters, onApply, 
             <div className="space-y-2.5 sm:space-y-2">
               {local.statuses.length === 0 && (
                 <p className="text-xs text-muted-foreground">
-                  {tr("Nessuno spuntato: vedi le aperte. Vinte e perse compaiono solo nelle loro colonne di chiusura. Spunta uno stato per vederlo in tutte le fasi.")}
+                  {tr("Sono inclusi tutti gli stati in tutte le fasi.")}
                 </p>
               )}
               {STATUS_OPTIONS.map((opt) => (

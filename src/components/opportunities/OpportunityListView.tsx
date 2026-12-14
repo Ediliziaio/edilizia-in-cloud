@@ -2,7 +2,7 @@ import { commercialValueVisible } from '@/lib/commercial/access';
 import { useState, useMemo, useRef, useEffect, memo } from "react";
 import { format } from "date-fns";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowRight, Check, ChevronDown, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -10,7 +10,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-// Table components removed — desktop view uses flex grid for proper column alignment with virtualizer
 import { OpportunityDetailDialog } from "./OpportunityDetailDialog";
 import { LossReasonDialog } from "./LossReasonDialog";
 import { DealHealthBadge } from "./DealHealthBadge";
@@ -26,6 +25,27 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { GruppoFiltri, RigaMobile, SceltaFiltro } from "@/components/mobile/FiltriMobile";
 import { toast } from "sonner";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+
+// La testata e le righe virtuali condividono le stesse larghezze.
+const COLONNE = [
+  ["", 62], ["Nome opportunità", 256], ["Contatto", 208], ["Fase", 268],
+  ["Valore", 148], ["Stato", 120], ["Venditore", 190], ["Salute", 84],
+  ["Città", 166], ["Telefono", 162], ["Email", 250], ["Prossima azione", 220],
+  ["Scadenza azione", 148], ["Chiusura prevista", 152], ["Etichette", 200],
+  ["Fonte", 160], ["Creato il", 132], ["Aggiornato", 132],
+] as const;
+const griglia = { gridTemplateColumns: COLONNE.map(([, w]) => w + "px").join(" ") };
+const larghezza = COLONNE.reduce((tot, [, w]) => tot + w, 0);
+const riga = "grid items-center whitespace-nowrap [&>div]:min-w-0 [&>div]:px-3 [&>div]:truncate";
+const fissa = "sticky z-10 flex h-full items-center bg-inherit";
+const nomeFisso = cn(fissa, "border-r shadow-[3px_0_6px_-4px_rgba(15,23,42,0.22)]");
+const altezzaRiga = 44;
+
+function dataBreve(value?: string | null) {
+  if (!value) return "—";
+  const date = new Date(value.length === 10 ? value + "T12:00:00" : value);
+  return Number.isNaN(date.getTime()) ? "—" : format(date, "dd MMM yyyy", { locale: dateFnsCampo() });
+}
 
 interface ListProps {
   stages: OpportunityStage[];
@@ -200,7 +220,7 @@ export const OpportunityListView = memo(function OpportunityListView({
   const virtualizer = useVirtualizer({
     count: opportunities.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => 56,
+    estimateSize: () => altezzaRiga,
     overscan: 10,
   });
 
@@ -392,14 +412,15 @@ export const OpportunityListView = memo(function OpportunityListView({
         }}
       />
 
-      {/* ── DESKTOP: griglia con colonne fisse ── */}
       {!isMobile && (
-      <div className="flex max-h-full flex-col overflow-x-auto rounded-lg border">
-        <div className="flex min-h-0 w-max min-w-full flex-1 flex-col">
-          {/* Header — fuori dal container verticale, resta fisso */}
-          <div className="bg-muted/40 border-b flex shrink-0 items-center text-xs font-medium text-muted-foreground">
-            <div className="w-[64px] shrink-0 px-3 py-3 flex items-center gap-0.5">
+        <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border bg-card">
+          <div ref={scrollRef} role="region" aria-label={t("Elenco opportunità")} tabIndex={0}
+            className="min-h-0 flex-1 overflow-auto overscroll-contain focus-visible:ring-inset focus-visible:ring-2 focus-visible:ring-primary">
+            <div style={{ minWidth: larghezza }}>
+              <div style={griglia} className={cn(riga, "sticky top-0 z-20 h-10 border-b bg-muted text-xs font-medium text-muted-foreground")}>
+                <div className={cn(fissa, "left-0 gap-0.5")}>
               <Checkbox
+                aria-label={t("Seleziona le opportunità caricate")}
                 ref={selectAllRef}
                 checked={allSelected || (someSelected ? "indeterminate" : false)}
                 onCheckedChange={handleSelectAll}
@@ -440,27 +461,19 @@ export const OpportunityListView = memo(function OpportunityListView({
                 </DropdownMenu>
               )}
             </div>
-            <div className="w-[240px] shrink-0 px-3 py-3">{t("Nome opportunità")}</div>
-            <div className="w-[170px] shrink-0 px-3 py-3">{t("Contatto")}</div>
-            <div className="w-[150px] shrink-0 px-3 py-3">{t("Fase")}</div>
-            <div className="w-[130px] shrink-0 px-3 py-3 text-right">{t("Valore")}</div>
-            <div className="w-[90px] shrink-0 px-3 py-3">{t("Stato")}</div>
-            <div className="w-[70px] shrink-0 px-3 py-3">{t("Salute")}</div>
-            <div className="w-[150px] shrink-0 px-3 py-3">{t("Venditore")}</div>
-            <div className="w-[150px] shrink-0 px-3 py-3">{t("Etichette")}</div>
-            <div className="w-[100px] shrink-0 px-3 py-3">{t("Fonte")}</div>
-            <div className="w-[90px] shrink-0 px-3 py-3">{t("Creato il")}</div>
-            <div className="w-[90px] shrink-0 px-3 py-3">{t("Aggiornato")}</div>
+            {COLONNE.slice(1).map(([label]) => (
+              <div key={label} className={cn(label === "Nome opportunità" && nomeFisso, label === "Valore" && "text-right")}
+                style={label === "Nome opportunità" ? { left: COLONNE[0][1] } : undefined}>
+                {t(label)}
+              </div>
+            ))}
           </div>
-
-          {/* Body — scroll verticale indipendente */}
-          <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
           {isLoading && opportunities.length === 0 ? (
             <div className="space-y-1 p-2" aria-busy="true">
               {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-11 w-full rounded-md" />)}
             </div>
           ) : opportunities.length === 0 ? (
-            <div className="text-center text-muted-foreground py-12 text-sm">
+            <div className="sticky left-0 w-fit px-6 text-muted-foreground py-12 text-sm">
               {t("Nessuna opportunità trovata")}
             </div>
           ) : (
@@ -471,7 +484,10 @@ export const OpportunityListView = memo(function OpportunityListView({
                 const fullName = contact
                   ? `${contact.first_name || ""} ${contact.last_name || ""}`.trim()
                   : opp.name;
-                const contactCity = contact?.city ? `· ${contact.city}` : "";
+                const fase = stageMap[opp.stage_id] || "—";
+                const valore = commercialValueVisible(opp)
+                  ? Number(opp.value || 0).toLocaleString(intlCampo(), { style: "currency", currency: "EUR" })
+                  : t("Valore riservato");
 
                 // Venditore prima; se manca, il call center (come nella scheda kanban).
                 const profile = opp.assigned_profile ?? opp.call_center_profile;
@@ -489,13 +505,12 @@ export const OpportunityListView = memo(function OpportunityListView({
                 return (
                   <div
                     key={opp.id}
-                    ref={virtualizer.measureElement}
                     data-index={virtualRow.index}
-                    className={cn(
-                      "flex items-center border-b cursor-pointer transition-colors hover:bg-muted/30",
-                      isSelected && "bg-primary/5"
-                    )}
+                    className={cn(riga, "border-b text-[13px] cursor-pointer hover:bg-muted",
+                      isSelected ? "bg-accent" : "bg-card")}
                     style={{
+                      ...griglia,
+                      height: altezzaRiga,
                       position: "absolute",
                       top: 0,
                       left: 0,
@@ -505,23 +520,22 @@ export const OpportunityListView = memo(function OpportunityListView({
                     onClick={() => setSelectedOpp(opp)}
                   >
                     {/* Checkbox */}
-                    <div className="w-[64px] shrink-0 px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
+                    <div className={cn(fissa, "left-0")} onClick={(e) => e.stopPropagation()}>
                       <Checkbox
+                        aria-label={t("Seleziona opportunità: {displayName}", { displayName: opp.name || fullName || "—" })}
                         checked={isSelected}
                         onCheckedChange={(checked) => onSelect(opp.id, !!checked)}
                         className="h-4 w-4"
                       />
                     </div>
-                    {/* Nome */}
-                    <div className="w-[240px] shrink-0 px-3 py-2.5 overflow-hidden">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <p className="text-sm font-medium truncate">{opp.name || fullName}</p>
-                        <RichiestaRipetutaBadge dati={opp.richiesta_ripetuta} compatta />
-                      </div>
-                      {contactCity && <p className="text-xs text-muted-foreground truncate">{contactCity}</p>}
+                    <div className={cn(nomeFisso, "gap-1.5")} style={{ left: COLONNE[0][1] }}>
+                      <button type="button" className="truncate text-left font-medium hover:underline" title={opp.name || fullName}>
+                        {opp.name || fullName || "—"}
+                      </button>
+                      <RichiestaRipetutaBadge dati={opp.richiesta_ripetuta} compatta />
                     </div>
                     {/* Contatto */}
-                    <div className="w-[170px] shrink-0 px-3 py-2.5 overflow-hidden">
+                    <div title={fullName}>
                       <div className="flex items-center gap-2 min-w-0">
                         <span
                           className="shrink-0 h-6 w-6 rounded-full flex items-center justify-center text-white text-[10px] font-bold"
@@ -529,63 +543,61 @@ export const OpportunityListView = memo(function OpportunityListView({
                         >
                           {(fullName?.[0] || "?").toUpperCase()}
                         </span>
-                        <span className="text-sm truncate">{fullName || "—"}</span>
+                        <span className="truncate">{fullName || "—"}</span>
                       </div>
                     </div>
                     {/* Fase — clickable per quick-move */}
-                    <div className="w-[150px] shrink-0 px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
+                    <div title={fase} onClick={canEdit ? (e) => e.stopPropagation() : undefined}>
                       {canEdit ? (
                         <button
                           type="button"
                           onClick={() => apriSpostamento(opp)}
-                          className="inline-flex items-center gap-1 rounded-md border border-dashed border-primary/40 px-2 py-0.5 text-xs font-medium text-primary hover:bg-primary/5 transition-colors whitespace-nowrap"
-                          title={t("Sposta in un'altra fase")}
+                          className="inline-flex max-w-full items-center gap-1 rounded-md border border-dashed border-primary/40 px-2 py-0.5 text-xs font-medium text-primary hover:bg-primary/5 transition-colors whitespace-nowrap"
+                          title={fase + " · " + t("Sposta in un'altra fase")}
                         >
-                          {stageMap[opp.stage_id] || "—"}
-                          <ArrowRight className="h-3 w-3" />
+                          <span className="truncate">{fase}</span>
+                          <ArrowRight className="h-3 w-3 shrink-0" />
                         </button>
-                      ) : (
-                        <Badge variant="outline" className="text-xs font-normal whitespace-nowrap">
-                          {stageMap[opp.stage_id] || "—"}
-                        </Badge>
-                      )}
+                      ) : fase}
                     </div>
-                    {/* Valore */}
-                    <div className="w-[130px] shrink-0 px-3 py-2.5 text-right font-medium text-sm whitespace-nowrap">
-                      {commercialValueVisible(opp) ? `€ ${Number(opp.value || 0).toLocaleString(intlCampo(), { minimumFractionDigits: 2 })}` : t("Valore riservato")}
-                    </div>
-                    {/* Stato */}
-                    <div className="w-[90px] shrink-0 px-3 py-2.5">
+                    <div className="text-right font-medium tabular-nums" title={valore}>{valore}</div>
+                    <div>
                       <Badge className={cn("text-[10px] font-medium border-0", statusInfo.className)}>
                         {t(statusInfo.label)}
                       </Badge>
                     </div>
+                    {/* Venditore */}
+                    <div title={ownerName ?? undefined}>
+                      {ownerName ? (
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="shrink-0 h-5 w-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-[9px] font-bold">
+                            {ownerInitials}
+                          </span>
+                          <span className="truncate">{ownerName}</span>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
+                    </div>
                     {/* Salute */}
-                    <div className="w-[70px] shrink-0 px-3 py-2.5">
+                    <div>
                       {opp.status === "open" ? (
                         <DealHealthBadge opportunity={opp} />
                       ) : (
                         <span className="text-xs text-muted-foreground">—</span>
                       )}
                     </div>
-                    {/* Venditore */}
-                    <div className="w-[150px] shrink-0 px-3 py-2.5 overflow-hidden">
-                      {ownerName ? (
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="shrink-0 h-5 w-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-[9px] font-bold">
-                            {ownerInitials}
-                          </span>
-                          <span className="text-sm truncate">{ownerName}</span>
-                        </div>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
-                      )}
-                    </div>
+                    <div title={contact?.city}>{contact?.city || "—"}</div>
+                    <div className="tabular-nums" title={contact?.phone}>{contact?.phone || "—"}</div>
+                    <div title={contact?.email}>{contact?.email || "—"}</div>
+                    <div title={opp.next_action}>{opp.next_action || "—"}</div>
+                    <div>{dataBreve(opp.next_action_date)}</div>
+                    <div>{dataBreve(opp.expected_close_date)}</div>
                     {/* Etichette */}
-                    <div className="w-[150px] shrink-0 px-3 py-2.5 overflow-hidden">
+                    <div title={tags.join(", ")}>
                       {tags.length > 0 ? (
                         <div className="flex items-center gap-1 min-w-0">
-                          <Badge variant="secondary" className="text-[10px] shrink-0">{tags[0]}</Badge>
+                          <Badge variant="secondary" className="min-w-0 text-[10px]"><span className="truncate">{tags[0]}</span></Badge>
                           {tags.length > 1 && (
                             <Tooltip>
                               <TooltipTrigger asChild>
@@ -603,18 +615,9 @@ export const OpportunityListView = memo(function OpportunityListView({
                         <span className="text-xs text-muted-foreground">—</span>
                       )}
                     </div>
-                    {/* Fonte */}
-                    <div className="w-[100px] shrink-0 px-3 py-2.5 text-sm text-muted-foreground truncate">
-                      {opp.source || "—"}
-                    </div>
-                    {/* Creato il */}
-                    <div className="w-[90px] shrink-0 px-3 py-2.5 text-xs text-muted-foreground whitespace-nowrap">
-                      {opp.created_at ? format(new Date(opp.created_at), "dd MMM yy", { locale: dateFnsCampo() }) : "—"}
-                    </div>
-                    {/* Aggiornato */}
-                    <div className="w-[90px] shrink-0 px-3 py-2.5 text-xs text-muted-foreground whitespace-nowrap">
-                      {opp.updated_at ? format(new Date(opp.updated_at), "dd MMM yy", { locale: dateFnsCampo() }) : "—"}
-                    </div>
+                    <div title={opp.source}>{opp.source || "—"}</div>
+                    <div>{dataBreve(opp.created_at)}</div>
+                    <div>{dataBreve(opp.updated_at)}</div>
                   </div>
                 );
               })}
@@ -625,20 +628,32 @@ export const OpportunityListView = memo(function OpportunityListView({
               <Loader2 className="h-3.5 w-3.5 animate-spin" /> {t("Carico altre…")}
             </div>
           )}
-          </div>{/* close scrollRef */}
+            </div>
+          </div>
           {opportunities.length > 0 && (
-            <div className="shrink-0 border-t bg-muted/20 px-3 py-1.5 text-[11px] text-muted-foreground tabular-nums">
+            <div className="flex items-center gap-2 shrink-0 border-t bg-muted/20 px-3 py-1 text-[11px] text-muted-foreground tabular-nums">
               {t("{n} di {totale}", { n: formatCount(opportunities.length), totale: formatCount(totaleTutte) })}
               {hasMore && !isLoadingMore && (
                 <button type="button" onClick={() => onLoadMore?.()} className="ml-2 underline-offset-2 hover:text-foreground hover:underline">
                   {t("mostra altre")}
                 </button>
               )}
+              <div className="ml-auto flex items-center gap-1">
+                {([-1, 1] as const).map(dir => (
+                  <Button key={dir} type="button" size="icon" variant="outline" className="h-7 w-8"
+                    aria-label={dir < 0 ? t("Colonne precedenti") : t("Colonne successive")}
+                    onClick={() => {
+                      const el = scrollRef.current;
+                      if (el) el.scrollBy({ left: dir * Math.max(240, el.clientWidth - COLONNE[0][1] - COLONNE[1][1] - 48), behavior: "smooth" });
+                    }}>
+                    {dir < 0 ? <ArrowLeft className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />}
+                  </Button>
+                ))}
+              </div>
             </div>
           )}
-        </div>{/* close minWidth */}
-      </div>
-      )}{/* close border/overflow-x-auto */}
+        </div>
+      )}
 
       <OpportunityDetailDialog
         opportunity={selectedOpp}
