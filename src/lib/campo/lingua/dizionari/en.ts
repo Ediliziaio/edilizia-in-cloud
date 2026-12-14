@@ -29,6 +29,7 @@ const dizionario: Dizionario = {
   "Mostra sul diagramma": "Show on diagram",
   "Saltati": "Skipped",
   "Seleziona un blocco": "Select a block",
+  "La campagna è cambiata. Salva il contenuto in Versioni prima di ricaricare.": "The campaign has changed. Save your content in Versions before reloading.",
   "Salva filtri": "Save filters",
   "Elimina vista": "Delete view",
   "Conversione sulle offerte chiuse. Valore, margine e sconto sulle vinte.": "Conversion uses closed quotes. Value, margin and discount use won quotes.",

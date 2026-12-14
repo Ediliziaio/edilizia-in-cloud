@@ -1,3 +1,4 @@
+import { CampaignChanged, CampaignConflict, saveEditorRevision } from "@/components/email-marketing/CampaignConflict";
 import { EmailStudio } from "@/components/email-marketing/EmailStudio";
 import { useState, useRef, useEffect, useCallback } from "react";
 import DOMPurify from "dompurify";
@@ -142,10 +143,12 @@ function EditorSession() {
     },
   });
 
+  const version = useRef<string | null>(null);
   const initialized = useRef(false);
   useEffect(() => {
     if (campaign && !initialized.current && editorRef.current) {
       initialized.current = true;
+      version.current = campaign.updated_at;
       setName(campaign.name);
       if (editorRef.current && campaign.html_content) {
         editorRef.current.innerHTML = DOMPurify.sanitize(campaign.html_content);
@@ -164,18 +167,12 @@ function EditorSession() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [autoSaveStatus]);
 
+  const [conflict, setConflict] = useState<number | null>(null);
   const saveMut = useMutation({
     scope: { id: ["email-save", company?.id, id].join(":") },
     mutationFn: async (payload: { name?: string; html_content?: string }) => {
       if (!company?.id) throw new Error("Azienda non disponibile");
-      const { error } = await supabase
-        .from("email_campaigns")
-        .update(payload)
-        .eq("id", id!)
-        .eq("company_id", company.id)
-        .in("status", ["draft", "scheduled", "failed"])
-        .select("id").single();
-      if (error) throw error;
+      await saveEditorRevision(company.id, id!, version, payload);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.campaignEditor.detail(id) });
@@ -185,7 +182,8 @@ function EditorSession() {
     },
     onError: (e: any) => {
       setAutoSaveStatus("unsaved");
-      toast.error("Errore salvataggio: " + e.message);
+      if (e instanceof CampaignChanged) setConflict(revision.current);
+      else toast.error("Errore salvataggio: " + e.message);
     },
   });
 
@@ -202,12 +200,16 @@ function EditorSession() {
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
     revision.current++;
     setAutoSaveStatus("unsaved");
+    if (conflict !== null) {
+      setConflict(revision.current);
+      return;
+    }
     autoSaveTimer.current = setTimeout(() => {
       if (!editorRef.current) return;
       setAutoSaveStatus("saving");
       persist({ html_content: editorRef.current.innerHTML, name: nextName ?? name });
     }, 3000);
-  }, [name, persist]);
+  }, [name, persist, conflict]);
 
   // Cleanup timer on unmount to prevent memory leak
   useEffect(() => {
@@ -310,6 +312,8 @@ function EditorSession() {
 
   return (
     <div className="flex flex-col h-screen bg-muted/30">
+      {conflict !== null && company?.id && id && <CampaignConflict companyId={company.id} campaignId={id}
+        name={name} revision={conflict} kind="html" read={() => editorRef.current?.innerHTML ?? ""} />}
       {/* Top bar */}
       <div className="flex items-center justify-between px-4 py-2 bg-background border-b shrink-0">
         <div className="flex items-center gap-3">

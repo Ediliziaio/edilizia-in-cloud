@@ -1,3 +1,4 @@
+import { CampaignChanged, CampaignConflict, saveEditorRevision } from "@/components/email-marketing/CampaignConflict";
 import { EmailStudio } from "@/components/email-marketing/EmailStudio";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -69,11 +70,11 @@ export default function DragDropEmailBuilder() {
     );
   }
 
-  return <EditorSession key={[company?.id, id].join(":")} initialName={campaign.name}
+  return <EditorSession key={[company?.id, id].join(":")} initialName={campaign.name} initialVersion={campaign.updated_at}
     initialBlocks={Array.isArray(campaign.json_content) ? campaign.json_content as unknown as BuilderBlock[] : []} />;
 }
 
-function EditorSession({initialName, initialBlocks}: {initialName:string; initialBlocks:BuilderBlock[]}) {
+function EditorSession({initialName, initialVersion, initialBlocks}: {initialName:string; initialVersion:string | null; initialBlocks:BuilderBlock[]}) {
   const t = useT();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -81,6 +82,7 @@ function EditorSession({initialName, initialBlocks}: {initialName:string; initia
   const qc = useQueryClient();
   const { effectiveCompany: company } = useAuth();
 
+  const version = useRef<string | null>(initialVersion);
   const [blocks, setBlocks] = useState<BuilderBlock[]>(initialBlocks);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [selectedChildBlock, setSelectedChildBlock] = useState<BuilderBlock | null>(null);
@@ -118,20 +120,12 @@ function EditorSession({initialName, initialBlocks}: {initialName:string; initia
     return () => window.removeEventListener("beforeunload", warn);
   }, [autoSaveStatus]);
 
+  const [conflict, setConflict] = useState<number | null>(null);
   const saveMut = useMutation({
     scope: { id: ["email-save", company?.id, id].join(":") },
     mutationFn: async (payload: { name?: string; html_content?: string; json_content?: Json }) => {
       if (!company?.id) throw new Error("Azienda non disponibile");
-      const { error } = await supabase
-        .from("email_campaigns")
-        .update(payload)
-        .eq("id", id!)
-        // scope esplicito come in tutte le altre mutazioni del flusso
-        // (difesa in profondità oltre alla RLS)
-        .eq("company_id", company.id)
-        .in("status", ["draft", "scheduled", "failed"])
-        .select("id").single();
-      if (error) throw error;
+      await saveEditorRevision(company.id, id!, version, payload);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.campaignEditor.builder(id) });
@@ -141,7 +135,8 @@ function EditorSession({initialName, initialBlocks}: {initialName:string; initia
     },
     onError: (e: any) => {
       setAutoSaveStatus("unsaved");
-      toast.error("Errore salvataggio: " + e.message);
+      if (e instanceof CampaignChanged) setConflict(revision.current);
+      else toast.error("Errore salvataggio: " + e.message);
     },
   });
 
@@ -158,6 +153,10 @@ function EditorSession({initialName, initialBlocks}: {initialName:string; initia
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
     revision.current++;
     setAutoSaveStatus("unsaved");
+    if (conflict !== null) {
+      setConflict(revision.current);
+      return;
+    }
     autoSaveTimer.current = setTimeout(() => {
       setAutoSaveStatus("saving");
       const html = generateEmailHtml(newBlocks);
@@ -167,7 +166,7 @@ function EditorSession({initialName, initialBlocks}: {initialName:string; initia
         name: newName ?? name,
       });
     }, 2000);
-  }, [name, persist]);
+  }, [name, persist, conflict]);
 
   const handleManualSave = (next?: string) => {
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
@@ -403,6 +402,8 @@ function EditorSession({initialName, initialBlocks}: {initialName:string; initia
 
   return (
     <div className="flex flex-col h-screen bg-muted/30">
+      {conflict !== null && company?.id && id && <CampaignConflict companyId={company.id} campaignId={id}
+        name={name} revision={conflict} kind="blocks" read={() => blocks as unknown as Json} />}
       {/* Top bar */}
       <div className="flex items-center justify-between px-4 py-2 bg-background border-b shrink-0">
         <div className="flex items-center gap-3">

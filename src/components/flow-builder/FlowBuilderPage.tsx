@@ -81,7 +81,14 @@ export function FlowBuilderPage() {
     setLastTabLink(tabLink);
     if (searchParams.get("tab") === "impostazioni") setActiveTab("impostazioni");
   }
-  const [leftPanel, setLeftPanel] = useState<LeftPanel>("none");
+  const requestedPanel = searchParams.get("panel") || searchParams.get("mode");
+  const [leftPanel, setLeftPanel] = useState<LeftPanel>(requestedPanel === "ai" ? "ai" : "none");
+  const panelLink = JSON.stringify([flowId, searchParams.toString()]);
+  const [lastPanelLink, setLastPanelLink] = useState(panelLink);
+  if (lastPanelLink !== panelLink) {
+    setLastPanelLink(panelLink);
+    if (requestedPanel === "ai") setLeftPanel("ai");
+  }
   const [rightPanelOpen, setRightPanelOpen] = useState(false);
   const [rightPanelMode, setRightPanelMode] = useState<"catalog" | "config">("catalog");
   const [catalogTab, setCatalogTab] = useState<"trigger" | "action" | "condition">("trigger");
@@ -97,6 +104,14 @@ export function FlowBuilderPage() {
 
   // ReactFlow state
   const [rfNodes, setRfNodes, onNodesChange] = useNodesState([]);
+  const [selectionRevision, setSelectionRevision] = useState(builder.revision);
+  if (selectionRevision !== builder.revision) {
+    setSelectionRevision(builder.revision);
+    if (builder.revision && selectedNodeId && !builder.nodes.some(n => n.id === selectedNodeId) &&
+        !rfNodes.some(n => n.id === selectedNodeId && (n.type === "end" || n.data?.isEmpty))) {
+      setSelectedNodeId(null);
+    }
+  }
   const [rfEdges, setRfEdges, onEdgesChange] = useEdgesState([]);
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const [reactFlowInstance, setReactFlowInstance] = useState<any>(null);
@@ -209,11 +224,6 @@ export function FlowBuilderPage() {
   // Reset creation guard on route change
   useEffect(() => { if (!isNewFlowRoute) creationAttemptedRef.current = false; }, [isNewFlowRoute]);
 
-  useEffect(() => {
-    const requestedPanel = searchParams.get("panel") || searchParams.get("mode");
-    if (requestedPanel === "ai") setLeftPanel("ai");
-  }, [searchParams]);
-
   // Sync DB → ReactFlow (only on initial load).
   // Si aspetta che TUTTE le query siano finite (`!isLoading`) e si legge dai DATI
   // GREZZI `dbNodes`/`dbConnections` (non dagli state `nodes`/`connections`, che si
@@ -320,7 +330,6 @@ export function FlowBuilderPage() {
     const rebuiltScaffolded = withTriggerScaffold(ends.nodes, ends.edges, () => openCatalog("trigger"), openCatalogForEdge);
     setRfNodes(rebuiltScaffolded.nodes);
     setRfEdges(rebuiltScaffolded.edges);
-    setSelectedNodeId((prev) => (prev && !allIds.has(prev) ? null : prev));
     // Solo `revision` nelle deps: rfNodes/rfEdges cambiano ad ogni resync e
     // rimetterli qui creerebbe un loop; servono solo come snapshot corrente.
     // eslint-disable-next-line react-hooks/exhaustive-deps

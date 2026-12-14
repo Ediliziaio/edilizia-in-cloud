@@ -29,6 +29,7 @@ const dizionario: Dizionario = {
   "Mostra sul diagramma": "Arată pe diagramă",
   "Saltati": "Omise",
   "Seleziona un blocco": "Selectează un bloc",
+  "La campagna è cambiata. Salva il contenuto in Versioni prima di ricaricare.": "Campania s-a modificat. Salvează conținutul în Versiuni înainte de reîncărcare.",
   "Salva filtri": "Salvează filtrele",
   "Elimina vista": "Șterge vizualizarea",
   "Conversione sulle offerte chiuse. Valore, margine e sconto sulle vinte.": "Conversia se calculează pe ofertele închise. Valoarea, marja și reducerea pe cele câștigate.",

@@ -29,6 +29,7 @@ const dizionario: Dizionario = {
   "Mostra sul diagramma": "عرض في المخطط",
   "Saltati": "تم تخطيها",
   "Seleziona un blocco": "اختر كتلة",
+  "La campagna è cambiata. Salva il contenuto in Versioni prima di ricaricare.": "تغيرت الحملة. احفظ المحتوى في الإصدارات قبل إعادة التحميل.",
   "Salva filtri": "حفظ عوامل التصفية",
   "Elimina vista": "حذف العرض",
   "Conversione sulle offerte chiuse. Valore, margine e sconto sulle vinte.": "نسبة التحويل للعروض المغلقة. القيمة والهامش والخصم للعروض المقبولة.",

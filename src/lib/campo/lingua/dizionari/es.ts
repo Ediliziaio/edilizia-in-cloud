@@ -29,6 +29,7 @@ const dizionario: Dizionario = {
   "Mostra sul diagramma": "Mostrar en el diagrama",
   "Saltati": "Omitidos",
   "Seleziona un blocco": "Selecciona un bloque",
+  "La campagna è cambiata. Salva il contenuto in Versioni prima di ricaricare.": "La campaña ha cambiado. Guarda el contenido en Versiones antes de recargar.",
   "Salva filtri": "Guardar filtros",
   "Elimina vista": "Eliminar vista",
   "Conversione sulle offerte chiuse. Valore, margine e sconto sulle vinte.": "Conversión sobre ofertas cerradas. Valor, margen y descuento sobre las ganadas.",

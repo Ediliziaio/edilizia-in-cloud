@@ -1,3 +1,4 @@
+import { queryKeys } from "@/lib/queryKeys";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { addMonths, startOfMonth, format, startOfWeek, endOfWeek, endOfMonth, eachDayOfInterval, isSameDay, isSameMonth } from "date-fns";
@@ -14,7 +15,7 @@ export function CampaignInsights({companyId, onResult}: {companyId:string; onRes
   const [day,setDay]=useState<Date>();
   const [selected,setSelected]=useState<string[]>([]);
   const query=useQuery({
-    queryKey:["email-month",companyId,month.toISOString()], enabled:open,
+    queryKey:[...queryKeys.emailCampaigns.all,"month",companyId,month.toISOString()], enabled:open,
     queryFn:async()=>{
       const rows=[];
       for(let offset=0;;offset+=500){

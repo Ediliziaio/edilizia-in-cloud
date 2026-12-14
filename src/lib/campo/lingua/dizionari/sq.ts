@@ -29,6 +29,7 @@ const dizionario: Dizionario = {
   "Mostra sul diagramma": "Shfaq në diagram",
   "Saltati": "Të kapërcyera",
   "Seleziona un blocco": "Zgjidh një bllok",
+  "La campagna è cambiata. Salva il contenuto in Versioni prima di ricaricare.": "Fushata ka ndryshuar. Ruaje përmbajtjen te Versionet para se të rifreskosh faqen.",
   "Salva filtri": "Ruaj filtrat",
   "Elimina vista": "Fshi pamjen",
   "Conversione sulle offerte chiuse. Valore, margine e sconto sulle vinte.": "Konvertimi për ofertat e mbyllura. Vlera, marzhi dhe ulja për ato të fituara.",
