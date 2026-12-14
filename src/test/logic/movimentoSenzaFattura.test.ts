@@ -21,3 +21,15 @@ describe("movimenti senza fattura", () => {
     expect(voceSenzaFatturaProposta(null, true)).toBeNull();
   });
 });
+
+it("usa la natura riconosciuta senza creare costi o forzare casi dubbi", () => {
+  for (const natura of ["stipendi", "tributi", "f24", "finanziamento"]) {
+    expect(voceSenzaFatturaProposta(null, true, { natura })?.tipo).toBe("nessun_costo");
+    expect(voceSenzaFatturaProposta(null, false, { natura })).toBeNull();
+  }
+  expect(voceSenzaFatturaProposta("Bancario", true, { natura: "stipendi" })).toBeNull();
+  for (const esito of [{ natura: "acconto" }, { natura: "documento" }, { natura: "stipendi", scartato_at: "oggi" },
+    { natura: "stipendi", candidati: [{}] }, { natura: "stipendi", conflitti: ["importo"] }]) {
+    expect(voceSenzaFatturaProposta("Personale", true, esito)).toBeNull();
+  }
+});

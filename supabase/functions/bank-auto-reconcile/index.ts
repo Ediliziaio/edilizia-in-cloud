@@ -8,7 +8,7 @@ import {cronSecretValido} from "../_shared/cronAuth.ts";
 import {serveConMetricheRapida} from "../_shared/withMetricsRapida.ts";
 import {requireAuth,requireCompanyAccess} from "../_shared/auth.ts";
 import {getCorsHeaders,jsonResponse,errorResponse} from "../_shared/headers.ts";
-import {aziendeDelGiro,classificaALotti,LOTTO_CLASSIFICA,TEMPO_GIRO_MS,TETTO_AZIENDE_GIRO,TETTO_MOVIMENTI_AZIENDA,type AziendaDaClassificare} from "./giroClassifica.ts";
+import {riepilogoConferme,aziendeDelGiro,classificaALotti,LOTTO_CLASSIFICA,TEMPO_GIRO_MS,TETTO_AZIENDE_GIRO,TETTO_MOVIMENTI_AZIENDA,type AziendaDaClassificare} from "./giroClassifica.ts";
 serveConMetricheRapida("bank-auto-reconcile",async(req)=>{
  const headers=getCorsHeaders(req);if(req.method==="OPTIONS")return new Response(null,{headers});
  try {
@@ -73,6 +73,8 @@ serveConMetricheRapida("bank-auto-reconcile",async(req)=>{
     errors.push(`${id}: gestionale esterno da riallineare per la fattura ${e.invoice_id} (${messaggio})`);
    }
   }
-  return jsonResponse({success:errors.length===0,review_required:true,auto_matched:0,costs_matched:0,pending_review:proposals,proposals_created:proposals,esiti:classified,conferme:confirmed,errors},200,headers);
+  const totali=riepilogoConferme(confirmed);
+  if(totali.errori) errors.push(`${totali.errori} conferme automatiche non riuscite`);
+  return jsonResponse({success:errors.length===0,review_required:true,auto_matched:totali.abbinati,automations_paused:totali.sospese,costs_matched:0,pending_review:proposals,proposals_created:proposals,esiti:classified,conferme:confirmed,errors},200,headers);
  }catch(e){if(e instanceof Response)return e;return errorResponse(e instanceof Error?e.message:"Analisi non riuscita",500,headers);}
 });

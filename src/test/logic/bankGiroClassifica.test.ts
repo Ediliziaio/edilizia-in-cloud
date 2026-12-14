@@ -108,3 +108,9 @@ describe("migrazione", () => {
     expect(migrazione).not.toMatch(/create or replace function private\.tes_classifica_movimenti_selezionati/i);
   });
 });
+
+import { riepilogoConferme } from "../../../supabase/functions/bank-auto-reconcile/giroClassifica";
+it("separa conferme effettive, errori e sospensioni dalle proposte", () => {
+  expect(riepilogoConferme([{confermati:[{},{}],errori:[{}]}, {fermata:"permessi"}, {attiva:false}]))
+    .toEqual({abbinati:2,errori:1,sospese:1});
+});

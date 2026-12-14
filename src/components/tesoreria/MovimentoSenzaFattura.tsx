@@ -32,8 +32,9 @@ interface MovimentoTx {
  * giroconto. Le spese vere diventano un costo «senza fattura» già pagato (con
  * commessa, mezzo e ricevuta allegata); il resto si chiude con la sua categoria.
  */
-export function MovimentoSenzaFattura({ tx, companyId, fornitoreId, onFatto }: {
+export function MovimentoSenzaFattura({ tx, companyId, fornitoreId, esito, onFatto }: {
   tx: MovimentoTx;
+  esito?: Parameters<typeof voceSenzaFatturaProposta>[2];
   companyId: string;
   /**
    * Il fornitore, dove si sa già chi è (dalla coda delle uscite senza documento, che lo deduce
@@ -45,7 +46,8 @@ export function MovimentoSenzaFattura({ tx, companyId, fornitoreId, onFatto }: {
   const t = useT();
   const uscita = Number(tx.amount) < 0;
   const voci = vociSenzaFattura(uscita);
-  const [voce, setVoce] = useState<VoceSenzaFattura | null>(() => voceSenzaFatturaProposta(tx.category, uscita));
+  const [scelta, setVoce] = useState<VoceSenzaFattura | null>(null);
+  const voce = scelta ?? voceSenzaFatturaProposta(tx.category, uscita, esito);
   const [descrizione, setDescrizione] = useState(prettyTxDesc(tx));
   const [riferimento, setRiferimento] = useState("");
   const [commessa, setCommessa] = useState(NESSUNO);

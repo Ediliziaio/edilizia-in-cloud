@@ -172,7 +172,7 @@ describe("popup e registro dei movimenti", () => {
     expect(screen.getByLabelText("Importo per Fattura Alfa")).toHaveValue("300,00");
     expect(screen.getByLabelText("Importo per Fattura Beta")).toHaveValue("200,00");
     expect(screen.getByRole("button", { name: "Conferma" })).toBeEnabled();
-    expect(mock.rpc.mock.calls.every(c => ["bank_movimento_dettaglio", "bank_candidati_movimento", "cassa_voci_movimenti", "tesoreria_controparti", "tesoreria_conti", "tesoreria_classifica_movimento", "tesoreria_esito_movimento"].includes(c[0]))).toBe(true);
+    expect(mock.rpc.mock.calls.every(c => ["bank_movimento_dettaglio", "bank_candidati_movimento", "cassa_voci_movimenti", "tesoreria_controparti", "tesoreria_esiti_pagina", "tesoreria_conti", "tesoreria_classifica_movimento", "tesoreria_esito_movimento"].includes(c[0]))).toBe(true);
   });
 
   // 27/11/2026: distinta RiBa da 94.856 €, decine di scadenze spuntate, una ricerca in
@@ -445,7 +445,7 @@ describe("popup e registro dei movimenti", () => {
     );
     // Aprire il popup legge soltanto: il dettaglio e i documenti aperti per i suggerimenti.
     expect(
-      mock.rpc.mock.calls.filter((c) => !["bank_movimento_dettaglio", "bank_candidati_movimento", "cassa_voci_movimenti", "tesoreria_controparti", "tesoreria_conti", "tesoreria_classifica_movimento", "tesoreria_esito_movimento"].includes(c[0])),
+      mock.rpc.mock.calls.filter((c) => !["bank_movimento_dettaglio", "bank_candidati_movimento", "cassa_voci_movimenti", "tesoreria_controparti", "tesoreria_esiti_pagina", "tesoreria_conti", "tesoreria_classifica_movimento", "tesoreria_esito_movimento"].includes(c[0])),
     ).toHaveLength(0);
   });
   it("un salvataggio fallito mantiene la nota e non mostra successo", async () => {
@@ -509,6 +509,15 @@ describe("popup e registro dei movimenti", () => {
       screen.queryByRole("button", { name: "Gestisci collegamenti" }),
     ).not.toBeInTheDocument();
   });
+  it("mostra un conflitto della pagina senza scrivere pagamenti", async () => {
+    mock.rpc.mockImplementation(async (name: string) => name === "tesoreria_esiti_pagina"
+      ? { tx: { esito: "conflitto", natura: "documento" } } : []);
+    view(<TransactionsFeed companyId="company" mode="reconcile" />);
+    fireEvent.click(await screen.findByText(/Regole automatiche/));
+    expect(screen.getByText("Conflitto")).toBeVisible();
+    expect(mock.rpc).toHaveBeenCalledWith("tesoreria_esiti_pagina", { p_company: "company", p_ids: ["tx"] });
+    expect(mock.rpc.mock.calls.some(([name]) => name === "bank_conferma_lotto")).toBe(false);
+  });
   it("la vista di riconciliazione parte dai movimenti da lavorare e non riconcilia automaticamente", async () => {
     view(<TransactionsFeed companyId="company" mode="reconcile" />);
     await screen.findByText("Bonifico Alfa Beta");
@@ -518,7 +527,7 @@ describe("popup e registro dei movimenti", () => {
       0,
     );
     // Leggere le categorie e le controparti della pagina è lecito; scrivere o riconciliare no.
-    expect(mock.rpc.mock.calls.filter((c) => !["cassa_voci_movimenti", "tesoreria_controparti", "tesoreria_conti"].includes(c[0]))).toHaveLength(0);
+    expect(mock.rpc.mock.calls.filter((c) => !["cassa_voci_movimenti", "tesoreria_controparti", "tesoreria_esiti_pagina", "tesoreria_conti"].includes(c[0]))).toHaveLength(0);
     fireEvent.click(
       screen.getByRole("button", { name: "Trova corrispondenze" }),
     );

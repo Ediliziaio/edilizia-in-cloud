@@ -178,6 +178,7 @@ beforeAll(async () => {
   const dopoCodice = await firme();
   await pg.exec(codiceCommessa);
   rilancioUguale = rilancioUguale && (await firme()) === dopoCodice;
+  await pg.exec(await readFile("supabase/migrations/20291214150000_tesoreria_esiti_pagina.sql", "utf8"));
 }, 60000);
 
 beforeEach(async () => {
@@ -1147,4 +1148,16 @@ describe("precedenza delle fatture citate nel movimento", () => {
     const r = await accredito("Saldo fattura FT-2026-0231", 400, a);
     expect(r).toMatchObject({ natura: "gia_incassata", documento_gia_pagato: { id: a } });
   });
+});
+
+it("riepiloga solo gli aperti richiesti della propria azienda", async () => {
+  const a = await tx({ amount: 125, type: "debit" });
+  const b = await tx({ amount: 125, type: "debit", company: other, account: accOther });
+  const args = [company, `{${a},${b}}`];
+  expect(Object.keys(await rpc("tesoreria_esiti_pagina", args))).toEqual([a]);
+  await rpc("tesoreria_classifica_movimenti", [company,100,false]);
+  expect((await rpc("tesoreria_esiti_pagina", args))[a].esito).toBeTruthy();
+  await expect(rpc("tesoreria_esiti_pagina",[other,args[1]])).rejects.toThrow();
+  await service("update bank_transactions set reconciliation_status='reconciled' where id=$1",[a]);
+  expect(await rpc("tesoreria_esiti_pagina",args)).toEqual({});
 });

@@ -532,7 +532,7 @@ function Detail({
                     <ExistingPicker key="existing" company={company} movement={m} onDirtyChange={setPickerDirty} onDone={() => { setPickerDirty(false); setMode(null); refresh(); }} />
                   )}
                   {mode === "none" && (
-                    <MovimentoSenzaFattura companyId={company} tx={m} onFatto={() => { setMode(null); refresh(); }} />
+                    <MovimentoSenzaFattura key={m.id} esito={esito.data ?? undefined} companyId={company} tx={m} onFatto={() => { setMode(null); refresh(); }} />
                   )}
                 </div>
               )}
