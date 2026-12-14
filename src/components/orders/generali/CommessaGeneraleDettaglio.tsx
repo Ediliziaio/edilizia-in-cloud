@@ -634,6 +634,18 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
             </div>
           )}
 
+          {!appalto && !n.isError && !n.isLoading && linkPiano && r.permessi.costi && r.permessi.importi && n.piano && (
+            <Link to={linkPiano} className="block rounded-md border border-current/20 p-3 text-sm hover:underline">
+              <strong>Margine a fine operazione · {budgetInBozza ? "Bozza" : "Piano"}</strong>
+              {!budgetCompleto ? <p>Completa le stime mancanti per confrontare il margine.</p> :
+                <div className="mt-1 grid gap-1 tabular-nums sm:grid-cols-3">
+                  <span>Previsto {euro(n.piano.confronto.totali.margine.previsto)}</span>
+                  <span>Stima aggiornata {euro(n.piano.confronto.totali.margine.stima)}</span>
+                  <span>Variazione {euro(n.piano.confronto.totali.margine.stima - n.piano.confronto.totali.margine.previsto)}</span>
+                </div>}
+              <p className="mt-1 text-xs">{n.piano.costiComuni.ripartizione.motivo} Apri il dettaglio del piano →</p>
+            </Link>
+          )}
           {conPrevReale && (
             <QuadroPrevisionale
               n={numeriPrevReale}

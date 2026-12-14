@@ -459,3 +459,22 @@ describe("il riquadro in Panoramica", () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+it("simula il prezzo senza salvare e azzera i costi residui al cambio unità", () => {
+  disegna();
+  fireEvent.click(screen.getByText("Simula il prezzo minimo di vendita"));
+  const scelta = screen.getByLabelText("Unità da valutare");
+  fireEvent.change(scelta, { target: { value: "o-A1" } });
+  const costi = screen.getByLabelText(/Costi ancora da sostenere/);
+  fireEvent.change(costi, { target: { value: "60000" } });
+  expect(screen.getByText(/Prezzo minimo incluse varianti/)).toHaveTextContent(/200.000/);
+  fireEvent.change(scelta, { target: { value: "o-A2" } });
+  expect(costi).toHaveValue("");
+  expect(m.salva).not.toHaveBeenCalled();
+});
+
+it("non mostra le simulazioni agli utenti senza accesso ai margini", () => {
+  m.elenco!.permessi.margini = false;
+  disegna(false);
+  expect(screen.queryByText("Simula il prezzo minimo di vendita")).toBeNull();
+});

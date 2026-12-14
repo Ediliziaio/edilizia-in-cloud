@@ -132,6 +132,10 @@ it("separa 120 euro di uscite dai 40 euro di fabbisogno mensile netto", () => {
   m.compensa = true;
   render(<CassaScadenze riepilogo={{ generale: { id: "g" }, permessi: { margini: true } } as RiepilogoGenerale} />);
   const kpi = screen.getByLabelText("Cassa registrata dell’intera operazione");
+  fireEvent.click(screen.getByText(/Cassa a 13 settimane/));
+  expect(screen.getByRole("table", { name: "Cassa giornaliera a 13 settimane" })).toHaveTextContent("20/11/2026");
+  fireEvent.change(screen.getByLabelText(/Saldo iniziale simulato/), { target: { value: "45" } });
+  expect(screen.getByText(/Nessuno scoperto sui flussi inseriti/)).toBeVisible();
   expect(kpi).toHaveTextContent(/Da pagare alle scadenze\s*120/);
   expect(kpi).toHaveTextContent(/Fabbisogno operativo massimo.*40/);
 });

@@ -1,3 +1,4 @@
+import { SogliaVendita } from "./SogliaVendita";
 import { UniformSelect } from "@/components/ui/uniform-select";
 // src/components/orders/generali/unita/SchedaUnita.tsx
 // La scheda «Unità e vendite» della generale: tabellone disponibilità (o tabella), avviso delle
@@ -277,6 +278,8 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
         </div>
       ))}
 
+      {!vuota && !criterio.isLoading && !criterio.isError && e.permessi.margini && e.permessi.costi && e.permessi.importi && conti.costiComuni !== null &&
+        <SogliaVendita key={generaleId} unita={vive} conti={conti} />}
       {vuota ? (
         <div className="rounded-lg border bg-card px-4 py-6 text-center">
           {gestisci && dalPiano ? (

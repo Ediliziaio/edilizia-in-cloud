@@ -1,3 +1,5 @@
+import { calcolaPianoEconomico } from "@/lib/orders/generali/pianoConti";
+import { ipotesiDiPartenza, vociPiano } from "@/lib/orders/generali/simulatore";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +13,7 @@ import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 const m = vi.hoisted(() => ({
   riepilogo: null as RiepilogoGenerale | null,
   unita: undefined as undefined | { unita: { mq: number | null; divisaIl?: string }[] },
+  piano: null as ReturnType<typeof calcolaPianoEconomico> | null,
   mobile: false,
   contratto: undefined as undefined | { contratto: { importoBase: number; ribassoPct: number; oneriSicurezza: number }; atti: never[]; sal: { diContratto: boolean; stato: string; numero: number; cumulativo: number; netto: number; al: string | null }[] },
   canEditOrders: true,
@@ -30,7 +33,7 @@ vi.mock("@/hooks/useQuoteCostiComuni", () => ({
 
 vi.mock("@/hooks/useUnitaDalPiano", () => ({ useUnitaDalPiano: (): null => null }));
 vi.mock("@/hooks/useGeneralePiano", () => ({
-  useGeneralePianoNumeri: (): { piano: null } => ({ piano: null }),
+  useGeneralePianoNumeri: () => ({ piano: m.piano, voci: [] as never[], inVista: m.piano ? { stato: "bozza" } : null }),
   // Il confronto computo / business plan della scheda Progetto: qui nessuna versione del piano.
   useVersioniPiano: (): { data: [] } => ({ data: [] }),
   useVociPiano: (): { data: [] } => ({ data: [] }),
@@ -108,6 +111,7 @@ const apriImportiLavori = () => fireEvent.click(screen.getByRole("button", { nam
 const IndirizzoAttuale = () => <output aria-label="Indirizzo attuale">{useLocation().search}</output>;
 
 beforeEach(() => {
+  m.piano = null;
   m.riepilogo = riepilogo();
   m.mobile = false;
   m.contratto = undefined;
@@ -343,6 +347,23 @@ describe("le schede dei moduli", () => {
     disegna();
     expect(screen.getByText("Acquisto").parentElement).toHaveTextContent(/185\.000/);
     expect(screen.getByText("Rivendita").parentElement).toHaveTextContent(/320\.000/);
+  });
+
+  it.each([true, false])("mostra il confronto del margine in bozza solo con i permessi necessari (%s)", margini => {
+    const base = riepilogo();
+    m.riepilogo = { ...base, generale: { ...base.generale, modello: "sviluppo" }, permessi: { ...base.permessi, margini } };
+    m.piano = calcolaPianoEconomico({
+      oggi: "2026-01-01", generaleId: "g", voci: vociPiano(ipotesiDiPartenza("sviluppo", "2026-01")),
+      righe: [], incassi: [], immobiliare: true, figlie: [], unita: null,
+    });
+    disegna();
+    const confronto = screen.queryByText("Margine a fine operazione · Bozza");
+    if (!margini) expect(confronto).not.toBeInTheDocument();
+    else {
+      expect(confronto).toBeVisible();
+      expect(confronto!.closest("a")).toHaveAttribute("href", "/azienda/ordini/g?scheda=piano&vista-piano=voci");
+      expect(confronto!.closest("a")).toHaveTextContent("Stima aggiornata");
+    }
   });
 
   it("appena un'unità è prenotata la testata torna a parlare di vendite", () => {

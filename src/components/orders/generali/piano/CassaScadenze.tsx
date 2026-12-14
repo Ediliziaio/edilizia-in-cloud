@@ -1,3 +1,4 @@
+import { OrizzonteCassa } from "./OrizzonteCassa";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState, type ReactNode } from "react";
 import { ArrowDownLeft, ArrowUpRight, Landmark, Wallet } from "lucide-react";
@@ -222,6 +223,7 @@ export function CassaScadenze({
             : `Fabbisogno operativo massimo al netto degli incassi attesi, su base mensile · ${euro(c.fabbisogno / 100)}`}
         />
       </div>
+      <OrizzonteCassa key={riepilogo.generale.id} oggi={oggi} previsti={q.previsti} ritardo={ritardo} avvisi={q.avvisi.length > 0} />
       {incompleta && (
         <p role="status" className="generale-cash-notice">
           {c.senzaData > 0 && <>{t(c.senzaData === 1 ? "1 movimento non ha la data: non è nel grafico." : "{n} movimenti non hanno la data: non sono nel grafico.", { n: c.senzaData })}{" "}</>}

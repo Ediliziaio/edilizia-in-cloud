@@ -137,10 +137,10 @@ function useScadenzeIncassoPiano(companyId: string | undefined, reale: RealePian
 }
 
 /** Legge solo le figlie della generale. Un errore non equivale a superfici assenti. */
-export function useUnitaGenerale(generaleId: string | undefined, figlieIds: string[], enabled = true) {
+export function useUnitaGenerale(generaleId: string | undefined, figlieIds: string[], enabled = true, conPrezzi = false) {
   const chiave = [...figlieIds].sort().join(",");
   return useQuery({
-    queryKey: [...chiaviPiano.unita(generaleId), chiave],
+    queryKey: [...chiaviPiano.unita(generaleId), chiave, conPrezzi],
     enabled: !!generaleId && enabled && figlieIds.length > 0,
     staleTime: 5 * 60_000,
     meta: { silent: true },
@@ -150,7 +150,8 @@ export function useUnitaGenerale(generaleId: string | undefined, figlieIds: stri
       for (let i = 0; i < ids.length; i += 100) {
         const blocco = ids.slice(i, i + 100);
         const { data, error } = await db.from("unita_immobiliari")
-          .select("order_id,mq_commerciali,millesimi,stato_vendita,rogito_previsto,movimenti:unita_movimenti!unita_movimenti_unita_id_fkey(id)")
+          .select("order_id,mq_commerciali,millesimi,stato_vendita,rogito_previsto,movimenti:unita_movimenti!unita_movimenti_unita_id_fkey(id)" +
+            (conPrezzi ? ",prezzo_listino,prezzo_trattato,prezzo_rogito" : ""))
           .in("order_id", blocco);
         if (error) throw error;
         for (const [id, riga] of leggiUnita(data)) if (blocco.includes(id)) mappa.set(id, riga);
@@ -220,7 +221,7 @@ export function useGeneralePianoNumeri(riepilogo: RiepilogoGenerale | undefined,
   const scadenze = useScadenzeIncassoPiano(effectiveCompany?.id, reale.data, attivo);
   const vive = useMemo(() => (riepilogo?.figlie ?? []).filter(f => !f.divisa), [riepilogo]);
   const figlieIds = useMemo(() => vive.map(f => f.id), [vive]);
-  const unita = useUnitaGenerale(generaleId, figlieIds, attivo);
+  const unita = useUnitaGenerale(generaleId, figlieIds, attivo, !!riepilogo?.permessi.importi && riepilogo.generale.modello !== "appalto");
   const criterio = useCriterioRipartizione(generaleId);
   // Le varianti degli acquirenti contano dove ci sono unità (sviluppo, compravendita).
   const conUnita = !!riepilogo && moduliDelModello(riepilogo.generale.modello).includes("unita");
@@ -239,6 +240,7 @@ export function useGeneralePianoNumeri(riepilogo: RiepilogoGenerale | undefined,
       righe: reale.data.righe,
       incassi: reale.data.incassi,
       scadenzeIncasso: scadenze.data,
+      immobiliare: conUnita,
       figlie: vive.map((f) => ({ id: f.id, nome: f.codice ? `${f.codice} · ${f.nome}` : f.nome, importo: f.importo })),
       unita: unita.data ?? null,
       criterio: criterio.data?.criterio ?? "auto",
