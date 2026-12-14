@@ -167,10 +167,24 @@ describe("le novità nascono con un permesso", () => {
               " and (campaign_id is null or exists(select from public.email_campaigns c where c.id=email_studio_items.campaign_id and c.company_id=email_studio_items.company_id)))"]);
           continue;
         }
-        if (nome === "20291213234000_whatsapp_presidio.sql" && ["wa_care_block","wa_care_inbox"].includes(m[1])) {
-          expect(testo).toContain("alter table public." + m[1] + " enable row level security;");
-          expect(testo).toContain("revoke all on public.wa_care_block,public.wa_care_inbox from public,anon,authenticated;");
-          expect(testo.replace("grant select,insert,update,delete on public.wa_care_block,public.wa_care_inbox to service_role;", "")).not.toMatch(/(?:create policy|grant )[^;]*\bon\s+(?:table\s+)?(?:public\.)?wa_care_(block|inbox)\b/i);
+        // Per le tabelle interne verifichiamo la revoca effettiva nella migrazione,
+        // anziché cercare un permesso applicativo su un oggetto senza accesso diretto.
+        const tabellaInterna = "public." + m[1].toLowerCase();
+        if (["wa_care_block","wa_care_inbox","distyra_renewals","company_openwa_team","company_openwa_marks",
+             "wa_personale_accessi","wa_personale_avvisi","paghe_prospetti"].includes(m[1])) {
+          const istruzioni = testo.toLowerCase().replace(/--[^\n]*/g,"").split(";")
+            .map(sql=>sql.trim().replace(/\s+/g," ").replace(/\s*,\s*/g,","));
+          const revoca = istruzioni.some(sql=>{
+            const elenco = sql.match(/^revoke all on (?:table )?([\w.,]+) from public,anon,authenticated$/);
+            return elenco?.[1].split(",").includes(tabellaInterna);
+          });
+          expect(revoca).toBe(true);
+          expect(istruzioni.some(sql=>sql.startsWith("create policy ") && sql.includes(" on "+tabellaInterna+" "))).toBe(false);
+          expect(istruzioni).toContain("alter table "+tabellaInterna+" enable row level security");
+          for (const sql of istruzioni) {
+            if (!sql.startsWith("grant ") || !sql.includes(tabellaInterna)) continue;
+            expect(sql).toMatch(/^grant (select|insert|update|delete)(,(select|insert|update|delete))* on (table )?[\w.,]+ to service_role$/);
+          }
           continue;
         }
         // Solo lettura SuperAdmin. L'audit è riservato alle funzioni del database.
