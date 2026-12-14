@@ -108,6 +108,12 @@ describe("il modulo", () => {
 });
 
 describe("da computer", () => {
+  it("mostra tutte le 26 unità in tabella al primo accesso", () => {
+    m.elenco!.unita = Array.from({length:26},(_,i)=>unita("U"+(i+1)));
+    disegna();
+    expect(screen.getByRole("radio", {name:"Tabella"})).toHaveAttribute("data-state","on");
+    expect(within(screen.getByRole("table")).getByText("U26")).toBeVisible();
+  });
   it("la preferenza della vista non passa a un'altra azienda", () => {
     localStorage.setItem("vista-unita:azienda-1:utente-1", "tabella");
     m.companyId = "azienda-2";
@@ -247,7 +253,7 @@ describe("da computer", () => {
     expect(a2).toHaveTextContent("290.000 €");
     expect(a2).toHaveTextContent("50.000 €");
     expect(a2).toHaveTextContent("180.000 €");
-    expect(within(tabella).getByText("Margine")).toBeVisible();
+    expect(within(tabella).getByText("Margine oggi")).toBeVisible();
   });
 
   it("tocco una casella → scelgo il compromesso → chiede acquirente, prezzo e caparra", () => {

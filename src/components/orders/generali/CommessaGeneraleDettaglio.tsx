@@ -409,7 +409,14 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
       {puoModificare && (
         <>
           <CollegaCommesseDialog open={collega} onOpenChange={setCollega} riepilogo={r} />
-          <ModificaGeneraleDialog open={modifica} onOpenChange={setModifica} riepilogo={r} />
+          <ModificaGeneraleDialog open={modifica || parametri.get("modifica-generale") === "1"} onOpenChange={aperta => {
+            setModifica(aperta);
+            if (!aperta && parametri.has("modifica-generale")) {
+              const dopo = new URLSearchParams(parametri);
+              dopo.delete("modifica-generale");
+              setParametri(dopo, { replace: true });
+            }
+          }} riepilogo={r} />
         </>
       )}
     </div>

@@ -1,0 +1,82 @@
+.eic-confronto {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid #8797aa55;
+  border-radius: 8px;
+  padding: 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.eic-confronto .ec-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+.eic-confronto p {
+  margin: 6px 0;
+}
+.eic-confronto .ec-detail {
+  background: #3181db0d;
+  padding: 10px 14px;
+  border-left: 3px solid #3684ca;
+  margin: 12px 0;
+}
+.eic-confronto .ec-scroll {
+  overflow: auto;
+  max-height: 58vh;
+}
+.eic-confronto table {
+  width: 100%;
+  white-space: nowrap;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+}
+.eic-confronto :is(th, td) {
+  padding: 8px;
+  text-align: right;
+  border-bottom: 1px solid #8797aa44;
+}
+.eic-confronto th {
+  position: sticky;
+  top: 0;
+  background: #23425e;
+  color: white;
+  z-index: 2;
+}
+.eic-confronto td:first-child {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  background: hsl(var(--card, 0 0% 100%));
+}
+.eic-confronto tr[data-scelta="true"] {
+  background: #228ae119;
+}
+.eic-confronto button {
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  border: none;
+}
+.eic-confronto :is(input, select) {
+  color: inherit;
+  background: hsl(var(--card, 0 0% 100%));
+  border: 1px solid #8595a9;
+  padding: 5px;
+  border-radius: 4px;
+}
+.eic-confronto input {
+  width: 100px;
+  text-align: right;
+}
+.eic-confronto small {
+  display: block;
+  color: #b45309;
+}

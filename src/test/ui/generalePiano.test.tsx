@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
   mobile: false,
   chiudi: vi.fn(),
   numeri: null as unknown,
+  aggiungi: vi.fn(),
   crea: vi.fn(),
   mutazione: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -33,7 +34,7 @@ vi.mock("@/hooks/useGeneralePiano", () => ({
   useApprovaPiano: () => m.mutazione(),
   useEliminaBozzaPiano: () => m.mutazione(),
   useModificaVoce: () => m.mutazione(),
-  useAggiungiVoci: () => m.mutazione(),
+  useAggiungiVoci: () => ({ mutate: m.aggiungi, isPending: false }),
   useImportaBusinessPlanPiano: () => m.mutazione(),
   useEliminaVoce: () => m.mutazione(),
   useFotografaOra: () => m.mutazione(),
@@ -110,6 +111,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("la scheda del piano economico", () => {
+  it("reinserisce una voce di progettazione anche quando la categoria è vuota", () => {
+    m.numeri = numeri("bozza");
+    disegna();
+    fireEvent.change(screen.getByLabelText("Aggiungi costo per categoria"), { target: { value: "progettazione" } });
+    expect(m.aggiungi).toHaveBeenCalledWith([expect.objectContaining({tipo:"costo", categoria:"progettazione", importo:0})], expect.anything());
+  });
   it("il filtro dal grafico mostra solo i costi selezionati e si può rimuovere", () => {
     m.numeri = numeri("approvata");
     const r = riepilogo();

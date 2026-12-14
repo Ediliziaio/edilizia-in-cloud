@@ -117,8 +117,8 @@ export function TabellaUnita({ elenco, tutte, conti, riepilogo, onApri, generale
       p.importi && { chiave: "daIncassare", etichetta: "Residuo sul prezzo", destra: true },
       p.costi && { chiave: "costi", etichetta: "Costi propri", destra: true, spentaDiSerie: true },
       margini && { chiave: "quotaComuni", etichetta: "Quota costi comuni", destra: true, spentaDiSerie: true },
-      margini && { chiave: "margine", etichetta: "Margine", destra: true },
-      margini && { chiave: "marginePct", etichetta: "Margine %", destra: true },
+      margini && { chiave: "margine", etichetta: "Margine oggi", destra: true },
+      margini && { chiave: "marginePct", etichetta: "Margine oggi %", destra: true },
     ];
     return colonne.filter((c): c is ColonnaUnita => !!c).map((c) => (c.chiave === "pagato" ? { ...c, destra: true } : c));
   }, [tutte, p.importi, p.costi, margini, mqScrivibili]);

@@ -7,6 +7,8 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 // garanzie per gli immobili da costruire, nuove unità in serie, l'unità aperta.
 // Da telefono si guarda il tabellone e si cambia lo stato di vendita, nient'altro.
 import { CaricaFileUnita } from "@/components/orders/generali/unita/CaricaFileUnita";
+import { ConfrontoUnita } from "./ConfrontoUnita";
+import { useGeneralePianoNumeri } from "@/hooks/useGeneralePiano";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { IntestazioneScheda } from "../design/ElementiScheda";
@@ -47,6 +49,14 @@ function conValoriInEvidenza(frase: string, pezzi: Record<string, ReactNode>): R
   });
 }
 
+function ConfrontoPiano({ riepilogo, ...props }: Pick<PropsScheda, "riepilogo"> & Pick<React.ComponentProps<typeof ConfrontoUnita>, "unita" | "conti">) {
+  const { piano, inVista, isLoading, isError, refetch } = useGeneralePianoNumeri(riepilogo);
+  if (isLoading) return <Skeleton className="h-48" />;
+  if (isError) return <div role="alert">Piano non disponibile. <Button onClick={() => void refetch()}>Riprova</Button></div>;
+  return <ConfrontoUnita {...props} budget={piano?.confronto.totali.costi.stima ?? null}
+    origine={inVista ? `Piano v${inVista.numero} · ${inVista.stato} · Stima finale` : "Piano non disponibile"} />;
+}
+
 const RIGHE_UNITA = [24, 48, 96];
 /** Fin qui il tabellone non va a pagine: tutte le caselle in una schermata. */
 const TABELLONE_SENZA_PAGINE = 120;
@@ -73,7 +83,7 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
   const { data: e, isLoading, isError, refetch } = useUnitaGenerale(generaleId);
   // «incassi» (07/12/2026): tutti i pagamenti delle unità in una tabella, anche dal telefono.
   const vistaChiesta = parametri.get("vista-unita");
-  const preferenzaVista = useVistaUnita(vistaChiesta);
+  const preferenzaVista = useVistaUnita(vistaChiesta, (e?.unita.filter(u => !u.divisaIl).length ?? 0) > 12);
   const vista = preferenzaVista.vista === "incassi" ? "incassi" : !telefono && preferenzaVista.vista === "tabella" ? "tabella" : "tabellone";
   const setVista = (scelta: string) => {
     const nuova = scelta === "tabella" || scelta === "incassi" ? scelta : "tabellone";
@@ -92,6 +102,7 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
   const [schedaUnita, setSchedaUnita] = useState("vendita");
   const [serie, setSerie] = useState(false);
   const [caricaFile, setCaricaFile] = useState(false);
+  const [confronta, setConfronta] = useState(false);
   const [riordina, setRiordina] = useState(false);
 
   const criterio = useCriterioRipartizione(riepilogo.generale.id);
@@ -155,7 +166,7 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
   // su Via Callimaco 28 due unità da 300 mila euro finivano a pagina 2 dietro 19 posti auto.
   // Gli incassi stanno su una pagina sola: è la tabella che li ordina, non le pagine delle unità.
   const tabelloneIntero = vista === "incassi" || (vista !== "tabella" && ordinate.length <= TABELLONE_SENZA_PAGINE);
-  const righePerPagina = tabelloneIntero ? Math.max(1, ordinate.length) : RIGHE_UNITA.includes(dimensione) ? dimensione : RIGHE_UNITA[0];
+  const righePerPagina = tabelloneIntero ? Math.max(1, ordinate.length) : RIGHE_UNITA.includes(dimensione) ? dimensione : ordinate.length > 24 && ordinate.length <= 48 ? 48 : RIGHE_UNITA[0];
   const pagine = Math.max(1, Math.ceil(ordinate.length / righePerPagina));
   const pagina = Math.min(pagine, paginaRegistro(parametri.get("pagina-unita")));
   const elencoInVista = { ...e, unita: ordinate.slice((pagina - 1) * righePerPagina, pagina * righePerPagina) };
@@ -243,7 +254,10 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
               </ToggleGroup>
               <BottoneListino generaleId={generaleId} operazione={riepilogo.generale.nome} unita={e.unita} vedeImporti={e.permessi.importi} />
               {gestisci && vive.length > 1 && (
-                <Button size="sm" variant={riordina ? "secondary" : "outline"} onClick={() => setRiordina((r) => !r)} aria-pressed={riordina}>
+                <Button size="sm" variant={riordina ? "secondary" : "outline"} onClick={() => {
+                  if (!riordina && ordinamento) aggiornaFiltro({ "ordina-unita": "", "pagina-unita": "" });
+                  setRiordina((r) => !r);
+                }} aria-pressed={riordina}>
                   <ArrowUpDown className="mr-1.5 h-3.5 w-3.5" /> {t("Riordina")}
                 </Button>
               )}
@@ -260,6 +274,18 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
               )}
             </div>
           )}
+        </div>
+      )}
+
+      {!vuota && e.permessi.margini && e.permessi.importi && riepilogo.permessi.margini && conti.costiComuni != null && (
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <Button size="sm" variant="outline" aria-expanded={confronta} onClick={() => setConfronta(x => !x)}>
+              {confronta ? "Chiudi confronto" : "Confronta costi, margini e IVA"}
+            </Button>
+            <span className="text-muted-foreground">Margine oggi = prezzo netto con varianti − costi attribuiti finora. Restano esclusi i lavori a finire.</span>
+          </div>
+          {confronta && <ConfrontoPiano key={generaleId} riepilogo={riepilogo} unita={[...vive].sort(confrontaUnita)} conti={conti} />}
         </div>
       )}
 

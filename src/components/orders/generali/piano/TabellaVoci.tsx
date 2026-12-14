@@ -337,6 +337,11 @@ export function TabellaVoci(p: PropsTabellaVoci) {
           ? "lavori"
           : "vendite"
         : "altri_costi");
+    if (tipo === "costo") {
+      const chiave = `costo:${cat}`;
+      setAperti(x => ({ ...x, [chiave]: true }));
+      setConVuote(x => ({ ...x, [chiave]: true }));
+    }
     aggiungi.mutate(
       [
         {
@@ -367,6 +372,17 @@ export function TabellaVoci(p: PropsTabellaVoci) {
           className="px-3 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground"
         >
           {tipo === "ricavo" ? tr("Ricavi") : tr("Costi")}
+          {modificabile && tipo === "costo" && (
+            <select className="ml-3 max-w-56 rounded border bg-background p-1 text-xs font-normal normal-case" aria-label="Aggiungi costo per categoria"
+              disabled={aggiungi.isPending} value="" onChange={e => {
+                const categoria = CATEGORIE_COSTO.find(c => c === e.target.value);
+                if (categoria) nuovaVoce("costo", categoria);
+              }}>
+              <option value="" disabled>+ Aggiungi per categoria</option>
+              {CATEGORIE_COSTO.filter(c => !p.categorieFiltrate?.length || p.categorieFiltrate.includes(c)).map(c =>
+                <option key={c} value={c}>{tr(nomeCategoria(c))}</option>)}
+            </select>
+          )}
         </th>
       </tr>
       {righe.length === 0 && (
@@ -409,6 +425,16 @@ export function TabellaVoci(p: PropsTabellaVoci) {
               vis={vis}
               tipo={tipo}
             />
+          ),
+          aperto && modificabile && tipo === "costo" && CATEGORIE_COSTO.some(c => c === g.categoria) && (
+            <tr key={`aggiunta:${chiave}`}>
+              <td colSpan={colonne}>
+                <Button type="button" size="sm" variant="ghost" disabled={aggiungi.isPending}
+                  onClick={() => nuovaVoce("costo", g.categoria as CategoriaPiano)}>
+                  <Plus className="mr-1 size-4" /> {tr("Aggiungi voce in {categoria}", { categoria: nomeCategoria(g.categoria) })}
+                </Button>
+              </td>
+            </tr>
           ),
           ...(aperto ? ordinaVoci(g.piene).map((r) => riga(r)) : []),
           aperto && g.vuote.length > 0 && (
