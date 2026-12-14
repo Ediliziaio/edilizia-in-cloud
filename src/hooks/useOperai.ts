@@ -494,6 +494,8 @@ export interface CostoPersona {
   costo_orario: number | null;
   costo_orario_scritto: number | null;
   stipendio_lordo: number | null;
+  /** Netto in busta di un mese, solo informativo: non entra nel costo. Null = non indicato. */
+  stipendio_netto?: number | null;
   ore_mese: number | null;
   /** INPS scritto sulla persona; null = vale quello del tipo. */
   contributi_percento: number | null;
@@ -552,7 +554,7 @@ export function useSalvaCostoPersona(profiloId: string) {
       if (readError) throw new Error("Salvataggio inviato, ma la conferma non è disponibile. Ricarica il costo prima di riprovare.");
       const saved = response as unknown as CostoPersona | null;
       if (!saved?.ha_scheda_costo) throw new Error("Costo non confermato: ricarica la scheda.");
-      const fields = { costo_orario: "costo_orario_scritto", stipendio_lordo: "stipendio_lordo", ore_mese: "ore_mese", contributi_percento: "contributi_percento" } as const;
+      const fields = { costo_orario: "costo_orario_scritto", stipendio_lordo: "stipendio_lordo", ore_mese: "ore_mese", contributi_percento: "contributi_percento", netto_mese: "stipendio_netto" } as const;
       for (const key of Object.keys(dati) as (keyof HrCostSaveDraft)[]) {
         if (key === "decorrenza") continue;
         const expected = dati[key] ? parseHrCostAmount(dati[key]!) : null;
@@ -560,7 +562,8 @@ export function useSalvaCostoPersona(profiloId: string) {
         if (!Object.prototype.hasOwnProperty.call(saved, fields[key])) throw new Error("Conferma incompleta: ricarica il costo prima di riprovare.");
         // Costo orario a zero o vuoto, e INPS vuoto (vale quello del tipo): si rilegge vuoto.
         const clearedRate = (key === "costo_orario" && (expected == null || expected === 0))
-          || (key === "contributi_percento" && expected == null);
+          || (key === "contributi_percento" && expected == null)
+          || (key === "netto_mese" && !expected);
         if (clearedRate ? actual != null : Number(actual) !== expected || actual == null) throw new Error("Il costo riletto non corrisponde ai dati inviati: verifica la scheda prima di riprovare.");
       }
       return { saved, companyId, profiloId };
