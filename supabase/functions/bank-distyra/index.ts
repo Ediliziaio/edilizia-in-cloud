@@ -234,6 +234,14 @@ serveConMetricheRapida("bank-distyra", async (req) => {
       if (!conn) return errorResponse("Collegamento non trovato", 404, corsH);
 
       if (!conn.auth_state) return errorResponse("Riferimento bancario mancante", 409, corsH);
+      // Mai registrare URL, riferimenti del provider, nomi o dati dei conti.
+      const trace = (stage: string) => {
+        if (azione !== "finalize") return;
+        console.info(JSON.stringify({event:"distyra_finalize",stage,connection_id:conn.id,
+          source:["redirect","session"].includes(corpo.return_source) ? corpo.return_source : "manual",
+          attempt:[1,2,3,4].includes(corpo.attempt) ? corpo.attempt : 1}));
+      };
+      trace("started");
       const old = conn.provider_connection_id;
       const scope = {company_id:companyId, connection_id:conn.id, provider_id:old};
       const {data: previous,error: readError} = old ? await admin.from("distyra_renewals")
@@ -281,6 +289,7 @@ serveConMetricheRapida("bank-distyra", async (req) => {
           error:"Rinnovo non confermato. Verifica di aver scelto la stessa banca e riprova con Aggiorna movimenti."},409,corsH);
       } else if (corpo.renewal===true) return errorResponse("Nessun rinnovo in corso. Controlla lo stato del collegamento.",409,corsH);
       const { attiva: mia, nome } = await cercaConsenso(conn.auth_state, conn.provider_connection_id);
+      trace(mia ? "provider_active" : nome ? "provider_not_active" : "no_named_match");
       if (!mia && nome) {
         const {error} = await admin.from("bank_connections").update({institution_name:nome})
           .eq("company_id",companyId).eq("id",conn.id).eq("status","pending").neq("institution_name",nome);
@@ -333,6 +342,7 @@ serveConMetricheRapida("bank-distyra", async (req) => {
         institution_country: testo(mia.country), accounts_count: quanti,
       }).eq("id", conn.id).eq("company_id",companyId).eq("provider_connection_id",mia.id).neq("status","disconnected").select("id").single();
       if (updateError) throw new Error("Conti salvati, ma il collegamento non è stato aggiornato. Riprova senza ricollegare.");
+      trace("accounts_saved");
       return jsonResponse({ ok: true, conti: quanti, connection_id: conn.id }, 200, corsH);
     }
 
@@ -541,7 +551,7 @@ serveConMetricheRapida("bank-distyra", async (req) => {
       return jsonResponse({ ok: true }, 200, corsH);
     }
 
-    return errorResponse("Azione sconosciuta: usa start-link, finalize, sync, discard-attempt o disconnect", 400, corsH);
+    return errorResponse("Azione sconosciuta: usa start-link, renew, finalize, sync, discard-attempt o disconnect", 400, corsH);
   } catch (e) {
     if(scheduledRun) {
       const message=e instanceof Error?e.message:"Aggiornamento non riuscito";

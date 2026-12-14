@@ -67,7 +67,7 @@ it("recupera nella stessa scheda il tentativo dell'azienda anche se manca dy",as
   results(3);
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/azienda/tesoreria"]}><Root /></MemoryRouter></QueryClientProvider>);
   await waitFor(()=>expect(state.toast.success).toHaveBeenCalled());
-  expect(state.invoke.mock.calls[0][1].body).toMatchObject({action:"finalize",connection_id:"tentativo"});
+  expect(state.invoke.mock.calls[0][1].body).toMatchObject({action:"finalize",return_source:"session",connection_id:"tentativo"});
   expect(sessionStorage.getItem("distyra:"+state.company)).toBeNull();
 });
 it("riprova il consenso in attesa e sincronizza una sola volta",async()=>{
@@ -75,6 +75,7 @@ it("riprova il consenso in attesa e sincronizza una sola volta",async()=>{
   state.invoke.mockResolvedValueOnce({error:{context:Response.json({code:"consenso_in_attesa",error:"Attesa"},{status:409})}});
   mount();
   await waitFor(()=>expect(state.toast.success).toHaveBeenCalled(),{timeout:4000});
+  expect(state.invoke.mock.calls[1][1].body).toMatchObject({attempt:2,return_source:"redirect"});
   expect(state.invoke.mock.calls.map(([,o])=>o.body.action)).toEqual(["finalize","finalize","sync"]);
 });
 

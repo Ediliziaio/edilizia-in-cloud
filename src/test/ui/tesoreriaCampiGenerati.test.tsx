@@ -48,3 +48,16 @@ it("propaga il fallimento del ricalcolo lato database e non scrive il saldo calc
   await act(async () => { await expect(result.current.updateAccount.mutateAsync({ id: "cassa", opening_balance: 10 })).rejects.toThrow("Lettura fallita"); });
   expect(db.writes).toEqual([{method:"update",value:{opening_balance:10}}]);
 });
+
+it("modificare la causale mantiene origine e riferimento dell'importazione",async()=>{
+ const {result}=open();
+ await act(async()=>{await result.current.upsertTx.mutateAsync({...tx,id:"id",description:"Nuova causale"});});
+ expect(db.writes[0].value).not.toHaveProperty("external_transaction_id");
+ expect(db.writes[0].value).not.toHaveProperty("source");
+});
+it("un riferimento ripetuto nello stesso file viene importato una sola volta",async()=>{
+ const {result}=open();
+ const row={...tx,external_transaction_id:"bank-1"};
+ await act(async()=>{expect(await result.current.bulkInsert.mutateAsync({account_id:"cassa",rows:[row,row],source:"import_csv"})).toEqual({inserted:1,skipped:1});});
+ expect(db.writes[0].value).toHaveLength(1);
+});

@@ -58,7 +58,7 @@ export function useDistyraReturn(companyId: string | null | undefined, onChanged
           if (pausa) await new Promise(resolve=>setTimeout(resolve,pausa));
           if (azienda.current!==companyId) return;
           try {
-            conti = await invokeDistyra(companyId, {action:"finalize", ...(renewal ? {renewal:true}:{}), ...(esplicito && rif ? {state:rif}:{connection_id:id})});
+            conti = await invokeDistyra(companyId, {action:"finalize", return_source:esplicito && rif ? "redirect":"session", attempt:[0,1500,3500,7000].indexOf(pausa)+1, ...(renewal ? {renewal:true}:{}), ...(esplicito && rif ? {state:rif}:{connection_id:id})});
             break;
           } catch (e) {
             if (!(e instanceof ConsensoInAttesa) || pausa===7000) throw e;
