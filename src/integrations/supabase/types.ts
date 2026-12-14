@@ -45658,6 +45658,7 @@ export type Database = {
       }
       email_campaigns: {
         Row: {
+          attachment_manifest: Json
           ab_html_content_b: string | null
           ab_split_percent: number | null
           ab_subject_b: string | null
@@ -45698,6 +45699,7 @@ export type Database = {
           utm_tracking: boolean
         }
         Insert: {
+          attachment_manifest?: Json
           ab_html_content_b?: string | null
           ab_split_percent?: number | null
           ab_subject_b?: string | null
@@ -45738,6 +45740,7 @@ export type Database = {
           utm_tracking?: boolean
         }
         Update: {
+          attachment_manifest?: Json
           ab_html_content_b?: string | null
           ab_split_percent?: number | null
           ab_subject_b?: string | null

@@ -189,6 +189,7 @@ export function EmailCampaignsTab() {
         folder_id: campaign.folder_id,
         json_content: campaign.json_content,
         // Advanced settings (Bug 4 fix)
+        attachment_manifest: campaign.attachment_manifest ?? [],
         segment_json: campaign.segment_json,
         recipient_filter: campaign.recipient_filter ?? {},
         ab_html_content_b: campaign.ab_html_content_b ?? null,

@@ -1,3 +1,4 @@
+import { campaignAttachments } from "../_shared/campaignAttachments.ts";
 import { campaignCost } from "../_shared/campaignCost.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendViaProviderWithFailover, loadProviderSettings, sanitizeFromName } from "../_shared/emailProvider.ts";
@@ -18,7 +19,7 @@ import { getCorsHeaders } from "../_shared/headers.ts";
 import { loadContactCustomFieldResolver, applyContactCustomFields } from "../_shared/contactCustomFields.ts";
 import { appendTrackingSig, trackingSigSuffix } from "../_shared/emailTrackingSignature.ts";
 
-import { readAudience, sentIds, linkEmail, personalizeBody, htmlValue } from "./policy.ts";
+import { stillEligible, readAudience, sentIds, linkEmail, personalizeBody, htmlValue } from "./policy.ts";
 
 function dedupeContactsByEmail<T extends { email?: string | null }>(contacts: T[]): T[] {
   const seen = new Set<string>();
@@ -349,6 +350,7 @@ Deno.serve(async (req) => {
       .update({ status: "sending", sent_at: new Date().toISOString() })
       .eq("id", campaignId)
       .eq("status", campaign.status)
+      .eq("updated_at", campaign.updated_at)
       .select("id")
       .maybeSingle();
     if (sendingLockError) {
@@ -420,8 +422,14 @@ Deno.serve(async (req) => {
       adminClient,
       rawRecipients.map((c: any) => c.email),
       companyId,
-      "marketing",
-    );
+      "marketing", true,
+    ).catch(() => null);
+    if (!suppressedEmails) {
+      await adminClient.from("email_campaigns").update({status:"failed"})
+        .eq("company_id",companyId).eq("id",campaignId).eq("status","sending");
+      return Response.json({error:"Elenco esclusioni non disponibile. Invio interrotto."},
+        {status:503,headers:getCorsHeaders(req)});
+    }
     let recipients = rawRecipients.filter((c: any) => !suppressedEmails.has(normalizeEmailAddress(c.email)));
 
     // Idempotenza best-effort: se una funzione viene ritentata dopo timeout,
@@ -587,6 +595,16 @@ Deno.serve(async (req) => {
     );
 
     // Send emails in parallel batches (BUG-08: was 5, increased to avoid timeout on large lists)
+    const downloadedFiles = await campaignAttachments(campaign.company_id, campaign.attachment_manifest, async key => {
+      const { data,error } = await adminClient.storage.from("campaign-attachments").download(key);
+      if (error) throw error;
+      return data;
+    }).catch(() => null);
+    if (!downloadedFiles) {
+      await adminClient.from("email_campaigns").update({status:"failed"}).eq("id",campaignId).eq("company_id",companyId);
+      return Response.json({error:"Verifica gli allegati prima di riprovare"},{status:409,headers:getCorsHeaders(req)});
+    }
+    const attachments = downloadedFiles;
     const emailCost = pricing.total;
     if (emailCost > 0) {
       try {
@@ -604,7 +622,9 @@ Deno.serve(async (req) => {
       }
     }
 
-    const BATCH_SIZE = Math.max(1, Math.min(Number(Deno.env.get("EMAIL_MARKETING_BATCH_SIZE") || 50), 100));
+    const bytesPerSend = attachments.reduce((sum,file)=>sum+file.content.length,0);
+    const capacity = bytesPerSend ? Math.floor(8*1024*1024/bytesPerSend) : 100;
+    const BATCH_SIZE = Math.max(1, Math.min(Math.floor(Number(Deno.env.get("EMAIL_MARKETING_BATCH_SIZE")) || 50), 100, capacity));
 
     async function sendToContact(contact: any, abVariant?: string) {
       let claimedOutbox: { id: string | null; attempts: number; maxAttempts: number } | null = null;
@@ -685,6 +705,7 @@ Deno.serve(async (req) => {
           to: [contact.email],
           subject: emailSubject,
           html,
+          attachments,
           headers,
         }, {
           domain: providerDomainForCampaign ?? customDomainForCampaign ?? settings.domain,
@@ -788,27 +809,37 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Send variant A
-    for (let i = 0; i < recipientsA.length; i += BATCH_SIZE) {
-      const batch = recipientsA.slice(i, i + BATCH_SIZE);
-      const results = await Promise.all(batch.map((c) => sendToContact(c, isAbTest ? "A" : undefined)));
-      for (const ok of results) {
-        if (ok) sentCount++;
-        else failedCount++;
+    // Refresh permissions in bulk before each dispatch, including delayed resends.
+    let excluded = 0;
+    let interrupted = false;
+    for (const [group, variant] of [[recipientsA, isAbTest ? "A" : undefined], [recipientsB,"B"]] as const) {
+      for (let i=0; i<group.length; i+=BATCH_SIZE) {
+        const batch = group.slice(i, i+BATCH_SIZE);
+        const allowed = await Promise.all([
+          adminClient.from("marketing_contacts").select("id,email")
+            .eq("company_id",companyId).in("id",batch.map(c=>c.id))
+            .eq("unsubscribed",false).not("optout_email","is",true),
+          getSuppressedEmailMap(adminClient,batch.map(c=>c.email),companyId,"marketing",true),
+        ]).then(([fresh,blocked])=>{
+          if (fresh.error || !fresh.data) return null;
+          return stillEligible(batch,fresh.data,blocked);
+        }).catch(()=>null);
+        if (!allowed) {
+          interrupted=true;
+          failedCount=recipients.length-(sentCount-alreadySentCount)-excluded;
+          break;
+        }
+        excluded+=batch.length-allowed.length;
+        const results=await Promise.all(allowed.map(c=>sendToContact(c,variant)));
+        for(const ok of results) {
+          if(ok) sentCount++;
+          else failedCount++;
+        }
       }
+      if(interrupted) break;
     }
 
-    // Send variant B
-    for (let i = 0; i < recipientsB.length; i += BATCH_SIZE) {
-      const batch = recipientsB.slice(i, i + BATCH_SIZE);
-      const results = await Promise.all(batch.map((c) => sendToContact(c, "B")));
-      for (const ok of results) {
-        if (ok) sentCount++;
-        else failedCount++;
-      }
-    }
-
-    const failedRefund = pricing.refund(failedCount);
+    const failedRefund = pricing.refund(failedCount + excluded);
     let refundedFailedCost = 0;
     if (failedRefund > 0) {
       await addEmailCredits(companyId, failedRefund, "refund", {
@@ -826,17 +857,20 @@ Deno.serve(async (req) => {
     await adminClient
       .from("email_campaigns")
       .update({
-        status: failedCount === recipients.length && alreadySentCount === 0 ? "failed" : "sent",
+        status: interrupted || !sentCount ? "failed" : "sent",
         sent_count: sentCount,
         failed_count: failedCount,
         credits_used: Math.max(0, emailCost - refundedFailedCost),
         completed_at: new Date().toISOString(),
-        total_recipients: recipients.length + alreadySentCount,
+        total_recipients: recipients.length + alreadySentCount - excluded,
       })
       .eq("id", campaignId);
 
     return new Response(
-      JSON.stringify({ success: true, sent: sentCount, failed: failedCount, total: recipients.length + alreadySentCount }),
+      JSON.stringify({ success: !interrupted && sentCount > 0, sent: sentCount, failed: failedCount, excluded,
+        total: recipients.length + alreadySentCount - excluded,
+        error: interrupted ? "Invio interrotto durante il controllo delle esclusioni" :
+          !sentCount ? "Nessuna email inviata" : undefined }),
       { status: 200, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } }
     );
   } catch (err: any) {

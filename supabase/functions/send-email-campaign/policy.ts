@@ -102,3 +102,18 @@ export function personalizeBody(
     },
   );
 }
+
+// Recheck both the original contact and its address. Never redirect a queued
+// personal offer to a different address when the CRM record changes.
+export function stillEligible<T extends { id: string; email: string }>(
+  batch: T[],
+  optedIn: { id: string; email: string | null }[],
+  blocked: ReadonlyMap<string, unknown>,
+): T[] {
+  const valid = new Map(
+    optedIn.map((row) => [row.id, row.email?.trim().toLowerCase()]),
+  );
+  return batch.filter((row) =>
+    valid.get(row.id) === row.email && !blocked.has(row.email)
+  );
+}

@@ -1,3 +1,5 @@
+import { readAudience } from "../../../../supabase/functions/send-email-campaign/policy";
+import { checkFiles, fileDigest, filePath, readFiles, type CampaignFile } from "../../../../supabase/functions/_shared/campaignAttachments";
 import { campaignCost } from "../../../../supabase/functions/_shared/campaignCost";
 import type { Tables, TablesUpdate } from "@/integrations/supabase/types";
 import { useState, useRef } from "react";
@@ -64,7 +66,7 @@ const isFutureDatetime = (value: string) => {
   return !!iso && new Date(iso).getTime() > Date.now();
 };
 const hasUnsubscribeToken = (html?: string | null) => /\{\{\s*unsubscribe_url\s*\}\}/.test(html || "");
-const sanitizeFileName = (name: string) => name.replace(/[^a-zA-Z0-9._-]/g, "_");
+
 
 export default function CampaignSendSettings() {
   const { id } = useParams();
@@ -99,6 +101,7 @@ export default function CampaignSendSettings() {
 }
 
 function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
+  const version = useRef(campaign.updated_at);
   const raw = campaign.segment_json;
   const seg = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : null;
   const tr = useT();
@@ -130,7 +133,8 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
   const [confirmSendOpen, setConfirmSendOpen] = useState(false);
 
   // New state for 3 features
-  const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
+  const [attachedFiles, setAttachedFiles] = useState<(File | CampaignFile)[]>(() => readFiles(campaign.attachment_manifest));
+  const [filesDirty, setFilesDirty] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("desktop");
   const [testEmailOpen, setTestEmailOpen] = useState(false);
@@ -145,7 +149,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
 
   const emptySegment = recipientMode === "segment" && !segmentTags.length && !segmentSource && !segmentContactType;
   const { data: estimate, isError: countError, refetch: retryCount, isFetching: counting } = useQuery({
-    queryKey: ["recipient-count", company?.id, recipientMode, segmentTags, segmentSource, segmentContactType],
+    queryKey: ["recipient-count", company?.id, campaign.id, campaign.recipient_filter, recipientMode, segmentTags, segmentSource, segmentContactType],
     enabled: !!company?.id && !emptySegment,
     queryFn: async () => {
       let query = (supabase
@@ -163,6 +167,8 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
         if (segmentContactType) query = query.eq("contact_type", segmentContactType);
       }
 
+      const filter = readAudience(campaign.recipient_filter, true);
+      if (filter.tags?.length) query = query.overlaps("tags", filter.tags);
       const { count, error } = await query;
       if (error) throw error;
       return count || 0;
@@ -183,16 +189,28 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
   const pricing = quota.isError ? null : campaignCost(quota.data, company?.id ?? "", recipientCount);
   const money = (n: number) => n.toLocaleString(intlCampo(), {style:"currency",currency:"EUR",maximumFractionDigits:6});
 
-  // Upload attached files to storage
+  // Upload before scheduling. Reusing the same immutable object makes a retry safe.
   const uploadFiles = async () => {
-    if (!attachedFiles.length || !id) return;
+    if (!company?.id) throw new Error("Azienda non disponibile");
+    checkFiles(attachedFiles);
+    const manifest: CampaignFile[] = [];
     for (const file of attachedFiles) {
-      const path = `${id}/${Date.now()}_${sanitizeFileName(file.name)}`;
-      const { error } = await supabase.storage
-        .from("campaign-attachments")
-        .upload(path, file);
-      if (error) throw new Error(`Upload fallito: ${file.name}`);
+      if ("digest" in file) {
+        manifest.push(file);
+        continue;
+      }
+      const entry = {name:file.name,size:file.size,digest:await fileDigest(await file.arrayBuffer())};
+      const bucket = supabase.storage.from("campaign-attachments");
+      const key = filePath(company.id,entry);
+      const {error} = await bucket.upload(key, file, {upsert:false});
+      if (error) {
+        const {data} = await bucket.download(key);
+        if (!data || data.size !== file.size || await fileDigest(await data.arrayBuffer()) !== entry.digest)
+          throw new Error("Upload fallito: " + file.name);
+      }
+      manifest.push(entry);
     }
+    return manifest;
   };
 
   const buildSegmentJson = () => {
@@ -207,7 +225,9 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
   const saveMut = useMutation({
     mutationFn: async () => {
       if (!company?.id) throw new Error("Azienda non disponibile");
+      const manifest = await uploadFiles();
       const payload: TablesUpdate<"email_campaigns"> = {
+        attachment_manifest: manifest,
         sender_name: senderName || null,
         sender_email: senderEmail || null,
         subject,
@@ -225,20 +245,23 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
         ab_winner_criteria: abTestEnabled ? abWinnerCriteria : "open_rate",
         ab_test_duration_hours: abTestEnabled ? abTestDurationHours : 4,
       };
-      const { error } = await supabase
+      const { data: saved, error } = await supabase
         .from("email_campaigns")
         .update(payload)
         .eq("id", id!)
         .eq("company_id", company.id)
+        .eq("updated_at", version.current)
         .eq("status", campaign.status)
         .in("status", ["draft", "scheduled", "failed"])
-        .select("id").single();
+        .select("id,updated_at").single();
       if (error) throw error;
-      await uploadFiles();
+      version.current = saved.updated_at;
+      setAttachedFiles(manifest);
+      setFilesDirty(false);
     },
     onSuccess: () => {
       toast.success(tr("Impostazioni salvate"));
-      setAttachedFiles([]);
+
       qc.invalidateQueries({ queryKey: queryKeys.emailCampaigns.all });
       qc.invalidateQueries({queryKey:queryKeys.campaignEditor.sendSettings(id)});
       qc.invalidateQueries({ queryKey: ["campaign-editor", id] });
@@ -260,7 +283,9 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
       if (abTestEnabled && !abSubjectB?.trim()) throw new Error("Oggetto variante B obbligatorio per A/B test");
 
       // Save settings first
+      const manifest = await uploadFiles();
       const payload: TablesUpdate<"email_campaigns"> = {
+        attachment_manifest: manifest,
         sender_name: senderName || null,
         sender_email: senderEmail,
         subject,
@@ -279,16 +304,19 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
         ab_winner_criteria: abTestEnabled ? abWinnerCriteria : "open_rate",
         ab_test_duration_hours: abTestEnabled ? abTestDurationHours : 4,
       };
-      const { error: saveError } = await supabase
+      const { data: saved, error: saveError } = await supabase
         .from("email_campaigns")
         .update(payload)
         .eq("id", id!)
         .eq("company_id", company.id)
+        .eq("updated_at", version.current)
         .eq("status", campaign.status)
         .in("status", ["draft", "scheduled", "failed"])
-        .select("id").single();
+        .select("id,updated_at").single();
       if (saveError) throw saveError;
-      await uploadFiles();
+      version.current = saved.updated_at;
+      setAttachedFiles(manifest);
+      setFilesDirty(false);
 
       if (sendMode === "scheduled") {
         return { scheduled: true, sent: 0, failed: 0 };
@@ -325,6 +353,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
 
   const testEmailMut = useMutation({
     mutationFn: async () => {
+      if (filesDirty) throw new Error("Salva gli allegati prima di inviare la prova.");
       if (!isValidEmail(testEmailAddress)) throw new Error("Inserisci un indirizzo email valido");
       const { data, error } = await supabase.functions.invoke("send-test-email", {
         body: { to: testEmailAddress, campaignId: id },
@@ -344,11 +373,19 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
 
   const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    setAttachedFiles((prev) => [...prev, ...files]);
     e.target.value = "";
+    if (!files.length) return;
+    try {
+      checkFiles([...attachedFiles,...files]);
+      setAttachedFiles([...attachedFiles,...files]);
+      setFilesDirty(true);
+    } catch (error) {
+      if (error instanceof Error) toast.error(error.message);
+    }
   };
 
   const removeFile = (index: number) => {
+    setFilesDirty(true);
     setAttachedFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
@@ -374,13 +411,13 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
           <ArrowLeft className="h-4 w-4 mr-1" /> {tr("Torna al builder")}
         </Button>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => saveMut.mutate()} disabled={saveMut.isPending}>
+          <Button variant="outline" size="sm" onClick={() => saveMut.mutate()} disabled={saveMut.isPending || sendMut.isPending}>
             {saveMut.isPending ? tr("Salvataggio...") : tr("Salva")}
           </Button>
           {/* disabilitato anche su campagne già inviate/in invio: il server
               rifiuta comunque (409), ma la UI non deve invitare al doppio invio */}
           <Button size="sm" onClick={() => setConfirmSendOpen(true)}
-            disabled={sendMut.isPending || missingCount > 0 || ["sending", "sent", "completed"].includes(campaign?.status ?? "")}
+            disabled={saveMut.isPending || sendMut.isPending || missingCount > 0 || ["sending", "sent", "completed"].includes(campaign?.status ?? "")}
             title={["sending", "sent", "completed"].includes(campaign?.status ?? "") ? tr("Campagna già inviata o in invio — duplicala per rispedirla") : undefined}>
             <Send className="h-4 w-4 mr-1" />
             {sendMut.isPending ? tr("Invio...") : campaign?.status === "sent" || campaign?.status === "completed" ? tr("Già inviata") : campaign?.status === "sending" ? tr("In invio…") : tr("Rivedi e invia")}
@@ -411,13 +448,13 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                   className="hidden"
                   onChange={handleFilesSelected}
                 />
-                <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
+                <Button variant="outline" size="sm" disabled={saveMut.isPending || sendMut.isPending} onClick={() => fileInputRef.current?.click()}>
                   <Paperclip className="h-4 w-4 mr-1" /> {tr("Allega file")}
                 </Button>
               </div>
             </div>
 
-            {/* Attached files chips */}
+            <p className="text-xs text-muted-foreground">PDF, PNG, JPG, XLSX · {attachedFiles.length}/10 · {(attachedFiles.reduce((sum,file)=>sum+file.size,0)/1048576).toLocaleString(intlCampo(),{maximumFractionDigits:2})}/5 MB {filesDirty && tr("● Modifiche non salvate")}</p>
             {attachedFiles.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {attachedFiles.map((file, i) => (
@@ -426,10 +463,10 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                     className="inline-flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-xs text-foreground"
                   >
                     <Paperclip className="h-3 w-3" />
-                    {file.name}
+                    {file.name} · {Math.ceil(file.size/1024)} KB
                     <button
                       type="button"
-                      onClick={() => removeFile(i)}
+                      disabled={saveMut.isPending || sendMut.isPending} aria-label={tr("Rimuovi") + " " + file.name} onClick={() => removeFile(i)}
                       className="ml-1 rounded-full hover:bg-destructive/20 p-0.5"
                     >
                       <X className="h-3 w-3" />
