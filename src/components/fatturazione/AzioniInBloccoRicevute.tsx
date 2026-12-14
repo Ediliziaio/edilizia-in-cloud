@@ -54,7 +54,8 @@ const confermaMezzi = async (fatturaId: string, companyId: string): Promise<numb
 
 const fatture = (n: number, t: (testo: string, valori?: Record<string, string | number>) => string) => t(n === 1 ? "{n} fattura" : "{n} fatture", { n });
 
-export function AzioniInBloccoRicevute({ companyId, righe, filtrate, onSelezionaTutte, onSvuota }: {
+export function AzioniInBloccoRicevute({ metodoAddebito, companyId, righe, filtrate, onSelezionaTutte, onSvuota }: {
+  metodoAddebito?: "rid" | "carta" | null;
   companyId: string;
   righe: RicevutaInBlocco[];
   /** Quante fatture mostra l'elenco con i filtri di adesso. */
@@ -91,7 +92,7 @@ export function AzioniInBloccoRicevute({ companyId, righe, filtrate, onSeleziona
   };
 
   const apri = (a: AzioneRicevute) => {
-    setFallite([]); setCommessa(undefined); setModoData("data"); setData(oggi()); setMetodo("bonifico"); setConto(""); setAzione(a);
+    setFallite([]); setCommessa(undefined); setModoData(metodoAddebito ? "scadenza" : "data"); setData(oggi()); setMetodo(metodoAddebito ?? "bonifico"); setConto(""); setAzione(a);
   };
 
   const lavoro = (a: AzioneRicevute, annullamenti: Map<string, string>) => async (r: RicevutaInBlocco): Promise<void> => {

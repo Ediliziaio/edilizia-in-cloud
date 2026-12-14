@@ -73,3 +73,21 @@ it("un piano incoerente esclude le due marcature di saldo senza impedire l'esame
   expect(motivoEsclusione("da_pagare",{...f,pagataIl:"2026-03-01"})).toMatch(/piano/);
   expect(motivoEsclusione("verificate",f)).toBeNull();
 });
+
+import { verificaAddebito } from "@/lib/fatturazione/addebitiRicevute";
+describe("Proposte SEPA e carte", () => {
+  const rata = { fattura_ricevuta_id: "f1", stato: "da_pagare", scadenza: "2026-10-31", importo: 100 };
+  const saldo = { id: "f1", pagato: 0, residuo: 100, dovuto: 100, rate_totali: 1, rate_pagate: 0, iva_split: 0, stornata: false, pagata_il: null, data_saldo: null };
+  it("propone solo fatture intere senza tracce di pagamento", () => {
+    expect(verificaAddebito([rata],saldo)).toBeNull();
+    expect(verificaAddebito([rata],saldo,"2026-10-31")).toBeTruthy();
+    for (const patch of [{rate_totali:2},{stornata:true},{pagato:10},{residuo:90},{segnata_non_registrata:100}])
+      expect(verificaAddebito([rata],{...saldo,...patch})).toBeTruthy();
+    expect(verificaAddebito([rata],undefined)).toBeTruthy();
+  });
+  it("esclude scadenze distinte e conserva la correzione dei saldi già registrati", () => {
+    const bloccoAddebito = verificaAddebito([rata,{...rata,scadenza:"2026-09-30"}],{...saldo,dovuto:200,residuo:200,rate_totali:2});
+    expect(motivoEsclusione("pagate",riga({bloccoAddebito}))).toBeTruthy();
+    expect(motivoEsclusione("da_pagare",riga({bloccoAddebito,pagataIl:"2026-10-31"}))).toBeNull();
+  });
+});
