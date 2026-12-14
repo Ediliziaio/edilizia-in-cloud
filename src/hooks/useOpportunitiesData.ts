@@ -1036,7 +1036,7 @@ export function useOpportunityNotes(opportunityId: string | null, contactId?: st
         // Fallback: only notes linked to this opportunity
         const { data, error } = await supabase
           .from("marketing_contact_notes")
-          .select("*, profiles:created_by(first_name, last_name)")
+          .select("*, profiles!fk_notes_created_by(first_name, last_name)")
           .eq("company_id", companyId!)
           .eq("opportunity_id", opportunityId!)
           .eq("automatica", false)
@@ -1047,7 +1047,7 @@ export function useOpportunityNotes(opportunityId: string | null, contactId?: st
       // Get all notes for the contact (both generic and opportunity-specific)
       const { data, error } = await supabase
         .from("marketing_contact_notes")
-        .select("*, profiles:created_by(first_name, last_name)")
+        .select("*, profiles!fk_notes_created_by(first_name, last_name)")
         .eq("company_id", companyId!)
         .eq("contact_id", contactId)
         .eq("automatica", false)
@@ -1074,7 +1074,10 @@ export function useAddOpportunityNote() {
       });
       if (error) throw error;
     },
-    onSuccess: () => {
+    onSuccess: (_, { contactId }) => {
+      for (const registro of ["reg-notes", "reg-activities"]) {
+        void queryClient.invalidateQueries({ queryKey: [registro, effectiveCompany?.id, contactId] });
+      }
       queryClient.invalidateQueries({ queryKey: queryKeys.marketingContacts.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.opportunities.all });
       toast.success("Nota aggiunta");
