@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -70,7 +71,7 @@ const conContratto = (): DatiContratto => ({
 const eur = (n: number) => formattaEuroContratto(n).replace(/\s/g, " ");
 
 const disegna = (ui: React.ReactElement, indirizzo = "/azienda/ordini/g?scheda=contratto") =>
-  render(<MemoryRouter initialEntries={[indirizzo]}>{ui}</MemoryRouter>);
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[indirizzo]}>{ui}</MemoryRouter></QueryClientProvider>);
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -139,7 +140,7 @@ describe("la scheda del contratto", () => {
     expect(screen.getByText(eur(35_692.32))).toBeVisible();
     expect(screen.getByRole("link", { name: "O-0025" })).toHaveAttribute("href", "/azienda/ordini/f1");
     expect(screen.getByText(/Ritenuta nel registro/)).toBeVisible();
-    expect(screen.getByRole("button", { name: /Link per il committente/ })).toBeVisible();
+    expect(screen.getByRole("button", { name: /Manda in firma/ })).toBeVisible();
     expect(screen.getByRole("button", { name: /Crea fattura/ })).toBeVisible();
     // Le voci del SAL: colonne a scelta e ordinamento col clic sulla testa.
     expect(screen.getByRole("button", { name: "Colonne" })).toBeVisible();
@@ -151,7 +152,7 @@ describe("la scheda del contratto", () => {
   it("chi non può modificare legge soltanto", () => {
     disegna(<SchedaContratto riepilogo={riepilogo} totali={totali} puoModificare={false} />, "/azienda/ordini/g?scheda=contratto&sezione=sal");
     expect(screen.queryByRole("button", { name: /Nuovo SAL/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Link per il committente/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Manda in firma/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Crea fattura/ })).toBeNull();
     expect(screen.getByRole("button", { name: /Documento/ })).toBeVisible();
   });

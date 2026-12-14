@@ -81,7 +81,8 @@ export function QuadroPrevisionale({ n, etichettaVendita, incassato, budgetParzi
           <span className="quadro-prev-mq">
             {mq.mq.toLocaleString(intlCampo(), { maximumFractionDigits: 0 })} m²
             <span className="quadro-prev-mq-fonte"> · {noteSuperficie(mq)}</span>
-            {superficieAMano && mq.fonte !== "unita" && (
+            {!!mq.unitaSenzaMq && <span> · Superficie parziale, valori al m² sospesi</span>}
+            {superficieAMano && (mq.fonte !== "unita" || !!mq.unitaSenzaMq) && (
               <SuperficieAMano {...superficieAMano} etichetta={t("correggi")} />
             )}
           </span>

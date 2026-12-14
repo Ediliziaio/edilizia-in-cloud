@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { CassaScadenze } from "@/components/orders/generali/piano/CassaScadenze";
 import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
-const m = vi.hoisted(() => ({ incompleta: false }));
+const m = vi.hoisted(() => ({ incompleta: false, compensa: false }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 vi.mock("@/hooks/useCassaOperazione", () => ({
   useCassaOperazione: () => ({
@@ -17,7 +17,10 @@ vi.mock("@/hooks/useCassaOperazione", () => ({
     ],
     previsti: m.incompleta
       ? [{ id: "attesa", date: null as string | null, cents: 5000, direction: "out" }]
-      : [],
+      : m.compensa ? [
+        { id: "in", date: "2026-11-18", cents: 8000, direction: "in" },
+        { id: "out", date: "2026-11-20", cents: 12000, direction: "out" },
+      ] : [],
     avvisi: [] as string[],
     isLoading: false,
     isError: false,
@@ -43,6 +46,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   m.incompleta = false;
+  m.compensa = false;
 });
 it("distingue 183 € pagati dai 500 € delle fonti e apre investitori e pagamenti", () => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -120,4 +124,14 @@ it("le tabelle per mese hanno le colonne a scelta e si ordinano col clic sulla t
   // Una per la cassa e una per il calendario delle fonti.
   expect(screen.getAllByRole("button", { name: "Colonne" })).toHaveLength(2);
   expect(screen.getByRole("table", { name: "Movimenti delle fonti per mese" })).toHaveTextContent("500,00");
+});
+
+it("separa 120 euro di uscite dai 40 euro di fabbisogno mensile netto", () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-11T10:00:00Z"));
+  m.compensa = true;
+  render(<CassaScadenze riepilogo={{ generale: { id: "g" }, permessi: { margini: true } } as RiepilogoGenerale} />);
+  const kpi = screen.getByLabelText("Cassa registrata dell’intera operazione");
+  expect(kpi).toHaveTextContent(/Da pagare alle scadenze\s*120/);
+  expect(kpi).toHaveTextContent(/Fabbisogno operativo massimo.*40/);
 });

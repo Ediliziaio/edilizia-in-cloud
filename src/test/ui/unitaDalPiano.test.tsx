@@ -17,6 +17,7 @@ const m = vi.hoisted(() => ({
   dalPiano: null as UnitaDalPiano | null,
   serie: vi.fn(),
 }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda" }, user: { id: "utente" } }) }));
 vi.mock("@/hooks/useUnitaDalPiano", () => ({ useUnitaDalPiano: () => m.dalPiano }));
 vi.mock("@/hooks/useGeneraleRendiconto", () => ({ useAziendaDossier: (): { data: undefined } => ({ data: undefined }) }));
 vi.mock("@/hooks/useGeneraleVendita", () => ({ useFileVenditaUnita: (): { file: null; isLoading: boolean } => ({ file: null, isLoading: false }) }));

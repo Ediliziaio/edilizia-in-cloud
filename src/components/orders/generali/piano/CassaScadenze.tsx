@@ -216,8 +216,10 @@ export function CassaScadenze({
           titolo={t("Da pagare alle scadenze")}
           // Senza le date il numero non c'è (07/12/2026): un trattino, e la nota dice perché. Prima
           // «Da completare» stava in grande al posto dell'importo. Senza centesimi, come il resto.
-          valore={incompleta ? "—" : euro(c.fabbisogno / 100)}
-          nota={incompleta ? t("mancano date dei movimenti") : t("pagamenti già fissati e non ancora fatti")}
+          valore={incompleta ? "—" : euro(somma("usciteAttese"))}
+          nota={incompleta
+            ? (c.senzaData ? t("mancano date dei movimenti") : "Verifica i movimenti da riconciliare")
+            : `Fabbisogno operativo massimo al netto degli incassi attesi, su base mensile · ${euro(c.fabbisogno / 100)}`}
         />
       </div>
       {incompleta && (

@@ -479,7 +479,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
   // zero per tutti (16/11/2026).
   const lavori = useAvanzamentoCantiere(r.generale.id, r.figlie.map((f) => f.id), !appalto);
   const superficie = superficieOperazione({
-    unitaMq: unita.data?.unita?.map((u) => u.mq),
+    unitaMq: unita.data?.unita?.filter(u => !u.divisaIl).map((u) => u.mq),
     mqVendibili: r.generale.dati?.area?.mq_vendibili,
     immobileMq: r.generale.dati?.immobile?.mq,
   });

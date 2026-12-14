@@ -799,7 +799,7 @@ export function calcolaPianoEconomico(input: InputPiano): PianoCalcolato {
     if (!input.unita) return null;
     const valori = input.figlie.map((f) => input.unita!.get(f.id)?.mq ?? null);
     const presenti = valori.filter((v): v is number => v !== null && Number.isFinite(v) && v > 0);
-    return presenti.length > 0 ? somma(presenti) : null;
+    return presenti.length > 0 && presenti.length === valori.length ? somma(presenti) : null;
   })();
 
   const cassaPrevista = flussoPrevisto(input.voci, oggi);
@@ -842,6 +842,10 @@ export function calcolaPianoEconomico(input: InputPiano): PianoCalcolato {
   const totaleComuni = somma(righeComuni.map((r) => r.importo));
 
   const avvisi: string[] = [];
+  if (input.unita && mqTotali === null && input.figlie.length) {
+    const mancanti = input.figlie.filter(f => (input.unita?.get(f.id)?.mq ?? 0) <= 0);
+    avvisi.push(`Superfici mancanti per ${mancanti.length} unità su ${input.figlie.length}. Completa i m² in Unità e vendite per calcolare i valori al m².`);
+  }
   const senzaStima = input.voci.filter(stimaMancante);
   if (senzaStima.length) avvisi.push(avvisoStimeMancanti(senzaStima.length));
   const senzaMese = input.voci.filter((v) => !v.mese && v.importo > 0);

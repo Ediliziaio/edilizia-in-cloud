@@ -10,7 +10,7 @@ import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
  */
 const m = vi.hoisted(() => ({
   riepilogo: null as RiepilogoGenerale | null,
-  unita: undefined as undefined | { unita: { mq: number | null }[] },
+  unita: undefined as undefined | { unita: { mq: number | null; divisaIl?: string }[] },
   mobile: false,
   contratto: undefined as undefined | { contratto: { importoBase: number; ribassoPct: number; oneriSicurezza: number }; atti: never[]; sal: { diContratto: boolean; stato: string; numero: number; cumulativo: number; netto: number; al: string | null }[] },
   canEditOrders: true,
@@ -206,6 +206,16 @@ describe("la pagina della commessa generale", () => {
     // 1.000 m² da due unità; la terza non ha la superficie e lo si dice.
     expect(screen.getByText(/1000 m²/, { selector: ".quadro-prev-mq" })).toBeVisible();
     expect(screen.getByText(/2 unità, 1 senza metri quadri/)).toBeVisible();
+    expect(screen.getByText(/Superficie parziale/)).toBeVisible();
+    expect(screen.queryByText("2970 €/m²")).toBeNull();
+    expect(screen.queryByText(/1194 €\/m²/)).toBeNull();
+    expect(screen.queryByText(/1120 €\/m²/)).toBeNull();
+  });
+
+  it("usa solo le parti attive e mostra i prezzi al m² con la superficie completa", () => {
+    m.riepilogo!.generale.modello = "sviluppo";
+    m.unita = { unita: [{ mq: 600 }, { mq: 400 }, { mq: 1000, divisaIl: "2026-01-01" }] };
+    disegna();
     // Previsto: il valore della generale (2.970.000) su 1.000 m².
     expect(screen.getByText("2970 €/m²")).toBeVisible();
     // Reale: fatturato 1.194.000 e costi 1.120.000, sempre su 1.000 m².

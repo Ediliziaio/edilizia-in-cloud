@@ -88,3 +88,12 @@ describe("previsionale e reale", () => {
     expect(n.previsionale.margine).toBeNull();
   });
 });
+
+it("non divide le vendite o le spese dell'intera operazione per una superficie parziale", () => {
+  const risultato = numeriOperazione({ venditaPrevista: 600000, costiPrevisti: 400000, venduto: 300000, speso: 100000,
+    superficie: superficieOperazione({ unitaMq: [80, 95, null] }) });
+  expect(risultato.superficie?.mq).toBe(175);
+  expect(risultato.previsionale.venditaMq).toBeNull();
+  expect(risultato.reale.costiMq).toBeNull();
+  expect(risultato.previsionale.margine).toBe(200000);
+});
