@@ -49,9 +49,25 @@ export interface SmtpMessage {
   messageId?: string | null;
 }
 
-export async function smtpSend(cfg: SmtpConfig, msg: SmtpMessage): Promise<{ messageId: string }> {
-  const { host, port, secure, username, password } = cfg;
+// TCP/TLS può accettare solo parte del buffer, anche per la copia IMAP.
+async function writeMailBytes(conn: { write(b: Uint8Array): Promise<number> }, bytes: Uint8Array) {
+  let offset = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("mail_write_timeout")), 30_000);
+  });
+  try {
+    while (offset < bytes.length) {
+      const n = await Promise.race([conn.write(bytes.subarray(offset)), deadline]);
+      if (!Number.isInteger(n) || n <= 0 || n > bytes.length - offset) throw new Error("mail_write_stalled");
+      offset += n;
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
+async function openSmtpSession({ host, port, secure, username, password }: SmtpConfig) {
   let conn: Deno.TcpConn | Deno.TlsConn = secure
     ? await Deno.connectTls({ hostname: host, port })
     : await Deno.connect({ hostname: host, port });
@@ -71,7 +87,7 @@ export async function smtpSend(cfg: SmtpConfig, msg: SmtpMessage): Promise<{ mes
    */
   async function readLine(): Promise<string> {
     let risposta = "";
-    const completa = () => /(?:^|\r\n)\d{3} [^\r\n]*\r\n$/.test(risposta);
+    const completa = () => /(?:^|\r\n)\d{3} [^\r\n]*\r\n$/.test(risposta) || /(?:^|\r\n)\d{3}\r\n$/.test(risposta);
     while (!completa()) {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const scadenza = new Promise<never>((_, rifiuta) => {
@@ -84,7 +100,6 @@ export async function smtpSend(cfg: SmtpConfig, msg: SmtpMessage): Promise<{ mes
         if (timer !== undefined) clearTimeout(timer);
       }
       if (n === null) {
-        if (risposta) break;
         throw new Error("smtp_connection_closed");
       }
       risposta += decoder.decode(buf.subarray(0, n as number), { stream: true });
@@ -92,7 +107,7 @@ export async function smtpSend(cfg: SmtpConfig, msg: SmtpMessage): Promise<{ mes
     return risposta;
   }
   async function send(line: string): Promise<void> {
-    await conn.write(encoder.encode(line + "\r\n"));
+    await writeMailBytes(conn, encoder.encode(line + "\r\n"));
   }
   async function expect(prefix: string): Promise<string> {
     const resp = await readLine();
@@ -111,35 +126,49 @@ export async function smtpSend(cfg: SmtpConfig, msg: SmtpMessage): Promise<{ mes
     // Il nome dell'EHLO finisce nell'intestazione Received che il destinatario
     // legge: «edilizia-in-cloud» non è un host, e Gmail lo nota.
     await send(`EHLO ${EHLO_HOST}`);
-    let ehloResp = await readLine();
+    const ehloResp = await expect("250");
 
-    // STARTTLS se port 587 e server lo supporta
-    if (!secure && ehloResp.toLowerCase().includes("starttls")) {
+    if (!secure) {
+      if (!/^250[ -]STARTTLS(?:\s|$)/im.test(ehloResp)) throw new Error("smtp_starttls_required");
       await send("STARTTLS");
       await expect("220");
       // Upgrade a TLS
       conn = await Deno.startTls(conn as Deno.TcpConn, { hostname: host });
       await send(`EHLO ${EHLO_HOST}`);
-      ehloResp = await readLine();
+      await expect("250");
     }
 
     // AUTH LOGIN
     await send("AUTH LOGIN");
     await expect("334");
-    await send(btoa(username));
+    await send(btoa(String.fromCharCode(...encoder.encode(username))));
     await expect("334");
-    await send(btoa(password));
+    await send(btoa(String.fromCharCode(...encoder.encode(password))));
     await expect("235");
 
+    return { conn, expect, send, readLine };
+  } catch (error) {
+    try { conn.close(); } catch { /* già chiusa */ }
+    throw error;
+  }
+}
+
+export async function smtpSend(cfg: SmtpConfig, msg: SmtpMessage): Promise<{ messageId: string }> {
+  const recipients = [...new Set([...msg.to, ...(msg.cc ?? []), ...(msg.bcc ?? [])])];
+  if (!recipients.length || [msg.from, ...recipients].some(a => !a.trim() || /[\r\n<>]/.test(a))) {
+    throw new Error("smtp_invalid_address");
+  }
+  const { conn, expect, send, readLine } = await openSmtpSession(cfg);
+  try {
     // MAIL FROM
     await send(`MAIL FROM:<${msg.from}>`);
     await expect("250");
 
-    const recipients = [...msg.to, ...(msg.cc ?? []), ...(msg.bcc ?? [])];
+
     for (const r of recipients) {
       await send(`RCPT TO:<${r}>`);
       const rcpt = await readLine();
-      if (!(rcpt.trimEnd().split("\r\n").pop() ?? rcpt).trim().startsWith("250")) {
+      if (!/^25[012](?: |$)/.test((rcpt.trimEnd().split("\r\n").pop() ?? rcpt).trim())) {
         // Rifiuto DEL DESTINATARIO (utente inesistente, relay negato): taggato
         // per distinguerlo da un guasto della casella.
         throw new Error(`smtp_rcpt_rejected: ${rcpt.slice(0, 200)}`);
@@ -161,10 +190,17 @@ export async function smtpSend(cfg: SmtpConfig, msg: SmtpMessage): Promise<{ mes
     });
     // Dot-stuffing (RFC 5321): righe che iniziano con . vanno raddoppiate
     const stuffed = rfc822.replace(/\r\n\./g, "\r\n..");
-    await send(stuffed + "\r\n.");
-    await expect("250");
-
-    await send("QUIT");
+    await send(stuffed);
+    // Dopo il terminatore il server potrebbe aver accettato il messaggio anche
+    // se la conferma non torna. Un nuovo invio automatico rischia un duplicato.
+    try {
+      await send(".");
+      await expect("250");
+    } catch (error) {
+      if (error instanceof Error && /^smtp_unexpected: [45]\d{2}/.test(error.message)) throw error;
+      throw new Error("smtp_acceptance_unknown", { cause: error });
+    }
+    try { await send("QUIT"); } catch { /* Il server ha già confermato con 250. */ }
     try { conn.close(); } catch { /* ignore */ }
     return { messageId };
   } catch (e) {
@@ -173,82 +209,20 @@ export async function smtpSend(cfg: SmtpConfig, msg: SmtpMessage): Promise<{ mes
   }
 }
 
-/**
- * smtpTestConnection — verifica che le credenziali SMTP siano valide senza
- * inviare alcuna email. Imita l'handshake di `smtpSend` fino all'AUTH LOGIN:
- *   1. apre la connessione (TLS diretto se `secure`, altrimenti plain)
- *   2. legge il banner 220
- *   3. EHLO outreach.local
- *   4. se NON secure e il server annuncia STARTTLS → STARTTLS + upgrade TLS + EHLO
- *   5. AUTH LOGIN con username/password base64 (attende 235)
- *   6. QUIT e chiude.
- * Ritorna {ok:true} se l'auth riesce, altrimenti {ok:false, error}.
- */
+/** Stessa autenticazione dell'invio, senza trasmettere alcun messaggio. */
 export async function smtpTestConnection(cfg: SmtpConfig): Promise<{ ok: boolean; error?: string }> {
-  const { host, port, secure, username, password } = cfg;
-
-  let conn: Deno.TcpConn | Deno.TlsConn;
   try {
-    conn = secure
-      ? await Deno.connectTls({ hostname: host, port })
-      : await Deno.connect({ hostname: host, port });
-  } catch (e) {
-    return { ok: false, error: `smtp_connect: ${e instanceof Error ? e.message : String(e)}` };
-  }
-
-  const decoder = new TextDecoder();
-  const encoder = new TextEncoder();
-  const buf = new Uint8Array(8192);
-
-  async function readLine(): Promise<string> {
-    const n = await conn.read(buf);
-    if (n === null) throw new Error("smtp_connection_closed");
-    return decoder.decode(buf.subarray(0, n));
-  }
-  async function send(line: string): Promise<void> {
-    await conn.write(encoder.encode(line + "\r\n"));
-  }
-  async function expect(prefix: string): Promise<string> {
-    const resp = await readLine();
-    if (!resp.startsWith(prefix)) {
-      throw new Error(`smtp_unexpected: ${resp.slice(0, 200)}`);
-    }
-    return resp;
-  }
-
-  try {
-    // Greeting
-    await expect("220");
-    await send(`EHLO outreach.local`);
-    let ehloResp = await readLine();
-
-    // STARTTLS se port 587 e server lo supporta
-    if (!secure && ehloResp.toLowerCase().includes("starttls")) {
-      await send("STARTTLS");
-      await expect("220");
-      conn = await Deno.startTls(conn as Deno.TcpConn, { hostname: host });
-      await send(`EHLO outreach.local`);
-      ehloResp = await readLine();
-    }
-
-    // AUTH LOGIN
-    await send("AUTH LOGIN");
-    await expect("334");
-    await send(btoa(username));
-    await expect("334");
-    await send(btoa(password));
-    await expect("235");
-
-    await send("QUIT");
-    try { conn.close(); } catch { /* ignore */ }
+    const { conn, send } = await openSmtpSession(cfg);
+    try { await send("QUIT"); } catch { /* autenticazione già confermata */ }
+    try { conn.close(); } catch { /* già chiusa */ }
     return { ok: true };
   } catch (e) {
-    try { conn.close(); } catch { /* ignore */ }
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
 }
 
 function escapeHeader(s: string): string {
+  s = s.replace(/[\r\n]+/g, " ");
   // RFC 2047 encoded-word per header con caratteri non-ASCII, spezzato in
   // più parole codificate (max ~75 colonne l'una, RFC 2047 §2) e ripiegato:
   // un oggetto lungo con accenti in un'unica parola da 200 colonne è un
@@ -402,7 +376,12 @@ export function buildRFC822(opts: {
   messageId: string;
   attachments?: SmtpAttachment[];
   headers?: Record<string, string>;
+  // Solo l'API Gmail ricava la busta dai campi del MIME.
+  gmailApi?: boolean;
 }): string {
+  const values = [opts.from, ...opts.to, ...(opts.cc ?? []), ...(opts.bcc ?? []),
+    opts.messageId, opts.inReplyTo, ...(opts.references ?? []), ...Object.keys(opts.headers ?? {})];
+  if (values.some(v => v && /[\r\n]/.test(v))) throw new Error("invalid_mail_header");
   const fromHeader = opts.fromName ? `${nomeMittente(opts.fromName)} <${opts.from}>` : opts.from;
   // L'ORDINE conta. Provato il 10/09/2026 con invii differenziali dallo
   // stesso server alla stessa casella: il blocco «From, To, Subject, Date,
@@ -416,13 +395,15 @@ export function buildRFC822(opts: {
   lines.push(`From: ${fromHeader}`);
   lines.push(`To: ${opts.to.join(", ")}`);
   if (opts.cc && opts.cc.length > 0) lines.push(`Cc: ${opts.cc.join(", ")}`);
-  // Bcc NON va in headers (privacy)
+  // SMTP usa RCPT TO. Non includere mai Bcc nel MIME SMTP.
+  if (opts.gmailApi && opts.bcc?.length) lines.push(`Bcc: ${opts.bcc.join(", ")}`);
   lines.push(`Subject: ${escapeHeader(opts.subject)}`);
   lines.push(`Message-ID: ${opts.messageId}`);
   if (opts.inReplyTo) lines.push(`In-Reply-To: ${opts.inReplyTo}`);
   if (opts.references && opts.references.length > 0) lines.push(`References: ${opts.references.join(" ")}`);
   if (opts.headers) {
     for (const [k, v] of Object.entries(opts.headers)) {
+      if (/^(?:resent-)?bcc$/i.test(k.trim())) continue;
       if (v != null && String(v).length) lines.push(`${escapeHeader(k)}: ${escapeHeader(String(v))}`);
     }
   }
@@ -459,7 +440,8 @@ export function buildRFC822(opts: {
   let out = lines.join("\r\n") + "\r\n\r\n";
   out += `--${mixedBoundary}\r\n${bodyPart}\r\n\r\n`;
   for (const att of opts.attachments!) {
-    const safeName = escapeHeader(att.filename);
+    const safeName = escapeHeader(att.filename.replace(/["\\]/g, "_"));
+    if (/[\r\n]/.test(att.mimeType)) throw new Error("invalid_mail_header");
     out += `--${mixedBoundary}\r\n`;
     out += `Content-Type: ${att.mimeType}; name="${safeName}"\r\n`;
     out += `Content-Disposition: attachment; filename="${safeName}"\r\n`;
@@ -607,7 +589,7 @@ export async function imapTestConnection(cfg: ImapConfig): Promise<boolean> {
   }
   async function send(cmd: string): Promise<string> {
     const t = nextTag();
-    await conn.write(encoder.encode(`${t} ${cmd}\r\n`));
+    await writeMailBytes(conn, encoder.encode(`${t} ${cmd}\r\n`));
     let result = "";
     const conclusa = () => new RegExp(`(?:^|\\r\\n)${t} (OK|NO|BAD)\\b`).test(result);
     while (!conclusa()) {
@@ -740,7 +722,7 @@ export async function imapScaricaNuovi(
 
   async function send(cmd: string): Promise<string> {
     const t = nextTag();
-    await conn.write(encoder.encode(`${t} ${cmd}\r\n`));
+    await writeMailBytes(conn, encoder.encode(`${t} ${cmd}\r\n`));
     return await readUntil(conclusa(t));
   }
 
@@ -1065,7 +1047,7 @@ export async function imapAppend(cfg: ImapConfig, rfc822: string): Promise<{ ok:
   };
   const cmd = async (c: string): Promise<string> => {
     const t = nextTag();
-    await conn.write(encoder.encode(`${t} ${c}\r\n`));
+    await writeMailBytes(conn, encoder.encode(`${t} ${c}\r\n`));
     return await readResp(t);
   };
   // CRLF garantiti + size in BYTE (UTF-8) per il literal {N}.
@@ -1094,11 +1076,11 @@ export async function imapAppend(cfg: ImapConfig, rfc822: string): Promise<{ ok:
     for (const folder of cartelle) {
       const t = nextTag();
       // APPEND con literal: server risponde "+ " poi inviamo il messaggio.
-      await conn.write(encoder.encode(`${t} APPEND "${folder}" (\\Seen) {${bytes.length}}\r\n`));
+      await writeMailBytes(conn, encoder.encode(`${t} APPEND "${folder}" (\\Seen) {${bytes.length}}\r\n`));
       const cont = await readResp(t).catch(() => "");
       if (/(?:^|\r\n)\+/.test(cont)) {
-        await conn.write(bytes);
-        await conn.write(encoder.encode("\r\n"));
+        await writeMailBytes(conn, bytes);
+        await writeMailBytes(conn, encoder.encode("\r\n"));
         const fin = await readResp(t);
         if (fin.includes(`${t} OK`)) { await cmd("LOGOUT"); try { conn.close(); } catch { /* */ } return { ok: true, folder }; }
       }
@@ -1170,7 +1152,7 @@ export async function imapCuraWarmup(
   };
   const cmd = async (c: string): Promise<{ ok: boolean; testo: string }> => {
     const t = nextTag();
-    await conn.write(encoder.encode(`${t} ${c}\r\n`));
+    await writeMailBytes(conn, encoder.encode(`${t} ${c}\r\n`));
     let testo = "";
     const conclusa = () => new RegExp(`(?:^|\\r\\n)${t} (OK|NO|BAD)\\b`).test(testo);
     while (!conclusa()) {

@@ -4995,14 +4995,23 @@ async function inviaDaCasellaAzienda(supabase: any, p: {
     if(ob.commercial_delivery_unknown!==false||!["draft","queued","failed"].includes(ob.status))return {success:false,manualReviewRequired:true,output:{action:"send_email",outbox_id:ob.id,held:true,requires_review:true},error:"Consegna email non confermata: verifica l’invio esistente prima di riprovare"};
   }
 
-  const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/email-send`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}` },
-    body: JSON.stringify({ outbox_id: ob.id }),
-  });
-  const body = await res.json().catch(() => ({})) as { ok?: boolean; error?: string;commercial_delivery_unknown?:boolean };
-  if(restricted&&body.commercial_delivery_unknown===true)return {success:false,manualReviewRequired:true,output:{action:"send_email",outbox_id:ob.id,held:true,requires_review:true},error:"Consegna email non confermata: verifica l’invio esistente prima di riprovare"};
-  const ok = res.ok && body.ok !== false;
+  const daVerificare = () => { return {success:false,manualReviewRequired:true,output:{action:"send_email",outbox_id:ob.id,held:true,requires_review:true},error:"Consegna email non confermata: verifica l’invio esistente prima di riprovare"}; };
+  let res: Response;
+  let body: { ok?: boolean; error?: string; commercial_delivery_unknown?: boolean };
+  try {
+    res = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/email-send`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}` },
+      body: JSON.stringify({ outbox_id: ob.id }),
+    });
+    body = await res.json();
+  } catch {
+    return daVerificare();
+  }
+  if (body?.commercial_delivery_unknown || typeof body?.ok !== "boolean" || (body.ok && !res.ok)) {
+    return daVerificare();
+  }
+  const ok = res.ok && body.ok === true;
 
   await logEmailDelivery(supabase, {
     company_id: p.companyId,
