@@ -1,3 +1,4 @@
+import { EmailStudio } from "@/components/email-marketing/EmailStudio";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useEmailMarketingBase } from "@/components/email-marketing/useEmailMarketingBase";
@@ -466,6 +467,19 @@ function EditorSession({initialName, initialBlocks}: {initialName:string; initia
             ))}
           </div>
 
+          {id && <EmailStudio campaignId={id} selected={resolvedSelectedBlock}
+            read={()=>blocks as unknown as Json} restore={data=>{
+              if(!Array.isArray(data))throw Error();
+              handleSelectBlock(null);
+              updateBlocks(data as unknown as BuilderBlock[]);
+            }}
+            insert={rows=>{
+              const next=[...blocks];
+              const footer=next.findIndex(block=>JSON.stringify(block).includes("unsubscribe_url"));
+              next.splice(footer<0?next.length:footer,0,...rows);
+              updateBlocks(next);
+              handleSelectBlock(rows[0].id);
+            }} />}
           <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
             <Eye className="h-4 w-4 mr-1" /> {t("Anteprima")}
           </Button>

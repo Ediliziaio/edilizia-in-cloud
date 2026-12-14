@@ -1,3 +1,4 @@
+import { EmailStudio } from "@/components/email-marketing/EmailStudio";
 import { useState, useRef, useEffect, useCallback } from "react";
 import DOMPurify from "dompurify";
 import { useParams, useNavigate } from "react-router-dom";
@@ -352,6 +353,8 @@ function EditorSession() {
         </div>
 
         <div className="flex items-center gap-2">
+          {id && <EmailStudio campaignId={id} read={()=>editorRef.current?.innerHTML ?? ""}
+            restore={html=>{if(typeof html==="string"&&editorRef.current){editorRef.current.innerHTML=DOMPurify.sanitize(html);triggerAutoSave();}}} />}
           <Button variant="outline" size="sm" onClick={() => { setPreviewHtml(DOMPurify.sanitize(editorRef.current?.innerHTML || "")); setPreviewOpen(true); }}>
             <Eye className="h-4 w-4 mr-1" /> {t("Anteprima")}
           </Button>

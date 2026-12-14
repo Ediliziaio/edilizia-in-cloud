@@ -1,3 +1,4 @@
+import { CampaignReview, PersonalizedPreview } from "@/components/email-marketing/CampaignReview";
 import { SavedSegments } from "@/components/email-marketing/SavedSegments";
 import { useDebounce } from "@/hooks/useDebounce";
 import { applyAudience, readAudience } from "../../../../supabase/functions/send-email-campaign/policy";
@@ -601,6 +602,8 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
 
             <Separator />
 
+            <CampaignReview companyId={company?.id ?? ""} subject={subject} html={campaign.html_content ?? ""}
+              apply={value => { setAbSubjectB(value); setAbTestEnabled(true); }} />
             {/* A/B Testing */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
@@ -1066,27 +1069,8 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
               </div>
             </DialogTitle>
           </DialogHeader>
-          <div className="flex-1 overflow-auto flex justify-center bg-muted/50 rounded-md p-4">
-            <div
-              className="bg-background border rounded-md overflow-auto"
-              style={{
-                width: previewDevice === "mobile" ? "375px" : "100%",
-                maxWidth: "100%",
-                minHeight: "400px",
-              }}
-            >
-              {campaign?.html_content ? (
-                <div
-                  className="p-4"
-                  dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(campaign.html_content) }}
-                />
-              ) : (
-                <div className="flex items-center justify-center h-64 text-muted-foreground text-sm">
-                  {tr("Nessun contenuto HTML disponibile")}
-                </div>
-              )}
-            </div>
-          </div>
+          <PersonalizedPreview companyId={company?.id ?? ""} brand={company?.name ?? ""} subject={subject}
+            html={campaign.html_content ?? ""} mobile={previewDevice === "mobile"} />
         </DialogContent>
       </Dialog>
 

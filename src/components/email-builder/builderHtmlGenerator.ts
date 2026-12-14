@@ -63,7 +63,7 @@ function renderBlockHtml(block: BuilderBlock): string {
       const cols = widths.map((w, i) => {
         const colBlocks = children[i] || [];
         const inner = colBlocks.map(renderBlockHtml).join("");
-        return `<td style="width:${w};vertical-align:top;padding:0 ${parseInt(p.gap, 10) / 2}px;">${inner || "&nbsp;"}</td>`;
+        return `<td class="eic-col" style="width:${w};vertical-align:top;padding:0 ${parseInt(p.gap, 10) / 2}px;">${inner || "&nbsp;"}</td>`;
       }).join("");
       return `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed;"><tr>${cols}</tr></table>`;
     }
@@ -83,12 +83,13 @@ export function generateEmailHtml(blocks: BuilderBlock[]): string {
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<style>@media only screen and (max-width:520px){.eic-col{display:block!important;width:100%!important;padding:6px 0!important}.eic-body{padding:18px!important}img{max-width:100%!important;height:auto!important}}</style>
 </head>
 <body style="margin:0;padding:0;background-color:#f4f4f4;font-family:Arial,sans-serif;">
 <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f4;">
 <tr><td align="center" style="padding:32px 16px;">
 <table width="600" cellpadding="0" cellspacing="0" border="0" style="background-color:#ffffff;max-width:600px;width:100%;border-radius:8px;overflow:hidden;">
-<tr><td style="padding:36px;">
+<tr><td class="eic-body" style="padding:36px;">
 ${body}
 </td></tr>
 </table>

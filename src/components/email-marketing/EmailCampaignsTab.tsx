@@ -1,3 +1,4 @@
+import { CampaignInsights } from "./CampaignInsights";
 import { useState, useMemo } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -311,6 +312,7 @@ export function EmailCampaignsTab() {
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input className="pl-9" placeholder={t("Cerca in tutte le cartelle…")} value={searchInput} onChange={(e) => { setSearchInput(e.target.value); setPage(0); }} />
         </div>
+        {company?.id && <CampaignInsights companyId={company.id} onResult={row=>setDetailTarget({id:row.id,name:row.name})} />}
         {/* Tra 768 e 1280 le sei pillole non stavano in riga con ricerca e
             bottoni (i bottoni finivano su una riga tutta loro): lì lo stato si
             sceglie da un menu. Sul telefono e da 1280 restano le pillole. */}

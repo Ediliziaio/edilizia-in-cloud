@@ -1,3 +1,4 @@
+import type { PreviewStep } from "@/lib/automationPreview";
 import { useCallback, useRef, useState, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -87,6 +88,7 @@ export function FlowBuilderPage() {
   const [catalogContext, setCatalogContext] = useState<"trigger" | "action">("trigger");
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [pendingInsertEdgeId, setPendingInsertEdgeId] = useState<string | null>(null);
+  const [simulation, setSimulation] = useState<{key:string;path:PreviewStep[]}>();
   const [testDialogOpen, setTestDialogOpen] = useState(false);
   const [publishDialogOpen, setPublishDialogOpen] = useState(false);
   const [testEnrollmentId, setTestEnrollmentId] = useState<string | null>(null);
@@ -105,6 +107,23 @@ export function FlowBuilderPage() {
     rfNodes.filter((n) => n.type !== "note").map((n) => [n.id, n.type, Boolean(n.data?.isEmpty)]).sort(),
     rfEdges.map((e) => [e.id, e.source, e.sourceHandle, e.target, e.targetHandle]).sort(),
   ]), [flowId, rfNodes, rfEdges]);
+  const simulationKey = useMemo(()=>testDialogOpen || simulation
+    ? JSON.stringify([topologyKey,rfNodes.map(n=>n.data),rfEdges.map(e=>e.label)])
+    : "", [testDialogOpen,simulation,topologyKey,rfNodes,rfEdges]);
+  const overlay = simulation?.key===simulationKey ? simulation.path : undefined;
+  const visual = useMemo(()=>{
+    if(!overlay)return {nodes:rfNodes,edges:rfEdges};
+    const byId=new Map(overlay.map(step=>[step.nodeId,step]));
+    return {
+      nodes:rfNodes.map(node=>{
+        const step=byId.get(node.id);
+        const color=step?.status==="blocked"?"#dc2626":step?.status==="unverified"?"#d97706":"#2563eb";
+        return {...node,style:{...node.style,...(!step||step.status==="skipped"?{opacity:0.38}:{outline:"3px solid "+color,outlineOffset:4,borderRadius:12})}};
+      }),
+      edges:rfEdges.map(edge=>byId.get(edge.source)?.targets?.includes(edge.target)
+        ? {...edge,style:{...edge.style,stroke:"#2563eb",strokeWidth:3}} : {...edge,style:{...edge.style,opacity:0.22}}),
+    };
+  },[overlay,rfNodes,rfEdges]);
   const applyVisualLayout = useCallback((positions: Record<string, { x: number; y: number }>) => {
     setRfNodes((nds) => nds.map((n) => positions[n.id] ? { ...n, position: positions[n.id] } : n));
   }, [setRfNodes]);
@@ -1378,6 +1397,7 @@ export function FlowBuilderPage() {
       {/* Test dialog */}
       <TestFlowDialog
         open={testDialogOpen}
+        onShowPath={path=>{setSimulation({key:simulationKey,path});void reactFlowInstance?.fitView({padding:0.2,duration:200});}}
         onClose={() => setTestDialogOpen(false)}
         flow={flow}
         companyId={effectiveCompany?.id}
@@ -1399,9 +1419,11 @@ export function FlowBuilderPage() {
         <div className="flex-1 flex flex-col overflow-hidden">
           {activeTab === "builder" && (
             <div className="flex-1 relative" ref={reactFlowWrapper}>
+              {overlay && <button className="absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-lg border bg-background px-3 py-2 text-xs shadow"
+                onClick={()=>setSimulation(undefined)}>{tr("Simulazione")} · <span className="text-blue-600">{tr("Previsto")}</span> · <span className="text-amber-700">{tr("Da verificare")}</span> · <span className="text-destructive">{tr("Da correggere")}</span> · {tr("Chiudi")} ×</button>}
               <ReactFlow
-                nodes={rfNodes}
-                edges={rfEdges}
+                nodes={visual.nodes}
+                edges={visual.edges}
                 onNodesChange={onNodesChange}
                 onEdgesChange={onEdgesChange}
                 onConnect={onConnect}

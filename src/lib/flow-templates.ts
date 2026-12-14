@@ -1141,7 +1141,29 @@ const T51: FlowTemplate = {
   connections: [{ fromId: 'trigger-1', toId: 'action-1' }],
 };
 
+// Come T47, si attivano per ogni data di posa nel flusso. Il filtro di
+// settore va scelto nella bozza prima di pubblicare per imprese miste.
+const preparazionePosa: FlowTemplate[] = [
+  {
+    id: "posa-serramenti", nome: "Serramenti · Verifica prima della posa",
+    tasks: ["Confrontare misure, versi di apertura e distinta serramenti", "Confermare accessi, protezioni e ritiro dei vecchi infissi"],
+  },
+  {
+    id: "posa-fotovoltaico", nome: "Fotovoltaico · Preparazione intervento",
+    tasks: ["Verificare tavole, materiali e piano di accesso con il responsabile", "Confermare al cliente le fasce orarie e i referenti in cantiere"],
+  },
+].map(({id,nome,tasks})=>({
+  ...T47, id, nome, prontoAllUso:false,
+  descrizione:"Alla data di posa di ogni commessa crea due attività interne. Per limitare il settore, configura i filtri prima di attivare.",
+  nodes:T47.nodes.map((node,i)=>i===0?{...node,configJson:{...node.configJson}}:{
+    ...node,label:tasks[i-1],
+    configJson:{...node.configJson,titolo:tasks[i-1]+" · {{order_code}} · {{expected_date}}"},
+  }),
+  connections:T47.connections.map(edge=>({...edge})),
+}));
+
 export const FLOW_TEMPLATES: FlowTemplate[] = [
+  ...preparazionePosa,
   T46,
   T01, T02, T03, T04, T05, T06, T07,
   T08, T09, T10,

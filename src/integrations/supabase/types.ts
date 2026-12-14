@@ -45656,6 +45656,12 @@ export type Database = {
           },
         ]
       }
+      email_studio_items: {
+        Row: { id: string; company_id: string; owner_id: string; campaign_id: string | null; kind: string; name: string; content: Json; created_at: string; automatic: boolean }
+        Insert: { company_id: string; campaign_id: string | null; kind: string; name: string; content: Json }
+        Update: never
+        Relationships: []
+      }
       email_saved_segments: {
         Row: { id: string; company_id: string; owner_id: string; name: string; filters: Json }
         Insert: { id?: string; company_id: string; owner_id?: string; name: string; filters: Json }
@@ -166038,6 +166044,18 @@ export type Database = {
       email_contact_history: {
         Args: { p_company: string; p_campaign: string; p_log: string; p_offset: number }
         Returns: { log_id: string; contact_id: string; campaign_name: string; kind: string; occurred_at: string }[]
+      }
+      email_month_results: {
+        Args: { p_company: string; p_start: string; p_end: string }
+        Returns: { id: string; name: string; subject: string; status: string; run_at: string; sent: number; opened: number; clicked: number }[]
+      }
+      email_click_paths: {
+        Args: { p_company: string; p_campaign: string }
+        Returns: { destination: string; clicks: number; contacts: number }[]
+      }
+      flow_step_results: {
+        Args: { p_company: string; p_flow: string }
+        Returns: { node_id: string; ok: number; errors: number; skipped: number }[]
       }
       email_click_outcomes: {
         Args: { p_company: string; p_campaign: string }

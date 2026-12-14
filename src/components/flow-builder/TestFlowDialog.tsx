@@ -18,13 +18,14 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 interface Props {
   open: boolean;
   onClose: () => void;
+  onShowPath?: (path: ReturnType<typeof previewAutomationPath>) => void;
   flow: AutomationFlow | null | undefined;
   companyId?: string;
   nodes: Array<{ id: string; type?: string; data: Record<string, any> }>;
   edges?: PreviewEdge[];
 }
 
-export function TestFlowDialog({ open, onClose, flow, companyId, nodes, edges = [] }: Props) {
+export function TestFlowDialog({ open, onClose, onShowPath, flow, companyId, nodes, edges = [] }: Props) {
   const t = useT();
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState("");
@@ -94,6 +95,14 @@ export function TestFlowDialog({ open, onClose, flow, companyId, nodes, edges = 
   }) : [];
   const path = checked && selectedRecord && !scenarioError ? previewAutomationPath(nodes, edges, selectedRecord, timeZone,
     platform && scenarioPayload ? { triggerId: scenarioTriggerId, payload: scenarioPayload } : undefined) : [];
+  const stats = useQuery({
+    queryKey: ["step-results", companyId, flow?.id], enabled: !!(open && checked && companyId && flow?.id),
+    queryFn: async () => {
+      const {data,error}=await supabase.rpc("flow_step_results",{p_company:companyId!,p_flow:flow!.id});
+      if(error)throw error;
+      return data;
+    },
+  });
   const configuration = checked ? previewAutomationConfiguration(nodes) : [];
   const close = () => { setCompare(false); setSearch(""); setSelectedId(""); setChecked(false); setScenarioTriggerId(""); setScenarioJson("{}"); onClose(); };
   return (
@@ -206,7 +215,11 @@ export function TestFlowDialog({ open, onClose, flow, companyId, nodes, edges = 
           </ul>
         </details>}
         {path.length > 0 && <section className="space-y-2" aria-label={t("Anteprima percorso")}>
-          <h3 className="text-sm font-medium">{t("Percorso previsto")}</h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-medium">{t("Percorso previsto")}</h3>
+            {onShowPath && <Button size="sm" onClick={()=>{onShowPath(path);close();}}>{t("Mostra sul diagramma")}</Button>}
+          </div>
+          {stats.isError && <Button variant="outline" onClick={()=>stats.refetch()}>{t("Riprova")} · {t("Statistiche")}</Button>}
           <p className="text-xs text-muted-foreground">{t("“Da verificare” non significa riuscito: per le azioni servono anche record, permessi e servizi disponibili.")}</p>
           <ol className="max-h-64 space-y-2 overflow-y-auto">
             {path.map((step, index) => <li key={step.nodeId} className="rounded-lg border p-3 text-sm">
@@ -216,6 +229,8 @@ export function TestFlowDialog({ open, onClose, flow, companyId, nodes, edges = 
                 </span>
               </div>
               <p className="mt-1 text-xs text-muted-foreground">{step.detail}</p>
+              {stats.data?.filter(row=>row.node_id===(nodes.find(n=>n.id===step.nodeId)?.data.dbNodeId ?? step.nodeId)).map(row=>
+                <div key={row.node_id} className="mt-2 text-xs tabular-nums">{t("30 giorni")} · OK {row.ok} · {t("Errori")} {row.errors} · {t("Saltati")} {row.skipped}</div>)}
               {step.text && <pre className="mt-2 whitespace-pre-wrap break-words rounded bg-muted p-2 text-xs font-sans">{step.text}</pre>}
             </li>)}
           </ol>

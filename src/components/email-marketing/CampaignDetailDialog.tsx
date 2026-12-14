@@ -1,3 +1,4 @@
+import { ClickPaths } from "./CampaignInsights";
 /**
  * CampaignDetailDialog — drill-down per-destinatario di una campagna email.
  *
@@ -230,6 +231,7 @@ export function CampaignDetailDialog({ campaignId, campaignName, onClose }: Camp
         {canViewMarketingOpportunities && companyId && campaignId &&
           <CampaignOutcomes companyId={companyId} campaignId={campaignId} />}
 
+        {companyId && campaignId && <ClickPaths key={campaignId} companyId={companyId} campaignId={campaignId} />}
         {/* Filtri */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[200px]">
