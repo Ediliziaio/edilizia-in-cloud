@@ -227,6 +227,10 @@ export function createCompanyOpenWaWebhook({ admin, secret }: Deps) {
         tipo: string | null,
       ) => {
         if (session.purpose !== "operativo") return;
+        const control=await admin.from("company_openwa_team").select("paused")
+          .eq("company_id",session.company_id).eq("session_id",session.id).eq("chat_id",chatId).maybeSingle();
+        if(control.error) throw control.error;
+        if(control.data?.paused) return;
         const esito = await inoltraAlBotOperativo(admin, {
           session,
           phone,

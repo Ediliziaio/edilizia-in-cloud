@@ -15,10 +15,10 @@ export const finestreContent: SrEditorialContent = {
   ],
   usp: ["Una scheda leggibile per ogni vano", "Fornitura e lavorazioni distinte", "Varianti condivise prima di eseguirle"],
   phases: [
-    ["Rilievo", ["Misure e supporti", "Esigenze degli ambienti", "Aperture e ingombri"]],
-    ["Scelta", ["Telaio e vetro", "Ferramenta e finiture", "Lavorazioni di posa"]],
-    ["Conferma", ["Schede approvate", "Prezzo e condizioni", "Tempi concordati"]],
-    ["Consegna", ["Posa e regolazioni", "Prova delle aperture", "Documenti e cura"]],
+    ["Rilievo degli ambienti", ["Misure e supporti", "Esigenze degli ambienti", "Aperture e ingombri"]],
+    ["Scelta dei serramenti", ["Telaio e vetro", "Ferramenta e finiture", "Lavorazioni di posa"]],
+    ["Conferma dell’ordine", ["Schede approvate", "Prezzo e condizioni", "Tempi concordati"]],
+    ["Posa e consegna", ["Posa e regolazioni", "Prova delle aperture", "Documenti e cura"]],
   ],
   guarantees: [
     ["Prodotti riconoscibili", "Modello, configurazione e prestazioni dichiarate sono riportati nei documenti della fornitura."],

@@ -1,3 +1,5 @@
+import { linkContatto, linkOpportunita } from "@/lib/marketing/linkCrm";
+import { useMarketingRoutePrefix } from "@/hooks/useMarketingRoutePrefix";
 import { Fragment, useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -94,6 +96,7 @@ export function SortableTaskRow({
   task, isSelected, onToggleSelect, onSelect, onToggleComplete, dragDisabled = false, statusOptions, azioni,
   colonne = COLONNE_ATTIVITA,
 }: SortableTaskRowProps) {
+  const prefix = useMarketingRoutePrefix();
   const t = useT();
   const {
     attributes, listeners, setNodeRef, transform, transition, isDragging,
@@ -120,7 +123,7 @@ export function SortableTaskRow({
   const ferma = (e: React.SyntheticEvent) => e.stopPropagation();
 
   const renderCorrelation = () => {
-    if (task.order) {
+    if (task.order && prefix !== "/admin/marketing") {
       return (
         <Link
           to={`/azienda/ordini/${task.order_id}`}
@@ -135,7 +138,7 @@ export function SortableTaskRow({
     if (task.contact) {
       return (
         <Link
-          to={`/azienda/marketing/contatti/${task.contact_id}`}
+          to={linkContatto(prefix, task.contact_id)}
           className="inline-flex items-center gap-1 text-primary hover:underline text-sm"
           onClick={ferma}
         >
@@ -144,7 +147,7 @@ export function SortableTaskRow({
         </Link>
       );
     }
-    if (task.opportunity) return <span className="text-sm text-muted-foreground">{task.opportunity.name}</span>;
+    if (task.opportunity && task.opportunity_id) return <Link className="text-sm text-primary hover:underline" onClick={ferma} to={linkOpportunita(prefix, task.opportunity_id)}>{task.opportunity.name}</Link>;
     if (task.stock_item)  return <span className="text-sm text-muted-foreground">{task.stock_item.name}</span>;
     if (task.cost)        return <span className="text-sm text-muted-foreground">{task.cost.name}</span>;
     return "—";

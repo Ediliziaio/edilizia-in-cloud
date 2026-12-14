@@ -187,9 +187,7 @@ export function useCompanyCostsMutations({
 
   const invalidateCosts = () => {
     refreshFinancialQueries(queryClient);
-    queryClient.invalidateQueries({ queryKey: queryKeys.costs.all });
-    queryClient.invalidateQueries({ queryKey: queryKeys.cashflow.companyCosts(companyId) });
-    queryClient.invalidateQueries({ queryKey: queryKeys.cashflow.summary(companyId) });
+
   };
 
   const invalidateOrderItems = () => {

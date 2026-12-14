@@ -12,6 +12,9 @@ export interface RapportinoMaterialDraft {
   faseId?: string;
   /** Explicit identity only; a report does not create another warehouse withdrawal. */
   stockItemId?: string;
+  article_family_id?: string;
+  provenienza?: string;
+  fornitore?: string;
   orderItemId?: string | null;
   /** I campi propri di livello `riga_materiale`, per chiave: nel modulo sono valori grezzi. */
   campi?: Record<string, unknown>;
@@ -23,13 +26,16 @@ export const rapportinoStockSelectionKey = (stockId: string) => `libero_stock_${
 
 export { sorgenteDellaRiga };
 
-export function restoreRapportinoMaterials(materials: { nome: string; quantita: number; unita?: string; order_item_id?: string; stock_item_id?: string; fase_id?: string; campi?: unknown }[]): Record<string, RapportinoMaterialDraft> {
+export function restoreRapportinoMaterials(materials: { nome: string; quantita: number; unita?: string; order_item_id?: string; stock_item_id?: string; fase_id?: string; article_family_id?: string; provenienza?: string; fornitore?: string; campi?: unknown }[]): Record<string, RapportinoMaterialDraft> {
   const selection: Record<string, RapportinoMaterialDraft> = {};
   materials.forEach((m, i) => {
     const base = m.stock_item_id ? rapportinoStockSelectionKey(m.stock_item_id) : m.order_item_id ?? `libero_${i}`;
     const key = base in selection ? `${base}:material:${i}` : base;
     selection[key] = { nome: m.nome, quantita: Number(m.quantita), unita: m.unita,
       orderItemId: m.order_item_id ?? null,
+      ...(m.article_family_id ? { article_family_id: m.article_family_id } : {}),
+      ...(m.provenienza ? { provenienza: m.provenienza } : {}),
+      ...(m.fornitore ? { fornitore: m.fornitore } : {}),
       ...(m.stock_item_id ? { stockItemId: m.stock_item_id } : {}),
       ...(m.fase_id ? { faseId: m.fase_id } : {}),
       ...(() => {
@@ -152,6 +158,9 @@ export function buildRapportinoMaterials(selection: Record<string, RapportinoMat
       quantita: material.quantita,
       unita,
       da_furgone: false,
+      ...(material.article_family_id ? { article_family_id: material.article_family_id } : {}),
+      ...(material.provenienza ? { provenienza: material.provenienza } : {}),
+      ...(material.fornitore ? { fornitore: material.fornitore } : {}),
       ...(orderItemId ? { order_item_id: orderItemId } : {}),
       ...(material.stockItemId ? { stock_item_id: material.stockItemId } : {}),
       ...(fase ? { fase_id: fase } : {}),

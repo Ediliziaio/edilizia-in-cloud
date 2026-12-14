@@ -178,3 +178,15 @@ it("il rendiconto aperto dal selettore rimane aperto durante il salvataggio", as
   fireEvent.click(screen.getByText("Completa salvataggio simulato")); fireEvent.click(screen.getByRole("button", { name: "Chiudi" }));
   await waitFor(() => expect(screen.queryByText(/Editor assistenza ticket1/)).toBeNull());
 });
+
+it("passando da assistenza a trasporti seleziona la commessa e ripristina assistenza al ritorno", () => {
+  draw(<ScriviRapportiniScegliCommessa />);
+  fireEvent.click(screen.getByRole("button", { name: "Scrivi rapportini" }));
+  const assistenza = screen.getByRole("button", { name: "Assistenza" });
+  fireEvent.click(assistenza);
+  fireEvent.click(screen.getByRole("radio", { name: "Rapportino trasporti" }));
+  expect(assistenza).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Commessa esistente" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("radio", { name: "Rapportino lavori" }));
+  expect(assistenza).toHaveAttribute("aria-pressed", "true");
+});

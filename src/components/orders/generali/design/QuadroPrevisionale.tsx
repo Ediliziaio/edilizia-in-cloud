@@ -48,6 +48,7 @@ interface Props {
   n: NumeriOperazione;
   /** «Venduto» per un'operazione immobiliare, «Fatturato» per un appalto. */
   etichettaVendita: string;
+  origineVendita?: string;
   /** Incassato davvero, scritto sotto il venduto. */
   incassato: number | null;
   /** Il piano non ha ancora tutte le stime: il budget è parziale e va detto. */
@@ -65,7 +66,7 @@ interface Props {
   linkPiano?: string;
 }
 
-export function QuadroPrevisionale({ n, etichettaVendita, incassato, budgetParziale, budgetInBozza, notaCostiPrevisti, superficieAMano, appalto = false, spesoInBarra = false, linkVendite, linkCosti, linkPiano }: Props) {
+export function QuadroPrevisionale({ n, origineVendita, etichettaVendita, incassato, budgetParziale, budgetInBozza, notaCostiPrevisti, superficieAMano, appalto = false, spesoInBarra = false, linkVendite, linkCosti, linkPiano }: Props) {
   const t = useT();
   const { previsionale: p, reale: r } = n;
   const mq = n.superficie;
@@ -81,7 +82,8 @@ export function QuadroPrevisionale({ n, etichettaVendita, incassato, budgetParzi
           <span className="quadro-prev-mq">
             {mq.mq.toLocaleString(intlCampo(), { maximumFractionDigits: 0 })} m²
             <span className="quadro-prev-mq-fonte"> · {noteSuperficie(mq)}</span>
-            {superficieAMano && mq.fonte !== "unita" && (
+            {!!mq.unitaSenzaMq && <span> · Superficie parziale, valori al m² sospesi</span>}
+            {superficieAMano && (mq.fonte !== "unita" || !!mq.unitaSenzaMq) && (
               <SuperficieAMano {...superficieAMano} etichetta={t("correggi")} />
             )}
           </span>
@@ -105,7 +107,7 @@ export function QuadroPrevisionale({ n, etichettaVendita, incassato, budgetParzi
 
         <div role="row" className="contents">
           <span role="rowheader" className="quadro-prev-riga-nome">
-            {t("Previsionale")}<span className="quadro-prev-riga-sotto">{budgetInBozza ? t("piano in bozza") : t("dal piano")}</span>
+            {!appalto && p.costi !== null ? t("Budget") : t("Previsionale")}<span className="quadro-prev-riga-sotto">{p.costi === null && origineVendita ? origineVendita : budgetInBozza ? t("piano in bozza") : t("dal piano")}</span>
           </span>
           <Cella valore={euro(p.vendita)} nota={euroMq(p.venditaMq)} href={linkVendite} nome={t("Unità e vendite")} />
           <Cella
@@ -134,7 +136,7 @@ export function QuadroPrevisionale({ n, etichettaVendita, incassato, budgetParzi
           />
           <Cella
             valore={r.margine === null ? "—" : euro(r.margine)}
-            nota={r.margine === null ? (appalto ? t("si calcola con ricavi e costi registrati") : t("si calcola quando si vende")) : pct(r.marginePct)}
+            nota={r.margine === null && r.vendita !== null ? t("costi da verificare") : r.margine === null ? (appalto ? t("si calcola con ricavi e costi registrati") : t("si calcola quando si vende")) : pct(r.marginePct)}
             tono={tonoMargine(r.margine)}
           />
         </div>

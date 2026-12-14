@@ -118,6 +118,7 @@ function EmployeesInner({ soloLettura = false, soloLetturaSquadre = false }: Emp
         const { data: updated, error } = await supabase.from("employees").update({
           first_name: data.first_name, last_name: data.last_name,
           email: data.email || null, phone: data.phone || null,
+          phone_whatsapp: data.phone_whatsapp?.trim() || null,
           gross_salary: data.gross_salary, net_salary: data.net_salary,
           // €/h scritto a mano, se c'è. Altrimenti resta vuoto e il costo lo
           // calcola il database (costo_orario_dipendente: lordo, mensilità e oneri
@@ -136,6 +137,7 @@ function EmployeesInner({ soloLettura = false, soloLetturaSquadre = false }: Emp
           company_id: effectiveCompanyId!,
           first_name: data.first_name, last_name: data.last_name,
           email: data.email || null, phone: data.phone || null,
+          phone_whatsapp: data.phone_whatsapp?.trim() || null,
           gross_salary: data.gross_salary, net_salary: data.net_salary,
           // €/h scritto a mano, se c'è. Altrimenti resta vuoto e il costo lo
           // calcola il database (costo_orario_dipendente: lordo, mensilità e oneri
@@ -152,6 +154,9 @@ function EmployeesInner({ soloLettura = false, soloLetturaSquadre = false }: Emp
       }
     },
     onSuccess: () => {
+      for (const key of ["user-detail","company-users","staff-users","employees","wa-rubrica","wa-personale","telefono-hr-utente","hr-profili-all","hr-organigramma"]) {
+        void queryClient.invalidateQueries({queryKey:[key]});
+      }
       queryClient.invalidateQueries({ queryKey: queryKeys.employees.all });
       toast.success(editingEmployee ? t("Dipendente aggiornato") : t("Dipendente creato"), { description: t("I dati sono stati salvati.") });
       setEmployeeDialogOpen(false); setEditingEmployee(null);

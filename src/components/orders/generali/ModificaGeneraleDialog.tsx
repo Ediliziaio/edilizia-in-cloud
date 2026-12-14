@@ -36,6 +36,10 @@ function Modulo({ onOpenChange, riepilogo }: { onOpenChange: (o: boolean) => voi
   const g = riepilogo.generale;
   const aggiorna = useAggiornaGenerale(g.id);
   const { modelli: accesi } = useImpostazioniCommesseGenerali();
+  const [iniziale] = useState(g);
+  const [originale, setOriginale] = useState(g.codice);
+  const [codice, setCodice] = useState(g.codice ?? "");
+  const cambiaCodice = codice.trim() !== (originale ?? "");
   const [nome, setNome] = useState(g.nome);
   const [modello, setModello] = useState<ModelloGenerale>(g.modello);
   const [valoreTesto, setValoreTesto] = useState(testoImporto(g.valore));
@@ -57,19 +61,24 @@ function Modulo({ onOpenChange, riepilogo }: { onOpenChange: (o: boolean) => voi
   // qui non si scrive, si cambia nella scheda «Contratto e SAL».
   const contratto = useDatiContratto(g.id, g.modello === "appalto");
   const valoreDalContratto = !!contratto.data?.contratto;
-  const puoSalvare = nome.trim().length > 0 && (valoreDalContratto || !valoreSbagliato) && !aggiorna.isPending;
+  const puoSalvare = nome.trim().length > 0 && (valoreDalContratto || !valoreSbagliato) && (!cambiaCodice || !!codice.trim()) && !aggiorna.isPending && !salvaCriterio.isPending;
 
   const salva = () => {
     if (!puoSalvare) return;
+    const soloCodice = nome === iniziale.nome && modello === iniziale.modello && valoreTesto === testoImporto(iniziale.valore);
     aggiorna.mutate(
-      { nome: nome.trim(), modello, valore: importiVisibili && !valoreDalContratto ? valore : g.valore },
+      {
+        ...(cambiaCodice ? { codice: codice.trim(), codicePrecedente: originale, soloCodice } : {}),
+        nome: nome.trim(), modello, valore: importiVisibili && !valoreDalContratto ? valore : g.valore,
+      },
       {
         onSuccess: async () => {
+          if (cambiaCodice) setOriginale(codice.trim());
           if (criterioDisponibile && criterio && criterio !== criterioAttuale.data?.criterio) {
             try {
               await salvaCriterio.mutateAsync(criterio);
             } catch (e) {
-              toast.error(messaggioGenerale(e, "il criterio dei costi comuni"));
+              toast.error(t("Commessa salvata. ") + messaggioGenerale(e, "il criterio dei costi comuni"));
               return;
             }
           }
@@ -85,9 +94,14 @@ function Modulo({ onOpenChange, riepilogo }: { onOpenChange: (o: boolean) => voi
     <>
         <DialogHeader>
           <DialogTitle>{t("Modifica commessa generale")}</DialogTitle>
-          <DialogDescription>{t("Nome, tipo, valore e come si dividono i costi comuni. Le commesse dentro non cambiano.")}</DialogDescription>
+          <DialogDescription>{t("Codice, nome, tipo, valore e come si dividono i costi comuni. Le commesse dentro non cambiano.")}</DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); salva(); }}>
+          <div className="space-y-1.5">
+            <Label htmlFor="mod-generale-codice">{t("Codice commessa")}</Label>
+            <Input id="mod-generale-codice" value={codice} onChange={(e) => setCodice(e.target.value)} />
+            {cambiaCodice && !codice.trim() && <p role="alert" className="text-sm text-destructive">{t("Inserisci il nuovo codice oppure mantieni quello attuale.")}</p>}
+          </div>
           <div className="space-y-1.5">
             <Label htmlFor="mod-generale-nome">{t("Nome")}</Label>
             <Input id="mod-generale-nome" value={nome} onChange={(e) => setNome(e.target.value)} />

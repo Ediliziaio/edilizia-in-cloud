@@ -23,9 +23,20 @@ export function ivaRivalsa(righe:unknown): {aliquota:number;natura?:string}|null
   }
   return uniche.size===1?[...uniche.values()][0]:null;
 }
+// Controllo di completezza per le importazioni gestionali e bancarie.
+export function provinciaClienteAssente(s: Dati | null | undefined, tipo: string): boolean {
+  if (!s?.indirizzo_comune || ["integrazione_servizi_estero", "integrazione_beni_ue", "integrazione_beni_extra_ue"].includes(tipo)) return false;
+  const paese = String(s.indirizzo_nazione ?? "").trim().toUpperCase();
+  return (paese === "IT" || !/^[A-Z]{2}$/.test(paese)) &&
+    !/^[A-Z]{2}$/.test(String(s.indirizzo_provincia ?? "").trim().toUpperCase());
+}
+
 export function controlliFatturaSdi(doc:Dati,azienda:Dati={},contesto:ContestoControlliPa={}): ProblemaFiscale[] {
   const p:ProblemaFiscale[]=[];const errore=(field:string,message:string)=>p.push({field,message,severity:'error'});
   const avviso=(field:string,message:string)=>p.push({field,message,severity:'warning'});
+  if (provinciaClienteAssente(doc.cliente_snapshot, doc.tipo)) {
+    avviso("cliente_snapshot.indirizzo_provincia", "La provincia del cliente non comparirà nell’XML. Inserisci la sigla di due lettere prima dell’invio per evitare problemi di importazione in banca.");
+  }
   const righe:Dati[]=Array.isArray(doc.righe)?doc.righe:[],riepilogo:Dati[]=Array.isArray(doc.riepilogo_iva)?doc.riepilogo_iva:[];
   for(const [i,r]of righe.entries()) {
     if(r.prezzo_da_definire===true&&doc.tipo!=='ddt')errore(`righe[${i}].prezzo_unitario`,`Riga ${i+1}: completa il prezzo da definire prima di emettere o inviare la fattura. Uno zero va confermato esplicitamente.`);
@@ -59,7 +70,19 @@ export function controlliFatturaSdi(doc:Dati,azienda:Dati={},contesto:ContestoCo
     if(doc.cig&&!cigValido(doc.cig))errore('cig',`CIG «${doc.cig}» non valido: il CIG ha 10 caratteri, lettere e numeri (anche lo SmartCIG). Correggilo in «Riferimenti PA» prima dell'invio.`);
   }
   p.push(...controlliRiferimentiPa(doc,contesto));
-  for(const sc of Array.isArray(doc.scadenze_pagamento)?doc.scadenze_pagamento:[])if(!Number.isFinite(n(sc.importo))||n(sc.importo)<0)errore('scadenze_pagamento','Una scadenza contiene un importo non valido.');
+  const rate: Dati[] = Array.isArray(doc.scadenze_pagamento) ? doc.scadenze_pagamento : [];
+  const netto = Math.round(Number(doc.totale_da_pagare) * 100);
+  if (rate.some(sc => sc?.importo == null || String(sc.importo).trim() === "" || !Number.isFinite(Number(sc.importo)) || Number(sc.importo) < 0)) {
+    errore("scadenze_pagamento", "Una scadenza contiene un importo non valido.");
+  } else if (netto > 0 && rate.some(sc => Math.round(Number(sc.importo) * 100) === 0)) {
+    errore("scadenze_pagamento", "Il netto da pagare è positivo ma una rata è a zero. Correggi o rimuovi la rata prima dell’invio.");
+  } else if (rate.length && netto > 0 && rate.reduce((sum, sc) => sum + Math.round(Number(sc.importo) * 100), 0) !== netto) {
+    errore("scadenze_pagamento", "La somma delle rate non coincide con il netto da pagare. Verifica gli importi prima dell’invio.");
+  }
+  if ((rate.length || doc.metodo_pagamento_codice) && (!Number.isFinite(netto) || doc.totale_da_pagare == null || String(doc.totale_da_pagare).trim() === "")) {
+    errore("totale_da_pagare", "Manca il netto da pagare. Ricalcola i totali prima dell’invio.");
+  }
+
   const ordinaria=['fattura','fattura_pa','fattura_riepilogativa','fattura_accompagnatoria','parcella','acconto_fattura','acconto_parcella','nota_credito','nota_debito'].includes(doc.tipo);
   if(ordinaria&&azienda.regime_fiscale==='RF19') {
     if(righe.some(r=>n(r.aliquota_iva)>0))errore('regime_fiscale','Regime forfettario: le operazioni ordinarie non devono esporre IVA. Verifica aliquote e Nature.');

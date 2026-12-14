@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@testing-library/jest-dom/vitest";
 import {cleanup,fireEvent,render,screen}from'@testing-library/react';
 import type{ComponentType}from'react';
@@ -39,7 +40,7 @@ const modules=[
 const editors:ReadonlyArray<readonly[string,Editor]>=await Promise.all(modules.map(async([name,load])=>[name,(await load()).default as Editor]as const));
 describe.each(editors)('listino da completare %s',(_name,Editor)=>{
  it('il provider apre il picker per quella voce e sostituisce senza appendere',()=>{
-  const onChange=vi.fn();render(<Editor value={[row]} onChange={onChange} progettoId="p" companyId="c"/>);
+  const onChange=vi.fn();render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><Editor value={[row]} onChange={onChange} progettoId="p" companyId="c"/></QueryClientProvider>);
   if (screen.queryByRole('button',{name:'Apri dettagli'})) fireEvent.click(screen.getByRole('button',{name:'Apri dettagli'}));
   fireEvent.click(screen.getByRole('button',{name:'Scegli voce di listino'}));fireEvent.click(screen.getByRole('button',{name:'Choose synthetic'}));
   expect(onChange).toHaveBeenCalledTimes(1);const next=onChange.mock.calls[0][0];expect(next).toHaveLength(1);
@@ -48,7 +49,7 @@ describe.each(editors)('listino da completare %s',(_name,Editor)=>{
  });
 });
 it('unità originale incompatibile lascia il picker aperto e non cambia il computo',()=>{
- const Editor=editors[0][1];const onChange=vi.fn();m.sourceUnit='kg';render(<Editor value={[row]} onChange={onChange} progettoId="p" companyId="c"/>);
+ const Editor=editors[0][1];const onChange=vi.fn();m.sourceUnit='kg';render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><Editor value={[row]} onChange={onChange} progettoId="p" companyId="c"/></QueryClientProvider>);
  if (screen.queryByRole('button',{name:'Apri dettagli'})) fireEvent.click(screen.getByRole('button',{name:'Apri dettagli'}));
   fireEvent.click(screen.getByRole('button',{name:'Scegli voce di listino'}));fireEvent.click(screen.getByRole('button',{name:'Choose synthetic'}));expect(onChange).not.toHaveBeenCalled();expect(screen.getByRole('button',{name:'Choose synthetic'})).toBeInTheDocument();
 });

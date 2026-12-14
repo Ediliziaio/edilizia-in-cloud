@@ -51,7 +51,7 @@ type PreferenzeUtente = { sync_enabled?: boolean | null; sync_direction?: string
 interface LettureGiro {
   /** Per `${company_id}:${user_id}`; null = l'utente non ha impostazioni. */
   impostazioni: Map<string, any>;
-  /** Per user_id; null = l'utente non ha preferenze. */
+  /** Per azienda e user_id; null = l'utente non ha preferenze. */
   preferenze: Map<string, PreferenzeUtente | null>;
 }
 
@@ -64,20 +64,20 @@ async function letturePerIlGiro(
   try {
     const [imp, pref] = await Promise.all([
       admin.from("google_calendar_settings").select("*").in("user_id", utenti),
-      admin.from("user_calendar_preferences").select("user_id, sync_enabled, sync_direction").in("user_id", utenti),
+      admin.from("user_calendar_preferences").select("user_id, company_id, sync_enabled, sync_direction").in("user_id", utenti),
     ]);
     // Se una delle due letture non riesce, ogni passo legge da sé.
     if (imp.error || pref.error) return undefined;
     const letture: LettureGiro = { impostazioni: new Map(), preferenze: new Map() };
     for (const c of connessioni) {
       letture.impostazioni.set(`${c.company_id}:${c.user_id}`, null);
-      letture.preferenze.set(c.user_id, null);
+      letture.preferenze.set(`${c.company_id}:${c.user_id}`, null);
     }
     for (const r of (imp.data ?? []) as Array<{ company_id: string; user_id: string }>) {
       letture.impostazioni.set(`${r.company_id}:${r.user_id}`, r);
     }
-    for (const r of (pref.data ?? []) as Array<PreferenzeUtente & { user_id: string }>) {
-      letture.preferenze.set(r.user_id, { sync_enabled: r.sync_enabled, sync_direction: r.sync_direction });
+    for (const r of (pref.data ?? []) as Array<PreferenzeUtente & { user_id: string; company_id:string }>) {
+      letture.preferenze.set(`${r.company_id}:${r.user_id}`, { sync_enabled: r.sync_enabled, sync_direction: r.sync_direction });
     }
     return letture;
   } catch (e) {
@@ -89,13 +89,14 @@ async function letturePerIlGiro(
 async function leggiPreferenze(
   admin: ReturnType<typeof getSupabaseAdmin>,
   userId: string,
+  companyId: string,
   giro?: LettureGiro,
 ): Promise<PreferenzeUtente | null> {
-  if (giro?.preferenze.has(userId)) return giro.preferenze.get(userId) ?? null;
+  if (giro?.preferenze.has(`${companyId}:${userId}`)) return giro.preferenze.get(`${companyId}:${userId}`) ?? null;
   const { data } = await admin
     .from("user_calendar_preferences")
     .select("sync_enabled, sync_direction")
-    .eq("user_id", userId)
+    .eq("user_id", userId).eq("company_id",companyId)
     .maybeSingle();
   return data as PreferenzeUtente | null;
 }
@@ -111,7 +112,7 @@ async function preferenzeSync(
   giro?: LettureGiro,
 ): Promise<{ attiva: boolean; direzione: DirezioneSync }> {
   const [pref, settings] = await Promise.all([
-    leggiPreferenze(admin, userId, giro),
+    leggiPreferenze(admin, userId, companyId, giro),
     getSettings(admin, userId, companyId, giro),
   ]);
   if (pref) {
@@ -236,7 +237,10 @@ async function pullBusySlots(userId: string, companyId: string, giro?: LettureGi
   const timeMin = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
   const timeMax = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000).toISOString();
 
-  const result = await syncGoogleBusySlots(admin, { companyId, userId,connectionId:conn.id, calendarIds, accessToken, timeMin, timeMax });
+  const result = await syncGoogleBusySlots(admin, {
+    companyId, userId, connectionId: conn.id, hideTitles: settings?.event_privacy === "busy_only",
+    calendarIds, accessToken, timeMin, timeMax,
+  });
   if (result.failedCalendars.length > 0) {
     return json({ ...result, error: "Sincronizzazione incompleta: conservati gli impegni dei calendari non verificati" }, 502);
   }

@@ -1,3 +1,4 @@
+import { scriviRiparto } from "@/lib/orders/generali/salvaRiparto";
 // src/hooks/useGeneralePiano.ts
 // Il piano economico della commessa generale: versioni, voci, reale (abbinato alle voci
 // in SQL), unità e fotografie; i salvataggi. I conti stanno in pianoConti.ts.
@@ -57,7 +58,7 @@ export function useVersioniPiano(generaleId: string | undefined, enabled = true)
     queryFn: async (): Promise<VersionePiano[]> => {
       const { data, error } = await db
         .from("generale_piano_versioni")
-        .select("id, numero, stato, nota, approvata_at, created_at")
+        .select("*") // Compatibile anche con le versioni senza criteri_residui.
         .eq("generale_id", generaleId!)
         .order("numero", { ascending: false });
       if (error) throw error;
@@ -72,14 +73,13 @@ export function useVociPiano(versioneId: string | null | undefined) {
     enabled: !!versioneId,
     staleTime: 30_000,
     queryFn: async (): Promise<VocePiano[]> => {
-      const { data, error } = await db
+      const data = await allPaymentRows((from, to) => db
         .from("generale_piano_voci")
         .select(COLONNE_VOCE)
         .eq("versione_id", versioneId!)
         .order("ordine", { ascending: true })
         .order("created_at", { ascending: true })
-        .limit(1000);
-      if (error) throw error;
+        .order("id").range(from, to));
       return leggiVoci(data);
     },
   });
@@ -137,35 +137,27 @@ function useScadenzeIncassoPiano(companyId: string | undefined, reale: RealePian
   });
 }
 
-/**
- * Millesimi e m² delle unità (modulo Unità e vendite). La tabella può non esserci ancora, o
- * legare la figlia con un'altra colonna: in quei casi niente unità, e i costi comuni si
- * ripartiscono per importo, senza errori.
- */
-export function useUnitaGenerale(generaleId: string | undefined, figlieIds: string[], enabled = true) {
+/** Legge solo le figlie della generale. Un errore non equivale a superfici assenti. */
+export function useUnitaGenerale(generaleId: string | undefined, figlieIds: string[], enabled = true, conPrezzi = false) {
   const chiave = [...figlieIds].sort().join(",");
   return useQuery({
-    queryKey: [...chiaviPiano.unita(generaleId), chiave],
+    queryKey: [...chiaviPiano.unita(generaleId), chiave, conPrezzi],
     enabled: !!generaleId && enabled && figlieIds.length > 0,
     staleTime: 5 * 60_000,
     meta: { silent: true },
     queryFn: async (): Promise<Map<string, DatiUnita> | null> => {
-      try {
-        let { data, error } = await db.from("unita_immobiliari")
-          .select("*,movimenti:unita_movimenti!unita_movimenti_unita_id_fkey(id)").in("order_id", figlieIds).limit(2000);
-        if (error?.code === "PGRST200") {
-          ({ data, error } = await db.from("unita_immobiliari").select("*").in("order_id", figlieIds).limit(2000));
-        }
-        if (error?.code === "42703") {
-          ({ data, error } = await db.from("unita_immobiliari").select("*").limit(2000));
-        }
-        if (error) return null;
-        const mappa = leggiUnita(data);
-        const soloFiglie = new Map([...mappa].filter(([id]) => figlieIds.includes(id)));
-        return soloFiglie.size > 0 ? soloFiglie : null;
-      } catch {
-        return null;
+      const mappa = new Map<string, DatiUnita>();
+      const ids = [...new Set(figlieIds)];
+      for (let i = 0; i < ids.length; i += 100) {
+        const blocco = ids.slice(i, i + 100);
+        const { data, error } = await db.from("unita_immobiliari")
+          .select("order_id,mq_commerciali,millesimi,stato_vendita,rogito_previsto,movimenti:unita_movimenti!unita_movimenti_unita_id_fkey(id)" +
+            (conPrezzi ? ",prezzo_listino,prezzo_trattato,prezzo_rogito" : ""))
+          .in("order_id", blocco);
+        if (error) throw error;
+        for (const [id, riga] of leggiUnita(data)) if (blocco.includes(id)) mappa.set(id, riga);
       }
+      return mappa.size ? mappa : null;
     },
   });
 }
@@ -228,15 +220,18 @@ export function useGeneralePianoNumeri(riepilogo: RiepilogoGenerale | undefined,
   const approvate = useVociPiano(confrontaCon && confrontaCon.id !== inVista?.id ? confrontaCon.id : null);
   const reale = useRealePiano(generaleId, inVista?.id ?? null, attivo && versioni.isSuccess);
   const scadenze = useScadenzeIncassoPiano(effectiveCompany?.id, reale.data, attivo);
-  const figlieIds = useMemo(() => (riepilogo?.figlie ?? []).map((f) => f.id), [riepilogo]);
-  const unita = useUnitaGenerale(generaleId, figlieIds, attivo);
+  const vive = useMemo(() => (riepilogo?.figlie ?? []).filter(f => !f.divisa), [riepilogo]);
+  const figlieIds = useMemo(() => vive.map(f => f.id), [vive]);
+  const unita = useUnitaGenerale(generaleId, figlieIds, attivo, !!riepilogo?.permessi.importi && riepilogo.generale.modello !== "appalto");
   const criterio = useCriterioRipartizione(generaleId);
   // Le varianti degli acquirenti contano dove ci sono unità (sviluppo, compravendita).
   const conUnita = !!riepilogo && moduliDelModello(riepilogo.generale.modello).includes("unita");
   const varianti = useVariantiGenerale(generaleId, attivo && conUnita);
 
+  const datiInAttesa = (conUnita && varianti.isLoading) || unita.isLoading || approvate.isLoading || criterio.isLoading;
+  const datiInErrore = (conUnita && varianti.isError) || unita.isError || approvate.isError || criterio.isError;
   const piano: PianoCalcolato | null = useMemo(() => {
-    if (!riepilogo || !inVista || !Array.isArray(voci.data) || !reale.data || !Array.isArray(reale.data.righe)) return null;
+    if (datiInAttesa || datiInErrore || !riepilogo || !inVista || !Array.isArray(voci.data) || !reale.data || !Array.isArray(reale.data.righe)) return null;
     const approvateVoci = confrontaCon?.id === inVista.id ? voci.data : approvate.data ?? null;
     return calcolaPianoEconomico({
       oggi: reale.data.oggi,
@@ -246,16 +241,23 @@ export function useGeneralePianoNumeri(riepilogo: RiepilogoGenerale | undefined,
       righe: reale.data.righe,
       incassi: reale.data.incassi,
       scadenzeIncasso: scadenze.data,
-      figlie: riepilogo.figlie.map((f) => ({ id: f.id, nome: f.codice ? `${f.codice} · ${f.nome}` : f.nome, importo: f.importo })),
+      immobiliare: conUnita,
+      figlie: vive.map((f) => ({ id: f.id, nome: f.codice ? `${f.codice} · ${f.nome}` : f.nome, importo: f.importo })),
       unita: unita.data ?? null,
       criterio: criterio.data?.criterio ?? "auto",
       scenario: opzioni.scenario ?? null,
       varianti: conUnita ? variantiPerPiano(varianti.data) : null,
       chiusa: operazioneChiusa(riepilogo),
     });
-  }, [riepilogo, inVista, confrontaCon, voci.data, approvate.data, reale.data, scadenze.data, unita.data, criterio.data, opzioni.scenario, conUnita, varianti.data]);
+  }, [vive, datiInAttesa, datiInErrore, riepilogo, inVista, confrontaCon, voci.data, approvate.data, reale.data, scadenze.data, unita.data, criterio.data, opzioni.scenario, conUnita, varianti.data]);
 
   return {
+    salvaRiparto: async (criteri: NonNullable<VersionePiano["criteri"]>) => {
+      if (!inVista?.criteri || inVista.stato !== "bozza" || !generaleId) throw new Error("Bozza non disponibile.");
+      await scriviRiparto(db, effectiveCompany?.id, generaleId, inVista.id, inVista.criteri, criteri);
+      const ultimo = await versioni.refetch();
+      if (ultimo.isError) throw new Error("Riparto scritto. Ricarica per aggiornare la tabella.");
+    },
     versioni: elenco,
     ...scelta,
     voci: Array.isArray(voci.data) ? voci.data : [],
@@ -267,12 +269,16 @@ export function useGeneralePianoNumeri(riepilogo: RiepilogoGenerale | undefined,
     piano,
     /** Non c'è ancora nessuna versione: il prossimo passo è creare il piano. */
     vuoto: versioni.isSuccess && elenco.length === 0,
-    isLoading: versioni.isLoading || (!!inVista && (voci.isLoading || reale.isLoading)),
-    isError: versioni.isError || voci.isError || reale.isError,
+    isLoading: versioni.isLoading || (!!inVista && (datiInAttesa || voci.isLoading || reale.isLoading)),
+    isError: versioni.isError || voci.isError || reale.isError || (!!inVista && datiInErrore),
     refetch: () => {
       void versioni.refetch();
       void voci.refetch();
       void reale.refetch();
+      if (varianti.isError) void varianti.refetch();
+      if (unita.isError) void unita.refetch();
+      if (approvate.isError) void approvate.refetch();
+      if (criterio.isError) void criterio.refetch();
     },
   };
 }
@@ -402,20 +408,23 @@ export function useModificaVoce(generaleId: string, versioneId: string | null) {
   const qc = useQueryClient();
   const invalida = useInvalidaPiano(generaleId);
   return useMutation({
-    mutationFn: async ({ id, modifica }: { id: string; modifica: ModificaVoce }) => {
+    mutationFn: async ({ id, modifica }: { id: string; modifica: ModificaVoce; attendiConferma?: boolean }) => {
+      if (!versioneId) throw new Error("Seleziona una versione del piano.");
       const riga: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(modifica) as [keyof ModificaVoce, unknown][]) {
         riga[CAMPI_DB[k]] = k === "mese" ? dataDaMese(v as string | null) : v;
       }
       if (modifica.importo !== undefined) {
-        const { data: attuale, error } = await db.from("generale_piano_voci").select("nota").eq("id", id).single();
+        const { data: attuale, error } = await db.from("generale_piano_voci").select("nota").eq("versione_id", versioneId).eq("id", id).single();
         if (error) throw error;
         if (attuale?.nota?.includes(DA_STIMARE)) riga.nota = String(attuale.nota).replaceAll(DA_STIMARE, "").trim() + " Stima confermata manualmente.";
       }
-      const { error } = await db.from("generale_piano_voci").update(riga).eq("id", id).select("id").single();
+      const { error } = await db.from("generale_piano_voci").update(riga).eq("versione_id", versioneId).eq("id", id).select("id").single();
       if (error) throw error;
     },
-    onMutate: async ({ id, modifica }) => {
+    onMutate: async ({ id, modifica, attendiConferma }) => {
+      // Lo spostamento tra categorie smonterebbe la finestra prima della risposta.
+      if (attendiConferma) return;
       const chiave = chiaviPiano.voci(versioneId);
       await qc.cancelQueries({ queryKey: chiave });
       const prima = qc.getQueryData<VocePiano[]>(chiave);
@@ -561,7 +570,8 @@ export function useEliminaVoce(generaleId: string, versioneId: string | null) {
   const invalida = useInvalidaPiano(generaleId);
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error, count } = await db.from("generale_piano_voci").delete({ count: "exact" }).eq("id", id);
+      if (!versioneId) throw new Error("Seleziona una versione del piano.");
+      const { error, count } = await db.from("generale_piano_voci").delete({ count: "exact" }).eq("versione_id", versioneId).eq("id", id);
       if (error) throw error;
       if (count === 0) throw new Error("La voce non si può eliminare: la versione è approvata.");
     },

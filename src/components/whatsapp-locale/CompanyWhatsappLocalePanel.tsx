@@ -54,7 +54,7 @@ const SCOPI_NUMERO: Record<
   },
   operativo: {
     titolo: "Operativo / Cantieri",
-    spiegazione: "Operai, magazzino e ufficio mandano foto, bolle, vocali e domande a Silvio, che risponde e registra nel gestionale.",
+    spiegazione: "Foto, bolle e vocali dal cantiere per Silvio.",
     vuoto: "Collega il numero a cui scrivono operai e ufficio: Silvio legge bolle e foto e risponde alle domande.",
     icona: HardHat,
   },
@@ -94,7 +94,7 @@ function NumeroLocale({
   pairing,
   setPairingId,
   onChanged,
-  onApriRegia,
+  onChat, onApriRegia,
 }: {
   companyId: string;
   session: CompanyWaSession;
@@ -103,6 +103,7 @@ function NumeroLocale({
   /** setter stabile del genitore: non fa ripartire il giro del QR a ogni render. */
   setPairingId: (id: string | null) => void;
   onChanged: () => Promise<unknown>;
+  onChat?: (line:string) => void;
   onApriRegia?: () => void;
 }) {
   const [busy, setBusy] = useState(false),
@@ -186,7 +187,7 @@ function NumeroLocale({
   const scopo = session.purpose ?? "marketing";
   const ultimoSegnale = quando(session.last_seen_at ?? session.last_connected_at);
   return (
-    <div className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-sm">
+    <div className="flex min-w-0 flex-col gap-3 border-t pt-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-lg font-semibold tabular-nums">
@@ -228,10 +229,10 @@ function NumeroLocale({
       )}
 
       {pairing && canManage && (
-        <div className="grid gap-4 rounded-lg border border-dashed p-4 sm:grid-cols-[1fr_auto]">
+        <div className="grid gap-4 rounded-lg border border-dashed p-4 justify-items-center">
           <ol className="list-decimal space-y-1 pl-5 text-sm">
             <li>Apri WhatsApp sul telefono del numero da collegare.</li>
-            <li>Apri Dispositivi collegati e seleziona Collega un dispositivo.</li>
+            <li>Su Android apri ⋮, su iPhone Impostazioni. Tocca Dispositivi collegati e seleziona Collega un dispositivo.</li>
             <li>Scansiona il QR Code.</li>
           </ol>
           <div className="flex h-[200px] w-[200px] items-center justify-center rounded-lg bg-white">
@@ -247,6 +248,7 @@ function NumeroLocale({
         </div>
       )}
 
+      {collegato && onChat && <Button size="sm" onClick={()=>onChat(session.id)}>Apri conversazioni</Button>}
       {canManage && (
         <div className="mt-auto flex flex-wrap items-center gap-2 border-t pt-4">
           {!collegato && (
@@ -256,7 +258,7 @@ function NumeroLocale({
             </Button>
           )}
           {collegato && scopo === "operativo" && onApriRegia && (
-            <Button size="sm" onClick={onApriRegia}>Apri la regia</Button>
+            <Button size="sm" variant="outline" onClick={onApriRegia}>Apri la regia</Button>
           )}
           {collegato && (
             <Button size="sm" variant="outline" onClick={() => setProvaAperta((v) => !v)}>
@@ -337,7 +339,7 @@ function PostoLibero({
 }) {
   const s = SCOPI_NUMERO[scopo];
   return (
-    <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed p-5">
+    <div className="flex flex-col items-start gap-4 rounded-xl border border-dashed bg-muted/25 p-4">
       <p className="text-sm text-muted-foreground">{s.vuoto}</p>
       {pieno
         ? (
@@ -346,7 +348,7 @@ function PostoLibero({
           </p>
         )
         : (
-          <Button size="sm" variant="outline" disabled={busy} onClick={onCollega} aria-label={`Collega nuovo numero ${s.titolo}`}>
+          <Button size="sm" disabled={busy} onClick={onCollega} aria-label={`Collega nuovo numero ${s.titolo}`}>
             <Plus className="mr-1.5 h-4 w-4" aria-hidden />
             Collega numero
           </Button>
@@ -356,11 +358,12 @@ function PostoLibero({
 }
 
 export default function CompanyWhatsappLocalePanel(
-  { companyId, canManage, onApriRegia }: {
+  { companyId, canManage, onChat, onApriRegia }: {
     companyId: string;
     canManage: boolean;
     /** Porta alla scheda Regia della pagina (numero operativo). */
-    onApriRegia?: () => void;
+    onChat?: (line:string) => void;
+  onApriRegia?: () => void;
   },
 ) {
   const status = useCompanyWhatsappLocale(companyId);
@@ -398,16 +401,16 @@ export default function CompanyWhatsappLocalePanel(
 
   if (status.isLoading || !status.data?.enabled) return null;
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
         <span className="font-medium text-foreground">
           {collegati} {collegati === 1 ? "numero collegato" : "numeri collegati"}
         </span>{" "}
-        · puoi collegarne fino a {massimo}. Ogni numero si collega col QR dal telefono, senza Meta,
-        e ha uno scopo.
+        · {sessions.length} {sessions.length===1?"posto occupato":"posti occupati"} su {massimo} · Collega il telefono con il QR.
       </p>
       {!sessions.length && !canManage && <p role="status">Nessun numero collegato.</p>}
 
+      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
       {ORDINE_SCOPI.map((scopo) => {
         const delGruppo = sessions.filter((s) => (s.purpose ?? "marketing") === scopo);
         // Un solo numero operativo per azienda; negli altri gruppi si aggiunge se c'è posto.
@@ -416,19 +419,19 @@ export default function CompanyWhatsappLocalePanel(
         if (!delGruppo.length && !mostraPosto) return null;
         const { titolo, spiegazione, icona: Icona } = SCOPI_NUMERO[scopo];
         return (
-          <section key={scopo} className="space-y-3" aria-labelledby={`scopo-${scopo}`}>
+          <section key={scopo} className="min-w-0 space-y-4 rounded-2xl border bg-card p-4 shadow-sm" aria-labelledby={`scopo-${scopo}`}>
             <div className="flex items-start gap-3">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted">
-                <Icona className="h-4 w-4 text-muted-foreground" aria-hidden />
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+                <Icona className="h-4 w-4 text-primary" aria-hidden />
               </span>
               <div>
-                <h3 id={`scopo-${scopo}`} className="text-sm font-semibold uppercase tracking-wide">
+                <h3 id={`scopo-${scopo}`} className="font-semibold tracking-tight">
                   {titolo}
                 </h3>
                 <p className="text-sm text-muted-foreground">{spiegazione}</p>
               </div>
             </div>
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-4">
               {delGruppo.map((s) => (
                 <NumeroLocale
                   key={s.id}
@@ -438,7 +441,7 @@ export default function CompanyWhatsappLocalePanel(
                   pairing={pairingId === s.id}
                   setPairingId={setPairingId}
                   onChanged={refetch}
-                  onApriRegia={onApriRegia}
+                  onChat={onChat} onApriRegia={onApriRegia}
                 />
               ))}
               {mostraPosto && (
@@ -454,11 +457,11 @@ export default function CompanyWhatsappLocalePanel(
             </div>
           </section>
         );
-      })}
+      })}</div>
 
       {canManage && (
         <section className="space-y-2 rounded-xl border bg-muted/30 p-5">
-          <Label htmlFor={`wa-provider-${companyId}`} className="font-semibold">
+          <Label htmlFor={`wa-provider-${companyId}`} className="mr-4 inline-block font-semibold">
             Provider preferito nei nuovi messaggi del CRM
           </Label>
           <select

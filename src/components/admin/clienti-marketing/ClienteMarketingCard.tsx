@@ -190,7 +190,7 @@ export function ClienteMarketingCard({ c, metriche, meseCorrente, meseLeggibile,
               {c.referente_nome && c.referente_nome !== c.cliente_nome && <> · referente {c.referente_nome}</>}
             </div>
             {prom && (
-              <Link to="/admin/attivita" className={cn("mt-1 inline-flex items-center gap-1 text-xs underline-offset-2 hover:underline",
+              <Link to="/admin/attivita?tab=oggi" className={cn("mt-1 inline-flex items-center gap-1 text-xs underline-offset-2 hover:underline",
                 promScaduto ? "text-rose-700 dark:text-rose-400" : promOggi ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
                 <BellPlus className="h-3 w-3" />
                 Promemoria: {prom.titolo}{prom.scadenza ? ` · ${promScaduto ? "scaduto il" : promOggi ? "oggi" : "entro il"} ${promOggi ? "" : dataBreve(prom.scadenza, false, oggi)}`.replace(/\s+$/, "") : ""}

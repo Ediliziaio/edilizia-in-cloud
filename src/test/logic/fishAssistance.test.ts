@@ -30,6 +30,7 @@ function database(
     verified?: boolean;
     matchCount?: number;
     stale?: boolean;
+    tickets?: unknown[];
   } = {},
 ) {
   const current = {
@@ -74,7 +75,10 @@ function database(
         },
         error: null,
       };
-    return { data: { tickets: [], verificato: true }, error: null };
+    return {
+      data: { tickets: options.tickets || [], verificato: true },
+      error: null,
+    };
   });
   return { db: { rpc: call } as unknown as SupabaseClient, call };
 }
@@ -302,3 +306,41 @@ describe("complete support journey boundary", () => {
     );
   });
 });
+
+it.each([true, false])(
+  "verifica ticket già presente, aperto %s",
+  async (aperto) => {
+    const { db, call } = database({
+      tickets: [
+        {
+          riferimento: "ABC",
+          problema: "La FINESTRA non si chiude bene!",
+          aperto,
+        },
+      ],
+    });
+    const result = await fishAssistanceTool(
+      db,
+      "company-a",
+      "agent-a",
+      "phone-a",
+      "+390302345678",
+      "crea_ticket",
+      identity,
+      turns("Apro la segnalazione?", "Sì, confermo"),
+    );
+    expect(call).toHaveBeenCalledWith("fish_customer_case_memory", {
+      p_company: "company-a",
+      p_customer: "customer-a",
+      p_include_trials: false,
+    });
+    expect(result).toMatchObject(
+      aperto
+        ? { creato: false, possibile_duplicato: true, riferimenti: ["ABC"] }
+        : { creato: true },
+    );
+    expect(call.mock.calls.some((c) => c[0] === "fish_assistance_ticket")).toBe(
+      !aperto,
+    );
+  },
+);

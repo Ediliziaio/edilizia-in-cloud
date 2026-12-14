@@ -1,13 +1,5 @@
 import{useState}from'react';import{useQueryClient}from'@tanstack/react-query';import{Button}from'@/components/ui/button';import{ActionForm,EditorDialog,Field,Notice,Panel,value}from'../components';import{useWorkspace}from'../WorkspaceContext';import type{Tender}from'../types';
-const normalize=(s:string)=>s.toLocaleLowerCase('it').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
-const split=(s:string)=>s.split(/[,;\n]/).map(normalize).filter(Boolean);
-export function commercialMatch(t:Pick<Tender,'title'|'description'|'territory'|'base_amount'>,profile:Record<string,string>){
- const reasons:string[]=[],gaps:string[]=[];const tags=split(profile.gare_worktags||''),areas=split(profile.gare_territories||'');const hay=normalize(`${t.title} ${t.description}`);
- const hits=tags.filter(tag=>hay.includes(tag));if(hits.length)reasons.push(`Lavorazioni: ${hits.join(', ')}`);else if(tags.length)gaps.push('Lavorazioni non riscontrate nel titolo e nella descrizione acquisiti');
- if(areas.length){if(areas.some(a=>normalize(t.territory).includes(a)))reasons.push(`Territorio: ${t.territory}`);else gaps.push('Territorio fuori dalle preferenze o da verificare');}
- const min=Number(profile.gare_amount_min||0),max=Number(profile.gare_amount_max||0);if(min||max){if(t.base_amount>0&&t.base_amount>=min&&(!max||t.base_amount<=max))reasons.push('Importo nel tuo intervallo');else gaps.push(t.base_amount?'Importo fuori intervallo':'Importo da acquisire');}
- return{configured:!!(tags.length||areas.length||min||max),reasons,gaps,match:reasons.length>0&&!gaps.length};
-}
+import {commercialMatch} from '../commercial';
 export function MatchExplanation({tender}:{tender:Tender}){const{member}=useWorkspace();const m=commercialMatch(tender,member.company.profile);return m.configured?<details className="ga-match-explanation"><summary className="cursor-pointer text-secondary">{m.reasons[0] || 'Pertinenza da valutare'}</summary>{m.reasons.slice(1).map(r=><p key={r}>✓ {r}</p>)}{m.gaps.map(r=><p key={r}>{r}</p>)}<p>Confronto commerciale sui dati acquisiti. Requisiti e qualificazioni si verificano nel fascicolo.</p></details>:null;}
 export function CommercialProfile(){
  const{api,member,canEdit}=useWorkspace();const cache=useQueryClient();const[open,setOpen]=useState(false);const profile=member.company.profile;const fields=[{key:'gare_worktags',label:'Lavorazioni e parole chiave, separate da virgola'},{key:'gare_territories',label:'Territori preferiti, separati da virgola'},{key:'gare_amount_min',label:'Importo minimo di interesse (€)'},{key:'gare_amount_max',label:'Importo massimo di interesse (€)'},{key:'gare_qualifications',label:'Qualificazioni da considerare, con ambito da verificare'}];

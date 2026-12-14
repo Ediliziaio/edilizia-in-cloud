@@ -37,6 +37,8 @@ const r = (filename: string, text: string): PhotoEntry => ({ folder: ROOF_FOLDER
 
 /** Manto, foto di dettaglio: modulo, sovrapposizione e rilievo. */
 export const ROOF_COVERING_PHOTOS: PhotoTable = {
+  tegole_piane: r("tegole_piane.webp", "flat rectangular interlocking roof tiles with square lower edges and overlapping courses, colour from written specification"),
+  guaina_bituminosa: r("guaina_bituminosa.webp","slate granulated bituminous membrane with overlapping parallel lap seams, without ballast"),
   tegole_coppi: r("Tegole-Italiane-In-Terracotta.webp", "Italian clay barrel tiles (coppi): rounded half-round covers in overlapping staggered rows, rough fired surface with natural tone variation"),
   // Il file «-Falda» è il primo piano delle tegole; «-Dettaglio» è la veduta dei tetti: prima erano scambiati.
   tegole_marsigliesi: r("Tetto-Tegole-Marsigliesi-Falda.webp", "Marseille interlocking clay tiles: flat rectangular tiles with raised vertical ribs and interlocking side and head laps in a regular grid"),
@@ -110,8 +112,6 @@ export const SNOW_GUARD_PHOTOS: PhotoTable = {
  * stia o in una tabella o qui.
  */
 export const ROOF_SENZA_FOTO: Record<string, string> = {
-  "manto.tegole_piane": "le due foto vecchie mostrano la coda di castoro tradizionale (bordi arrotondati, doppia sovrapposizione); il testo e il wizard chiedono la tegola piana moderna a incastro: la foto la contraddirebbe",
-  "manto.guaina_bituminosa": "la foto vecchia mostra la ghiaia di zavorra e gli sfiati, non la guaina ardesiata con le sormonte a fiamma che il testo descrive: il modello coprirebbe il tetto di ghiaia",
   // Elementi aggiunti nel 10/2026 ancora senza foto (docs/render-foto-da-generare/facciata-tetto.md).
   "comignoli.rinnova": "nessuna foto nel set: si rifinisce il comignolo che è già nella foto, la finitura la dice il testo",
   "linea_vita.attivo": "nessuna foto nel set: paletti e cavo sul colmo, piccoli; il testo basta",

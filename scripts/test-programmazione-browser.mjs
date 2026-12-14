@@ -75,7 +75,7 @@ try {
         "20290804110000_programmazione_giorni_atomici",
       ])
         await db.exec(sql("supabase/migrations/" + f + ".sql"));
-      await db.exec(sql("supabase/migrations-pending/programmazione_operativa.sql"));
+      await db.exec(sql("supabase/migrations/20291213235801_programmazione_operativa.sql"));
       await db.exec(`insert into private.programmazione_opzioni(company_id,disponibile,attiva,origine,vista) values('${c}',true,true,'manuale','note'); set role authenticated;
 select public.programmazione_salva('${c}','2026-12-16','[]',0,true);`);
       const query = async (expr, args) =>

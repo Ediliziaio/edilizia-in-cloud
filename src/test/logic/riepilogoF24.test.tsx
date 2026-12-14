@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { descrizioneRiga, gruppiF24, type RigaF24 } from "@/lib/paghe/riepilogoF24";
+import { descrizioneRiga, gruppiF24, verificaRigheF24, type RigaF24 } from "@/lib/paghe/riepilogoF24";
 import { RiepilogoF24PDF } from "@/components/personale/RiepilogoF24PDF";
 
 const r = (id: string, sezione: RigaF24["sezione"], codice: string, debito: number, credito = 0, extra: Partial<RigaF24> = {}): RigaF24 =>
@@ -35,4 +35,14 @@ describe("riepilogo F24", () => {
     });
     expect(el.props.title).toBe("Riepilogo F24 settembre 2026");
   });
+});
+
+it("blocca il PDF incompleto anche quando saldo e compensazioni sembrano corretti", () => {
+  const v = { totale_debiti: 100, totale_crediti: 20, saldo: 80 };
+  const elenco = [r("a", "erario", "1001", 80), r("b", "inps", "5106", 20), r("c", "erario", "1701", 0, 20)];
+  expect(verificaRigheF24(elenco, v)).toBe(true);
+  expect(verificaRigheF24(elenco.slice(0, 1), v)).toBe(false);
+  expect(verificaRigheF24([], v)).toBe(false);
+  expect(verificaRigheF24([...elenco, elenco[1]], v)).toBe(false);
+  expect(verificaRigheF24(elenco, { ...v, saldo: 81 })).toBe(false);
 });

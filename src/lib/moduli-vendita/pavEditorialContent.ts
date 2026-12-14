@@ -110,7 +110,7 @@ export const PAV_EDITORIAL = {
   "posa-parquet": {
     title: "Posa parquet", hero: "Il calore del legno.\nPosato a regola.",
     subtitle: "Parquet prefinito o massello posato sul supporto giusto: fondo, posa e finiture definiti prima, con quote e raccordi verificati.",
-    cover: "/pdf-stock/pavimenti/vita.jpg", detail: "/pdf-stock/pavimenti/installazione.jpg", material: "Parquet prefinito o massello",
+    cover: "/pdf-stock/edizioni/posa.jpg", detail: "/pdf-stock/pavimenti/installazione.jpg", material: "Parquet prefinito o massello",
     scope: "La posa riguarda le superfici e il tipo di parquet elencati. Il fondo va verificato per planarità e umidità: incollato o flottante sono soluzioni diverse. Rimozione del pavimento esistente, massetti, barriere al vapore, accorciamento delle porte e battiscopa richiedono voci dedicate.",
     specs: [
       ["Il fondo prima del legno", "Planarità, umidità residua e pulizia del supporto decidono se posare e come: un fondo umido o irregolare compromette il parquet, si verifica prima."],
@@ -133,7 +133,7 @@ export const PAV_EDITORIAL = {
   scale: {
     title: "Rivestimento scale", hero: "Ogni gradino.\nMisurato e rivestito.",
     subtitle: "Pedate, alzate e profili su misura per la scala reale: materiali, tagli e sicurezza del passo definiti prima della posa.",
-    cover: "/module-art/pavimenti.jpg", detail: "/pdf-stock/pavimenti/tecnica-giunto.jpg", material: "Gres, legno o pietra per gradini",
+    cover: "/pdf-stock/edizioni/scale.jpg", detail: "/pdf-stock/pavimenti/tecnica-giunto.jpg", material: "Gres, legno o pietra per gradini",
     scope: "L'intervento riguarda i gradini, i pianerottoli e i profili elencati. Ogni scala ha misure proprie: pedate e alzate si rilevano una a una. Struttura della scala, adeguamenti geometrici, parapetti, corrimano e illuminazione richiedono voci dedicate.",
     specs: [
       ["Misure gradino per gradino", "Pedate e alzate raramente sono identiche: si rilevano una a una. Sporgenza del naso, spessore del materiale e quota finita cambiano il taglio di ogni elemento."],
@@ -179,7 +179,7 @@ export const PAV_EDITORIAL = {
   giardino: {
     title: "Realizzazione giardino", hero: "Uno spazio verde.\nProgettato per durare.",
     subtitle: "Preparazione del terreno, prato ed essenze si coordinano con esposizione, terreno e uso reale dello spazio, non su un catalogo di piante.",
-    cover: "/module-art/pavimenti-esterni.jpg", detail: "/module-art/pavimenti-esterni-controllo-pendenza-v1.jpg", material: "Prato, essenze e opere a verde",
+    cover: "/pdf-stock/edizioni/giardino.jpg", detail: "/module-art/pavimenti-esterni-controllo-pendenza-v1.jpg", material: "Prato, essenze e opere a verde",
     scope: "L'offerta riguarda le aree a verde e le opere descritte. Terreno, esposizione e drenaggio si verificano sul posto. Movimenti terra importanti, muri, vialetti, impianti di irrigazione, illuminazione e allacci idrici richiedono voci dedicate; non sono impliciti nella realizzazione del verde.",
     specs: [["Uso reale dello spazio", "Prato calpestabile, aiuole o area ornamentale hanno esigenze diverse. Esposizione, ombra e frequenza d'uso guidano le scelte, non l'estetica del rendering."], ["Terreno e drenaggio", "Composizione, compattazione e ristagni si valutano prima: un terreno che non drena compromette prato ed essenze, e va corretto con lavorazioni quantificate."], ["Essenze per il clima", "Piante e prato si scelgono per clima, esposizione e manutenzione sostenibile. L'attecchimento dipende anche da cura e stagione, non solo dalla posa."], ["Opere a contorno", "Bordure, substrati e pacciamatura completano solo i tratti indicati; vialetti, muretti e impianti restano voci separate."]],
     stages: [["Sopralluogo e rilievo", "Misuriamo le aree, valutiamo terreno, esposizione e punti critici per acqua e ombra."], ["Progetto del verde", "Concordiamo prato, essenze, substrati e opere a contorno comprese, con quantità e stagione di impianto."], ["Preparazione e impianto", "Prepariamo il terreno, stendiamo i substrati e mettiamo a dimora prato ed essenze previste."], ["Avvio e cure iniziali", "Consegniamo le indicazioni per irrigazione, sfalci e cure delle prime settimane, quando il verde si stabilizza."]],
@@ -205,7 +205,7 @@ export const PAV_EDITORIAL = {
   irrigazione: {
     title: "Impianto di irrigazione", hero: "L'acqua giusta.\nAl punto giusto.",
     subtitle: "Settori, portate e centralina si dimensionano sul giardino reale e sulla pressione disponibile, con l'allaccio idrico verificato prima.",
-    cover: "/module-art/pavimenti-esterni.jpg", detail: "/pdf-stock/pavimenti/installazione.jpg", material: "Impianto interrato",
+    cover: "/pdf-stock/edizioni/irrigazione.jpg", detail: "/pdf-stock/pavimenti/installazione.jpg", material: "Impianto interrato",
     scope: "L'offerta riguarda l'impianto e i settori descritti. Portata e pressione al punto di consegna si verificano prima: da esse dipende il dimensionamento. Nuovo allaccio idrico, contatore dedicato, dispositivi di non ritorno e opere elettriche per la centralina si indicano come voci separate, secondo le regole in vigore.",
     specs: [["Il giardino da irrigare", "Aree, essenze ed esposizione decidono settori e tipo di erogatori: prato, aiuole e vasi hanno bisogni diversi e non si irrigano allo stesso modo."], ["Acqua disponibile", "Portata e pressione al punto di consegna sono il vincolo reale: il numero di settori si dimensiona su di esse, non sul desiderio."], ["Settori e programmi", "L'impianto si divide in settori con tempi e frequenze propri. La centralina li governa; i programmi si tarano sulla stagione."], ["Rispetto delle regole", "Il collegamento alla rete idrica prevede dispositivi e accorgimenti secondo le regole in vigore, per non mettere in comunicazione l'impianto con l'acqua potabile."]],
     stages: [["Rilievo e misura dell'acqua", "Misuriamo aree e verifichiamo portata e pressione al punto di consegna disponibile."], ["Progetto dei settori", "Definiamo settori, erogatori, tubazioni e centralina compresi, con la posizione dei pozzetti."], ["Scavo e posa", "Realizziamo scavi, posa delle linee, erogatori e pozzetti previsti nelle aree concordate."], ["Collaudo e programmazione", "Verifichiamo tenuta e uniformità per settore e impostiamo i programmi stagionali."]],
@@ -218,7 +218,7 @@ export const PAV_EDITORIAL = {
   recinzioni: {
     title: "Recinzioni e cancelli", hero: "Il confine di casa.\nSolido e in regola.",
     subtitle: "Pali, pannelli e cancello si dimensionano sul terreno reale e sul confine verificato, con fondazioni e accessi definiti prima della posa.",
-    cover: "/module-art/pavimenti-esterni-controllo-pendenza-v1.jpg", detail: "/pdf-stock/pavimenti/materiali.jpg", material: "Recinzione e cancello",
+    cover: "/pdf-stock/edizioni/recinzioni.jpg", detail: "/pdf-stock/pavimenti/materiali.jpg", material: "Recinzione e cancello",
     scope: "L'offerta riguarda la recinzione e gli accessi descritti. Il confine e le quote del terreno si verificano sul posto. Rilievi catastali, pratiche edilizie, muri di contenimento, automazione del cancello e opere elettriche si valutano a parte e seguono le regole in vigore; non sono impliciti nella posa.",
     specs: [["Confine e terreno", "Andamento del terreno, dislivelli e natura del suolo decidono fondazioni e altezze. Il confine va verificato prima, non stimato a occhio."], ["Materiale e altezza", "Ferro, alluminio, legno o pannelli hanno resa, durata e manutenzione diverse. Altezza e disegno si concordano su campione e sul contesto."], ["Accessi reali", "Cancello pedonale e carrabile si dimensionano su passaggi e mezzi effettivi: luce, senso di apertura e spazio di manovra contano."], ["Automazione, se prevista", "La predisposizione o l'automazione del cancello, quando richiesta, si concorda a parte: sicurezze e conformità seguono le regole in vigore, con il tecnico."]],
     stages: [["Rilievo del confine", "Misuriamo lo sviluppo, verifichiamo quote, dislivelli e accessi con il confine condiviso."], ["Progetto della recinzione", "Concordiamo materiale, altezza, cancelli e fondazioni comprese, con il passo dei pali."], ["Fondazioni e posa", "Realizziamo plinti o cordoli, montiamo pali, pannelli e cancelli previsti."], ["Regolazioni e consegna", "Verifichiamo allineamenti e movimento dei cancelli e consegniamo le indicazioni d'uso."]],

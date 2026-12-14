@@ -687,3 +687,24 @@ it("carica, modifica e ripristina un tracciato elettrico salvato prima dei circu
     { linea: "elettrica", daId: "q", aId: "l", circuito: "lavatrice", vertici: [] },
   ]);
 });
+
+it("da Bagno alle misure e al salvataggio con proposta e commessa",async()=>{
+  archivio.creaPlanimetria.mockResolvedValue("nuova-1");
+  monta(<RenderPlanimetriaNuova />, "/azienda/planimetrie/nuova?commessa=ordine1&titolo=Casa", "/azienda/planimetrie/nuova");
+  fireEvent.click(screen.getByRole("button",{name:"Bagno"}));
+  fireEvent.click(screen.getByText("Confronta fino a tre pavimenti",{exact:false}));
+  fireEvent.click(screen.getByLabelText("Parquet rovere naturale"));
+  fireEvent.click(screen.getByText("Parti da due misure"));
+  expect(screen.getByLabelText("Che stanza è")).toHaveValue("bagno");
+  fireEvent.change(screen.getByLabelText("Larghezza (m)"),{target:{value:"2,5"}});
+  fireEvent.change(screen.getByLabelText("Lunghezza (m)"),{target:{value:"4"}});
+  fireEvent.click(screen.getByText("Aggiungi la stanza"));
+  expect(await screen.findByLabelText("Nome della pianta")).toHaveValue("Casa");
+  fireEvent.click(screen.getByRole("button",{name:"Salva"}));
+  await waitFor(()=>expect(archivio.creaPlanimetria).toHaveBeenCalledOnce());
+  const dati=archivio.creaPlanimetria.mock.calls[0][0];
+  expect(dati.documento.livelli[0].fatto.locali[0].destinazione).toBe("bagno");
+  expect(dati.documento.livelli[0].proposte[0].nome).toBe("Parquet rovere naturale");
+  expect(JSON.stringify(dati)).toContain("ordine1");
+  expect(archivio.invoke).not.toHaveBeenCalled();
+});

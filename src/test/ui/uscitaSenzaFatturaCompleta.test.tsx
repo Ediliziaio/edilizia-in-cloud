@@ -12,6 +12,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const stato = vi.hoisted(() => ({
+  piano: false,
   inseriti: [] as Array<{ tabella: string; riga: Record<string, unknown> }>,
   caricati: [] as string[],
   erroreUpload: null as null | { message: string },
@@ -32,6 +33,11 @@ vi.mock("@/integrations/supabase/client", () => {
     const catena: Record<string, unknown> = {};
     for (const m of ["select", "eq", "is", "order", "in", "not"]) catena[m] = () => catena;
     if (tabella === "orders") catena.then = (ok: (v: unknown) => unknown) => ok({ data: dati, error: null });
+    catena.single = async () => ({ data: { contabilita_generale_attiva: stato.piano }, error: null as unknown });
+    if (tabella === "contabilita_conti") dati.push(
+      {id:"b",codice:"40.02",descrizione:"Interessi passivi e oneri bancari"},
+      {id:"s",codice:"30.02",descrizione:"Subappalti"},
+    );
     catena.limit = async () => ({ data: dati, error: null as unknown });
     catena.range = async () => ({ data: tabella === "company_costs" ? stato.uscite : dati, error: null as unknown });
     catena.update = (riga: Record<string, unknown>) => {
@@ -73,7 +79,7 @@ class RO { observe() {} unobserve() {} disconnect() {} }
 (globalThis as unknown as { ResizeObserver: typeof RO }).ResizeObserver ??= RO;
 Element.prototype.scrollIntoView ??= () => {};
 
-beforeEach(() => { stato.inseriti = []; stato.caricati = []; stato.erroreUpload = null; stato.uscite = []; stato.aggiornati = []; stato.eliminati = []; vi.clearAllMocks(); });
+beforeEach(() => { stato.piano = false; stato.inseriti = []; stato.caricati = []; stato.erroreUpload = null; stato.uscite = []; stato.aggiornati = []; stato.eliminati = []; vi.clearAllMocks(); });
 afterEach(cleanup);
 
 function apri() {
@@ -165,6 +171,7 @@ describe("Nuova uscita senza fattura", () => {
     fireEvent.change(within(finestra).getByLabelText("Cos'è"), { target: { value: "Bollo" } });
     fireEvent.change(within(finestra).getByLabelText("Importo €"), { target: { value: "16" } });
     fireEvent.change(within(finestra).getByLabelText("Scegli i documenti"), { target: { files: [new File(["x"], "f24.pdf", { type: "application/pdf" })] } });
+    await waitFor(() => expect(within(finestra).getByRole("button", { name: "Salva" })).toBeEnabled());
     fireEvent.click(within(finestra).getByRole("button", { name: "Salva" }));
     await waitFor(() => expect(toast.warning).toHaveBeenCalled());
     expect(stato.inseriti.filter((i) => i.tabella === "company_costs")).toHaveLength(1);
@@ -197,11 +204,23 @@ describe("Nuova uscita senza fattura", () => {
     expect(popup.getByRole("row", { name: /Costo generale.*25%.*25,00/ })).toBeVisible();
   });
 
+  it("salva il conto del piano in creazione", async () => {
+    stato.piano = true;
+    const finestra = apri();
+    fireEvent.change(within(finestra).getByLabelText("Cos'è"), { target: { value: "Opere" } });
+    fireEvent.change(within(finestra).getByLabelText("Importo €"), { target: { value: "500" } });
+    fireEvent.click(await within(finestra).findByRole("combobox", { name: "Conto di costo" }));
+    fireEvent.click(await screen.findByRole("option", { name: /Subappalti/ }));
+    fireEvent.click(within(finestra).getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(stato.inseriti.find(i => i.tabella === "company_costs")?.riga)
+      .toMatchObject({ category: "Subappalti", conto_generale_id: "s" }));
+  });
+
   it("un conto di costo che non c'è si scrive qui, come nella scheda della fattura", async () => {
     const finestra = apri();
     fireEvent.change(within(finestra).getByLabelText("Cos'è"), { target: { value: "Canone leasing gru" } });
     fireEvent.change(within(finestra).getByLabelText("Importo €"), { target: { value: "500" } });
-    fireEvent.click(within(finestra).getByRole("combobox", { name: "Conto di costo" }));
+    fireEvent.click(await within(finestra).findByRole("combobox", { name: "Conto di costo" }));
     fireEvent.click(await screen.findByRole("option", { name: "+ Nuovo conto di costo…" }));
     fireEvent.change(within(finestra).getByRole("textbox", { name: "Nome del conto di costo nuovo" }), { target: { value: "Leasing gru" } });
     fireEvent.click(within(finestra).getByRole("button", { name: "Aggiungi" }));
@@ -247,8 +266,8 @@ describe("Nuova uscita senza fattura", () => {
 
 describe("Dettaglio di un'uscita senza fattura", () => {
   const ID = "e4369482-b849-4099-b156-fdd0a95778a6";
-  const apriDettaglio = async () => {
-    stato.uscite = [{ id: "u1", name: "Comm. richiesta incasso", category: "altro", amount: 1.5, vat_rate: 0, documento_data: "2026-12-10", due_date: "2026-12-10",
+  const apriDettaglio = async (categoria = "altro") => {
+    stato.uscite = [{ id: "u1", name: "Comm. richiesta incasso", category: categoria, amount: 1.5, vat_rate: 0, documento_data: "2026-12-10", due_date: "2026-12-10",
       is_paid: true, paid_date: "2026-12-10", notes: `[BANCA:${ID}]`, allocations: null, supplier_id: null, order_id: null, mezzo_id: null, suppliers: null, orders: null, mezzi: null }];
     render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><UsciteSenzaFattura companyId="c1" puoModificare /></QueryClientProvider></MemoryRouter>);
     fireEvent.click(await screen.findByRole("button", { name: /Uscite senza fattura · 1/ }));
@@ -261,6 +280,19 @@ describe("Dettaglio di un'uscita senza fattura", () => {
     expect(popup.getByText("Da banca")).toBeVisible();
     expect(popup.getByText("Da classificare")).toBeVisible();
     expect(popup.getByLabelText("Note")).toHaveValue("");
+  });
+
+  it("risolve la commissione storica senza scritture e salva il conto effettivo selezionato", async () => {
+    stato.piano = true;
+    const popup = await apriDettaglio("spese bancarie");
+    const voce = "40.02 · Interessi passivi e oneri bancari";
+    await waitFor(() => expect(popup.getAllByText(voce)).toHaveLength(2));
+    expect(stato.aggiornati).toEqual([]);
+    fireEvent.click(popup.getByRole("combobox", { name: "Conto di costo" }));
+    const ricerca = await screen.findByPlaceholderText("Cerca codice o descrizione…");
+    fireEvent.change(ricerca, { target: {value: "30.02"} });
+    fireEvent.click(await screen.findByRole("option", {name:/Subappalti/}));
+    await waitFor(() => expect(stato.aggiornati).toEqual([{category:"Subappalti", conto_generale_id:"s"}]));
   });
 
   it("il conto si cambia dal dettaglio, senza riaprire il modulo", async () => {

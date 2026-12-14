@@ -6,6 +6,12 @@ import {
 } from "@/lib/settingsQuoteTemplatesRoute";
 
 describe("settings quote templates route params", () => {
+  it("apre Identità anche da un URL con un vecchio modulo e ripulisce solo i parametri del modulo", () => {
+    const params = new URLSearchParams("tab=identita&modulo=serramenti&modello=finestre&section=cover&foo=1");
+    expect(resolveQuoteTemplatesTopTab("identita", "serramenti")).toBe("identita");
+    expect(normalizeQuoteTemplatesParams(params)?.toString()).toBe("tab=identita&foo=1");
+    expect(buildQuoteTemplatesTabParams(params, "identita").toString()).toBe("tab=identita&foo=1");
+  });
   it("apre Varianti anche da un URL con un vecchio modulo e ripulisce solo i parametri del modulo", () => {
     const params = new URLSearchParams("tab=varianti&modulo=serramenti&modello=finestre&section=cover&foo=1");
     expect(resolveQuoteTemplatesTopTab("varianti", "serramenti")).toBe("varianti");

@@ -13,6 +13,7 @@ WORKDIR /app
 COPY services/gare-appalti/package.json services/gare-appalti/package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY server/ server/
+COPY supabase/functions/gare-pilot-tools/ted.mjs supabase/functions/gare-pilot-tools/ted.mjs
 COPY services/gare-appalti/server.mjs services/gare-appalti/server.mjs
 COPY src/modules/gare-appalti/source-current.js src/modules/gare-appalti/source-current.js
 COPY src/modules/gare-appalti/reader/text-model.js src/modules/gare-appalti/reader/text-model.js

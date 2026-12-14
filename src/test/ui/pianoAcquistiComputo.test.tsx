@@ -65,3 +65,16 @@ it("il materiale già riservato alla commessa non viene presentato come nuova pr
   expect(screen.getByText("Coperto")).toBeInTheDocument();
   expect(screen.queryByText("Da riservare")).not.toBeInTheDocument();
 });
+
+it("77 · una consegna tardiva resta visibile senza aprire i dettagli e senza suggerire un secondo ordine", () => {
+  const mm = collegaMateriali(generaDistinta({ voci: [{ id: "v1", descrizione_breve: "Fornitura di cemento", unita_misura: "kg", quantita: 100 }], scomposizioni: [] }).righe,
+    { articoli: [], listini: [], giaUsati: [] });
+  const righe = pianoAcquisti(mm, { magazzino: [], esistenti: [{ id: "r", chiave_materiale: mm[0].chiave, stock_item_id: null, data_fabbisogno: "2027-01-03" }],
+    coperture: [{ id: "l", order_item_id: "r", quantity: 100, quantity_received: 40, unit_of_measure: "kg",
+      purchase_orders: { id: "p", oda_number: "A", status: "parziale", expected_delivery_date: "2027-01-10" } }], fasi: [], fornitori: [] });
+  render(<PianoAcquistiComputo righe={righe} nomeFase={()=>"Finiture"} vociDaScomporre={0} />);
+  expect(screen.getByText("Consegna tardiva")).toBeVisible();
+  expect(screen.getByText(/Arrivo previsto dopo/)).toHaveTextContent("60 kg");
+  expect(screen.queryByText("Coperto")).toBeNull();
+  expect(screen.queryByText(/Nuovo ordine:/)).toBeNull();
+});

@@ -1,7 +1,9 @@
+import { settori } from "@/lib/moduli-vendita/settori";
 /** Read-only factory audit. Never imports editors, storage adapters or PDF exporters. */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import path from "node:path";
+import { sports } from "@/lib/moduli-vendita/sportCatalog";
 import { SALES_AREAS } from "@/lib/moduli-vendita/areas";
 import { FULL_MODULE_COVERS } from "@/lib/moduli-vendita/fullModuleCatalog";
 import { createFullSerramentiTemplate, FULL_SERRAMENTI_MODULES } from "@/lib/moduli-vendita/fullSerramentiModules";
@@ -31,10 +33,26 @@ function register<B, I extends string, T>(ids: readonly I[], factory: (base: B, 
   } };
 }
 export const MODULE68_FACTORIES = {
+  costruzioni: register(settori.find(a=>a.id==="costruzioni")!.items.map(i=>i.id), createFullRstTemplate),
+  scavi: register(settori.find(a=>a.id==="scavi")!.items.map(i=>i.id), createFullRstTemplate),
+  industria: register(settori.find(a=>a.id==="industria")!.items.map(i=>i.id), createFullRstTemplate),
+  metallo: register(settori.find(a=>a.id==="metallo")!.items.map(i=>i.id), createFullRstTemplate),
+  legno: register(settori.find(a=>a.id==="legno")!.items.map(i=>i.id), createFullRstTemplate),
+  strade: register(settori.find(a=>a.id==="strade")!.items.map(i=>i.id), createFullRstTemplate),
+  risanamento: register(settori.find(a=>a.id==="risanamento")!.items.map(i=>i.id), createFullRstTemplate),
+  condomini: register(settori.find(a=>a.id==="condomini")!.items.map(i=>i.id), createFullRstTemplate),
+  strutture: register(settori.find(a=>a.id==="strutture")!.items.map(i=>i.id), createFullRstTemplate),
+  ponteggi: register(settori.find(a=>a.id==="ponteggi")!.items.map(i=>i.id), createFullRstTemplate),
+  antincendio: register(settori.find(a=>a.id==="antincendio")!.items.map(i=>i.id), createFullRstTemplate),
+  ascensori: register(settori.find(a=>a.id==="ascensori")!.items.map(i=>i.id), createFullRstTemplate),
+  falegnameria: register(settori.find(a=>a.id==="falegnameria")!.items.map(i=>i.id), createFullRstTemplate),
+  pulizie: register(settori.find(a=>a.id==="pulizie")!.items.map(i=>i.id), createFullRstTemplate),
+  studi: register(settori.find(a=>a.id==="studi")!.items.map(i=>i.id), createFullRstTemplate),
   serramenti: register(FULL_SERRAMENTI_MODULES, createFullSerramentiTemplate),
   tetti: register(FULL_TETTI_MODULES, createFullTettiTemplate),
   ristrutturazioni: register(FULL_RST_MODULES, createFullRstTemplate),
   "pareti-soffitti": register(FULL_PARETI_SOFFITTI_MODULES, createFullRstTemplate),
+  sport: register(sports.map(s => s.id), createFullRstTemplate),
   pergole: register(FULL_PERGOLE_MODULES, createFullRstTemplate),
   bagni: register(FULL_BGN_MODULES, createFullBgnTemplate),
   fotovoltaico: register(FULL_FV_MODULES, (base: Parameters<typeof createFullFvTemplate>[0], id) => createFullFvTemplate(base, seed.company_id, id)),
@@ -49,13 +67,29 @@ export const MODULE68_FACTORIES = {
 export type AuditArea = keyof typeof MODULE68_FACTORIES;
 /** Independent acceptance inventory: deleting a model from both app lists must still fail. */
 export const MODULE68_EXPECTED: Record<AuditArea, readonly string[]> = {
+  costruzioni: ["costruzioni-villa-chiavi-in-mano","costruzioni-villa-bifamiliare","costruzioni-costruzione-al-grezzo","costruzioni-grezzo-avanzato","costruzioni-palazzina-residenziale","costruzioni-demolizione-e-ricostruzione","costruzioni-ampliamento-abitazione","costruzioni-sopraelevazione","costruzioni-garage-e-autorimesse","costruzioni-costruzione-su-progetto"],
+  scavi: ["scavi-scavi-per-fondazioni","scavi-sbancamento","scavi-demolizioni","scavi-trasporto-e-conferimento","scavi-preparazione-del-terreno","scavi-fognature-e-sottoservizi","scavi-drenaggi","scavi-muri-di-contenimento","scavi-sistemazione-piazzali","scavi-noleggio-mezzi-con-operatore"],
+  industria: ["industria-nuovo-capannone","industria-ristrutturazione-capannone","industria-coperture-industriali","industria-pavimenti-industriali","industria-ampliamento-stabilimento","industria-soppalchi-industriali","industria-coibentazione-industriale","industria-portoni-industriali","industria-magazzini-e-logistica","industria-manutenzione-stabilimenti"],
+  metallo: ["metallo-cancelli-carrabili-e-pedonali","metallo-recinzioni-metalliche","metallo-ringhiere-e-parapetti","metallo-scale-in-ferro","metallo-soppalchi-in-acciaio","metallo-strutture-metalliche","metallo-pensiline","metallo-tettoie-metalliche","metallo-inferriate-su-misura","metallo-cancelli-automatici","metallo-carpenteria-su-disegno","metallo-riparazioni-metalliche"],
+  legno: ["legno-casa-in-legno-chiavi-in-mano","legno-casa-a-telaio","legno-casa-in-xlam","legno-modulo-abitativo-prefabbricato","legno-ampliamento-in-legno","legno-sopraelevazione-in-legno","legno-bungalow-prefabbricato","legno-garage-prefabbricato"],
+  strade: ["strade-asfaltatura-strade","strade-rifacimento-asfalto","strade-piazzali-carrabili","strade-parcheggi","strade-marciapiedi","strade-cordoli-stradali","strade-segnaletica-orizzontale","strade-ripristini-dopo-scavo"],
+  risanamento: ["risanamento-terrazzo-con-demolizione","risanamento-terrazzo-senza-demolizione","risanamento-impermeabilizzazione-balconi","risanamento-protezione-delle-fondazioni","risanamento-cantine-e-seminterrati","risanamento-umidita-di-risalita","risanamento-infiltrazioni-localizzate","risanamento-membrane-industriali","risanamento-vasche-e-serbatoi","risanamento-ricerca-perdite"],
+  condomini: ["condomini-rinnovo-androne","condomini-tinteggiatura-vano-scala","condomini-cortile-condominiale","condomini-autorimessa-comune","condomini-lastrico-solare","condomini-colonne-di-scarico","condomini-illuminazione-parti-comuni","condomini-recupero-balconi-in-serie","condomini-manutenzione-condominiale","condomini-interventi-per-l-assemblea"],
+  strutture: ["strutture-consolidamento-fondazioni","strutture-rinforzo-murature","strutture-rinforzo-solai","strutture-recupero-calcestruzzo","strutture-miglioramento-sismico","strutture-cerchiature-strutturali","strutture-ripristino-travi-e-pilastri","strutture-monitoraggio-fessure"],
+  ponteggi: ["ponteggi-ponteggio-di-facciata","ponteggi-ponteggio-multidirezionale","ponteggi-noleggio-mensile-ponteggio","ponteggi-piattaforma-aerea","ponteggi-trabattelli","ponteggi-noleggio-macchine-edili","ponteggi-coperture-provvisorie"],
+  antincendio: ["antincendio-rete-idranti","antincendio-impianto-sprinkler","antincendio-rivelazione-incendi","antincendio-porte-tagliafuoco","antincendio-fornitura-estintori","antincendio-manutenzione-antincendio","antincendio-compartimentazioni"],
+  ascensori: ["ascensori-ascensore-condominiale","ascensori-ascensore-esterno","ascensori-piattaforma-elevatrice","ascensori-servoscala","ascensori-ammodernamento-ascensore","ascensori-manutenzione-ascensori"],
+  falegnameria: ["falegnameria-cucina-su-misura","falegnameria-armadio-a-muro","falegnameria-cabina-armadio","falegnameria-libreria-su-misura","falegnameria-mobile-bagno","falegnameria-boiserie","falegnameria-scala-in-legno","falegnameria-arredi-per-negozi","falegnameria-arredi-per-uffici","falegnameria-restauro-mobili"],
+  pulizie: ["pulizie-pulizia-di-fine-cantiere","pulizie-pulizia-post-ristrutturazione","pulizie-pulizia-uffici","pulizie-pulizia-condomini","pulizie-pulizie-industriali","pulizie-vetri-e-vetrate","pulizie-trattamento-pavimenti"],
+  studi: ["studi-rilievo-architettonico","studi-studio-di-fattibilita","studi-progettazione-architettonica","studi-progettazione-strutturale","studi-progettazione-impiantistica","studi-direzione-lavori","studi-coordinamento-sicurezza","studi-pratiche-edilizie","studi-aggiornamento-catastale","studi-computo-metrico-e-capitolato"],
   serramenti: ["finestre", "persiane", "avvolgibili", "zanzariere", "porte-ingresso", "porte-interne", "combinato", "portoni-garage", "grate"],
   tetti: ["rifacimento", "ripasso", "riparazioni", "isolamento", "impermeabilizzazione", "lattoneria", "amianto", "linea-vita", "lucernari"],
   ristrutturazioni: ["completa", "parziale", "commerciale", "spazi", "computo", "cucina", "sottotetto", "aperture-portanti", "condominio", "montascale"],
   "pareti-soffitti": ["tinteggiatura-interna", "carta-da-parati", "cartongesso", "controsoffitti", "decorativi", "umidita", "acustica"],
+  sport: ["sport-calcio", "sport-calcio-rinnovo", "sport-padel", "sport-padel-rinnovo", "sport-tennis", "sport-tennis-rinnovo", "sport-basket", "sport-basket-rinnovo", "sport-polivalente", "sport-polivalente-rinnovo", "sport-atletica", "sport-atletica-rinnovo", "sport-indoor", "sport-manutenzione", "sport-coperture", "sport-illuminazione", "sport-recinzioni", "sport-centro"],
   pergole: ["pergola-bioclimatica", "pergola-telo", "tende-sole", "vetrate", "carport"],
   bagni: ["completo", "vasca-doccia", "doccia", "sanitari", "accessibilita", "rinnovo"],
-  fotovoltaico: ["nuovo", "accumulo", "ampliamento", "componenti", "manutenzione"],
+  fotovoltaico: ["nuovo", "accumulo", "ampliamento", "componenti", "manutenzione", "aziendale", "aziendale-noleggio"],
   climatizzazione: ["monosplit", "multisplit", "canalizzato", "sostituzione", "manutenzione", "vmc"],
   termoidraulica: ["caldaia", "pompa-calore", "ibrido", "radiante", "terminali", "idrico", "acqua-calda", "manutenzione", "conto-termico", "full-electric", "pellet", "solare-termico", "trattamento-acqua"],
   elettrico: ["completo", "adeguamento", "punti", "quadro", "domotica", "videocitofonia", "ricarica", "antifurto", "illuminazione", "automazioni", "rete-dati"],
@@ -81,8 +115,8 @@ export interface ModelAudit {
   textFields: Record<string, string>;
   visualPdfInspection: "not-performed"; actualPdfImageEmbedding: "not-tested";
 }
-const factoryFiles: Record<AuditArea, string> = { serramenti: "fullSerramentiModules", tetti: "fullTettiModules", ristrutturazioni: "fullRstModules", "pareti-soffitti": "fullRstModules", pergole: "fullRstModules", bagni: "fullBgnModules", fotovoltaico: "fullFvModules", climatizzazione: "fullClmModules", termoidraulica: "fullIdrModules", elettrico: "fullEltModules", pavimenti: "fullPavModules", giardini: "fullPavModules", piscine: "fullPscModules", facciate: "fullRstModules" };
-const sectors: Record<AuditArea, SettoreBlocchi> = { serramenti: "serramenti", tetti: "tetti", ristrutturazioni: "ristrutturazione", "pareti-soffitti": "ristrutturazione", pergole: "ristrutturazione", bagni: "bagni", fotovoltaico: "fotovoltaico", climatizzazione: "climatizzazione", termoidraulica: "termoidraulico", elettrico: "elettrico", pavimenti: "pavimenti", giardini: "pavimenti", piscine: "piscine", facciate: "ristrutturazione" };
+const factoryFiles: Record<AuditArea, string> = { ...Object.fromEntries(settori.map(a=>[a.id,"fullRstModules"])) as Record<typeof settori[number]["id"], "fullRstModules">, serramenti: "fullSerramentiModules", tetti: "fullTettiModules", ristrutturazioni: "fullRstModules", "pareti-soffitti": "fullRstModules", sport: "fullRstModules", pergole: "fullRstModules", bagni: "fullBgnModules", fotovoltaico: "fullFvModules", climatizzazione: "fullClmModules", termoidraulica: "fullIdrModules", elettrico: "fullEltModules", pavimenti: "fullPavModules", giardini: "fullPavModules", piscine: "fullPscModules", facciate: "fullRstModules" };
+const sectors: Record<AuditArea, SettoreBlocchi> = { ...Object.fromEntries(settori.map(a=>[a.id,"ristrutturazione"])) as Record<typeof settori[number]["id"], "ristrutturazione">, serramenti: "serramenti", tetti: "tetti", ristrutturazioni: "ristrutturazione", "pareti-soffitti": "ristrutturazione", sport: "ristrutturazione", pergole: "ristrutturazione", bagni: "bagni", fotovoltaico: "fotovoltaico", climatizzazione: "climatizzazione", termoidraulica: "termoidraulico", elettrico: "elettrico", pavimenti: "pavimenti", giardini: "pavimenti", piscine: "piscine", facciate: "ristrutturazione" };
 const proofFields = ["testimonianze", "testimonianze_default", "recensioni", "gallery_lavori", "cantieri_galleria", "certificazioni"];
 const photoUrls = (value: unknown): string[] => arr(rec(value).foto).map(str).filter(Boolean);
 export const isAuditLocalAsset = (url: string) => /^\/(?:module-art|pdf-stock|cover-stock|render-references)\/[a-z0-9/_-]+\.(?:jpe?g|png|webp)$/i.test(url);
@@ -108,6 +142,8 @@ export function inspectModule68(area: AuditArea, id: string, template = MODULE68
   if (new Set(order.map(orderKey)).size !== order.length) issue("duplicate-page-id", "page-order", "Page identifiers are not unique");
   const requiredPages = schema === "edile" ? ["apertura", "progetto", "percorso", ...operational, "piano", "compreso", "investimento", "garanzie", "tempi", "domande"]
     : schema === "serramenti" ? ["proposta", "come_funziona", "protezione", "controlli", "documenti", "diario", "investimento", "percorso", "garanzie", "faq", "cta"]
+      : (id === "aziendale" || id === "aziendale-noleggio")
+        ? ["come_funziona", "protezione", "controlli", "documenti", "azienda_sintesi", "azienda_flussi", "azienda_scadenze", "azienda_ipotesi", "garanzie", "faq", "decisione"]
       : ["come_funziona", "protezione", "controlli", "documenti", "diario", "garanzie", "faq", "decisione"];
   for (const page of requiredPages) if (enabled(page) !== true) issue("required-page-not-enabled", `page-order.${page}`, "Expected section not explicitly visible in factory page order");
   const addList = (field: string, fields: string[], min: number) => {

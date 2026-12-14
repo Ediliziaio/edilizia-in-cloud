@@ -22,7 +22,11 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import "./unita-dialog.css";
 
+import type { RigaEconomica } from "@/lib/orders/generali/confrontoUnita";
+
 interface Props {
+  stima?: RigaEconomica;
+  provvisoria?: boolean;
   generaleId: string;
   /** Il nome dell'operazione, per la scheda vendita. */
   operazione: string;
@@ -55,7 +59,7 @@ export function UnitaDialog({ unita, onChiudi, ...props }: Props) {
   </Dialog>;
 }
 
-function Contenuto({ generaleId, operazione, u, elenco, conti, gestisci, telefono, linkCantiere, onDividi, schedaIniziale = "vendita" }: Omit<Props, "unita" | "onChiudi"> & { u: UnitaGenerale }) {
+function Contenuto({ stima, provvisoria, generaleId, operazione, u, elenco, conti, gestisci, telefono, linkCantiere, onDividi, schedaIniziale = "vendita" }: Omit<Props, "unita" | "onChiudi"> & { u: UnitaGenerale }) {
   const t = useT();
   const corpo = useRef<HTMLDivElement>(null);
   const [scheda, setScheda] = useState(schedaIniziale);
@@ -95,7 +99,7 @@ function Contenuto({ generaleId, operazione, u, elenco, conti, gestisci, telefon
       <VariantiUnita generaleId={generaleId} unita={u} elenco={elenco} gestisci={gestisci} /> },
     { id: "dati", nome: "Dati", icona: ClipboardList, contenuto: gestisci &&
       <DatiUnita generaleId={generaleId} unita={u} vedeImporti={permessi.importi} /> },
-    { id: "margine", nome: "Margine", icona: TrendingUp, contenuto: conMargine && <MargineUnita unita={u} conti={conti} /> },
+    { id: "margine", nome: "Margine", icona: TrendingUp, contenuto: conMargine && <MargineUnita stima={stima} provvisoria={provvisoria} unita={u} conti={conti} /> },
   ].filter(s => s.contenuto);
   const schedaAttiva = schede.some(s => s.id === scheda) ? scheda : "vendita";
 

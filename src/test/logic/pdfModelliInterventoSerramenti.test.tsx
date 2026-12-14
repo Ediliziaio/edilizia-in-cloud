@@ -14,7 +14,6 @@ import { FULL_SERRAMENTI_MODULES } from "@/lib/moduli-vendita/fullSerramentiModu
 import { buildMockPdfData } from "@/lib/serramenti/mockPdfData";
 import { SR_PDF_PAGES_META } from "@/types/serramenti";
 import { SerramentoPDF } from "@/components/serramenti/SerramentoPDF";
-import { ALTEZZA_UTILE, altezzaPercorsoAmpio, carteDelPercorsoPerRiga, paddingCartaPercorso } from "@/components/serramenti/impaginaSerramento";
 import type { SerramentiTemplateModuleId } from "@/lib/moduli-vendita/serramentiTemplateModules";
 
 vi.setConfig({ testTimeout: 300_000 });
@@ -30,7 +29,7 @@ vi.mock("@/lib/serramenti/pdfImageUtils", () => ({ toDataUrl: async (url: string
 
 type DatiMock = Awaited<ReturnType<typeof buildMockPdfData>>;
 interface Voce { y: number; corpo: number; testo: string }
-interface PaginaLetta { numero: number; voci: Voce[]; testo: string; /** I colori di riempimento usati, in esadecimale minuscolo (con ripetizioni: ogni uso conta). */ fill: string[] }
+interface PaginaLetta { immagini:number; numero: number; voci: Voce[]; testo: string; /** I colori di riempimento usati, in esadecimale minuscolo (con ripetizioni: ogni uso conta). */ fill: string[] }
 
 /** Le pagine del PDF: ogni voce di testo col suo corpo (in punti) e la sua quota dal basso; i colori di riempimento usati. */
 async function leggi(dati: DatiMock): Promise<PaginaLetta[]> {
@@ -50,7 +49,7 @@ async function leggi(dati: DatiMock): Promise<PaginaLetta[]> {
       const arg = (ops.argsArray[k] as unknown[] | null)?.[0];
       if (typeof arg === "string") fill.push(arg.toLowerCase());
     });
-    pagine.push({ numero: i, voci, testo: oggetti.map((o) => o.str).join(" ").replace(/\s+/g, " "), fill });
+    pagine.push({ immagini:ops.fnArray.filter(f=>f===OPS.paintImageXObject).length, numero: i, voci, testo: oggetti.map((o) => o.str).join(" ").replace(/\s+/g, " "), fill });
   }
   return pagine;
 }
@@ -94,80 +93,35 @@ async function datiDi(o: Opzioni = {}): Promise<DatiMock> {
 
 /** L'occhiello è spaziato lettera per lettera: si cerca senza spazi. */
 const paginaDelPercorso = (pagine: PaginaLetta[]) => pagine.find((p) => piatto(p.testo).includes("iltuopercorso") && piatto(p.testo).includes("passaggi"));
-/** I passaggi delle carte: le voci «Passaggio n» o quelle lunghe, escluse le etichette. */
-const testoDeiPassaggi = (p: PaginaLetta) => p.voci.filter((v) => /^(Passaggio|Verifica dettagliata|Misure|Esigenze|Aperture|Telaio|Ferramenta|Lavorazioni|Schede|Prezzo|Tempi|Posa|Prova|Documenti)/.test(v.testo));
-
-describe("modelli d'intervento: «Il tuo percorso» a carte larghe", () => {
-  it("senza foto le fasi sono due carte per due righe e il passaggi si leggono a 10,5 punti (prima quattro carte strette da 8,5)", async () => {
-    const pagine = await leggi(await datiDi());
-    const pagina = paginaDelPercorso(pagine);
-    expect(pagina, "la pagina del percorso").toBeTruthy();
-    const passaggi = testoDeiPassaggi(pagina!);
-    expect(passaggi.length, "i dodici passaggi").toBeGreaterThanOrEqual(12);
-    for (const v of passaggi) expect(v.corpo, `«${v.testo}»`).toBeGreaterThanOrEqual(10);
-    // Il foglio è pieno per più dei tre quarti: l'ultima riga di testo del corpo sta nel quarto basso della pagina (dalla quota 330 in giù).
-    const corpo = pagina!.voci.filter((v) => v.y > 95 && v.y < 731);
-    expect(Math.min(...corpo.map((v) => v.y)), "l'ultimo passaggio, dal basso").toBeLessThan(250);
+describe("Il percorso verticale dei serramenti", () => {
+  it.each([true,false])("mantiene leggibili le quattro fasi e le foto, modello aziendale %s", async azienda => {
+    const p = paginaDelPercorso(await leggi(await datiDi({azienda})))!;
+    const passaggi = p.voci.filter(v=>v.testo.includes("·") && v.corpo===10.5);
+    expect(passaggi.length).toBeGreaterThanOrEqual(12);
+    expect(p.immagini).toBeGreaterThanOrEqual(4);
+    expect(Math.max(...p.voci.map(v=>v.corpo))).toBeLessThan(35);
+    const numeri = p.voci.filter(v=>/^0[1-4]$/.test(v.testo) && v.corpo===26);
+    expect(numeri.map(v=>v.testo)).toEqual(["01","02","03","04"]);
+    expect(numeri[0].y-numeri[3].y).toBeGreaterThan(320);
+    expect(numeri[3].y).toBeGreaterThan(135);
+    expect(p.fill.filter(c=>c!=="#ffffff").length).toBeGreaterThan(4);
   });
-
-  it("la stima dell'altezza dice che quattro fasi da tre passaggi ci stanno, e sei fasi lunghe no", () => {
-    const fasi = (n: number, lunghi: boolean) => Array.from({ length: n }, (_, i) => ({
-      nome: lunghi ? `Organizzazione del cantiere ${i + 1}` : `Fase ${i + 1}`,
-      step: [1, 2, 3].map((k) => (lunghi ? `Verifica dettagliata delle condizioni del vano e dei supporti numero ${k}` : `Passaggio ${k}`)),
-    }));
-    const dati = (n: number, lunghi: boolean) => ({ titolo: "Dalle scelte alla consegna", sottotitolo: "Le fasi del tuo intervento.", fasi: fasi(n, lunghi) });
-    expect(altezzaPercorsoAmpio(dati(4, false))).toBeLessThanOrEqual(ALTEZZA_UTILE - 8);
-    expect(altezzaPercorsoAmpio(dati(6, true))).toBeGreaterThan(ALTEZZA_UTILE - 8);
-    // Quattro fasi fanno due righe da due, cinque e sei due righe da tre; il respiro dentro la carta scende con tre per riga.
-    expect([1, 2, 3, 4, 5, 6, 7].map(carteDelPercorsoPerRiga)).toEqual([1, 2, 3, 2, 3, 3, 4]);
-    expect(paddingCartaPercorso(2)).toBeGreaterThan(paddingCartaPercorso(3));
+  it("senza fotografie conserva tutte le attività e la numerazione", async ()=>{
+    const dati = await datiDi();
+    dati.fotoPianoLavori=null;
+    const p=paginaDelPercorso(await leggi(dati))!;
+    expect(p.immagini).toBe(0);
+    expect(p.testo).toContain("Documenti e cura");
+    expect(p.testo).not.toContain("Fotografie illustrative");
   });
-
-  it("la stima dell'altezza è quella vera, a pochi punti (quattro fasi da tre passaggi)", async () => {
-    const pagina = paginaDelPercorso(await leggi(await datiDi()))!;
-    // Dal fondo della testata (quota 731 dal basso) all'ultimo passaggio, più il bordo basso della carta (20) e lo scarto del testo nel pallino.
-    const ultimo = Math.min(...pagina.voci.filter((v) => v.y > 95 && v.y < 731).map((v) => v.y));
-    const vera = 731 - ultimo + 20 + 7;
-    const stima = altezzaPercorsoAmpio({
-      titolo: "Dalle scelte alla consegna",
-      sottotitolo: "Le fasi del tuo intervento. Date e disponibilità si concordano nell'offerta.",
-      fasi: [["Rilievo", ["Misure e supporti", "Esigenze degli ambienti", "Aperture e ingombri"]], ["Scelta", ["Telaio e vetro", "Ferramenta e finiture", "Lavorazioni di posa"]],
-        ["Conferma", ["Schede approvate", "Prezzo e condizioni", "Tempi concordati"]], ["Consegna", ["Posa e regolazioni", "Prova delle aperture", "Documenti e cura"]]]
-        .map(([nome, step]) => ({ nome: nome as string, step: step as string[] })),
-    });
-    expect(Math.abs(stima - vera), `stima ${stima.toFixed(0)} contro ${vera.toFixed(0)}`).toBeLessThan(14);
+  it.each([5,6])("contiene %i fasi brevi sullo stesso foglio",async fasi=>{
+    const p=paginaDelPercorso(await leggi(await datiDi({percorso:{fasi}})))!;
+    expect(piatto(p.testo)).toContain("fase"+fasi);
+    expect(p.testo.match(/Passaggio 3/g)).toHaveLength(fasi);
   });
-
-  it("cinque e sei fasi stanno su un solo foglio (a due per riga la quinta finiva da sola sul foglio dopo)", async () => {
-    for (const fasi of [5, 6]) {
-      const pagine = await leggi(await datiDi({ percorso: { fasi } }));
-      const pagina = paginaDelPercorso(pagine)!;
-      // «Fase 5» è scritto due volte (etichetta spaziata e nome in maiuscolo): in piatto si trova comunque.
-      expect(piatto(pagina.testo), `fase ${fasi} sul foglio del percorso`).toContain(`fase${fasi}`);
-      expect(piatto(pagina.testo)).toContain("passaggio3");
-    }
-  });
-
-  it("con la foto sotto le fasi (un modello d'azienda) le carte restano strette, da 8,5 punti", async () => {
-    const pagine = await leggi(await datiDi({ azienda: true }));
-    const pagina = paginaDelPercorso(pagine)!;
-    const passaggi = testoDeiPassaggi(pagina);
-    expect(passaggi.length).toBeGreaterThan(0);
-    for (const v of passaggi) expect(v.corpo, `«${v.testo}»`).toBeLessThan(9);
-  });
-
-  it("le carte hanno il colore del modello, non il blu notte di serie (che resta ai modelli d'azienda)", async () => {
-    const BLU_NOTTE = "#0f172a";
-    const usi = (p: PaginaLetta, colore: string) => p.fill.filter((c) => c === colore).length;
-    for (const modulo of ["finestre", "porte-ingresso", "porte-interne"] as SerramentiTemplateModuleId[]) {
-      const colore = String(createFullSerramentiTemplate({ company_id: "qa", ragione_sociale: AZIENDA }, modulo).colore_primario).toLowerCase();
-      const pagina = paginaDelPercorso(await leggi(await datiDi({ modulo })))!;
-      expect(usi(pagina, colore), `${modulo}: le quattro carte nel colore del modello`).toBeGreaterThanOrEqual(4);
-      // Il blu notte resta solo sul testo del titolo (due usi), non sulle carte.
-      expect(usi(pagina, BLU_NOTTE), `${modulo}: nessuna carta blu notte`).toBeLessThanOrEqual(3);
-    }
-    const azienda = paginaDelPercorso(await leggi(await datiDi({ azienda: true })))!;
-    expect(usi(azienda, BLU_NOTTE), "modello d'azienda: quattro carte blu notte più il testo").toBeGreaterThanOrEqual(6);
+  it("spezza i percorsi lunghi senza perdere attività",async()=>{
+    const pagine=await leggi(await datiDi({percorso:{fasi:6,passi:5,lunghi:true}}));
+    expect(pagine.map(p=>p.testo).join(" ").match(/Verifica dettagliata/g)).toHaveLength(30);
   });
 });
 

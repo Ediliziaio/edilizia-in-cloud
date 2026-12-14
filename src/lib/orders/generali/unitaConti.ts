@@ -1,3 +1,4 @@
+import { ripartisciCostiComuni, type CriterioScelto } from "./ripartoOperazione";
 // src/lib/orders/generali/unitaConti.ts
 // I conti delle unità, in lettura: quanto è venduto e incassato, la quota dei costi comuni
 // di ogni unità, il margine, cosa chiede il D.Lgs. 122/2005, come si divide un'unità.
@@ -110,33 +111,20 @@ export const NOMI_CRITERIO: Record<CriterioRiparto, string> = {
   uguale: "in parti uguali",
 };
 
-/** Millesimi se ce li hanno tutte, altrimenti m², altrimenti prezzo, altrimenti parti uguali (piano, §5). */
-export function criterioRiparto(vive: Pick<UnitaGenerale, "millesimi" | "mq" | "rogito" | "trattato" | "listino">[]): CriterioRiparto {
-  const tutte = (f: (u: (typeof vive)[number]) => number | null) => vive.length > 0 && vive.every((u) => (f(u) ?? 0) > 0);
-  if (tutte((u) => u.millesimi)) return "millesimi";
-  if (tutte((u) => u.mq)) return "mq";
-  if (tutte(prezzoCorrente)) return "prezzo";
-  return "uguale";
+type BaseRiparto = Pick<UnitaGenerale, "millesimi" | "mq" | "rogito" | "trattato" | "listino"> & { orderId?: string };
+
+function quoteUnita(vive: BaseRiparto[], totale: number, scelto: CriterioScelto) {
+  const figlie = vive.map((u, i) => ({ id: u.orderId ?? String(i), nome: "", importo: prezzoCorrente(u) }));
+  const dati = new Map(vive.map((u, i) => [figlie[i].id, { mq: u.mq, millesimi: u.millesimi }]));
+  const riparto = ripartisciCostiComuni(figlie, dati, totale, scelto, true);
+  const criterio: CriterioRiparto = riparto.criterio === "importo" ? "prezzo"
+    : riparto.criterio === "parti_uguali" ? "uguale" : riparto.criterio;
+  return { ...riparto, criterio };
 }
 
-/**
- * Il criterio scelto per la generale (Modifica → Ripartizione dei costi comuni), se tutte le unità
- * hanno il dato che serve; null = si usa la regola automatica. «importo» per le unità è il prezzo.
- */
-function criterioScelto(
-  vive: Pick<UnitaGenerale, "millesimi" | "mq" | "rogito" | "trattato" | "listino">[],
-  scelto: "auto" | "millesimi" | "mq" | "importo" | "parti_uguali",
-): CriterioRiparto | null {
-  const tutte = (f: (u: (typeof vive)[number]) => number | null) => vive.length > 0 && vive.every((u) => (f(u) ?? 0) > 0);
-  if (scelto === "millesimi" && tutte((u) => u.millesimi)) return "millesimi";
-  if (scelto === "mq" && tutte((u) => u.mq)) return "mq";
-  if (scelto === "importo" && tutte(prezzoCorrente)) return "prezzo";
-  if (scelto === "parti_uguali" && vive.length > 0) return "uguale";
-  return null;
+export function criterioRiparto(vive: BaseRiparto[]): CriterioRiparto {
+  return quoteUnita(vive, 0, "auto").criterio;
 }
-
-const pesoDi = (criterio: CriterioRiparto, u: UnitaGenerale) =>
-  criterio === "millesimi" ? u.millesimi ?? 0 : criterio === "mq" ? u.mq ?? 0 : criterio === "prezzo" ? prezzoCorrente(u) ?? 0 : 1;
 
 export interface ContoUnita {
   /** Prezzo corrente più le varianti accettate. */
@@ -156,6 +144,7 @@ export interface ContoUnita {
 }
 
 export interface ContiUnita {
+  motivo?: string;
   criterio: CriterioRiparto;
   pesoTotale: number;
   /** Costi registrati sulla generale. */
@@ -176,9 +165,6 @@ export interface ContiUnita {
  */
 export function contiUnita(e: ElencoUnita, scelto: "auto" | "millesimi" | "mq" | "importo" | "parti_uguali" = "auto"): ContiUnita {
   const vive = unitaVive(e.unita);
-  const criterio = criterioScelto(vive, scelto) ?? criterioRiparto(vive);
-  const pesi = vive.map((u) => pesoDi(criterio, u));
-  const pesoTotale = criterio === "uguale" ? vive.length : pesi.reduce((t, p) => t + p, 0);
   const vedeCosti = e.unita.every((u) => u.costoDiretto !== null) && e.costiGenerale !== null;
 
   // I costi di un'unità divisa scendono sulle parti, per m² (parti uguali se manca qualche m²).
@@ -215,7 +201,10 @@ export function contiUnita(e: ElencoUnita, scelto: "auto" | "millesimi" | "mq" |
     ? arrotonda(e.unita.reduce((t, u) => t + u.movimenti.filter((m) => m.tipo === "permuta").reduce((s, m) => s + (m.importo ?? 0), 0), 0))
     : null;
   const costiComuni = vedeCosti && permute !== null ? arrotonda(e.costiGenerale! + permute + costiSenzaParti) : null;
-  const quote = costiComuni !== null ? ripartisci(costiComuni, pesi) : null;
+  const { criterio, quote: riparto, motivo } = quoteUnita(vive, costiComuni ?? 0, scelto);
+  const pesi = riparto.map(q => q.base);
+  const pesoTotale = pesi.reduce((t, p) => t + p, 0);
+  const quote = costiComuni !== null ? riparto.map(q => q.importo) : null;
   const vedeMargini = e.permessi.margini && e.permessi.importi && costiComuni !== null;
 
   const perUnita = new Map<string, ContoUnita>();
@@ -239,7 +228,7 @@ export function contiUnita(e: ElencoUnita, scelto: "auto" | "millesimi" | "mq" |
   });
 
   return {
-    criterio,
+    criterio, motivo,
     pesoTotale,
     costiGenerale: vedeCosti ? e.costiGenerale : null,
     permute,

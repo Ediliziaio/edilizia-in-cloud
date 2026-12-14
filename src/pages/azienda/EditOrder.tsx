@@ -13,7 +13,7 @@ import { agreedContractValue } from "@/lib/orders/contractValue";
 import { geocodeBestEffort } from "@/lib/geo/geocodeBestEffort";
 import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CalendarIcon, Plus, Trash2, AlertTriangle, ClipboardList, HardHat, MapPin, Package, FileText } from "lucide-react";
 import { useOrderDraft } from "@/hooks/useOrderDraft";
@@ -96,7 +96,7 @@ interface OrderData {
   vat_rate: number;
   vat_breakdown?: unknown;
   payment_terms?: unknown;
-  workflow_kind?: "commessa" | "contratto" | "intervento";
+  workflow_kind?: "commessa" | "contratto" | "intervento" | "generale";
   warehouse_arrival_date: string | null;
   work_start_date: string | null;
   work_end_date: string | null;
@@ -424,7 +424,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
 
   // Populate form when order data is loaded
   useEffect(() => {
-    if (!order) return;
+    if (!order || order.workflow_kind === "generale") return;
     if (versioneCaricataRef.current === null) {
       versioneCaricataRef.current = order.version ?? null;
     }
@@ -1042,6 +1042,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
     );
   }
 
+  if (order.workflow_kind === "generale") return <Navigate replace to={`/azienda/ordini/${id}?modifica-generale=1`} />;
   if (order.workflow_kind === "intervento") return <section className="space-y-3 p-6"><h1 className="text-xl font-semibold">{t("Intervento operativo")}</h1><p>{t("Modifica lavorazioni, date, squadra e mezzi dal cantiere. I dati economici si gestiscono sul contratto di origine.")}</p><Button onClick={()=>navigate(`/azienda/ordini/${id}?tab=cantiere`)}>{t("Apri il cantiere dell’intervento")}</Button></section>;
 
   return (

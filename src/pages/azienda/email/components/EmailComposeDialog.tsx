@@ -1,3 +1,5 @@
+import { selezionaAllegati } from "@/lib/email/uploadAllegati";
+import { inviaDaCasella } from "@/lib/email/inviaDaCasella";
 import { AnteprimaAllegatoBozza } from '@/components/conversazioni/AnteprimaAllegatoBozza';
 import { htmlDaTestoEmail,haFormattazioneEmail } from '@/lib/conversazioni/testoEmail';
 import { htmlToPlainText } from "@/lib/emailTemplates";
@@ -208,6 +210,8 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
   const savingDraftRef=useRef(false);
   const sendingRef = useRef(false);
   const [autoSaveStatus, setAutoSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [esclusi, setEsclusi] = useState<string[]>([]);
+  const segnalaEsclusi = (nomi: string[]) => setEsclusi(prev => [...new Set([...prev, ...nomi])]);
   const [attachments, setAttachments] = useState<Array<{
     name: string;
     size: number;
@@ -253,20 +257,18 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
     setOutboxId(context.initialOutboxId??null);
     setAccountId(context.initialAccountId??"");
     setFileLocali(context.documentiDaAllegare??[]);
+    setEsclusi([]);
     setAttachments(context.initialAttachments ?? []);
   }, [open, context, initial]);
 
   // Upload allegati: storage path = <user_id>/<outbox_id|tmp>/<uuid>-<filename>
   const handleFileUpload = async (files: FileList | null) => {
     if (!files || !userId) return;
-    if(onDraftChange){const accepted=Array.from(files).filter(file=>{if(file.size>25*1024*1024){toast.error(tr("{name} > 25 MB — non supportato",{name:file.name}));return false;}return true;});setFileLocali(previous=>[...previous,...accepted]);return;}
+    const { accettati, esclusi: grandi } = selezionaAllegati(files, 25);
+    if (grandi.length) segnalaEsclusi(grandi);
+    if (onDraftChange) { setFileLocali(previous => [...previous, ...accettati]); return; }
     const folder = outboxId || "tmp";
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      if (file.size > 25 * 1024 * 1024) {
-        toast.error(tr("{name} > 25 MB — non supportato", { name: String(file.name ?? "") }));
-        continue;
-      }
+    for (const file of accettati) {
       const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       const storagePath = `${userId}/${folder}/${crypto.randomUUID()}-${safe}`;
 
@@ -278,7 +280,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
 
       const { error } = await supabase.storage
         .from("email-attachments")
-        .upload(storagePath, file, { contentType: file.type, upsert: false });
+        .upload(storagePath, file, { contentType: file.type, upsert: false }).catch(() => ({ error: new Error("Connessione interrotta") }));
 
       setAttachments((a) =>
         a.map((x) => x.storage_path === storagePath
@@ -288,9 +290,11 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
       );
 
       if (error) {
+        segnalaEsclusi([file.name]);
         toast.error(tr("Upload fallito: {errore}", { errore: String(file.name ?? "") }), { description: error.message });
         setAttachments((a) => a.filter((x) => x.storage_path !== storagePath));
       } else {
+        setEsclusi(prev => prev.filter(n => n !== file.name));
         toast.success(tr("{nome} caricato", { nome: String(file.name ?? "") }));
       }
     }
@@ -355,11 +359,15 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
         status: "draft" as const,
       };
       if (outboxId) {
-        const { error } = await supabase
+        const { data: salvata, error } = await supabase
           .from("email_outbox")
           .update(payload)
-          .eq("id", outboxId);
+          .eq("id", outboxId)
+          .in("status", ["draft", "failed"])
+          .select("id,attempts")
+          .maybeSingle();
         if (error) throw error;
+        if (!salvata) throw new Error("Messaggio già inviato o in elaborazione. Aggiorna la posta prima di riprovare.");
         return outboxId;
       } else {
         const { data, error } = await supabase
@@ -425,6 +433,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
       const invalid = invalidEmails([...recipients, ...ccRecipients, ...bccRecipients]);
       if (invalid.length > 0) throw new Error(`Email non valida: ${invalid[0]}`);
       if (!subject.trim()) throw new Error("Aggiungi un oggetto");
+      if (esclusi.length) throw new Error("Verifica gli allegati prima di inviare.");
       if (attachments.some((a) => a.uploading)) throw new Error("Attendi il caricamento degli allegati");
 
       const allegatiDaInviare = attachments.filter((a) => !a.uploading);
@@ -435,7 +444,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
           const percorso = `${userId}/${outboxId || "tmp"}/${crypto.randomUUID()}-${nome}`;
           const { error } = await supabase.storage.from("email-attachments")
             .upload(percorso, documento, { contentType: documento.type, upsert: false });
-          if (error) throw new Error("Caricamento del computo fallito. Riprova.", { cause: error });
+          if (error) throw new Error("Caricamento del documento fallito. Riprova.", { cause: error });
           caricato = { name: documento.name, size: documento.size, mime: documento.type, storage_path: percorso };
           documentiCaricati.current.set(documento, caricato);
         }
@@ -465,11 +474,16 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
 
       let id = outboxId;
       if (id) {
-        const { error } = await supabase
+        const { data: salvata, error } = await supabase
           .from("email_outbox")
           .update(payload)
-          .eq("id", id);
+          .eq("id", id)
+          .lt("attempts", 3)
+          .in("status", ["draft", "failed"])
+          .select("id,attempts")
+          .maybeSingle();
         if (error) throw error;
+        if (!salvata) throw new Error("Invio bloccato. Messaggio già in elaborazione, già inviato o con tre tentativi esauriti. Verifica la consegna.");
       } else {
         const { data, error } = await supabase
           .from("email_outbox")
@@ -481,40 +495,9 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
         setOutboxId(id);
       }
 
-      // 2) Invoca edge email-send con outbox_id
-      // 2026-05-27 (perfezione iter 14): hang protection 30s.
-      // PRIMA: invoke senza timeout esplicito → se l'edge function era lenta
-      // (SMTP saturato, Gmail rate-limited) il dialog restava bloccato
-      // con bottone "Invio…" indefinitamente. L'utente non aveva modo
-      // di annullare e ricominciare → cliccava di nuovo creando duplicate
-      // o killava la tab perdendo la bozza.
-      // ORA: AbortController + race con timeout 30s. Scaduto = errore
-      // chiaro "Server lento, riprova". La bozza resta in stato queued
-      // così l'utente può riprovare senza ridigitare.
-      const sendController = new AbortController();
-      const timeoutId = setTimeout(() => sendController.abort(), 30_000);
-      let result: unknown;
-      let sendErr: { message?: string } | null;
-      try {
-        const invoked = await supabase.functions.invoke("email-send", {
-          body: { outbox_id: id },
-        });
-        result = invoked.data;
-        sendErr = invoked.error;
-      } catch (err) {
-        if ((err as { name?: string })?.name === "AbortError") {
-          throw new Error("Server lento (timeout 30s). La bozza è salvata, riprova.", { cause: err });
-        }
-        throw err;
-      } finally {
-        clearTimeout(timeoutId);
-      }
-      if (sendErr) throw new Error(sendErr.message ?? "Invio fallito");
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const r = result as any;
-      if (r?.ok === false) throw new Error(r.error ?? "Invio fallito");
+      await inviaDaCasella(id);
       if (context.storicoScheda && id) await segnaNelloStoricoScheda(id);
-      return r;
+      return true;
     },
     onSuccess: () => {
       toast.success(tr("Email inviata"));
@@ -526,7 +509,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
       qc.invalidateQueries({ queryKey: ["email-folder-counts"] });
       onOpenChange(false);
     },
-    onError: (e) => toast.error(tr("Invio fallito"), { description: String(e) }),
+    onError: (e) => toast.error(tr("Invio fallito"), { description: e instanceof Error ? e.message : tr("Invio fallito") }),
     onSettled: () => { sendingRef.current = false; },
   });
 
@@ -584,6 +567,10 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
         </DialogHeader>
 
         <div className="flex-1 space-y-3 overflow-y-auto bg-white px-4 py-3">
+          {esclusi.length > 0 && <div role="alert" className="rounded-md border border-destructive/40 p-3 text-sm">
+            <p className="break-words">File non allegati (limite 25 MB per file o caricamento fallito) · {esclusi.join(", ")}</p>
+            <button type="button" className="mt-1 underline" onClick={() => setEsclusi([])}>Continua senza questi file</button>
+          </div>}
           {sendError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{sendError}</p>}
           {/* Account mittente */}
           {senderError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">{tr("Impossibile caricare le caselle email.")} <Button variant="link" size="sm" onClick={()=>void reloadSenders()}>{tr("Riprova")}</Button></div>}
@@ -755,7 +742,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
               ma il bottone restava cliccabile (e n-click partivano N submit). */}
           <Button
             onClick={handleSend}
-            disabled={isSending || saveDraft.isPending || !hasActiveSender || attachments.some((a) => a.uploading)}
+            disabled={esclusi.length > 0 || isSending || saveDraft.isPending || !hasActiveSender || attachments.some((a) => a.uploading)}
             className="gap-2 rounded-xl bg-blue-600 px-5 hover:bg-blue-700"
             size="sm"
             title={attachments.some((a) => a.uploading) ? tr("Attendi il caricamento degli allegati") : undefined}

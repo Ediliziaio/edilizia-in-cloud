@@ -12,8 +12,8 @@
 import { supabase } from "@/integrations/supabase/client";
 import { loadMaterialCoverage } from "@/hooks/useMaterialProcurement";
 import { createMaterialPurchaseOrder } from "@/lib/orders/createMaterialPurchaseOrder";
-import { pendingMaterials, type ProcurementItem } from "@/lib/orders/materialProcurement";
-import type { RigaFabbisogno } from "./fabbisogno";
+import { CAMPI_MATERIALE_ODA, pendingMaterials, type ProcurementItem } from "@/lib/orders/materialProcurement";
+import { selezionabile, type RigaFabbisogno } from "./fabbisogno";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
 export interface GruppoOrdine {
@@ -26,7 +26,7 @@ export interface GruppoOrdine {
 
 /** Si può ordinare da qui: manca qualcosa e il fornitore c'è. */
 export function ordinabile(r: RigaFabbisogno): boolean {
-  return r.verifica_acquisto?.stato !== "da_verificare" && r.residuo > 0 && !!r.supplier_id && ["da_ordinare", "in_offerta"].includes(r.stato);
+  return r.verifica_acquisto?.stato !== "da_verificare" && !!r.supplier_id && selezionabile(r);
 }
 
 /** Le bozze da creare: una per commessa e fornitore, in ordine di commessa. */
@@ -51,7 +51,7 @@ async function righeAttuali(companyId: string, g: GruppoOrdine): Promise<Procure
   // A blocchi di 100, come createMaterialPurchaseOrder: l'URL di PostgREST ha un limite.
   for (let da = 0; da < g.ids.length; da += 100) {
     const { data, error } = await supabase.from("order_items")
-      .select("id, name, quantity, purchase_price, prezzo_da_definire, prezzo_fonte, vat_rate, supplier_id, stock_item_id, status, posizioni, unita_misura, orders!inner(company_id)")
+      .select(CAMPI_MATERIALE_ODA)
       .eq("order_id", g.orderId).eq("orders.company_id", companyId).in("id", g.ids.slice(da, da + 100));
     if (error) throw error;
     righe.push(...((data ?? []) as unknown as ProcurementItem[]));

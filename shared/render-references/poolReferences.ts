@@ -184,10 +184,12 @@ const WATER_COLOUR_COPY =
 
 /**
  * Superficie al posto della piscina tolta (finiture.superficie_ripristino, solo
- * rimozione). Solo la ghiaia: le altre foto dell'area mostrano una piscina, e in
- * una rimozione spingerebbero il modello a lasciarla (vedi SENZA_FOTO).
+ * rimozione). Prato, ghiaia, pietra e WPC senza vasca visibile.
  */
 export const POOL_RESTORED_SURFACE_REFERENCES: PhotoTable = {
+  deck_wpc: p("deck_ripristino.webp","continuous wood-look WPC decking with narrow parallel grooves and no pool"),
+  prato_raccordato:{folder:"pools", filename:"prato_raccordato.webp",text:"continuous natural green lawn without any pool edge"},
+  pietra_naturale:{folder:"exterior",filename:"pietra_sentiero.webp",text:"irregular grey flagstone paving with natural stone grain"},
   ghiaia_drenante: POOL_SURROUND_REFERENCES.ghiaia_drenante,
 };
 
@@ -204,10 +206,7 @@ export const SENZA_FOTO: Record<string, Record<string, string>> = {
   accesso: { nessuno: "non si aggiunge niente" },
   area_perimetrale: { mantieni_esistente: "si conserva l'area della foto: nessun bersaglio" },
   superficie_ripristino: {
-    prato_raccordato: "la foto del prato mostra il bordo e l'acqua di una piscina: in una rimozione spingerebbe a lasciarla",
-    deck_wpc: "la foto del deck mostra una piscina accanto",
     solarium_gres: "la foto del solarium mostra una piscina accanto",
-    pietra_naturale: "la foto della pietra mostra una piscina accanto",
   },
   rivestimento_esterno: {
     doghe_legno_wpc: "nessuna foto di pareti rivestite nel set (da generare)",

@@ -1,0 +1,5 @@
+[build] Rolldown (Node) v26.13.0 --max-old-space-size=3072; Vite completo, nessuna route esclusa
+✓ 11815 modules transformed.
+✓ built in 32.92s
+precache  23 entries (189.70 KiB)
+files generated

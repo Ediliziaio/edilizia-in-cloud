@@ -61,7 +61,27 @@ export const blogIndice: BlogPostScheda[] = [
     ],
     "readTime": 10,
     "coverImage": "/blog/covers/costo-a-finire-commessa-edile.jpg",
-    "publishedAt": "2026-12-13",
+    "publishedAt": "2026-12-14",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
+    "id": "eic-20261214-prova-permessi",
+    "slug": "permessi-gestionale-edile-prova-ruoli-commesse",
+    "title": "Permessi in un gestionale edile: la prova con tre ruoli e due commesse",
+    "excerpt": "Prova i permessi di un gestionale edile con capocantiere, tecnico e amministrazione: due commesse fittizie, un rapportino e un cambio di squadra.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "permessi gestionale edile",
+      "ruoli e commesse",
+      "test software gestionale"
+    ],
+    "readTime": 10,
+    "coverImage": "/blog/covers/permessi-gestionale-edile-prova-ruoli-commesse.jpg",
+    "publishedAt": "2026-12-14",
     "author": {
       "name": "Florin Andriciuc",
       "role": "Fondatore di Edilizia in Cloud",

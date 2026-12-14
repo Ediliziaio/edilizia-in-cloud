@@ -1,3 +1,5 @@
+import { CampaignChanged, CampaignConflict, saveEditorRevision } from "@/components/email-marketing/CampaignConflict";
+import { EmailStudio } from "@/components/email-marketing/EmailStudio";
 import { useState, useRef, useEffect, useCallback } from "react";
 import DOMPurify from "dompurify";
 import { useParams, useNavigate } from "react-router-dom";
@@ -82,7 +84,24 @@ const sanitizeUrl = (url: string): string => {
 const escapeHtml = (str: string): string =>
   str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
 
+  const ToolbarBtn = ({ execCmd, icon: Icon, cmd, value, title }: { execCmd: (cmd: string, value?: string) => void; icon: any; cmd: string; value?: string; title: string }) => (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button aria-label={title} variant="ghost" size="icon" className="h-8 w-8" onClick={() => execCmd(cmd, value)}>
+          <Icon className="h-4 w-4" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{title}</TooltipContent>
+    </Tooltip>
+  );
+
 export default function CampaignEditor() {
+  const { id } = useParams();
+  const { effectiveCompany } = useAuth();
+  return <EditorSession key={[effectiveCompany?.id, id].join(":")} />;
+}
+
+function EditorSession() {
   const t = useT();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -92,6 +111,7 @@ export default function CampaignEditor() {
   const editorRef = useRef<HTMLDivElement>(null);
   const [editingName, setEditingName] = useState(false);
   const [name, setName] = useState("");
+  const [previewHtml, setPreviewHtml] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
   const [autoSaveStatus, setAutoSaveStatus] = useState<"saved" | "saving" | "unsaved">("saved");
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -108,7 +128,8 @@ export default function CampaignEditor() {
   const [imageAlt, setImageAlt] = useState("");
 
   const { data: campaign, isLoading } = useQuery({
-    queryKey: queryKeys.campaignEditor.detail(id),
+    queryKey: [...queryKeys.campaignEditor.detail(id), company?.id],
+    refetchOnWindowFocus: false,
     enabled: !!id && !!company?.id,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -122,8 +143,12 @@ export default function CampaignEditor() {
     },
   });
 
+  const version = useRef<string | null>(null);
+  const initialized = useRef(false);
   useEffect(() => {
-    if (campaign) {
+    if (campaign && !initialized.current && editorRef.current) {
+      initialized.current = true;
+      version.current = campaign.updated_at;
       setName(campaign.name);
       if (editorRef.current && campaign.html_content) {
         editorRef.current.innerHTML = DOMPurify.sanitize(campaign.html_content);
@@ -131,37 +156,60 @@ export default function CampaignEditor() {
     }
   }, [campaign]);
 
+  const revision = useRef(0);
+  useEffect(() => {
+    if (autoSaveStatus === "saved") return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [autoSaveStatus]);
+
+  const [conflict, setConflict] = useState<number | null>(null);
   const saveMut = useMutation({
+    scope: { id: ["email-save", company?.id, id].join(":") },
     mutationFn: async (payload: { name?: string; html_content?: string }) => {
       if (!company?.id) throw new Error("Azienda non disponibile");
-      const { error } = await supabase
-        .from("email_campaigns")
-        .update(payload)
-        .eq("id", id!)
-        .eq("company_id", company.id);
-      if (error) throw error;
+      await saveEditorRevision(company.id, id!, version, payload);
     },
     onSuccess: () => {
-      setAutoSaveStatus("saved");
+      qc.invalidateQueries({ queryKey: queryKeys.campaignEditor.detail(id) });
       qc.invalidateQueries({ queryKey: queryKeys.emailCampaigns.all });
       qc.invalidateQueries({ queryKey: queryKeys.campaignEditor.builder(id) });
       qc.invalidateQueries({ queryKey: queryKeys.campaignEditor.sendSettings(id) });
     },
     onError: (e: any) => {
       setAutoSaveStatus("unsaved");
-      toast.error("Errore salvataggio: " + e.message);
+      if (e instanceof CampaignChanged) setConflict(revision.current);
+      else toast.error("Errore salvataggio: " + e.message);
     },
   });
 
-  const triggerAutoSave = useCallback(() => {
+  const persist = useCallback((payload: Parameters<typeof saveMut.mutate>[0], next?: string) => {
+    const current = ++revision.current;
+    saveMut.mutate(payload, { onSuccess: () => {
+      if (current !== revision.current) return;
+      setAutoSaveStatus("saved");
+      if (next) navigate(next);
+    } });
+  }, [saveMut, navigate]);
+
+  const triggerAutoSave = useCallback((nextName?: string) => {
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    revision.current++;
     setAutoSaveStatus("unsaved");
+    if (conflict !== null) {
+      setConflict(revision.current);
+      return;
+    }
     autoSaveTimer.current = setTimeout(() => {
       if (!editorRef.current) return;
       setAutoSaveStatus("saving");
-      saveMut.mutate({ html_content: editorRef.current.innerHTML, name });
+      persist({ html_content: editorRef.current.innerHTML, name: nextName ?? name });
     }, 3000);
-  }, [name, saveMut]);
+  }, [name, persist, conflict]);
 
   // Cleanup timer on unmount to prevent memory leak
   useEffect(() => {
@@ -170,11 +218,11 @@ export default function CampaignEditor() {
     };
   }, []);
 
-  const handleManualSave = () => {
+  const handleManualSave = (next?: string) => {
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
     if (!editorRef.current) return;
     setAutoSaveStatus("saving");
-    saveMut.mutate({ html_content: editorRef.current.innerHTML, name });
+    persist({ html_content: editorRef.current.innerHTML, name }, next);
   };
 
   // NOTE: execCommand è deprecato nelle specifiche HTML. Percorso di migrazione consigliato:
@@ -245,17 +293,6 @@ export default function CampaignEditor() {
     execCmd("fontSize", sizeMap[s] || "3");
   };
 
-  const ToolbarBtn = ({ icon: Icon, cmd, value, title }: { icon: any; cmd: string; value?: string; title: string }) => (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => execCmd(cmd, value)}>
-          <Icon className="h-4 w-4" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{title}</TooltipContent>
-    </Tooltip>
-  );
-
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-screen">
@@ -275,10 +312,12 @@ export default function CampaignEditor() {
 
   return (
     <div className="flex flex-col h-screen bg-muted/30">
+      {conflict !== null && company?.id && id && <CampaignConflict companyId={company.id} campaignId={id}
+        name={name} revision={conflict} kind="html" read={() => editorRef.current?.innerHTML ?? ""} />}
       {/* Top bar */}
       <div className="flex items-center justify-between px-4 py-2 bg-background border-b shrink-0">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" className="hidden md:inline-flex" onClick={() => navigate(emailBase)}>
+          <Button variant="ghost" size="sm" className="hidden md:inline-flex" onClick={() => autoSaveStatus === "saved" ? navigate(emailBase) : handleManualSave(emailBase)}>
             <ArrowLeft className="h-4 w-4 mr-1" /> {t("Indietro")}
           </Button>
           <Separator orientation="vertical" className="h-6" />
@@ -296,7 +335,7 @@ export default function CampaignEditor() {
               <Input
                 className="h-8 w-64 text-center font-medium"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => { setName(e.target.value); triggerAutoSave(e.target.value); }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") { setEditingName(false); handleManualSave(); }
                 }}
@@ -318,16 +357,15 @@ export default function CampaignEditor() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setPreviewOpen(true)}>
+          {id && <EmailStudio campaignId={id} read={()=>editorRef.current?.innerHTML ?? ""}
+            restore={html=>{if(typeof html==="string"&&editorRef.current){editorRef.current.innerHTML=DOMPurify.sanitize(html);triggerAutoSave();}}} />}
+          <Button variant="outline" size="sm" onClick={() => { setPreviewHtml(DOMPurify.sanitize(editorRef.current?.innerHTML || "")); setPreviewOpen(true); }}>
             <Eye className="h-4 w-4 mr-1" /> {t("Anteprima")}
           </Button>
-          <Button variant="outline" size="sm" onClick={handleManualSave} disabled={saveMut.isPending}>
+          <Button variant="outline" size="sm" onClick={() => handleManualSave()} disabled={saveMut.isPending}>
             <Save className="h-4 w-4 mr-1" /> {t("Salva")}
           </Button>
-          <Button size="sm" onClick={() => {
-            handleManualSave();
-            navigate(`${emailBase}/campagna/${id}/impostazioni`);
-          }}>
+          <Button size="sm" disabled={saveMut.isPending} onClick={() => handleManualSave(`${emailBase}/campagna/${id}/impostazioni`)}>
             <Send className="h-4 w-4 mr-1" /> {t("Invia o programma")}
           </Button>
         </div>
@@ -378,10 +416,10 @@ export default function CampaignEditor() {
 
         <Separator orientation="vertical" className="h-6 mx-1" />
 
-        <ToolbarBtn icon={Bold} cmd="bold" title={t("Grassetto")} />
-        <ToolbarBtn icon={Italic} cmd="italic" title={t("Corsivo")} />
-        <ToolbarBtn icon={Underline} cmd="underline" title={t("Sottolineato")} />
-        <ToolbarBtn icon={Strikethrough} cmd="strikeThrough" title={t("Barrato")} />
+        <ToolbarBtn execCmd={execCmd} icon={Bold} cmd="bold" title={t("Grassetto")} />
+        <ToolbarBtn execCmd={execCmd} icon={Italic} cmd="italic" title={t("Corsivo")} />
+        <ToolbarBtn execCmd={execCmd} icon={Underline} cmd="underline" title={t("Sottolineato")} />
+        <ToolbarBtn execCmd={execCmd} icon={Strikethrough} cmd="strikeThrough" title={t("Barrato")} />
 
         <Separator orientation="vertical" className="h-6 mx-1" />
 
@@ -404,16 +442,16 @@ export default function CampaignEditor() {
 
         <Separator orientation="vertical" className="h-6 mx-1" />
 
-        <ToolbarBtn icon={AlignLeft} cmd="justifyLeft" title={t("Allinea a sinistra")} />
-        <ToolbarBtn icon={AlignCenter} cmd="justifyCenter" title={t("Centra")} />
-        <ToolbarBtn icon={AlignRight} cmd="justifyRight" title={t("Allinea a destra")} />
-        <ToolbarBtn icon={AlignJustify} cmd="justifyFull" title={t("Giustifica")} />
+        <ToolbarBtn execCmd={execCmd} icon={AlignLeft} cmd="justifyLeft" title={t("Allinea a sinistra")} />
+        <ToolbarBtn execCmd={execCmd} icon={AlignCenter} cmd="justifyCenter" title={t("Centra")} />
+        <ToolbarBtn execCmd={execCmd} icon={AlignRight} cmd="justifyRight" title={t("Allinea a destra")} />
+        <ToolbarBtn execCmd={execCmd} icon={AlignJustify} cmd="justifyFull" title={t("Giustifica")} />
 
         <Separator orientation="vertical" className="h-6 mx-1" />
 
-        <ToolbarBtn icon={List} cmd="insertUnorderedList" title={t("Elenco puntato")} />
-        <ToolbarBtn icon={ListOrdered} cmd="insertOrderedList" title={t("Elenco numerato")} />
-        <ToolbarBtn icon={Code} cmd="formatBlock" value="pre" title={t("Codice")} />
+        <ToolbarBtn execCmd={execCmd} icon={List} cmd="insertUnorderedList" title={t("Elenco puntato")} />
+        <ToolbarBtn execCmd={execCmd} icon={ListOrdered} cmd="insertOrderedList" title={t("Elenco numerato")} />
+        <ToolbarBtn execCmd={execCmd} icon={Code} cmd="formatBlock" value="pre" title={t("Codice")} />
 
         <Separator orientation="vertical" className="h-6 mx-1" />
 
@@ -435,8 +473,8 @@ export default function CampaignEditor() {
 
         <Separator orientation="vertical" className="h-6 mx-1" />
 
-        <ToolbarBtn icon={Undo} cmd="undo" title={t("Annulla")} />
-        <ToolbarBtn icon={Redo} cmd="redo" title={t("Ripristina")} />
+        <ToolbarBtn execCmd={execCmd} icon={Undo} cmd="undo" title={t("Annulla")} />
+        <ToolbarBtn execCmd={execCmd} icon={Redo} cmd="redo" title={t("Ripristina")} />
       </div>
 
       {/* Editor area */}
@@ -446,7 +484,7 @@ export default function CampaignEditor() {
           className="bg-background w-full max-w-[700px] min-h-[600px] p-8 border rounded-md shadow-sm focus:outline-none"
           contentEditable
           suppressContentEditableWarning
-          onInput={triggerAutoSave}
+          onInput={() => triggerAutoSave()}
           style={{ fontFamily, fontSize: `${fontSize}px`, lineHeight: 1.6 }}
         />
       </div>
@@ -459,7 +497,7 @@ export default function CampaignEditor() {
           </DialogHeader>
           <div
             className="border rounded-md p-6 bg-background"
-            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(editorRef.current?.innerHTML || "") }}
+            dangerouslySetInnerHTML={{ __html: previewHtml }}
           />
         </DialogContent>
       </Dialog>

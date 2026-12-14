@@ -115,6 +115,9 @@ it("senza fornitore la conferma passa null al carico e al lotto, invece di ferma
 it("il carico dalla riga usa la stessa conferma e conserva articolo e magazzino", () => {
   const item = { id: "stock-demo", company_id: state.company, warehouse_id: `${state.company}-magazzino`, name: "Pannello dalla riga", quantity: 10, unit_cost: 18, unita_misura: "mq", tracking_mode: "fungible" as const };
   render(<MemoryRouter><CaricoRapidoSheet open initialWarehouseId={item.warehouse_id} initialStockItem={item as import("@/types/warehouse").StockItem} onOpenChange={vi.fn()} /></MemoryRouter>);
+  expect(document.getElementById("cr-warehouse")).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Scannerizza" }));
+  expect(screen.getByRole("button", { name: "Inizia scansione" })).toBeEnabled();
   fireEvent.click(screen.getByRole("button", { name: "Controlla carico" }));
   expect(screen.getByRole("heading", { name: "Controlla il carico" })).toBeTruthy();
   expect(screen.getByText("Pannello dalla riga")).toBeTruthy();

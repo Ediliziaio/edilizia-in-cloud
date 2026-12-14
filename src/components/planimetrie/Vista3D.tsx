@@ -5,6 +5,7 @@
  * `Vista3DPigra` (lo carica solo quando serve, in un chunk a parte).
  */
 import { forwardRef, lazy, Suspense, useCallback, useDeferredValue, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
+import { densitaVista3D } from "./tred/risoluzione";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { Box, Building, Cable, Camera, Clapperboard, Download, Eye, Focus, Footprints, Layers, Map as MappaIcona, Maximize2, Minimize2, PaintRoller, Rotate3d, SlidersHorizontal, Sparkles, Sun } from "lucide-react";
@@ -316,7 +317,7 @@ const Vista3D = forwardRef<Vista3DHandle, Vista3DProps>(function Vista3D({ piant
       setErrore(tr("Questo browser non riesce a mostrare il 3D (WebGL non disponibile)."));
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, compatta ? 1.5 : 2));
+    const memoriaGb = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
     renderer.domElement.style.display = "block";
     renderer.domElement.style.touchAction = "none";
     renderer.domElement.style.width = "100%";
@@ -339,7 +340,8 @@ const Vista3D = forwardRef<Vista3DHandle, Vista3DProps>(function Vista3D({ piant
       if (!w || !h || (w === larghezza && h === altezza)) return;
       larghezza = w;
       altezza = h;
-      renderer.setSize(w, h, false);
+      const densita = densitaVista3D(w, h, window.devicePixelRatio, compatta, memoriaGb);
+      renderer.setDrawingBufferSize(w, h, densita);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       aspetto.dimensiona(w, h);

@@ -84,3 +84,60 @@ describe("computo dalla pianta = studio della variante (tramezzo spostato di 40 
     expect(r.disponibili.some(p => p.chiave === "opera:muro:t1:da_demolire:tramezzo")).toBe(false);
   });
 });
+
+it("riporta battiscopa, posa e rivestimento della stanza senza duplicare la faccia della parete",()=>{
+  const d=piantaCollaudoConVariante();
+  const [sx,dx]=d.livelli[0].proposte[0].locali;
+  sx.finiture={pavimento:"Parquet"};
+  const prima=misureDalProgetto(d,origine,FONTI_VUOTE);
+  expect(prima.find(x=>x.nome.startsWith("Battiscopa ai piedi"))?.quantita).toBe(3.1);
+  dx.finiture={rivestimento:{materiale:"Gres",altezza:120}};
+  const m=misureDalProgetto(d,origine,FONTI_VUOTE);
+  const locali=m.filter(x=>x.oggetto?.id===sx.id);
+  expect(locali.find(x=>x.nome.startsWith("Battiscopa"))).toMatchObject({quantita:16.2,riferimento:sx.nome});
+  expect(locali.filter(x=>x.unita==="mq")).toHaveLength(1);
+  expect(m.find(x=>x.nome.startsWith("Battiscopa ai piedi"))).toBeUndefined();
+  expect(m.find(x=>x.nome.startsWith("Rivestimento"))?.oggetto?.id).toBe(dx.id);
+  const v=vociDallaPianta(m,1);
+  expect(confrontaComputoConPianta(v,m,1).disponibili).toEqual([]);
+});
+
+it("mantiene distinti prezzi diversi e misure sospese, anche con la stessa chiave storica",()=>{
+  const base=misureDalProgetto(doc,origine,FONTI_VUOTE).find(m=>m.prezzo && m.chiavePrecedente)!;
+  const altre=[base,{...base,chiave:"seconda",prezzo:{...base.prezzo!,importo:base.prezzo!.importo+3}},
+    {...base,chiave:"terza",quantita:null,quantificazioneSospesa:true}];
+  const v=vociDallaPianta(altre,1);
+  expect(v).toHaveLength(3);
+  expect(calcolaVoce(v[1]).prezzo).toBe(base.prezzo!.importo+3);
+  expect(calcolaVoce(v[2]).importo).toBeNull();
+  expect(confrontaComputoConPianta(v,altre,1).haMisureDaAggiornare).toBe(false);
+});
+
+it("la prima apertura importa posa e fornitura con prezzi distinti senza aggiungere le superfici di rilievo",async()=>{
+  const {vociInizialiDaPianta,righeOpere}=await import("@/lib/computo/computoDallaPianta");
+  const {configuraPavimento}=await import("@/lib/planimetrie/fornituraPavimento");
+  const d=piantaCollaudoConVariante();
+  const locale=d.livelli[0].proposte[0].locali[0];
+  locale.finiture={pavimento:"Parquet"};
+  const r=righeOpere(d,"pt","A").find(v=>v.pavimento)!;
+  const iniziali=misureDalProgetto(d,origine,FONTI_VUOTE);
+  const originali=vociInizialiDaPianta(iniziali,1);
+  const posa=originali.find(v=>v.descrizione.startsWith("Posa pavimento"))!;
+  posa.prezzo="18";
+  const progetto=configuraPavimento(d,"A",r,{sfrido:10,materiale:35,posa:15});
+  const opere=righeOpere(progetto,"pt","A");
+  const misure=misureDalProgetto(progetto,origine,FONTI_VUOTE,opere);
+  expect(misure).toEqual(misureDalProgetto(progetto,origine,FONTI_VUOTE));
+  const revisione=confrontaComputoConPianta(originali,misure,2,iniziali);
+  expect(revisione.daVerificare).toHaveLength(0);
+  expect(revisione.disponibili.filter(m=>!m.soloRilievo).map(m=>m.nome)).toEqual([expect.stringContaining("Fornitura pavimento")]);
+  expect(revisione.voci.find(v=>v.id===posa.id)?.prezzo).toBe("18");
+  const ritorno=confrontaComputoConPianta(revisione.voci,iniziali,3,misure);
+  expect(ritorno.disponibili.filter(m=>!m.soloRilievo)).toHaveLength(0);
+  expect(ritorno.daVerificare).toHaveLength(0);
+  const voci=vociInizialiDaPianta(misure,1);
+  expect(voci.find(v=>v.descrizione.startsWith("Posa pavimento"))?.prezzo).toBe("15");
+  expect(voci.find(v=>v.descrizione.startsWith("Fornitura pavimento"))?.prezzo).toBe("35");
+  expect(voci.some(v=>v.capitolo==="Superfici")).toBe(false);
+  expect(confrontaComputoConPianta(voci,misure,1).disponibili.every(m=>m.soloRilievo)).toBe(true);
+});

@@ -8,7 +8,8 @@ it("isola le aziende, controlla ruolo e versione", async () => {
       "src/test/fixtures/programmazioneIncarichi.sql",
       "supabase/migrations/20290803100000_programmazione_incarichi_continuativi.sql",
       "src/test/fixtures/programmazioneIncarichiSeed.sql",
-      "supabase/migrations-pending/programmazione_operativa.sql",
+      "supabase/migrations/20291213235801_programmazione_operativa.sql",
+      "supabase/migrations/20291214115500_programmazione_libera.sql",
     ])
       await db.exec(readFileSync(file, "utf8"));
     const a = "a0000000-0000-4000-a000-000000000001";
@@ -18,10 +19,23 @@ it("isola le aziende, controlla ruolo e versione", async () => {
     await expect(
       db.query("select public.programmazione_monitor($1)", [a]),
     ).rejects.toMatchObject({ code: "42501" });
+    const read = "select public.programmazione_modalita($1,$2) r";
+    expect((await db.query(read, [a, null])).rows[0]).toMatchObject({
+      r: { disponibile: true, versione: 0, attiva: false, vista: "lavagna", ai: false },
+    });
+    await db.exec("begin");
+    const first = { versione: 0, attiva: true, vista: "note", origine: "manuale", limite: 100 };
+    expect((await db.query(read, [a, first])).rows[0]).toMatchObject({
+      r: { disponibile: true, versione: 1, attiva: true, vista: "note", ai: false },
+    });
+    expect((await db.query(read, [a, null])).rows[0]).toMatchObject({
+      r: { origine: "manuale", attiva: true, ai: false },
+    });
+    await db.exec("rollback");
     await db.exec("set test.super='true'");
     const monitor = await db.query(
       "select public.programmazione_monitor($1,$2) r",
-      [a, { disponibile: true, versione: 0, limite: 1 }],
+      [a, { disponibile: false, versione: 0, limite: 1 }],
     );
     expect(monitor.rows[0]).toMatchObject({
       r: { disponibile: true, versione: 1 },

@@ -68,3 +68,19 @@ describe("avanzamento di un ordine", () => {
     expect(avanzamentoOrdine({ status: "bozza", righe: null }, "2026-11-02")).toMatchObject({ righeTotali: 0, aperto: false });
   });
 });
+
+describe("Copertura mista da scorta e acquisti", () => {
+  const misto = { ...item, stock_item_id: "s", warehouse_supply_quantity: 4 };
+  const distinta = [{ descrizione: "A", quantita: 10 }];
+  it("richiede di individuare le posizioni già coperte dalla scorta", () => {
+    expect(planMaterial({ ...misto, posizioni: distinta }, [])).toMatchObject({
+      remaining: 6, canOrder: false, review: expect.stringContaining("posizioni"),
+    });
+  });
+  it("non genera una distinta di 10 pezzi su un residuo di 6", () => {
+    expect(() => procurementLines([{ ...misto, quantity: 6, posizioni: distinta }])).toThrow(/distinta/i);
+  });
+  it("evita false eccedenze decimali", () => {
+    expect(planMaterial({ ...misto, quantity: 0.3, warehouse_supply_quantity: 0.1 }, [row("confermato", 0.2)]).overOrdered).toBe(false);
+  });
+});

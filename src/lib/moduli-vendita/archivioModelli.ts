@@ -42,8 +42,13 @@ interface TabellaModelli {
   upsert(riga: unknown, opzioni: { onConflict: string }): PromiseLike<{ error: { message: string } | null }>;
 }
 
+let caricamentoClient: Promise<typeof import("@/integrations/supabase/client")> | undefined;
 async function tabellaModelli(): Promise<TabellaModelli> {
-  const { supabase } = await import("@/integrations/supabase/client");
+  caricamentoClient ??= import("@/integrations/supabase/client").catch((errore) => {
+    caricamentoClient = undefined;
+    throw errore;
+  });
+  const { supabase } = await caricamentoClient;
   // La tabella non è ancora nei tipi generati di Supabase.
   return (supabase as unknown as { from: (tabella: string) => TabellaModelli }).from("modelli_libreria_azienda");
 }
@@ -232,4 +237,25 @@ export async function sincronizzaModelliAzienda(companyId: string, opzioni: { so
   }
 
   return { scaricati, caricati, daMandareOnline: modelliDaMandareOnline(companyId) };
+}
+
+/** Una preferenza per settore, indipendente dalle copie dei singoli interventi. */
+export type SettoreOfferte = "sr" | "fv";
+const chiaveOfferte = (companyId: string, settore: SettoreOfferte) =>
+  `eic:module-document:v1:${companyId}:preferenze-tre-offerte-${settore}`;
+
+export async function leggiTreOfferte(companyId: string, settore: SettoreOfferte) {
+  const chiave = chiaveOfferte(companyId, settore);
+  const { data, error } = await (await tabellaModelli())
+    .select<{ contenuto: { attivo?: boolean } }>("contenuto")
+    .eq("company_id", companyId).eq("chiave", chiave);
+  if (error) throw new Error(error.message);
+  return data?.[0]?.contenuto?.attivo === true;
+}
+
+export async function salvaTreOfferte(companyId: string, settore: SettoreOfferte, attivo: boolean) {
+  const chiave = chiaveOfferte(companyId, settore);
+  const valore = JSON.stringify({ attivo, savedAt: new Date().toISOString() });
+  await salvaOnline(chiave, valore);
+  notificaModello(chiave);
 }

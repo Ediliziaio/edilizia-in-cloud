@@ -1,3 +1,4 @@
+import { nomiAmbienti } from "@/lib/planimetrie/nomiAmbienti";
 import { calcolaQuantita } from "../../../shared/planimetrie/quantita.ts";
 import { originePeggiore, type Apertura, type Muro, type Origine, type Planimetria, type PrezzoVocePlanimetria } from "../../../shared/planimetrie/modello.ts";
 import { chiaveLavoro, lavoriDaPianta, nomeGenere, stanzaDelMuro, type Lavoro, type OggettoLavoro } from "@/lib/planimetrie/primaEDopo";
@@ -33,7 +34,10 @@ export type MisuraPropostaDallaPianta = {
   oggetto?: OggettoLavoro;
   calcolo?: string;
   chiavePrecedente?: string;
+  /** Identità della stessa posa quando si aggiunge o si toglie la fornitura. */
+  altraChiavePosa?: string;
   soloEsistente?: boolean;
+  soloRilievo?: boolean;
   /** Il prezzo proposto, come nello studio della variante (listino aziendale, poi prezzo indicativo). */
   prezzo?: PrezzoVocePlanimetria;
 };
@@ -41,8 +45,9 @@ export type MisuraPropostaDallaPianta = {
 const UNITA_STUDIO: Record<RigaStudio["unita"], VoceEditor["unita"]> = { "m²": "mq", "m³": "mc", m: "ml", cad: "pz", "a corpo": "a corpo", kg: "kg", l: "l" };
 
 /** Le righe dello studio che il computo prende dalla pianta: pareti, aperture e ciò che le pareti si portano dietro. */
-const nuovaRigaOpere = (r: Pick<RigaStudio, "id">) => r.id.startsWith("opera-") || r.id.startsWith("superficie-");
-const righeOpere = (doc: Planimetria, livelloId: string, propostaId: string) => studioVariante(doc, propostaId).righe
+const nuovaRigaOpere = (r: Pick<RigaStudio, "id" | "pavimento" | "riferimento">) => !!r.pavimento ||
+  (r.riferimento?.tipo === "locale" && (r.id === "locale-"+r.riferimento.id+"-battiscopa" || r.id === r.riferimento.id+"-rivestimento")) || r.id.startsWith("pacchetto-") || r.id.startsWith("opera-") || r.id.startsWith("superficie-");
+export const righeOpere = (doc: Planimetria, livelloId: string, propostaId: string) => studioVariante(doc, propostaId).righe
   .filter(r => r.livelloId === livelloId && (r.riferimento?.tipo === "muro" || r.riferimento?.tipo === "apertura" || nuovaRigaOpere(r)));
 
 /** Le lavorazioni da cercare nel listino per quotare le misure di questo progetto. */
@@ -60,12 +65,15 @@ export function tipiDaQuotare(doc: Planimetria, origine: Pick<OrigineComputoPian
  * Le chiavi restano quelle di prima (`opera:<tipo>:<id>:<operazione>`, più `:<lavorazione>` per le
  * indotte) e `chiavePrecedente` quella di «Prima e dopo»: le bozze già salvate si ricollegano.
  */
-export function misureDalProgetto(doc: Planimetria, origine: OrigineComputoPianta, fonti: FontiPrezzi | null = null): MisuraPropostaDallaPianta[] {
+export function misureDalProgetto(doc: Planimetria, origine: OrigineComputoPianta, fonti: FontiPrezzi | null = null, preparate?: RigaStudio[]): MisuraPropostaDallaPianta[] {
   const livello = doc.livelli.find(l => l.id === origine.livelloId);
   if (!livello) throw new Error("Il piano collegato è stato rimosso dalla planimetria.");
   const proposta = livello.proposte.find(p => p.id === origine.propostaId);
   if (origine.propostaId && !proposta) throw new Error("La proposta collegata è stata rimossa dalla planimetria.");
   const misure: MisuraPropostaDallaPianta[] = [];
+  const mappa = calcolaQuantita(doc);
+  const nomi = nomiAmbienti((proposta ?? livello.fatto).locali);
+  const pavimentiSeparati = new Set<string>();
   if (proposta) {
     type Precedente = { stanza: string; lavoro: Lavoro; origine: Origine; calcolo?: string };
     const precedenti = new Map<string, Precedente>();
@@ -84,15 +92,24 @@ export function misureDalProgetto(doc: Planimetria, origine: OrigineComputoPiant
         origine: dettaglio.origine, oggetto, calcolo: dettaglio.calcolo,
       });
     });
-    const righe = righeOpere(doc, livello.id, proposta.id).map(r => fonti ? r : { ...r, prezzo: undefined });
+    const righe = (preparate ?? righeOpere(doc, livello.id, proposta.id)).map(r => fonti ? r : { ...r, prezzo: undefined });
     const opere: MisuraPropostaDallaPianta[] = [];
     const prezziLegacy = new Map((fonti ? conPrezziProposti(righe.filter(r => !nuovaRigaOpere(r)), fonti) : []).map(r => [r.id, r]));
     for (const originale of righe) {
       const r = prezziLegacy.get(originale.id) ?? originale;
       if (nuovaRigaOpere(r)) {
+        if ((r.pavimento || r.id.startsWith("pacchetto-") && r.id.endsWith("-posa")) && r.riferimento) pavimentiSeparati.add(r.riferimento.id);
         const sospesa = !!r.quantificazioneSospesa || r.quantita === null;
-        opere.push({ chiave: `opera:scheda:${r.id}`, nome: r.descrizione, riferimento: livello.nome, capitolo: r.fase,
-          unita: UNITA_STUDIO[r.unita], quantita: sospesa ? null : r.quantita, quantificazioneSospesa: sospesa,
+        const locale = r.riferimento?.tipo === "locale" ? r.riferimento.id : undefined;
+        const posa = locale && (r.pavimento?.tipo === "posa" || r.id.startsWith("pacchetto-") && r.id.endsWith("-posa"));
+        const superficie = posa ? chiaveLocale("progetto:"+proposta.id, locale, "pavimento_mq") : undefined;
+        const scheda = "opera:scheda:"+r.id;
+        const chiave = superficie && r.pavimento?.sfrido === undefined ? superficie : scheda;
+        const altraChiavePosa = superficie && (chiave === scheda ? superficie : scheda);
+        const geometria = r.chiave === chiave && !r.misuraConfermata ? mappa[chiave]?.valore : undefined;
+        opere.push({ chiave, altraChiavePosa, nome: r.descrizione, riferimento: (locale && nomi.get(locale)) || livello.nome, capitolo: r.fase,
+          ...(locale ? { oggetto: { tipo: "locale" as const, id: locale, vista: "progetto" as const } } : {}),
+          unita: UNITA_STUDIO[r.unita], quantita: sospesa ? null : geometria ?? r.quantita, quantificazioneSospesa: sospesa,
           origine: sospesa || r.stimata ? "stimata" : "da_documento", calcolo: r.criterio,
           ...(r.prezzo && Number.isFinite(r.prezzo.importo) && r.prezzo.importo >= 0 && r.prezzo.fonte.trim() && r.prezzo.unita === r.unita ? { prezzo: r.prezzo } : {}) });
         continue;
@@ -133,15 +150,15 @@ export function misureDalProgetto(doc: Planimetria, origine: OrigineComputoPiant
       });
     }
   }
-  const mappa = calcolaQuantita(doc);
   const ambito = proposta ? `progetto:${proposta.id}` : "fatto";
   const scelte = proposta ? QUANTITA_LOCALI.filter(q => q.id === "pavimento_mq") : QUANTITA_LOCALI;
   for (const locale of (proposta ?? livello.fatto).locali) {
     for (const scelta of scelte) {
+      if (scelta.id === "pavimento_mq" && pavimentiSeparati.has(locale.id)) continue;
       const misura = mappa[chiaveLocale(ambito, locale.id, scelta.id)];
       if (!misura || misura.valore <= 0) continue;
       misure.push({
-        chiave: misura.chiave, nome: scelta.etichetta, riferimento: locale.nome,
+        chiave: misura.chiave, soloRilievo: true, nome: scelta.etichetta, riferimento: nomi.get(locale.id) ?? locale.nome,
         capitolo: proposta ? "Superfici" : "Misure da rilievo",
         unita: misura.unita === "n" ? "pz" : misura.unita, quantita: misura.valore, origine: misura.origine,
         oggetto: { tipo: "locale", id: locale.id, vista: proposta ? "progetto" : "fatto" },
@@ -151,8 +168,13 @@ export function misureDalProgetto(doc: Planimetria, origine: OrigineComputoPiant
   return misure;
 }
 
+/** Nella prima bozza entrano le lavorazioni. Le superfici geometriche restano a disposizione. */
+export function vociInizialiDaPianta(misure: readonly MisuraPropostaDallaPianta[], versione: number) {
+  return vociDallaPianta(misure.filter(m => !m.soloRilievo && !m.soloEsistente), versione);
+}
+
 function decimale(n: number) {
-  return n.toLocaleString("it-IT", { useGrouping: false, maximumFractionDigits: 2 });
+  return String(arrotondaDecimale(n)).replace(".", ",");
 }
 
 /** Misure della variante che possono alimentare voci esistenti, anche senza una nuova posa. */
@@ -177,7 +199,10 @@ export function gruppiMisureDallaPianta(proposte: readonly MisuraPropostaDallaPi
   const gruppi = new Map<string, MisuraPropostaDallaPianta[]>();
   const inOrdine: MisuraPropostaDallaPianta[][] = [];
   for (const misura of proposte) {
-    const chiave = misura.chiavePrecedente ?? misura.chiave;
+    // La vecchia chiave di collegamento non distingue listini, prezzi o quantità sospese.
+    const chiave = JSON.stringify([misura.chiavePrecedente ?? misura.chiave, misura.capitolo, misura.nome,
+      misura.riferimento, misura.unita, misura.prezzo?.importo, misura.prezzo?.fonte, misura.prezzo?.tariffa,
+      misura.quantita === null || !!misura.quantificazioneSospesa]);
     let gruppo = gruppi.get(chiave);
     if (!gruppo || gruppo.length >= MAX_MISURE_VOCE) {
       gruppo = [];
@@ -187,7 +212,7 @@ export function gruppiMisureDallaPianta(proposte: readonly MisuraPropostaDallaPi
     gruppo.push(misura);
   }
   return inOrdine.map(misure => ({
-    prima: misure[0], misure, quantita: misure.some(m => m.quantita === null || m.quantificazioneSospesa) ? null : arrotondaDecimale(misure.reduce((totale, m) => totale + m.quantita!, 0)),
+    prima: misure[0], misure, quantita: misure.some(m => m.quantita === null || m.quantificazioneSospesa) ? null : arrotondaDecimale(misure.reduce((totale, m) => totale + arrotondaDecimale(m.quantita!), 0)),
   }));
 }
 
@@ -234,6 +259,9 @@ export function confrontaComputoConPianta(
   propostePrecedenti: readonly MisuraPropostaDallaPianta[] = proposte,
 ) {
   const propostePerChiave = new Map(proposte.map(p => [p.chiave, p]));
+  for (const p of proposte) {
+    if (p.altraChiavePosa && !propostePerChiave.has(p.altraChiavePosa)) propostePerChiave.set(p.altraChiavePosa, p);
+  }
   const gruppiPrecedenti = new Map<string, string[]>();
   for (const p of propostePrecedenti) {
     if (!p.chiavePrecedente) continue;
@@ -257,7 +285,10 @@ export function confrontaComputoConPianta(
       for (const chiave of chiavi) {
         collegate.add(chiave);
         const p = propostePerChiave.get(chiave);
-        if (p) trovate.push(p);
+        if (p) {
+          collegate.add(p.chiave);
+          trovate.push(p);
+        }
       }
       collegateAllaVoce.push(...trovate);
       const motivo = trovate.length !== chiavi.length ? "Misura assente nella nuova versione"
@@ -267,16 +298,21 @@ export function confrontaComputoConPianta(
         daVerificare.push({ voce, misura, motivo });
         return misura;
       }
-      if (trovate.some(p => p.quantita === null || p.quantificazioneSospesa)) return {
-        ...misura, formula: "", parti: "", lunghezza: "", larghezza: "", altezza: "",
-        dallaPianta: { ...fonte, origine: "stimata" as const, versione },
-      };
-      if (fonte.versione > versione || (fonte.versione === versione && (!componenti || fonte.componenti))) return misura;
+      if (fonte.versione > versione) return misura;
+      if (trovate.some(p => p.quantita === null || p.quantificazioneSospesa)) {
+        if (fonte.versione === versione && voce.daQuantificare && !misura.formula && !misura.parti &&
+          !misura.lunghezza && !misura.larghezza && !misura.altezza) return misura;
+        return {
+          ...misura, formula: "", parti: "", lunghezza: "", larghezza: "", altezza: "",
+          dallaPianta: { ...fonte, origine: "stimata" as const, versione },
+        };
+      }
+      if (fonte.versione === versione && (!componenti || fonte.componenti)) return misura;
       const quantita = arrotondaDecimale(trovate.reduce((totale, p) => totale + p.quantita, 0));
       return {
         ...misura,
         formula: decimale(quantita),
-        dallaPianta: { ...fonte, origine: originePeggiore(...trovate.map(p => p.origine)), versione, ...(componenti ? { componenti } : {}) },
+        dallaPianta: { ...fonte, ...(!componenti && trovate[0]?.altraChiavePosa === fonte.chiave ? {chiave:trovate[0].chiave} : {}), origine: originePeggiore(...trovate.map(p => p.origine)), versione, ...(componenti ? { componenti } : {}) },
       };
     });
     if (collegateAllaVoce.length) misurePerVoce.set(voce.id, collegateAllaVoce);

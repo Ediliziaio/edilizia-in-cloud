@@ -25,6 +25,8 @@ interface RenderPdfDownloadButtonProps {
   allowMobile?: boolean;
   label?: string;
   completeMetadata?: boolean;
+  allowQuote?:boolean;
+  proposals?: import("@/lib/render/renderPdf").DownloadRenderPdfArgs["proposals"];
 }
 
 export function RenderPdfDownloadButton({
@@ -41,9 +43,13 @@ export function RenderPdfDownloadButton({
   allowMobile = false,
   label,
   completeMetadata = false,
+  proposals,
+  allowQuote=false,
 }: RenderPdfDownloadButtonProps) {
   const t = useT();
   const isMobile = useIsMobile();
+  const [attachment,setAttachment]=useState<{url:string;file:File}|null>(null)
+  const quote=attachment?.url===afterUrl?attachment?.file:undefined
   const [loading, setLoading] = useState(false);
   const { effectiveCompany } = useAuth();
   const { branding } = useBranding();
@@ -66,6 +72,8 @@ export function RenderPdfDownloadButton({
         filename,
         metadata,
         companyLogoUrl,
+        quote,
+        proposals,
         includeAllMetadata: completeMetadata,
       });
       toast.success(t("PDF render creato"));
@@ -79,7 +87,21 @@ export function RenderPdfDownloadButton({
   // I flussi precedenti mantengono la propria configurazione; il dettaglio comune abilita anche il telefono.
   if (isMobile && !allowMobile) return null;
 
-  return (
+  return (<>
+    {allowQuote && afterUrl && <label className="cursor-pointer rounded-md border px-3 py-2 text-sm focus-within:ring-2">
+      {quote?"Cambia preventivo":"Allega preventivo PDF"}
+      <input type="file" accept="application/pdf,.pdf" className="sr-only" disabled={loading} onChange={event=>{
+        const file=event.target.files?.[0]
+        event.target.value=""
+        if(!file)return
+        if(!/\.pdf$/i.test(file.name)||file.size>20*1024*1024){toast.error("Scegli un PDF fino a 20 MB");return}
+        setAttachment({url:afterUrl,file})
+      }}/>
+    </label>}
+    {quote&&<div className="w-full break-words rounded-lg bg-muted p-2 text-xs">
+      {quote.name} · Le pagine saranno aggiunte in locale. Conserva l’originale per le firme digitali.
+      <button type="button" disabled={loading} className="ml-2 underline" onClick={()=>setAttachment(null)}>Rimuovi</button>
+    </div>}
     <Button
       variant={variant}
       size={size}
@@ -92,7 +114,7 @@ export function RenderPdfDownloadButton({
       ) : (
         <FileDown className="h-4 w-4 mr-2" />
       )}
-      {label || <><span className="hidden sm:inline">{t("Scarica PDF")}</span><span className="sm:hidden">PDF</span></>}
-    </Button>
+      {quote?"Scarica render e preventivo":label || <><span className="hidden sm:inline">{t("Scarica PDF")}</span><span className="sm:hidden">PDF</span></>}
+    </Button></>
   );
 }

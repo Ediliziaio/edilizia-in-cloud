@@ -153,3 +153,59 @@ describe("scegliere i lavori e le stanze", () => {
     expect(stanzeFabbisogno(p, "fatto").some((s) => s.toccata)).toBe(false);
   });
 });
+
+it("mantiene le finiture delle due parti dopo il salvataggio e le separa nel preventivo anche con nomi uguali", async () => {
+  const {daPlanimetria,aPlanimetria,datiVista}=await import("@/components/planimetrie/editor/adattatore");
+  const {rinominaStanza}=await import("@/components/planimetrie/editor/comandi");
+  const {lavoriDaPianta}=await import("@/lib/planimetrie/primaEDopo");
+  const doc=base(), l=doc.livelli[0], fatto=l.fatto;
+  const sala=fatto.locali.find(s=>s.nome==="Soggiorno")!;
+  const taglio=frazionaContorno(fatto,sala,"y",[50]);
+  if(!taglio.ok) throw new Error("Taglio non riuscito");
+  const variante=inserisciFrazionamento({...structuredClone(fatto),id:"fraz",nome:"Divisione"},sala,taglio,[{nome:"Studio"},{nome:"Studio"}]);
+  l.proposte=[variante];
+  const pi=daPlanimetria(doc,l.id,variante.id);
+  const parti=variante.frazionamenti!.at(-1)!.parti;
+  const locali=datiVista(pi,doc,"progetto",l.id,variante.id).locali.filter(r=>parti.includes(r.id));
+  const nuova=locali.reduce((p,r,i)=>rinominaStanza(p,r.id,r,{nome:"Studio",unita:"U"+i,finiture:{pavimento:"Prova "+i,pavimentoSpecifico:true}},"progetto"),pi);
+  const copia=aPlanimetria(nuova,doc,l.id,variante.id,pi);
+  const stanze=lavoriDaPianta(copia,l.id,variante.id).stanze.filter(s=>s.stanza.startsWith("Studio"));
+  expect(stanze.map(s=>s.stanza).sort()).toEqual(["Studio · U0","Studio · U1"]);
+  expect(copia.livelli[0].fatto.locali).toEqual(fatto.locali);
+  expect(copia.livelli[0].proposte[0].locali.filter(r=>parti.includes(r.id)).map(r=>r.finiture?.pavimento).sort()).toEqual(["Prova 0","Prova 1"]);
+});
+
+it("separa formati e finiture diverse, somma le stanze con lo stesso prodotto",()=>{
+ const d=base();
+ const [a,b,c]=d.livelli[0].fatto.locali;
+ a.finiture={pavimento:"Gres blu 60×60",pavimentoSpecifico:true};
+ b.finiture={pavimento:"Gres bianco 80×80",pavimentoSpecifico:true};
+ c.finiture={...a.finiture};
+ const righe=fabbisognoMateriali(d,"fatto",{}, {stanze:[a.id,b.id,c.id],fasi:["pavimenti"]});
+ const gres=righe.filter(r=>r.id.startsWith("pavimento_piastrelle"));
+ expect(gres.map(r=>r.materiale).sort()).toEqual(["Gres bianco 80×80","Gres blu 60×60"]);
+ expect(gres.find(r=>r.materiale.includes("blu"))?.stanze).toHaveLength(2);
+ expect(gres.find(r=>r.materiale.includes("bianco"))?.confezioni?.nome).toContain("1,28");
+ expect(new Set(righe.map(r=>r.id)).size).toBe(righe.length);
+});
+
+it("distingue gli omonimi e non seleziona il piano senza variante", async () => {
+  const { stanzeFabbisogno } = await import("../../../shared/planimetrie/fabbisogno");
+  const p = base();
+  const piano = p.livelli[0];
+  const sopra = structuredClone(piano);
+  sopra.id = "altro";
+  sopra.nome = "Primo piano";
+  sopra.proposte = [];
+  sopra.fatto.locali.forEach(l => l.id = "alto-" + l.id);
+  p.livelli.push(sopra);
+  const v = {...structuredClone(piano.fatto), id:"v", nome:"Alternativa"};
+  v.locali.find(l=>l.nome==="Bagno")!.finiture = {pavimento:"Gres 90×90"};
+  piano.proposte = [v];
+  const bagni = stanzeFabbisogno(p,"progetto:v").filter(s=>s.nome.includes("Bagno"));
+  expect(bagni).toHaveLength(1);
+  const entrambi = stanzeFabbisogno(p,"fatto").filter(s=>s.nome.includes("Bagno"));
+  expect(new Set(entrambi.map(s=>s.nome)).size).toBe(2);
+  expect(entrambi.some(s=>s.nome.includes("Primo piano"))).toBe(true);
+  expect(bagni.filter(s=>s.toccata).map(s=>s.id)).toEqual([v.locali.find(l=>l.nome==="Bagno")!.id]);
+});

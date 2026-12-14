@@ -146,6 +146,7 @@ function CorpoImport({ companyId, partitaIvaAzienda, onChiudi, onImportate, onPd
 
   const simili = voci.filter(v => v.numeriSimili && v.inclusa);
   const conto = useMemo(() => contaVoci(voci), [voci]);
+  const copieLotto = voci.filter(v => v.copiaNelLotto).length;
   // Prima quelle da importare, poi le già presenti, in fondo quelle che non si
   // leggono: su trecento file è l'unico modo di vedere subito cosa conta.
   const inElenco = useMemo(() => ordinaVoci(filtraVoci(voci, cerca)), [voci, cerca]);
@@ -251,7 +252,7 @@ function CorpoImport({ companyId, partitaIvaAzienda, onChiudi, onImportate, onPd
     const funzione = direzione === "attiva" ? "importa-fattura-attiva-xml" : "ricevi-sdi";
     const originale = f.originale ?? f.firmato;
     const body = originale
-      ? { originale_base64: bytesToBase64(originale), xml_content: f.contenuto, company_id: companyId }
+      ? { originale_base64: bytesToBase64(originale), ...(direzione === "attiva" ? { nome_originale: f.nome } : {}), xml_content: f.contenuto, company_id: companyId }
       : { xml_content: f.contenuto, company_id: companyId };
     try {
       let resp = await supabase.functions.invoke(funzione, { body });
@@ -464,7 +465,8 @@ function CorpoImport({ companyId, partitaIvaAzienda, onChiudi, onImportate, onPd
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <Badge variant="default">{t("{incluse} da importare", { incluse: String(documentiInclusi) })}</Badge>
               {conto.daCompletare > 0 && <Badge variant="secondary">{t("{daCompletare} da completare", { daCompletare: String(conto.daCompletare ?? "") })}</Badge>}
-              {conto.duplicate > 0 && <Badge variant="secondary">{t("{duplicate} già a sistema", { duplicate: String(conto.duplicate ?? "") })}</Badge>}
+              {conto.duplicate > copieLotto && <Badge variant="secondary">{t("{duplicate} già a sistema", { duplicate: String(conto.duplicate - copieLotto) })}</Badge>}
+              {copieLotto > 0 && <Badge variant="secondary">{t("Copie nello stesso caricamento")} ({copieLotto})</Badge>}
               {conto.errori > 0 && <Badge variant="destructive">{t(conto.errori === 1 ? "{n} non leggibile" : "{n} non leggibili", { n: conto.errori })}</Badge>}
               {conto.incluse > 0 && (
                 <span className="text-muted-foreground">{t("per {totaleIncluse} in tutto", { totaleIncluse: formatCurrency(totaleIncluse) })}</span>
@@ -482,8 +484,8 @@ function CorpoImport({ companyId, partitaIvaAzienda, onChiudi, onImportate, onPd
             {conto.daCompletare > 0 && (
               <p className="text-xs text-muted-foreground">
                 {conto.daCompletare === 1
-                  ? t("«Da completare»: una fattura è già registrata senza il file. Importandole, alla riga che c'è già viene attaccato l'originale.")
-                  : t("«Da completare»: {n} fatture sono già registrate senza il file. Importandole, alla riga che c'è già viene attaccato l'originale.", { n: conto.daCompletare })}
+                  ? t("«Da completare»: una fattura è già registrata senza il file. Per le emesse serve una verifica dell’originale prima di collegarlo.")
+                  : t("«Da completare»: {n} fatture sono già registrate senza il file. Per le emesse serve una verifica dell’originale prima di collegarlo.", { n: conto.daCompletare })}
               </p>
             )}
 
@@ -519,7 +521,7 @@ function CorpoImport({ companyId, partitaIvaAzienda, onChiudi, onImportate, onPd
                       {v.dati?.direzione === "passiva" && <Badge variant="outline">{t("ricevuta")}</Badge>}
                       {v.origine === "pdf" && <Badge variant="outline">{t("da PDF")}</Badge>}
                       {v.stato === "completa" && <Badge variant="secondary">{t("da completare")}</Badge>}
-                      {v.stato === "duplicata" && <Badge variant="secondary">{t("già a sistema")}</Badge>}
+                      {v.stato === "duplicata" && <Badge variant="secondary">{v.copiaNelLotto ? t("copia identica") : t("già a sistema")}</Badge>}
                       {v.stato === "errore" && <Badge variant="destructive">{t("non importabile")}</Badge>}
                     </div>
                     {v.documentiXml && (

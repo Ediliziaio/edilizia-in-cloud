@@ -36,7 +36,7 @@ export async function sincronizzaBancheAzienda(companyId: string, puoConfermare:
   if (!companyId) throw new Error("Seleziona un'azienda per aggiornare i conti.");
   const { data, error } = await supabase.from("bank_connections")
     .select("id,provider_slug,institution_name,accounts_count")
-    .eq("company_id", companyId).eq("provider_slug", "distyra").neq("status", "disconnected");
+    .eq("company_id", companyId).eq("provider_slug", "distyra").neq("status", "disconnected").neq("status", "pending");
   if (error) throw new Error("Impossibile leggere i collegamenti bancari. Riprova.");
   const connessioni = (data ?? []) as ConnessioneDaAggiornare[];
   const risultato = { totale: connessioni.length, aggiornate: 0, movimenti: 0, avvisi: [] as string[], errori: [] as string[] };

@@ -1,3 +1,5 @@
+import { RichiestaMaterialiPianta, type FonteRichiestaPianta } from "./RichiestaMaterialiPianta";
+import { riscontriPavimenti } from "@/lib/planimetrie/studioImmobiliare";
 /**
  * «Materiali da comprare» dalla pianta (23/11/2026): litri di pittura, scatole di
  * pavimento, sacchi di colla e stucco, pezzi di battiscopa, con il calcolo spiegato
@@ -12,36 +14,43 @@ import { FASI_FABBISOGNO, fabbisognoMateriali, IPOTESI_FABBISOGNO, NOME_LAVORO, 
 import type { Planimetria } from "../../../shared/planimetrie/modello.ts";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
-const fmt = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits: 1 });
+const fmt = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits: 2 });
 
-export function FabbisognoMateriali({ documento, ambito, titolo: titoloDato }: { documento: Planimetria; ambito: string; titolo?: string }) {
+export function FabbisognoMateriali({ documento, ambito, titolo: titoloDato, fonte, localeIniziale }: { fonte?:FonteRichiestaPianta; localeIniziale?:string; documento: Planimetria; ambito: string; titolo?: string }) {
   const t = useT();
   const titolo = titoloDato ?? t("Materiali da comprare");
+  const [esporta,setEsporta] = useState(false);
+  const [errore,setErrore] = useState("");
   const [mani, setMani] = useState(IPOTESI_FABBISOGNO.maniPittura);
   const [sfrido, setSfrido] = useState(Math.round(IPOTESI_FABBISOGNO.sfridoPavimento * 100));
   const [aperta, setAperta] = useState<string | null>(null);
   // Che lavori si fanno e dove. In una variante si parte dalle stanze che cambiano (nuove,
   // divise, con finiture diverse): il resto della casa non si rifà, salvo sceglierlo.
   const stanze = useMemo(() => stanzeFabbisogno(documento, ambito), [documento, ambito]);
-  const tutte = useMemo(() => fabbisognoMateriali(documento, ambito), [documento, ambito]);
+  const misurePavimenti = useMemo(() => riscontriPavimenti(documento, ambito), [documento, ambito]);
+  const tutte = useMemo(() => fabbisognoMateriali(documento, ambito, {}, { misurePavimenti }), [documento, ambito, misurePavimenti]);
   const lavoriPossibili = useMemo(() => FASI_FABBISOGNO.filter((f) => tutte.some((r) => r.fase === f.id)).map((f) => f.id), [tutte]);
-  const iniziali = useMemo(() => (stanze.some((s) => s.toccata) ? stanze.filter((s) => s.toccata) : stanze).map((s) => s.id), [stanze]);
-  const [lavoriTolti, setLavoriTolti] = useState<FaseFabbisogno[]>([]);
+  const iniziali = useMemo(() => localeIniziale ? stanze.filter(s=>s.id===localeIniziale).map(s=>s.id) : (stanze.some((s) => s.toccata) ? stanze.filter((s) => s.toccata) : stanze).map((s) => s.id), [stanze,localeIniziale]);
+  const [lavoriTolti, setLavoriTolti] = useState<FaseFabbisogno[]>(localeIniziale ? ["murature"] : []);
   const [stanzeScelte, setStanzeScelte] = useState<string[] | null>(null);
   const scelte = stanzeScelte ?? iniziali;
   const lavori = lavoriPossibili.filter((f) => !lavoriTolti.includes(f));
-  const righe = fabbisognoMateriali(documento, ambito, { maniPittura: mani, sfridoPavimento: sfrido / 100 }, { fasi: lavori, stanze: scelte });
+  const righe = !scelte.length && stanze.length ? [] : fabbisognoMateriali(documento, ambito, { maniPittura: mani, sfridoPavimento: sfrido / 100 }, { fasi: lavori, stanze: scelte, misurePavimenti });
   if (!tutte.length) return null;
   const pulsante = (attivo: boolean) => `rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${attivo ? "border-primary bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-muted"}`;
 
-  const scarica = () => {
-    const csv = [["Fase", "Materiale", "Quantità", "Unità", "Da comprare", "Come", "Per stanza"],
-      ...righe.map((r) => [FASI_FABBISOGNO.find((f) => f.id === r.fase)?.nome ?? "", r.materiale, fmt(r.quantita), r.unita, r.confezioni?.nome ?? "", r.come, r.stanze.map((s) => `${s.nome}: ${fmt(s.valore)}`).join("; ")])]
-      .map((riga) => riga.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\n");
-    const url = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url; a.download = "materiali-da-comprare.csv"; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const scarica = async () => {
+    setEsporta(true);
+    setErrore("");
+    try {
+      const { materialiExcel } = await import("@/lib/planimetrie/materialiExcel");
+      const dati = await materialiExcel(righe, ambito);
+      const url = URL.createObjectURL(new Blob([new Uint8Array(dati)], { type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = "materiali-da-comprare.xlsx"; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch { setErrore(t("File Excel non creato. Riprova.")); }
+    finally { setEsporta(false); }
   };
 
   return (
@@ -51,7 +60,9 @@ export function FabbisognoMateriali({ documento, ambito, titolo: titoloDato }: {
           <h3 className="flex items-center gap-2 text-sm font-semibold"><PaintBucket className="h-4 w-4 text-primary" />{titolo}</h3>
           <p className="text-xs text-muted-foreground">{t("Scegli i lavori e le stanze: la lista si calcola dalle misure della pianta, nell’ordine del cantiere. Rese tipiche, da confermare con le schede dei prodotti.")}</p>
         </div>
-        <Button size="sm" variant="outline" onClick={scarica}>{t("Scarica CSV")}</Button>
+        <Button size="sm" variant="outline" disabled={esporta || !righe.length} onClick={scarica}>{esporta ? t("Preparo Excel…") : t("Scarica Excel")}</Button>
+        {fonte && <RichiestaMaterialiPianta fonte={fonte} righe={righe} locali={scelte}/>}
+        {errore && <p role="alert" className="text-sm text-destructive">{errore}</p>}
       </div>
       <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
         <div className="space-y-1.5">
@@ -62,7 +73,7 @@ export function FabbisognoMateriali({ documento, ambito, titolo: titoloDato }: {
           </div>
         </div>
         <div className="space-y-1.5">
-          <p className="text-xs font-semibold">{t("2 · In quali stanze?")} <span className="font-normal text-muted-foreground">{t("{n} di {totale}", { n: scelte.length, totale: stanze.length })}{stanze.some((s) => s.toccata) && stanzeScelte === null ? ` · ${t("quelle che cambiano nella variante")}` : ""}</span></p>
+          <p className="text-xs font-semibold">{t("2 · In quali stanze?")} <span className="font-normal text-muted-foreground">{t("{n} di {totale}", { n: scelte.length, totale: stanze.length })}{stanze.some((s) => s.toccata) && !localeIniziale && stanzeScelte === null ? ` · ${t("quelle che cambiano nella variante")}` : ""}</span></p>
           <div className="flex flex-wrap gap-1.5">
             {stanze.map((s) => <button key={s.id} type="button" aria-pressed={scelte.includes(s.id)} className={pulsante(scelte.includes(s.id))}
               onClick={() => setStanzeScelte(scelte.includes(s.id) ? scelte.filter((x) => x !== s.id) : [...scelte, s.id])}>{s.nome}</button>)}
@@ -71,6 +82,7 @@ export function FabbisognoMateriali({ documento, ambito, titolo: titoloDato }: {
           </div>
         </div>
       </div>
+      {lavori.includes("murature") && scelte.length<stanze.length && <p className="text-xs text-amber-700">{t("Le murature comprendono tutti i nuovi tramezzi della variante. Deselezionale per limitarti alle stanze.")}</p>}
       {!righe.length && <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t("Scegli almeno un lavoro e una stanza per vedere i materiali.")}</p>}
       <div className="flex flex-wrap gap-3 text-xs">
         <label className="flex items-center gap-1.5">{t("Mani di pittura")}

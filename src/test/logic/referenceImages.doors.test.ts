@@ -34,7 +34,7 @@ describe("foto di riferimento delle porte: file e regola bianco/nero", () => {
     expect(fileMancanti(INTERIOR_DOOR_TYPE_REFERENCES, INTERIOR_DOOR_VARIANT_REFERENCES, SECURITY_DOOR_TYPE_REFERENCES)).toEqual([]);
     expect(miniatureMancanti(INTERIOR_DOOR_TYPE_REFERENCES, INTERIOR_DOOR_VARIANT_REFERENCES, SECURITY_DOOR_TYPE_REFERENCES)).toEqual([]);
     // 9 tipi di porta interna (5 del primo set + battente classica, a libro, doppia anta, tutta altezza) + la vetrata trasparente + 4 blindate
-    expect(listDoorReferencePaths()).toHaveLength(14);
+    expect(listDoorReferencePaths()).toHaveLength(16);
   });
 
   it("sono foto di forma: file in grigio vero e nessun colore o finitura nelle etichette", async () => {
@@ -283,6 +283,7 @@ describe("porte blindate: il preset sceglie la foto della forma", () => {
     classica_pantografata: "Porta-Blindata-Classica-Con-Pannello-Inciso-BN.webp",
     rasomuro: "Porta-Blindata-Rasomuro-Minimalista-BN.webp",
     con_fiancoluce: "Porta-Blindata-Con-Fiancoluce-Elegante-BN.webp",
+    con_sopraluce:"Blindata-Sopraluce-BN.webp", doppia_asimmetrica:"Blindata-Asimmetrica-BN.webp",
   };
 
   for (const [preset, file] of Object.entries(attese)) {
@@ -315,8 +316,8 @@ describe("porte blindate: il preset sceglie la foto della forma", () => {
     expect(collectSecurityDoorReferenceImages({ ...ricca, apertura: { ...ricca.apertura, larghezza_apparente: "stretta" } })).toEqual([]);
   });
 
-  it("sopraluce o doppia anta → nessuna foto (tutte le foto hanno la testata piena e un'anta sola)", () => {
-    expect(collectSecurityDoorReferenceImages({ ...DEFAULT_SECURITY_DOOR_CONFIG, vetri: { fiancoluce: false, sopraluce: true } })).toEqual([]);
+  it("sopraluce dedicato e nessuna foto asimmetrica per due ante simmetriche", () => {
+    expect(collectSecurityDoorReferenceImages({ ...DEFAULT_SECURITY_DOOR_CONFIG, vetri: { fiancoluce: false, sopraluce: true } })[0].filename).toBe("Blindata-Sopraluce-BN.webp");
     expect(collectSecurityDoorReferenceImages({ ...DEFAULT_SECURITY_DOOR_CONFIG, leaf_type: "doppia_anta_simmetrica" })).toEqual([]);
   });
 
@@ -358,6 +359,7 @@ describe("miniature del form delle porte: la stessa foto che va al modello", () 
       classica_pantografata: "Porta-Blindata-Classica-Con-Pannello-Inciso-BN.webp",
       rasomuro: "Porta-Blindata-Rasomuro-Minimalista-BN.webp",
       con_fiancoluce: "Porta-Blindata-Con-Fiancoluce-Elegante-BN.webp",
+    con_sopraluce:"Blindata-Sopraluce-BN.webp", doppia_asimmetrica:"Blindata-Asimmetrica-BN.webp",
       solo_finitura: null,
     },
   };

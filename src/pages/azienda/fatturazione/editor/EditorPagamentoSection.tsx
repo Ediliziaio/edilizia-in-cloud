@@ -197,18 +197,20 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
   function distribuisciAutomaticamente() {
     const totale = state.totale_da_pagare ?? 0;
     if (scadenze.length === 0) return;
-    const importoPerRata = Math.round((totale / scadenze.length) * 100) / 100;
+    const cents = Math.round(totale * 100);
+    const quota = Math.floor(cents / scadenze.length);
+    const resto = cents % scadenze.length;
     const newScadenze = scadenze.map((s, i) => ({
       ...s,
-      importo: i === scadenze.length - 1
-        ? Math.round((totale - importoPerRata * (scadenze.length - 1)) * 100) / 100
-        : importoPerRata,
+      importo: (quota + (i < resto ? 1 : 0)) / 100,
     }));
     dispatch({ type: "SET_SCADENZE", scadenze: newScadenze });
   }
 
-  const sumScadenze = scadenze.reduce((s, sc) => s + (sc.importo ?? 0), 0);
-  const mismatch = scadenze.length > 0 && Math.abs(sumScadenze - (state.totale_da_pagare ?? 0)) > 0.01;
+  const nettoCents = Math.round(Number(state.totale_da_pagare ?? 0) * 100);
+  const sumCents = scadenze.reduce((s, sc) => s + Math.round(Number(sc.importo) * 100), 0);
+  const rataZero = nettoCents > 0 && scadenze.some(sc => Math.round(Number(sc.importo) * 100) === 0);
+  const mismatch = scadenze.length > 0 && (sumCents !== nettoCents || rataZero);
   const ibanValue = state.iban_pagamento ?? "";
   const ibanValid = !ibanValue || validateIBAN(ibanValue);
 
@@ -307,9 +309,9 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
           {mismatch && (
             <div className="flex items-center gap-1 text-[9px] text-amber-600 bg-amber-50 dark:bg-amber-950/20 rounded px-1.5 py-1">
               <AlertTriangle className="h-2.5 w-2.5 shrink-0" />
-              <span>{t("Somma ≠ totale")}</span>
-              {!disabled && (
-                <button type="button" className="ml-auto underline text-[9px]" onClick={distribuisciAutomaticamente}>{t("Correggi")}</button>
+              <span>{rataZero ? t("Rata a zero. Verifica gli importi.") : t("Somma ≠ totale")}</span>
+              {!disabled && nettoCents >= scadenze.length && (
+                <button type="button" className="ml-auto underline text-[9px]" onClick={distribuisciAutomaticamente}>{t("Ripartisci in parti uguali")}</button>
               )}
             </div>
           )}

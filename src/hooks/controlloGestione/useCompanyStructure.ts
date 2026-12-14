@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   calculateCompanyStructureSnapshot,
   isOperationalEmployee,
+  isOrderActiveForStructure,
   type CompanyStructureSnapshot,
   type StructureEmployee,
   type StructureFixedCost,
@@ -16,6 +17,7 @@ import {
 
 export interface CompanyStructureResult extends CompanyStructureSnapshot {
   today: string;
+  activeOrderIds: string[];
   /** Le fasi che chiudono il cantiere: serve anche alla singola commessa. */
   statiChiusi: ReadonlySet<string>;
 }
@@ -107,7 +109,8 @@ export function useCompanyStructure(enabled = true) {
         parametri: parametriDaRighe(parametriRes.data),
       });
 
-      return { ...snapshot, today, statiChiusi };
+      const activeOrderIds=ordersRes.filter(o=>isOrderActiveForStructure(o,today,statiChiusi)).map(o=>o.id);
+      return { ...snapshot, today, statiChiusi, activeOrderIds };
     },
   });
 }

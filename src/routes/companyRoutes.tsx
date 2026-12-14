@@ -320,16 +320,17 @@ const AttivitaStaff = lazy(() => import("@/pages/azienda/AttivitaStaff"));
  * Ruoli operativi d'azienda (admin, ufficio, venditore, call center, operaio,
  * subappaltatore) → AttivitaStaff: dashboard PERSONALE (meteo, calendario a
  * layer per ruolo, le proprie task; team solo con can_view_team_tasks/admin).
- * Altri ruoli (accountant, piattaforma in impersonificazione, …) → UnifiedTasks
+ * Superadmin in azienda → AttivitaStaff. Altri ruoli → UnifiedTasks
  * (task manager completo).
  */
 function AttivitaRouter() {
-  const { role } = useAuth();
+  const { role, isImpersonating, effectiveCompany } = useAuth();
   const [params] = useSearchParams();
   const STAFF_ROLES = ["company_admin", "company_staff", "salesperson", "call_center", "employee", "subcontractor"] as const;
   if (params.get("tab") === "richiami") {
     return <Navigate to={centralinoCallbackHref(params.get("richiamo") ?? undefined)} replace />;
   }
+  if (role === "super_admin" && isImpersonating && effectiveCompany?.id) return <AttivitaStaff />;
   if (STAFF_ROLES.includes(role as typeof STAFF_ROLES[number])) return <AttivitaStaff />;
   return <UnifiedTasks />;
 }
@@ -1331,7 +1332,7 @@ export default function CompanyRoutesContainer() {
         <Route path="marketing/preventivi" element={withCompanyPermission("canViewPreventivi", <FeatureRoute featureKey="preventivi_crm"><Preventivi /></FeatureRoute>)} />
         <Route path="marketing/preventivi/approvazioni" element={<Navigate to="/azienda/marketing/preventivi?tab=approvazioni" replace />} />
         <Route path="marketing/preventivi/nuovo" element={withCompanyPermission("canEditPreventivi", <FeatureRoute featureKey="preventivi_crm"><ComputoPreventivo /></FeatureRoute>)} />
-        <Route path="marketing/preventivi/classico/nuovo" element={<NuovoPreventivoUnificato />} />
+        <Route path="marketing/preventivi/classico/nuovo" element={withCompanyPermission("canEditPreventivi", <NuovoPreventivoUnificato />)} />
         {ComputoPreventivo && <Route path="marketing/preventivi/computo" element={withCompanyPermission("canEditPreventivi", <FeatureRoute featureKey="preventivi_crm"><ComputoPreventivo /></FeatureRoute>)} />}
         {QuoteAiSimulationPage && <Route path="marketing/preventivi/simulazione-ai" element={withCompanyPermission("canEditPreventivi", <QuoteAiSimulationPage />)} />}
         <Route path="marketing/preventivi/:id" element={withCompanyPermission("canViewPreventivi", <FeatureRoute featureKey="preventivi_crm"><QuoteDetail /></FeatureRoute>)} />

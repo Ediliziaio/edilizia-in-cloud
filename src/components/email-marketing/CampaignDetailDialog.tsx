@@ -1,3 +1,4 @@
+import { ClickPaths } from "./CampaignInsights";
 /**
  * CampaignDetailDialog — drill-down per-destinatario di una campagna email.
  *
@@ -5,6 +6,8 @@
  * destinatari paginata con filtro stato, ricerca per email/nome ed export
  * CSV. Fonte: RPC get_email_campaign_recipients (email_logs ⋈ contatti).
  */
+import { Link } from "react-router-dom";
+import { useEmailMarketingBase } from "./useEmailMarketingBase";
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -76,7 +79,7 @@ export function CampaignDetailDialog({ campaignId, campaignName, onClose }: Camp
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   // Email e nomi dei destinatari: si esportano solo con «Esporta Clienti».
-  const { canExportClients } = usePermissions();
+  const { canViewMarketingOpportunities, canViewMarketingContacts, canExportClients } = usePermissions();
   const [statusFilter, setStatusFilter] = useState("all");
   const [searchInput, setSearchInput] = useState("");
   const search = useDebounce(searchInput, 350);
@@ -225,6 +228,10 @@ export function CampaignDetailDialog({ campaignId, campaignName, onClose }: Camp
           ))}
         </div>
 
+        {canViewMarketingOpportunities && companyId && campaignId &&
+          <CampaignOutcomes companyId={companyId} campaignId={campaignId} />}
+
+        {companyId && campaignId && <ClickPaths key={campaignId} companyId={companyId} campaignId={campaignId} />}
         {/* Filtri */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[200px]">
@@ -289,6 +296,8 @@ export function CampaignDetailDialog({ campaignId, campaignName, onClose }: Camp
                   <TableRow key={r.log_id}>
                     <TableCell>
                       <div className="font-medium">{r.email}</div>
+                      {canViewMarketingContacts && companyId && campaignId &&
+                        <EmailHistory companyId={companyId} campaignId={campaignId} logId={r.log_id} />}
                       <div className="text-xs text-muted-foreground">
                         {r.full_name ?? ""}
                         {r.ab_variant ? t(" · Variante {ab_variant}", { ab_variant: String(r.ab_variant ?? "") }) : ""}
@@ -329,4 +338,67 @@ export function CampaignDetailDialog({ campaignId, campaignName, onClose }: Camp
       </DialogContent>
     </Dialog>
   );
+}
+
+type Scope = { companyId: string; campaignId: string };
+
+function CampaignOutcomes({ companyId, campaignId }: Scope) {
+  const t = useT();
+  const { user } = useAuth();
+  const query = useQuery({
+    queryKey: ["email-click-outcomes", user?.id, companyId, campaignId],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("email_click_outcomes", { p_company: companyId, p_campaign: campaignId });
+      if (error || !data) throw error ?? new Error("Report");
+      return data as { total: number; won: number; value: number };
+    },
+  });
+  return <section className="rounded-xl border bg-muted/30 p-3 text-sm">
+    <h3 className="font-medium">{t("Opportunità create entro 30 giorni dal clic")}</h3>
+    <p className="text-xs text-muted-foreground">{t("Stato attuale. Il clic non dimostra l’origine della vendita.")}</p>
+    {query.isError ? <Button variant="outline" size="sm" onClick={() => query.refetch()}>{t("Riprova")}</Button> :
+      query.data ? <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-2 tabular-nums">
+        <div><dt className="text-xs">{t("Opportunità")}</dt><dd>{query.data.total}</dd></div>
+        <div><dt className="text-xs">{t("Vinte")}</dt><dd>{query.data.won}</dd></div>
+        <div><dt className="text-xs">{t("Valore vinto")}</dt><dd>{Number(query.data.value).toLocaleString(intlCampo(), {style:"currency", currency:"EUR"})}</dd></div>
+      </dl> : t("Caricamento…")}
+  </section>;
+}
+
+function EmailHistory({ companyId, campaignId, logId }: Scope & { logId: string }) {
+  const t = useT();
+  const { user } = useAuth();
+  const base = useEmailMarketingBase();
+  const [open, setOpen] = useState(false);
+  const [page, setPage] = useState(0);
+  const query = useQuery({
+    queryKey: ["email-history", user?.id, companyId, campaignId, logId, page],
+    enabled: open,
+    gcTime: 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("email_contact_history", {
+        p_company: companyId, p_campaign: campaignId, p_log: logId, p_offset: page * 20,
+      });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  return <details onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary className="cursor-pointer text-xs text-primary">{t("Cronologia")} · {t("Email")}</summary>
+    {open && <div className="mt-2 max-h-64 max-w-sm overflow-y-auto whitespace-normal text-xs">
+      {query.data?.[0]?.contact_id && <Link target="_blank" rel="noopener noreferrer"
+        className="mb-2 inline-flex text-primary underline"
+        to={base.replace(/email$/, "contatti/") + query.data[0].contact_id}>{t("Apri scheda contatto")}</Link>}
+      {query.isError ? <Button size="sm" onClick={() => query.refetch()}>{t("Riprova")}</Button> :
+        query.isLoading ? t("Caricamento…") : !query.data?.length ? t("Nessun dato") :
+        <ol className="divide-y">{query.data.slice(0,20).map(event =>
+          <li key={event.log_id + event.kind} className="py-2">
+            <time className="text-muted-foreground">{new Date(event.occurred_at).toLocaleString(intlCampo())}</time>
+            <p className="font-medium">{event.kind === "complaint" ? t("Segnalazione") : event.kind === "record" ? t("Campagna") : t(STATUS_BADGE[event.kind]?.label ?? event.kind)}</p>
+            {event.campaign_name}
+          </li>)}</ol>}
+      {page > 0 && <Button size="sm" variant="ghost" onClick={() => setPage(page-1)}>{t("Precedente")}</Button>}
+      {(query.data?.length ?? 0) > 20 && <Button size="sm" variant="ghost" onClick={() => setPage(page+1)}>{t("Successiva")}</Button>}
+    </div>}
+  </details>;
 }

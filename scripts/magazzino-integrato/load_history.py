@@ -7,7 +7,7 @@ ADMIN='80000000-0000-4000-a000-000000000001'
 STAFF='80000000-0000-4000-a000-000000000002'
 VIEWER='80000000-0000-4000-a000-000000000003'
 DENIED='80000000-0000-4000-a000-000000000004'
-def load_history():
+def load_history(solo_attori=False):
  m=load('schema-ready.json');s=load('ricezioni.json');e=load('contesto.json');values={r['id']:r for r in load('order-item-values.json')}
  columns=collections.defaultdict(dict)
  for c in m['columns']:columns[c['table']][c['name']]=c
@@ -23,6 +23,8 @@ def load_history():
      else:raise ValueError('Campo non disponibile: '+table+'.'+k)
    statements.append('INSERT INTO '+ident(schema)+'.'+ident(table)+'('+','.join(ident(k) for k in r)+') VALUES('+','.join(lit(v) for v in r.values())+');')
  insert('companies',[{'id':COMPANY,'name':'Copia locale Demo Azienda 2','email':'copia@example.invalid'},{'id':OTHER,'name':'Altra azienda locale','email':'altra@example.invalid'}])
+ if solo_attori:
+  e={k:[] for k in e};s={k:[] for k in s}
  actor_ids={r['received_by'] for r in s['goods_receipts'] if r['received_by']}|{ADMIN,STAFF,VIEWER,DENIED}
  insert('users',[{'id':u,'email':u+'@local.invalid'} for u in sorted(actor_ids)],schema='auth')
  insert('profiles',[{'id':u,'company_id':OTHER if u==DENIED else COMPANY,'first_name':'Utente','last_name':'Locale','email':u+'@local.invalid'} for u in sorted(actor_ids)])

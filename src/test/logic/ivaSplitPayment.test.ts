@@ -224,3 +224,48 @@ describe("Il riepilogo per registri isola l'imposta in scissione", () => {
     expect(Number(vendite.totale.imposta_differita)).toBe(0);
   });
 });
+
+it("giornale e incasso rispettano le righe XML anche con destinatario discordante o IVA mista", async () => {
+  const fix = migrazione("20291214173502_contabilita_split_da_riepilogo");
+  const originale = readFileSync("src/test/fixtures/bancaQuote/commercial_raw_rpc_1159044.sql","utf8");
+  await db.exec("begin");
+  try {
+    await db.exec("create table contabilita_scritture(id uuid); create table invoices(id uuid,company_id uuid,total numeric,tax_amount numeric,client_sdi_code text,external_tax_summary jsonb);");
+    await db.exec(originale);
+    await db.exec(fix);
+    await db.exec(fix);
+    const { rows } = await db.query<{prosrc:string}>("select prosrc from pg_proc where proname='contabilita_genera_da_documenti'");
+    const [emessa,incasso] = ["$b$","$d$"].map(tag=>fix.split(tag)[1]);
+    expect(rows[0].prosrc).toContain(emessa);
+    expect(rows[0].prosrc).toContain(incasso);
+    await db.exec(`
+      create function verifica(p_company uuid, documento uuid, pagato numeric) returns numeric[] language plpgsql as $$
+      declare r record; e record; tot numeric; iva numeric; v_split boolean; credito numeric; debito numeric;
+      begin
+        select documento as id into e;
+        select 'I' as esigibilita_iva,'importata' as origine into r;
+        select total,tax_amount into tot,iva from invoices where id=documento;
+        ${emessa}
+        credito:=tot; debito:=iva; tot:=pagato;
+        ${incasso}
+        return array[credito,debito,tot];
+      end $$;`);
+    const verifica = async (codice:string, righe:unknown, pagato=122, segno=1) => {
+      await db.query("delete from invoices");
+      await db.query("insert into invoices values($1,$2,$3,$4,$5,$6)",[uuid(100),company,122*segno,22*segno,codice,JSON.stringify(righe)]);
+      const result = await db.query<{v:string[]}>("select verifica($1,$2,$3) v",[company,uuid(100),pagato*segno]);
+      return result.rows[0].v.map(Number);
+    };
+    expect(await verifica("ABCDEF",[{esigibilita:"I",imposta:22}])).toEqual([122,22,122]);
+    expect(await verifica("ABCDEFG",[{esigibilita:"S",imposta:22}])).toEqual([100,0,100]);
+    const miste=[{esigibilita:"S",imposta:8},{esigibilita:"I",imposta:14}];
+    expect(await verifica("ABCDEF",miste)).toEqual([114,14,114]);
+    expect(await verifica("ABCDEF",miste,70)).toEqual([114,14,70]);
+    expect(await verifica("ABCDEFG",miste,122,-1)).toEqual([-114,-14,-114]);
+    expect(await verifica("ABCDEF",null)).toEqual([100,0,100]);
+    await db.exec("savepoint incompleta");
+    await expect(verifica("ABCDEFG",[{esigibilita:"S"}])).rejects.toThrow(/mancante/);
+    await db.exec("rollback to incompleta");
+    await expect(verifica("ABCDEFG",[{esigibilita:"S",imposta:25}])).rejects.toThrow(/superiore/);
+  } finally { await db.exec("rollback"); }
+},30000);

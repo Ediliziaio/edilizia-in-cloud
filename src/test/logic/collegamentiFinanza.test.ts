@@ -50,3 +50,12 @@ describe("collegamenti fra fatture, scadenze e movimenti", () => {
     expect(linkFattura("a", false)).toBe("/azienda/documenti/importata/a");
   });
 });
+
+it("per gli stipendi verifica nome completo, netto e periodo, senza usare l'anno come numero fattura", () => {
+  const c = { titolo: "Stipendio dicembre 2026 — Rossi Mario", residuo: 1250 };
+  const m = { importo: -1250, controparte: "Mario Rossi", causale: "Stipendio dicembre 2026" };
+  expect(punteggioCandidato(m,c).punteggio).toBe(95);
+  for (const modifica of [{importo:-1249.99},{controparte:"Mario Rossi Luca"},{causale:"Stipendio novembre 2026"},{causale:"2026"}]) {
+    expect(punteggioCandidato({...m,...modifica},c).punteggio).toBe(0);
+  }
+});

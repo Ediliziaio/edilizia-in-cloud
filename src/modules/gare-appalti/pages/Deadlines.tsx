@@ -50,7 +50,7 @@ export function DeadlinesPage() {
   }))),
   ...data.tenders.filter(t=>t.deadline_date&&t.kind!=='esito').map(t=>({
    id:t.id,title:t.title,date:t.deadline_date!,time:t.deadline_time,kind:'Presentazione ufficiale',
-   owner:participationByTender.get(t.id)?.responsible||'Da assegnare',done:false,url:`/azienda/gare/procedure/${t.id}`,
+   owner:participationByTender.get(t.id)?.responsible||'Da assegnare',done:['presentata','ritirata','non_partecipare','esito'].includes(participationByTender.get(t.id)?.stage||''),url:`/azienda/gare/procedure/${t.id}`,
   })),
   ...data.tasks.map(task=>({
    id:task.id,title:task.title,date:task.due_date,time:task.due_time,kind:task.kind,owner:task.responsible,

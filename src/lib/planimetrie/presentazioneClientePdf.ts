@@ -1,3 +1,4 @@
+import { nomiAmbienti } from "./nomiAmbienti";
 import { simboloElemento } from "./esporta/simboli";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import type { DatiFascicolo } from "./fascicoloPdf";
@@ -120,6 +121,50 @@ export async function esportaPresentazioneCliente(d: DatiFascicolo) {
     for (const [i, s] of superfici.entries()) {
       indice.push({ titolo: `Finitura - ${s.nome}`, pagina: doc.getPageCount() + 1 });
       schedaFinituraEditoriale(doc, font, bold, s, misure[i], piano.livello.nome, Object.fromEntries([...piano.stato.locali, ...(piano.stato.aree ?? [])].map(l => [l.id, l.nome])));
+    }
+  }
+  // Solo scelte esplicite della proposta. Le risposte rimangono nel PDF compilato.
+  if (propostaId) {
+    const scelte = piani.flatMap(({livello})=>{
+      const proposta = livello.proposte.find(v=>v.id===propostaId);
+      if (!proposta) return [];
+      const nomi = nomiAmbienti(proposta.locali);
+      return proposta.locali.flatMap(l=>{
+        const f=l.finiture;
+        if (!f) return [];
+        return [["Pavimento",f.pavimento],["Pareti",f.pareti],["Soffitto",f.soffitto],
+          ["Rivestimento",f.rivestimento?.materiale]].flatMap(([tipo,materiale])=>
+            materiale?.trim() ? [{ambiente:livello.nome+" / "+nomi.get(l.id), voce:tipo+" · "+materiale}] : []);
+      });
+    });
+    let foglio: ReturnType<typeof pagina> | undefined;
+    let y=0;
+    for (const [i,scelta] of scelte.entries()) {
+      const righe = [...righeTestoPdf(scelta.ambiente,bold,10,275), ...righeTestoPdf(scelta.voce,font,10,275)];
+      const altezza = Math.max(54,righe.length*14+16);
+      if (!foglio || y-altezza<54) {
+        foglio=pagina("Scelte delle finiture", "Versione "+d.versione+" / "+nomeAmbito);
+        y=testoSuRighe(foglio.p,"Indica una preferenza per ogni finitura e salva una copia del PDF. Le risposte restano nel file e non modificano il progetto.",M,foglio.y,W-2*M,font,10);
+        y-=18;
+        for (const [titolo,x] of [["AMBIENTE E FINITURA",M],["PREFERENZA",340],["NOTE O ALTERNATIVA",505]] as const)
+          foglio.p.drawText(titolo,{x,y,font:bold,size:9,color:COLORI_PDF.verde});
+        y-=12;
+      }
+      const {p}=foglio;
+      p.drawLine({start:{x:M,y},end:{x:W-M,y},color:COLORI_PDF.bordo,thickness:.6});
+      const nome="v"+d.versione+"-finitura-"+(i+1);
+      const top=testoSuRighe(p,scelta.ambiente,M,y-17,275,bold,10,COLORI_PDF.blu);
+      testoSuRighe(p,scelta.voce,M,top,275,font,10);
+      const opzioni=doc.getForm().createDropdown(nome);
+      opzioni.addOptions(["Da decidere","Confermo","Chiedo modifica"]);
+      opzioni.select("Da decidere");
+      opzioni.addToPage(p,{x:340,y:y-37,width:144,height:24,font,borderColor:COLORI_PDF.bordo,backgroundColor:COLORI_PDF.fondo});
+      opzioni.setFontSize(10);
+      const note=doc.getForm().createTextField(nome+"-note");
+      note.enableMultiline();
+      note.addToPage(p,{x:505,y:y-43,width:295,height:34,font,borderColor:COLORI_PDF.bordo});
+      note.setFontSize(10);
+      y-=altezza;
     }
   }
   let { p: ultima, y: fy } = pagina("Scelte e verifiche del progetto", "Elementi da confermare prima di procedere");

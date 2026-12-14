@@ -151,6 +151,17 @@ it("il fascicolo verificato conserva originale, quote alternative e conferme con
   const link = letto.getPage(1).node.lookup(PDFName.of("Annots"), PDFArray).lookup(0, PDFDict);
   const ref = link.lookup(PDFName.of("Dest"), PDFArray).get(0);
   expect(letto.getPages().slice(2).some(p => p.ref === ref)).toBe(true);
+  const sintesi = letto.getPages().find(p => p.ref === ref)!;
+  const tavola = sintesi.node.lookup(PDFName.of("Annots"), PDFArray).lookup(0, PDFDict)
+    .lookup(PDFName.of("Dest"), PDFArray).get(0);
+  expect(letto.getPages().findIndex(p=>p.ref===tavola)).toBeGreaterThan(letto.getPages().indexOf(sintesi));
+  for (const pagina of letto.getPages()) {
+    const annotazioni = pagina.node.Annots();
+    for(let i=0; i<(annotazioni?.size() ?? 0); i++){
+      const destinazione = annotazioni!.lookup(i,PDFDict).lookupMaybe(PDFName.of("Dest"),PDFArray);
+      if(destinazione) expect(letto.getPages().some(p=>p.ref===destinazione.get(0))).toBe(true);
+    }
+  }
   if (process.env.PLANIMETRIA_PDF_QA) fs.writeFileSync(process.env.PLANIMETRIA_PDF_QA, esito.dati);
 }, 20000);
 

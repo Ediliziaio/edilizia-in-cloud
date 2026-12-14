@@ -178,6 +178,10 @@ beforeAll(async () => {
   const dopoCodice = await firme();
   await pg.exec(codiceCommessa);
   rilancioUguale = rilancioUguale && (await firme()) === dopoCodice;
+  await pg.exec(await readFile("supabase/migrations/20291214150014_tesoreria_esiti_pagina.sql", "utf8"));
+  await pg.exec("alter table hr_cedolini add column netto numeric; create table expense_report_items(company_id uuid,amount numeric,currency text,expense_date date,bank_transaction_id uuid)");
+  for (const file of ["20290701200000_tesoreria_natura_da_causale","20291214160000_tesoreria_causali_compatte","20291214161000_tesoreria_riscontri"])
+    await pg.exec(await readFile("supabase/migrations/"+file+".sql", "utf8"));
 }, 60000);
 
 beforeEach(async () => {
@@ -1147,4 +1151,52 @@ describe("precedenza delle fatture citate nel movimento", () => {
     const r = await accredito("Saldo fattura FT-2026-0231", 400, a);
     expect(r).toMatchObject({ natura: "gia_incassata", documento_gia_pagato: { id: a } });
   });
+});
+
+it("riepiloga solo gli aperti richiesti della propria azienda", async () => {
+  const a = await tx({ amount: 125, type: "debit" });
+  const b = await tx({ amount: 125, type: "debit", company: other, account: accOther });
+  const args = [company, `{${a},${b}}`];
+  expect(Object.keys(await rpc("tesoreria_esiti_pagina", args))).toEqual([a]);
+  await rpc("tesoreria_classifica_movimenti", [company,100,false]);
+  expect((await rpc("tesoreria_esiti_pagina", args))[a].esito).toBeTruthy();
+  await expect(rpc("tesoreria_esiti_pagina",[other,args[1]])).rejects.toThrow();
+  await service("update bank_transactions set reconciliation_status='reconciled' where id=$1",[a]);
+  expect(await rpc("tesoreria_esiti_pagina",args)).toEqual({});
+});
+
+it("controlla netto, periodo, beneficiario e permessi", async () => {
+  const a = await tx({amount:1500,type:"debit",desc:"BONIFICOSTIPENDIO",name:"Rossi Ada"});
+  const emp=nid();
+  await service("insert into employees(id,company_id,first_name,last_name) values($1,$2,'Ada','Rossi')",[emp,company]);
+  await service("insert into hr_cedolini(id,company_id,employee_id,mese,anno,netto) values($1,$2,$3,10,2026,1500)",[nid(),company,emp]);
+  expect((await rpc("tesoreria_riscontri",[company,a])).cedolini).toBe(1);
+  await service("update test_permissions set hr=false where company_id=$1",[company]);
+  expect((await rpc("tesoreria_riscontri",[company,a])).cedolini).toBeUndefined();
+  await expect(rpc("tesoreria_riscontri",[other,a])).rejects.toThrow();
+});
+
+it("distingue commissioni, addebiti, rientri e ricevute senza confermarli", async () => {
+  for (const desc of ["Commissioni bancarie", "SDD fornitore"]) {
+    const a=await tx({amount:20,type:"debit",desc,iban:IBAN_A});
+    const old=await tx({amount:20,type:"debit",desc,iban:IBAN_A,date:"2026-10-12"});
+    await service("update bank_transactions set category='Bancario',reconciliation_status='reconciled' where id=$1",[old]);
+    expect((await rpc("tesoreria_riscontri",[company,a])).precedenti).toBe(1);
+  }
+  const b=await tx({amount:120,type:"credit",desc:"Anticipo su fatture"});
+  const c=await tx({amount:120,type:"debit",desc:"Rientro anticipo"});
+  await service("update bank_transactions set reference='TEST-2026' where id in ($1,$2)",[b,c]);
+  expect((await rpc("tesoreria_riscontri",[company,b])).opposti).toBe(1);
+  const carta=await tx({amount:31,type:"debit",desc:"Pagamento POS",name:"Negozio"});
+  await service("insert into expense_report_items values($1,31,'EUR','2026-11-11',null),($2,31,'EUR','2026-11-11',null)",[company,other]);
+  expect((await rpc("tesoreria_riscontri",[company,carta])).spese).toBe(1);
+  expect((await service("select count(*)::int n from bank_reconciliations")).rows[0].n).toBe(0);
+});
+
+it("quando mancano IBAN o riferimento restituisce solo indizi", async () => {
+  const a=await tx({amount:100,type:"debit",desc:"SDD energia 12345"});
+  await tx({amount:80,type:"debit",desc:"SDD energia 67890",date:"2026-10-12"});
+  expect(await rpc("tesoreria_riscontri",[company,a])).toMatchObject({simili:1,precedenti:0});
+  const b=await tx({amount:100,type:"credit",desc:"Anticipo su fatture"});
+  expect(await rpc("tesoreria_riscontri",[company,b])).toMatchObject({simili:1,opposti:0});
 });

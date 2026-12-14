@@ -60,9 +60,10 @@ export const CONTESTO_ANTEPRIMA = (ruolo: ContestoCampi["ruolo"]): ContestoCampi
 
 /** Quello che finirebbe nel documento: passa dalla strada vera (`componiValori`), non da una copia. */
 export function valoriFintiModulo(schema: ModuloSchema, ruolo: ContestoCampi["ruolo"] = "capo",
-                                  fasi: FaseScelta[] = FASI_ANTEPRIMA): ValoreCampo[] {
-  const campi = campiPerContesto(schema, CONTESTO_ANTEPRIMA(ruolo));
-  return componiValori(campi, datiFintiModulo(campi, fasi), [], fasi);
+                                  fasi: FaseScelta[] = FASI_ANTEPRIMA, momento: ContestoCampi["momento"] = "giornaliero",
+                                  modifiche: Record<string, unknown> = {}, verbale = false): ValoreCampo[] {
+  const campi = verbale ? schema.campi.filter(c => !c.archiviato) : campiPerContesto(schema, { ...CONTESTO_ANTEPRIMA(ruolo), momento });
+  return componiValori(campi, { ...datiFintiModulo(campi, fasi), ...modifiche }, [], fasi);
 }
 
 export interface RigaAnteprimaPdf { fase?: string; valori: ValoreCampo[] }
@@ -72,8 +73,10 @@ export interface RigaAnteprimaPdf { fase?: string; valori: ValoreCampo[] }
  * quelli che `stampa` lascia passare per quel documento (`mai` non esce, `interno` non va al cliente).
  */
 export function righeAnteprimaPdf(schema: ModuloSchema, documento: "interno" | "cliente",
-                                  fasi: FaseScelta[] = FASI_ANTEPRIMA): RigaAnteprimaPdf[] {
-  const stampabili = valoriDaStampare(valoriFintiModulo(schema, "capo", fasi), documento);
+                                  fasi: FaseScelta[] = FASI_ANTEPRIMA, ruolo: ContestoCampi["ruolo"] = "capo",
+                                  momento: ContestoCampi["momento"] = "giornaliero",
+                                  modifiche: Record<string, unknown> = {}, verbale = false): RigaAnteprimaPdf[] {
+  const stampabili = valoriDaStampare(valoriFintiModulo(schema, ruolo, fasi, momento, modifiche, verbale), documento);
   const righe: RigaAnteprimaPdf[] = [];
   const generali = stampabili.filter(v => !v.phase_id);
   if (generali.length) righe.push({ valori: generali });
@@ -87,4 +90,13 @@ export function righeAnteprimaPdf(schema: ModuloSchema, documento: "interno" | "
 /** Quanti campi non escono mai dal gestionale: la risposta alla domanda «e nel PDF cosa si vede?». */
 export function campiFuoriDallaStampa(schema: ModuloSchema): number {
   return schema.campi.filter(c => !c.archiviato && c.stampa === "mai").length;
+}
+
+export const esempioRapportino = {
+  ore: "8",
+  descrizione: "Posa completata al primo piano.",
+};
+
+export function materialeEsempio(schema: ModuloSchema) {
+  return { nome: "Collante", quantita: 3, unita: schema.materiali?.unita[0] ?? "sacchi" };
 }

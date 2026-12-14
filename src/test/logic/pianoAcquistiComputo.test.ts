@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { anticipoMateriale, pianoAcquisti, type ContestoAcquisti } from "@/lib/distinta/pianoAcquisti";
-import { collegaMateriali, convertiInConfezioni, rigaDaSalvare, type MaterialeCollegato } from "@/lib/distinta/collegaArticoli";
+import { inMagazzino, collegaMateriali, convertiInConfezioni, rigaDaSalvare, type MaterialeCollegato } from "@/lib/distinta/collegaArticoli";
 import { generaDistinta } from "@/lib/distinta/generaDistinta";
 
 const materiale = (key: string, quantita = 100, fase = "f1"): MaterialeCollegato => ({
@@ -116,4 +116,129 @@ it('il salvataggio trasferisce motivi e stato tecnico alle origini lette alla ri
  const m={...materiale('m1'),verifica_acquisto:{stato:'da_verificare' as const,motivi:['Resa da confermare'],campi_mancanti:['resa']}};
  const salvata=rigaDaSalvare(m);
  expect(salvata.origini.every(o=>o.tipo==='computo'&&o.verifica_acquisto?.stato==='da_verificare')).toBe(true);
+});
+
+describe("Copertura per deposito", () => {
+  const sito = (linked_order_id: string, is_active = true) => stock({
+    id: linked_order_id, warehouse_id: "deposito", deposito: { company_id: "impresa", linked_order_id, is_active },
+  });
+  const base = { companyId: "impresa", orderId: "a" };
+  it("100 richiesti, 20 ordinati, 40 liberi, 30 da verificare altrove e 10 residui ipotetici", () => {
+    const [prima, seconda] = pianoAcquisti([materiale("m1"), materiale("m2")], contesto({
+      ...base, magazzino: [sito("b"), stock({ quantity_available: 40 }), sito("c", false)],
+      esistenti: [{ id: "oi1", chiave_materiale: "m1", stock_item_id: null }], coperture: [ordine()],
+    }));
+    expect(prima).toMatchObject({ daMagazzino: 40, nuovoOrdine: 40, trasferimento: { quantita: 30, residuo: 10 } });
+    expect(prima.giacenze).toEqual([{ id: "w1", quantita: 40 }]);
+    expect(seconda.nuovoOrdine).toBe(100);
+    expect(seconda.trasferimento).toBeUndefined();
+  });
+  it("include il cantiere corrente e ignora il deposito disattivato", () => {
+    expect(pianoAcquisti([materiale("x")], contesto({ ...base, magazzino: [sito("a"), sito("b", false)] }))[0].nuovoOrdine).toBe(70);
+  });
+  it("sospende la stima per depositi illeggibili o di un'altra azienda", () => {
+    for (const voce of [stock({ warehouse_id: "ignoto" }), sito("a")]) {
+      expect(pianoAcquisti([materiale("x")], contesto({ ...base, companyId: "altra", magazzino: [voce] }))[0].nuovoOrdine).toBeNull();
+    }
+  });
+});
+
+describe("rettifiche al piano operativo", () => {
+  it("43 · un omonimo con codice diverso non copre il materiale selezionato", () => {
+    const m: MaterialeCollegato = {...materiale("m1"),collegamento:{tipo:"articolo",id:"a1",nome:"Cemento",fonte:"scelto",prezzo:5,unita:"kg",supplier_id:null}};
+    const magazzino = [stock({id:"sostituto",internal_code:"CEM-B",quantity_available:100}), stock({internal_code:"cem-a"})];
+    const [r] = pianoAcquisti([m],contesto({codiciArticoli:{a1:"CEM-A"},magazzino}));
+    expect(inMagazzino(m,magazzino,"CEM-A")?.disponibile).toBe(30);
+    expect(inMagazzino(m,magazzino,"CEM-C")).toBeNull();
+    expect(r.giacenze).toEqual([{id:"w1",quantita:30}]);
+    expect(r.daComprare).toBe(70);
+    expect(r.avvisi.join(" ")).toMatch(/codice diverso/i);
+    expect(m.quantita_calcolata).toBe(100);
+  });
+  it("73 · il consumo di scorta già assegnata non crea un riordino", () => {
+    const m = materiale("m1");
+    const esistente = {id:"oi1",chiave_materiale:"m1",stock_item_id:"w1",quantity:100};
+    const [prima] = pianoAcquisti([m],contesto({esistenti:[{...esistente,quantity_reserved:100}],magazzino:[stock({quantity_available:0})]}));
+    const [dopo] = pianoAcquisti([m],contesto({esistenti:[{...esistente,quantity_reserved:0,auto_deducted:true}],magazzino:[]}));
+    expect([prima.nuovoOrdine,dopo.nuovoOrdine]).toEqual([0,0]);
+  });
+  it("74 · un extra futuro usa solo la disponibilità residua e lascia intatto il computo", () => {
+    const iniziale = materiale("m1",100);
+    const copia = structuredClone(iniziale);
+    const c = contesto({magazzino:[stock({quantity_available:105})],fasi:[{id:"f1",start_date:"2027-03-01"},{id:"f2",start_date:"2027-04-01"}]});
+    const [extra,base] = pianoAcquisti([materiale("extra",15,"f2"),iniziale],c);
+    expect(base.nuovoOrdine).toBe(0);
+    expect(extra).toMatchObject({daMagazzino:5,nuovoOrdine:10,dataServe:"2027-04-01"});
+    expect(iniziale).toEqual(copia);
+  });
+});
+
+describe("Copertura degli ordini al cambio di data e dopo sincronizzazione", () => {
+  const calcola = (coperture: ContestoAcquisti["coperture"], data = "2027-03-01") =>
+    pianoAcquisti([materiale("m1")], contesto({
+      esistenti: [{ id: "oi1", chiave_materiale: "m1", stock_item_id: null, data_fabbisogno: data }],
+      coperture,
+    }))[0];
+  const parziale = { ...ordine("parziale", 100), quantity_received: 40,
+    purchase_orders: { ...ordine("parziale").purchase_orders, expected_delivery_date: "2027-03-10" } };
+  it("77,75 · evidenzia solo il residuo in ritardo, senza riordinare e ricalcola alla nuova data", () => {
+    expect(calcola([parziale])).toMatchObject({ inRitardo: 60, nuovoOrdine: 0 });
+    expect(calcola([parziale], "2027-03-10")).toMatchObject({ inRitardo: 0, nuovoOrdine: 0 });
+    expect(calcola([{ ...parziale, quantity_received: 100 }]).inRitardo).toBe(0);
+  });
+  it("79 · lo stesso identificativo pesa una volta, versioni discordanti richiedono verifica", () => {
+    expect(calcola([ordine(), ordine()]).nuovoOrdine).toBe(80);
+    expect(calcola([ordine(), ordine("confermato", 25)]).nuovoOrdine).toBeNull();
+    expect(calcola([ordine(), { ...ordine(), id: "altra" }]).nuovoOrdine).toBe(60);
+  });
+  it.each([NaN, Infinity, -1, 21])("16 · blocca proposte se le quantità ricevute sono incoerenti (%s)", quantity_received => {
+    expect(calcola([{ ...ordine(), quantity_received }]).nuovoOrdine).toBeNull();
+  });
+  it("76 · annullati esclusi e stati sconosciuti da verificare", () => {
+    expect(calcola([ordine("annullato")]).nuovoOrdine).toBe(100);
+    expect(calcola([ordine("in_verifica")]).nuovoOrdine).toBeNull();
+    expect(calcola([ordine("ricevuto")]).nuovoOrdine).toBeNull();
+  });
+  it("68–72 · conserva le quantità in 1000 combinazioni di ordini, bozze e disponibilità", () => {
+    for (let i = 0; i < 1000; i++) {
+      const liberi = (i % 10) * 11, emessi = Math.floor(i / 10) % 10 * 12, bozze = Math.floor(i / 100) * 13;
+      const [r] = pianoAcquisti([materiale("m1")], contesto({
+        magazzino: [stock({ quantity_available: liberi })],
+        esistenti: [{ id: "oi1", chiave_materiale: "m1", stock_item_id: null }],
+        coperture: [ordine("confermato", emessi), { ...ordine("bozza", bozze), id: "in-bozza" }],
+      }));
+      expect(r.nuovoOrdine).toBe(Math.max(0, 100 - liberi - emessi - bozze));
+      expect(r.daMagazzino).toBeLessThanOrEqual(liberi);
+    }
+  });
+});
+
+it("due riferimenti di commessa diversi per la stessa chiave impediscono una proposta incerta", () => {
+  const [r] = pianoAcquisti([materiale("m1")], contesto({
+    esistenti: ["oi1", "oi2"].map(id => ({ id, chiave_materiale: "m1", stock_item_id: null as string | null })),
+    coperture: [ordine()],
+  }));
+  expect(r.nuovoOrdine).toBeNull();
+  expect(r.avvisi.join(" ")).toContain("Più righe di commessa");
+});
+
+describe("Consumabili condivisi", () => {
+  it("una bozza non assorbe la scorta che serve alla lavorazione successiva", () => {
+    const piano = pianoAcquisti([materiale("m1", 50), materiale("m2", 50)], contesto({
+      magazzino: [stock({ quantity_available: 50 })],
+      esistenti: [{ id: "oi1", chiave_materiale: "m1", stock_item_id: null }],
+      coperture: [ordine("bozza", 40)],
+    }));
+    expect(piano.map(r => [r.inBozza, r.daMagazzino, r.nuovoOrdine])).toEqual([[40, 10, 0], [0, 40, 10]]);
+  });
+  it("la quota coperta resta invariata mentre il prenotato viene prelevato", () => {
+    for (let prelevati = 0; prelevati <= 70; prelevati++) {
+      const [r] = pianoAcquisti([materiale("m1")], contesto({
+        esistenti: [{ id: "oi1", chiave_materiale: "m1", stock_item_id: "w1", quantity: 100,
+          warehouse_supply_quantity: 70, quantity_reserved: 70 - prelevati, auto_deducted: prelevati === 70 }],
+        coperture: [ordine("confermato", 20)],
+      }));
+      expect([r.daMagazzino, r.nuovoOrdine]).toEqual([70, 10]);
+    }
+  });
 });

@@ -1,3 +1,7 @@
+import {RiepilogoCommerciale} from "./RiepilogoCommerciale";
+import { DEMO_COMPANY_2_ID } from "@/lib/constants/demoCompany";
+import { ControlloPreventivo } from "./ControlloPreventivo";
+import { verificaInvio } from "@/lib/preventivi/verificaOfferta";
 /**
  * InviaFirmaCard — ciclo di chiusura per i preventivi dei MODULI.
  *
@@ -40,7 +44,9 @@ import {
 } from "@/lib/moduli/quoteBridge";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
-interface Props {
+export interface PropsInvio {
+  commerciale?: import("@/lib/preventivi/controlliCommerciali").DatiCommerciali;
+  nomeModello?: string | null;
   companyId: string;
   moduleKey: ModuloCommessa | "computo";
   /** Il numero già scritto sul documento: il preventivo prende quello, se è libero. */
@@ -71,7 +77,8 @@ interface Props {
 
 const SERVE_IL_PERMESSO = "Per mandarlo al cliente serve il permesso di modificare i preventivi.";
 
-export function InviaFirmaCard(props: Props) {
+export function InviaFirmaCard(props: PropsInvio) {
+  const demo = import.meta.env.DEV && import.meta.env.VITE_UFFICIO_LOCAL_COPY === "1" && props.companyId === DEMO_COMPANY_2_ID;
   const t = useT();
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -84,6 +91,7 @@ export function InviaFirmaCard(props: Props) {
   const [working, setWorking] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [email, setEmail] = useState(props.clientEmail ?? "");
+  const noteInvio = verificaInvio(props,email);
   const [telefono, setTelefono] = useState(props.clientPhone ?? "");
   const [messaggio, setMessaggio] = useState("");
   // Privato o azienda: un'impresa non ha il recesso di 14 giorni, e la pagina di firma non glielo deve chiedere.
@@ -120,6 +128,7 @@ export function InviaFirmaCard(props: Props) {
   const esito = esitoOffertaModulo(quote);
 
   const handleInvia = async () => {
+    if (demo) return;
     if (!user?.id) { toast.error(t("Utente non autenticato")); return; }
     if (esito) { toast.error(FRASI_OFFERTA_MODULO[esito]); return; }
     if (!email.trim() || !email.includes("@")) { toast.error(t("Inserisci l'email del cliente")); return; }
@@ -255,6 +264,12 @@ export function InviaFirmaCard(props: Props) {
         </DialogHeader>
         <div className="space-y-3">
           <div>
+            <div className="mb-3 rounded-lg border p-3 text-xs" aria-live="polite">
+              <strong>{t("Controllo prima dell’invio")}</strong>
+              <p>{props.clientName} · {props.total.toLocaleString("it-IT",{style:"currency",currency:"EUR"})} · {props.validityDays ?? 30} {t("giorni")}</p>
+              <RiepilogoCommerciale dati={props.commerciale} totale={props.total}/>
+              {noteInvio.map(n=><p key={n} className="text-amber-800">{t(n)}</p>)}
+            </div>
             <Label htmlFor={`${campi}-email`}>{t("Email del cliente")}</Label>
             <Input
               id={`${campi}-email`}
@@ -335,6 +350,16 @@ export function InviaFirmaCard(props: Props) {
     clientVat={chiFirma === "azienda" ? partitaIva.trim() || null : null}
     validityDays={props.validityDays ?? 30} closed={!!esito} savedQuoteId={quote?.id} onPrepared={refresh} />;
 
+  const controllo = <ControlloPreventivo {...props}
+    key={JSON.stringify([user?.id, props.companyId, props.moduleKey, props.progettoId, props.clientName, props.clientEmail, props.cointestatario, props.total, props.subtotal, props.vatAmount, props.validityDays, props.nomeModello])}
+    utente={user?.id} demo={demo} mobile={demo && isMobile && !!props.onIndietro}
+    abilitato={!!user?.id && !loading && !permessi.isLoading && !senzaPermesso && !esito} />;
+  if (demo && !(isMobile && props.onIndietro)) {
+    return <div className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-xs">
+      {controllo}
+      <span>{props.disabled ? props.disabledReason : senzaPermesso ? t(SERVE_IL_PERMESSO) : esito ? FRASI_OFFERTA_MODULO[esito] : t("Solo prova locale")}</span>
+    </div>;
+  }
   if (isMobile && props.onIndietro) {
     const pdfDisponibile = props.pdfDisponibile ?? !props.disabled;
     return (
@@ -359,14 +384,14 @@ export function InviaFirmaCard(props: Props) {
           </div>
         )}
 
-        {whatsappPdf}
+        {!demo && <>{controllo}{whatsappPdf}</>}
         <BarraInvioMobile
           onIndietro={props.onIndietro}
           titolo={props.titolo}
           generaPdf={() => props.generaPdfBlob("copia")}
           pdfBloccato={pdfDisponibile ? null : props.disabledReason || t("Completa il preventivo per generare il PDF.")}
         >
-          {esito === "accettata" ? (
+          {demo ? controllo : esito === "accettata" ? (
             <Button disabled className="h-11 flex-1 gap-1.5 bg-emerald-600">
               <CheckCircle2 className="h-4 w-4" /> {t("Firmato")}
             </Button>
@@ -408,6 +433,7 @@ export function InviaFirmaCard(props: Props) {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
+        {controllo}
         {whatsappPdf}
         <p className="text-xs text-muted-foreground lg:block max-lg:hidden">
           {t("Il cliente riceve il PDF e un link per firmare online.")}

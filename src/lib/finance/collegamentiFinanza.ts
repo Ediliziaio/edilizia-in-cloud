@@ -109,6 +109,8 @@ export interface CandidatoPerPunteggio {
  * Il punteggio serve a mettere in cima le scelte buone, non decide da solo.
  */
 export function punteggioCandidato(m: MovimentoPerPunteggio, c: CandidatoPerPunteggio): { punteggio: number; motivi: string[] } {
+  const paga = propostaStipendio(m, c);
+  if (paga) return paga;
   const motivi: string[] = [];
   let p = 0;
   const importo = Math.abs(Number(m.importo));
@@ -124,4 +126,20 @@ export function punteggioCandidato(m: MovimentoPerPunteggio, c: CandidatoPerPunt
   if (numero.length >= 3 && causale.includes(numero)) { p += 20; motivi.push("Numero citato nella causale"); }
   if (c.affine) { p += 10; motivi.push("Già proposta dal sistema"); }
   return { punteggio: Math.min(100, p), motivi };
+}
+
+/** Le scadenze stipendiali riportano il periodo e il nominativo. Il solo anno non è un numero documento. */
+export function propostaStipendio(m: MovimentoPerPunteggio, c: CandidatoPerPunteggio) {
+  const match = /^Stipendio\s+([a-z]+)\s+(\d{4})\s+—\s+(.+)$/i.exec((c.titolo ?? "").trim());
+  if (!match) return null;
+  const token = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const nome = token(match[3]);
+  const testo = token(m.causale ?? "");
+  if (nome.length < 2 || nome.sort().join(" ") !== token(m.controparte ?? "").sort().join(" ") ||
+      !testo.includes(match[1].toLowerCase()) || !testo.includes(match[2]) ||
+      !testo.some(t => ["stipendio","stipendi","retribuzione","paga"].includes(t)) ||
+      !(c.residuo > 0) || Math.round(Math.abs(m.importo)*100) !== Math.round(c.residuo*100)) {
+    return { punteggio: 0, motivi: ["Stipendio da verificare"] };
+  }
+  return { punteggio: 95, motivi: ["Stessa controparte", "Stesso importo", "Stesso periodo di paga"] };
 }

@@ -79,8 +79,9 @@ it("da telefono carica la finestra d'importazione solo quando viene aperta", asy
   render(<MemoryRouter initialEntries={["/azienda/marketing/preventivi"]}><Preventivi /></MemoryRouter>);
   expect(screen.getByTestId("unified-list")).toBeVisible();
   expect(state.montaImportazione).not.toHaveBeenCalled();
-  fireEvent.keyDown(screen.getByRole("button", { name: "Azioni preventivi" }), { key: "Enter" });
-  fireEvent.click(screen.getByRole("menuitem", { name: "Computo metrico" }));
+  fireEvent.click(screen.getByRole("button", { name: "Nuovo" }));
+  expect(state.montaImportazione).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Computo metrico" }));
   expect(await screen.findByRole("button", { name: "Seleziona il file del computo" })).toBeVisible();
   expect(state.montaImportazione).toHaveBeenCalledWith(true, null);
 });
@@ -146,7 +147,7 @@ describe("popup unico di creazione preventivi", () => {
     mount();
     expect(screen.getByRole("dialog")).toHaveAccessibleName("Che preventivo vuoi creare?");
     expect(screen.getByTestId("route")).toHaveTextContent("/azienda/marketing/preventivi");
-    expect(screen.getAllByRole("button", { name: /^Scegli area/ })).toHaveLength(14);
+    expect(screen.getAllByRole("button", { name: /^Scegli area/ })).toHaveLength(30);
     expect(screen.getByRole("link", { name: /^Preventivo \/ computo metrico/ })).toHaveAttribute("href", "/azienda/marketing/preventivi/nuovo");
     expect(screen.queryByRole("link", { name: /PDF|Impostazioni/ })).not.toBeInTheDocument();
   });
@@ -214,7 +215,7 @@ describe("popup unico di creazione preventivi", () => {
     fireEvent.click(screen.getByRole("link", { name: "Apri preventivatore Realizzazione giardino" }));
     expect(screen.getByTestId("route")).toHaveTextContent("/azienda/pavimenti/nuovo?modello=giardino&contact_id=c1");
   });
-  it.each([["termoidraulica", 13], ["elettrico", 11], ["ristrutturazioni", 10], ["giardini", 4], ["fotovoltaico", 7]] as const)("apre i preventivatori %s coi loro %i interventi", (area, quanti) => {
+  it.each([["sport", 18], ["termoidraulica", 13], ["elettrico", 11], ["ristrutturazioni", 10], ["giardini", 4], ["fotovoltaico", 7]] as const)("apre i preventivatori %s coi loro %i interventi", (area, quanti) => {
     mount(`area=${area}`);
     expect(screen.getAllByRole("link", { name: /^Apri preventivatore/ })).toHaveLength(quanti);
   });

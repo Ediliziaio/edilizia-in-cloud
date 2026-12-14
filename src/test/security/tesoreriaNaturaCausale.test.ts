@@ -22,6 +22,7 @@ beforeAll(async () => {
   await pg.exec(`create role anon; create role authenticated; create schema private;`);
   await pg.exec(await funzione("20290404310000_tesoreria_esiti_riconciliazione.sql", "private.tes_norm"));
   await pg.exec(await readFile("supabase/migrations/20290701200000_tesoreria_natura_da_causale.sql", "utf8"));
+  await pg.exec(await readFile("supabase/migrations/20291214160000_tesoreria_causali_compatte.sql", "utf8"));
   await pg.exec(await funzione("20290701200200_tesoreria_chiudi_spese_bancarie.sql", "private.tes_spesa_bancaria_categoria"));
   await pg.exec(await funzione("20290701200200_tesoreria_chiudi_spese_bancarie.sql", "private.tes_spesa_bancaria_certa"));
   await pg.exec(await funzione("20290701200300_tesoreria_esiti_chiusi_senza_documento.sql", "private.tes_esito_chiuso"));
@@ -160,4 +161,14 @@ describe("movimento chiuso senza documento", () => {
     const r = await pg.query<{ v: Record<string, unknown> }>(`select private.tes_esito_chiuso($1) v`, [tipo]);
     expect(r.rows[0].v).toMatchObject({ esito: "automatico", natura: "gia_riconciliato", regola: "R-CHIUSO", candidati: [], mancanti: [], chiuso_senza_documento: tipo });
   });
+});
+
+it("distingue paghe compatte, acconti e ritenute", async () => {
+  for (const testo of ["BONIFICOSTIPENDIO NOVEMBRE", "Busta paga", "Retribuzione mensile"]) {
+    expect((await natura(testo)).natura).toBe("stipendi");
+    expect((await natura(testo,{entrata:true})).natura).not.toBe("stipendi");
+  }
+  expect((await natura("FATTURA SERVIZIOSTIPENDIO")).natura).not.toBe("stipendi");
+  expect((await natura("Acconto lavori")).natura).toBe("possibile_acconto");
+  expect((await natura("Ritenuta d'acconto")).natura).not.toBe("possibile_acconto");
 });

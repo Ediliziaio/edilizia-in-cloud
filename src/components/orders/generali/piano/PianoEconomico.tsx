@@ -1,3 +1,4 @@
+import { AccessoCassa } from "./AccessoCassa";
 import { UniformSelect } from "@/components/ui/uniform-select";
 // src/components/orders/generali/piano/PianoEconomico.tsx
 // La scheda «Piano economico» della commessa generale (piano §3.2 F6): il budget
@@ -268,7 +269,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
   }
   if (n.vuoto) {
     return (
-      <>
+      <AccessoCassa r={riepilogo}>
         <IntestazioneScheda
           icona={ChartNoAxesCombined}
           titolo={tr("Piano economico")}
@@ -293,7 +294,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
             onImportato={setVersioneId}
           />
         )}
-      </>
+      </AccessoCassa>
     );
   }
 
@@ -341,7 +342,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
     v.stato === "bozza"
       ? n.approvata
         ? tr("Stai rivedendo il piano: la versione {numero} approvata resta il riferimento finché non approvi questa.", { numero: n.approvata.numero })
-        : tr("Bozza: si modifica tutto. «Approva» la blocca e diventa il riferimento per il confronto.")
+        : tr("In bozza puoi modificare le voci con la matita. Il reale deriva dai movimenti. Dopo l’approvazione puoi aggiornare «A finire» o creare una revisione.")
       : v.stato === "approvata"
         ? tr("Approvata: il previsto è bloccato. Puoi aggiornare l'a finire; per cambiare il previsto apri una nuova revisione.")
         : tr("Versione superata: si guarda soltanto.");

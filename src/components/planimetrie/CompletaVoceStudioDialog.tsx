@@ -15,7 +15,7 @@ const Listino = lazy(() => import("@/components/ristrutturazione/ComputoEditor/A
 const richieste = { kg: "Massa rilevata", l: "Volume in litri rilevato", m: "Lunghezza rilevata", "m²": "Superficie rilevata", "m³": "Volume rilevato", cad: "Numero di elementi verificati", "a corpo": "Quantità a corpo verificata" };
 
 export function CompletaVoceStudioDialog({ riga, editor, puoPrezzo, onClose, onSalva, onVerifica }: {
-  riga: RigaStudio; editor: string; puoPrezzo: boolean; onClose: () => void; onVerifica?: () => void;
+  riga: RigaStudio; editor?: string; puoPrezzo: boolean; onClose: () => void; onVerifica?: () => void;
   onSalva: (scelte: ScelteVoce) => Promise<void>;
 }) {
   const t=useT();
@@ -60,7 +60,7 @@ export function CompletaVoceStudioDialog({ riga, editor, puoPrezzo, onClose, onS
         {riga.riferimento && <p>Riferimento in pianta · {riga.riferimento.tipo} {riga.riferimento.id}</p>}
         {riga.quantitaIndicativa !== undefined && <p>Lettura grafica indicativa · {riga.quantitaIndicativa.toLocaleString("it-IT")} {riga.unita}</p>}
         {riga.quantita !== null && <p>{riga.misuraConfermata ? "Misura confermata" : riga.stimata ? "Stima di progetto" : "Misura di progetto"} · {riga.quantita.toLocaleString("it-IT")} {riga.unita}</p>}
-        <Link to={editor} className="font-medium text-primary underline">Verifica nell’editor</Link>
+        {editor && <Link to={editor} className="font-medium text-primary underline">Verifica nell’editor</Link>}
       </div>
       {bloccata ? <div className="rounded-md border p-3 text-sm">{riga.id.startsWith("opera-") ? t("Completa i dati e i riscontri nella scheda dell’intervento edilizio.") : t("È richiesto il riscontro tecnico della parete.")}
         {!riga.id.startsWith("opera-") && onVerifica && <Button size="sm" variant="link" onClick={onVerifica}>Apri il fascicolo</Button>}</div> :
@@ -84,7 +84,7 @@ export function CompletaVoceStudioDialog({ riga, editor, puoPrezzo, onClose, onS
         setPrezzo(String(v.prezzo_unitario)); setListino(false); setErrore("");
       }} /></Suspense>}
       {errore && <p role="alert" className="text-sm text-destructive">{errore}</p>}
-      <DialogFooter><Button variant="outline" disabled={occupato} onClick={onClose}>Chiudi</Button><Button disabled={occupato || bloccata && !puoPrezzo} onClick={() => void salva()}>Salva nuova versione</Button></DialogFooter>
+      <DialogFooter><Button variant="outline" disabled={occupato} onClick={onClose}>Chiudi</Button><Button disabled={occupato || bloccata && !puoPrezzo} onClick={() => void salva()}>{editor?"Salva nuova versione":"Conferma nella stanza"}</Button></DialogFooter>
     </DialogContent>
   </Dialog>;
 }

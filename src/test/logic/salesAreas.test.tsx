@@ -11,10 +11,10 @@ import { SALES_AREAS, findSalesArea, matchesSalesArea } from "@/lib/moduli-vendi
 import { MODULI_VENDITA } from "@/lib/moduli-vendita/config";
 
 describe("tassonomia area → intervento", () => {
-  it("definisce 14 aree e 109 interventi senza identificatori duplicati", () => {
-    expect(SALES_AREAS).toHaveLength(14);
-    expect(new Set(SALES_AREAS.map(area => area.id)).size).toBe(14);
-    expect(SALES_AREAS.flatMap(area => area.interventions)).toHaveLength(109);
+  it("definisce 30 aree e 262 interventi senza identificatori duplicati", () => {
+    expect(SALES_AREAS).toHaveLength(30);
+    expect(new Set(SALES_AREAS.map(area => area.id)).size).toBe(30);
+    expect(SALES_AREAS.flatMap(area => area.interventions)).toHaveLength(262);
     for (const area of SALES_AREAS) {
       expect(MODULI_VENDITA.some(module => module.slug === area.sourceModule)).toBe(true);
       expect(new Set(area.interventions.map(item => item.id)).size).toBe(area.interventions.length);

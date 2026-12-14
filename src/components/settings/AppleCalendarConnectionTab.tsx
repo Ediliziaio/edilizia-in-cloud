@@ -167,6 +167,7 @@ export default function AppleCalendarConnectionTab() {
       toast.success(t("Apple Calendar collegato con successo!"));
       setAppleId("");
       setAppPassword("");
+      void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["apple-calendar-connection"] });
       queryClient.invalidateQueries({ queryKey: ["apple-calendar-settings"] });
       queryClient.invalidateQueries({ queryKey: ["apple-calendars-list"] });
@@ -189,6 +190,7 @@ export default function AppleCalendarConnectionTab() {
     },
     onSuccess: () => {
       toast.success(t("Apple Calendar disconnesso"));
+      void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["apple-calendar-connection"] });
       queryClient.invalidateQueries({ queryKey: ["apple-calendar-settings"] });
       queryClient.invalidateQueries({ queryKey: ["apple-calendars-list"] });
@@ -209,6 +211,7 @@ export default function AppleCalendarConnectionTab() {
     },
     onSuccess: () => {
       toast.success(t("Impostazioni salvate"));
+      void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["apple-calendar-settings"] });
     },
     onError: (e: Error) => toast.error(e.message),

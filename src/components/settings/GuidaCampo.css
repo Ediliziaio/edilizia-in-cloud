@@ -1,0 +1,94 @@
+.guida-campo {
+  container: guida / inline-size;
+  width: min(96vw, 64rem);
+  max-height: 94dvh;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+.guida-regole,
+.guida-colonne, .guida-domande, .guida-esempio {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.guida-colonne, .guida-domande {
+  display: grid;
+  align-content: start;
+  gap: .875rem;
+}
+.guida-domande { padding: .25rem; }
+.guida-scelta {
+  display: flex;
+  padding: .875rem;
+  text-align: left;
+  align-items: center;
+  font-size: .875rem;
+  gap: .75rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: .5rem;
+}
+.guida-scelta svg { flex: none; color: hsl(var(--muted-foreground)); }
+.guida-scelta:hover { background: hsl(var(--muted)); }
+.guida-scelta[aria-pressed=true] {
+  border-color: hsl(var(--primary));
+  background: hsl(var(--primary) / .055);
+  font-weight: 600;
+}
+.guida-scelta[aria-pressed=true] svg { color: hsl(var(--primary)); }
+.guida-esempio {
+  background: hsl(var(--muted) / .55);
+  border-radius: .625rem;
+  padding: 1rem;
+}
+.guida-esempio .modulo-documento > p { text-align: center; }
+.guida-azioni {
+  border-top: 1px solid hsl(var(--border));
+  padding-top: .75rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.guida-azioni button { min-height: 2.75rem; }
+@container guida (min-width: 44rem) {
+  .guida-colonne {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+}
+@container guida (width < 44rem) {
+  .guida-colonne { grid-template-rows: minmax(0, 1fr); }
+  .guida-colonne[data-prova=true] .guida-domande,
+  .guida-colonne[data-prova=false] .guida-esempio { display: none; }
+  .guida-esempio { padding: .5rem; }
+  .guida-domande select { font-size: 1rem; width: 100%; }
+}
+
+.guida-corpo {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+}
+.guida-viste { display: none; }
+@container guida (width < 44rem) {
+  .guida-viste {
+    display: flex;
+    padding: .2rem;
+    background: hsl(var(--muted));
+    border-radius: .5rem;
+  }
+  .guida-viste button {
+    flex: 1;
+    font-weight: 500;
+    font-size: .8125rem;
+    min-height: 2.5rem;
+    border-radius: .375rem;
+  }
+  .guida-viste button[aria-pressed=true] {
+    color: hsl(var(--primary));
+    background: hsl(var(--background));
+    box-shadow: 0 1px 3px rgb(15 41 70 / .12);
+  }
+}

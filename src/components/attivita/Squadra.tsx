@@ -1,3 +1,4 @@
+import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { Direzione } from "./Direzione";
 import { addDays, parseISO, format } from "date-fns";
 import { Fragment, useState, type ReactNode } from "react";
@@ -53,6 +54,7 @@ export function Squadra({
   const [hours, setHours] = useState<Record<string, string>>({});
   const until = format(addDays(parseISO(today), 6), "yyyy-MM-dd");
   const events = useQuery({
+    enabled: companyId !== PLATFORM_ADMIN_COMPANY_ID,
     queryKey: ["registro-giornata", companyId, userId, "squadra", today, admin],
     retry: false,
     gcTime: 0,

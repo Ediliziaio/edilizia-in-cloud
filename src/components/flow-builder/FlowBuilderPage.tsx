@@ -1,3 +1,4 @@
+import type { PreviewStep } from "@/lib/automationPreview";
 import { useCallback, useRef, useState, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -80,13 +81,21 @@ export function FlowBuilderPage() {
     setLastTabLink(tabLink);
     if (searchParams.get("tab") === "impostazioni") setActiveTab("impostazioni");
   }
-  const [leftPanel, setLeftPanel] = useState<LeftPanel>("none");
+  const requestedPanel = searchParams.get("panel") || searchParams.get("mode");
+  const [leftPanel, setLeftPanel] = useState<LeftPanel>(requestedPanel === "ai" ? "ai" : "none");
+  const panelLink = JSON.stringify([flowId, searchParams.toString()]);
+  const [lastPanelLink, setLastPanelLink] = useState(panelLink);
+  if (lastPanelLink !== panelLink) {
+    setLastPanelLink(panelLink);
+    if (requestedPanel === "ai") setLeftPanel("ai");
+  }
   const [rightPanelOpen, setRightPanelOpen] = useState(false);
   const [rightPanelMode, setRightPanelMode] = useState<"catalog" | "config">("catalog");
   const [catalogTab, setCatalogTab] = useState<"trigger" | "action" | "condition">("trigger");
   const [catalogContext, setCatalogContext] = useState<"trigger" | "action">("trigger");
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [pendingInsertEdgeId, setPendingInsertEdgeId] = useState<string | null>(null);
+  const [simulation, setSimulation] = useState<{key:string;path:PreviewStep[]}>();
   const [testDialogOpen, setTestDialogOpen] = useState(false);
   const [publishDialogOpen, setPublishDialogOpen] = useState(false);
   const [testEnrollmentId, setTestEnrollmentId] = useState<string | null>(null);
@@ -95,6 +104,14 @@ export function FlowBuilderPage() {
 
   // ReactFlow state
   const [rfNodes, setRfNodes, onNodesChange] = useNodesState([]);
+  const [selectionRevision, setSelectionRevision] = useState(builder.revision);
+  if (selectionRevision !== builder.revision) {
+    setSelectionRevision(builder.revision);
+    if (builder.revision && selectedNodeId && !builder.nodes.some(n => n.id === selectedNodeId) &&
+        !rfNodes.some(n => n.id === selectedNodeId && (n.type === "end" || n.data?.isEmpty))) {
+      setSelectedNodeId(null);
+    }
+  }
   const [rfEdges, setRfEdges, onEdgesChange] = useEdgesState([]);
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const [reactFlowInstance, setReactFlowInstance] = useState<any>(null);
@@ -105,6 +122,23 @@ export function FlowBuilderPage() {
     rfNodes.filter((n) => n.type !== "note").map((n) => [n.id, n.type, Boolean(n.data?.isEmpty)]).sort(),
     rfEdges.map((e) => [e.id, e.source, e.sourceHandle, e.target, e.targetHandle]).sort(),
   ]), [flowId, rfNodes, rfEdges]);
+  const simulationKey = useMemo(()=>testDialogOpen || simulation
+    ? JSON.stringify([topologyKey,rfNodes.map(n=>n.data),rfEdges.map(e=>e.label)])
+    : "", [testDialogOpen,simulation,topologyKey,rfNodes,rfEdges]);
+  const overlay = simulation?.key===simulationKey ? simulation.path : undefined;
+  const visual = useMemo(()=>{
+    if(!overlay)return {nodes:rfNodes,edges:rfEdges};
+    const byId=new Map(overlay.map(step=>[step.nodeId,step]));
+    return {
+      nodes:rfNodes.map(node=>{
+        const step=byId.get(node.id);
+        const color=step?.status==="blocked"?"#dc2626":step?.status==="unverified"?"#d97706":"#2563eb";
+        return {...node,style:{...node.style,...(!step||step.status==="skipped"?{opacity:0.38}:{outline:"3px solid "+color,outlineOffset:4,borderRadius:12})}};
+      }),
+      edges:rfEdges.map(edge=>byId.get(edge.source)?.targets?.includes(edge.target)
+        ? {...edge,style:{...edge.style,stroke:"#2563eb",strokeWidth:3}} : {...edge,style:{...edge.style,opacity:0.22}}),
+    };
+  },[overlay,rfNodes,rfEdges]);
   const applyVisualLayout = useCallback((positions: Record<string, { x: number; y: number }>) => {
     setRfNodes((nds) => nds.map((n) => positions[n.id] ? { ...n, position: positions[n.id] } : n));
   }, [setRfNodes]);
@@ -189,11 +223,6 @@ export function FlowBuilderPage() {
   useEffect(() => { initializedRef.current = false; }, [flowId]);
   // Reset creation guard on route change
   useEffect(() => { if (!isNewFlowRoute) creationAttemptedRef.current = false; }, [isNewFlowRoute]);
-
-  useEffect(() => {
-    const requestedPanel = searchParams.get("panel") || searchParams.get("mode");
-    if (requestedPanel === "ai") setLeftPanel("ai");
-  }, [searchParams]);
 
   // Sync DB → ReactFlow (only on initial load).
   // Si aspetta che TUTTE le query siano finite (`!isLoading`) e si legge dai DATI
@@ -301,7 +330,6 @@ export function FlowBuilderPage() {
     const rebuiltScaffolded = withTriggerScaffold(ends.nodes, ends.edges, () => openCatalog("trigger"), openCatalogForEdge);
     setRfNodes(rebuiltScaffolded.nodes);
     setRfEdges(rebuiltScaffolded.edges);
-    setSelectedNodeId((prev) => (prev && !allIds.has(prev) ? null : prev));
     // Solo `revision` nelle deps: rfNodes/rfEdges cambiano ad ogni resync e
     // rimetterli qui creerebbe un loop; servono solo come snapshot corrente.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1110,6 +1138,12 @@ export function FlowBuilderPage() {
   const canPublish = readinessChecks.every(check => check.ok);
 
   useEffect(() => {
+    const messages = new Map<string, string>();
+    for (const issue of validationErrors) {
+      if (issue.nodeId && (issue.tipo === "errore" || !messages.has(issue.nodeId))) {
+        messages.set(issue.nodeId, issue.messaggio);
+      }
+    }
     const errorNodeIds = new Set(validationErrors.filter(e => e.tipo === "errore" && e.nodeId).map(e => e.nodeId));
     const warningNodeIds = new Set(validationErrors.filter(e => e.tipo === "avviso" && e.nodeId).map(e => e.nodeId));
 
@@ -1118,9 +1152,11 @@ export function FlowBuilderPage() {
       const next = nodes.map((node) => {
         const hasError = errorNodeIds.has(node.id);
         const hasWarning = warningNodeIds.has(node.id);
-        if (node.data?.hasError === hasError && node.data?.hasWarning === hasWarning) return node;
+        const validationMessage = messages.get(node.id);
+        if (node.data?.hasError === hasError && node.data?.hasWarning === hasWarning &&
+            node.data?.validationMessage === validationMessage) return node;
         changed = true;
-        return { ...node, data: { ...node.data, hasError, hasWarning } };
+        return { ...node, data: { ...node.data, hasError, hasWarning, validationMessage } };
       });
       return changed ? next : nodes;
     });
@@ -1370,6 +1406,7 @@ export function FlowBuilderPage() {
       {/* Test dialog */}
       <TestFlowDialog
         open={testDialogOpen}
+        onShowPath={path=>{setSimulation({key:simulationKey,path});void reactFlowInstance?.fitView({padding:0.2,duration:200});}}
         onClose={() => setTestDialogOpen(false)}
         flow={flow}
         companyId={effectiveCompany?.id}
@@ -1391,9 +1428,11 @@ export function FlowBuilderPage() {
         <div className="flex-1 flex flex-col overflow-hidden">
           {activeTab === "builder" && (
             <div className="flex-1 relative" ref={reactFlowWrapper}>
+              {overlay && <button className="absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-lg border bg-background px-3 py-2 text-xs shadow"
+                onClick={()=>setSimulation(undefined)}>{tr("Simulazione")} · <span className="text-blue-600">{tr("Previsto")}</span> · <span className="text-amber-700">{tr("Da verificare")}</span> · <span className="text-destructive">{tr("Da correggere")}</span> · {tr("Chiudi")} ×</button>}
               <ReactFlow
-                nodes={rfNodes}
-                edges={rfEdges}
+                nodes={visual.nodes}
+                edges={visual.edges}
                 onNodesChange={onNodesChange}
                 onEdgesChange={onEdgesChange}
                 onConnect={onConnect}

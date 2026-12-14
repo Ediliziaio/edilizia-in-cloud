@@ -37,7 +37,7 @@ git archive HEAD \
   server/gare-preparation server/gare-review server/gare-sources server/gare-templates \
   services/gare-appalti src/modules/gare-appalti/source-current.js \
   src/modules/gare-appalti/reader/text-model.js src/modules/gare-appalti/dossier \
-  supabase/functions/gare-pilot-ai/handler.ts | tar -xf - -C "$qa_dir"
+  supabase/functions/gare-pilot-tools/ted.mjs supabase/functions/gare-pilot-tools/tools.ts supabase/functions/gare-pilot-ai/handler.ts | tar -xf - -C "$qa_dir"
 cd "$qa_dir"
 
 cp services/gare-appalti/package.json services/gare-appalti/package-lock.json .

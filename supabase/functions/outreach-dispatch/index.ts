@@ -1444,6 +1444,7 @@ serveConMetricheRapida("outreach-dispatch", async (req) => {
         .update({ status: "sending" }).eq("id", item.id).eq("status", "queued").select("id");
       if (!claimed || claimed.length === 0) { result.skipped++; return; }
       let capPrenotato = false;
+      let esitoIncerto = false;
       try {
         const brand = sender.brand_id ? brandById.get(sender.brand_id) : null;
         // Identita': la CASELLA vince sul brand (20 caselle non possono firmare tutte "Mario Rossi").
@@ -1632,6 +1633,18 @@ serveConMetricheRapida("outreach-dispatch", async (req) => {
             inReplyTo: thr.inReplyTo, references: thr.references, threadIdHint: thr.threadId,
             headers: unsubHeaders, metadata: meta,
           });
+          if (r.deliveryUnknown) {
+            esitoIncerto = true;
+            // Possibile accettazione: mantieni la quota prenotata, nessun reinvio né blocco casella.
+            capPrenotato = false;
+            await supabase.from("outreach_send_queue").update({
+              status: "failed", sender_account_id: sender.id, last_error: "DELIVERY_UNKNOWN: verificare la consegna",
+            }).eq("id", item.id).eq("status", "sending");
+            if (enr) await supabase.from("outreach_enrollments")
+              .update({ status: "stopped", next_action_at: null, stop_reason: "send_failed" }).eq("id", enr.id);
+            result.failed++;
+            return;
+          }
           esito = { ok: r.ok, body: r.error ?? r.body, messageId: r.messageId, threadId: r.threadId, accountFailure: r.accountFailure === true };
         } else {
           const res = await sendEmailUnified({
@@ -1734,7 +1747,7 @@ serveConMetricheRapida("outreach-dispatch", async (req) => {
           try { await supabase.rpc("outreach_rilascia_invio", { p_sender_id: sender.id, p_today: today }); } catch { /* best effort */ }
         }
         const attempts = (item.attempts || 0) + 1;
-        const isFinal = attempts >= (item.max_attempts || 3);
+        const isFinal = esitoIncerto || attempts >= (item.max_attempts || 3);
         const messaggioErrore = e instanceof Error ? e.message : String(e);
         // Rifiuto per contenuto o reputazione (tipico: «550 Spam Rejected» di
         // Microsoft): non ferma il giro — l'indirizzo è valido e si ritenta —

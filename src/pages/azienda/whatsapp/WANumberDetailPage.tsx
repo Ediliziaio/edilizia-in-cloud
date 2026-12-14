@@ -4,6 +4,9 @@
 // resta in vista con la protezione delle modifiche non salvate, sezioni nell'ordine in cui si cercano e parole di tutti i
 // giorni. Il salvataggio UNISCE le impostazioni operative a quelle già nel database (vedi unisciImpostazioniOperative).
 
+import { CustomerCareQueue } from "@/components/whatsapp/CustomerCareDesk";
+import { CustomerCarePanel } from "@/components/whatsapp/CustomerCarePanel";
+import { careMode, type CareMode } from "../../../../shared/whatsapp/customerCare";
 import { useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -39,6 +42,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 /** I campi della pagina, tutti insieme: quelli del numero con sopra le modifiche fatte qui. */
 interface CampiNumero {
+  care: CareMode;
   displayName: string;
   msgBenvenuto: string;
   msgFuoriOrario: string;
@@ -66,7 +70,7 @@ export default function WANumberDetailPage() {
   const t = useT();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { base: waBase } = useWhatsAppBase();
+  const { base: waBase, isAdminContext } = useWhatsAppBase();
   const { data: number, isLoading, isError, error, refetch, isFetching } = useWhatsAppNumber(id);
   const update = useUpdateWANumberSettings();
   // Le impostazioni del numero le salva chi amministra l'azienda (come nel database).
@@ -82,6 +86,7 @@ export default function WANumberDetailPage() {
             msgBenvenuto: number.messaggio_benvenuto ?? "",
             msgFuoriOrario: number.messaggio_fuori_orario ?? "",
             budget: String(number.daily_budget_eur ?? 10),
+            care: careMode(number.operational_settings),
             operationalSettings: normalizeWAOperationalSettings(number.operational_settings),
           }
         : null,
@@ -149,7 +154,13 @@ export default function WANumberDetailPage() {
       // Si UNISCE al JSON che c'è già: ci stanno anche bot_enabled, ai_auto_process… che la pagina non mostra.
       operational_settings: isOperativo
         ? unisciImpostazioniOperative(number.operational_settings, operationalSettings)
-        : number.operational_settings,
+        : purpose === "assistenza" && campi.care !== base?.care
+          ? {
+              ...(typeof number.operational_settings === "object" && !Array.isArray(number.operational_settings) ? number.operational_settings : {}),
+              bot_enabled: campi.care === "safe",
+              care_mode: campi.care,
+            }
+          : number.operational_settings,
       daily_budget_eur: Number(campi.budget) || 10,
     });
   };
@@ -204,6 +215,9 @@ export default function WANumberDetailPage() {
           </div>
         </div>
 
+        {purpose === "assistenza" && (
+          <CustomerCarePanel mode={campi.care} onChange={(mode) => setCampo("care", mode)} />
+        )}
         <Card>
           <CardHeader>
             <TitoloSezione>{t("Nome e spesa")}</TitoloSezione>
@@ -431,6 +445,7 @@ export default function WANumberDetailPage() {
           </CardContent>
         </Card>
       </fieldset>
+      {purpose === "assistenza" && isAdmin && !isAdminContext && <CustomerCareQueue line={number.id} />}
 
       {/* A cosa serve questo numero: si legge una volta, sta chiuso (prima apriva la pagina con tre riquadri). */}
       <details className="rounded-lg border bg-card">

@@ -94,3 +94,16 @@ describe("Accumulo: modello FV originale completo", () => {
     expect(() => saveLocalFvTemplate("company-a", "accumulo", seed(), null, { getItem: () => null, setItem: () => { throw new Error("quota"); } })).toThrow("Spazio locale");
   });
 });
+
+it("mantiene tutte le voci dell’investimento anche nelle pagine successive", () => {
+  const d = buildFvPreviewBase(seed());
+  d.componenti = Array.from({length: 24}, (_,i) => ({
+    ...d.componenti[0], categoria: "altro" as const,
+    descrizione: "ART-" + String(i+1).padStart(3,"0") + " • " + "Dettaglio della proposta. ".repeat(6),
+  }));
+  const html = renderFvPdfHtml(d);
+  expect(html.match(/<div class="page">/g)).toHaveLength(getFvPdfRenderedPagesCount(d));
+  const investimento = html.split("L'investimento</div>").at(-1)!;
+  expect(investimento).toContain("Forniture e servizi inclusi");
+  for (const c of d.componenti) expect(investimento).toContain(c.descrizione.slice(0,7));
+});

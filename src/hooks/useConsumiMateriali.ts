@@ -6,7 +6,6 @@ import { queryKeys } from "@/lib/queryKeys";
 import { refreshMaterialQueries } from "@/lib/orders/refreshMaterialQueries";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import type { RapportinoConMateriali } from "@/lib/distinta/consumiMateriali";
 import { leggiRapportiniApprovati } from "@/lib/distinta/rapportiniApprovati";
 
 /**
@@ -22,29 +21,35 @@ const db = supabase as any;
 
 export const chiaveConsumi = (orderId: string) => ["consumi-materiali", orderId] as const;
 
-export function useConsumiMateriali(orderId: string | null | undefined) {
-  const { effectiveCompany } = useAuth();
+export interface SaldoCantiere {
+  riga: string;
+  consegnati: number;
+  usati: number;
+  rientrati: number;
+  disponibili: number | null;
+}
+
+export function useConsumiMateriali(orderId: string | null | undefined, leggiSaldi = false, aggiornaAllaApertura = false) {
+  const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
   return useQuery({
-    queryKey: [...chiaveConsumi(orderId ?? ""), companyId],
+    queryKey: [...chiaveConsumi(orderId ?? ""), companyId, user?.id, leggiSaldi],
     enabled: !!orderId && !!companyId,
+    ...(aggiornaAllaApertura ? { refetchOnMount: "always" as const } : {}),
     staleTime: 60_000,
-    queryFn: async (): Promise<{ rapportini: RapportinoConMateriali[]; rientrati: Map<string, number> }> => {
+    queryFn: async () => {
       const rapportini = await leggiRapportiniApprovati(companyId!, orderId!);
-      const { data: movimenti, error } = await db
-        .from("warehouse_movements")
-        .select("order_item_id, quantity, notes")
-        .eq("order_id", orderId)
-        .eq("movement_type", "carico")
-        .eq("rientro_commessa", true)
-        .not("order_item_id", "is", null);
-      if (error) throw error;
-      const rientrati = new Map<string, number>();
-      for (const m of (movimenti ?? []) as { order_item_id: string; quantity: number; notes: string | null }[]) {
-        if ((m.notes ?? "").startsWith("Divisione tra le fasi:")) continue;
-        rientrati.set(m.order_item_id, (rientrati.get(m.order_item_id) ?? 0) + (Number(m.quantity) || 0));
+      const saldi = new Map<string, SaldoCantiere>();
+      if (leggiSaldi) {
+        for (let da = 0; ; da += 500) {
+          const { data, error } = await supabase.rpc("saldi_materiali_cantiere", { p_order_id: orderId! })
+            .order("riga").range(da, da + 499);
+          if (error) return { rapportini, saldi: new Map<string, SaldoCantiere>(), erroreSaldi: true };
+          for (const saldo of data ?? []) saldi.set(saldo.riga, saldo);
+          if (!data || data.length < 500) break;
+        }
       }
-      return { rapportini, rientrati };
+      return { rapportini, saldi, erroreSaldi: false };
     },
   });
 }

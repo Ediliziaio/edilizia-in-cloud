@@ -232,7 +232,7 @@ export function EsportaPiantaDialog({
   const sorgenteLocale = planimetriaId && effectiveCompany?.id ? undefined : documentoOriginale;
   const controlloPdf = useMemo(() => controlloPrimaDellUso(documento, "pdf"), [documento]);
   const preliminare = fascicoloPdf && !controlloPdf.ok;
-  const chiaveFascicolo = JSON.stringify([formato, preliminare, preliminare && viste3DPreliminari,sorgenteLocale?.name, sorgenteLocale?.size, sorgenteLocale?.lastModified,effectiveCompany?.id, planimetriaId, versione, propostaId, modo, cliente, cantiere, renderDaIncludere, branding?.logo_url, azienda.data]);
+  const chiaveFascicolo = JSON.stringify([formato, !!permessi.canViewPreventivi, preliminare, preliminare && viste3DPreliminari,sorgenteLocale?.name, sorgenteLocale?.size, sorgenteLocale?.lastModified,effectiveCompany?.id, planimetriaId, versione, propostaId, modo, cliente, cantiere, renderDaIncludere, branding?.logo_url, azienda.data]);
   const pronto = fascicoloPdf && fascicolo?.chiave === chiaveFascicolo && fascicolo.documento === documento ? fascicolo : undefined;
   const sfogliando = pronto && leggiFascicolo;
   const chiudi = () => { setFascicolo(undefined); setLeggiFascicolo(false); setErroreEsportazione(""); onChiudi(); };
@@ -291,12 +291,16 @@ export function EsportaPiantaDialog({
     setFaseFascicolo(tr("Leggo i render del progetto"));
     const proposta = propostaId ?? documento.livelli.flatMap((l) => l.proposte)[0]?.id;
     const ambito = modo !== "fatto" && proposta ? `progetto:${proposta}` : "fatto";
-    const [renders, renderVisita] = await Promise.allSettled([
+    const [renders, renderVisita, renderCasa, dettagliCasa] = await Promise.allSettled([
       planimetriaId && effectiveCompany?.id ? renderPerFascicolo(effectiveCompany.id, planimetriaId) : Promise.resolve([]),
       planimetriaId ? renderVisitaPerFascicolo({ planimetriaId, versione, ambito }) : Promise.resolve([]),
+      planimetriaId ? renderVisitaPerFascicolo({ planimetriaId, versione, ambito, serie: "stanze" }) : Promise.resolve([]),
+      planimetriaId ? renderVisitaPerFascicolo({ planimetriaId, versione, ambito, serie: "dettagli" }) : Promise.resolve([]),
     ]);
     const avvisiIniziali = [
       ...(renders.status === "rejected" ? ["Archivio Render AI"] : []),
+      ...(dettagliCasa.status === "rejected" ? ["Archivio dei dettagli delle stanze in questo browser"] : []),
+      ...(renderCasa.status === "rejected" ? ["Archivio dei render della casa in questo browser"] : []),
       ...(renderVisita.status === "rejected" ? ["Archivio dei render della visita in questo browser"] : []),
     ];
     const sorgenti = new Map<string, Promise<Uint8Array | null>>();
@@ -314,7 +318,11 @@ export function EsportaPiantaDialog({
       modalita: bozza ? "preliminare" : "definitivo",
       viste3DPreliminari: bozza ? viste3DPreliminari : undefined,
       renders: renders.status === "fulfilled" ? renders.value : [],
-      renderVisita: renderVisita.status === "fulfilled" ? renderVisita.value : [],
+      renderVisita: [
+        ...(renderVisita.status === "fulfilled" ? renderVisita.value : []),
+        ...(renderCasa.status === "fulfilled" ? renderCasa.value : []),
+        ...(dettagliCasa.status === "fulfilled" ? dettagliCasa.value : []),
+      ],
       avvisiIniziali, renderDaIncludere, progresso: setFaseFascicolo, leggiSorgente,
       originaleDiRiferimento: sorgenteLocale ? { nome: sorgenteLocale.name } : undefined,
       leggiDocumentoOriginale: async () => {

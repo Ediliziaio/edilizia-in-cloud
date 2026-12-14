@@ -1,3 +1,4 @@
+import { dateRicorrenti } from "../../../supabase/functions/_shared/ricorrenzeCosti.ts";
 import { verificaPianoRicevuta } from "../fatturazione/verificaPianoRicevuta.ts";
 /** Cash amounts are integer cents. Dates are local calendar days, never UTC durations. */
 export type Money = number | string | null;
@@ -102,6 +103,8 @@ export interface InvoiceRow {
   credited_invoice_id?: string | null;
 }
 export interface CostRow {
+  annullato_il?: string | null;
+  cost_type?: string | null;
   id: string;
   name: string;
   amount: Money;
@@ -748,11 +751,26 @@ export function buildForecastLedger(
   s: ForecastSources,
   today: string,
   withholdingFactor = 1,
+  horizon: 180 | 365 = 180,
 ): {
   movements: ForecastMovement[];
   collected: ForecastMovement[];
   warnings: string[];
 } {
+  const ultimoGiorno = moveDay(today, horizon - 1);
+  const escluse = s.costs.filter(c => c.annullato_il);
+  const annullate = new Set(escluse.map(c => c.id));
+  // Una rata annullata occupa ancora la chiave della generazione automatica.
+  const chiaveRata = (c: CostRow, giorno: string | null) =>
+    JSON.stringify([c.order_id ?? null, c.name, giorno]);
+  const rateAnnullate = new Set(escluse.filter(c => c.recurrence === "once")
+    .map(c => chiaveRata(c, c.due_date ?? null)));
+  if (annullate.size) s = {...s,
+    costs:s.costs.filter(c=>!annullate.has(c.id)),
+    deadlines:s.deadlines.filter(d=>!d.cost_id || !annullate.has(d.cost_id)),
+  };
+  const collegamentoCosto = (c: CostRow) =>
+    "/azienda/costi?tab=" + (c.cost_type === "fixed" ? "spese-fisse" : "spese-variabili") + "&costo=" + encodeURIComponent(c.id);
   const movements: ForecastMovement[] = [];
   const collected: ForecastMovement[] = [];
   const warnings = new Set<string>();
@@ -1180,7 +1198,7 @@ export function buildForecastLedger(
           // senza data, come una spesa senza scadenza
           date: r.scadenza ?? c.due_date,
           source: riba ? "RiBa fornitore" : "Rata fornitore",
-          href: "/azienda/costi",
+          href: collegamentoCosto(c),
           sourceCategory: c.category ?? null,
           orderId: c.order_id,
           // Una richiamata non ha più una data certa: è una stima.
@@ -1223,7 +1241,7 @@ export function buildForecastLedger(
         ),
         date: c.due_date,
         source: "Spesa registrata",
-        href: "/azienda/costi",
+        href: collegamentoCosto(c),
         sourceCategory: c.category ?? null,
         orderId: c.order_id,
         estimated: vat == null,
@@ -1248,10 +1266,13 @@ export function buildForecastLedger(
     if (c.supplier_id) pushTo(costsBySupplier, c.supplier_id, c);
   }
   const alreadyRegistered = (mother: CostRow, date: string, cents: number) => {
+    if (rateAnnullate.has(chiaveRata(mother, date))) return true;
     const near = (c: CostRow) => {
       const day = validDay(c.due_date);
       return (
-        c.id !== mother.id && !!day && Math.abs(daysBetween(day, date)) <= 3
+        c.id !== mother.id && !!day && Math.abs(daysBetween(day, date)) <= 3 &&
+        (c.order_id ?? null) === (mother.order_id ?? null) &&
+        (!c.supplier_id || !mother.supplier_id || c.supplier_id === mother.supplier_id)
       );
     };
     return (
@@ -1267,55 +1288,6 @@ export function buildForecastLedger(
         ))
     );
   };
-  const occurrences = (c: CostRow, base: string): string[] => {
-    const limit = moveDay(today, 120);
-    const dates: string[] = [];
-    if (c.recurrence === "weekly") {
-      const first = Math.max(1, Math.ceil(daysBetween(base, today) / 7));
-      for (let n = first; ; n++) {
-        const date = moveDay(base, n * 7);
-        if (date > limit) break;
-        dates.push(date);
-      }
-      return dates;
-    }
-    const step =
-      c.recurrence === "monthly"
-        ? 1
-        : c.recurrence === "quarterly"
-          ? 3
-          : c.recurrence === "yearly"
-            ? 12
-            : 0;
-    if (!step) return dates;
-    const anchor = calendarDate(base);
-    const now = calendarDate(today);
-    const elapsed =
-      (now.getFullYear() - anchor.getFullYear()) * 12 +
-      now.getMonth() -
-      anchor.getMonth();
-    for (
-      let offset = Math.max(step, Math.floor(elapsed / step) * step);
-      ;
-      offset += step
-    ) {
-      const last = new Date(
-        anchor.getFullYear(),
-        anchor.getMonth() + offset + 1,
-        0,
-      ).getDate();
-      const date = dayKey(
-        new Date(
-          anchor.getFullYear(),
-          anchor.getMonth() + offset,
-          Math.min(anchor.getDate(), last),
-        ),
-      );
-      if (date > limit) break;
-      dates.push(date);
-    }
-    return dates;
-  };
   for (const c of s.costs) {
     const base = validDay(c.due_date);
     // 15/11/2026: ogni spesa ricorrente, anche senza la generazione automatica. Una spesa
@@ -1323,7 +1295,7 @@ export function buildForecastLedger(
     // su Demo 2 affitto, carburante e software non comparivano da dicembre in poi.
     if (!c.recurrence || c.recurrence === "once" || !base) continue;
     const cents = grossCents(c.amount, c.vat_rate ?? c.supplier?.vat_rate);
-    for (const date of occurrences(c, base)) {
+    for (const date of dateRicorrenti(base,c.recurrence,today,ultimoGiorno)) {
       if (c.recurrence_end_date && date > c.recurrence_end_date) break;
       if (date < today || alreadyRegistered(c, date, cents)) continue;
       add({
@@ -1335,7 +1307,8 @@ export function buildForecastLedger(
         cents,
         date,
         source: "Stima ricorrenza",
-        href: "/azienda/costi",
+        orderId: c.order_id,
+        href: collegamentoCosto(c),
         sourceCategory: c.category ?? null,
         estimated: true,
         note: "Occorrenza futura prevista dalla ricorrenza, non ancora registrata.",
@@ -1919,10 +1892,11 @@ export function buildForecastLedger(
     if (toCents(e.net_salary) <= 0 && toCents(e.gross_salary) <= 0) continue;
     // Il subappaltatore non ha stipendio: lo paga la sua fattura (decisione del 15/11/2026).
     if ((e.role_type ?? "").trim().toLowerCase() === "subappaltatore") continue;
-    for (let offset = 0; offset < 4; offset++) {
+    for (let offset = 0; offset <= 12; offset++) {
       const month = calendarDate(`${today.slice(0, 7)}-01`);
       month.setMonth(month.getMonth() + offset);
       const date = paydayIn(month.getFullYear(), month.getMonth() + 1);
+      if (date > ultimoGiorno) break;
       if (
         date < today ||
         (e.data_assunzione || e.data_inizio_lavoro || e.created_at || "").slice(

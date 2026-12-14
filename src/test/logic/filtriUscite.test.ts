@@ -12,6 +12,11 @@ const f = (o: Partial<typeof FILTRI_VUOTI>) => ({ ...FILTRI_VUOTI, ...o });
 
 describe("filtri delle uscite senza fattura", () => {
   it("senza filtri tutto, dalla più recente", () => expect(filtraUscite(dati, FILTRI_VUOTI).map((r) => r.name)).toEqual(["Commissioni bonifico", "Imposta di bollo", "Bollo furgone"]));
+  it("trova anche le categorie storiche senza accorpare i conti", () => {
+    const conti = [dati[0], riga({ category: "Spese bancarie" })];
+    expect(filtraUscite(conti, f({ cerca: "spese_bancarie" }))).toHaveLength(2);
+    expect(filtraUscite(conti, f({ conto: "spese_bancarie" }))).toEqual([dati[0]]);
+  });
   it("anno e mese", () => {
     expect(filtraUscite(dati, f({ anno: "2025" }))).toHaveLength(1);
     expect(filtraUscite(dati, f({ anno: "2026", mese: "11" })).map((r) => r.name)).toEqual(["Imposta di bollo"]);

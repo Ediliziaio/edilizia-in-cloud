@@ -1,3 +1,4 @@
+import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import type {Extra} from "@/components/attivita/TaskDocuments";
 /**
  * AttivitaStaff — pagina unificata per admin e staff.
@@ -337,10 +338,14 @@ const GROUP_OPTIONS: { value: GroupBy; label: string }[] = [
 ];
 
 export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDateClear, openTaskRequest, filter: controlledFilter, onFilterChange }: { vista?: "elenco"|"progetti"|"pipeline"|"gantt"|"agenda"|"squadra"; initialDueDate?: AddTaskRequest | null; calendarDate?: string | null; onCalendarDateClear?: () => void; openTaskRequest?: { id: string; requestId: number } | null; filter?: TaskFilter; onFilterChange?: (filter: TaskFilter) => void }) {
-  const { user, effectiveCompany, role } = useAuth();
+  const { user, effectiveCompany, role, isImpersonating } = useAuth();
   const tr = useT();
-  const isAdmin = role === "company_admin";
-  const { canViewTeamTasks, solaLettura, canViewMarketingContacts, canViewMarketingOpportunities, canViewOrders, canEditOrders } = usePermissions();
+  const platform = effectiveCompany?.id === PLATFORM_ADMIN_COMPANY_ID;
+  const crmBase = platform ? "/admin/marketing" : "/azienda/marketing";
+  const regia = platform ? "/admin/attivita?tab=regia" : "/azienda/attivita?tab=regia";
+  const { canViewTeamTasks, solaLettura, canViewMarketingContacts, canViewMarketingOpportunities, canViewOrders: orders, canEditOrders, isAdmin: adminAccess } = usePermissions();
+  const isAdmin = role === "company_admin" || (role === "super_admin" && (platform || isImpersonating) && adminAccess);
+  const canViewOrders = !platform && orders;
   const creaTitle = solaLettura ? tr("Sei in sola lettura") : undefined;
   // La lista è sempre personale. Il permesso team abilita il passaggio alla
   // Regia, dove la lettura segue i permessi e la visibilità assegnata.
@@ -393,7 +398,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
   const [extra,setExtra]=useState<Extra>({});
   const [internal,setInternal]=useState<string|undefined>();
   const [formOrder, setFormOrder] = useState("");
-  const canLinkOrder = isAdmin || canEditOrders;
+  const canLinkOrder = !platform && (isAdmin || canEditOrders);
   const taskSaveRef = useRef(false);
   const [areaView, setAreaView] = useState("all");
   const [claimingTaskId, setClaimingTaskId] = useState<string | null>(null);
@@ -694,8 +699,8 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
     // A chi è attaccata: si legge dalla riga, senza aprirla, e si apre con un clic se si può vedere quella pagina.
     const collegata = etichettaCollegamento(t);
     const hrefCollegata = collegata?.icona === "opportunita"
-      ? (t.opportunity_id && canViewMarketingOpportunities ? linkOpportunita("/azienda/marketing", t.opportunity_id) : null)
-      : collegata && t.contact_id && canViewMarketingContacts ? linkContatto("/azienda/marketing", t.contact_id) : null;
+      ? (t.opportunity_id && canViewMarketingOpportunities ? linkOpportunita(crmBase, t.opportunity_id) : null)
+      : collegata && t.contact_id && canViewMarketingContacts ? linkContatto(crmBase, t.contact_id) : null;
 
     if (compact) {
       // Vista compatta — riga singola
@@ -825,7 +830,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
             {catLabel && <span className="flex min-w-0 items-center gap-1"><Tag className="w-3 h-3 shrink-0" /><span className="truncate">{tr(catLabel)}</span></span>}
             {assigneeName && <span className="flex shrink-0 items-center gap-1 text-violet-600 dark:text-violet-400 font-medium"><Users className="w-3 h-3" />{assigneeName}</span>}
             {/* Telefono: il codice commessa non si ripete se è già nel titolo. */}
-            {t.order?.order_code && (canViewOrders && t.order_id ? <Link to={`/azienda/ordini/${t.order_id}`} onClick={(e) => e.stopPropagation()} className={cn("flex shrink-0 items-center gap-1 hover:text-foreground transition-colors", t.title.includes(t.order.order_code) && "max-sm:hidden")}><ExternalLink className="w-3 h-3" />{t.order.order_code}</Link> : <span>{t.order.order_code}</span>)}
+            {t.order?.order_code && (!platform && canViewOrders && t.order_id ? <Link to={`/azienda/ordini/${t.order_id}`} onClick={(e) => e.stopPropagation()} className={cn("flex shrink-0 items-center gap-1 hover:text-foreground transition-colors", t.title.includes(t.order.order_code) && "max-sm:hidden")}><ExternalLink className="w-3 h-3" />{t.order.order_code}</Link> : <span>{t.order.order_code}</span>)}
             {collegata && (hrefCollegata ? (
               <Link
                 to={hrefCollegata}
@@ -890,7 +895,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
     <>
       {(vista === "progetti" || vista === "pipeline" || ((vista==="squadra"||vista==="gantt") && seesTeamTasks)) && companyId && user ? <Suspense fallback={<TabFallback/>}>
         <VisteLavoro key={companyId+user.id} mode={vista} companyId={companyId} userId={user.id}
-          admin={isAdmin} team={seesTeamTasks} readOnly={solaLettura} busy={mutationBusy} canOpenOffice={isAdmin || canViewOrders} canLink={canLinkOrder && canViewOrders}
+          admin={isAdmin} team={seesTeamTasks} readOnly={solaLettura} busy={mutationBusy} canOpenOffice={!platform && (isAdmin || canViewOrders)} canLink={canLinkOrder && canViewOrders}
           open={openEdit} create={(id,who)=>{openCreate();if(isAdmin&&who)setFormAssignedTo(who);if(id.startsWith("internal:"))setInternal(id.slice(9));else if(id){setFormOrder(id);setFormCategory("ordini");}}}
           move={(row,value,defs)=>updateTask.mutate({id:row.id,version:row.updated_at,...buildTaskStatusUpdate(value,defs)})}/>
       </Suspense> : <Card data-testid="dashboard-task-manager" role="region" aria-label={tr("Gestione delle attività")}>
@@ -1167,7 +1172,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
                 ...(editingTask?.assigned_to && editingTask.assigned_to !== user?.id && !teamMembers.some(m => m.id === editingTask.assigned_to)
                   ? [{ id: editingTask.assigned_to as string, name: [editingTask.assignee?.first_name, editingTask.assignee?.last_name].filter(Boolean).join(" ") || tr("Responsabile assegnato") }] : []),
               ]}
-              manageOffices={isAdmin} userId={user?.id} officeId={formOffice} assigneeId={formAssignedTo}
+              manageOffices={isAdmin && !platform} userId={user?.id} officeId={formOffice} assigneeId={formAssignedTo}
               onOfficeChange={office => { setFormOffice(office); setFormAssignedTo(office ? "" : user?.id ?? ""); }}
               onAssigneeChange={setFormAssignedTo} officeDisabled={!!editingTask}
               canAssignOthers={isAdmin} loading={offices.isLoading} error={offices.isError}
@@ -1213,13 +1218,13 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
 
               <CollegaAttivitaPicker id="task-link" companyId={companyId} valore={formCollegamento} onChange={setFormCollegamento} />
               {formCollegamento?.tipo === "opportunita" && canViewMarketingOpportunities && (
-                <Link to={linkOpportunita("/azienda/marketing", formCollegamento.id)} onClick={() => setDialogOpen(false)} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
+                <Link to={linkOpportunita(crmBase, formCollegamento.id)} onClick={() => setDialogOpen(false)} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
                   <ExternalLink className="h-3 w-3" />
                   {tr("Apri l'opportunità")}
                 </Link>
               )}
               {formCollegamento?.tipo === "contatto" && canViewMarketingContacts && (
-                <Link to={linkContatto("/azienda/marketing", formCollegamento.id)} onClick={() => setDialogOpen(false)} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
+                <Link to={linkContatto(crmBase, formCollegamento.id)} onClick={() => setDialogOpen(false)} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
                   <ExternalLink className="h-3 w-3" />
                   {tr("Apri il contatto")}
                 </Link>
@@ -1241,7 +1246,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
           </div>
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" disabled={mutationBusy} onClick={() => setDialogOpen(false)}>{readOnlyDialog ? tr("Chiudi") : tr("Annulla")}</Button>
-            {editingTask && seesTeamTasks && <Button asChild variant="outline" className="gap-1 text-xs"><Link to={`/azienda/attivita?tab=regia&attivita=${encodeURIComponent(editingTask.id)}`} onClick={() => setDialogOpen(false)}><ExternalLink className="h-3 w-3" />{tr("Gestione completa")}</Link></Button>}
+            {editingTask && seesTeamTasks && <Button asChild variant="outline" className="gap-1 text-xs"><Link to={`${regia}&attivita=${encodeURIComponent(editingTask.id)}`} onClick={() => setDialogOpen(false)}><ExternalLink className="h-3 w-3" />{tr("Gestione completa")}</Link></Button>}
             {!readOnlyDialog && <Button type="submit" form="attivita-modulo" disabled={!formTitle.trim() || mutationBusy || (!editingTask && (offices.isLoading || offices.isError))}>
               {(createTask.isPending || updateTask.isPending) && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
               {editingTask ? tr("Salva modifiche") : tr("Crea attività")}
@@ -1341,7 +1346,7 @@ export function MieAttivita({ vista, initialDueDate, calendarDate, onCalendarDat
 // ─────────────────────────────────────────────────────────────────────────────
 // Tab content — Attività (Dashboard Widget)
 // ─────────────────────────────────────────────────────────────────────────────
-function TabAttivita() {
+export function TabAttivita() {
   const { user, effectiveCompany } = useAuth();
   const tr = useT();
   const isMobile = useIsMobile();
@@ -1411,12 +1416,12 @@ function TabAttivita() {
           «Scadute · Oggi · 7 giorni» che ripetevano le pillole dell'elenco qui sotto: la
           lista cominciava a metà schermo. Ogni pastiglia si nasconde da sola se non c'è niente;
           senza nessuna, la riga sparisce (empty:hidden). Le approvazioni si aprono qui sotto. */}
-      <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
+      {effectiveCompany?.id !== PLATFORM_ADMIN_COMPANY_ID && <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
         <DaApprovareChip aperto={approvareAperto} onToggle={() => setApprovareAperto(v => !v)} />
         <DocumentiDaConfermareBox compatto />
         <ScadenzeDittaBox compatto />
         <CantieriTecniciLink compatto />
-      </div>
+      </div>}
       {approvareAperto && <DaApprovareCantieri />}
 
       {/* Sinistra: Meteo + Calendario (integrati) · Destra: le mie attività.
@@ -1460,6 +1465,7 @@ function TabAttivita() {
 // ─────────────────────────────────────────────────────────────────────────────
 export function TeamTaskPulse({ compact = false }: { compact?: boolean }) {
   const { effectiveCompany } = useAuth();
+  const regia = effectiveCompany?.id === PLATFORM_ADMIN_COMPANY_ID ? "/admin/attivita?tab=regia" : "/azienda/attivita?tab=regia";
   const t = useT();
   const companyId = effectiveCompany?.id;
 
@@ -1509,7 +1515,7 @@ export function TeamTaskPulse({ compact = false }: { compact?: boolean }) {
             <ArrowUpCircle className="h-4 w-4" />{compact ? t("Priorità del team") : t("Regia rapida")}
           </CardTitle>
           <Button variant="outline" size="sm" className="h-8 gap-1.5" asChild>
-            <Link to="/azienda/attivita?tab=regia">
+            <Link to={regia}>
               {t("Apri regia")} <ExternalLink className="h-3.5 w-3.5" />
             </Link>
           </Button>
@@ -1537,7 +1543,7 @@ export function TeamTaskPulse({ compact = false }: { compact?: boolean }) {
               {metrics.filter((m) => m.value > 0).map((m, i) => (
                 <Fragment key={m.label}>{i > 0 && " · "}<span className={cn("font-semibold tabular-nums", m.label === "Scadute" ? "text-red-700" : "text-foreground")}>{m.value}</span> {t(m.label).toLowerCase()}</Fragment>
               ))}
-              <span className="sm:hidden">{" · "}<Link to="/azienda/attivita?tab=regia" className="font-medium text-primary underline-offset-2 hover:underline">{t("Vai alla regia")}</Link></span>
+              <span className="sm:hidden">{" · "}<Link to={regia} className="font-medium text-primary underline-offset-2 hover:underline">{t("Vai alla regia")}</Link></span>
             </p>
             <details className="rounded-lg border px-3">
               <summary className="cursor-pointer py-3 text-sm font-medium">{t("Carico delle attività aperte")}</summary>
@@ -1584,7 +1590,7 @@ export function TeamTaskPulse({ compact = false }: { compact?: boolean }) {
                         <div key={task.id} className="flex items-start gap-2 px-1 py-2 text-sm">
                           <div className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${priority.dotClass}`} />
                           <div className="min-w-0 flex-1">
-                            <Link to={`/azienda/attivita?tab=regia&attivita=${encodeURIComponent(task.id)}`} className="line-clamp-2 font-medium text-primary hover:underline">{task.title}</Link>
+                            <Link to={`${regia}&attivita=${encodeURIComponent(task.id)}`} className="line-clamp-2 font-medium text-primary hover:underline">{task.title}</Link>
                             <p className="mt-0.5 truncate text-xs text-muted-foreground">
                               {assigneeName}
                               {task.category && <> · {CATEGORY_OPTIONS.find(c => c.value === task.category)?.label || task.category}</>}
@@ -1595,7 +1601,7 @@ export function TeamTaskPulse({ compact = false }: { compact?: boolean }) {
                       ) : (
                       <div key={task.id} className="flex flex-wrap items-center gap-2 px-1 py-2 text-sm">
                         <div className={`h-2 w-2 shrink-0 rounded-full ${priority.dotClass}`} />
-                        <Link to={`/azienda/attivita?tab=regia&attivita=${encodeURIComponent(task.id)}`} className="min-w-[180px] flex-1 truncate font-medium text-primary hover:underline">{task.title}</Link>
+                        <Link to={`${regia}&attivita=${encodeURIComponent(task.id)}`} className="min-w-[180px] flex-1 truncate font-medium text-primary hover:underline">{task.title}</Link>
                         <span className="text-xs text-muted-foreground">{assigneeName}</span>
                         {task.category && <Badge variant="outline" className="text-[10px]">{t(CATEGORY_OPTIONS.find(c => c.value === task.category)?.label || task.category)}</Badge>}
                         {dueDate && (

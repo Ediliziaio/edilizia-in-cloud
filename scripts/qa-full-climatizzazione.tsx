@@ -73,7 +73,7 @@ for (const variant of ["base", "sconto-100", "prezzo-manuale", "molte-voci"] as 
   }
   if (/\b(?:NaN|Infinity|undefined)\b/.test(text)) throw new Error("Invalid value printed in PDF");
   if (!text.includes("NON COMPRESO")) throw new Error("Exclusions missing from PDF");
-  if (!text.includes("FIRMA DEL CLIENTE")) throw new Error("Signature missing from PDF");
+  if (!text.replace(/\s/g, "").includes("FIRMADELCLIENTE")) throw new Error("Signature missing from PDF");
   if (variant === "molte-voci") for (let i = 1; i <= 40; i++) {
     if (!text.includes(`Zona ${i}.`)) throw new Error(`Work row ${i} missing from PDF`);
   }

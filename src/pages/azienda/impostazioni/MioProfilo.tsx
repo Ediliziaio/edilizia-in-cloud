@@ -294,7 +294,7 @@ export default function MioProfilo() {
 
   // Direzione della sincronizzazione: comanda la riga di preferenze utente,
   // il vecchio sync_mode vale solo per chi non ne ha ancora una.
-  const { data: calPrefs } = useUserCalendarPrefs(user?.id);
+  const { data: calPrefs } = useUserCalendarPrefs(user?.id, companyId);
   // `calPrefs` torna i valori di default anche quando la riga non esiste: senza
   // guardare l'id si direbbe "Bidirezionale" a chi non ha mai scelto niente.
   const direzioneCalendario: DirezioneSync = calPrefs?.id
@@ -423,6 +423,7 @@ export default function MioProfilo() {
     onSuccess: () => {
       toast.success(t("Preferenze calendario aggiornate"));
       queryClient.invalidateQueries({ queryKey: ["google-calendar-settings"] });
+      void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["user-calendar-prefs", user?.id] });
     },
     onError: (e: unknown) => toast.error(t("Preferenze non salvate"), { description: motivoDelRifiuto(e, t("Riprova tra qualche secondo.")) }),
@@ -895,7 +896,7 @@ export default function MioProfilo() {
                       </div>
                       <div className="flex items-start gap-2">
                         <Eye className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                        <span>{t("Per ora i colleghi dell'azienda vedono il titolo degli eventi di Google nel calendario.")}</span>
+                        <span>{googleSettings?.event_privacy === "busy_only" ? "Gli impegni occupati non mostrano il titolo. Gli appuntamenti CRM restano visibili." : t("Per ora i colleghi dell'azienda vedono il titolo degli eventi di Google nel calendario.")}</span>
                       </div>
                     </div>
                   )}
@@ -947,6 +948,7 @@ export default function MioProfilo() {
 
           {/* Preferenze del collegamento con Google Calendar: verso degli appuntamenti e importazione degli eventi. */}
           <GoogleCalendarSyncPrefsDialog
+            busyOnly={googleSettings?.event_privacy === "busy_only"}
             open={syncPrefsOpen}
             onOpenChange={setSyncPrefsOpen}
             syncMode={googleSettings?.sync_mode || "one_way"}

@@ -1,3 +1,4 @@
+import { StudioDocumento } from "./StudioDocumento";
 import { createContext, useContext, useId, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { SceltaVistaDocumento, type VistaEditorDocumento } from "@/components/shared/DocumentEditorWorkspace";
@@ -31,10 +32,12 @@ const LocalModuleContext = createContext<string | undefined>(undefined);
 export const useTemplateEditorModuleId = () => useContext(LocalModuleContext);
 
 /** Keeps one mounted preview: switching the compact view must not reset drafts or zoom. */
-export function TemplateEditorWorkspace({ children, moduleId }: { children: ReactNode; moduleId?: string }) {
+export function TemplateEditorWorkspace({ children, moduleId, azioni }: { children: ReactNode; moduleId?: string; azioni?: ReactNode }) {
   const [view, setView] = useState<VistaEditorDocumento>("modifica");
   const idVista = useId();
-  return <LocalModuleContext.Provider value={moduleId}><div className="space-y-3" data-template-workspace onClickCapture={event => {
+  const t = useT();
+  return <LocalModuleContext.Provider value={moduleId}><StudioDocumento azioni={azioni} titolo={t("Studio preventivi")}><div className="space-y-3" data-template-workspace onClickCapture={event => {
+    if ((event.target as HTMLElement).closest("[data-studio-section]")) setView("modifica");
     if (!(event.target as HTMLElement).closest("[data-show-template-preview]")) return;
     const workspace = event.currentTarget;
     setView("anteprima");
@@ -48,7 +51,7 @@ export function TemplateEditorWorkspace({ children, moduleId }: { children: Reac
     <div id={idVista} className={cn(templateEditorLayout.grid, view === "modifica"
       ? "[&>[data-template-preview]]:hidden lg:[&>[data-template-preview]]:block"
       : "[&>[data-template-navigation]]:hidden lg:[&>[data-template-navigation]]:block [&>[data-template-content]]:hidden lg:[&>[data-template-content]]:block")}>{children}</div>
-  </div></LocalModuleContext.Provider>;
+  </div></StudioDocumento></LocalModuleContext.Provider>;
 }
 
 export function TemplateEditorNavigation({ children }: { children: ReactNode }) {

@@ -1,3 +1,4 @@
+import {chiaveStanza,type coperturaRender} from "@/lib/planimetrie/render/copertura";
 import { controlloPrimaDellUso } from "../../../shared/planimetrie/verificaDocumento.ts";
 import { ControlloUsoBloccato } from "./ControlloPrimaDellUso";
 import { QualitaRender } from "@/components/render/QualitaRender";
@@ -7,7 +8,7 @@ import { materialiDelProgetto, descrizionePavimento } from "../../../shared/plan
  * stanza con due o tre stili da confrontare. Si parte dalla vista 3D dentro ogni stanza, come
  * «Fai il render di questa stanza»; il costo in crediti si vede prima di partire.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Loader2, Sparkles, XCircle } from "lucide-react";
@@ -29,6 +30,8 @@ const MAX_IDEE = 3;
 const IN_PARALLELO = 2;
 
 interface Props {
+  ricontrolla?: () => void;
+  copertura?:ReturnType<typeof coperturaRender>|null;
   aperto: boolean;
   onChiudi: () => void;
   planimetriaId: string;
@@ -43,17 +46,31 @@ interface Props {
   soloStanza?: string | null;
 }
 
-interface Riga { lavoro: LavoroRender; stato: StatoLavoro; sessione?: string; url?: string; errore?: string }
+interface Riga { avvio?: number; lavoro: LavoroRender; stato: StatoLavoro; sessione?: string; url?: string; errore?: string }
 
-export function RenderInSerieDialog({ aperto, onChiudi, planimetriaId, versione, documento, livelloId, ambito, stanze: stanzePiano, stanzeEdificio, soloStanza }: Props) {
+export function RenderInSerieDialog({ ricontrolla, copertura, aperto, onChiudi, planimetriaId, versione, documento, livelloId, ambito, stanze: stanzePiano, stanzeEdificio, soloStanza }: Props) {
   const tr = useT();
   const [tuttiIPiani, setTuttiIPiani] = useState(false);
   const edificio = !soloStanza && (stanzeEdificio?.length ?? 0) > stanzePiano.length;
   const stanze: Array<{ id: string; nome: string; destinazione: string; livelloId?: string; piano?: string }> = edificio && tuttiIPiani ? stanzeEdificio! : stanzePiano;
+  const keyOf = (s:{livelloId?:string;id:string})=>chiaveStanza(s.livelloId??livelloId,s.id);
+  const mancanti=stanze.filter(s=>!copertura?.attuali.has(keyOf(s))&&!copertura?.inCorso.has(keyOf(s)));
+  const [pausa,setPausa]=useState(false);
+  const [erroreStato,segnala]=useState(false);
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
   const queryClient = useQueryClient();
   const [scelte, setScelte] = useState<Set<string>>(new Set());
+  const [ripeti, setRipeti] = useState(new Set<string>());
+  const [tentativi, setTentativi] = useState(0);
+  const [limite, setLimite] = useState("");
+  const massimo = limite === "" ? Infinity : Number(limite);
+  const entroLimite = (n: number) => !limite || (Number.isSafeInteger(massimo) && massimo > 0 && n <= massimo);
+  const selezionate = stanze.filter(s => {
+    const k = keyOf(s);
+    return scelte.has(k) && !copertura?.inCorso.has(k) && (!copertura?.attuali.has(k) || ripeti.has(k));
+  });
+  const pronte = selezionate.filter(s => copertura?.attuali.has(keyOf(s))).length;
   const [idee, setIdee] = useState<string[]>([IDEE_PRONTE[0].id]);
   const [nota, setNota] = useState("");
   const [qualita, setQualita] = useState<"standard" | "alta">("alta");
@@ -70,52 +87,67 @@ export function RenderInSerieDialog({ aperto, onChiudi, planimetriaId, versione,
     aperturaPrecedente.current = true;
     if (inCorsoRef.current) return;
     setRighe(null);
+    setTentativi(0);
+    segnala(false);
     annullato.current = false;
-    setScelte(new Set(soloStanza ? [soloStanza] : stanze.map((s) => s.id)));
-    setIdee(soloStanza ? IDEE_PRONTE.slice(0, 3).map((i) => i.id) : [IDEE_PRONTE[0].id]);
-  }, [aperto, soloStanza, stanze]);
+    setScelte(new Set(soloStanza ? [chiaveStanza(livelloId,soloStanza)] : stanzePiano.map(keyOf)));
+    setRipeti(new Set(soloStanza ? [chiaveStanza(livelloId, soloStanza)] : []));
+    setIdee([IDEE_PRONTE[0].id]);
+    setTuttiIPiani(false);
+    setPausa(false);
+  }, [aperto, soloStanza, stanze, livelloId]);
 
   const crediti = useQuery({
     queryKey: ["render-credits", companyId],
     enabled: aperto && !!companyId,
     queryFn: async () => {
-      const { data } = await supabase.from("render_credits").select("balance, unlimited").eq("company_id", companyId!).maybeSingle();
+      const { data, error } = await supabase.from("render_credits").select("balance, unlimited").eq("company_id", companyId!).maybeSingle();
+      if (error) throw error;
       return (data as { balance: number; unlimited: boolean } | null) ?? { balance: 0, unlimited: false };
     },
   });
 
-  const lavori = useMemo(
-    () => lavoriDaFare(stanze.filter((s) => scelte.has(s.id)), IDEE_PRONTE.filter((i) => idee.includes(i.id))),
-    [stanze, scelte, idee],
-  );
+  const lavori = lavoriDaFare(selezionate, IDEE_PRONTE.filter(i => idee.includes(i.id)));
   const costo = lavori.length;
-  const bastano = crediti.data?.unlimited || (crediti.data?.balance ?? 0) >= costo;
+  const disponibili = (n: number) => !crediti.isError && !!crediti.data && (crediti.data.unlimited || crediti.data.balance >= n);
+  const bastano = disponibili(costo) && entroLimite(costo);
+  const falliti = (righe ?? []).filter(r => r.stato === "fallito" &&
+    !copertura?.inCorso.has(chiaveStanza(r.lavoro.livelloId ?? livelloId, r.lavoro.localeId)));
   const inCorso = !!righe && righe.some((r) => r.stato === "in_coda" || r.stato === "preparo" || r.stato === "in_corso");
   useEffect(() => { inCorsoRef.current = inCorso; }, [inCorso]);
 
   // Controllo delle sessioni avviate finché non finiscono.
   useEffect(() => {
-    if (!righe?.some((r) => r.stato === "in_corso" && r.sessione)) return;
+    if (!companyId || pausa || !righe?.some((r) => r.stato === "in_corso" && r.sessione)) return;
+    let attivo=true;
     const t = setTimeout(async () => {
-      const ids = righe.filter((r) => r.stato === "in_corso" && r.sessione).map((r) => r.sessione!);
-      const stati = await statoSessioni(ids).catch((): null => null);
-      if (!stati) return;
+      if (righe.filter(r => r.stato === "in_corso").every(r => r.avvio && Date.now() - r.avvio >= 10 * 60_000)) {
+        setPausa(true);
+        return;
+      }
+      const ids = [...new Set(righe.filter((r) => r.stato === "in_corso" && r.sessione).map((r) => r.sessione!))];
+      const stati = await statoSessioni(ids, companyId).catch((): null => null);
+      if(!attivo)return;
+      segnala(!stati||ids.some(id=>!stati.has(id)));
+      if(!stati){setRighe(rs=>rs?[...rs]:rs);return;}
       setRighe((rs) => rs?.map((r) => {
         const s = r.sessione ? stati.get(r.sessione) : undefined;
         return s && s.stato !== "in_corso" ? { ...r, ...s } : r;
       }) ?? rs);
-      if ([...stati.values()].some((s) => s.stato === "pronto")) {
+      if ([...stati.values()].some((s) => s.stato === "pronto" || s.stato === "fallito")) {
         queryClient.invalidateQueries({ queryKey: chiaviRenderPianta.dellaPianta(planimetriaId) });
         queryClient.invalidateQueries({ queryKey: ["render-credits", companyId] });
       }
     }, 6000);
-    return () => clearTimeout(t);
-  }, [righe, planimetriaId, companyId, queryClient]);
+    return () => {attivo=false;clearTimeout(t)};
+  }, [righe, planimetriaId, companyId, queryClient, pausa]);
 
   const parti = async (soloFalliti = false) => {
-    if (!companyId || !user || !lavori.length || !controlloPrimaDellUso(documento, "render").ok) return;
+    if (inCorsoRef.current || !companyId || !user || !controlloPrimaDellUso(documento, "render").ok) return;
     annullato.current = false;
-    const daAvviare = soloFalliti ? (righe ?? []).filter((r) => r.stato === "fallito").map((r) => r.lavoro) : lavori;
+    const daAvviare = soloFalliti ? falliti.map((r) => r.lavoro) : lavori;
+    if(copertura === null || !daAvviare.length || !disponibili(daAvviare.length) || !entroLimite(tentativi + daAvviare.length))return;
+    inCorsoRef.current=true;
     const iniziali: Riga[] = daAvviare.map((lavoro) => ({ lavoro, stato: "in_coda" }));
     setRighe((rs) => soloFalliti ? rs?.map((r) => iniziali.find((n) => n.lavoro.chiave === r.lavoro.chiave) ?? r) ?? iniziali : iniziali);
     const aggiorna = (chiave: string, campi: Partial<Riga>) => setRighe((rs) => rs?.map((r) => (r.lavoro.chiave === chiave ? { ...r, ...campi } : r)) ?? rs);
@@ -124,11 +156,13 @@ export function RenderInSerieDialog({ aperto, onChiudi, planimetriaId, versione,
     let creditiFiniti = false;
     const operaio = async () => {
       for (let l = coda.shift(); l; l = coda.shift()) {
-        if (annullato.current || creditiFiniti) { aggiorna(l.chiave, { stato: "fallito", errore: creditiFiniti ? tr("Crediti finiti") : tr("Fermato") }); continue; }
+        if (annullato.current) break;
+        if (creditiFiniti) { aggiorna(l.chiave, { stato: "fallito", errore: creditiFiniti ? tr("Crediti finiti") : tr("Fermato") }); continue; }
+        setTentativi(n=>n+1);
         aggiorna(l.chiave, { stato: "preparo" });
         try {
           const sessione = await avviaRenderStanza(ctx, l);
-          aggiorna(l.chiave, { stato: "in_corso", sessione });
+          aggiorna(l.chiave, { stato: "in_corso", sessione, avvio:Date.now() });
         } catch (e) {
           const msg = e instanceof Error ? e.message : tr("Non avviato");
           if (/crediti/i.test(msg)) creditiFiniti = true;
@@ -150,7 +184,7 @@ export function RenderInSerieDialog({ aperto, onChiudi, planimetriaId, versione,
         <DialogHeader><ControlloUsoBloccato documento={documento} uso="render" modifica={`/azienda/planimetrie/${planimetriaId}/modifica`} />
           <DialogTitle className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-primary" />{soloStanza ? tr("Più stili per questa stanza") : tr("Render di tutte le stanze")}</DialogTitle>
           <DialogDescription>
-            {tr("Si parte dalla vista 3D dentro ogni stanza: misure, porte, finestre e arredi della pianta restano dove sono. Le tende si applicano alle finestre visibili nell'inquadratura. Un render costa un credito; se non riesce il credito torna.")}
+            {tr("Si parte dalla vista 3D dentro ogni stanza: misure, porte, finestre e arredi della pianta restano dove sono. Le tende si applicano alle finestre visibili nell'inquadratura. Ogni combinazione di stanza e stile costa un credito. Verifica il risultato con la pianta.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -164,16 +198,29 @@ export function RenderInSerieDialog({ aperto, onChiudi, planimetriaId, versione,
                   <Label className="text-sm font-semibold">{tr("Stanze")}</Label>
                   {edificio && (
                     <label className="flex cursor-pointer items-center gap-2 text-xs">
-                      <Checkbox checked={tuttiIPiani} onCheckedChange={(v) => { const tutti = !!v; setTuttiIPiani(tutti); setScelte(new Set((tutti ? stanzeEdificio! : stanzePiano).map((s) => s.id))); }} />
+                      <Checkbox checked={tuttiIPiani} onCheckedChange={(v) => { const tutti = !!v; setTuttiIPiani(tutti); setRipeti(new Set()); setScelte(new Set((tutti ? stanzeEdificio! : stanzePiano).map(keyOf))); }} />
                       {tr("Tutti i piani ({n} stanze)", { n: stanzeEdificio!.length })}
                     </label>
                   )}
                 </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" size="sm" variant="outline" onClick={()=>{setRipeti(new Set(copertura?.attuali.keys())); setScelte(new Set(stanze.filter(s=>!copertura?.inCorso.has(keyOf(s))).map(keyOf)));}}>Tutte</Button>
+                  {copertura&&<Button type="button" size="sm" variant="outline" disabled={!mancanti.length} onClick={()=>{setRipeti(new Set()); setScelte(new Set(mancanti.map(keyOf)));}}>Solo mancanti ({mancanti.length})</Button>}
+                  <Button type="button" size="sm" variant="ghost" onClick={()=>setScelte(new Set())}>Nessuna</Button>
+                </div>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {stanze.map((s) => (
-                    <label key={s.id} className="flex cursor-pointer items-center gap-2 rounded-md border p-2 text-sm">
-                      <Checkbox checked={scelte.has(s.id)} onCheckedChange={(v) => setScelte((x) => { const n = new Set(x); if (v) n.add(s.id); else n.delete(s.id); return n; })} />
-                      <span className="truncate">{s.nome}{s.piano && <span className="text-xs text-muted-foreground"> · {s.piano}</span>}</span>
+                    <label key={keyOf(s)} className="flex cursor-pointer items-center gap-2 rounded-md border p-2 text-sm">
+                      <Checkbox disabled={copertura?.inCorso.has(keyOf(s))} checked={selezionate.includes(s)} onCheckedChange={(v) => {
+                        const k = keyOf(s);
+                        const next = new Set(scelte);
+                        const confermate = new Set(ripeti);
+                        if (v) next.add(k); else next.delete(k);
+                        if (v && copertura?.attuali.has(k)) confermate.add(k); else confermate.delete(k);
+                        setScelte(next);
+                        setRipeti(confermate);
+                      }} />
+                      <span className="truncate">{s.nome}{s.piano && <span className="text-xs text-muted-foreground"> · {s.piano}</span>}{copertura?.inCorso.has(keyOf(s))?" · In corso":copertura?.attuali.has(keyOf(s))?" · Pronta":""}</span>
                     </label>
                   ))}
                 </div>
@@ -199,15 +246,28 @@ export function RenderInSerieDialog({ aperto, onChiudi, planimetriaId, versione,
               <Label htmlFor="serie-nota" className="text-xs">{tr("Qualcosa da aggiungere per tutte (facoltativo)")}</Label>
               <Textarea id="serie-nota" rows={2} value={nota} onChange={(e) => setNota(e.target.value)} placeholder={tr("Es. luce del tramonto, piante verdi, nessuna persona")} className="text-xs" />
             </div>
-            <div className={`rounded-lg border p-3 text-sm ${bastano ? "bg-muted/40" : "border-amber-300 bg-amber-50"}`}>
+            <label className="flex items-center justify-between gap-2 text-sm">
+              {tr("Limite crediti per questa serie")}
+              <input type="number" min="1" step="1" placeholder={tr("Facoltativo")} className="w-32 rounded-md border p-2" value={limite} onChange={e=>setLimite(e.target.value)}/>
+            </label>
+            <div aria-live="polite" className={`rounded-lg border p-3 text-sm ${bastano ? "bg-muted/40" : "border-amber-300 bg-amber-50"}`}>
               <strong>{tr("{costo} render", { costo: String(costo ?? "") })}</strong> = {tr(costo === 1 ? "{n} credito" : "{n} crediti", { n: costo })}
               {crediti.data && !crediti.data.unlimited && <>{" "}{tr("· ne hai {balance}", { balance: String(crediti.data.balance ?? "") })}</>}
-              {!bastano && <> · <Link to="/azienda/impostazioni/abbonamento?tab=portafoglio" className="underline">{tr("ricarica")}</Link> {tr("o scegli meno stanze")}</>}
+              {pronte > 0 && <p>{tr("Stanze già renderizzate in questa versione")} · {pronte}. {tr("Le nuove immagini consumano altri crediti.")}</p>}
+              {soloStanza && copertura?.inCorso.has(chiaveStanza(livelloId,soloStanza)) && <p>{tr("Render già in corso. Attendi il risultato.")}</p>}
+              {!entroLimite(costo) && <p>{tr("Scegli meno stanze o stili, oppure imposta un limite intero sufficiente.")}</p>}
+              {crediti.data && !crediti.isError && !disponibili(costo) && <> · <Link to="/azienda/impostazioni/abbonamento?tab=portafoglio" className="underline">{tr("ricarica")}</Link> {tr("o scegli meno stanze")}</>}
             </div>
           </div>
         ) : (
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground">{tr("{fatti} di {n} pronti. Puoi chiudere questa finestra: i render vanno avanti e finiscono tra i render della pianta.", { fatti: String(fatti ?? ""), n: righe.length })}</p>
+            <progress aria-label="Render terminati" className="w-full accent-primary" max={righe.length} value={righe.filter(r=>r.stato==="pronto"||r.stato==="fallito"||r.stato==="fermato").length}/>
+            {pausa && <div role="status" className="space-y-2 text-sm text-amber-800">
+              <p>{tr("Esito ancora incerto dopo 10 minuti. Puoi controllare le stesse sessioni senza richiedere nuovi render.")}</p>
+              <Button variant="outline" onClick={()=>{setRighe(rs=>rs?.map(r=>r.stato==="in_corso"?{...r,avvio:Date.now()}:r)??null); setPausa(false);}}>{tr("Riprendi controllo")}</Button>
+            </div>}
+            {!pausa && erroreStato&&<p role="status" className="text-sm text-amber-800">Aggiornamento non disponibile. Riprovo automaticamente senza avviare altri render.</p>}
             <ul className="divide-y rounded-lg border">
               {righe.map((r) => (
                 <li key={r.lavoro.chiave} className="flex items-center gap-3 p-2 text-sm">
@@ -216,22 +276,31 @@ export function RenderInSerieDialog({ aperto, onChiudi, planimetriaId, versione,
                     <p className="truncate font-medium">{r.lavoro.localeNome}</p>
                     <p className="truncate text-xs text-muted-foreground">{r.lavoro.idea.nome}</p>
                   </div>
-                  {r.stato === "pronto" ? <CheckCircle2 className="h-5 w-5 text-green-600" />
+                  {r.stato === "fermato" ? <span className="text-xs">{tr("Fermato prima dell’avvio")}</span>
+                    : r.stato === "pronto" ? <CheckCircle2 className="h-5 w-5 text-green-600" />
                     : r.stato === "fallito" ? <span className="flex items-center gap-1 text-xs text-destructive"><XCircle className="h-4 w-4" />{r.errore}</span>
-                    : <span className="flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{r.stato === "in_coda" ? tr("in coda") : r.stato === "preparo" ? tr("preparo la vista") : tr("l'AI lavora")}</span>}
+                    : <span className="flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{r.stato === "in_coda" ? tr("in coda") : r.stato === "preparo" ? tr("preparo la vista") : pausa ? tr("esito da verificare") : tr("l'AI lavora")}</span>}
                 </li>
               ))}
             </ul>
           </div>
         )}
 
+        {copertura === null && <p role="status">{tr("Prima di partire occorre verificare la galleria.")} {ricontrolla && <Button variant="outline" onClick={ricontrolla}>{tr("Ricontrolla galleria")}</Button>}</p>}
+        {!inCorso && falliti.length > 0 && !entroLimite(tentativi+falliti.length) && <p role="status">{tr("Riprovare supererebbe il limite della serie. Verifica gli esiti e avvia una nuova serie se necessario.")}</p>}
+        {crediti.isError && <p role="alert">{tr("Saldo non disponibile.")} <Button variant="outline" onClick={()=>void crediti.refetch()}>{tr("Ricontrolla saldo")}</Button></p>}
         <DialogFooter>
           {!righe ? (
-            <Button className="gap-2 bg-primary hover:bg-primary/90" disabled={!lavori.length || !bastano || !companyId} onClick={() => void parti()}>
+            <Button className="gap-2 bg-primary hover:bg-primary/90" disabled={copertura === null || !lavori.length || !bastano || !companyId || !user || !controlloPrimaDellUso(documento,"render").ok} onClick={() => void parti()}>
               <Sparkles className="h-4 w-4" />{tr("Fai {costo} render", { costo })}
             </Button>
           ) : (
-            <><Button variant="outline" onClick={onChiudi}>{inCorso ? tr("Chiudi (continuano da soli)") : tr("Chiudi")}</Button>{!inCorso && righe.some((r) => r.stato === "fallito") && <Button onClick={() => void parti(true)}>{tr("Riprova solo i render non riusciti")}</Button>}</>
+            <>
+              {righe.some(r=>r.stato==="in_coda") && <Button variant="outline" onClick={()=>{
+                annullato.current=true;
+                setRighe(rs=>rs?.map(r=>r.stato==="in_coda"?{...r,stato:"fermato"}:r)??null);
+              }}>{tr("Ferma solo quelli in coda")}</Button>}
+              <Button variant="outline" onClick={onChiudi}>{inCorso ? tr("Chiudi (continuano da soli)") : tr("Chiudi")}</Button>{!inCorso && falliti.length > 0 && <Button disabled={copertura === null || !disponibili(falliti.length)||!entroLimite(tentativi+falliti.length)} onClick={() => void parti(true)}>{tr("Riprova solo i render non riusciti")}</Button>}</>
           )}
         </DialogFooter>
       </DialogContent>

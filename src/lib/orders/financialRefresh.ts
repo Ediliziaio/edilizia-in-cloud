@@ -2,8 +2,9 @@ import type { QueryClient } from '@tanstack/react-query';
 
 // Un commit finanziario aggiorna tutti i lettori dello stesso fatto economico.
 const prefixes = new Set([
+  'costi-ricorrenti', 'costi-ricorrenti-sintesi', 'uscite-stato', 'costs-andamento-base', 'riparto-fatturato',
   'dashboard-billing-kpi', 'top-clienti-fatturato', 'documenti-report-all',
-  'contabilita-generale', 'documenti-fiscali', 'invoices', 'invoice', 'invoice-reconciliations',
+  'stipendi-pagati-dipendente', 'prima-nota-dipendenti', 'cedolini', 'paghe-documenti', 'f24-versamenti', 'contabilita-generale', 'documenti-fiscali', 'invoices', 'invoice', 'invoice-reconciliations',
   'rate-fatture-disponibili', 'rate-fattura-quote', 'rate-piano-da-verificare', 'ritenute-attive-commessa', 'ritenute-garanzia', 'commessa-iva', 'ordine-fatture', 'fattura-ordini', 'order-ritenute-for-invoice', 'order-documenti-for-invoice', 'order-sal-for-invoice',
   'incassi-fattura', 'incassi-importate', 'movimenti-cassa', 'ritenute-bonifici',
   'fatture-emesse-importate', 'emessa-importata-dettaglio', 'fatture-ricevute-pagamento', 'fatture-costi-commesse',
@@ -24,7 +25,8 @@ const prefixes = new Set([
 // Gli acquisti cambiano insieme documento, quantità, prezzi e conto economico.
 // Nessun polling globale: si avvisano le altre schede soltanto dopo un salvataggio.
 const purchasingPrefixes = new Set([
-  'material-procurement', 'material-procurement-unmapped', 'po-item-coverage', 'po-item-coverage-panel',
+  'warehouse', 'prelievi-rendiconto', 'campo-materiali-cantiere', 'fabbisogno-materiali', 'piano-acquisti-computo',
+  'costi-materiali-fasi', 'material-procurement', 'material-procurement-unmapped', 'po-item-coverage', 'po-item-coverage-panel',
   'linked-purchase-orders', 'oes-oda', 'commessa-bolle-ddt', 'commessa-fatture-fornitori',
   'generale-controllo-forniture', 'generale-materiali-operazione', 'generale-piano-reale', 'commessa-generale-riepilogo',
   'ddt-ricezione', 'ddt-consegne', 'ddt-controllo-ordini', 'ddt-righe-ordine', 'oda-residui-destinazioni', 'ddt-righe-ordini-citati',
@@ -33,10 +35,11 @@ const purchasingPrefixes = new Set([
   'fattura-collegamenti', 'fattura-ddt-riepilogo', 'fattura-collega-commesse', 'fattura-confronto', 'purchase-orders', 'purchase-order-items',
   // Una destinazione DDT può aggiornare anche la ripartizione del costo della fattura.
   'company-costs', 'costs', 'scadenzario', 'fatture-ricevute', 'fattura-ricevuta-riepilogo',
-  'order-items', 'order_items', 'materiali-per-fase', 'materiali', 'oda-contabilita',
+  'order-items', 'order_items', 'materiali-per-fase', 'consumi-materiali', 'campo-materiali-gia-usati', 'materiali', 'oda-contabilita',
   'oda-pagamenti-riepilogo', 'commessa-impegni-acquisti', 'order-economics-canonical', 'orders',
 ]);
 export function isPurchasingQuery(key: readonly unknown[]) {
+  if (key[0] === "economics" && key[1] === "company-structure") return true;
   if (key[0] === "generale-movimenti-operazione") return ["da-seguire", "acquisti", "ddt", "fatture"].includes(String(key[6]));
   return typeof key[0] === 'string' && purchasingPrefixes.has(key[0]);
 }

@@ -1,3 +1,4 @@
+import { TreasuryChecks } from "./TreasuryChecks";
 import { TreasuryDueSummary } from "./TreasuryDueSummary";
 import { usePermissions } from "@/hooks/usePermissions";
 import { CassaLiberaAzienda } from "@/components/tesoreria/CassaLiberaAzienda";
@@ -134,7 +135,8 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
 
       let trendQ = supabase
         .from("bank_transactions")
-        .select("booking_date, amount")
+        .select("booking_date, amount", {count:"exact"})
+        .eq("status","booked")
         .eq("company_id", companyId)
         .gte("booking_date", sinceStr);
       if (conto) trendQ = trendQ.eq("account_id", conto);
@@ -175,6 +177,7 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
       }
 
       if (cashFlowRes.error) {
+        setError(t("Errore nel caricamento della tesoreria. Riprova tra qualche secondo."));
         console.error("[TreasuryOverview] Errore cash flow:", cashFlowRes.error.message);
       } else {
         setCashFlow(
@@ -191,18 +194,21 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
       }
 
       if (catRes.error) {
+        setError(t("Errore nel caricamento della tesoreria. Riprova tra qualche secondo."));
         console.error("[TreasuryOverview] Errore spese per categoria:", catRes.error.message);
       } else {
         setByCategory((catRes.data || []).map((r: any) => ({ category: r.category, total: toFiniteAmount(r.total) })));
       }
 
       if (txRes.error) {
+        setError(t("Errore nel caricamento della tesoreria. Riprova tra qualche secondo."));
         console.error("[TreasuryOverview] Errore ultime transazioni:", txRes.error.message);
       } else {
         setRecentTxs(txRes.data || []);
       }
 
-      if (trendRes.error || summaryRes.error) {
+      if (trendRes.error || summaryRes.error || !summaryRes.data?.length ||
+          trendRes.count !== trendRes.data?.length) {
         // Senza il saldo attuale (summary) la serie sarebbe ancorata a 0 →
         // grafico fuorviante: meglio nasconderlo.
         if (trendRes.error) console.error("[TreasuryOverview] Errore trend saldo:", trendRes.error.message);
@@ -256,9 +262,10 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
 
   // Delta mese corrente vs precedente dal cash flow mensile (serie ascendente).
   if (!canViewBankBalances) return <TransactionsFeed companyId={companyId} refreshKey={refreshKey} />;
-  if (balancesUnavailable) return <div role="alert" className="space-y-3"><p>{error}</p><Button variant="outline" onClick={() => void loadData()}>{t("Riprova")}</Button></div>;
+  if (balancesUnavailable || error) return <div role="alert" className="space-y-3"><p>{error}</p><Button variant="outline" onClick={() => void loadData()}>{t("Riprova")}</Button></div>;
   if (multiCurrency) return (
     <div className="space-y-6">
+      <TreasuryChecks companyId={companyId} refreshKey={refreshKey ?? 0} />
       <div><h2 className="text-lg font-semibold">{t("Liquidità per valuta")}</h2><p className="text-sm text-muted-foreground">{t("Saldi separati, senza conversioni valutarie.")}</p></div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {nativeBalances.map(b => <Card key={b.currency}><CardHeader className="pb-2"><CardTitle className="text-sm">{b.currency}</CardTitle></CardHeader><CardContent className="text-xl font-semibold tabular-nums">{formatTreasuryCurrency(b.total, "—", b.currency)}</CardContent></Card>)}
@@ -335,6 +342,7 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
   // erano grafici di 1100px alti 300 e la pagina scorreva per quattro schermi.
   return (
     <div className="space-y-4 max-sm:space-y-3 xl:grid xl:grid-cols-2 xl:items-start xl:gap-4 xl:space-y-0">
+      <TreasuryChecks companyId={companyId} refreshKey={refreshKey ?? 0} />
       {/* Con piu' conti, il totale d'azienda puo' nascondere un conto in
           sofferenza: qui si guarda un conto per volta. */}
       {accounts.filter((a) => a.is_active).length > 1 && (
@@ -358,15 +366,6 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
             </span>
           )}
         </div>
-      )}
-
-      {error && (
-        <Card className="border-destructive/30 xl:col-span-2">
-          <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-destructive">{t("Alcuni dati non sono disponibili: {error}", { error: String(error ?? "") })}</p>
-            <Button variant="outline" size="sm" onClick={() => loadData()}>{t("Riprova")}</Button>
-          </CardContent>
-        </Card>
       )}
 
       {/* KPI — stesso linguaggio dell'header di pagina: tile gradiente, card

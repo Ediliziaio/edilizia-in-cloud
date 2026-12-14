@@ -1,3 +1,7 @@
+import {estrattoFotovoltaico,type FormatoFv} from "@/lib/preventivi/estrattiSettore";
+import { DEMO_COMPANY_2_ID } from "@/lib/constants/demoCompany";
+import { useAuth } from "@/contexts/AuthContext";
+import { SimulaFirmaFv } from "@/components/fotovoltaico/ControlloFotovoltaico";
 import { FvIntestazioneProgetto } from "@/components/fotovoltaico/FvIntestazioneProgetto";
 import { FvAnteprimaDocumento } from "@/components/fotovoltaico/FvAnteprimaDocumento";
 import {FvAllegatiTecniciPreventivo} from "@/components/fotovoltaico/FvAllegatiTecniciPreventivo";
@@ -100,10 +104,13 @@ export default function FotovoltaicoDettaglio() {
   const elimina = useEliminaProgetto();
   const [firmaOpen, setFirmaOpen] = useState(false);
   const richiediFirma = useRichiediFirma();
+  const { user } = useAuth();
+  const demoFv = import.meta.env.DEV && import.meta.env.VITE_UFFICIO_LOCAL_COPY === "1" && progetto?.company_id === DEMO_COMPANY_2_ID;
 
   // Riusa la firma elettronica (FEA) esistente — stesso flusso del preventivo.
   const handleSendFirma = async (params: SendSignatureParams): Promise<SendSignatureResult> => {
     if (!progetto) throw new Error("Progetto non disponibile");
+    if (demoFv) throw new Error("Nella copia locale puoi solo simulare la firma.");
     if (!canManagePreventivo) throw new Error("Non hai il permesso di inviare il preventivo per la firma.");
     // In firma le condizioni contrattuali ci sono sempre: il preventivo firmato è il contratto. Il fotovoltaico
     // congela la pagina già emessa, quindi se quella è la versione «senza» si rigenera adesso con le condizioni
@@ -231,7 +238,7 @@ export default function FotovoltaicoDettaglio() {
   };
 
   // La stampa nativa conserva testo e grafici del documento emesso e delle schede tecniche.
-  const handleScaricaPdf = async (path: string | null, tipo: string) => {
+  const handleScaricaPdf = async (path: string | null, tipo: string, formato?:FormatoFv) => {
     if (!path) {
       toast.error(t("Anteprima non ancora generata. Completa il wizard fino allo Step 8."));
       return;
@@ -253,6 +260,11 @@ export default function FotovoltaicoDettaglio() {
       const res = await fetch(data.signedUrl);
       if (!res.ok) throw new Error("Recupero preventivo fallito.");
       const html = await res.text();
+      if(formato){
+        await stampaPreventivoNativo(estrattoFotovoltaico(html,formato),"Estratto-"+formato+"-"+progetto.numero);
+        toast.success(t("Estratto indicativo. Per la firma si usa il documento completo."),{id:tid});
+        return;
+      }
       // Gli allegati autorizzati devono esserci tutti, come nella copia da firmare.
       const articoloIds = (componenti ?? []).map((c) => (c as { articolo_id?: string | null }).articolo_id);
       const pagineSchede = await costruisciPagineSchedeTecniche(articoloIds, progetto.company_id);
@@ -356,7 +368,25 @@ export default function FotovoltaicoDettaglio() {
                   <Trash2 className="h-4 w-4 mr-1.5 max-sm:mr-0" /> <span className="max-sm:hidden">{t("Annulla")}</span>
                 </Button>
               )}
-              {puoRichiedereFirma && (
+              {puoRichiedereFirma && demoFv && user && <SimulaFirmaFv
+                key={progetto.id + progetto.pdf_vendita_url}
+                companyId={progetto.company_id} progettoId={progetto.id} utente={user.id}
+                abilitato={canManagePreventivo} modello={progetto.numero}
+                cliente={[progetto.cliente_nome,progetto.cliente_cognome].filter(Boolean).join(" ")}
+                email={progetto.cliente_email ?? ""} totale={Number(progetto.prezzo_vendita_iva_inclusa)}
+                iva={(progetto as {iva_aliquota?:unknown}).iva_aliquota}
+                giorni={Number(progetto.modello_snapshot?.template?.scadenza_validita_preventivo_giorni ?? 30)}
+                conCondizioni={(progetto as {pdf_vendita_con_condizioni?:boolean}).pdf_vendita_con_condizioni===true}
+                leggi={async()=>{
+                  const path=progetto.pdf_vendita_url;
+                  if(!path?.startsWith(progetto.company_id+"/"+progetto.id+"/") || !path.endsWith("-vendita.html")) throw Error();
+                  const {data,error}=await supabase.storage.from("fv-progetti").createSignedUrl(path,120);
+                  if(error) throw error;
+                  const response=await fetch(data.signedUrl);
+                  if(!response.ok) throw Error();
+                  return response.text();
+                }} />}
+              {puoRichiedereFirma && !demoFv && (
                 <Button
                   onClick={() => setFirmaOpen(true)}
                   className="min-h-11 bg-orange-50 text-orange-800 hover:bg-orange-100 border border-orange-200"
@@ -365,7 +395,7 @@ export default function FotovoltaicoDettaglio() {
                 </Button>
               )}
               <SendSignatureDialog
-                open={firmaOpen && puoRichiedereFirma}
+                open={!demoFv && firmaOpen && puoRichiedereFirma}
                 onOpenChange={setFirmaOpen}
                 clientEmail={progetto.cliente_email ?? null}
                 clientName={[progetto.cliente_nome, progetto.cliente_cognome].filter(Boolean).join(" ") || null}
@@ -797,6 +827,10 @@ export default function FotovoltaicoDettaglio() {
                       )}
                       {t("Apri preventivo (anteprima)")}
                     </Button>
+                    {progetto.stato!=="firmato"&&<DropdownMenu>
+                      <DropdownMenuTrigger asChild><Button variant="outline" disabled={!!scaricando}>{t("Stampa estratto")}</Button></DropdownMenuTrigger>
+                      <DropdownMenuContent>{(["rapida","commerciale","tecnica"] as const).map(f=><DropdownMenuItem key={f} onSelect={()=>void handleScaricaPdf(progetto.pdf_vendita_url,"estratto",f)}>{t({rapida:"Rapida",commerciale:"Commerciale",tecnica:"Tecnica"}[f])}</DropdownMenuItem>)}</DropdownMenuContent>
+                    </DropdownMenu>}
                     {/* Solo questo scarica davvero: `handleScarica` apre in una
                         scheda, e aprire non è scaricare — quindi resta. */}
                     {!isMobile && (

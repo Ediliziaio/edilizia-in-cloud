@@ -56,7 +56,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
   const userId = user?.id;
-  const { data: prefsUtente } = useUserCalendarPrefs(userId);
+  const { data: prefsUtente } = useUserCalendarPrefs(userId, companyId);
   const queryClient = useQueryClient();
   const [syncPrefsOpen, setSyncPrefsOpen] = useState(false);
   const [editingPrimary, setEditingPrimary] = useState(false);
@@ -184,6 +184,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
           stopPolling();
           // Se il messaggio del popup si perde (window.opener tagliato dal
           // browser), si rilegge comunque lo stato: prima restava «non collegato».
+          void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
           queryClient.invalidateQueries({ queryKey: ["google-calendar-connection"] });
           queryClient.invalidateQueries({ queryKey: ["google-calendar-settings"] });
         }
@@ -206,6 +207,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
       if (event.data?.type === "GOOGLE_OAUTH_RESULT") {
         if (event.data.status === "success") {
           toast.success(t("Google Calendar collegato!"));
+          void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
           queryClient.invalidateQueries({ queryKey: ["google-calendar-connection"] });
           queryClient.invalidateQueries({ queryKey: ["google-calendar-settings"] });
           queryClient.invalidateQueries({ queryKey: ["google-calendars-list"] });
@@ -237,6 +239,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
     },
     onSuccess: () => {
       toast.success(t("Google Calendar disconnesso"));
+      void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["google-calendar-connection"] });
       queryClient.invalidateQueries({ queryKey: ["google-calendar-settings"] });
       setDisconnectOpen(false);
@@ -263,6 +266,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
       // si aggiorna immediatamente con i nuovi slot Google. Prima l'utente
       // doveva fare refresh manuale per vedere gli eventi importati.
       queryClient.invalidateQueries({ queryKey: ["gcal-busy-slots", companyId] });
+      void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["google-calendar-connection", companyId] });
       queryClient.invalidateQueries({ queryKey: ["google-calendar-settings", companyId] });
       queryClient.invalidateQueries({ queryKey: ["unified-calendar-busy-slots", companyId] });
@@ -301,6 +305,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
     },
     onSuccess: () => {
       toast.success(t("Impostazioni salvate"));
+      void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["google-calendar-settings"] });
       queryClient.invalidateQueries({ queryKey: ["user-calendar-prefs", userId] });
     },
@@ -403,7 +408,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
                 variant="outline"
                 size="sm"
                 onClick={handlePullBusySlots}
-                disabled={syncingBusy || !settings?.conflict_calendar_ids?.length}
+                disabled={syncingBusy || (!settings?.primary_calendar_id && !settings?.conflict_calendar_ids?.length)}
                 className="gap-1.5"
               >
                 <RefreshCw className={`h-4 w-4 ${syncingBusy ? "animate-spin" : ""}`} />
@@ -590,6 +595,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
       <GoogleCalendarSyncPrefsDialog
         open={syncPrefsOpen}
         onOpenChange={setSyncPrefsOpen}
+        busyOnly={settings?.event_privacy === "busy_only"}
         syncMode={settings?.sync_mode || "one_way"}
         direzione={prefsUtente?.id ? (prefsUtente.sync_direction as DirezioneSync) : undefined}
         importGoogleEvents={settings?.import_google_events_to_crm || false}

@@ -109,6 +109,8 @@ export const INTERIOR_DOOR_SENZA_FOTO: Record<string, string> = {};
 
 /** Tipo di porta blindata (door_type) → foto di forma. */
 export const SECURITY_DOOR_TYPE_REFERENCES: PhotoTable = {
+  con_sopraluce: porta("Blindata-Sopraluce-BN.webp","single security door with a fixed horizontal glazed transom above the leaf in the same frame"),
+  doppia_anta: porta("Blindata-Asimmetrica-BN.webp","two opaque asymmetric leaves with a wide main panel and narrow secondary panel"),
   appartamento_moderna: porta(
     "Porta-Blindata-Moderna-Eleganza-Italiana-BN.webp",
     "modern security door: plain flat slab leaf without grooves or panels, slim frame tight to the opening; take leaf and frame only, hardware as written",
@@ -131,8 +133,6 @@ export const SECURITY_DOOR_TYPE_REFERENCES: PhotoTable = {
 export const SECURITY_DOOR_SENZA_FOTO: Record<string, string> = {
   villa_moderna: "non raggiungibile dal form (nessun preset) e nessuna foto di ingresso villa",
   villa_classica: "non raggiungibile dal form (nessun preset) e nessuna foto di ingresso villa",
-  con_sopraluce: "nessuna foto nel set con sopraluce: quelle disponibili hanno la testata piena",
-  doppia_anta: "nessuna foto nel set: tutte le foto sono ad anta singola",
 };
 
 /**
@@ -271,7 +271,9 @@ export function securityDoorShapeKey(raw: object): string | null {
     || config.apertura?.presenza_sopraluce === true || doorType === "con_sopraluce";
   const doubleLeaf = doorType === "doppia_anta" || leaf.startsWith("doppia_anta");
 
-  if (transom || doubleLeaf) return null;
+  if ((transom || doubleLeaf) && (flush || sidelight || (transom && doubleLeaf))) return null;
+  if (transom) return "con_sopraluce";
+  if (doubleLeaf) return leaf === "doppia_anta_asimmetrica" && str(config.apertura?.larghezza_apparente) !== "stretta" ? "doppia_anta" : null;
   if (sidelightFeasible) return flush ? null : "con_fiancoluce";
   // Fiancoluce chiesto ma non costruibile (o tipo «con fiancoluce» senza fiancoluce): la foto lo mostrerebbe.
   if (doorType === "con_fiancoluce") return null;

@@ -142,7 +142,7 @@ export async function createAssistanceLab({ dataDir } = {}) {
           "Lascia all’ufficio",
         ];
       case "slot":
-        return s.slots || [];
+        return [...(s.slots || []), "Altro giorno"];
       case "appointment_confirmation":
         return ["Sì, confermo l’appuntamento", "No, scelgo un altro orario"];
       default:
@@ -618,7 +618,10 @@ export async function createAssistanceLab({ dataDir } = {}) {
       }
     } else if (s.phase === "slot") {
       const time = normalizzaOra(localSpokenInput("slot", text));
-      if (!s.slots.includes(time))
+      if (/altro giorno/i.test(text)) {
+        s.phase = "day";
+        message(s, "agent", "Quale altro giorno preferisci?");
+      } else if (!s.slots.includes(time))
         message(
           s,
           "agent",
@@ -677,6 +680,15 @@ export async function createAssistanceLab({ dataDir } = {}) {
             "agent",
             result.risposta +
               " Il ticket e l’appuntamento sono collegati. Trovi anche la conversazione nella segnalazione di test.",
+          );
+        } else if (result.conflitto && result.slot?.length) {
+          s.phase = "slot";
+          s.slots = result.slot;
+          s.time = null;
+          message(
+            s,
+            "agent",
+            "L’orario è stato appena occupato. Il ticket è salvo. Puoi scegliere un altro orario disponibile oppure cambiare giorno.",
           );
         } else {
           s.phase = "day";

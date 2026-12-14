@@ -1,3 +1,4 @@
+import { BozzaStudio } from "@/components/preventivi/BozzaStudio";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { TemplateSectionNavigation } from "@/components/preventivi/TemplateSectionNavigation";
 import { edileSectionExcluded } from "@/components/preventivi/templateNavigationState";
@@ -140,7 +141,7 @@ export function FacciateTemplateEditor({ moduleId, template, saved, save, onDirt
       <InterventionTextPicker title={FAC_MODULE_TITLES[moduleId]} choices={facCopyChoices(moduleId, defaults)} onApply={values => { if (!disabled && !saveInFlight.current) patch(values); }} />
     </fieldset>
     {photoRefresh.added > 0 && <div className="rounded border border-sky-200 bg-sky-50 p-3 text-sm"><p>{t("Questa copia iniziale ha {added} pagine senza foto di serie. Puoi aggiungere le immagini illustrative Facciate mantenendo testi e foto personalizzate.", { added: String(photoRefresh.added ?? "") })}</p><Button variant="outline" disabled={disabled || saving} onClick={() => update("pdf_blocchi", photoRefresh.blocks)}>{t("Completa le foto Facciate")}</Button><p className="text-xs">{t("Controlla l'anteprima e salva il modello per conservare l'aggiornamento.")}</p></div>}
-    <TemplateEditorWorkspace>
+    <TemplateEditorWorkspace azioni={<BozzaStudio id={form.company_id+":facciate:"+moduleId} value={form} dirty={dirty} restore={patch} disabled={disabled||saving}/>}>
       <TemplateEditorNavigation>
         <nav aria-label={t("Pagine del PDF Facciate")} className={templateEditorLayout.navigationPanel}>
           <TemplateSectionNavigation groups={sectionGroups.map(group => ({ label: group.title, items: group.items.map(item => ({ id: item.id, label: t(item.voce), emoji: item.emoji, descr: item.descrizione })) }))} activeSection={section} onSelect={openSection} isExcluded={id => edileSectionExcluded(form, id)} />

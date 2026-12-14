@@ -1,3 +1,5 @@
+import { campaignAttachments } from "../_shared/campaignAttachments.ts";
+import { campaignCost } from "../_shared/campaignCost.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendViaProviderWithFailover, loadProviderSettings, sanitizeFromName } from "../_shared/emailProvider.ts";
 import { addEmailCredits, deductEmailCredits } from "../_shared/emailCredits.ts";
@@ -17,66 +19,9 @@ import { getCorsHeaders } from "../_shared/headers.ts";
 import { loadContactCustomFieldResolver, applyContactCustomFields } from "../_shared/contactCustomFields.ts";
 import { appendTrackingSig, trackingSigSuffix } from "../_shared/emailTrackingSignature.ts";
 
-function parseJsonObject(value: unknown): Record<string, any> {
-  if (!value) return {};
-  if (typeof value === "object" && !Array.isArray(value)) return value as Record<string, any>;
-  if (typeof value !== "string") return {};
-  try {
-    const parsed = JSON.parse(value);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
-  } catch {
-    return {};
-  }
-}
+import { stillEligible, sentIds, linkEmail, personalizeBody, htmlValue } from "./policy.ts";
 
-function dedupeContactsByEmail<T extends { email?: string | null }>(contacts: T[]): T[] {
-  const seen = new Set<string>();
-  const deduped: T[] = [];
-  for (const contact of contacts) {
-    if (!isValidEmailAddress(contact.email)) continue;
-    const email = normalizeEmailAddress(contact.email);
-    if (seen.has(email)) continue;
-    seen.add(email);
-    deduped.push({ ...contact, email });
-  }
-  return deduped;
-}
-
-async function fetchCampaignContacts(
-  adminClient: any,
-  companyId: string,
-  segmentJson: unknown,
-  recipientFilter: unknown,
-): Promise<{ contacts: any[]; error: { message: string } | null }> {
-  const PAGE_SIZE = 1000;
-  const contacts: any[] = [];
-  const seg = parseJsonObject(segmentJson);
-  const filter = parseJsonObject(recipientFilter);
-
-  for (let from = 0; ; from += PAGE_SIZE) {
-    let query = adminClient
-      .from("marketing_contacts")
-      .select("id, email, first_name, last_name, phone, city, province, company_name")
-      .eq("company_id", companyId)
-      // colonne reali: unsubscribed (globale) + optout_email (canale email)
-      .eq("unsubscribed", false)
-      .not("optout_email", "is", true)
-      .not("email", "is", null)
-      .range(from, from + PAGE_SIZE - 1);
-
-    if (seg.tags?.length) query = query.overlaps("tags", seg.tags);
-    if (seg.source) query = query.eq("source", seg.source);
-    if (seg.contact_type) query = query.eq("contact_type", seg.contact_type);
-    if (filter.tags?.length) query = query.overlaps("tags", filter.tags);
-
-    const { data, error } = await query;
-    if (error) return { contacts, error };
-    contacts.push(...((data ?? []) as any[]));
-    if (!data || data.length < PAGE_SIZE) break;
-  }
-
-  return { contacts, error: null };
-}
+import { screenAddresses, fetchCampaignContacts } from "./audience.ts";
 
 /** Chi ha ricevuto la campagna originale e non l'ha aperta, a pagine da mille. */
 async function fetchDestinatariReinvio(
@@ -316,7 +261,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    if (campaign.status === "sent" || (campaign.status === "sending" && !isServiceRoleCall)) {
+    if (campaign.status === "sent" || campaign.status === "completed" || (campaign.status === "sending" && !isServiceRoleCall)) {
       return new Response(
         JSON.stringify({ error: "Campagna già inviata o in fase di invio" }),
         { status: 400, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } }
@@ -352,6 +297,7 @@ Deno.serve(async (req) => {
       .update({ status: "sending", sent_at: new Date().toISOString() })
       .eq("id", campaignId)
       .eq("status", campaign.status)
+      .eq("updated_at", campaign.updated_at)
       .select("id")
       .maybeSingle();
     if (sendingLockError) {
@@ -365,6 +311,28 @@ Deno.serve(async (req) => {
         JSON.stringify({ error: "Campagna già presa in carico da un altro processo" }),
         { status: 409, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } }
       );
+    }
+
+    if (campaign.reinvio_di) {
+      const original = await adminClient.from("email_campaigns").select("id")
+        .eq("company_id", companyId).eq("id",campaign.reinvio_di).maybeSingle();
+      if (original.error || !original.data || campaign.reinvio_di === campaignId) {
+        await adminClient.from("email_campaigns").update({status:"failed"})
+          .eq("id",campaignId).eq("company_id",companyId);
+        return Response.json({error:"Campagna originale non disponibile"},
+          {status:409,headers:getCorsHeaders(req)});
+      }
+    }
+
+    let brandName = "";
+    if ([campaign.html_content, campaign.ab_html_content_b, campaign.subject, campaign.ab_subject_b, campaign.preview_text]
+      .some(value => /\{\{\s*company\.name\s*\}\}/.test(value ?? ""))) {
+      const brand = await adminClient.from("companies").select("name").eq("id",companyId).single();
+      if (brand.error || !brand.data?.name) {
+        await adminClient.from("email_campaigns").update({status:"failed"}).eq("id", campaignId);
+        return Response.json({error:"Nome azienda non disponibile"}, {status:409,headers:getCorsHeaders(req)});
+      }
+      brandName = brand.data.name;
     }
 
     // Load provider settings
@@ -396,25 +364,38 @@ Deno.serve(async (req) => {
       );
     }
 
-    const rawRecipients = dedupeContactsByEmail(contacts);
+    const { unique: rawRecipients } = screenAddresses(contacts);
     const suppressedEmails = await getSuppressedEmailMap(
       adminClient,
       rawRecipients.map((c: any) => c.email),
       companyId,
-      "marketing",
-    );
+      "marketing", true,
+    ).catch(() => null);
+    if (!suppressedEmails) {
+      await adminClient.from("email_campaigns").update({status:"failed"})
+        .eq("company_id",companyId).eq("id",campaignId).eq("status","sending");
+      return Response.json({error:"Elenco esclusioni non disponibile. Invio interrotto."},
+        {status:503,headers:getCorsHeaders(req)});
+    }
     let recipients = rawRecipients.filter((c: any) => !suppressedEmails.has(normalizeEmailAddress(c.email)));
 
     // Idempotenza best-effort: se una funzione viene ritentata dopo timeout,
     // non reinvia ai contatti già loggati come consegnati per la stessa campagna.
-    const { data: previousSuccessfulLogs } = await adminClient
-      .from("email_logs")
-      .select("contact_id")
-      .eq("campaign_id", campaignId)
-      .in("status", ["delivered", "sent", "opened", "clicked"]);
-    const alreadySentContactIds = new Set(
-      ((previousSuccessfulLogs ?? []) as Array<{ contact_id: string }>).map((row) => row.contact_id),
-    );
+    let alreadySentContactIds: Set<string>;
+    try {
+      alreadySentContactIds = await sentIds((from,to) => adminClient
+        .from("email_logs")
+        .select("contact_id")
+        .eq("company_id", companyId)
+        .eq("campaign_id", campaignId)
+        .in("status", ["delivered", "sent", "opened", "clicked"])
+        .order("id").range(from,to));
+    } catch {
+      await adminClient.from("email_campaigns").update({status:"failed"})
+        .eq("company_id",companyId).eq("id",campaignId).eq("status","sending");
+      return Response.json({error:"Storico invii non disponibile. Invio interrotto."},
+        {status:503,headers:getCorsHeaders(req)});
+    }
     const alreadySentCount = alreadySentContactIds.size;
     recipients = recipients.filter((c: any) => !alreadySentContactIds.has(c.id));
 
@@ -447,40 +428,22 @@ Deno.serve(async (req) => {
     }
 
     // Check billing overrides for email service
-    const billingConfig = await getCompanyBillingConfig(adminClient, companyId, "email");
-
-    if (!billingConfig.isEnabled) {
-      await adminClient.from("email_campaigns").update({ status: "failed" }).eq("id", campaignId);
-      return new Response(
-        JSON.stringify({ error: "Servizio email disabilitato per questa azienda" }),
-        { status: 403, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } }
-      );
+    const [config, quota] = await Promise.all([
+      getCompanyBillingConfig(adminClient, companyId, "email", true).catch(() => null),
+      adminClient.rpc("get_company_email_quota", { p_company_id: companyId }),
+    ]);
+    const pricing = quota.error ? null : campaignCost(quota.data, companyId, recipients.length);
+    if (!config || !pricing || !config.isEnabled || pricing.blocked) {
+      await adminClient.from("email_campaigns").update({status:"failed"})
+        .eq("company_id",companyId).eq("id",campaignId).eq("status","sending");
+      const unavailable = !config || !pricing;
+      return Response.json({error: unavailable ? "Tariffa email non disponibile" : "Invio email disabilitato"},
+        {status: unavailable ? 503 : 403, headers:getCorsHeaders(req)});
     }
-
-    // Deduct credits upfront (skip if service is free)
-    const emailUnitCost = billingConfig.pricePerUnitEur || 1; // 1 credit = 1 email (default)
-    const emailCost = recipients.length * emailUnitCost;
-
-    if (!billingConfig.isFree) {
-      try {
-        await deductEmailCredits(companyId, emailCost, {
-          description: `Campagna: ${campaign.name}`,
-          campaignId,
-          adminClient,
-        });
-      } catch (creditError: any) {
-        await adminClient.from("email_campaigns").update({ status: "failed" }).eq("id", campaignId);
-        return new Response(
-          JSON.stringify({ error: "Crediti insufficienti: " + creditError.message }),
-          { status: 402, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } }
-        );
-      }
-    }
-
     // Build from address — priority chain:
     //   1. campaign.sender_email (explicit override set on the campaign itself)
     //   2. company_email_preferences + resolveSender (dominio marketing scelto)
-    //   3. settings.fromDefault (platform default)
+    // Nessun fallback al dominio della piattaforma per le campagne.
     //
     // ANTI-SPOOFING: l'override sender_email è accettato SOLO se il suo
     // dominio è verificato+attivo per QUESTA azienda (company_email_domains).
@@ -499,15 +462,19 @@ Deno.serve(async (req) => {
         .select("id")
         .eq("company_id", companyId)
         .eq("domain", overrideDomain)
+        .eq("ee_spf_verified", true)
+        .eq("ee_dkim_verified", true)
         .eq("is_active", true)
         .maybeSingle();
-      senderOverrideAllowed = Boolean(ownedDomain);
-      if (!senderOverrideAllowed) {
-        console.warn(
-          `[send-email-campaign] sender_email override "${campaign.sender_email}" rifiutato: dominio "${overrideDomain}" non verificato per company ${companyId} — fallback a resolveSender`,
-        );
-      }
+      senderOverrideAllowed = Boolean(ownedDomain) && isValidEmailAddress(campaign.sender_email);
     }
+    const rejectSender = async () => {
+      await adminClient.from("email_campaigns").update({status:"failed"})
+        .eq("id",campaignId).eq("company_id",companyId).eq("status","sending");
+      return Response.json({error:"Seleziona un mittente del dominio marketing verificato"},
+        {status:403,headers:getCorsHeaders(req)});
+    };
+    if (campaign.sender_email && !senderOverrideAllowed) return await rejectSender();
     if (campaign.sender_email && senderOverrideAllowed) {
       const safeSenderName = sanitizeFromName(campaign.sender_name);
       fromAddress = safeSenderName
@@ -520,6 +487,7 @@ Deno.serve(async (req) => {
     } else {
       try {
         const sender = await resolveSender(companyId, "marketing", adminClient);
+        if (!sender.usingCustomDomain) return await rejectSender();
         fromAddress = sender.from;
         campaignReplyTo = sender.replyTo;
         providerDomainForCampaign = sender.domain;
@@ -527,8 +495,7 @@ Deno.serve(async (req) => {
           customDomainForCampaign = sender.domain;
         }
       } catch {
-        fromAddress = settings.fromDefault;
-        providerDomainForCampaign = settings.domain ?? null;
+        return await rejectSender();
       }
     }
 
@@ -575,36 +542,59 @@ Deno.serve(async (req) => {
     );
 
     // Send emails in parallel batches (BUG-08: was 5, increased to avoid timeout on large lists)
-    const BATCH_SIZE = Math.max(1, Math.min(Number(Deno.env.get("EMAIL_MARKETING_BATCH_SIZE") || 50), 100));
+    const downloadedFiles = await campaignAttachments(campaign.company_id, campaign.attachment_manifest, async key => {
+      const { data,error } = await adminClient.storage.from("campaign-attachments").download(key);
+      if (error) throw error;
+      return data;
+    }).catch(() => null);
+    if (!downloadedFiles) {
+      await adminClient.from("email_campaigns").update({status:"failed"}).eq("id",campaignId).eq("company_id",companyId);
+      return Response.json({error:"Verifica gli allegati prima di riprovare"},{status:409,headers:getCorsHeaders(req)});
+    }
+    const attachments = downloadedFiles;
+    const emailCost = pricing.total;
+    if (emailCost > 0) {
+      try {
+        await deductEmailCredits(companyId, emailCost, {
+          description: `Campagna: ${campaign.name}`,
+          campaignId,
+          adminClient,
+        });
+      } catch (creditError: any) {
+        await adminClient.from("email_campaigns").update({ status: "failed" }).eq("id", campaignId);
+        return new Response(
+          JSON.stringify({ error: "Crediti insufficienti: " + creditError.message }),
+          { status: 402, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } }
+        );
+      }
+    }
+
+    const bytesPerSend = attachments.reduce((sum,file)=>sum+file.content.length,0);
+    const capacity = bytesPerSend ? Math.floor(8*1024*1024/bytesPerSend) : 100;
+    const BATCH_SIZE = Math.max(1, Math.min(Math.floor(Number(Deno.env.get("EMAIL_MARKETING_BATCH_SIZE")) || 50), 100, capacity));
 
     async function sendToContact(contact: any, abVariant?: string) {
       let claimedOutbox: { id: string | null; attempts: number; maxAttempts: number } | null = null;
       try {
         // Determine subject based on variant
-        const emailSubject = abVariant === "B" && campaign.ab_subject_b
+        const rawSubject = abVariant === "B" && campaign.ab_subject_b
           ? campaign.ab_subject_b
           : campaign.subject || "Senza oggetto";
+
+        const emailSubject = personalizeBody(rawSubject, contact, brandName, false).replace(/[\r\n]+/g, " ");
 
         // Determine HTML content based on variant
         let html = abVariant === "B" && campaign.ab_html_content_b
           ? campaign.ab_html_content_b
           : campaign.html_content || "<p>Nessun contenuto</p>";
 
-        // Personalize HTML — support both {{var}} and {{contact.var}} formats (GAP-14)
-        html = html
-          .replace(/\{\{first_name\}\}/g, contact.first_name || "")
-          .replace(/\{\{last_name\}\}/g, contact.last_name || "")
-          .replace(/\{\{email\}\}/g, contact.email || "")
-          .replace(/\{\{contact\.first_name\}\}/g, contact.first_name || "")
-          .replace(/\{\{contact\.last_name\}\}/g, contact.last_name || "")
-          .replace(/\{\{contact\.email\}\}/g, contact.email || "")
-          .replace(/\{\{phone\}\}/g, contact.phone || "")
-          .replace(/\{\{city\}\}/g, contact.city || "")
-          .replace(/\{\{province\}\}/g, contact.province || "")
-          .replace(/\{\{contact_company\}\}/g, contact.company_name || "");
-
-        // Campi personalizzati del contatto: {{ contact.<key> }} (no-op se nessuno referenziato)
-        html = applyContactCustomFields(html, contact.id, customFieldResolver);
+        if (campaign.preview_text) {
+          const preview = '<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">' +
+            htmlValue(campaign.preview_text).replace(/&#123;&#123;([^&]+)&#125;&#125;/g, "{{$1}}") + "</div>";
+          html = /<body\b[^>]*>/i.test(html) ? html.replace(/<body\b[^>]*>/i, (tag: string) => tag + preview) : preview + html;
+        }
+        html = personalizeBody(html, contact, brandName);
+        html = applyContactCustomFields(html, contact.id, customFieldResolver, htmlValue);
 
         // Inject UTM parameters before click-tracking wraps links (BUG-07)
         if (campaign.utm_tracking) {
@@ -622,25 +612,17 @@ Deno.serve(async (req) => {
         );
         html += `<img src="${trackingPixelUrl}" width="1" height="1" style="display:none" alt="" />`;
 
-        // Wrap links for click tracking. La firma non copre `url`, quindi è
-        // identica per tutti i link dell'email: la calcoliamo una volta sola.
-        const clickSigSuffix = await trackingSigSuffix({ co: companyId, rid: contact.id, cid: campaignId, type: "click" });
-        html = html.replace(
-          /href="(https?:\/\/[^"]+)"/g,
-          (_match: string, url: string) => {
-            const trackUrl = `${supabaseUrl}/functions/v1/email-tracking?type=click&cid=${campaignId}&rid=${contact.id}&co=${companyId}&url=${encodeURIComponent(url)}${clickSigSuffix}`;
-            return `href="${trackUrl}"`;
-          }
-        );
-
         // Add unsubscribe link (SEC: firmato HMAC)
         const unsubUrl = await appendTrackingSig(
           `${supabaseUrl}/functions/v1/email-tracking?type=unsub&cid=${campaignId}&rid=${contact.id}&co=${companyId}`,
           { co: companyId, rid: contact.id, cid: campaignId, type: "unsub" },
         );
-        // Replace {{unsubscribe_url}} placeholder in HTML (BUG-09) — done after click-tracking
-        // so the unsub link goes directly to the unsub endpoint, not through the click tracker
-        html = html.replace(/\{\{unsubscribe_url\}\}/g, unsubUrl);
+        const suffix = campaign.track_clicks
+          ? await trackingSigSuffix({ co: companyId, rid: contact.id, cid: campaignId, type: "click" })
+          : "";
+        html = linkEmail(html, unsubUrl, campaign.track_clicks
+          ? url => `${supabaseUrl}/functions/v1/email-tracking?type=click&cid=${campaignId}&rid=${contact.id}&co=${companyId}&url=${encodeURIComponent(url)}${suffix}`
+          : null);
         const unsubHeader = `<${unsubUrl}>`;
         const headers = {
           "List-Unsubscribe": unsubHeader,
@@ -670,6 +652,7 @@ Deno.serve(async (req) => {
           to: [contact.email],
           subject: emailSubject,
           html,
+          attachments,
           headers,
         }, {
           domain: providerDomainForCampaign ?? customDomainForCampaign ?? settings.domain,
@@ -773,29 +756,37 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Send variant A
-    for (let i = 0; i < recipientsA.length; i += BATCH_SIZE) {
-      const batch = recipientsA.slice(i, i + BATCH_SIZE);
-      const results = await Promise.all(batch.map((c) => sendToContact(c, isAbTest ? "A" : undefined)));
-      for (const ok of results) {
-        if (ok) sentCount++;
-        else failedCount++;
+    // Refresh permissions in bulk before each dispatch, including delayed resends.
+    let excluded = 0;
+    let interrupted = false;
+    for (const [group, variant] of [[recipientsA, isAbTest ? "A" : undefined], [recipientsB,"B"]] as const) {
+      for (let i=0; i<group.length; i+=BATCH_SIZE) {
+        const batch = group.slice(i, i+BATCH_SIZE);
+        const allowed = await Promise.all([
+          adminClient.from("marketing_contacts").select("id,email")
+            .eq("company_id",companyId).in("id",batch.map(c=>c.id))
+            .is("deleted_at",null).eq("unsubscribed",false).not("optout_email","is",true),
+          getSuppressedEmailMap(adminClient,batch.map(c=>c.email),companyId,"marketing",true),
+        ]).then(([fresh,blocked])=>{
+          if (fresh.error || !fresh.data) return null;
+          return stillEligible(batch,fresh.data,blocked);
+        }).catch(()=>null);
+        if (!allowed) {
+          interrupted=true;
+          failedCount=recipients.length-(sentCount-alreadySentCount)-excluded;
+          break;
+        }
+        excluded+=batch.length-allowed.length;
+        const results=await Promise.all(allowed.map(c=>sendToContact(c,variant)));
+        for(const ok of results) {
+          if(ok) sentCount++;
+          else failedCount++;
+        }
       }
+      if(interrupted) break;
     }
 
-    // Send variant B
-    for (let i = 0; i < recipientsB.length; i += BATCH_SIZE) {
-      const batch = recipientsB.slice(i, i + BATCH_SIZE);
-      const results = await Promise.all(batch.map((c) => sendToContact(c, "B")));
-      for (const ok of results) {
-        if (ok) sentCount++;
-        else failedCount++;
-      }
-    }
-
-    const failedRefund = !billingConfig.isFree && failedCount > 0
-      ? failedCount * emailUnitCost
-      : 0;
+    const failedRefund = pricing.refund(failedCount + excluded);
     let refundedFailedCost = 0;
     if (failedRefund > 0) {
       await addEmailCredits(companyId, failedRefund, "refund", {
@@ -813,17 +804,20 @@ Deno.serve(async (req) => {
     await adminClient
       .from("email_campaigns")
       .update({
-        status: failedCount === recipients.length && alreadySentCount === 0 ? "failed" : "sent",
+        status: interrupted || !sentCount ? "failed" : "sent",
         sent_count: sentCount,
         failed_count: failedCount,
         credits_used: Math.max(0, emailCost - refundedFailedCost),
         completed_at: new Date().toISOString(),
-        total_recipients: recipients.length + alreadySentCount,
+        total_recipients: recipients.length + alreadySentCount - excluded,
       })
       .eq("id", campaignId);
 
     return new Response(
-      JSON.stringify({ success: true, sent: sentCount, failed: failedCount, total: recipients.length + alreadySentCount }),
+      JSON.stringify({ success: !interrupted && sentCount > 0, sent: sentCount, failed: failedCount, excluded,
+        total: recipients.length + alreadySentCount - excluded,
+        error: interrupted ? "Invio interrotto durante il controllo delle esclusioni" :
+          !sentCount ? "Nessuna email inviata" : undefined }),
       { status: 200, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" } }
     );
   } catch (err: any) {

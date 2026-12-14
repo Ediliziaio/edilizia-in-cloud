@@ -1,3 +1,4 @@
+import { inviaDaCasella } from "@/lib/email/inviaDaCasella";
 import { AnteprimaAllegatoBozza } from './AnteprimaAllegatoBozza';
 import { useConversationMailFiles } from '@/hooks/useConversationMailFiles';
 import { contestoBozza,type BozzaEmail } from '@/lib/conversazioni/bozzaEmail';
@@ -33,8 +34,11 @@ export function PartnerComposer({companyId,persona,risposta,onSent,onAvanzato,on
  async function invia(){if(rich){apriEditor();return;}if(sendLock.current||sending||!user?.id||!to||!accountId||!draft.subject.trim()||!draft.body.trim())return;sendLock.current=true;setSending(true);setError('');try{
   const html=draft.body.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').split('\n').map(l=>`<p>${l||'<br/>'}</p>`).join('');
   const payload={company_id:companyId,user_id:user.id,oauth_connection_id:accountId,to_emails:[to],cc_emails:[] as string[],bcc_emails:[] as string[],subject:draft.subject.trim(),body_text:draft.body.trim(),body_html:html,attachments:[] as never[],status:'queued' as const,origine:'conversazioni',interlocutore_context:context.interlocutore,thread_id:risposta?.source?.thread_id??null,in_reply_to_id:risposta?.source?.id??null};
-  if(outboxId.current){const {error}=await supabase.from('email_outbox').update(payload).eq('id',outboxId.current).eq('company_id',companyId);if(error)throw error;}else{const {data,error}=await supabase.from('email_outbox').insert(payload).select('id').single();if(error)throw error;outboxId.current=data.id;}
-  const {data,error}=await supabase.functions.invoke('email-send',{body:{outbox_id:outboxId.current}});if(error||!data?.ok)throw error??new Error(data?.error??t('Invio non confermato. Controlla lo storico prima di riprovare.'));
+  if(outboxId.current){const {data:updated,error}=await supabase.from('email_outbox').update(payload).eq('id',outboxId.current).eq('company_id',companyId)
+    .in('status',['draft','failed']).lt('attempts',3).select('id').maybeSingle();
+    if(error)throw error;
+    if(!updated)throw new Error(t('Verifica lo storico prima di riprovare. Il messaggio potrebbe essere già partito.'));}else{const {data,error}=await supabase.from('email_outbox').insert(payload).select('id').single();if(error)throw error;outboxId.current=data.id;}
+  await inviaDaCasella(outboxId.current!);
   outboxId.current=null;setDraft({subject:'',body:''});fileBozza.update([]);try{sessionStorage.removeItem(key);segnalaBozza();}catch{/* Optional storage. */}onSent();
  }catch(e){const savedOutboxId=outboxId.current;setDraft(d=>({...d,outboxId:savedOutboxId}));setError(e instanceof Error?e.message:t('Invio non riuscito. Il testo è conservato.'));}finally{sendLock.current=false;setSending(false);}}
  const client=persona.tipo==='cliente'||persona.tipo==='contatto';

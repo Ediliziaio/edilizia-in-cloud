@@ -1,26 +1,56 @@
-import { createContext, useContext, useRef, useState, useCallback, useEffect, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useRef,
+  useState,
+  useCallback,
+  useEffect,
+  type ReactNode,
+} from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { toast } from "sonner";
-import { Phone, PhoneOff, Mic, MicOff, Loader2 } from "lucide-react";
+import {
+  Phone,
+  PhoneOff,
+  Mic,
+  MicOff,
+  Loader2,
+  Pause,
+  Play,
+  Grid3X3,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-/**
- * Centralina in-app (Fase 1, solo uscita): softphone WebRTC Telnyx.
- * L'operatore chiama e PARLA dal browser, sullo stesso account Telnyx degli SMS.
- *
- * Il provider va montato una volta nel CompanyLayout. È inerte finché non si
- * avvia una chiamata: l'SDK @telnyx/webrtc viene importato in lazy al primo uso
- * (resta fuori dal bundle iniziale) e il token effimero arriva dall'edge
- * function telnyx-webrtc-token (nessun segreto nel browser).
- */
-type Status = "idle" | "connecting" | "ringing" | "active" | "ending";
+import { useQueryClient } from "@tanstack/react-query";
+import { normalizzaTelefono } from "@/lib/sms-utils";
+import { useVoiceLines, type VoiceLine } from "@/lib/centralinoLines";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+type CallOptions = { name?: string; contactId?: string };
+type Status =
+  "idle" | "incoming" | "connecting" | "ringing" | "active" | "ending";
 
 interface SoftphoneApi {
   status: Status;
-  startCall: (number: string, opts?: { name?: string; contactId?: string }) => void;
+  session?: { id: string; contactId?: string; name?: string };
+  audioStreams: () => MediaStream[];
+  held: boolean;
+  chosen: string;
+  listening: boolean;
+  choose: (id: string) => void;
+  listen: (source: VoiceLine) => void;
+  stop: () => void;
+  startCall: (
+    number: string,
+    opts?: { name?: string; contactId?: string },
+  ) => void;
 }
 
 const SoftphoneContext = createContext<SoftphoneApi | null>(null);
@@ -41,7 +71,13 @@ function fmt(s: number) {
 export function SoftphoneProvider({ children }: { children: ReactNode }) {
   const tr = useT();
   const [status, setStatus] = useState<Status>("idle");
-  const [peer, setPeer] = useState<{ number: string; name?: string } | null>(null);
+  const [peer, setPeer] = useState<{ number: string; name?: string } | null>(
+    null,
+  );
+  const [sessionInfo, setSessionInfo] = useState<SoftphoneApi["session"]>();
+  const [held, setHeld] = useState(false);
+  const [holding, setHolding] = useState(false);
+  const [pad, setPad] = useState(false);
   const [muted, setMuted] = useState(false);
   const [seconds, setSeconds] = useState(0);
 
@@ -50,176 +86,402 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const callRef = useRef<any>(null);
   const timerRef = useRef<number | null>(null);
-  const logIdRef = useRef<string | null>(null);
-  const startMsRef = useRef<number | null>(null);
-  const userIdRef = useRef<string | null>(null);
-  const userNameRef = useRef<string | null>(null);
-
+  const [listening, setListening] = useState(false);
+  const [chosen, setChosen] = useState("");
+  const [pending, setPending] = useState<{
+    number: string;
+    opts?: CallOptions;
+  } | null>(null);
+  const [needsLines, setNeedsLines] = useState(false);
+  const inventory = useVoiceLines(needsLines);
+  const lines = (inventory.data || []).filter((l) => l.browser);
+  const line = lines.find((l) => l.line_id === chosen);
   const companyId = useEffectiveCompanyId();
-
-  // Operatore corrente (per "chi ha chiamato" nello storico): risolto una volta.
-  useEffect(() => {
-    let active = true;
-    supabase.auth.getUser().then(async ({ data }) => {
-      const uid = data.user?.id ?? null;
-      if (!active) return;
-      userIdRef.current = uid;
-      if (uid) {
-        const { data: p } = await supabase
-          .from("profiles").select("first_name, last_name").eq("id", uid).maybeSingle();
-        const nm = p ? `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() : "";
-        userNameRef.current = nm || data.user?.email || null;
-      }
-    });
-    return () => { active = false; };
-  }, []);
-
-  const cleanup = useCallback(() => {
-    if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
-    // Finalizza il log chiamata (storico call center) se aperto.
-    if (logIdRef.current && startMsRef.current) {
-      const dur = Math.max(0, Math.round((Date.now() - startMsRef.current) / 1000));
-      const lid = logIdRef.current;
-      supabase.from("human_call_logs")
-        .update({ status: "completed", duration_seconds: dur, ended_at: new Date().toISOString() })
-        .eq("id", lid)
-        .then(() => { /* best-effort */ });
-    }
-    logIdRef.current = null;
-    startMsRef.current = null;
-    try { callRef.current?.hangup?.(); } catch { /* noop */ }
-    try { clientRef.current?.disconnect?.(); } catch { /* noop */ }
+  const generation = useRef(0);
+  const busy = useRef(false);
+  const finishLog = useRef<(() => void) | null>(null);
+  const cache = useQueryClient();
+  const end = useCallback((disconnect = true) => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = null;
+    const call = callRef.current;
     callRef.current = null;
-    clientRef.current = null;
-    setStatus("idle");
-    setPeer(null);
-    setMuted(false);
-    setSeconds(0);
-  }, []);
-
-  useEffect(() => () => cleanup(), [cleanup]);
-
-  const startCall = useCallback((number: string, opts?: { name?: string; contactId?: string }) => {
-    if (status !== "idle") { toast.error(tr("C'è già una chiamata in corso")); return; }
-    if (!number) { toast.error(tr("Numero mancante")); return; }
-    setStatus("connecting");
-    setPeer({ number, name: opts?.name });
-
-    (async () => {
+    finishLog.current?.();
+    finishLog.current = null;
+    if (disconnect) {
+      generation.current++;
+      const client = clientRef.current;
+      clientRef.current = null;
+      busy.current = false;
+      setListening(false);
       try {
-        // Preflight microfono: prompt anticipato + errore chiaro se negato.
-        try {
-          const ms = await navigator.mediaDevices.getUserMedia({ audio: true });
-          ms.getTracks().forEach((t) => t.stop());
-        } catch {
-          throw new Error(tr("Permesso microfono negato: consenti il microfono per chiamare."));
+        client?.disconnect();
+      } catch {
+        /* già disconnesso */
+      }
+    }
+    try {
+      if (call && !["destroy", "hangup", "purge"].includes(call.state))
+        call.hangup();
+    } catch {
+      /* già chiusa */
+    }
+    setHeld(false);
+    setHolding(false);
+    setPad(false);
+    setSeconds(0);
+    setMuted(false);
+    setPeer(null);
+    setStatus("idle");
+  }, []);
+  useEffect(
+    () => () => {
+      end();
+      setSessionInfo(undefined);
+      setChosen("");
+      setPending(null);
+      setNeedsLines(false);
+    },
+    [companyId, end],
+  );
+
+  async function connect(
+    source: VoiceLine,
+    target?: { number: string; opts?: CallOptions },
+  ) {
+    if (busy.current || !companyId) return;
+    setSessionInfo(undefined);
+    busy.current = true;
+    const session = ++generation.current;
+    const current = () => session === generation.current;
+    setStatus("connecting");
+    setPeer({
+      number: target?.number || source.numero,
+      name: target?.opts?.name,
+    });
+    const fail = (message: string) => {
+      if (current()) {
+        toast.error(message);
+        end();
+      }
+    };
+    try {
+      const ms = await navigator.mediaDevices.getUserMedia({ audio: true });
+      ms.getTracks().forEach((track) => track.stop());
+      if (!current()) return;
+      const { data, error } = await supabase.functions.invoke(
+        "telnyx-webrtc-token",
+        {
+          body: {
+            company_id: companyId,
+            line_id: source.line_id,
+            caller_number: source.numero,
+          },
+        },
+      );
+      if (error || !data?.login_token || data.caller_number !== source.numero)
+        throw new Error(
+          tr("Linea non autorizzata o centralino non configurato."),
+        );
+      const { TelnyxRTC } = await import("@telnyx/webrtc");
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!current()) return;
+      if (!user) throw new Error(tr("Sessione scaduta"));
+      const client = new TelnyxRTC({ login_token: data.login_token });
+      clientRef.current = client;
+      client.remoteElement = REMOTE_AUDIO_ID;
+      let ready = false;
+      const timeout = window.setTimeout(() => {
+        if (!ready) fail(tr("Il telefono non si è collegato. Riprova."));
+      }, 20000);
+      client.on("telnyx.ready", () => {
+        if (!current() || ready) return;
+        ready = true;
+        clearTimeout(timeout);
+        if (!target) {
+          setStatus("idle");
+          setListening(true);
+          return;
         }
-
-        const { data, error } = await supabase.functions.invoke("telnyx-webrtc-token", { body: {} });
-        if (error) throw error;
-        if ((data as { error?: string })?.error) throw new Error((data as { error?: string }).error);
-        const loginToken = (data as { login_token?: string })?.login_token;
-        const callerNumber = ((data as { caller_numbers?: string[] })?.caller_numbers || [])[0];
-        if (!loginToken) throw new Error(tr("Token centralina non disponibile"));
-
-        const mod = await import("@telnyx/webrtc");
-        const TelnyxRTC = mod.TelnyxRTC;
-        // SDK esterno: tipi delle opzioni call/eventi non perfettamente allineati →
-        // usiamo un riferimento sciolto per evitare attriti TS, logica invariata.
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const client: any = new TelnyxRTC({ login_token: loginToken });
-        clientRef.current = client;
-
-        client.on("telnyx.ready", () => {
-          const call = client.newCall({
-            destinationNumber: number,
-            callerNumber,
+        try {
+          callRef.current = client.newCall({
+            destinationNumber: target.number,
+            callerNumber: source.numero,
             audio: true,
             video: false,
             remoteElement: REMOTE_AUDIO_ID,
           });
+        } catch {
+          fail(tr("Impossibile avviare la chiamata"));
+        }
+      });
+      client.on("telnyx.error", () =>
+        fail(tr("Errore di connessione alla centralina")),
+      );
+      client.on("telnyx.socket.close", () =>
+        fail(tr("Telefono disconnesso. Ricollega il browser.")),
+      );
+      client.on("telnyx.notification", (n) => {
+        if (!current() || n.type !== "callUpdate" || !n.call) return;
+        const call = n.call;
+        const st = String(call.state);
+        if (
+          !target &&
+          callRef.current &&
+          callRef.current !== call &&
+          st === "ringing"
+        ) {
+          void call.hangup();
+          return;
+        }
+        if (!target && !callRef.current && st === "ringing") {
+          setSessionInfo(undefined);
           callRef.current = call;
-        });
-        client.on("telnyx.error", (e: unknown) => {
-          console.error("[softphone] telnyx.error", e);
-          toast.error(tr("Errore di connessione alla centralina"));
-          cleanup();
-        });
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        client.on("telnyx.notification", (n: any) => {
-          if (n?.type !== "callUpdate" || !n.call) return;
-          const st = n.call.state as string;
-          if (st === "ringing" || st === "trying" || st === "requesting" || st === "early") {
-            setStatus("ringing");
-          } else if (st === "active") {
-            setStatus("active");
-            if (!timerRef.current) {
-              timerRef.current = window.setInterval(() => setSeconds((s) => s + 1), 1000);
-            }
-            // Apri il log chiamata (storico) una volta sola, alla risposta.
-            if (!logIdRef.current && companyId) {
-              startMsRef.current = Date.now();
-              const sessionId = n.call.telnyxSessionId || n.call.telnyxCallControlId || n.call.id || null;
-              supabase.from("human_call_logs")
-                .insert({
-                  company_id: companyId,
-                  user_id: userIdRef.current,
-                  user_name: userNameRef.current,
-                  contact_id: opts?.contactId ?? null,
-                  contact_name: opts?.name ?? null,
-                  direction: "outbound",
-                  to_number: number,
-                  from_number: callerNumber ?? null,
-                  telnyx_session_id: sessionId,
-                  status: "active",
+          setPeer({
+            number: call.options.remoteCallerNumber || tr("Numero privato"),
+          });
+          setStatus("incoming");
+        }
+        if (callRef.current !== call) return;
+        if (target && ["ringing", "trying", "requesting", "early"].includes(st))
+          setStatus("ringing");
+        if (st === "active" && !timerRef.current) {
+          setStatus("active");
+          timerRef.current = window.setInterval(
+            () => setSeconds((s) => s + 1),
+            1000,
+          );
+          const started = Date.now();
+          const log = supabase
+            .from("human_call_logs")
+            .insert({
+              company_id: companyId,
+              user_id: user.id,
+              user_name: user.user_metadata?.full_name || null,
+              contact_id: target?.opts?.contactId,
+              contact_name: target?.opts?.name,
+              direction: target ? "outbound" : "inbound",
+              to_number: target?.number || source.numero,
+              from_number: target
+                ? source.numero
+                : call.options.remoteCallerNumber || null,
+              telnyx_session_id: call.telnyxIDs?.telnyxSessionId || call.id,
+              status: "active",
+            })
+            .select("id")
+            .single()
+            .then((r) => {
+              if (r.data?.id && current() && callRef.current === call)
+                setSessionInfo({
+                  id: r.data.id,
+                  contactId: target?.opts?.contactId,
+                  name: target?.opts?.name,
+                });
+              return r.data?.id;
+            });
+          finishLog.current = async () => {
+            const ended = Date.now();
+            const id = await log;
+            if (id)
+              await supabase
+                .from("human_call_logs")
+                .update({
+                  status: "completed",
+                  ended_at: new Date(ended).toISOString(),
+                  duration_seconds: Math.round((ended - started) / 1000),
                 })
-                .select("id")
-                .single()
-                .then(({ data: row }) => { if (row?.id) logIdRef.current = row.id; });
-            }
-          } else if (st === "hangup" || st === "destroy" || st === "purge") {
-            cleanup();
-          }
-        });
-
-        client.connect();
-      } catch (e) {
-        console.error("[softphone] startCall", e);
-        toast.error(e instanceof Error ? e.message : tr("Impossibile avviare la chiamata"));
-        cleanup();
+                .eq("id", id)
+                .eq("company_id", companyId);
+            void cache.invalidateQueries({
+              queryKey: ["centralino-calls", companyId],
+            });
+          };
+        }
+        if (["hangup", "destroy", "purge"].includes(st)) {
+          if (!target && !finishLog.current)
+            void supabase
+              .from("human_call_logs")
+              .insert({
+                company_id: companyId,
+                user_id: user.id,
+                direction: "inbound",
+                to_number: source.numero,
+                from_number: call.options.remoteCallerNumber || null,
+                status: "no_answer",
+                telnyx_session_id: call.telnyxIDs?.telnyxSessionId || call.id,
+                ended_at: new Date().toISOString(),
+              })
+              .then(() =>
+                cache.invalidateQueries({
+                  queryKey: ["centralino-calls", companyId],
+                }),
+              );
+          end(!!target);
+        }
+      });
+      await client.connect();
+    } catch (error) {
+      fail(
+        error instanceof DOMException
+          ? tr("Controlla il permesso del microfono.")
+          : error instanceof Error
+            ? error.message
+            : tr("Impossibile collegare il telefono"),
+      );
+    }
+  }
+  function startCall(number: string, opts?: CallOptions) {
+    if (status !== "idle" || busy.current) {
+      toast.error(
+        tr("Disattiva la ricezione o termina la chiamata prima di chiamare."),
+      );
+      return;
+    }
+    const target = normalizzaTelefono(number.trim().replace(/^00/, "+"));
+    if (
+      !target.valido ||
+      !/^\+[1-9]\d{6,14}$/.test(target.e164) ||
+      /[#*]/.test(number)
+    ) {
+      toast.error(tr("Controlla il numero di telefono."));
+      return;
+    }
+    setNeedsLines(true);
+    if (line) void connect(line, { number: target.e164, opts });
+    else setPending({ number: target.e164, opts });
+  }
+  const answerLock = useRef(false);
+  async function answer() {
+    if (!callRef.current || answerLock.current) return;
+    const call = callRef.current;
+    answerLock.current = true;
+    try {
+      setStatus("connecting");
+      await call.answer();
+    } catch {
+      if (callRef.current === call) {
+        toast.error(tr("Risposta non riuscita"));
+        end();
       }
-    })();
-  }, [status, cleanup, companyId]);
-
+    } finally {
+      answerLock.current = false;
+    }
+  }
   const toggleMute = useCallback(() => {
     const call = callRef.current;
     if (!call) return;
     try {
       if (typeof call.toggleAudioMute === "function") call.toggleAudioMute();
-      else if (muted && typeof call.unmuteAudio === "function") call.unmuteAudio();
+      else if (muted && typeof call.unmuteAudio === "function")
+        call.unmuteAudio();
       else if (!muted && typeof call.muteAudio === "function") call.muteAudio();
       setMuted((m) => !m);
-    } catch { /* noop */ }
+    } catch {
+      /* noop */
+    }
   }, [muted]);
+
+  async function toggleHold() {
+    const call = callRef.current;
+    if (!call || holding) return;
+    setHolding(true);
+    try {
+      if (held) await call.unhold();
+      else await call.hold();
+      if (callRef.current === call) setHeld(!held);
+    } catch {
+      toast.error(tr("Operazione non riuscita"));
+    } finally {
+      setHolding(false);
+    }
+  }
 
   const hangup = useCallback(() => {
     setStatus("ending");
-    cleanup();
-  }, [cleanup]);
+    if (listening && callRef.current) {
+      try {
+        callRef.current.hangup();
+      } catch {
+        end();
+      }
+    } else end();
+  }, [end, listening]);
 
   return (
-    <SoftphoneContext.Provider value={{ status, startCall }}>
+    <SoftphoneContext.Provider
+      value={{
+        status,
+        session: sessionInfo,
+        held,
+        audioStreams: () =>
+          [callRef.current?.remoteStream, callRef.current?.localStream].filter(
+            Boolean,
+          ),
+        startCall,
+        chosen,
+        listening,
+        choose: (id) => {
+          setChosen(id);
+          setNeedsLines(true);
+        },
+        listen: (source) => void connect(source),
+        stop: () => end(),
+      }}
+    >
       {children}
+      <Dialog
+        open={!!pending}
+        onOpenChange={(open) => {
+          if (!open) setPending(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {tr("Chiama")} {pending?.number}
+            </DialogTitle>
+          </DialogHeader>
+          <p>{tr("Scegli il numero da mostrare al destinatario")}</p>
+          {inventory.isPending
+            ? tr("Carico le linee…")
+            : inventory.isError
+              ? tr("Verifica linee non riuscita")
+              : !lines.length
+                ? tr(
+                    "Nessuna linea voce abilitata per il browser. Apri Numeri e collegamenti.",
+                  )
+                : lines.map((l) => (
+                    <Button
+                      key={l.line_id}
+                      onClick={() => {
+                        if (pending) {
+                          setChosen(l.line_id);
+                          void connect(l, pending);
+                          setPending(null);
+                        }
+                      }}
+                    >
+                      {l.numero}
+                    </Button>
+                  ))}
+        </DialogContent>
+      </Dialog>
       {/* elemento audio remoto: la voce dell'interlocutore esce da qui */}
       <audio id={REMOTE_AUDIO_ID} autoPlay />
 
       {status !== "idle" && (
         <div className="fixed bottom-4 right-4 z-[100] w-72 rounded-xl border bg-background shadow-2xl p-4">
           <div className="flex items-center gap-3">
-            <div className={cn(
-              "flex h-10 w-10 shrink-0 items-center justify-center rounded-full",
-              status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-primary/10 text-primary"
-            )}>
+            <div
+              className={cn(
+                "flex h-10 w-10 shrink-0 items-center justify-center rounded-full",
+                status === "active"
+                  ? "bg-emerald-100 text-emerald-700"
+                  : "bg-primary/10 text-primary",
+              )}
+            >
               {status === "connecting" || status === "ending" ? (
                 <Loader2 className="h-5 w-5 animate-spin" />
               ) : (
@@ -227,16 +489,56 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold">{peer?.name || peer?.number}</p>
+              <p className="truncate text-sm font-semibold">
+                {peer?.name || peer?.number}
+              </p>
               <p className="text-xs text-muted-foreground">
+                {status === "incoming" && tr("Chiamata in arrivo")}
                 {status === "connecting" && tr("Connessione…")}
                 {status === "ringing" && tr("Sta squillando…")}
-                {status === "active" && tr("In chiamata · {seconds}", { seconds: fmt(seconds) })}
+                {status === "active" &&
+                  tr("In chiamata · {seconds}", { seconds: fmt(seconds) })}
                 {status === "ending" && tr("Chiusura…")}
               </p>
             </div>
           </div>
 
+          {status === "active" && (
+            <div className="mt-2 flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={holding}
+                onClick={toggleHold}
+              >
+                {held ? <Play /> : <Pause />}
+                {tr(held ? "Riprendi" : "In attesa")}
+              </Button>
+              <Button
+                size="icon"
+                aria-label={tr("Tastierino")}
+                aria-expanded={pad}
+                variant="outline"
+                onClick={() => setPad(!pad)}
+              >
+                <Grid3X3 />
+              </Button>
+            </div>
+          )}
+          {status === "active" && pad && (
+            <div className="mt-2 grid grid-cols-3 gap-1">
+              {[..."123456789*0#"].map((d) => (
+                <Button
+                  variant="outline"
+                  disabled={held}
+                  key={d}
+                  onClick={() => callRef.current?.dtmf(d)}
+                >
+                  {d}
+                </Button>
+              ))}
+            </div>
+          )}
           <div className="mt-3 flex items-center justify-end gap-2">
             <Button
               variant="outline"
@@ -247,8 +549,15 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
               aria-label={muted ? tr("Riattiva microfono") : tr("Muto")}
               title={muted ? tr("Riattiva microfono") : tr("Muto")}
             >
-              {muted ? <MicOff className="h-4 w-4 text-destructive" /> : <Mic className="h-4 w-4" />}
+              {muted ? (
+                <MicOff className="h-4 w-4 text-destructive" />
+              ) : (
+                <Mic className="h-4 w-4" />
+              )}
             </Button>
+            {status === "incoming" && (
+              <Button onClick={answer}>{tr("Rispondi")}</Button>
+            )}
             <Button
               variant="destructive"
               size="sm"

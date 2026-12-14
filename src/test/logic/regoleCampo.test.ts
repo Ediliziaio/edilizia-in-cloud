@@ -7,14 +7,14 @@ describe("Regole di cantiere per azienda", () => {
   it("senza scelte vale «come oggi»: nessuna azienda cambia da sola", () => {
     expect(leggiRegole(null)).toEqual(REGOLE_COME_OGGI);
     expect(leggiRegole({})).toEqual(REGOLE_COME_OGGI);
-    expect(REGOLE_COME_OGGI).toEqual({ chiCompila: "ognuno", oreDalle: "capo", avvisoScostamentoMinuti: null, giorniIndietro: 1 });
+    expect(REGOLE_COME_OGGI).toEqual({ chiCompila: "ognuno", oreDalle: "capo", avvisoScostamentoMinuti: null, giorniIndietro: 1, cantieriNonAssegnati: "solo_ufficio", autoassegnazioneChi: "capi" });
   });
 
   it("legge le scelte dell'azienda e scarta i valori che non conosce", () => {
     expect(leggiRegole({ chi_compila: "capo", ore_dalle: "timbrature", avviso_scostamento_minuti: 30 }))
-      .toEqual({ chiCompila: "capo", oreDalle: "timbrature", avvisoScostamentoMinuti: 30, giorniIndietro: 1 });
+      .toEqual({ chiCompila: "capo", oreDalle: "timbrature", avvisoScostamentoMinuti: 30, giorniIndietro: 1, cantieriNonAssegnati: "solo_ufficio", autoassegnazioneChi: "capi" });
     expect(leggiRegole({ chi_compila: "ore_proprie", ore_dalle: "capo", avviso_scostamento_minuti: null }))
-      .toEqual({ chiCompila: "ore_proprie", oreDalle: "capo", avvisoScostamentoMinuti: null, giorniIndietro: 1 });
+      .toEqual({ chiCompila: "ore_proprie", oreDalle: "capo", avvisoScostamentoMinuti: null, giorniIndietro: 1, cantieriNonAssegnati: "solo_ufficio", autoassegnazioneChi: "capi" });
     expect(leggiRegole({ chi_compila: "tutti", ore_dalle: "boh", avviso_scostamento_minuti: 2 })).toEqual(REGOLE_COME_OGGI);
     expect(leggiRegole({ avviso_scostamento_minuti: 9999 }).avvisoScostamentoMinuti).toBeNull();
     expect(leggiRegole({ avviso_scostamento_minuti: "45" }).avvisoScostamentoMinuti).toBe(45);

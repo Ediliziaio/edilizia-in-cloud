@@ -1,8 +1,10 @@
+import { isRendicontoQueryKey } from "./refreshRendicontoQueries";
 import type { QueryClient } from "@tanstack/react-query";
 
 // Le chiavi storiche non hanno tutte lo stesso ordine. Non usare un prefisso
 // globale per compensare: farebbe ricaricare anche le altre commesse aperte.
 const ORDER_FIRST = new Set([
+  "consumi-materiali", "campo-materiali-gia-usati", "materiali-da-regolarizzare", "campo-da-approvare-conteggi",
   "order-campo-rapportini", "campo-rapportini-ordine", "order-diary-audit",
   "cronoprogramma-rapportini", "order-material-usage", "order-campo-fasi-nomi",
   "campo-lavoro-rapportino-oggi", "campo-ore-gia-registrate",
@@ -12,6 +14,7 @@ const COMPANY_FIRST = new Set([
   "campo-materiali-consegnati-rapportino", "campo-materiali-cantiere", "mezzi-arrivi-rapportini",
 ]);
 const WITH_COMPANY_SUFFIX = new Set([
+  "consumi-materiali", "campo-materiali-gia-usati",
   "order-campo-rapportini", "order-diary-audit", "cronoprogramma-rapportini",
   "order-material-usage", "order-campo-fasi-nomi",
 ]);
@@ -25,6 +28,24 @@ export function refreshRapportinoQueries(qc: QueryClient, orderId: string | null
 export function isRapportinoQueryKey(queryKey: readonly unknown[], orderId: string, companyId?: string | null): boolean {
     const prefix = queryKey[0];
     if (typeof prefix !== "string") return false;
+    if (isRendicontoQueryKey(queryKey, orderId, companyId)) return true;
+    if (prefix === "campo-rapportini-sospesi" || prefix === "campo-rapportini-da-compilare")
+      return !!companyId && queryKey[2] === companyId;
+    if (prefix === "campo-mie-ore" || prefix === "campo-presenze-rapportini" ||
+        prefix === "hr-labor-reconciliation" || prefix === "hr-month-closure" || prefix === "daily-hours") {
+      if (companyId && queryKey[1] !== companyId) return false;
+      return prefix !== "daily-hours" || queryKey[2] == null || queryKey[2] === orderId;
+    }
+    if (prefix === "commesse-rapportini" || prefix === "ufficio-da-approvare" || prefix === "ufficio-cantieri-oggi")
+      return !!companyId && queryKey[1] === companyId;
+    // Un articolo può essere consumato in più commesse della stessa azienda.
+    if (prefix === "consumi-materiali" && queryKey[1] === "scorta") {
+      return !!companyId && queryKey[2] === companyId;
+    }
+    if (prefix === "fabbisogno-materiali" || prefix === "piano-acquisti-computo") {
+      return !!companyId && queryKey[1] === companyId
+        && (queryKey[2] === orderId || (prefix === "fabbisogno-materiali" && queryKey[2] === "tutte"));
+    }
     if (prefix === "generale-movimenti-operazione") {
       return (!companyId || queryKey[1] === companyId)
         && typeof queryKey[3] === "string" && queryKey[3].split(",").includes(orderId)

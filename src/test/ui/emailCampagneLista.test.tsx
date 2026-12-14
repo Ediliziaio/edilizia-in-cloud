@@ -18,12 +18,14 @@ type Riga = Record<string, unknown>;
 
 const stato: { righe: Riga[]; inserite: Riga[]; lette: string[] } = { righe: [], inserite: [], lette: [] };
 const navigate = vi.fn();
+const modifica = vi.fn();
+const filtro = vi.fn();
 
 // La campagna intera, come la rilegge «Duplica»: ha il pubblico e l'A/B.
 const INTERA: Riga = {
   id: "c-inviata", name: "Newsletter settembre", type: "newsletter", subject: "Novità di settembre",
   html_content: "<p>ciao</p>", json_content: null, preview_text: null, sender_name: "Flo", sender_email: "flo@x.it",
-  folder_id: null, segment_json: { tags: ["clienti"] }, ab_test_enabled: true, ab_subject_b: "Oggetto B",
+  folder_id: null, recipient_filter: {tags:["posa"]}, ab_html_content_b: "<p>Variante B</p>", segment_json: { tags: ["clienti"] }, ab_test_enabled: true, ab_subject_b: "Oggetto B",
   ab_split_percent: 30, ab_winner_criteria: "open_rate", ab_test_duration_hours: 6, track_clicks: true,
   utm_tracking: false, auto_tag: false, resend_to_unopened: false, template_id: null,
 };
@@ -32,6 +34,9 @@ vi.mock("@/integrations/supabase/client", () => {
   const catena = (tabella: string) => {
     const c: Record<string, unknown> = {};
     for (const m of ["select", "eq", "is", "in", "order", "limit", "range", "ilike"]) c[m] = () => c;
+    c.update = (payload: Riga) => { modifica(payload); return c; };
+    c.eq = (key: string, value: string) => { filtro(key, value); return c; };
+    c.maybeSingle = () => Promise.resolve({ data: { id: "c-plan" }, error: null });
     c.single = () => {
       stato.lette.push(tabella);
       return Promise.resolve({ data: INTERA, error: null });
@@ -90,9 +95,25 @@ beforeEach(() => {
   stato.inserite = [];
   stato.lette = [];
   navigate.mockReset();
+  modifica.mockClear();
+  filtro.mockClear();
 });
 
 describe("Email Marketing › Campagne", () => {
+  it("ritira solo la versione pianificata confermata, senza aprire l’editor", async () => {
+    stato.righe = [riga({ id: "c-plan", status: "scheduled", name: "Promo", scheduled_at: "2027-01-03T08:00:00Z" })];
+    disegna();
+    fireEvent.click(screen.getByRole("button", { name: "Riporta in bozza" }));
+    expect(modifica).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Riporta in bozza" }));
+    await waitFor(() => expect(modifica).toHaveBeenCalledWith({ status: "draft", scheduled_at: null, send_mode: "immediate" }));
+    expect(filtro).toHaveBeenCalledWith("company_id", "az-1");
+    expect(filtro).toHaveBeenCalledWith("status", "scheduled");
+    expect(filtro).toHaveBeenCalledWith("updated_at", "2026-09-24T10:00:00Z");
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it("una lista sola: niente sezioni sempre vuote, niente «Home» senza cartelle", () => {
     stato.righe = [riga({ id: "c-1", name: "Promo", status: "draft" })];
     disegna();
@@ -122,6 +143,8 @@ describe("Email Marketing › Campagne", () => {
     expect(screen.getByTestId("risultati").textContent).toBe("c-inviata");
     expect(navigate).not.toHaveBeenCalled();
 
+    expect(screen.getByRole("link", { name: "Rivedi e invia" }).getAttribute("href"))
+      .toBe("/azienda/marketing/email/campagna/c-bozza/impostazioni");
     fireEvent.click(screen.getByText("Promo autunno"));
     expect(navigate).toHaveBeenCalledWith("/azienda/marketing/email/campagna/c-bozza/editor");
   });
@@ -155,6 +178,8 @@ describe("Email Marketing › Campagne", () => {
     const copia = stato.inserite[0];
     expect(copia.name).toBe("Copia di Newsletter settembre");
     expect(copia.status).toBe("draft");
+    expect(copia.recipient_filter).toEqual({tags:["posa"]});
+    expect(copia.ab_html_content_b).toBe("<p>Variante B</p>");
     expect(copia.segment_json).toEqual({ tags: ["clienti"] });
     expect(copia.ab_subject_b).toBe("Oggetto B");
     expect(copia.company_id).toBe("az-1");

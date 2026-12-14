@@ -475,7 +475,7 @@ export const facciataRiparazioniContent: TetEditorialContent = {
   title: "Intervenire dove serve.\nCon limiti chiari.",
   subtitle: "Riparazioni puntuali di facciata: zone identificate, difetti e riprese descritti.",
   eyebrow: "RIPARAZIONI DI FACCIATA",
-  cover: "/module-art/facciate.jpg",
+  cover: "/pdf-stock/edizioni/riparazioni.jpg",
   closingPhoto: "/pdf-stock/comune/pulizia-consegna.jpg",
   images: [
     { url: "/module-art/facciate-cappotto-dettaglio.jpg", name: "Ripresa localizzata, riferimento illustrativo" },
@@ -567,7 +567,7 @@ export const facciataVentilataContent: TetEditorialContent = {
   title: "La facciata che respira.\nProtegge e isola.",
   subtitle: "Facciata ventilata: sottostruttura, isolante e rivestimento con la camera d'aria che fa la differenza.",
   eyebrow: "FACCIATA VENTILATA",
-  cover: "/module-art/facciate-cappotto-dettaglio.jpg",
+  cover: "/pdf-stock/edizioni/ventilata.jpg",
   closingPhoto: "/pdf-stock/comune/giro-consegna.jpg",
   images: [
     { url: "/module-art/facciate.jpg", name: "Facciata ventilata, riferimento illustrativo" },
@@ -659,7 +659,7 @@ export const facciataPietraContent: TetEditorialContent = {
   title: "La pietra sulla facciata.\nCarattere che dura.",
   subtitle: "Rivestimenti in pietra e listelli: supporto, ancoraggio e posa definiti sul prospetto reale.",
   eyebrow: "RIVESTIMENTI IN PIETRA",
-  cover: "/module-art/facciate.jpg",
+  cover: "/pdf-stock/edizioni/pietra.jpg",
   closingPhoto: "/pdf-stock/comune/giro-consegna.jpg",
   images: [
     { url: "/module-art/facciate-cappotto-dettaglio.jpg", name: "Posa dei listelli, riferimento illustrativo" },
@@ -751,7 +751,7 @@ export const facciataPuliziaContent: TetEditorialContent = {
   title: "La facciata pulita.\nProtetta nel tempo.",
   subtitle: "Pulizia e protezione delle facciate: rimozione di sporco e depositi, poi un trattamento protettivo.",
   eyebrow: "PULIZIA E PROTEZIONE",
-  cover: "/module-art/facciate.jpg",
+  cover: "/pdf-stock/edizioni/pulizia.jpg",
   closingPhoto: "/pdf-stock/comune/pulizia-consegna.jpg",
   images: [
     { url: "/module-art/facciate-tinteggiatura-dettaglio.jpg", name: "Pulizia della facciata, riferimento illustrativo" },

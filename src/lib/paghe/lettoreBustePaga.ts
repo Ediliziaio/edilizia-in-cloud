@@ -738,3 +738,30 @@ export function leggiF24(facciate: { righe: string[]; indice: number }[]): Lettu
     totaleDebiti, totaleCrediti, saldoFinale, quadra, avvisi,
   };
 }
+
+/** Riquadri Ranocchi in centesimi. Pubblica solo una scomposizione che spiega il residuo esatto. */
+export function dettaglioTrattenute(righe: string[], residuo: number) {
+  const etichette = righe.map(compatta);
+  const a = etichette.findIndex(x => x.endsWith("TOT.ADDIZIONALI"));
+  const t = etichette.findIndex(x => x.endsWith("TRATTENUTEDAVOCIARROTOND.PREC.ALTRETRATTENUTE"));
+  const n = etichette.findIndex(x => x.endsWith("ARROTOND.ATT.NETTO"));
+  if (a < 0 || t <= a || n <= t || !Number.isSafeInteger(residuo)) return null;
+  const valori = (da: number, fino: number) => {
+    for (const r of righe.slice(da + 1, fino)) {
+      if (/[a-zA-Z-]/.test(r)) continue;
+      const celle = r.split("|").map(x => x.trim());
+      const giorno = celle.findIndex(x => /^\d{1,2}$/.test(x));
+      const importi = (giorno < 0 ? celle : celle.slice(0, giorno)).filter(x => /^\d[\d.]*,\d{2}$/.test(x));
+      if (importi.length) return importi.map(x => Math.round(numeroIT(x) * 100));
+    }
+    return [];
+  };
+  const trat = valori(t,n), netto = valori(n,n+3);
+  const addizionali = valori(a,t).at(-1) ?? 0;
+  if (trat.length < 2 || trat.length > 3 || netto.length < 2 || netto.length > 3) return null;
+  const voci = trat[0], precedente = trat.length === 3 ? trat[1] : 0;
+  const attuale = netto[netto.length - 2];
+  if (precedente >= 100 || attuale >= 100 || voci + precedente !== trat.at(-1) ||
+      voci + precedente - attuale + addizionali !== residuo) return null;
+  return { voci, precedente, attuale, addizionali };
+}

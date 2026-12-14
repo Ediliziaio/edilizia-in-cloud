@@ -2,6 +2,7 @@
 // Dal database al piano economico, senza fidarsi della forma: righe di
 // generale_piano_versioni / generale_piano_voci / generale_fotografie, la risposta di
 // commessa_generale_piano_reale e, se il modulo Unità c'è già, unita_immobiliari.
+import { prezzoCorrente } from "./unita";
 import { isCategoriaPiano, type TipoVoce } from "@/lib/orders/generali/pianoCategorie";
 import type { DatiUnita, Incasso, RigaReale, ScadenzaIncassoPiano, VocePiano } from "@/lib/orders/generali/pianoConti";
 import { closed as scadenzaChiusa } from "@/lib/finance/forecastLedger";
@@ -9,7 +10,9 @@ import { MOVIMENTO_PREVISTO } from "./movimentiFonti";
 
 export type StatoVersione = "bozza" | "approvata" | "superata";
 
+import type { Metodo } from "./verificaMargini";
 export interface VersionePiano {
+  criteri?: Record<string,Metodo>;
   id: string;
   numero: number;
   stato: StatoVersione;
@@ -73,6 +76,8 @@ export function leggiVersioni(data: unknown): VersionePiano[] {
     .filter((r) => typeof r.id === "string")
     .map((r): VersionePiano => ({
       id: r.id as string,
+      ...(r.criteri_residui && typeof r.criteri_residui === "object" && !Array.isArray(r.criteri_residui)
+        ? {criteri: r.criteri_residui as Record<string,Metodo>} : {}),
       numero: numero(r.numero) ?? 0,
       stato: r.stato === "approvata" || r.stato === "superata" ? r.stato : "bozza",
       nota: testo(r.nota),
@@ -211,6 +216,9 @@ export function leggiUnita(data: unknown): Map<string, DatiUnita> {
     const incassiIds = righe(r.movimenti).flatMap(m => typeof m.id === "string" ? [m.id] : []);
     // Una figlia con più righe (non dovrebbe: è 1:1) somma i suoi valori.
     mappa.set(chiave, {
+      ...("prezzo_listino" in r ? { prezzoCorrente: prezzoCorrente({
+        listino: numero(r.prezzo_listino), trattato: numero(r.prezzo_trattato), rogito: numero(r.prezzo_rogito),
+      }) } : {}),
       mq: mq === null ? prima?.mq ?? null : (prima?.mq ?? 0) + mq,
       millesimi: millesimi === null ? prima?.millesimi ?? null : (prima?.millesimi ?? 0) + millesimi,
       ...(meseRogito ? { meseRogito } : {}),

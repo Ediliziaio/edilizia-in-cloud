@@ -4044,5 +4044,8 @@ const dizionario: Dizionario = {
   "Pagamenti delle unità": "Pagos de las unidades",
   "In cassa": "En caja",
   "Apri unità": "Abrir unidad",
+  "La provincia del cliente non comparirà nell’XML. Inserisci la sigla di due lettere prima dell’invio.": "La provincia del cliente no aparecerá en el XML. Introduce el código de dos letras antes del envío.",
+  "Rata a zero. Verifica gli importi.": "Cuota a cero. Revisa los importes.",
+  "Ripartisci in parti uguali": "Repartir en partes iguales",
 };
 export default dizionario;

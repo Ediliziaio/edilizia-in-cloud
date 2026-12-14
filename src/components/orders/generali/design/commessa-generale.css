@@ -1878,3 +1878,49 @@ button.generale-dati-salto:focus-visible {
   .generale-documenti .generale-registro-strumenti input,
   .generale-design .generale-periodo-mobile .generale-registro-periodo input { font-size: 16px; }
 }
+
+/* Unità e vendite. Un unico piano di scorrimento per testa, righe e totali.
+   Le celle ferme devono coprire interamente il contenuto che passa sotto. */
+.unita-scorrimento {
+  isolation: isolate;
+  max-height: max(320px, 68vh);
+  scroll-padding: 44px 12px 8px 140px;
+}
+table.unita-griglia {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+table.unita-griglia .unita-fissa {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  box-shadow: 1px 0 hsl(var(--border));
+  border-radius: 0;
+}
+.generale-design table.unita-griglia thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: hsl(var(--card));
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  padding-block: 11px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.generale-design table.unita-griglia thead th.unita-fissa { z-index: 3; }
+.generale-design table.unita-griglia .unita-riga td {
+  height: 44px;
+  padding-block: 5px;
+  background: hsl(var(--card));
+  border-bottom: 1px solid hsl(var(--border));
+}
+.generale-design table.unita-griglia .unita-riga:is(:hover, :focus-within) td {
+  background: hsl(var(--muted));
+}
+.generale-design table.unita-griglia tfoot td {
+  padding-block: 11px;
+  background: hsl(var(--muted));
+}
+@media print {
+  .unita-scorrimento { max-height: none; overflow: visible; }
+}

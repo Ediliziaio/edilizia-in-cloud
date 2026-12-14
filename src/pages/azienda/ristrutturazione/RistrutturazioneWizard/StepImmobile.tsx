@@ -1,3 +1,5 @@
+import { specializzazione } from "@/lib/moduli-vendita/settori";
+import { isSport } from "@/lib/moduli-vendita/sportCatalog";
 /**
  * StepImmobile — dati dell'immobile + tipo intervento.
  * L'indirizzo dei lavori (via, città, CAP, provincia) sta nel passo Cliente.
@@ -73,6 +75,8 @@ export default function StepImmobile({ form, onChange, model }: Props) {
   const tr = useT();
   const isMobile = useIsMobile();
   // Stima superfici da vani (puro, nessuno stato): pavimenti/soffitti/pareti/tinteggiature.
+  const spec = specializzazione(model?.id);
+  const sport = isSport(model?.id);
   const superfici = form.immobile_superficie_mq != null && form.immobile_superficie_mq > 0
     ? stimaSuperficiVani(form.immobile_superficie_mq, form.altezza_media_m ?? 2.7, form.numero_vani ?? 1)
     : null;
@@ -86,9 +90,9 @@ export default function StepImmobile({ form, onChange, model }: Props) {
             <Home className="h-4 w-4" />
           </div>
           <div>
-            <h2 className="text-sm font-semibold text-slate-900">{tr("Immobile")}</h2>
+            <h2 className="text-sm font-semibold text-slate-900">{spec ? spec.area.title : sport ? tr("Impianto sportivo") : tr("Immobile")}</h2>
             <p className="text-[11px] text-muted-foreground max-sm:hidden">
-              {tr("Dati dell'immobile e tipo di intervento.")}
+              {spec ? spec.area.summary : sport ? tr("Dati del sito e attività previste.") : tr("Dati dell'immobile e tipo di intervento.")}
             </p>
           </div>
         </div>
@@ -111,9 +115,13 @@ export default function StepImmobile({ form, onChange, model }: Props) {
           </Select>}
         </div>
 
-        {/* Immobile */}
+        {spec ? <div className="rounded-lg border p-4 text-sm space-y-2">
+          <p className="font-semibold">{spec.focus}</p>
+          <p>{spec.area.survey}.</p>
+          <p>{spec.area.start} · {spec.area.end}</p>
+        </div> : <>
         <div className="grid grid-cols-12 gap-3">
-          <div className="col-span-7 sm:col-span-6">
+          {sport ? <div className="col-span-7 sm:col-span-6"><Label>{tr("Destinazione")}</Label><p>{tr("Impianto sportivo")}</p></div> : <div className="col-span-7 sm:col-span-6">
             <Label className="text-xs">{tr("Tipo immobile")}</Label>
             <Select
               value={form.immobile_tipo ?? ""}
@@ -128,7 +136,7 @@ export default function StepImmobile({ form, onChange, model }: Props) {
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </div>}
           <div className="col-span-5 sm:col-span-6">
             <Label className="text-xs">{tr("Superficie (mq)")}</Label>
             <Input
@@ -170,7 +178,7 @@ export default function StepImmobile({ form, onChange, model }: Props) {
 
         {/* ─── Calcolatore superfici da vani ──────────────────────────────────── */}
         {/* Telefono: niente riquadro né titolo, i campi stanno col resto del modulo. */}
-        <div className="rounded-xl border border-orange-100 bg-orange-50/40 p-3 space-y-3 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
+        {!sport && <div className="rounded-xl border border-orange-100 bg-orange-50/40 p-3 space-y-3 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
           <div className="flex flex-wrap items-center gap-1.5 max-sm:hidden">
             <Calculator className="h-3.5 w-3.5 text-orange-600" />
             <span className="text-xs font-semibold text-slate-800">{tr("Calcolatore superfici")}</span>
@@ -209,19 +217,20 @@ export default function StepImmobile({ form, onChange, model }: Props) {
               )}
             </div>
           </div>
-        </div>
+        </div>}
 
+        </>}
         {/* Vincoli / note */}
         <div>
           <Label className="text-xs">{tr("Vincoli e note")}</Label>
           <Textarea
             value={form.note ?? ""}
             onChange={(e) => onChange("note", e.target.value || null)}
-            placeholder={isMobile ? tr("Vincoli, accessi, orari…") : tr("Es. immobile in zona vincolata, condominio con orari cantiere, accesso difficoltoso…")}
+            placeholder={spec ? spec.focus : sport || isMobile ? tr("Vincoli, accessi, orari…") : tr("Es. immobile in zona vincolata, condominio con orari cantiere, accesso difficoltoso…")}
             className="min-h-20 text-sm max-sm:min-h-16"
           />
           <p className="text-[10px] text-muted-foreground mt-0.5 max-sm:hidden">
-            {tr("Vincoli edilizi/condominiali e annotazioni utili per il preventivo.")}
+            {spec ? spec.area.extra + " — indicare se richiesti." : sport ? tr("Indica eventuali attività sportive da coordinare.") : tr("Vincoli edilizi/condominiali e annotazioni utili per il preventivo.")}
           </p>
         </div>
       </CardContent>

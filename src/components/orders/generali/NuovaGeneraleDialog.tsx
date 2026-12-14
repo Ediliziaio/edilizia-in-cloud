@@ -67,6 +67,7 @@ function Modulo({ onOpenChange, modelli, iniziale, crea }: Omit<Props, "open"> &
   const puoFarePiano = !!permessi.canViewMargins || !!permessi.isAdmin;
   // La tipologia decide i campi: si sceglie per prima, senza preselezione (se ce n'è più d'una).
   const [modello, setModello] = useState<ModelloGenerale | null>(iniziale ?? (modelli.length === 1 ? modelli[0] : null));
+  const [codice, setCodice] = useState("");
   const [nome, setNome] = useState("");
   const [clienteId, setClienteId] = useState<string | null>(null);
   const [valoreTesto, setValoreTesto] = useState("");
@@ -140,7 +141,7 @@ function Modulo({ onOpenChange, modelli, iniziale, crea }: Omit<Props, "open"> &
     if (!modello || !puoCreare) return;
     crea.mutate(
       {
-        nuova: { modello, nome: nome.trim(), clienteId, valore },
+        nuova: { modello, ...(codice.trim() ? { codice: codice.trim() } : {}), nome: nome.trim(), clienteId, valore },
         unita: unitaDiPartenza(quante ?? 0),
         voci: conVociTipiche ? vociIniziali() : null,
         dati: datiIniziali(),
@@ -210,11 +211,15 @@ function Modulo({ onOpenChange, modelli, iniziale, crea }: Omit<Props, "open"> &
           </div>
 
           <div className="space-y-1.5">
+            <Label htmlFor="generale-codice">{tr("Codice commessa")}</Label>
+            <Input id="generale-codice" value={codice} onChange={(e) => setCodice(e.target.value)} placeholder={tr("Automatico se lasciato vuoto")} />
+          </div>
+          <div className="space-y-1.5">
             <Label htmlFor="generale-cliente">
               {def ? tr(def.cliente.etichetta) : tr("Cliente")} {!appalto && <span className="font-normal text-muted-foreground">{tr("(facoltativo)")}</span>}
             </Label>
             <ScegliCliente id="generale-cliente" valore={clienteId} onCambia={setClienteId} consentiNuovo />
-            {conUnita && <p className="text-xs text-muted-foreground">{tr("È un riferimento dell'anagrafica clienti. La commessa e i documenti appartengono all'azienda attiva nel gestionale.")}</p>}
+            {conUnita && <p className="text-xs text-muted-foreground">{tr("Per un’operazione interna puoi lasciare vuoto questo campo. La commessa e i documenti appartengono all'azienda attiva nel gestionale.")}</p>}
             {senzaCommittente && <p className="text-xs text-muted-foreground">{tr("Scegli il committente, o crealo con «Nuovo» se non è in anagrafica: senza, il contratto e le fatture non hanno a chi andare.")}</p>}
           </div>
 

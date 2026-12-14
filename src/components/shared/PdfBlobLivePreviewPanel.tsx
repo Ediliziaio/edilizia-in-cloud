@@ -1,3 +1,4 @@
+import { VerificaPagine } from "./VerificaPagine";
 import { useDocumentoAffiancato } from "./contestoConfrontoDocumenti";
 /**
  * PdfBlobLivePreviewPanel — pannello anteprima PDF LIVE persistente, condiviso da
@@ -43,6 +44,7 @@ type PdfDocumentHandle = SectionDestinationDocument & {
 };
 
 type PdfPageHandle = {
+  getTextContent?:()=>Promise<{items:readonly unknown[]}>;
   getViewport: (options: { scale: number }) => { width: number; height: number };
   render: (options: {
     canvasContext: CanvasRenderingContext2D;
@@ -180,6 +182,7 @@ export function PdfBlobLivePreviewPanel({
   const isMobile = useIsMobile();
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [paintedUrl, setPaintedUrl] = useState<string | null>(null);
+  const [modoVista,setModoVista]=useState("pdf");
   const [pageCount, setPageCount] = useState(0);
   const [renderNonce, setRenderNonce] = useState(0);
   const affiancato = useDocumentoAffiancato();
@@ -194,6 +197,7 @@ export function PdfBlobLivePreviewPanel({
   const [sectionStatus, setSectionStatus] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const pdfDocRef = useRef<PdfDocumentHandle | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<PdfDocumentHandle | null>(null);
   const documentUrlRef = useRef<string | null>(null);
   const renderTokenRef = useRef(0);
   const navigationTokenRef = useRef(0);
@@ -262,6 +266,7 @@ export function PdfBlobLivePreviewPanel({
         // Capture before React removes any pages from a shorter next document.
         if (containerRef.current) pendingPositionRef.current = containerRef.current.clientWidth > 0
           ? capturePosition(containerRef.current) : lastVisiblePositionRef.current;
+        setPreviewDoc(doc as PdfDocumentHandle);
         setPageCount(doc.numPages);
         setRenderNonce((value) => value + 1);
       } catch (err) {
@@ -485,9 +490,13 @@ export function PdfBlobLivePreviewPanel({
       </div>
       {sectionStatus && (activeDestination || edileEditorDestinations(activeSection).length > 0) && <p role="status" className="shrink-0 border-b px-3 py-1 text-[10px] text-muted-foreground">{sectionStatus}</p>}
       </ComandiDocumento>
+      {activeSection && <VerificaPagine url={url} container={containerRef} doc={previewReady ? previewDoc : null} pronto={previewReady}
+        revision={layoutRevision} modo={modoVista} onModo={setModoVista}
+        vai={page=>{const el=containerRef.current;if(el)restorePosition(el,{page,fraction:0,left:0,top:0},pageCount,pageInset);}}/>}
       <div data-confronto-superficie={affiancato ? true : undefined} data-pdf-page-inset={fitWholePage ? pageInset : undefined}
         className={affiancato ? "relative min-h-0 flex-1 overflow-auto rounded border bg-slate-100 p-2" : "relative flex-1 min-h-0 overflow-auto bg-muted/40"}
-        style={fitWholePage ? { overflowAnchor: "none", ...(wholePage ? { scrollSnapType: "y mandatory", scrollPaddingBlockStart: pageInset } : {}) } : undefined}
+        style={{...(fitWholePage ? { overflowAnchor: "none", ...(wholePage ? { scrollSnapType: "y mandatory", scrollPaddingBlockStart: pageInset } : {}) } : {}),
+          ...(modoVista==="mobile"?{width:360,maxWidth:"100%",alignSelf:"center"}:{}),filter:modoVista==="grigio"?"grayscale(1)":undefined}}
         ref={containerRef} data-pdf-scroll-container onScroll={() => {
         const container = containerRef.current;
         if (container && container.clientWidth > 24) lastVisiblePositionRef.current = capturePosition(container);

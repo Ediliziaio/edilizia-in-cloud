@@ -22,7 +22,7 @@ export type QuickFilter = "all" | "active" | "urgent" | "overdue" | "thisWeek" |
 
 const PAGE_SIZE = 50;
 
-export function useWarehouseData() {
+export function useWarehouseData(canViewCosts = false) {
   const { effectiveCompany } = useAuth();
   const queryClient = useQueryClient();
   const companyId = effectiveCompany?.id;
@@ -37,22 +37,16 @@ export function useWarehouseData() {
     cerca: "", stato: "all", ordine: "all", fornitore: "all", sezione: "all",
     lotto: "all", rapido: "active",
   });
+  const { imposta } = filtriUrl;
   const searchQuery = filtriUrl.valori.cerca;
-  const setSearchQuery = (v: string) => filtriUrl.imposta("cerca", v);
   const statusFilter = filtriUrl.valori.stato;
-  const setStatusFilter = (v: string) => filtriUrl.imposta("stato", v);
   const orderFilter = filtriUrl.valori.ordine;
-  const setOrderFilter = (v: string) => filtriUrl.imposta("ordine", v);
   const supplierFilter = filtriUrl.valori.fornitore;
-  const setSupplierFilter = (v: string) => filtriUrl.imposta("fornitore", v);
   const sectionFilter = filtriUrl.valori.sezione;
-  const setSectionFilter = (v: string) => filtriUrl.imposta("sezione", v);
   const [warehouseChoice, setWarehouseFilter] = useState<{ companyId: string | undefined; id: string | null } | null>(null);
   const lottoFilter = filtriUrl.valori.lotto;
-  const setLottoFilter = (v: string) => filtriUrl.imposta("lotto", v);
   const [groupBy, setGroupBy] = useState<GroupBy>("order");
   const quickFilter = filtriUrl.valori.rapido as QuickFilter;
-  const setQuickFilter = (v: QuickFilter) => filtriUrl.imposta("rapido", v);
   const [page, setPage] = useState(0);
 
   // Pre-selezione automatica del magazzino quando l'utente ha esattamente
@@ -64,14 +58,14 @@ export function useWarehouseData() {
     : visibleWarehouses.length === 1 ? visibleWarehouses[0].id : null;
 
   // Reset page when filters change
-  const setSearchQueryWithReset = useCallback((v: string) => { setSearchQuery(v); setPage(0); }, []);
-  const setStatusFilterWithReset = useCallback((v: string) => { setStatusFilter(v); setPage(0); }, []);
-  const setOrderFilterWithReset = useCallback((v: string) => { setOrderFilter(v); setPage(0); }, []);
-  const setSupplierFilterWithReset = useCallback((v: string) => { setSupplierFilter(v); setPage(0); }, []);
-  const setSectionFilterWithReset = useCallback((v: string) => { setSectionFilter(v); setPage(0); }, []);
+  const setSearchQueryWithReset = useCallback((v: string) => { imposta("cerca", v); setPage(0); }, [imposta]);
+  const setStatusFilterWithReset = useCallback((v: string) => { imposta("stato", v); setPage(0); }, [imposta]);
+  const setOrderFilterWithReset = useCallback((v: string) => { imposta("ordine", v); setPage(0); }, [imposta]);
+  const setSupplierFilterWithReset = useCallback((v: string) => { imposta("fornitore", v); setPage(0); }, [imposta]);
+  const setSectionFilterWithReset = useCallback((v: string) => { imposta("sezione", v); setPage(0); }, [imposta]);
   const setWarehouseFilterWithReset = useCallback((v: string | null) => { setWarehouseFilter({companyId,id:v}); setPage(0); }, [companyId]);
-  const setQuickFilterWithReset = useCallback((v: QuickFilter) => { setQuickFilter(v); setPage(0); }, []);
-  const setLottoFilterWithReset = useCallback((v: string) => { setLottoFilter(v); setPage(0); }, []);
+  const setQuickFilterWithReset = useCallback((v: QuickFilter) => { imposta("rapido", v); setPage(0); }, [imposta]);
+  const setLottoFilterWithReset = useCallback((v: string) => { imposta("lotto", v); setPage(0); }, [imposta]);
 
   // Fetch suppliers
   const {
@@ -128,7 +122,7 @@ export function useWarehouseData() {
 
   // Fetch stock items for matching
   const { data: stockItems = [], isLoading: isStockLoading, isError: isStockError, refetch: refetchStock } = useQuery({
-    queryKey: queryKeys.warehouse.stockNames(companyId),
+    queryKey: [...queryKeys.warehouse.stockNames(companyId), canViewCosts],
     queryFn: async () => {
       if (!companyId) return [];
       type Riga = {
@@ -140,7 +134,7 @@ export function useWarehouseData() {
       return readAllOrderRows<Riga>((da, a) => supabase
         .from("warehouse_stock")
         // IVA, zona e codici servono all'esportazione dell'inventario: senza, quelle colonne uscivano vuote
-        .select("id, name, quantity, unit_cost, min_stock_level, supplier_id, warehouse_id, vat_rate, section_id, barcode, internal_code")
+        .select(canViewCosts ? "id, name, quantity, unit_cost, min_stock_level, supplier_id, warehouse_id, vat_rate, section_id, barcode, internal_code" : "id, name, quantity, min_stock_level, supplier_id, warehouse_id, section_id, barcode, internal_code")
         .eq("company_id", companyId)
         .order("name")
         .order("id")
@@ -194,7 +188,7 @@ export function useWarehouseData() {
     isError: isErrorItems,
     refetch: refetchItems,
   } = useQuery({
-    queryKey: [...queryKeys.warehouse.items(companyId, searchQuery, statusFilter, orderFilter, supplierFilter, sectionFilter, quickFilter, page, warehouseFilter), lottoFilter],
+    queryKey: [...queryKeys.warehouse.items(companyId, searchQuery, statusFilter, orderFilter, supplierFilter, sectionFilter, quickFilter, page, warehouseFilter), lottoFilter, canViewCosts],
     queryFn: async () => {
       if (!companyId) return { items: [] as WarehouseItem[], totalCount: 0 };
 
@@ -207,7 +201,7 @@ export function useWarehouseData() {
           quantity,
           status,
           supplier_id,
-          purchase_price,
+          ${canViewCosts ? "purchase_price," : ""}
           notes,
           updated_at,
           section_id,
@@ -345,53 +339,55 @@ export function useWarehouseData() {
   const totalCount = queryResult?.totalCount ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
-  const { data: purchaseItems = [] } = useQuery({
-    queryKey: ["warehouse-purchase-items", companyId, warehouseFilter],
+  const { data: purchaseItems = [], isLoading: loadingPurchases, isError: purchaseError, refetch: reloadPurchases } = useQuery({
+    queryKey: ["warehouse-purchase-items", companyId, warehouseFilter, canViewCosts],
     queryFn: async () => {
       if (!companyId) return [] as WarehouseItem[];
 
-      let query = supabase
-        .from("order_items")
-        .select(`
-          id,
-          name,
-          description,
-          quantity,
-          status,
-          supplier_id,
-          purchase_price,
-          notes,
-          updated_at,
-          section_id,
-          destination_warehouse_id,
-          fulfillment_status,
-          stock_item_id,
-          unita_misura,
-          warehouse_reserved_quantity,
-          order:orders!inner(
+      return readAllOrderRows<WarehouseItem>((da, a) => {
+        let query = supabase
+          .from("order_items")
+          .select(`
             id,
-            order_code,
-            expected_date,
-            work_start_date,
-            work_end_date,
-            warehouse_arrival_date,
-            company_id,
-            current_status_id,
-            customer:profiles!orders_customer_id_fkey(first_name, last_name)
-          )
-        `)
-        .eq("order.company_id", companyId)
-        .in("status", ["da_ordinare", "ordinato", "in_arrivo", "in_magazzino"])
-        .order("created_at", { ascending: false })
-        .limit(500);
+            name,
+            description,
+            quantity,
+            status,
+            supplier_id,
+            ${canViewCosts ? "purchase_price," : ""}
+            notes,
+            updated_at,
+            section_id,
+            destination_warehouse_id,
+            fulfillment_status,
+            stock_item_id,
+            unita_misura,
+            warehouse_reserved_quantity,
+            order:orders!inner(
+              id,
+              order_code,
+              expected_date,
+              work_start_date,
+              work_end_date,
+              warehouse_arrival_date,
+              company_id,
+              current_status_id,
+              deleted_at,
+              customer:profiles!orders_customer_id_fkey(first_name, last_name)
+            )
+          `)
+          .eq("order.company_id", companyId)
+          .is("order.deleted_at", null)
+          .in("status", ["da_ordinare", "ordinato", "in_arrivo", "in_magazzino"])
+          .order("created_at", { ascending: false })
+          .order("id");
 
-      if (warehouseFilter) {
-        query = query.eq("destination_warehouse_id", warehouseFilter);
-      }
+        if (warehouseFilter) {
+          query = query.eq("destination_warehouse_id", warehouseFilter);
+        }
 
-      const { data, error } = await query;
-      if (error) throw error;
-      return (data || []) as unknown as WarehouseItem[];
+        return query.range(da, a) as unknown as PromiseLike<{ data: WarehouseItem[] | null; error: unknown }>;
+      });
     },
     enabled: !!companyId,
     staleTime: 5 * 60 * 1000,
@@ -645,13 +641,7 @@ export function useWarehouseData() {
   };
 
   const clearFilters = () => {
-    setSearchQuery("");
-    setStatusFilter("all");
-    setOrderFilter("all");
-    setSupplierFilter("all");
-    setSectionFilter("all");
-    setQuickFilter("all");
-    setLottoFilter("all");
+    filtriUrl.impostaPiu({ cerca: "", stato: "all", ordine: "all", fornitore: "all", sezione: "all", rapido: "all", lotto: "all" });
     setPage(0);
   };
 
@@ -714,7 +704,7 @@ export function useWarehouseData() {
     items,
     filteredItems,
     filteredGroups,
-    purchaseItems,
+    purchaseItems, loadingPurchases, purchaseError, reloadPurchases,
     suppliers,
     stockItems,
     isStockLoading,

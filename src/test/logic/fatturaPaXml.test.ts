@@ -310,3 +310,14 @@ describe("voce senza importo", () => {
     expect(testi(d, "PrezzoUnitario")).toEqual(["100.00", "0.00"]);
   });
 });
+
+it("ricava ABI e CAB solo dal conto italiano valido della rata", () => {
+  const conto = (iban: string) => fattura([riga("Servizio", 1, 100, "22")], {}, {
+    scadenze_pagamento: [{ importo: 122, iban }],
+  });
+  const xml = conto("IT60 X05428 11101 000000123456");
+  expect(xml.querySelector("ABI")?.textContent).toBe("05428");
+  expect(xml.querySelector("CAB")?.textContent).toBe("11101");
+  expect(conto("IT00X0542811101000000123456").querySelector("ABI")).toBeNull();
+  expect(conto("DE89370400440532013000").querySelector("CAB")).toBeNull();
+});

@@ -179,7 +179,7 @@ export function ClientiMarketingPanel({ mese, meseOggi, oggi, periodo, onPeriodo
         else void entra(c.company_id);
         break;
       }
-      case "promemoria": navigate("/admin/attivita"); break;
+      case "promemoria": navigate("/admin/attivita?tab=oggi"); break;
       default: void entra(c.company_id);
     }
   };

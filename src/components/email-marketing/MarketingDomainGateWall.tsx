@@ -1,3 +1,4 @@
+import { useIsPlatformCrm } from "@/hooks/useIsPlatformCrm";
 /**
  * MarketingDomainGateWall — muro mostrato al posto dell'Email Marketing
  * quando l'azienda non ha ancora un dominio email proprio verificato.
@@ -16,6 +17,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 export function MarketingDomainGateWall() {
   const t = useT();
   const navigate = useNavigate();
+  const platform = useIsPlatformCrm();
   const isMobile = useIsMobile();
 
   // Telefono: il dominio (record DNS dal pannello del registrar) si collega da
@@ -73,7 +75,7 @@ export function MarketingDomainGateWall() {
             <Button
               size="lg"
               className="gap-2"
-              onClick={() => navigate("/azienda/impostazioni/dominio-email")}
+              onClick={() => navigate(platform ? "/admin/impostazioni/email?scheda=dominio" : "/azienda/impostazioni/dominio-email")}
             >
               {t("Configura il dominio email")}
               <ArrowRight className="h-4 w-4" />

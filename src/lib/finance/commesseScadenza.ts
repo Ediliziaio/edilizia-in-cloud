@@ -5,10 +5,12 @@ import { readAllPages } from "@/lib/personale/readAllPages";
 import { notaLeggibile } from "./dettaglioScadenza";
 
 export const commesseScadenza = (s: Pick<Scadenza, "commesse" | "orders">) =>
-  s.commesse?.map(c => c.codice).join(" · ") || s.orders?.order_code || "";
+  s.commesse?.map(c => c.nome && c.nome !== c.codice ? `${c.nome} · ${c.codice}` : c.codice).join(" · ") || s.orders?.order_code || "";
 
 /** Le commesse del costo valgono anche sulle rate che non hanno order_id. Mai una richiesta per riga. */
 export async function completaCommesseScadenze(companyId: string, righe: Scadenza[]): Promise<Scadenza[]> {
+  const nomi = new Map(righe.flatMap(s => s.order_id && s.orders
+    ? [[s.order_id, s.orders.description?.trim() || s.orders.indirizzo_lavori?.trim() || null] as const] : []));
   const codici = new Map(righe.flatMap(s => s.order_id && s.orders?.order_code ? [[s.order_id, s.orders.order_code] as const] : []));
   const ids = (s: Scadenza) => {
     const quote = quoteDelCosto(s.company_costs);
@@ -16,11 +18,14 @@ export async function completaCommesseScadenze(companyId: string, righe: Scadenz
   };
   const mancanti = [...new Set(righe.flatMap(ids))].filter(id => !codici.has(id));
   for (let i = 0; i < mancanti.length; i += 100) {
-    const ordini = await readAllPages((from, to) => supabase.from("orders").select("id, order_code")
+    const ordini = await readAllPages((from, to) => supabase.from("orders").select("id, order_code, description, indirizzo_lavori")
       .eq("company_id", companyId).in("id", mancanti.slice(i, i + 100)).order("id").range(from, to));
-    for (const o of ordini) if (o.order_code) codici.set(o.id, o.order_code);
+    for (const o of ordini) {
+      if (o.order_code) codici.set(o.id, o.order_code);
+      nomi.set(o.id, o.description?.trim() || o.indirizzo_lavori?.trim() || null);
+    }
   }
-  return righe.map(s => ({ ...s, commesse: ids(s).map(id => ({ id, codice: codici.get(id) || "Commessa non disponibile" })) }));
+  return righe.map(s => ({ ...s, commesse: ids(s).map(id => ({ id, nome: nomi.get(id), codice: codici.get(id) || "Commessa non disponibile" })) }));
 }
 
 /** Note della scadenza, del costo e delle fatture ricevute, incluse le fatture che condividono il costo. */
@@ -53,7 +58,7 @@ export async function completaPerEsportazione(companyId: string, righe: Scadenza
       if (f.company_cost_id && f.numero_fattura) numeri.set(f.company_cost_id, [...new Set([...(numeri.get(f.company_cost_id) ?? []), f.numero_fattura])]);
     }
   }
-  const ordini = [...new Set(righe.flatMap(s => s.commesse?.map(c => c.id) ?? []))];
+  const ordini = [...new Set(righe.flatMap(s => s.commesse?.filter(c => c.nome === undefined).map(c => c.id) ?? []))];
   const nomi = new Map<string, string>();
   for (let i = 0; i < ordini.length; i += 100) {
     const righeOrdini = await readAllPages((from, to) => supabase.from("orders").select("id, description, indirizzo_lavori")
@@ -62,7 +67,7 @@ export async function completaPerEsportazione(companyId: string, righe: Scadenza
   }
   return righe.map(s => ({
     ...s,
-    commesse: s.commesse?.map(c => ({ ...c, nome: nomi.get(c.id) ?? null })),
+    commesse: s.commesse?.map(c => ({ ...c, nome: c.nome ?? nomi.get(c.id) ?? null })),
     numero_fattura_ricevuta: s.cost_id ? (numeri.get(s.cost_id) ?? []).join(", ") || null : null,
   }));
 }

@@ -9,18 +9,10 @@ import { DIREZIONI_SYNC, direzioneDaModo, modoDaDirezione, type DirezioneSync } 
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-/**
- * Preferenze del collegamento con Google Calendar.
- *
- * 09/10/2026: due comandi sono usciti perché nessun codice li leggeva. «Crea contatti dagli invitati Google»
- * (`create_contacts_from_guests`) non creava nessun contatto; «Mostra gli eventi Google come "Occupato"»
- * (`event_privacy`) prometteva ai colleghi un "Occupato" che non c'è: `google-calendar-sync` salva il titolo vero
- * di ogni evento e i colleghi lo leggono. Le colonne restano dov'erano, il salvataggio non le tocca più, e al
- * posto dell'interruttore c'è la riga che dice come stanno le cose.
- */
 interface SyncPrefsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  busyOnly?: boolean;
   syncMode: string;
   /** Direzione salvata nelle preferenze utente: se manca si deduce da syncMode. */
   direzione?: DirezioneSync | null;
@@ -55,6 +47,7 @@ function ContenutoPreferenze({
   onOpenChange,
   syncMode,
   direzione,
+  busyOnly,
   importGoogleEvents,
   allowTwoWay,
   allowGoogleToImport,
@@ -117,7 +110,7 @@ function ContenutoPreferenze({
             })}
           </div>
 
-          {importaDaGoogle && allowGoogleToImport && (
+          {importaDaGoogle && !busyOnly && allowGoogleToImport && (
             <div className="flex items-start justify-between gap-4 border-l-2 border-primary/20 pl-4">
               <Label htmlFor="import-events" className="cursor-pointer text-sm leading-snug">
                 {t("Importa tutti gli eventi di Google come appuntamenti")}
@@ -132,7 +125,7 @@ function ContenutoPreferenze({
           {/* Vale in ogni direzione: gli impegni personali entrano comunque come fasce occupate, col loro titolo. */}
           <p className="flex items-start gap-2 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
             <Eye className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            {t("Per ora i colleghi dell'azienda vedono il titolo degli eventi di Google nel calendario.")}
+            {busyOnly ? "Gli impegni occupati non mostrano il titolo. Gli appuntamenti CRM restano visibili." : t("Per ora i colleghi dell'azienda vedono il titolo degli eventi di Google nel calendario.")}
           </p>
         </div>
 
@@ -145,7 +138,7 @@ function ContenutoPreferenze({
               onSave({
                 sync_mode: modoDaDirezione(scelta),
                 sync_direction: scelta,
-                import_google_events_to_crm: importaDaGoogle ? importEvents : false,
+                import_google_events_to_crm: importaDaGoogle && !busyOnly ? importEvents : false,
               })
             }
             disabled={isSaving}

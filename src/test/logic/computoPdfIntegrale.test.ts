@@ -120,3 +120,20 @@ describe("impaginazione del computo integrale", () => {
     }
   });
 });
+
+it("sulla riga cliente riporta quantità e prezzo una sola volta e mantiene l'alternativa estesa", async () => {
+ const voci=vociDaBozza({...bozzaVuota(),voci:[{...voceVuota(),descrizione:"Infisso campione",prezzo:"17.23",misure:[{...misuraVuota(),formula:"2",descrizione:"Camera"}]}]});
+ for(const righeCompatte of [true,false]){
+ const pdf=await generaComputoPdf(voci,{titolo:"Computo",impaginazione:"editoriale",veste:vesteDalModello({...modelloComputoDiSerie(),righeCompatte})});
+ const out=pdf.output();
+ expect(out.includes("(SOMMANO) Tj")).toBe(!righeCompatte);
+ expect(out.match(/\(17,23\) Tj/g)).toHaveLength(1);
+ expect(out).toContain("(2,00) Tj");
+ expect(out).toContain("Camera");
+ }
+});
+it("rende navigabili le tre voci dell'indice nel PDF cliente",async()=>{
+ const voci=vociDaBozza({...bozzaVuota(),voci:Array.from({length:6},(_,k)=>({...voceVuota(),capitolo:"Zona "+Math.floor(k/2),descrizione:"Infisso "+k,prezzo:"20",misure:[{...misuraVuota(),formula:"2"}]}))});
+ const pdf=await generaComputoPdf(voci,{titolo:"Computo",impaginazione:"editoriale",veste:vesteDalModello(modelloComputoDiSerie())});
+ expect(pdf.output().match(/\/Subtype \/Link/g)).toHaveLength(3);
+});

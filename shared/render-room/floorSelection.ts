@@ -7,6 +7,7 @@ export interface ConfigPavimentoStanza {
   finitura?: string;
   dimensione?: string;
   effetto_visivo?: string;
+  effetto_scelto?: boolean;
   /** Essenza del legno (chiavi del render pavimento): vale solo se il pavimento è legno o effetto legno. */
   essenza_legno?: string;
   formato_piastrella?: string;

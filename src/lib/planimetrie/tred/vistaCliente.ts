@@ -173,3 +173,10 @@ export function preparaVistaCliente(sorgente: PiantaPer3D, opzioni: OpzioniVista
   const aspetto = Number.isFinite(opzioni.aspetto) && opzioni.aspetto > 0 ? opzioni.aspetto : 1;
   return { pianta, scena, telecamera: inquadratura(scena, alto, azimut, aspetto) };
 }
+
+/** Inquadra insieme gli ingombri delle alternative, senza fondere i rispettivi materiali. */
+export function cameraConfronto(scene: Scena3D[], tipo:"alto"|"spaccato", aspetto:number) {
+  const mesh=scene.flatMap(s=>s.mesh.filter(m=>m.id!=="terreno"));
+  if (!mesh.length || !(aspetto>0 && Number.isFinite(aspetto))) throw new Error("Nessuna geometria confrontabile.");
+  return inquadratura({...scene[0],mesh,limiti:limitiDi(mesh)},tipo==="alto",Math.PI/6,aspetto);
+}

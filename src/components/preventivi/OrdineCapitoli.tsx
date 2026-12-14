@@ -11,8 +11,9 @@
  * (vedi pagineEditor.ts): da qui la matita ci porta. Qui restano le pagine vostre e
  * le foto delle pagine che una sezione non ce l'hanno (il computo, il prezzo).
  */
+import { LibreriaStudio } from "./LibreriaStudio";
 import { useMemo, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Camera, Eye, EyeOff, FilePlus2, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { Copy, GripVertical, ArrowDown, ArrowUp, Camera, Eye, EyeOff, FilePlus2, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -63,15 +64,34 @@ export function OrdineCapitoli({ ordine, pagine, onOrdine, onPagine, campoFoto, 
 
   const salvaOrdine = (nuovo: VoceOrdine[]) => onOrdine(nuovo);
   const muovi = (chiave: string, verso: -1 | 1) => salvaOrdine(sposta(elenco, chiave, verso));
+  const [trascinata, trascina] = useState<string | null>(null);
+  const colloca = (dove: number) => {
+    const da = elenco.findIndex(v => v.chiave === trascinata);
+    trascina(null);
+    if (da < 1 || dove < 1 || da === dove) return;
+    let nuovo = elenco;
+    const verso = da < dove ? 1 : -1;
+    for (let n = da; n !== dove; n += verso) nuovo = sposta(nuovo, elenco[da].chiave, verso);
+    salvaOrdine(nuovo);
+  };
+  const duplica = (pagina: PaginaLibera, i: number) => {
+    const id = crypto.randomUUID().slice(0, 8);
+    const copia = { ...pagina, id, titolo: pagina.titolo + " · " + t("Copia") };
+    const ordineNuovo = [...elenco];
+    ordineNuovo.splice(i+1, 0, {chiave:chiaveLibera(id),visibile:elenco[i].visibile});
+    onPagine([...libere,copia]);
+    onOrdine(ordineNuovo);
+    setAperta(id);
+  };
   const alterna = (chiave: string) => {
     const visible = !elenco.find(item => item.chiave === chiave)?.visibile;
     if (onVisibilityChange) onVisibilityChange(chiave, visible);
     else salvaOrdine(elenco.map(v => v.chiave === chiave ? { ...v, visibile: visible } : v));
   };
 
-  const aggiungiPagina = () => {
-    const id = Math.random().toString(36).slice(2, 10);
-    const nuova: PaginaLibera = { id, occhiello: null, titolo: "La nostra *qualità*.", testoHtml: null, fotoUrl: null, didascalia: null };
+  const aggiungiPagina = (contenuto?: Omit<PaginaLibera,"id">) => {
+    const id = crypto.randomUUID().slice(0, 8);
+    const nuova: PaginaLibera = { id, occhiello: null, titolo: "La nostra *qualità*.", testoHtml: null, fotoUrl: null, didascalia: null, ...contenuto };
     const pagineNuove = [...libere, nuova];
     onPagine(pagineNuove);
     // L'ordine si salva subito con la pagina al suo posto (prima del prezzo).
@@ -116,8 +136,14 @@ export function OrdineCapitoli({ ordine, pagine, onOrdine, onPagine, campoFoto, 
           // solo per le pagine che una sezione non ce l'hanno (il computo, il prezzo).
           const chiaveFoto = settore && onBlocchi && !sezione?.foto ? (RIEMPIMENTI_EDILI as Record<string, ChiaveFotoPagina>)[v.chiave] : undefined;
           return (
-            <li key={v.chiave} className={cn("px-3 py-2", !v.visibile && "bg-muted/40")}>
+            <li key={v.chiave}
+              onDragOver={e=>{if(trascinata && spostabile) e.preventDefault();}}
+              onDrop={e=>{if(trascinata && spostabile){ e.preventDefault(); colloca(i); }}}
+              className={cn("px-3 py-2", trascinata===v.chiave && "opacity-50", !v.visibile && "bg-muted/40")}>
               <div className="flex items-center gap-2">
+                {spostabile && <span draggable title={t("Trascina per spostare")}
+                  onDragStart={e=>{e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",v.chiave);trascina(v.chiave);}}
+                  onDragEnd={()=>trascina(null)} className="hidden cursor-grab text-muted-foreground md:block"><GripVertical size={15}/></span>}
                 <span className="w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{i + 1}</span>
                 <div className="min-w-0 flex-1">
                   <p className={cn("truncate text-sm font-medium", !v.visibile && "text-muted-foreground line-through")}>
@@ -155,6 +181,9 @@ export function OrdineCapitoli({ ordine, pagine, onOrdine, onPagine, campoFoto, 
                   <>
                     <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setAperta(aperta === pagina.id ? null : pagina.id)} aria-label={t("Modifica {voce}", { voce: titolo })}>
                       <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button type="button" size="icon" variant="ghost" className="h-7 w-7" onClick={() => duplica(pagina,i)} aria-label={t("Duplica {voce}", {voce:titolo})}>
+                      <Copy className="h-3.5 w-3.5" />
                     </Button>
                     <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive" onClick={() => eliminaPagina(pagina.id)} aria-label={t("Elimina {voce}", { voce: titolo })}>
                       <Trash2 className="h-3.5 w-3.5" />
@@ -238,8 +267,9 @@ export function OrdineCapitoli({ ordine, pagine, onOrdine, onPagine, campoFoto, 
           </li>
         ) : null}
       </ol>
+      {typeof (blocchi as Record<string,unknown>|null)?.modulo_intervento==="string" && <LibreriaStudio aggiungi={aggiungiPagina}/>}
 
-      <Button size="sm" variant="outline" onClick={aggiungiPagina}>
+      <Button size="sm" variant="outline" onClick={()=>aggiungiPagina()}>
         <FilePlus2 className="mr-1.5 h-3.5 w-3.5" /> {t("Aggiungi una pagina vostra")}
       </Button>
     </div>

@@ -1,3 +1,4 @@
+import type {useTaskStatuses} from "@/hooks/useTaskStatuses";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { normalizzaTelefono } from "@/lib/sms-utils";
@@ -10,6 +11,7 @@ export type FishCallback = {
   title: string;
   notes: string | null;
   status: string;
+  assigned_to?: string | null;
   due_date: string | null;
 };
 
@@ -65,7 +67,7 @@ export function useFishCallbacks(
     refetchInterval: 20_000,
     queryFn: async (): Promise<FishCallbackTask[]> => {
       let query = supabase.from("tasks")
-        .select("id,fish_call_id,contact_id,title,notes,status,due_date,updated_at")
+        .select("id,fish_call_id,contact_id,title,notes,status,due_date,assigned_to,updated_at")
         .eq("company_id", companyId!)
         .not("fish_call_id", "is", null);
       if (filters.callId) query = query.eq("fish_call_id", filters.callId);
@@ -79,4 +81,9 @@ export function useFishCallbacks(
       return (data || []) as FishCallbackTask[];
     },
   });
+}
+
+export function closedCallbackStatuses(statuses:ReturnType<typeof useTaskStatuses>["statuses"]){
+  return [...new Set(["completata","completato","annullata","annullato",
+    ...statuses.filter(s=>s.stage==="done").map(s=>s.value)])];
 }

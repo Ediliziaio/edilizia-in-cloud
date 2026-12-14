@@ -1,3 +1,4 @@
+import { arrotondaCentesimi } from "@/lib/numberUtils";
 /**
  * La lista della spesa del magazzino (voci scritte a mano) e la sua tabella,
  * `acquisti_a_mano`. Prima stava in localStorage: qui le conversioni tra la
@@ -192,4 +193,18 @@ export function vociDalBrowser(grezzo: string | null, nuovoId: () => string): Ma
         completed: !!v.completed,
       };
     });
+}
+
+// Stessa sequenza del trigger acquisto_a_mano_allinea_costo. Il saldo
+// assorbe il centesimo residuo e una riga da ordinare non è un debito.
+export function importiAcquisto(v: Pick<ManualPurchaseItem, "quantity" | "unitCost" | "vatRate" | "paymentTerm" | "paid" | "depositPaid" | "balancePaid" | "status">) {
+  const netto = v.quantity * v.unitCost;
+  const totale = arrotondaCentesimi(netto * (1 + v.vatRate / 100));
+  const dueRate = v.paymentTerm === "30_70" || v.paymentTerm === "acconto_saldo";
+  const acconto = dueRate ? arrotondaCentesimi(totale * (v.paymentTerm === "30_70" ? 0.3 : 0.5)) : 0;
+  const saldo = arrotondaCentesimi(totale - acconto);
+  const residuo = v.status === "da_ordinare" || arrotondaCentesimi(netto) <= 0 ? 0
+    : dueRate ? arrotondaCentesimi((v.depositPaid ? 0 : acconto) + (v.balancePaid ? 0 : saldo))
+    : v.paid ? 0 : totale;
+  return { totale, acconto, saldo, residuo };
 }

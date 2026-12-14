@@ -1,3 +1,4 @@
+import { ControlloFotovoltaico } from "@/components/fotovoltaico/ControlloFotovoltaico";
 import { analisiNelPdfFv, conAnalisiNelPdfFv } from "@/lib/fotovoltaico/analisiNelPdf";
 import { finanziamentoSelezionatoFv } from "@/lib/fotovoltaico/finanziamentoSelezionato";
 import { proiezioneSpesaFv } from "@/lib/fotovoltaico/proiezioneSpesa";
@@ -2331,6 +2332,14 @@ function FotovoltaicoWizard() {
             <Step7VistaImpresa progettoId={progettoId} scenario={scenarioFin} />
           )}
           {step === 8 && (
+            <>
+            {effectiveCompanyId && progettoId && user && <ControlloFotovoltaico
+              companyId={effectiveCompanyId} progettoId={progettoId} utente={user.id}
+              abilitato={permessi.canEditPreventivi && !readOnlyMode && !salvando}
+              cliente={data.cliente_ragione_sociale || [data.cliente_nome, data.cliente_cognome].filter(Boolean).join(" ")}
+              email={data.cliente_email} totale={Number(investimentoCorrente)} iva={data.iva_aliquota}
+              giorni={Number((modelloDelDocumento as {scadenza_validita_preventivo_giorni?:number}|null)?.scadenza_validita_preventivo_giorni ?? 30)}
+              modello={modelloSalvato.snapshot?.modelId ? "Fotovoltaico · " + modelloSalvato.snapshot.modelId : undefined} />}
             <Step8Genera
               onEmetti={() => void handleGeneraEdEmetti()}
               salvando={salvando}
@@ -2353,6 +2362,7 @@ function FotovoltaicoWizard() {
               modelloCondizioniId={typeof modelloDelDocumento?.condizioni_modello_id === "string" ? modelloDelDocumento.condizioni_modello_id : null}
               condizioniSpenteNelModello={modelloDelDocumento?.condizioni_legali_attivo === false}
             />
+            </>
           )}
         </FvTabPane>
       </CorpoPreventivatore>

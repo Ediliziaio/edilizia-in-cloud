@@ -27,3 +27,25 @@ it("con gli importi aggiunge la pagina della previsione; senza, il fascicolo è 
   expect((await PDFDocument.load(con.dati)).getPageCount()).toBe(con.pagine);
   if (process.env.SALVA_PDF) fs.writeFileSync(process.env.SALVA_PDF, con.dati);
 });
+
+it("il PDF senza autorizzazione economica non riporta neanche i prezzi manuali già presenti",async()=>{
+  vi.stubGlobal("crypto",webcrypto);
+  const input=dati();
+  const piano=input.documento.livelli[0];
+  const variante=piano.proposte.find(p=>p.id==="A")!;
+  variante.locali[0].finiture={pavimento:"Parquet rovere",pavimentoSpecifico:true};
+  const id=variante.locali[0].id;
+  variante.forniturePavimenti={[id]:{materiale:"Parquet rovere",sfrido:10}};
+  variante.prezziLavorazioni={[id+"-fornitura-pavimento"]:{unita:"m²",importo:35,fonte:"SENTINELLA",tariffa:""}};
+  const { PDFArray,PDFRawStream,decodePDFRawStream }=await import("pdf-lib");
+  const contiene=async (d:DatiFascicolo)=>{
+    const pdf=await PDFDocument.load((await esportaFascicolo(d)).dati);
+    return pdf.getPages().some(p=>{
+      const c=p.node.Contents();
+      const streams=c instanceof PDFArray?c.asArray().map(ref=>pdf.context.lookup(ref)):[c];
+      return streams.some(s=>s instanceof PDFRawStream && Buffer.from(decodePDFRawStream(s).decode()).toString("latin1").toLowerCase().includes(Buffer.from("SENTINELLA").toString("hex")));
+    });
+  };
+  expect(await contiene(input)).toBe(false);
+  expect(await contiene({...input,fontiPrezzi:FONTI_VUOTE})).toBe(true);
+});

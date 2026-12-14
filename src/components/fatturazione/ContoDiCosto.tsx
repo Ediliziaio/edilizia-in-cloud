@@ -1,10 +1,7 @@
 import { ConfermaContoFattura } from "@/components/fatturazione/ConfermaContoFattura";
 /** Il conto generale usa il piano aziendale; le categorie storiche restano valide senza riscritture. */
 import { useState } from "react";
-import * as PopoverPrimitive from "@radix-ui/react-popover";
-import { Check, ChevronsUpDown } from "lucide-react";
-import { Popover, PopoverTrigger } from "@/components/ui/popover";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { SelettoreContoPiano } from "./SelettoreContoPiano";
 import { useContoGeneraleFattura } from "@/hooks/useContoGeneraleFattura";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -37,7 +34,6 @@ export function ContoDiCosto(props: ContoDiCostoProps) {
 function ContoDiCostoCorrente(props: ContoDiCostoProps) {
   const t = useT();
   const { contesto } = useContoGeneraleFattura(props.companyId, props.fatturaId);
-  const [aperto, setAperto] = useState(false);
   const [scelta, setScelta] = useState<string | null>(null);
   if (contesto.isPending) return <Button variant="outline" className="h-7 text-xs" disabled>{t("Caricamento…")}</Button>;
   if (contesto.isError || !contesto.data) return <div className="flex items-center gap-2 text-xs"><span role="alert">{t("Piano dei conti non caricato")}</span><Button variant="link" size="sm" onClick={() => void contesto.refetch()}>{t("Riprova")}</Button></div>;
@@ -47,19 +43,7 @@ function ContoDiCostoCorrente(props: ContoDiCostoProps) {
   const corrente = d.conto_effettivo;
   const etichetta = corrente ? `${corrente.codice} · ${corrente.descrizione}` : d.categoria_storica || t("Non indicato");
   if (props.readOnly) return <span>{etichetta}</span>;
-  const scegli = (id: string) => {
-    setAperto(false);
-    setScelta(id);
-  };
-  return <div className="space-y-1">{scelta && d.conti.find(c => c.id === scelta) && <ConfermaContoFattura companyId={props.companyId} fatturaId={props.fatturaId} conto={d.conti.find(c => c.id === scelta)!} onClose={() => setScelta(null)} onSaved={changed => { setScelta(null); if (changed) { props.onCambiato(); toast.success(t("Conto di costo salvato")); } }} />}<Popover open={aperto} onOpenChange={setAperto}><PopoverTrigger asChild>
-    <Button variant="outline" role="combobox" aria-label={t("Conto di costo")} aria-expanded={aperto} disabled={!d.modificabile || d.conti.length === 0} title={etichetta} className="h-7 max-w-full justify-between gap-2 text-xs font-normal">
-      <span className="truncate">{etichetta}</span><ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-50" />
-    </Button>
-  </PopoverTrigger><PopoverPrimitive.Content align="start" sideOffset={4} className="z-50 w-[min(30rem,calc(100vw-2rem))] rounded-md border bg-popover p-0 text-popover-foreground shadow-md outline-none">
-    <Command><CommandInput placeholder={t("Cerca codice o descrizione…")} /><CommandList className="max-h-72"><CommandEmpty>{t("Nessun risultato")}</CommandEmpty><CommandGroup>
-      {d.conti.map(c => <CommandItem key={c.id} value={`${c.codice} ${c.descrizione}`} onSelect={() => scegli(c.id)} className="text-xs"><Check className={`mr-2 h-3.5 w-3.5 shrink-0 ${corrente?.id === c.id ? "opacity-100" : "opacity-0"}`} /><span className="mr-2 font-mono text-muted-foreground">{c.codice}</span>{c.descrizione}</CommandItem>)}
-    </CommandGroup></CommandList></Command>
-  </PopoverPrimitive.Content></Popover>{d.conti.length === 0 ? <p className="text-xs text-muted-foreground">{t("Se il conto non c'è, crealo in Piano dei conti (sotto il suo mastro) e torna qui.")}</p> : null}</div>;
+  return <div className="space-y-1">{scelta && d.conti.find(c => c.id === scelta) && <ConfermaContoFattura companyId={props.companyId} fatturaId={props.fatturaId} conto={d.conti.find(c => c.id === scelta)!} onClose={() => setScelta(null)} onSaved={changed => { setScelta(null); if (changed) { props.onCambiato(); toast.success(t("Conto di costo salvato")); } }} />}<SelettoreContoPiano conti={d.conti} corrente={corrente?.id} etichetta={etichetta} disabled={!d.modificabile} scegli={c => setScelta(c.id)} />{d.conti.length === 0 ? <p className="text-xs text-muted-foreground">{t("Se il conto non c'è, crealo in Piano dei conti (sotto il suo mastro) e torna qui.")}</p> : null}</div>;
 }
 
 function CategoriaStorica({ companyId, fatturaId, costoId, attuale, onCambiato }: {

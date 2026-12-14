@@ -1,3 +1,5 @@
+import { selezionaAllegati } from "@/lib/email/uploadAllegati";
+import { inviaDaCasella } from "@/lib/email/inviaDaCasella";
 import { useCompanyWhatsappContextPermission } from "@/hooks/useCompanyWhatsappContextPermission";
 import { stageCommercialUpload } from "@/lib/commercial/storage";
 import { CompanyWhatsappAction, type CompanyWhatsappContext } from "@/components/whatsapp-locale/CompanyWhatsappAction";
@@ -108,7 +110,15 @@ function parseEmails(raw: string): string[] {
     .filter((e) => e && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && !seen.has(e) && seen.add(e));
 }
 
-export function QuickContactSendDialog({
+export function QuickContactSendDialog(props: QuickContactSendDialogProps) {
+  const { user, effectiveCompany } = useAuth();
+  if (!props.open) return null;
+  const key = JSON.stringify([user?.id, effectiveCompany?.id, props.contactId, props.orderId,
+    props.commercialOpportunityId, props.commercialCalendarId, props.email, props.phone]);
+  return <QuickContactEditor key={key} {...props} />;
+}
+
+function QuickContactEditor({
   open, onOpenChange, contactId, name, phone, email, context, defaultChannel = "sms", onSent,
   prefill, initialAttachments, orderId, azioniExtra, commercialOpportunityId, commercialCalendarId, companyWhatsappContext, companyWhatsappDocument, companyWhatsappCanSend,
 }: QuickContactSendDialogProps) {
@@ -132,26 +142,36 @@ export function QuickContactSendDialog({
     : (defaultChannel === "sms" || defaultChannel === "whatsapp") && !hasPhone ? (hasEmail ? "email" : defaultChannel)
     : defaultChannel;
 
+  // L'editor è montato per una sola azienda e un solo destinatario.
+  const origine = commercialOpportunityId ? `opportunity:${commercialOpportunityId}`
+    : commercialCalendarId ? `calendar:${commercialCalendarId}` : contactId || email || cleanPhone || "contatto";
+  const destinatario = JSON.stringify([effectiveCompany?.id, orderId, origine]);
+  const [bozza] = useState(() => {
+    const precompilato = prefill?.smsText || prefill?.emailSubject || prefill?.emailBody || prefill?.waText;
+    return !precompilato && user?.id && effectiveCompany?.id ? leggiBozza(user.id, destinatario) : null;
+  });
   const [channel, setChannel] = useState<QuickSendChannel>(initialChannel);
-  const [smsText, setSmsText] = useState("");
+  const [smsText, setSmsText] = useState(prefill?.smsText ?? bozza?.smsText ?? "");
   // WhatsApp Locale (canale non-ufficiale, solo contesto piattaforma/super_admin).
   const isPlatformContext = effectiveCompany?.id === PLATFORM_ADMIN_COMPANY_ID;
   const [waLocaleText, setWaLocaleText] = useState("");
   const [waLocaleSending, setWaLocaleSending] = useState(false);
   const waLocaleRequest=useRef<{source:string;text:string;id:string}|null>(null);
   const [waSending, setWaSending] = useState(false);
-  const [waSeedText, setWaSeedText] = useState("");
-  const [waSeedAt, setWaSeedAt] = useState(0);
-  const [emailFrom, setEmailFrom] = useState("");
-  const [emailSubject, setEmailSubject] = useState("");
-  const [emailBody, setEmailBody] = useState("");
-  const [sigEnabled, setSigEnabled] = useState(true);
-  const [sigText, setSigText] = useState("");
+  const [waSeedText, setWaSeedText] = useState(prefill?.waText ?? "");
+  const [waSeedAt, setWaSeedAt] = useState(prefill?.waText ? 1 : 0);
+  const [sceltaMittente, setEmailFrom] = useState("");
+  const [emailSubject, setEmailSubject] = useState(prefill?.emailSubject ?? bozza?.emailSubject ?? "");
+  const [emailBody, setEmailBody] = useState(prefill?.emailBody ?? bozza?.emailBody ?? "");
+  const [firmaAttiva, setSigEnabled] = useState<boolean>();
+  const [firmaPersonale, setSigText] = useState<string>();
   const [sigEdit, setSigEdit] = useState(false);
   const [emailCc, setEmailCc] = useState("");
   const [emailBcc, setEmailBcc] = useState("");
   const [ccBccVisible, setCcBccVisible] = useState(false);
-  const [attachments, setAttachments] = useState<Array<{ name: string; size: number; mime: string; storage_path: string; bucket?: string; uploading: boolean }>>([]);
+  const [esclusi, setEsclusi] = useState<string[]>([]);
+  const segnalaEsclusi = (nomi: string[]) => setEsclusi(prev => [...new Set([...prev, ...nomi])]);
+  const [attachments, setAttachments] = useState<Array<{ name: string; size: number; mime: string; storage_path: string; bucket?: string; uploading: boolean }>>(() => (initialAttachments ?? []).map(a => ({...a, uploading:false})));
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // AI assist (condiviso SMS/Email)
@@ -161,32 +181,10 @@ export function QuickContactSendDialog({
   // sovrapposte (dentro un Dialog Radix perdono il cursore).
   const [pannello, setPannello] = useState<"ai" | "allegati" | "template" | null>(null);
   const [avvisoAllegato, setAvvisoAllegato] = useState(false);
-  const [bozzaTornata, setBozzaTornata] = useState(false);
-  const destinatario = commercialOpportunityId?`opportunity:${commercialOpportunityId}`:commercialCalendarId?`calendar:${commercialCalendarId}`:contactId || email || cleanPhone || "contatto";
-
+  const [bozzaTornata, setBozzaTornata] = useState(!!bozza);
   useEffect(() => {
-    if (open) {
-      setChannel(initialChannel);
-      // Chi apre con un testo già pronto (sollecito, PDF) vuole quello; altrimenti torna la bozza.
-      const haPrecompilato = !!(prefill?.smsText || prefill?.emailSubject || prefill?.emailBody || prefill?.waText);
-      const bozza = !haPrecompilato && user?.id ? leggiBozza(user.id, destinatario) : null;
-      setSmsText(prefill?.smsText ?? bozza?.smsText ?? "");
-      setEmailSubject(prefill?.emailSubject ?? bozza?.emailSubject ?? "");
-      setEmailBody(prefill?.emailBody ?? bozza?.emailBody ?? "");
-      setBozzaTornata(!!bozza);
-      setPannello(null); setAvvisoAllegato(false);
-      setAiInstruction(""); setAiTone(TONES[0]); setSigEdit(false);
-      setEmailCc(""); setEmailBcc(""); setCcBccVisible(false);
-      setAttachments((initialAttachments ?? []).map((a) => ({ ...a, uploading: false })));
-      // Precompila il composer WhatsApp (usa il meccanismo seed esistente).
-      if (prefill?.waText) { setWaSeedText(prefill.waText); setWaSeedAt((n) => n + 1); }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
-  useEffect(() => {
-    if (open && user?.id) salvaBozza(user.id, destinatario, { smsText, emailSubject, emailBody });
-  }, [open, user?.id, destinatario, smsText, emailSubject, emailBody]);
+    if (open && user?.id && effectiveCompany?.id) salvaBozza(user.id, destinatario, { smsText, emailSubject, emailBody });
+  }, [open, user?.id, effectiveCompany?.id, destinatario, smsText, emailSubject, emailBody]);
 
   const scartaBozza = () => {
     if (user?.id) cancellaBozza(user.id, destinatario);
@@ -262,18 +260,16 @@ export function QuickContactSendDialog({
       return (data ?? []) as EmailAccount[];
     },
   });
-  const selectedAccount = emailAccounts.find((a) => a.id === emailFrom);
-
-  // Auto-seleziona primo account + precompila firma dall'account
-  useEffect(() => {
-    if (channel === "email" && !emailFrom && emailAccounts.length > 0) setEmailFrom(emailAccounts[0].id);
-  }, [channel, emailFrom, emailAccounts]);
-  useEffect(() => {
-    const sig = (selectedAccount?.signature_text ?? "").trim();
-    setSigText(sig);
-    setSigEnabled(!!sig);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [emailFrom, emailAccounts.length]);
+  const selectedAccount = emailAccounts.find(a => a.id === sceltaMittente) ?? emailAccounts[0];
+  const emailFrom = selectedAccount?.id ?? "";
+  const sigText = firmaPersonale ?? (selectedAccount?.signature_text ?? "").trim();
+  const sigEnabled = firmaAttiva ?? !!sigText;
+  const cambiaMittente = (id: string) => {
+    setEmailFrom(id);
+    setSigEnabled(undefined);
+    setSigText(undefined);
+    setSigEdit(false);
+  };
 
   // ── AI compose ──
   const composeAi = useMutation({
@@ -314,18 +310,21 @@ export function QuickContactSendDialog({
   // ── Allegati email (bucket email-attachments) ──
   const handleFiles = async (files: FileList | null) => {
     if (!files || !user?.id) return;
-    for (const file of Array.from(files)) {
-      if (file.size > 15 * 1024 * 1024) { toast.error(tr("{name} supera 15MB", { name: String(file.name ?? "") })); continue; }
+    const { accettati, esclusi: grandi } = selezionaAllegati(files, 15);
+    if (grandi.length) segnalaEsclusi(grandi);
+    for (const file of accettati) {
       const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120);
       const storagePath = `${user.id}/quick/${crypto.randomUUID()}-${safe}`;
       setAttachments((a) => [...a, { name: file.name, size: file.size, mime: file.type || "application/octet-stream", storage_path: storagePath, uploading: true }]);
       try{if(!effectiveCompany?.id)throw new Error("Modifica non consentita");
-      await stageCommercialUpload({companyId:effectiveCompany.id,bucket:"email-attachments",path:storagePath,sourceType:commercialOpportunityId?"opportunity":orderId?"order":"personal_upload",sourceId:commercialOpportunityId??orderId??undefined});}catch{setAttachments(a=>a.filter(x=>x.storage_path!==storagePath));toast.error(tr("Upload fallito: {name}",{name:file.name}));continue;}
-      const { error } = await supabase.storage.from("email-attachments").upload(storagePath, file, { contentType: file.type || "application/octet-stream", upsert: false });
+      await stageCommercialUpload({companyId:effectiveCompany.id,bucket:"email-attachments",path:storagePath,sourceType:commercialOpportunityId?"opportunity":orderId?"order":"personal_upload",sourceId:commercialOpportunityId??orderId??undefined});}catch{segnalaEsclusi([file.name]);setAttachments(a=>a.filter(x=>x.storage_path!==storagePath));toast.error(tr("Upload fallito: {name}",{name:file.name}));continue;}
+      const { error } = await supabase.storage.from("email-attachments").upload(storagePath, file, { contentType: file.type || "application/octet-stream", upsert: false }).catch(() => ({ error: new Error("Connessione interrotta") }));
       if (error) {
+        segnalaEsclusi([file.name]);
         setAttachments((a) => a.filter((x) => x.storage_path !== storagePath));
         toast.error(tr("Upload fallito: {name}", { name: String(file.name ?? "") }));
       } else {
+        setEsclusi(prev => prev.filter(n => n !== file.name));
         setAttachments((a) => a.map((x) => x.storage_path === storagePath ? { ...x, uploading: false } : x));
       }
     }
@@ -340,6 +339,7 @@ export function QuickContactSendDialog({
   const sendEmail = useMutation({
     mutationFn: async () => {
       if (!user?.id || !effectiveCompany?.id) throw new Error(tr("Non autenticato"));
+      if (esclusi.length || attachments.some(a => a.uploading)) throw new Error("Verifica gli allegati prima di inviare.");
       if (!emailFrom) throw new Error(tr("Seleziona l'account mittente"));
       if (!hasEmail) throw new Error(tr("Il contatto non ha un'email"));
       const subject = emailSubject.trim();
@@ -367,10 +367,8 @@ export function QuickContactSendDialog({
         })
         .select("id").single();
       if (insErr) throw insErr;
-      const { data, error } = await supabase.functions.invoke("email-send", { body: { outbox_id: outboxRow.id } });
-      if (error) throw new Error(error.message ?? tr("Invio fallito"));
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      if ((data as any)?.ok === false) throw new Error((data as any)?.error ?? tr("Invio fallito"));
+      await inviaDaCasella(outboxRow.id);
+
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["email-threads"] });
@@ -381,9 +379,10 @@ export function QuickContactSendDialog({
     onError: (e) => toast.error(tr("Errore invio email"), { description: messaggioErrore(e) }),
   });
 
-  const bloccoEmail = motivoBloccoEmail({ mittente: emailFrom, oggetto: emailSubject, testo: emailBody, caricamento: attachments.some((a) => a.uploading) });
+  const bloccoEmail = esclusi.length ? "Verifica gli allegati" : motivoBloccoEmail({ mittente: emailFrom, oggetto: emailSubject, testo: emailBody, caricamento: attachments.some((a) => a.uploading) });
   const provaInvioEmail = () => {
     if (bloccoEmail || sendEmail.isPending) return;
+    if (esclusi.length) return;
     if (!avvisoAllegato && allegatoDimenticato(`${emailSubject}\n${emailBody}`, attachments.length)) { setAvvisoAllegato(true); return; }
     setAvvisoAllegato(false);
     sendEmail.mutate();
@@ -597,7 +596,7 @@ export function QuickContactSendDialog({
                   <div className="flex items-center gap-2 border-b py-1 text-xs">
                     <span className="w-6 shrink-0 text-muted-foreground">{tr("Da")}</span>
                     {emailAccounts.length > 1 ? (
-                      <Select value={emailFrom} onValueChange={setEmailFrom}>
+                      <Select value={emailFrom} onValueChange={cambiaMittente}>
                         <SelectTrigger aria-label={tr("Casella mittente")} className="h-7 border-0 px-0 text-xs shadow-none focus:ring-0"><SelectValue placeholder={tr("Scegli la casella")} /></SelectTrigger>
                         <SelectContent>
                           {emailAccounts.map((a) => <SelectItem key={a.id} value={a.id} className="text-xs">{a.email_address ?? a.id}</SelectItem>)}
@@ -630,10 +629,14 @@ export function QuickContactSendDialog({
                     ) : null}
                     <div className="mt-1 flex gap-3">
                       {sigEnabled && <button type="button" className="hover:underline" onClick={() => setSigEdit((v) => !v)}>{sigEdit ? tr("Fatto") : sigText ? tr("Modifica firma") : tr("Scrivi la firma")}</button>}
-                      {(sigText || !sigEnabled) && <button type="button" className="hover:underline" onClick={() => { setSigEnabled((v) => !v); setSigEdit(false); }}>{sigEnabled ? tr("Togli firma") : tr("Aggiungi firma")}</button>}
+                      {(sigText || !sigEnabled) && <button type="button" className="hover:underline" onClick={() => { setSigEnabled(!sigEnabled); setSigEdit(false); }}>{sigEnabled ? tr("Togli firma") : tr("Aggiungi firma")}</button>}
                     </div>
                   </div>
 
+          {esclusi.length > 0 && <div role="alert" className="rounded-md border border-destructive/40 p-3 text-sm">
+            <p className="break-words">File non allegati (limite 15 MB per file o caricamento fallito) · {esclusi.join(", ")}</p>
+            <button type="button" className="mt-1 underline" onClick={() => setEsclusi([])}>Continua senza questi file</button>
+          </div>}
                   <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(e) => handleFiles(e.target.files)} />
                   {attachments.length > 0 && (
                     <ul className="flex flex-wrap gap-1.5 pb-2">

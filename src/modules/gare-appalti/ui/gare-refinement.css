@@ -130,3 +130,28 @@
   .gare-app .ga-tender-meta { padding: 8px 12px; }
   .gare-app .ga-tender-header--compact h2 { font-size: 18px; }
 }
+
+.gare-app .ga-section-links { display:none; }
+.gare-app .ga-workspace-page-actions { flex-wrap:wrap; }
+@media (min-width:1024px) {
+ .gare-app .ga-section-links {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:4px;
+  border-bottom:1px solid #e0e5ed;
+ }
+ .gare-app .ga-section-links a {
+  font-size:13px;
+  font-weight:600;
+  color:#526179;
+  padding:10px 12px;
+  border-bottom:2px solid transparent;
+ }
+ .gare-app .ga-section-links a:hover { background:#f6f8fa; }
+ .gare-app .ga-section-links a[aria-current] { color:#263855; border-color:#ef751c; }
+}
+@media (max-width:560px) {
+ .gare-app .ga-workspace-page-actions>select { max-width:none; flex-basis:100%; min-height:40px; }
+ .gare-app .ga-workspace-page-actions>a,.gare-app .ga-workspace-page-actions>button { flex:1; min-height:40px; }
+}

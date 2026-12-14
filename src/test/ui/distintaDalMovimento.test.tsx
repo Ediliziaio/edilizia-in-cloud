@@ -90,3 +90,12 @@ describe("La distinta si apre dal movimento", () => {
     expect(chiamate).toHaveLength(0);
   });
 });
+
+it("confronta le rate con il residuo anziché con il totale originale", async () => {
+  proposta = {
+    data:"2026-11-03",strumento:"riba",residuo:3000,riconciliato:false,
+    importo_banca:9000,altri_addebiti_quel_giorno:0,rate:[rata("a",3200),rata("b",400)],
+  };
+  disegna(true);
+  expect(await screen.findByText("Le rate superano il residuo di 600,00 €")).toBeTruthy();
+});

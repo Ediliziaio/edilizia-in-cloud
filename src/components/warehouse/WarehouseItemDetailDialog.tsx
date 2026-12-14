@@ -1,3 +1,4 @@
+import { usePermissions } from "@/hooks/usePermissions";
 import { openWarehouseDocument } from "@/lib/magazzino/allegatiMagazzino";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -53,6 +54,20 @@ import {
 } from "@/types/warehouse";
 import type { OrderItemStatus, WarehouseItem } from "@/types/warehouse";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+
+async function tutteLePagine<T extends { id: string }>(leggi: (da: number, a: number) => Promise<T[]>) {
+  const righe: T[] = [];
+  const ids = new Set<string>();
+  for (let da = 0; ; da += 500) {
+    const pagina = await leggi(da, da + 499);
+    for (const r of pagina) {
+      if (ids.has(r.id)) throw new Error("Dati cambiati durante la lettura");
+      ids.add(r.id);
+      righe.push(r);
+    }
+    if (pagina.length < 500) return righe;
+  }
+}
 
 interface WarehouseItemDetailDialogProps {
   item: WarehouseItem | null;
@@ -148,6 +163,9 @@ export default function WarehouseItemDetailDialog({
   readOnly = false,
 }: WarehouseItemDetailDialogProps) {
   const t = useT();
+  const permessi = usePermissions();
+  const mostraPrezzi = permessi.canViewCosts && !permessi.isLoading;
+  const azienda = item?.order.company_id;
   const [editingNotes, setEditingNotes] = useState(false);
   const [noteText, setNoteText] = useState("");
   const [receiveOpen, setReceiveOpen] = useState(false);
@@ -174,11 +192,11 @@ export default function WarehouseItemDetailDialog({
     } | null;
   };
 
-  const { data: receipts = [], isLoading: receiptsLoading } = useQuery<ReceiptRow[]>({
-    queryKey: ["warehouse-item-receipts", item?.id],
-    enabled: open && !!item?.id,
-    staleTime: 60_000,
-    queryFn: async () => {
+  const ricezioni = useQuery<ReceiptRow[]>({
+    queryKey: ["warehouse-item-receipts", azienda, item?.id],
+    enabled: open && !!azienda && !!item?.id,
+    staleTime: 0,
+    queryFn: () => tutteLePagine(async (da, a) => {
       const { data, error } = await supabase
         .from("goods_receipts")
         .select(`
@@ -192,55 +210,64 @@ export default function WarehouseItemDetailDialog({
           warehouse:warehouses(name),
           ddt:ddt_ricezione(id, numero_ddt, data_ricezione, stato, ddt_file_url, ddt_file_name, corriere, targa_mezzo)
         `)
-        .eq("order_item_id", item!.id)
-        .order("receipt_date", { ascending: false });
+        .eq("company_id", azienda!).eq("order_item_id", item!.id)
+        .order("receipt_date", { ascending: false }).order("id").range(da, a);
       if (error) throw error;
       return (data ?? []) as unknown as ReceiptRow[];
-    },
+    }),
   });
 
   // 26/11/2026: dove sta l'articolo oltre al magazzino — l'ordine al fornitore che lo porta e le uscite
-  // verso il cantiere. Ogni lettura che non riesce nasconde solo la sua riga.
-  type RigaOda = { id: string; quantity: number | null; quantity_received: number | null; purchase_order: { id: string; oda_number: string | null; status: string | null; expected_delivery_date?: string | null } | null };
-  const { data: ordiniFornitore = [] } = useQuery<RigaOda[]>({
-    queryKey: ["warehouse-item-oda", item?.id],
-    enabled: open && !!item?.id,
-    staleTime: 60_000,
+  // verso il cantiere. Gli errori restano distinti dai risultati vuoti.
+  type RigaOda = { id: string; quantity: number | null; quantity_received: number | null; unit_of_measure: string | null; purchase_order: { id: string; oda_number: string | null; status: string | null; expected_delivery_date?: string | null } | null };
+  const ordiniQuery = useQuery<RigaOda[]>({
+    queryKey: ["warehouse-item-oda", azienda, item?.id],
+    enabled: open && !!azienda && !!item?.id,
+    staleTime: 0,
     queryFn: async () => {
-      try {
-        // Righe senza prezzi (chi non vede i costi le legge lo stesso), poi gli ordini a parte.
-        const { data, error } = await supabase
-          .from("purchase_order_items_senza_prezzi" as "purchase_order_items")
-          .select("id, quantity, quantity_received, purchase_order_id")
-          .eq("order_item_id", item!.id);
-        if (error || !data?.length) return [];
-        const righe = data as unknown as Array<{ id: string; quantity: number | null; quantity_received: number | null; purchase_order_id: string }>;
-        const { data: ordini } = await supabase
-          .from("purchase_orders")
+      const righe = await tutteLePagine(async (da, a) => {
+        const { data, error } = await supabase.from("purchase_order_items_senza_prezzi")
+          .select("id, quantity, quantity_received, purchase_order_id, unit_of_measure")
+          .eq("company_id", azienda!).eq("order_item_id", item!.id).order("id").range(da, a);
+        if (error) throw error;
+        return (data ?? []).map(r => {
+          if (!r.id || !r.purchase_order_id) throw new Error("Riga ordine incompleta");
+          return { ...r, id: r.id, purchase_order_id: r.purchase_order_id };
+        });
+      });
+      const ids = [...new Set(righe.map(r => r.purchase_order_id))];
+      const perId = new Map<string, RigaOda["purchase_order"]>();
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await supabase.from("purchase_orders")
           .select("id, oda_number, status, expected_delivery_date")
-          .in("id", [...new Set(righe.map((r) => r.purchase_order_id))]);
-        const perId = new Map(((ordini ?? []) as RigaOda["purchase_order"][]).map((o) => [o!.id, o]));
-        return righe.map((r) => ({ ...r, purchase_order: perId.get(r.purchase_order_id) ?? null }));
-      } catch { return []; }
+          .eq("company_id", azienda!).in("id", ids.slice(i, i + 100));
+        if (error) throw error;
+        for (const o of data ?? []) perId.set(o.id, o);
+      }
+      if (perId.size !== ids.length) throw new Error("Ordine non disponibile");
+      return righe.map(r => ({ ...r, purchase_order: perId.get(r.purchase_order_id)! }));
     },
   });
-  type Uscita = { id: string; quantity: number; created_at: string; movement_type: string; rientro_commessa: boolean | null };
-  const { data: uscite = [] } = useQuery<Uscita[]>({
-    queryKey: ["warehouse-item-uscite", item?.id],
-    enabled: open && !!item?.id,
-    staleTime: 60_000,
-    queryFn: async () => {
-      try {
-        const { data, error } = await supabase
-          .from("warehouse_movements")
-          .select("id, quantity, created_at, movement_type, rientro_commessa")
-          .eq("order_item_id", item!.id)
-          .order("created_at", { ascending: false });
-        if (error) return [];
-        return (data ?? []) as unknown as Uscita[];
-      } catch { return []; }
-    },
+  const movimenti = useQuery({
+    queryKey: ["warehouse-item-uscite", azienda, item?.id],
+    enabled: open && !!azienda && !!item?.id,
+    staleTime: 0,
+    queryFn: () => tutteLePagine(async (da, a) => {
+      const { data, error } = await supabase.from("warehouse_movements")
+        .select("id, quantity, created_at, movement_type, rientro_commessa, notes")
+        .eq("company_id", azienda!).eq("order_item_id", item!.id)
+        .in("movement_type", ["scarico", "carico"])
+        .order("created_at", { ascending: false }).order("id").range(da, a);
+      if (error) throw error;
+      return data ?? [];
+    }),
   });
+  const receipts = ricezioni.isError ? [] : ricezioni.data ?? [];
+  const ordiniFornitore = ordiniQuery.isError ? [] : ordiniQuery.data ?? [];
+  const uscite = (movimenti.isError ? [] : movimenti.data ?? []).filter(m => !m.notes?.startsWith("Divisione tra le fasi:"));
+  const errore = (riprova: () => unknown) => <div role="alert" className="text-sm text-destructive">
+    {t("Dati non disponibili")} <Button size="sm" variant="outline" onClick={() => riprova()}>{t("Riprova")}</Button>
+  </div>;
 
   if (!item) return null;
 
@@ -255,7 +282,7 @@ export default function WarehouseItemDetailDialog({
   const hasPrice = item.purchase_price != null;
   const um = item.unita_misura || "";
   const ricevuti = receipts.reduce((tot, r) => tot + Number(r.quantity_received ?? 0), 0);
-  const usciti = uscite.filter((m) => m.movement_type !== "carico").reduce((tot, m) => tot + Number(m.quantity), 0)
+  const usciti = uscite.filter((m) => m.movement_type === "scarico").reduce((tot, m) => tot + Number(m.quantity), 0)
     - uscite.filter((m) => m.movement_type === "carico" && m.rientro_commessa).reduce((tot, m) => tot + Number(m.quantity), 0);
   const cliente = `${item.order.customer?.first_name ?? ""} ${item.order.customer?.last_name ?? ""}`.trim();
   const giorno = (iso: string) => format(new Date(iso), "dd MMM yyyy", { locale: dateFnsCampo() });
@@ -403,13 +430,15 @@ export default function WarehouseItemDetailDialog({
             </div>
 
             {/* Numeri su una riga: quantità della commessa, prezzo, ricevuti e usciti verso il cantiere. */}
-            <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <dl className={cn("grid grid-cols-2 gap-2", mostraPrezzi ? "sm:grid-cols-5" : "sm:grid-cols-3")}>
               {[
                 { label: "Quantità", value: `${item.quantity ?? 1}${um ? ` ${um}` : ""}` },
+                ...(mostraPrezzi ? [
                 { label: "Prezzo unitario", value: hasPrice && Number(item.purchase_price) > 0 ? formatCurrency(item.purchase_price!) : t("Da definire") },
                 { label: "Totale", value: hasPrice && Number(item.purchase_price) > 0 ? formatCurrency(totalPrice) : "—" },
-                { label: "Ricevuti", value: `${ricevuti}${um ? ` ${um}` : ""}` },
-                { label: "Usciti", value: `${Math.max(0, usciti)}${um ? ` ${um}` : ""}` },
+                ] : []),
+                { label: "Ricevuti", value: !ricezioni.isSuccess ? "—" : `${ricevuti}${um ? ` ${um}` : ""}` },
+                { label: "Usciti", value: !movimenti.isSuccess ? "—" : usciti < 0 ? t("Da verificare") : `${Number(usciti.toFixed(6))}${um ? ` ${um}` : ""}` },
               ].map((n) => (
                 <div key={n.label} className="min-w-0 rounded-md border bg-card px-2.5 py-1.5 last:max-sm:col-span-2">
                   <dt className="truncate text-[11px] text-muted-foreground">{t(n.label)}</dt>
@@ -423,7 +452,7 @@ export default function WarehouseItemDetailDialog({
               <section className="rounded-md border bg-card px-3 py-2" aria-label={t("Ordine al fornitore")}>
                 <h3 className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><ShoppingCart className="h-3.5 w-3.5" />{t("Ordine al fornitore")}</h3>
                 {supplierName && <p className="truncate text-sm"><Building2 className="mr-1 inline h-3.5 w-3.5 text-muted-foreground" />{supplierName}</p>}
-                {ordiniFornitore.length === 0 ? (
+                {ordiniQuery.isError ? errore(ordiniQuery.refetch) : !ordiniQuery.isSuccess ? t("Caricamento…") : ordiniFornitore.length === 0 ? (
                   <p className="text-xs text-muted-foreground">{t("Nessun ordine al fornitore collegato.")}</p>
                 ) : (
                   <ul className="space-y-0.5 text-sm">
@@ -431,7 +460,7 @@ export default function WarehouseItemDetailDialog({
                       <li key={r.id} className="flex items-baseline justify-between gap-2">
                         <Link to={`/azienda/ordini-acquisto/${r.purchase_order.id}`} className="truncate font-medium text-primary hover:underline">{r.purchase_order.oda_number || t("Ordine")}</Link>
                         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                          {Number(r.quantity_received ?? 0)}/{Number(r.quantity ?? 0)} {um}
+                          {Number(r.quantity_received ?? 0)}/{Number(r.quantity ?? 0)} {r.unit_of_measure || "—"}
                           {r.purchase_order.expected_delivery_date ? ` · ${giorno(r.purchase_order.expected_delivery_date)}` : ""}
                         </span>
                       </li>
@@ -450,7 +479,8 @@ export default function WarehouseItemDetailDialog({
                 ) : (
                   <p className="text-xs text-muted-foreground">{t("Associa un articolo per verificare prenotazioni e prelievi")}</p>
                 )}
-                {uscite.filter((m) => m.movement_type !== "carico").slice(0, 3).map((m) => (
+                {movimenti.isError && errore(movimenti.refetch)}
+                {uscite.filter((m) => m.movement_type === "scarico").slice(0, 3).map((m) => (
                   <p key={m.id} className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"><ArrowUpFromLine className="h-3 w-3" />{giorno(m.created_at)} · −{Number(m.quantity)} {um}</p>
                 ))}
               </section>
@@ -484,7 +514,7 @@ export default function WarehouseItemDetailDialog({
                 </div>
               </div>
 
-              {receiptsLoading ? (
+              {ricezioni.isError ? errore(ricezioni.refetch) : !ricezioni.isSuccess ? (
                 <p className="text-sm text-muted-foreground">{t("Caricamento ricezioni...")}</p>
               ) : receipts.length === 0 ? (
                 // Una riga: «Carica DDT» sta già in testata della sezione (prima c'era anche un secondo bottone).

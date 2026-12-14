@@ -1,0 +1,378 @@
+[
+  {
+    "tabella": "campo_rapportini",
+    "rls": true,
+    "policy": 11,
+    "indici": 9,
+    "fk": 9,
+    "triggers": "appalto_rendiconto_da_rapportino,appalto_rendiconto_rapportino_ritirato,campo_rapportino_avanzamento_approvato,campo_rapportino_avanzamento_regole,campo_rapportino_avvisa_ufficio,campo_rapportino_materiali_regole,campo_rapportino_ufficio_non_riapprova,campo_rapportino_verifica_flusso,commessa_campo_segnala_modifica,controlla_arrivo_rapportino,fn_rapportino_costo_manodopera,giornale_coda_rapportino_trg,hr_blocca_rapportino_mese_chiuso,hr_registro_guardia_presenze,hr_registro_guardia_scrittura_rendiconto,office_direct_write_guard,rapportino_mezzi_costi_trg,rapportino_registro_viaggi_trg,rapportino_scarichi_ripristina,rapportino_storico_trg,rapportino_voci_approvazione,registra_azione_utente,rendiconto_rapportino_ritirato,set_campo_rapportini_updated_at,tg_campo_rapportino_esito,ufficio_serializza_ore,whatsapp_rapporto_provenienza"
+  },
+  {
+    "tabella": "company_costs",
+    "rls": true,
+    "policy": 16,
+    "indici": 22,
+    "fk": 10,
+    "triggers": "blocca_scrittura_sola_lettura,company_cost_mezzo_stessa_azienda,costi_pagati_in_blocco_senza_utente,costo_allinea_rate_fornitori,costo_annullato_fermo,costo_fase_della_commessa,costo_non_nasce_annullato,costo_ripartizione_categorie_su_costo,costo_ripartizione_valida,effetti_blocca_annullo_fonte,fattura_conto_generale_costo_guard,fattura_ddt_proteggi_scelta,finanza_segnala_modifica,fire_cost_automation,registra_azione_utente,tes_spesa_da_banca_non_doppia,tg_ordine_margine,trigger_internal_automations,update_updated_at_column"
+  },
+  {
+    "tabella": "ddt_consegne",
+    "rls": true,
+    "policy": 6,
+    "indici": 14,
+    "fk": 12,
+    "triggers": "ddt_prezzi_accoda_evento,ddt_prezzo_stock_trigger,ddt_quantita_tocca_testata,fattura_ddt_destinazione_cambiata,materiali_prezzo_documenti_trigger"
+  },
+  {
+    "tabella": "ddt_discordanze_decisioni",
+    "rls": true,
+    "policy": 1,
+    "indici": 4,
+    "fk": 3,
+    "triggers": null
+  },
+  {
+    "tabella": "ddt_document_jobs",
+    "rls": true,
+    "policy": 6,
+    "indici": 12,
+    "fk": 8,
+    "triggers": "ddt_invio_da_pdf"
+  },
+  {
+    "tabella": "ddt_operazioni_consegna",
+    "rls": true,
+    "policy": 2,
+    "indici": 4,
+    "fk": 3,
+    "triggers": null
+  },
+  {
+    "tabella": "ddt_ordini_acquisto",
+    "rls": true,
+    "policy": 4,
+    "indici": 4,
+    "fk": 4,
+    "triggers": "ddt_ordine_controlla,fattura_ddt_destinazione_cambiata"
+  },
+  {
+    "tabella": "ddt_ricezione",
+    "rls": true,
+    "policy": 11,
+    "indici": 13,
+    "fk": 8,
+    "triggers": "acquisti_ddt_cerca_fatture,bolla_collega_campo,bolla_controllo_ufficio,ddt_auto_set_verified,ddt_deduce_commessa_e_fornitore,ddt_impedisci_duplicato_normalizzato,ddt_prezzi_accoda_evento,ddt_testata_quantita_coerente,ddt_testata_revisione,extension_changed,fattura_ddt_destinazione_cambiata,registra_azione_utente,trg_ddt_muove_oda"
+  },
+  {
+    "tabella": "ddt_righe",
+    "rls": true,
+    "policy": 6,
+    "indici": 6,
+    "fk": 6,
+    "triggers": "ddt_consegna_proteggi_riga,ddt_prezzi_accoda_evento,ddt_prezzo_stock_trigger,ddt_quantita_tocca_testata,ddt_riga_caricata_guardia,ddt_riga_prepara,extension_changed,fattura_ddt_destinazione_cambiata,materiali_prezzo_documenti_trigger"
+  },
+  {
+    "tabella": "ddt_valorizzazioni",
+    "rls": true,
+    "policy": 2,
+    "indici": 7,
+    "fk": 5,
+    "triggers": "ddt_prezzi_accoda_evento,fattura_ddt_guardia_valorizzazione,fattura_ricezione_autonoma_guardia,operazioni_consumo_ddt_evento,ricezione_autonoma_fattura_ricalcola"
+  },
+  {
+    "tabella": "ddt_whatsapp_invii",
+    "rls": true,
+    "policy": 2,
+    "indici": 2,
+    "fk": 2,
+    "triggers": null
+  },
+  {
+    "tabella": "fatture_ricevute",
+    "rls": true,
+    "policy": 5,
+    "indici": 25,
+    "fk": 10,
+    "triggers": "acquisti_fornitore_automatico_da_fattura,acquisti_traccia_ordine_da_importo,acquisti_traccia_ordine_dal_numero,aggancia_fattura_a_oda,blocca_scrittura_sola_lettura,bolletta_sospesa_non_si_contabilizza,check_receipt_supplier,costo_ripartizione_categorie_da_fattura,ddt_prezzi_accoda_evento,fattura_con_storni_guardia,fattura_con_storni_via,fattura_conto_generale_guard,fattura_ddt_aggiorna_fattura,fattura_ricevuta_codici_aggiorna,fattura_ricevuta_collegamenti_auto,fattura_ricevuta_commessa_da_codici,fattura_ricevuta_dati_pagamento,fattura_ricevuta_fornitore_automatico,fattura_ricevuta_impedisci_doppione_senza_piva,fattura_ricevuta_impronta,fattura_ricevuta_ordine_stessa_azienda,fattura_ricevuta_porta_costo_su_ordine,fattura_ricezione_autonoma_immutabile,fattura_ricezione_nota_immutabile,fattura_riga_ordine_azienda_guardia,fatture_ricevute_solo_fatturazione,finanza_segnala_modifica,fiscalita_guard,invoice_changed,operazioni_consumo_ddt_evento,operazioni_fattura_evento,rate_fornitori_da_fattura,registra_azione_utente,ricevuta_conserva_lettura_contabilizzando,ricevuta_conto_generale_fornitore,ricevuta_conto_predefinito_fornitore,ricezione_dichiarata_firma,trigger_set_updated_at"
+  },
+  {
+    "tabella": "goods_receipts",
+    "rls": true,
+    "policy": 5,
+    "indici": 6,
+    "fk": 6,
+    "triggers": "auto_carico_stock_on_receipt,auto_storno_stock_on_receipt_delete,fattura_ddt_destinazione_cambiata,goods_receipt_bolla_con_righe,registra_azione_utente,trg_goods_receipt_muove_oda,warehouse_receipt_direct_guard_v4"
+  },
+  {
+    "tabella": "order_items",
+    "rls": true,
+    "policy": 10,
+    "indici": 24,
+    "fk": 17,
+    "triggers": "blocca_scrittura_sola_lettura,ddt_origine_articolo_valida,fattura_ddt_destinazione_cambiata,materiali_riga_proteggi,operazioni_materiale_evento,order_items_costi_protetti,order_items_magazzino_pezzi_interi,order_items_misure_in_bozza,proteggi_quota_magazzino_commessa,proteggi_riga_lavorazione,registra_azione_utente,trg_auto_deduct_stock,trg_order_item_status_changed,update_updated_at_column,warehouse_reservation_guard_v2"
+  },
+  {
+    "tabella": "orders",
+    "rls": true,
+    "policy": 18,
+    "indici": 29,
+    "fk": 16,
+    "triggers": "_trg_onboarding_first_order,azzera_distanza_cantiere,blocca_scrittura_sola_lettura,check71_proteggi_incassi_storici,check71_verifica_erogazione,commercial_scope_guard,commessa_aggancia_sopralluoghi,commessa_iva_prevalente_dal_preventivo,contract_sal_plan_guard,contract_sal_terms_guard,contract_vat_split_guard,fattura_quote_blocca_cestino,finanza_segnala_modifica,fire_order_automation,fn_enqueue_sal_raggiunto,global_webhook_record_event,log_company_activity,mappa_posizione_invalida,notify_order_status_change,office_direct_write_guard,orders_appalto_contratto_coerente,orders_autore_predefinito,orders_codice_automatico,orders_commessa_generale_coerente,orders_modalita_lavoro_coerente,orders_modulo_cantiere_coerente,orders_riferimenti_pa_da_cliente,orders_ritenuta_dal_preventivo,refresh_order_salespeople_commissions_from_order,registra_azione_utente,sopralluoghi_seguono_commessa,sopralluoghi_seguono_commessa_nuova,tg_activity_on_orders,tg_ordine_margine,trg_applica_flusso_su_commessa_nuova,trg_fn_cliente_stato_commessa,trg_fn_orders_google_sync,trg_order_created,trg_rate_date_da_commessa,trigger_automation_on_order,trigger_internal_auto_order_status,trigger_internal_automations,update_updated_at_column,validate_contract_intervention,validate_order_total,versione_riga"
+  },
+  {
+    "tabella": "purchase_order_items",
+    "rls": true,
+    "policy": 9,
+    "indici": 6,
+    "fk": 7,
+    "triggers": "arrivo_poi_ricevuto,arrivo_riordino_annullato,controlla_riscontro_tavola_ordine,extension_changed,fattura_ricezione_ordine_immutabile,materiali_prezzo_da_ordine,materiali_prezzo_riga_ordine_tolta,oda_dati_serramento_da_listino,oda_normalizza_destinazioni_riga,oda_sconto_aggiorna,oda_sconto_controlla,oda_sconto_serializza,operazioni_materiale_evento,procurement_revision_capture,purchase_order_items_copia_misure,purchase_order_items_materiale_validato,purchase_order_items_riordino_protetto,purchase_order_items_stessa_azienda,purchase_order_items_su_misura_una_volta,recalc_purchase_order_totals,registra_azione_utente,riga_ordine_iva_reverse_charge,solo_materiali_acquistabili,trigger_set_updated_at"
+  },
+  {
+    "tabella": "purchase_order_verifications",
+    "rls": true,
+    "policy": 8,
+    "indici": 4,
+    "fk": 4,
+    "triggers": "handle_pov_updated_at"
+  },
+  {
+    "tabella": "purchase_orders",
+    "rls": true,
+    "policy": 13,
+    "indici": 14,
+    "fk": 7,
+    "triggers": "arrivo_riordino_annullato,auto_assign_oda_number,commercial_storage_metadata_changed,crea_costo_da_ricezione_oda,extension_changed,fattura_ddt_destinazione_cambiata,fattura_ricezione_ordine_immutabile,materiali_prezzo_ordine_annullato,oda_creation_identity_immutable,oda_sconto_aggiorna,oda_verifica_commessa_testata,operational_oda_number_lock,operazioni_materiale_evento,ordine_nasce_in_reverse_charge,procurement_revision_capture,purchase_order_annullato_avvisa,purchase_orders_blocco_conferma,purchase_orders_blocco_misure,purchase_orders_campi_protetti,registra_azione_utente,tg_ordine_margine,trigger_set_updated_at"
+  },
+  {
+    "tabella": "rapportino_materiali_regolarizzati",
+    "rls": true,
+    "policy": 0,
+    "indici": 1,
+    "fk": 3,
+    "triggers": null
+  },
+  {
+    "tabella": "rapportino_mezzi_costi",
+    "rls": true,
+    "policy": 6,
+    "indici": 3,
+    "fk": 4,
+    "triggers": null
+  },
+  {
+    "tabella": "rapportino_modifiche",
+    "rls": true,
+    "policy": 6,
+    "indici": 2,
+    "fk": 3,
+    "triggers": null
+  },
+  {
+    "tabella": "rapportino_voci_impostazioni",
+    "rls": true,
+    "policy": 3,
+    "indici": 1,
+    "fk": 1,
+    "triggers": null
+  },
+  {
+    "tabella": "rapportino_voci_libere",
+    "rls": true,
+    "policy": 7,
+    "indici": 2,
+    "fk": 6,
+    "triggers": "rapportino_registro_viaggi_trg,rapportino_voce_prezzo_trg,rapportino_voci_trg"
+  },
+  {
+    "tabella": "rapportino_voci_modello",
+    "rls": true,
+    "policy": 3,
+    "indici": 2,
+    "fk": 1,
+    "triggers": null
+  },
+  {
+    "tabella": "rendiconto_giornaliero_rapportini",
+    "rls": true,
+    "policy": 1,
+    "indici": 2,
+    "fk": 2,
+    "triggers": null
+  },
+  {
+    "tabella": "warehouse_assignments",
+    "rls": true,
+    "policy": 3,
+    "indici": 6,
+    "fk": 4,
+    "triggers": "auto_grant_warehouse_permissions,set_warehouse_assignments_updated_at"
+  },
+  {
+    "tabella": "warehouse_inventory_counts_v3",
+    "rls": true,
+    "policy": 1,
+    "indici": 1,
+    "fk": 2,
+    "triggers": null
+  },
+  {
+    "tabella": "warehouse_lot_batches",
+    "rls": true,
+    "policy": 3,
+    "indici": 3,
+    "fk": 3,
+    "triggers": null
+  },
+  {
+    "tabella": "warehouse_lotti",
+    "rls": true,
+    "policy": 3,
+    "indici": 3,
+    "fk": 1,
+    "triggers": "registra_azione_utente,update_warehouse_lotti_updated_at"
+  },
+  {
+    "tabella": "warehouse_movements",
+    "rls": true,
+    "policy": 13,
+    "indici": 8,
+    "fk": 6,
+    "triggers": "fattura_ricezione_fisica_immutabile,fire_stock_movement_automation,magazzino_annota_rincaro,magazzino_valorizza_medio,registra_azione_utente,tg_ordine_margine_istruzione,validate_movement_type,warehouse_movement_snapshot_unit_cost,warehouse_movements_completa_azienda"
+  },
+  {
+    "tabella": "warehouse_oda_scan_receipts_v3",
+    "rls": true,
+    "policy": 1,
+    "indici": 2,
+    "fk": 7,
+    "triggers": "fattura_ricezione_fisica_immutabile,ricezione_autonoma_segna_costo,ricezione_unita_snapshot_guardia"
+  },
+  {
+    "tabella": "warehouse_operation_requests",
+    "rls": true,
+    "policy": 1,
+    "indici": 1,
+    "fk": 1,
+    "triggers": null
+  },
+  {
+    "tabella": "warehouse_receipt_opening_balances_v4",
+    "rls": true,
+    "policy": 1,
+    "indici": 2,
+    "fk": 2,
+    "triggers": null
+  },
+  {
+    "tabella": "warehouse_receipt_reconciliations_v4",
+    "rls": true,
+    "policy": 1,
+    "indici": 2,
+    "fk": 1,
+    "triggers": null
+  },
+  {
+    "tabella": "warehouse_referenti",
+    "rls": true,
+    "policy": 3,
+    "indici": 8,
+    "fk": 4,
+    "triggers": "set_warehouse_referenti_updated_at"
+  },
+  {
+    "tabella": "warehouse_return_allocations",
+    "rls": true,
+    "policy": 0,
+    "indici": 3,
+    "fk": 3,
+    "triggers": null
+  },
+  {
+    "tabella": "warehouse_rincari",
+    "rls": true,
+    "policy": 2,
+    "indici": 4,
+    "fk": 5,
+    "triggers": null
+  },
+  {
+    "tabella": "warehouse_scan_events",
+    "rls": true,
+    "policy": 8,
+    "indici": 5,
+    "fk": 8,
+    "triggers": null
+  },
+  {
+    "tabella": "warehouse_sections",
+    "rls": true,
+    "policy": 4,
+    "indici": 3,
+    "fk": 2,
+    "triggers": "registra_azione_utente"
+  },
+  {
+    "tabella": "warehouse_stock",
+    "rls": true,
+    "policy": 10,
+    "indici": 9,
+    "fk": 5,
+    "triggers": "fire_stock_automation,registra_azione_utente,trigger_internal_auto_stock_events,update_updated_at_column,warehouse_stock_ensure_initial_movement"
+  },
+  {
+    "tabella": "warehouse_stock_identity_v3",
+    "rls": true,
+    "policy": 1,
+    "indici": 1,
+    "fk": 3,
+    "triggers": null
+  },
+  {
+    "tabella": "warehouse_transfer_items",
+    "rls": true,
+    "policy": 1,
+    "indici": 3,
+    "fk": 3,
+    "triggers": null
+  },
+  {
+    "tabella": "warehouse_transfer_links_v3",
+    "rls": true,
+    "policy": 1,
+    "indici": 2,
+    "fk": 4,
+    "triggers": null
+  },
+  {
+    "tabella": "warehouse_transfers",
+    "rls": true,
+    "policy": 3,
+    "indici": 4,
+    "fk": 4,
+    "triggers": "registra_azione_utente,set_warehouse_transfers_updated_at"
+  },
+  {
+    "tabella": "warehouse_unit_exits",
+    "rls": true,
+    "policy": 0,
+    "indici": 2,
+    "fk": 3,
+    "triggers": null
+  },
+  {
+    "tabella": "warehouse_uscite",
+    "rls": true,
+    "policy": 9,
+    "indici": 3,
+    "fk": 1,
+    "triggers": "registra_azione_utente"
+  },
+  {
+    "tabella": "warehouses",
+    "rls": true,
+    "policy": 3,
+    "indici": 4,
+    "fk": 2,
+    "triggers": "registra_azione_utente,set_warehouses_updated_at"
+  }
+]

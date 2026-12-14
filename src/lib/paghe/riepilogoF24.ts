@@ -41,3 +41,13 @@ export function gruppiF24(righe: RigaF24[]): GruppoF24[] {
     return [{ sezione, nome: NOME_SEZIONE[sezione], righe: rs, debito: cent(rs.reduce((x, r) => x + Number(r.debito || 0), 0)), credito: cent(rs.reduce((x, r) => x + Number(r.credito || 0), 0)) }];
   });
 }
+
+/** Rifiuta riepiloghi incompleti anche quando mancano debiti e crediti di pari importo. */
+export function verificaRigheF24(righe: RigaF24[], v: { totale_debiti: number; totale_crediti: number; saldo: number }) {
+  const cents = (n: number) => Math.round(Number(n) * 100);
+  if (!righe.length || new Set(righe.map(r => r.id)).size !== righe.length ||
+      righe.some(r => !ORDINE_SEZIONI.includes(r.sezione) || r.debito == null || r.credito == null)) return false;
+  const debiti = righe.reduce((s, r) => s + cents(r.debito), 0);
+  const crediti = righe.reduce((s, r) => s + cents(r.credito), 0);
+  return debiti === cents(v.totale_debiti) && crediti === cents(v.totale_crediti) && debiti - crediti === cents(v.saldo);
+}

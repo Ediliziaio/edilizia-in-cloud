@@ -91,6 +91,7 @@ export interface VoceImport {
   motivo?: string;
   /** Una riga di contesto quando si importa lo stesso (fattura da completare). */
   nota?: string;
+  copiaNelLotto?: boolean;
   numeriSimili?: string[];
   inclusa: boolean;
   xml?: XmlDaImportare;
@@ -238,7 +239,27 @@ export function costruisciVoci(
     return { id: `xml-${i}`, nome: f.nome, origine: "xml", dati, stato: "pronta", inclusa: true, xml: f };
   });
 
-  segnalaSomiglianze(voci,parser);
+  // Una copia rinominata è identica solo se coincidono anche gli originali.
+  // Una firma diversa o un XML corretto richiedono il controllo ordinario.
+  const originali = new Map<string, XmlDaImportare[]>();
+  const stessiByte = (a?: Uint8Array, b?: Uint8Array) =>
+    a === b || (!!a && !!b && a.length === b.length && a.every((byte, i) => byte === b[i]));
+  for (const voce of voci) {
+    const file = voce.xml;
+    if (!file || voce.dati?.direzione !== "passiva" || !voce.inclusa) continue;
+    const gruppo = originali.get(file.contenuto) ?? [];
+    const prima = gruppo.find(v => stessiByte(v.firmato, file.firmato) && stessiByte(v.originale, file.originale));
+    if (prima) {
+      voce.stato = "duplicata";
+      voce.copiaNelLotto = true;
+      voce.inclusa = false;
+      voce.nota = "Copia identica di " + prima.nome;
+    } else {
+      gruppo.push(file);
+      originali.set(file.contenuto, gruppo);
+    }
+  }
+  segnalaSomiglianze(voci.filter(v => !v.copiaNelLotto),parser);
   for (const [i, s] of scartati.entries()) {
     voci.push({ id: `scarto-${i}`, nome: s.nome, origine: "xml", dati: null, stato: "errore", motivo: s.motivo, inclusa: false });
   }
@@ -260,13 +281,13 @@ export function contaVoci(voci: readonly VoceImport[]): ContoVoci {
     duplicate: voci.filter((v) => v.stato === "duplicata").length,
     daCompletare: voci.filter((v) => v.stato === "completa").length,
     errori: voci.filter((v) => v.stato === "errore").length,
-    importabili: voci.filter((v) => v.stato !== "errore").length,
+    importabili: voci.filter(puoSpuntare).length,
   };
 }
 
 /** Si può spuntare tutto tranne quello che non si può importare. */
 export function puoSpuntare(v: VoceImport): boolean {
-  return v.stato !== "errore";
+  return v.stato !== "errore" && !v.copiaNelLotto;
 }
 
 /**

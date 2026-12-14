@@ -4,6 +4,12 @@ import { svgIconaEditorialeFv } from "./fvIconeEditoriali.ts";
 
 export const IMMAGINE_COPERTINA_INDUSTRIALE = "/pdf-stock/fotovoltaico/industriale/capannone-copertina-v1.webp";
 
+export const IMMAGINE_COPERTINA_NOLEGGIO = "/pdf-stock/interventi/fv-locazione.jpg";
+
+export function fotoIndustrialeStandard(modello: unknown) {
+  return modello === "aziendale-noleggio" ? IMMAGINE_COPERTINA_NOLEGGIO : IMMAGINE_COPERTINA_INDUSTRIALE;
+}
+
 export function copertinaIndustrialeAttiva(blocchi?: Record<string, unknown> | null) {
   const c = blocchi?.copertina_industriale;
   return !!c && typeof c === "object" && (c as { attiva?: unknown }).attiva === true;

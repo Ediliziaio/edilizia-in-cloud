@@ -8,8 +8,8 @@
  * Il 05/10/2026 sono entrate le foto degli elementi aggiunti il giorno prima, che il
  * render riceveva solo a parole (docs/render-foto-da-generare/bagno.md): termoarredo,
  * nicchia e scarico della doccia, parete sopravasca, illuminazione. Non sono nel
- * manifest (che resta il set da 310): i test le controllano dalle tabelle. Due non sono
- * ancora arrivate (canalina, parete girevole): stanno in SENZA_FOTO col motivo.
+ * manifest (che resta il set da 310): i test le controllano dalle tabelle. Il lotto di dicembre
+ * aggiunge canalina e parete girevole.
  *
  * Forma in bianco e nero («-BN.webp»): il modello copia la costruzione, colore e
  * finitura arrivano dal testo, e l'etichetta non nomina né l'uno né l'altra.
@@ -102,10 +102,10 @@ export const SHOWER_NICHE_PHOTOS: PhotoTable = {
 };
 
 /**
- * doccia.scarico — FORMA. La canalina lineare non ha ancora la sua foto (Canalina-Doccia-Lineare-A-Filo-Parete,
- * da rigenerare): sta in SENZA_FOTO. Una canalina su un piatto semicircolare diventa piletta (vedi scaricoEffettivo).
+ * doccia.scarico — FORMA. Una canalina su un piatto semicircolare diventa piletta (vedi scaricoEffettivo).
  */
 export const SHOWER_DRAIN_PHOTOS: PhotoTable = {
+  canalina: foto("Canalina-Doccia-Lineare-BN.webp","slim linear grate flush against the back wall at floor level"),
   piletta: foto("Piletta-Doccia-Quadrata-A-Filo-BN.webp", "square point drain about 10 cm wide with a flat grate of small square holes, set flush in a smooth shower floor that slopes gently towards it"),
 };
 
@@ -134,10 +134,10 @@ export const BATHTUB_FAUCET_PHOTOS: PhotoTable = {
 };
 
 /**
- * vasca.parete_doccia — FORMA. «nessuna» non ha foto (vasca aperta); la parete girevole non è ancora arrivata
- * (Parete-Vasca-Girevole-In-Vetro, da rigenerare): sta in SENZA_FOTO. Su una vasca freestanding la parete non si monta.
+ * vasca.parete_doccia — FORMA. «nessuna» non ha foto (vasca aperta). Su una vasca freestanding la parete non si monta.
  */
 export const BATH_SCREEN_PHOTOS: PhotoTable = {
+  girevole: foto("Parete-Vasca-Girevole-BN.webp","one clear frameless bath screen on two wall hinges, pivoted partly out over the bath rim"),
   fissa: foto("Parete-Vasca-Fissa-In-Vetro-BN.webp", "fixed glass bath screen on the tub rim at the tap end: one narrow clear panel, slim wall-side profile, other edges frameless, hand shower on a slide rail"),
 };
 
@@ -305,12 +305,8 @@ export const SENZA_FOTO: Record<string, Record<string, string>> = {
   "doccia.nicchia": {
     nessuna: "nessuna nicchia: non c'è niente da mostrare, il testo dice di lasciare le pareti piane",
   },
-  "doccia.scarico": {
-    canalina: "foto non ancora consegnata (Canalina-Doccia-Lineare-A-Filo-Parete, da rigenerare): per ora le parole; quando arriva entra in SHOWER_DRAIN_PHOTOS e questa voce si toglie",
-  },
   "vasca.parete_doccia": {
     nessuna: "nessuna parete: la vasca resta aperta, non c'è niente da mostrare",
-    girevole: "foto non ancora consegnata (Parete-Vasca-Girevole-In-Vetro, da rigenerare): per ora le parole; quando arriva entra in BATH_SCREEN_PHOTOS e questa voce si toglie",
   },
   "vasca.materiale": {
     acrilico_bianco: "il set non ha una foto dell'acrilico; «white acrylic, smooth glossy» è una finitura che il modello conosce",
@@ -379,7 +375,7 @@ const COPIA = {
  * tutto 4, col catalogo dell'azienda davanti: quando cambiano tante cose insieme entrano
  * prima quelle che occupano più immagine e che il modello sbaglia di più a parole.
  *  - 10-19 struttura che cambia la sagoma della stanza: tipo di doccia (anche la
- *    conversione vasca→doccia), tipo di vasca.
+ *    conversione vasca→doccia), tipo di vasca, scarico e paratia.
  *  - 20-29 superfici grandi: il rivestimento a parete prima del pavimento, perché in una
  *    foto di bagno le pareti occupano molta più immagine del pavimento e circondano doccia
  *    e vasca. Se parete e pavimento hanno lo stesso effetto la foto è una sola, per tutti e due.
@@ -387,7 +383,7 @@ const COPIA = {
  *  - 40-59 dettagli: vetro e profilo del box (il vetro è grande), piatto, soffione, materiale e
  *    rubinetto della vasca, lavabo, specchio, piano, colore dei sanitari, placca, stile e finitura
  *    dei rubinetti; poi (05/10/2026) gli elementi aggiunti, dal più grande al più piccolo:
- *    termoarredo, parete sopravasca, illuminazione, nicchia, scarico. Il bianco dei sanitari va
+ *    termoarredo, illuminazione, nicchia. Il bianco dei sanitari va
  *    per ultimo: è il colore che il modello sbaglia di rado.
  */
 export const BATHROOM_REFERENCE_PRIORITY = {
@@ -412,10 +408,10 @@ export const BATHROOM_REFERENCE_PRIORITY = {
   rubinetto_stile: 51,
   rubinetto_finitura: 52,
   termoarredo_tipo: 54,
-  vasca_parete: 55,
+  vasca_parete: 13,
   illuminazione_tipo: 56,
   doccia_nicchia: 57,
-  doccia_scarico: 58,
+  doccia_scarico: 12,
   sanitari_colore_bianco: 59,
 } as const;
 

@@ -220,3 +220,18 @@ describe("stampe PDF della contabilità", () => {
     expect(creati.every(b => b.type === "application/pdf" && b.size > 1000)).toBe(true);
   }, 30_000);
 });
+
+it("T17 · posa di 20 m² dopo i primi 40 su 100, senza trattenute o anticipi", () => {
+  const voci = vociContratto([voce({id:"1",importo:5000,q:100,p:50})]);
+  const misure = [reg("a",1,"2026-10-10","1",40),reg("b",2,"2026-11-10","1",20)];
+  const registro = (n: number) => registroContabilita(voci,misure.slice(0,n),{
+    ribasso_percentuale:0,sicurezza_modo:"a_misura",
+  });
+  const prima = registro(1);
+  const dopo = registro(2);
+  expect(prima.lavori_netti).toBe(2000);
+  expect(dopo.righe[0]).toMatchObject({quantita_contratto:100,quantita:60,importo_lordo:3000});
+  expect(dopo.righe[0].quantita_contratto - dopo.righe[0].quantita).toBe(40);
+  expect(calcolaSal(dopo,{importo_contrattuale:5000,anticipazione_percentuale:0,
+    ritenuta_percentuale:0,sal_precedenti:prima.lavori_netti})).toMatchObject({netto_a_oggi:3000,importo_sal:1000});
+});

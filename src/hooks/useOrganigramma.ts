@@ -193,6 +193,9 @@ export function useUpdateHrProfilo() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["hr-organigramma"] });
+      for (const key of ["user-detail","company-users","staff-users","employees","wa-rubrica","wa-personale","telefono-hr-utente","hr-profili-all","hr-organigramma"]) {
+        void queryClient.invalidateQueries({queryKey:[key]});
+      }
       queryClient.invalidateQueries({ queryKey: ["qualifiche-addetto", companyId] });
       queryClient.invalidateQueries({ queryKey: ["addetti-qualifiche-commessa", companyId] }); queryClient.invalidateQueries({ queryKey: ["pos-riesame-proprio", companyId] });
       queryClient.invalidateQueries({ queryKey: ["hr-profili-all"] });

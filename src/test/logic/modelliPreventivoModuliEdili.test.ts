@@ -1,3 +1,5 @@
+import { specialita } from "@/lib/moduli-vendita/settori";
+import { sports } from "@/lib/moduli-vendita/sportCatalog";
 /**
  * I modelli della libreria collegati ai preventivatori edili (25/09/2026).
  *
@@ -55,7 +57,7 @@ const MODULI: Record<ModuloConModelli, { dir: string; H: string; ids: readonly s
   termoidraulico: { dir: "termoidraulico", H: "Termoidraulico", ids: FULL_IDR_MODULES, crea: (id) => createFullIdrTemplate(base as IdrTemplatePdf, id as typeof FULL_IDR_MODULES[number]) },
   pavimenti: { dir: "pavimenti", H: "Pavimenti", ids: [...FULL_PAV_MODULES, ...FULL_GIARDINI_MODULES], crea: (id) => createFullPavTemplate({ company_id: AZIENDA }, id as typeof FULL_PAV_MODULES[number]) },
   piscine: { dir: "piscine", H: "Piscine", ids: FULL_PSC_MODULES, crea: (id) => createFullPscTemplate(base as PisTemplatePdf, id as typeof FULL_PSC_MODULES[number]) },
-  ristrutturazione: { dir: "ristrutturazione", H: "Ristrutturazione", ids: [...FULL_RST_MODULES, ...FULL_PARETI_SOFFITTI_MODULES, ...FULL_PERGOLE_MODULES, ...FULL_FACCIATE_MODULES], crea: (id) => createFullRstTemplate(base as RstTemplatePdf, id as typeof FULL_RST_MODULES[number]) },
+  ristrutturazione: { dir: "ristrutturazione", H: "Ristrutturazione", ids: [...FULL_RST_MODULES, ...FULL_PARETI_SOFFITTI_MODULES, ...FULL_PERGOLE_MODULES, ...FULL_FACCIATE_MODULES, ...specialita.map(s=>s.id), ...sports.map(s => s.id)], crea: (id) => createFullRstTemplate(base as RstTemplatePdf, id as typeof FULL_RST_MODULES[number]) },
 };
 
 /** I valori del menu «Tipo di intervento» dello step Immobile. */

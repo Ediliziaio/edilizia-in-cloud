@@ -10,18 +10,11 @@ import { useModalita } from "@/hooks/useModalitaProgrammazione";
 export default function Modalita() {
   const { read, save, company } = useModalita();
   if (read.isLoading) return <p>Carico le preferenze…</p>;
-  if (!read.data || read.error)
+  if (!read.data?.disponibile || read.error)
     return (
       <Button onClick={() => void read.refetch()}>
         Preferenze non disponibili · Riprova
       </Button>
-    );
-  if (!read.data.disponibile)
-    return (
-      <p>
-        La personalizzazione non è abilitata per questa azienda. Rimane
-        disponibile la lavagna standard.
-      </p>
     );
   return (
     <Scelte

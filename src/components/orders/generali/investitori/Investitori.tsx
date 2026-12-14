@@ -1,3 +1,4 @@
+import { ReportMensile } from "./ReportMensile";
 import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams, type To } from "react-router-dom";
 import { FiltroAttivo, IndicatoreScheda } from "../design/ElementiScheda";
@@ -223,7 +224,17 @@ export function Investitori({ riepilogo, puoModificare }: PropsScheda) {
       </div>}
     </section>
 
-    {senzaFonti ? <PrimoPasso puoModificare={puoModificare} onNuova={nuova} /> : <>
+    {senzaFonti ? <>
+      <PrimoPasso puoModificare={puoModificare} onNuova={nuova} />
+      {riepilogo.permessi.importi && riepilogo.permessi.costi && <div className="space-y-2">
+        <Button type="button" variant="outline" aria-expanded={vista==="rendiconti"}
+          onClick={()=>cambiaVista(vista==="rendiconti" ? "fonti" : "rendiconti")}>
+          {vista==="rendiconti" ? t("Chiudi rendiconto mensile") : t("Rendiconto mensile")}
+        </Button>
+        {vista==="rendiconti" && <ReportMensile key={parametri.get("rendiconto-mese") ?? ""}
+          riepilogo={riepilogo} meseIniziale={parametri.get("rendiconto-mese") ?? undefined} />}
+      </div>}
+    </> : <>
     <div className="generale-panel flex flex-wrap gap-1 p-1.5" role="group" aria-label={t("Viste investitori")}>
       {VISTE.map(({ id, nome, Icona }) => <Button type="button" key={id} size="sm" variant={vista === id ? "secondary" : "ghost"}
         className="h-8 gap-1.5" aria-pressed={vista === id} onClick={() => cambiaVista(id)}>

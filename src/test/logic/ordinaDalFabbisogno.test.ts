@@ -15,9 +15,10 @@ vi.mock("@/hooks/useMaterialProcurement", () => ({ loadMaterialCoverage: (c: str
 vi.mock("@/integrations/supabase/client", () => {
   const q = (orderId: { v?: string }) => {
     const b: Record<string, unknown> = {};
-    b.select = () => b;
+    let colonne: string[] = [];
+    b.select = (fields: string) => { colonne = fields.split(", "); return b; };
     b.eq = (col: string, v: string) => { if (col === "order_id") orderId.v = v; return b; };
-    b.in = (_c: string, ids: string[]) => Promise.resolve({ data: (righeDb[orderId.v!] ?? []).filter((r) => ids.includes((r as { id: string }).id)), error: null });
+    b.in = (_c: string, ids: string[]) => Promise.resolve({ data: (righeDb[orderId.v!] ?? []).filter((r) => ids.includes((r as { id: string }).id)).map(r => Object.fromEntries(Object.entries(r as object).filter(([k]) => colonne.includes(k)))), error: null });
     return b;
   };
   return { supabase: { from: () => q({}) } };
@@ -56,6 +57,17 @@ describe("creare le bozze", () => {
   beforeEach(() => {
     crea.mockReset(); copertura.mockReset();
     for (const k of Object.keys(righeDb)) delete righeDb[k];
+  });
+
+  it("propone solo 10 su 100 quando 70 sono assegnati da scorta e 20 ordinati", async () => {
+    righeDb.o1 = [{ id: "i1", name: "EPS", quantity: 100, supplier_id: "s1",
+      stock_item_id: "s", warehouse_supply_quantity: 70, unita_misura: "m²" }];
+    copertura.mockResolvedValue([{ order_item_id: "i1", quantity: 20, quantity_received: 0,
+      purchase_orders: { id: "po", status: "confermato" } }]);
+    crea.mockResolvedValue({ poId: "bozza", n: 1 });
+    const result = await ordinaDalFabbisogno({ companyId: "c", righe: [riga({ residuo: 10 })] });
+    expect(result[0].ok).toBe(true);
+    expect(crea.mock.calls[0][0].items).toMatchObject([{ id: "i1", quantity: 10 }]);
   });
 
   it("passa il residuo di adesso, e un errore su una commessa non ferma l'altra", async () => {

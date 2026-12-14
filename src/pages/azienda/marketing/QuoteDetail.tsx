@@ -141,7 +141,9 @@ export default function QuoteDetail() {
       if (error) throw new Error(await messaggioDaErroreFirma(error, "Riprova tra qualche istante."));
       if (!data?.success) throw new Error(data?.error ?? "Invio non riuscito");
       toast.success(t("Preventivo inviato in PDF"), { description: t("Email con allegato mandata a {email}.", { email: String(email ?? "") }) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.quotes.detail(id) });
+      queryClient.invalidateQueries({ queryKey: ["preventivo-invii"] });
+    queryClient.invalidateQueries({ queryKey: ["hub-documento"] });
+    queryClient.invalidateQueries({ queryKey: queryKeys.quotes.detail(id) });
     } catch (e) {
       toast.error(t("Invio non riuscito"), { description: messaggioErrore(e) });
     } finally {

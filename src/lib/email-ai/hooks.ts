@@ -8,6 +8,7 @@
 
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { inviaDaCasella } from "@/lib/email/inviaDaCasella";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { toast } from "sonner";
 import { messaggioErrore, testoGrezzoErrore } from "@/lib/messaggioErrore";
@@ -1483,30 +1484,16 @@ export function useGestisciInvioSequenza() {
     mutationFn: async (input: { invio_id: string; outbox_id: string | null; azione: "inviato" | "saltato" }) => {
       if (input.azione === "inviato") {
         if (!input.outbox_id) throw new Error("Bozza non disponibile");
-        const { data: session } = await supabase.auth.getSession();
-        const token = session.session?.access_token;
-        if (!token) throw new Error("Non autenticato");
-        // Timeout 30s: se il provider si impalla, fallisci pulito invece di
-        // restare in spinner infinito. La conferma RPC sotto parte SOLO se l'invio
-        // è andato a buon fine → niente "inviato" fantasma.
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 30_000);
-        try {
-          const res = await fetch(`${FN_BASE}/email-send`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ outbox_id: input.outbox_id }),
-            signal: ctrl.signal,
-          });
-          const json = await res.json();
-          if (!res.ok || !json.ok) throw new Error(json.error || `HTTP ${res.status}`);
-        } catch (e) {
-          throw ctrl.signal.aborted
-            ? new Error("Invio in timeout (30s). L'email potrebbe essere ancora in coda: ricontrolla prima di reinviare.")
-            : e;
-        } finally {
-          clearTimeout(timer);
+        const { data, error } = await sbAny.from("sequenze_invii")
+          .select("step_index,esecuzione:sequenze_esecuzioni!inner(step_corrente,stato)")
+          .eq("id", input.invio_id).eq("outbox_id", input.outbox_id)
+          .eq("stato", "in_attesa_conferma").maybeSingle();
+        const invio = data as { step_index: number; esecuzione: { stato: string; step_corrente: number } } | null;
+        if (error || invio?.esecuzione?.stato !== "in_attesa_conferma" ||
+            invio.step_index !== invio.esecuzione.step_corrente) {
+          throw new Error("La sequenza non è più in attesa di questo invio. Aggiorna la pagina.");
         }
+        await inviaDaCasella(input.outbox_id);
       }
       const { error } = await (supabase.rpc as any)("sequenza_invio_conferma", { p_invio_id: input.invio_id, p_azione: input.azione });
       if (error) throw error;

@@ -301,9 +301,9 @@ describe("foto piscine: elementi nuovi", () => {
     expect(refs.filter((r) => r.filename === "Acqua-Naturale-In-Biopiscina-Elegante.webp")).toHaveLength(1);
   });
 
-  it("rimozione: solo la ghiaia ha una foto senza piscina; prato, deck e pietra no (spingerebbero a lasciare la vasca)", () => {
+  it("rimozione: ghiaia e prato hanno riferimenti senza piscina", () => {
     expect(ruoli(config({ operazione: "remove_existing_pool", finiture: { superficie_ripristino: "ghiaia_drenante" } }))).toEqual(["RESTORED SURFACE TARGET — ghiaia_drenante"]);
-    expect(ruoli(config({ operazione: "remove_existing_pool", finiture: { superficie_ripristino: "prato_raccordato" } }))).toEqual([]);
+    expect(ruoli(config({ operazione: "remove_existing_pool", finiture: { superficie_ripristino: "prato_raccordato" } }))).toEqual(["RESTORED SURFACE TARGET — prato_raccordato"]);
     // la superficie di ripristino conta solo nella rimozione
     expect(ruoli(config({ finiture: { superficie_ripristino: "ghiaia_drenante" } })).some((r) => r.startsWith("RESTORED"))).toBe(false);
   });

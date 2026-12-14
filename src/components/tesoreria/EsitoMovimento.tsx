@@ -82,6 +82,7 @@ export const NATURA: Record<string, string> = {
   spesa_bancaria: "Spesa bancaria",
   spesa_carta: "Spesa con carta",
   stipendi: "Stipendi",
+  possibile_acconto: "Possibile acconto",
   ritenuta_bonifico: "Ritenuta sul bonifico",
   bollettino: "Bollettino, pagoPA o MAV",
   addebito_diretto: "Addebito diretto SEPA",
@@ -190,6 +191,7 @@ export function RigaEsitoMovimento({ company, movement: m, esito, puoScrivere, o
   const [scarto, setScarto] = useState<string | null>(null);
   const [inCorso, setInCorso] = useState(false);
   const e = ETICHETTA_ESITO[esito.esito];
+  const importi = (testo: string) => testo.replace(/(?<![\d.,])(\d+\.\d{2})\s*€/g, (_, n) => money(Number(n), "—", "EUR"));
   const conflitti = (esito.conflitti ?? []).map(testoConflitto).filter(Boolean);
   // Conflitto «pagante diverso»: si risolve registrando il rapporto, con la prova.
   const [rapporto, setRapporto] = useState<{ intestatario: string; pagante: string } | null>(null);
@@ -246,8 +248,8 @@ export function RigaEsitoMovimento({ company, movement: m, esito, puoScrivere, o
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {e && <Badge variant="outline" className={e.className}>{t(e.label)}</Badge>}
         <span className="font-medium">{NATURA[esito.natura] ? t(NATURA[esito.natura]) : esito.natura}</span>
-        {(esito.motivi ?? []).length > 0 && <span className="text-xs text-muted-foreground">· {esito.motivi!.join(" · ")}</span>}
-        {Number(esito.differenza) > 0 && <span className="text-xs text-amber-700">{t("· differenza {valore}", { valore: String(money(Number(esito.differenza), "—", m.currency) ?? "") })}</span>}
+        {(esito.motivi ?? []).length > 0 && <span className="text-xs text-muted-foreground">· {importi(esito.motivi!.join(" · "))}</span>}
+        {Number(esito.differenza) > 0 && <span className="text-xs text-amber-700">{t(esito.natura === "riba_distinta" ? "Residuo se confermi la proposta · {valore}" : "· differenza {valore}", { valore: String(money(Number(esito.differenza), "—", m.currency) ?? "") })}</span>}
       </div>
       {esito.nota && <p className="text-xs text-muted-foreground">{esito.nota}</p>}
       {conflitti.map((c, i) => {
@@ -265,7 +267,7 @@ export function RigaEsitoMovimento({ company, movement: m, esito, puoScrivere, o
           onFatto={() => { setRapporto(null); onCambiato(); }} onAnnulla={() => setRapporto(null)} />
       )}
       {(esito.mancanti ?? []).map((c, i) => (
-        <p key={i} className="flex items-start gap-1.5 text-xs text-muted-foreground"><CircleHelp className="mt-0.5 h-3 w-3 shrink-0" />{c}</p>
+        <p key={i} className="flex items-start gap-1.5 text-xs text-muted-foreground"><CircleHelp className="mt-0.5 h-3 w-3 shrink-0" />{importi(c)}</p>
       ))}
       {puoScrivere && !esito.scartato_at && mostraTributiF24(esito.natura, esito.esito, m) && <TributiF24 company={company} movement={m} onFatto={onCambiato} />}
       {esito.ripartizione_da_completare && <p className="text-xs text-amber-700">{t("La ripartizione automatica di questo movimento tra più commesse non è disponibile.")}</p>}

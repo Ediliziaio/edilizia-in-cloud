@@ -39,7 +39,7 @@ describe("foto di riferimento condivise: tetto — i file", () => {
 
   it("le foto di forma (lucernari, fotovoltaico, scossaline, fermaneve) sono davvero in bianco e nero, quelle di materia davvero a colori", async () => {
     expect(await fotoBnADColori(...TABELLE)).toEqual([]);
-    expect(await fotoColoriInGrigio([], ...TABELLE)).toEqual([]);
+    expect(await fotoColoriInGrigio(["roofs/tegole_piane.webp"], ...TABELLE)).toEqual([]);
     for (const e of [...Object.values(SKYLIGHT_TYPE_PHOTOS), ...Object.values(SOLAR_TYPE_PHOTOS), ...Object.values(FLASHING_PHOTOS), ...Object.values(SNOW_GUARD_PHOTOS)]) expect(e.filename).toMatch(/-BN\.webp$/);
     for (const e of Object.values(GUTTER_MATERIAL_PHOTOS)) expect(e.filename).not.toMatch(/-BN\.webp$/);
   });
@@ -243,9 +243,9 @@ describe("foto di riferimento condivise: tetto — scelta e gating per elemento"
     expect(refs[0].label).toMatch(/^ROOF COVERING TARGET \(close-up\) — tegole_fotovoltaiche: .*the photo is deliberately black-and-white/);
   });
 
-  it("manti senza foto valida non allegano niente (tegole piane, guaina bituminosa)", () => {
-    expect(collectRoofReferenceImages({ tipo_intervento: "sostituzione_manto", manto: { tipo: "tegole_piane" } })).toEqual([]);
-    expect(collectRoofReferenceImages({ tipo_intervento: "sostituzione_manto", manto: { tipo: "guaina_bituminosa" } })).toEqual([]);
+  it("i manti nuovi allegano il dettaglio corretto (tegole piane, guaina bituminosa)", () => {
+    expect(collectRoofReferenceImages({ tipo_intervento: "sostituzione_manto", manto: { tipo: "tegole_piane" } }).map(x=>x.filename)).toEqual(["tegole_piane.webp"]);
+    expect(collectRoofReferenceImages({ tipo_intervento: "sostituzione_manto", manto: { tipo: "guaina_bituminosa" } }).map(x=>x.filename)).toEqual(["guaina_bituminosa.webp"]);
   });
 
   it("formato dell'etichetta «RUOLO — chiave: testo. Cosa copiare»", () => {
