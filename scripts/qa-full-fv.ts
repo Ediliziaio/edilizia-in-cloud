@@ -22,7 +22,7 @@ for (const variant of ["base", "prezzo-zero", "molti-componenti", "faq-lunghe"] 
   for (const url of urls.sort((a, b) => b.length - a.length)) {
     const file = path.resolve("public", url.replace("http://127.0.0.1:8081", "").slice(1));
     const bytes = await readFile(file);
-    html = html.replaceAll(url, `data:image/${file.endsWith(".png") ? "png" : "jpeg"};base64,${bytes.toString("base64")}`);
+    html = html.replaceAll(url, `data:image/${file.endsWith(".png") ? "png" : file.endsWith(".webp") ? "webp" : "jpeg"};base64,${bytes.toString("base64")}`);
   }
   await writeFile(path.join(output, `${moduleId}-${variant}.html`), html);
   // Screen-only QA pager: original print styles and all printed pages remain unchanged.

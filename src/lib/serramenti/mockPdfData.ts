@@ -25,7 +25,7 @@ import type {
 import { toDataUrl } from "@/lib/serramenti/pdfImageUtils";
 import { CAMPI_IMMAGINE_SERRAMENTI, firmaImmagine, firmaImmaginiModello } from "@/lib/storage/immaginiModelloPdf";
 import { blocchiAccesi, fotoDeiBlocchi, fotoDellePagine } from "@/lib/pdf/fotoBlocchi";
-import { caricaFotoPianoLavori } from "@/lib/serramenti/fotoPianoLavoriPdf";
+import { caricaFotoStudioSr, caricaFotoPianoLavori } from "@/lib/serramenti/fotoPianoLavoriPdf";
 import { votiOnlineAzienda } from "@/lib/pdf/votiOnline";
 import { datiTecniciScheda } from "@/lib/listino/schedeLinea";
 import { applySerramentiModulePreview, type SerramentiTemplateModuleId } from "@/lib/moduli-vendita/serramentiTemplateModules";
@@ -379,6 +379,8 @@ export async function buildMockPdfData(opts: {
     inlinedChiSiamoFoto,
     inlinedCoverImage,
     inlinedLogoDark,
+    fotoStudio,
+    fotoPianoLavori,
     fotoBlocchi,
     fotoPagine,
     votiOnline,
@@ -388,8 +390,10 @@ export async function buildMockPdfData(opts: {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     toDataUrl((tpl as any)?.pdf_cover_image_url ?? null),
     toDataUrl(opts.companyLogoDarkUrl ?? null),
+    caricaFotoStudioSr(tpl),
+    caricaFotoPianoLavori(tpl),
     fotoDeiBlocchi("serramenti", tpl?.pdf_blocchi, blocchiAccesi(normalizePdfPagesOrder(tpl?.pdf_pages_order ?? null))),
-    fotoDellePagine("serramenti", tpl?.pdf_blocchi, ["percorso", "confronto", "cta", "proposta", "allegato", "dettagli", "investimento"]),
+    fotoDellePagine("serramenti", tpl?.pdf_blocchi, ["confronto", "cta", "proposta", "allegato", "dettagli", "investimento"]),
     // Il voto vero dell'azienda anche nell'anteprima del modello: «Dicono di noi» com'è.
     opts.moduleId ? Promise.resolve(null) : votiOnlineAzienda(tpl?.company_id ?? null),
   ]);
@@ -405,7 +409,8 @@ export async function buildMockPdfData(opts: {
 
   return {
     // Dalla copia firmata anche i testi di esempio: il modello non firmato serve solo a firmarlo.
-    fotoPianoLavori: await caricaFotoPianoLavori(tpl),
+    fotoStudio,
+    fotoPianoLavori,
     detail: opts.moduleId ? applySerramentiModulePreview(detail, tpl ?? {}, opts.moduleId) : detail,
     template: inlinedTemplate as SrTemplatePdfRow | null,
     company: {

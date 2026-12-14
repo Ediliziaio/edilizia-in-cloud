@@ -1,5 +1,6 @@
+import { BozzaStudio } from "@/components/preventivi/BozzaStudio";
 import { UniformSelect } from "@/components/ui/uniform-select";
-import {copertinaIndustrialeAttiva,IMMAGINE_COPERTINA_INDUSTRIALE} from "../../../supabase/functions/_shared/fvCopertinaIndustriale";
+import {copertinaIndustrialeAttiva,fotoIndustrialeStandard} from "../../../supabase/functions/_shared/fvCopertinaIndustriale";
 import {FvAmbitoOffertaSettings} from "./FvAmbitoOffertaSettings";
 import {leggiAmbitoOffertaFv} from "../../../supabase/functions/_shared/fvAmbitoOfferta";
 import type {CampioneEditorFv} from "./FvPersonalizzazionePagine";
@@ -1592,7 +1593,10 @@ export function FotovoltaicoTemplateEditor({ embedded: _embedded = false, localM
 
       <FvTemplateQualityPanel items={qualityItems} local={!!localModule} />
 
-      <TemplateEditorWorkspace moduleId={localModule?.id}>
+      <TemplateEditorWorkspace moduleId={localModule?.id} azioni={localModule && form && companyId ? (
+        <BozzaStudio key={companyId + localModule.id} id={companyId + ":fotovoltaico:" + localModule.id} value={form} dirty={dirty}
+          restore={v => { setForm(v); setDirty(true); }} />
+      ) : undefined}>
         <TemplateEditorNavigation>
           <nav className={templateEditorLayout.navigationPanel}>
             <div className="px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
@@ -1621,7 +1625,7 @@ if (field === "subtitle") { update("pdf_cover_subhero", (value ?? "") || null); 
 if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?? "") || null); } }} dynamicSubtitle  placeholders={(value, onChange) => <PlaceholderChips value={value} onChange={onChange} accumulo={localModule?.id==="accumulo"} />} /></div>
           {/* Colonna singola: l'anteprima è ora nel pannello live globale a destra. */}
           <div className="grid gap-4">
-            {aziendale&&<div className="space-y-2 rounded-lg border p-3"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={usaCopertinaIndustriale} onChange={e=>update("pdf_blocchi",{...form.pdf_blocchi,copertina_industriale:{...(form.pdf_blocchi?.copertina_industriale as Record<string,unknown>|undefined??{}),attiva:e.target.checked}})}/>{t("Copertina industriale editoriale")}</label>{usaCopertinaIndustriale&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={fotoCopertinaDiSerie} checked={fotoCopertinaDiSerie||(form.pdf_blocchi?.copertina_industriale as {foto_illustrativa?:boolean})?.foto_illustrativa===true} onChange={e=>update("pdf_blocchi",{...form.pdf_blocchi,copertina_industriale:{...(form.pdf_blocchi?.copertina_industriale as Record<string,unknown>|undefined??{}),foto_illustrativa:e.target.checked}})}/>{t("Indica la foto come immagine illustrativa")}</label>}{usaCopertinaIndustriale&&<Button type="button" variant="outline" size="sm" onClick={()=>update("pdf_cover_image_url",IMMAGINE_COPERTINA_INDUSTRIALE)}>{t("Usa immagine industriale standard")}</Button>}</div>}
+            {aziendale&&<div className="space-y-2 rounded-lg border p-3"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={usaCopertinaIndustriale} onChange={e=>update("pdf_blocchi",{...form.pdf_blocchi,copertina_industriale:{...(form.pdf_blocchi?.copertina_industriale as Record<string,unknown>|undefined??{}),attiva:e.target.checked}})}/>{t("Copertina industriale editoriale")}</label>{usaCopertinaIndustriale&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={fotoCopertinaDiSerie} checked={fotoCopertinaDiSerie||(form.pdf_blocchi?.copertina_industriale as {foto_illustrativa?:boolean})?.foto_illustrativa===true} onChange={e=>update("pdf_blocchi",{...form.pdf_blocchi,copertina_industriale:{...(form.pdf_blocchi?.copertina_industriale as Record<string,unknown>|undefined??{}),foto_illustrativa:e.target.checked}})}/>{t("Indica la foto come immagine illustrativa")}</label>}{usaCopertinaIndustriale&&<Button type="button" variant="outline" size="sm" onClick={()=>update("pdf_cover_image_url",fotoIndustrialeStandard(modelloAzienda(form)))}>{t("Usa immagine industriale standard")}</Button>}</div>}
             <TemplateCoverDesignControls hasImage={!!form.pdf_cover_image_url} photoHint={usaCopertinaIndustriale?"Foto e testi hanno aree separate. Colori, dimensioni, logo e scheda cliente restano personalizzabili.":undefined} fields={([
 {id:"eyebrowSize",kind:"range",value:form.pdf_cover_eyebrow_size ?? 11,min:8,max:14,step:1,unit:"pt",onChange:value=>update("pdf_cover_eyebrow_size", value)},
 {id:"titleSize",kind:"range",value:usaCopertinaIndustriale?Math.min(44,form.pdf_cover_title_size??40):form.pdf_cover_title_size??40,hint:usaCopertinaIndustriale?"Dimensione massima: il titolo si adatta se il testo è lungo.":undefined,min:28,max:usaCopertinaIndustriale?44:64,step:1,unit:"pt",onChange:value=>update("pdf_cover_title_size", value)},

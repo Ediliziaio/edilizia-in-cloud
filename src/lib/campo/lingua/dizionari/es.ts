@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Impianto sportivo": "Instalación deportiva",
+  "Dati del sito e attività previste.": "Datos del lugar y actividades previstas.",
+  "Indica eventuali attività sportive da coordinare.": "Indica las actividades deportivas que se deben coordinar.",
+  "Presenta le competenze della tua impresa negli impianti sportivi.": "Presenta la experiencia de tu empresa en instalaciones deportivas.",
+  "Le immagini di serie illustrano possibili soluzioni per gli impianti sportivi. Non documentano lavori aziendali.": "Las imágenes de serie ilustran posibles soluciones para instalaciones deportivas. No muestran trabajos de la empresa.",
+  "Organizzazione e sicurezza": "Organización y seguridad",
+  "Accessi e attività durante il cantiere": "Accesos y actividades durante las obras",
   "Distinta della banca": "Remesa del banco",
   "Addebito RID del {data}": "Adeudo RID del {data}",
   "Distinta Ri.Ba. del {data}": "Remesa Ri.Ba. del {data}",

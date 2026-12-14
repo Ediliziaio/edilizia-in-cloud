@@ -57,7 +57,8 @@ describe("Shared module workspace", () => {
   it.each(["bagni", "climatizzazione", "elettrico", "pavimenti", "piscine", "ristrutturazione", "termoidraulico", "tetti"])("%s adopts the shared workspace and forwards the selected page", area => {
     const name = area[0].toUpperCase() + area.slice(1);
     const source = readFileSync(`src/components/${area}/${name}TemplateEditor.tsx`, "utf8");
-    expect(source).toContain("<TemplateEditorWorkspace moduleId={localModule?.id}>");
+    expect(source).toContain("<TemplateEditorWorkspace moduleId={localModule?.id} azioni=");
+    expect(source).toContain("<BozzaStudio ");
     expect(source).toContain("<TemplateEditorNavigation>");
     expect(source).toContain("<TemplateEditorSaveBar>");
     expect(source).toContain("data-template-content");

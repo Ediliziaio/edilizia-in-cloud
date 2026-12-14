@@ -1,0 +1,115 @@
+.studio-doc {
+  min-width: 0;
+}
+.studio-doc[data-wide="true"] {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: #f3f6f7;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 clamp(12px, 2vw, 32px) 36px;
+}
+.studio-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border: 1px solid #dfe5e8;
+  border-radius: 14px;
+  background: white;
+  color: #1c3942;
+}
+.studio-doc[data-wide="true"] > .studio-tools {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  border-radius: 0 0 14px 14px;
+  box-shadow: 0 4px 16px #142b3708;
+}
+@media (min-width: 1024px) {
+  .studio-doc [data-template-workspace] > div:has(> [data-template-preview]) {
+    grid-template-columns: minmax(155px, 16%) minmax(0, 1fr) minmax(
+        0,
+        var(--preview)
+      );
+    gap: 12px;
+  }
+  .studio-doc [data-template-workspace] [data-template-navigation] {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .studio-doc [data-template-workspace] [data-template-content] {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .studio-doc [data-template-workspace] [data-template-preview] {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .studio-doc[data-wide="true"]
+    :is(
+      [data-template-navigation],
+      [data-template-preview],
+      .studio-computo > aside
+    ) {
+    top: 76px;
+  }
+  .studio-doc .studio-computo {
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--preview));
+  }
+}
+@media (min-width: 1280px) {
+  .studio-doc[data-wide="true"]
+    [data-template-workspace]
+    > div:has(> [data-template-preview]) {
+    grid-template-columns: minmax(175px, 15%) minmax(0, var(--preview)) minmax(
+        0,
+        1fr
+      );
+  }
+  .studio-doc[data-wide="true"]
+    [data-template-workspace]
+    [data-template-content] {
+    grid-column: 3;
+  }
+  .studio-doc[data-wide="true"]
+    [data-template-workspace]
+    [data-template-preview] {
+    grid-column: 2;
+  }
+
+}
+
+.studio-computo [role="radiogroup"]:first-child {
+  min-width: 0;
+}
+.studio-computo [role="radio"] {
+  overflow-wrap: anywhere;
+}
+.studio-computo fieldset {
+  min-width: 0;
+}
+.studio-doc [data-template-content] :is(input, textarea) {
+  min-width: 0;
+}
+.studio-doc[data-wide="true"] [data-template-preview] {
+  scroll-margin-top: 85px;
+}
+@media (max-width: 640px) {
+  .studio-tools {
+    gap: 6px;
+    padding: 8px;
+  }
+  .studio-tools > strong {
+    flex-basis: 100%;
+  }
+  .studio-tools > button {
+    margin-left: auto;
+  }
+  .studio-doc[data-wide="true"] > .studio-tools {
+    position: relative;
+  }
+}

@@ -1,3 +1,5 @@
+import { specializzazione } from "@/lib/moduli-vendita/settori";
+import { isSport } from "@/lib/moduli-vendita/sportCatalog";
 /**
  * RistrutturazioneWizard — shell a step per creare/modificare un progetto di
  * ristrutturazione. Come il Fotovoltaico e Serramenti:
@@ -325,7 +327,8 @@ export default function RistrutturazioneWizard() {
   // Col modello il tipo d'intervento è già scelto: lo step Immobile si completa
   // coi dati dell'immobile, non col tipo preimpostato. Senza useMemo, come Tetti:
   // il compilatore di React non riesce a conservarlo con il modello tra le dipendenze.
-  const completion = stepCompletion(model ? { ...form, tipo_intervento: null } : form, vociAnteprima);
+  const spec = specializzazione(model?.id);
+  const completion = stepCompletion(model ? { ...form, tipo_intervento: spec ? "altro" : null, immobile_tipo: isSport(model.id) && form.immobile_superficie_mq ? "altro" : form.immobile_tipo } : form, vociAnteprima);
 
   const { data: templatePdf } = useRstTemplatePdf();
   // «Come mostrare il computo nel PDF»: le usano il passo PDF e il PDF vero a destra, quindi stanno qui.
@@ -522,7 +525,7 @@ export default function RistrutturazioneWizard() {
           ),
           onEsci: () => { void esci(); },
         }}
-        passi={RST_WIZARD_STEPS.map((s) => ({ key: s.key, label: tr(s.label) }))}
+        passi={RST_WIZARD_STEPS.map((s) => ({ key: s.key, label: s.key === "immobile" && spec ? spec.area.title : s.key === "immobile" && isSport(model?.id) ? tr("Impianto sportivo") : tr(s.label) }))}
         corrente={currentStep}
         completati={new Set(RST_WIZARD_STEPS.filter((s) => s.key !== currentStep && completion[s.key]).map((s) => s.key))}
         conAvviso={new Set(RST_WIZARD_STEPS.filter((s, idx) => idx < currentStepIndex && (
@@ -538,7 +541,7 @@ export default function RistrutturazioneWizard() {
         ) : undefined}
         statoSalvataggio={statoSalvataggio}
         testoSalvataggio={savedLabel}
-        ariaLabelFasi={tr("Fasi del preventivo ristrutturazione")}
+        ariaLabelFasi={spec || isSport(model?.id) ? model?.title : tr("Fasi del preventivo ristrutturazione")}
         piede={{
           onIndietro: handleBack,
           indietroDisabilitato: currentStepIndex === 0,
@@ -567,8 +570,13 @@ export default function RistrutturazioneWizard() {
             <EsigenzeCliente
               valore={esigenzeDelPreventivo(form)}
               onChange={(v) => onChange("esigenze", v)}
-              libreria={leggiEsigenze(templatePdf?.esigenze)}
-              dellaCasa={ESIGENZE_DI_SERIE.ristrutturazione}
+              libreria={leggiEsigenze(spec || isSport(model?.id) ? (savedModel.snapshot?.template as { esigenze?: unknown } | undefined)?.esigenze : templatePdf?.esigenze)}
+              dellaCasa={spec ? [{titolo:spec.focus},{titolo:spec.area.start},{titolo:spec.area.end}] : isSport(model?.id) ? [
+                { titolo: "Ridurre i giorni di chiusura", descrizione: "Coordinare i lavori con il calendario di gare e allenamenti." },
+                { titolo: "Mantenere gli accessi aperti", descrizione: "Separare i percorsi degli atleti dalle aree di lavoro." },
+                { titolo: "Semplificare la manutenzione", descrizione: "Definire le attività di cura e la loro frequenza." },
+                { titolo: "Programmare la riapertura", descrizione: "Concordare i controlli da completare prima di riprendere le attività." },
+              ] : ESIGENZE_DI_SERIE.ristrutturazione}
             />
             <StepImmobile form={form} onChange={onChange} model={model} />
           </>

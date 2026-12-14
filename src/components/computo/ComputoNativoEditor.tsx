@@ -903,7 +903,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
         </div>} onVaiA={cambiaFase} companyId={ai?.companyId ?? firmaOnline?.companyId} disabilitato={conflitto || erroreLettura || esportando || caricando}
         condizioniDelModello={modello?.condizioniContrattuali}
         puoRiscrivereCondizioni={puoRiscrivereCondizioni}
-        invioFirma={firmaOnline && <InviaFirmaCard companyId={firmaOnline.companyId} moduleKey="computo" progettoId={firmaOnline.draftId}
+        invioFirma={firmaOnline && <InviaFirmaCard nomeModello={modello?.sopratitolo || "Computo metrico"} companyId={firmaOnline.companyId} moduleKey="computo" progettoId={firmaOnline.draftId}
           titolo={bozza.titolo.trim() || tr("Preventivo con computo")} clientName={bozza.committente.trim() || "Cliente"} clientEmail={bozza.clienteEmail || null} clientPhone={bozza.clienteTelefono || null}
           cointestatario={nomeCointestatario(bozza) ? { nome: nomeCointestatario(bozza)!, email: bozza.cointestatario_email || null, telefono: bozza.cointestatario_telefono || null } : null}
           subtotal={fiscaleDocumento.imponibile ?? 0} vatAmount={fiscaleDocumento.iva ?? 0} total={fiscaleDocumento.totale ?? fiscaleDocumento.imponibile ?? 0}

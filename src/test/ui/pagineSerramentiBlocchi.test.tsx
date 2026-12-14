@@ -51,7 +51,7 @@ describe("editor Serramenti: le pagine nell'ordine delle pagine", () => {
   it("qui restano le foto delle pagine senza sezione: proposta, allegato, dettagli economici", () => {
     render(<Editor apriSezione={vi.fn()} />);
     const foto = screen.getAllByRole("button", { name: /^Foto di / }).map((b) => b.getAttribute("aria-label"));
-    expect(foto).toEqual(["Foto di Proposta di intervento", "Foto di Allegato tecnico", "Foto di Proposta economica"]);
+    expect(foto).toEqual(["Foto di Proposta di intervento", "Foto di Composizione dell’offerta", "Foto di Proposta economica"]);
   });
 
   it("la pagina economica ha due foto: sotto il prezzo e in fondo ai dettagli; le altre una sola", () => {

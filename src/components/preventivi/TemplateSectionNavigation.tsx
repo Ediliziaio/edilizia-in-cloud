@@ -28,7 +28,7 @@ export function TemplateSectionNavigation<Id extends string>({ groups, activeSec
           const active = activeSection === item.id;
           const excluded = isExcluded?.(item.id) === true;
           const descriptionId = `${uid}-${item.id}`;
-          return <button key={item.id} type="button" aria-label={t(item.label)} aria-current={active ? "page" : undefined}
+          return <button key={item.id} data-studio-section={item.id} type="button" aria-label={t(item.label)} aria-current={active ? "page" : undefined}
             aria-describedby={descriptionId} onClick={() => onSelect(item.id)}
             title={[t(item.label), item.descr ? t(item.descr) : null, excluded ? t("Esclusa dal PDF nelle impostazioni") : null].filter(Boolean).join(" · ")}
             className={cn("flex w-full items-center gap-2 rounded-md px-2 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-1",

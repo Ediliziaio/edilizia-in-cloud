@@ -390,7 +390,7 @@ export const carportContent: TetEditorialContent = {
   title: "L'auto al riparo.\nSenza costruire un garage.",
   subtitle: "Carport e tettoie per auto, legna o ingressi: struttura, copertura e ancoraggi definiti sul tuo spazio.",
   eyebrow: "CARPORT E TETTOIE",
-  cover: "/module-art/pavimenti-esterni-controllo-pendenza-v1.jpg",
+  cover: "/pdf-stock/edizioni/carport.jpg",
   closingPhoto: "/pdf-stock/comune/giro-consegna.jpg",
   images: [
     { url: "/pdf-stock/pergole/installazione.jpg", name: "Montaggio della struttura, riferimento illustrativo" },

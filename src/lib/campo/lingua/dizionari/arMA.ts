@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Impianto sportivo": "منشأة رياضية",
+  "Dati del sito e attività previste.": "بيانات الموقع والأنشطة المقررة.",
+  "Indica eventuali attività sportive da coordinare.": "حدّد الأنشطة الرياضية التي تحتاج إلى تنسيق.",
+  "Presenta le competenze della tua impresa negli impianti sportivi.": "اعرض خبرة شركتك في مجال المنشآت الرياضية.",
+  "Le immagini di serie illustrano possibili soluzioni per gli impianti sportivi. Non documentano lavori aziendali.": "توضح الصور النموذجية حلولًا ممكنة للمنشآت الرياضية. وهي لا توثّق أعمال الشركة.",
+  "Organizzazione e sicurezza": "التنظيم والسلامة",
+  "Accessi e attività durante il cantiere": "الدخول والأنشطة أثناء الأعمال",
   "Distinta della banca": "قائمة البنك",
   "Addebito RID del {data}": "اقتطاع RID ديال {data}",
   "Distinta Ri.Ba. del {data}": "قائمة Ri.Ba. ديال {data}",

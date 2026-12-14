@@ -1,3 +1,4 @@
+import { sports } from "@/lib/moduli-vendita/sportCatalog";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -30,6 +31,25 @@ function mount(save: (t: RstTemplatePdf) => void, id: FullRstModuleId = "complet
   return render(<MemoryRouter initialEntries={["/?section=page_cover"]}><RistrutturazioneTemplateEditor embedded localModule={{ id, template: template(id), saved: false, save, onDirtyChange: vi.fn() }} /></MemoryRouter>);
 }
 describe("editor Ristrutturazioni: confine locale/online", () => {
+  it.each(sports)("modifica, anteprima e rimozione della foto in $id", async ({id,hero,name}) => {
+    const save = vi.fn();
+    mount(save,id);
+    const title = screen.getByRole("textbox", { name: "Titolo copertina" });
+    expect(title).toHaveValue(hero);
+    fireEvent.change(title, {target:{value:"Proposta del circolo"}});
+    fireEvent.click(screen.getByRole("button", {name:"Rimuovi immagine copertina (sfondo)"}));
+    fireEvent.click(screen.getByRole("button", {name:"Anteprima PDF"}));
+    const preview = calls.preview.mock.calls[0][0];
+    expect(preview.progetto.tipo_intervento).toBe(name);
+    expect(preview.template.cover_title).toBe("Proposta del circolo");
+    fireEvent.click(screen.getByRole("button", {name:"Salva modello"}));
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    expect(save.mock.calls[0][0]).toMatchObject({
+      cover_title:"Proposta del circolo",cover_image_url:null,pdf_cover_image_url:null,
+      pdf_blocchi:{modulo_intervento:id},
+    });
+    expect(calls.remote).not.toHaveBeenCalled();
+  });
   it("apre l'Intervento a computo con dati e salvataggio locali propri", async () => {
     const save = vi.fn(); mount(save, "computo");
     expect(screen.getByRole("textbox", { name: "Titolo copertina" })).toHaveValue("Ogni lavorazione.\nUn prezzo leggibile.");

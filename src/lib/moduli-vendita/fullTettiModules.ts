@@ -18,7 +18,7 @@ export const isFullTettiTemplate = (template: TetTemplatePdf) => template.pdf_bl
 type Entry = readonly [string, string];
 const entries = (values: readonly Entry[]): TetListItem[] => values.map(([titolo, descrizione]) => ({ titolo, descrizione }));
 const board = "/module-art/tetti-ripasso-dettagli.jpg";
-const cover = "/module-art/tetti.jpg";
+const cover = "/pdf-stock/edizioni/ripasso.jpg";
 const block = (titolo: string, intro: string, values: readonly Entry[], foto?: string): ContenutoBlocco & { senzaFoto: boolean } => ({
   occhiello: "MANUTENZIONE DELLA COPERTURA", titolo, intro,
   voci: values.map(([titolo, testo], i) => ({ titolo, testo, icona: (["verifica", "strati", "installazione", "documenti"] as const)[i % 4] })),

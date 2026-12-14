@@ -34,6 +34,9 @@ export const modelloComputoSchema = z.object({
   copertinaSeparata: z.boolean().optional(),
   fontFamiglia: carattere.default("helvetica"),
   fontTitoli: carattere.nullable().default(null),
+  righeCompatte: z.boolean().default(true),
+  titoloX: z.number().min(0).max(100).default(0),
+  titoloY: z.number().min(0).max(100).default(50),
   dimensioneTitolo: z.number().min(18).max(48).default(34),
   dimensioneSottotitoli: z.number().min(9).max(20).default(11),
   dimensioneTesto: z.number().min(8).max(12).default(9.5),
@@ -105,7 +108,7 @@ export function leggiModelloComputo(dato: unknown): ModelloComputo {
 }
 
 /** La parte del modello che serve al PDF. */
-export type VesteComputo = Pick<ModelloComputo, "copertina" | "mostraLogo" | "sopratitolo" | "premessa" | "mostraFirma" | "firmatario" | "piePagina"> & Partial<Pick<ModelloComputo, "copertinaSeparata" | "scalaLogo" | "clausoleDaApprovare" | "giorniValidita" | "fontFamiglia" | "fontTitoli" | "dimensioneTitolo" | "dimensioneSottotitoli" | "dimensioneTesto" | "fontPersonalizzato" | "immagineCopertina" | "logoPersonalizzato" | "logoLarghezza" | "logoAllineamento" | "logoFondoBianco" | "mostraIntestazione" | "campiPersonalizzati" | "mostraNumeriPagina" | "sezioni">> & {
+export type VesteComputo = Pick<ModelloComputo, "copertina" | "mostraLogo" | "sopratitolo" | "premessa" | "mostraFirma" | "firmatario" | "piePagina"> & Partial<Pick<ModelloComputo, "copertinaSeparata" | "scalaLogo" | "clausoleDaApprovare" | "giorniValidita" | "fontFamiglia" | "fontTitoli" | "titoloX" | "titoloY" | "righeCompatte" | "dimensioneTitolo" | "dimensioneSottotitoli" | "dimensioneTesto" | "fontPersonalizzato" | "immagineCopertina" | "logoPersonalizzato" | "logoLarghezza" | "logoAllineamento" | "logoFondoBianco" | "mostraIntestazione" | "campiPersonalizzati" | "mostraNumeriPagina" | "sezioni">> & {
   /** Il logo già letto (data URL PNG o JPEG): jsPDF non scarica immagini da solo. */
   logo?: { dati: string; formato: "PNG" | "JPEG"; larghezza: number; altezza: number } | null;
   /** TTF validati e letti prima del rendering, mai salvati nel JSON del modello. */
@@ -117,6 +120,7 @@ export const vesteDalModello = (m: ModelloComputo): VesteComputo => ({
   mostraFirma: m.mostraFirma, firmatario: m.firmatario, piePagina: m.piePagina,
   clausoleDaApprovare: m.clausoleDaApprovare, giorniValidita: m.giorniValidita,
   fontFamiglia: m.fontFamiglia, mostraNumeriPagina: m.mostraNumeriPagina, sezioni: m.sezioni,
+  titoloX:m.titoloX,titoloY:m.titoloY,righeCompatte:m.righeCompatte,
   fontTitoli: m.fontTitoli, dimensioneTitolo: m.dimensioneTitolo, dimensioneSottotitoli: m.dimensioneSottotitoli, dimensioneTesto: m.dimensioneTesto,
   fontPersonalizzato: m.fontPersonalizzato, immagineCopertina: m.immagineCopertina, logoPersonalizzato: m.logoPersonalizzato,
   logoLarghezza: m.logoLarghezza, logoAllineamento: m.logoAllineamento, logoFondoBianco: m.logoFondoBianco,

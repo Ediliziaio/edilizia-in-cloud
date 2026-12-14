@@ -1,3 +1,4 @@
+import { specialita, settori, settore, fotoSettore, specializzazione } from "@/lib/moduli-vendita/settori";
 import { sports, sportPhoto } from "./sportCatalog";
 import { SALES_AREAS, findSalesArea } from "./areas";
 
@@ -5,6 +6,7 @@ export const AREA_DESIGN: Record<
   string,
   { color: string; intro: string; checks: string; scope: string }
 > = {
+  ...Object.fromEntries(settori.map(a=>[a.id,{color:"#234754",intro:a.summary,checks:a.survey+".",scope:a.extra+" solo se espressamente indicati."}])),
   serramenti: {
     color: "#244d49",
     intro: "Luce, comfort e aperture coordinate con la tua casa.",
@@ -120,6 +122,7 @@ export const AREA_DESIGN: Record<
 
 /** Editorial boundaries are intervention-specific, not a copy of the parent area. */
 export const INTERVENTION_LIMITS: Record<string, string> = {
+  ...Object.fromEntries(specialita.map(s=>[s.area.id+"/"+s.id,"Da valutare separatamente — "+s.area.extra+"."])),
   ...Object.fromEntries(sports.map(s => [`sport/${s.id}`, `Da valutare separatamente salvo voce espressa in offerta — ${s.option}.`])),
   "ristrutturazioni/completa":
     "Opere strutturali, bonifiche e arredi mobili sono esclusi se non espressamente computati.",
@@ -177,6 +180,8 @@ export const INTERVENTION_LIMITS: Record<string, string> = {
     "Gli ausili e gli spazi vanno scelti sulle esigenze della persona e verificati in progetto: non basta sostituire un sanitario.",
   "bagni/rinnovo":
     "Il rinnovo estetico conserva quanto indicato e non implica il rifacimento degli impianti sottostanti.",
+  "fotovoltaico/aziendale": "Opere sulla copertura, adeguamenti e pratiche sono compresi solo se indicati nella proposta.",
+  "fotovoltaico/aziendale-noleggio": "Servizi, coperture e opzioni di fine noleggio dipendono dalle condizioni confermate dal concedente.",
   "fotovoltaico/nuovo":
     "Accumulo, opere sul tetto e adeguamenti elettrici sono inclusi solo se descritti. Nessun risparmio è garantito dal solo numero di pannelli.",
   "fotovoltaico/accumulo":
@@ -325,7 +330,7 @@ export interface ModuleDocument {
   company: { name: string; address: string; email: string; phone: string };
   pages: ModulePage[];
 }
-export const areaImage = (id: string) => `/module-art/${id}.jpg`;
+export const areaImage = (id: string) => settore(id) ? fotoSettore(id) : id === "sport" ? sportPhoto(19) : `/module-art/${id}.jpg`;
 const DEDICATED_IMAGES = new Set([
   "bagni/accessibilita",
   "elettrico/ricarica",
@@ -336,6 +341,8 @@ const DEDICATED_IMAGES = new Set([
   "termoidraulica/caldaia",
 ]);
 export function documentImage(area: string, module: string) {
+  const spec = specializzazione(module);
+  if (spec && spec.area.id === area) return spec.cover;
   if (area === "sport") return sportPhoto(sports.find(s => s.id === module)?.cover ?? 19);
   if (DEDICATED_IMAGES.has(`${area}/${module}`))
     return `/module-art/${area}-${module}.jpg`;

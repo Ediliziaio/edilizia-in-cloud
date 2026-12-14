@@ -1,3 +1,4 @@
+import { isSpeciale } from "@/lib/moduli-vendita/settori";
 import { isSport } from "./sportCatalog";
 import type { RstTemplatePdf, RstListItem } from "@/types/ristrutturazione";
 import type { InterventionCopyChoice } from "@/components/preventivi/modules/InterventionTextPicker";
@@ -7,12 +8,12 @@ export function rstCopyChoices(id: FullRstModuleId, defaults: RstTemplatePdf): I
     id, section, label, patch: { [field]: value },
     preview: typeof value === "string" ? value : value.map(v => [v.titolo, v.descrizione].filter(Boolean).join("\n")).join("\n\n"),
   });
-  if (isSport(id)) return [
+  if (isSport(id) || isSpeciale(id)) return [
     choice("titolo-editoriale", "Titolo copertina", "Editoriale", "cover_title", defaults.cover_title || ""),
     choice("titolo-diretto", "Titolo copertina", "Diretto", "cover_title", RST_MODULE_TITLES[id]),
     choice("sottotitolo-completo", "Sottotitolo", "Completo", "cover_subtitle", defaults.cover_subtitle || ""),
-    choice("esigenze-complete", "Esigenze", "Sport", "esigenze", defaults.esigenze),
-    choice("soluzione-completa", "Soluzione", "Sport", "soluzione", defaults.soluzione),
+    choice("esigenze-complete", "Esigenze", isSpeciale(id) ? "Intervento" : "Sport", "esigenze", defaults.esigenze),
+    choice("soluzione-completa", "Soluzione", isSpeciale(id) ? "Intervento" : "Sport", "soluzione", defaults.soluzione),
   ];
   return [
     choice("titolo-editoriale", "Titolo copertina", "Editoriale", "cover_title", defaults.cover_title || ""),

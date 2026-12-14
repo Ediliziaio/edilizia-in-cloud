@@ -1,3 +1,5 @@
+import { FotoStudioControlli } from "./FotoStudioControlli";
+import { BozzaStudio } from "@/components/preventivi/BozzaStudio";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { TemplateSectionNavigation } from "@/components/preventivi/TemplateSectionNavigation";
 import { logoDelDocumento, logoDellaCopertina } from "@/lib/pdf/logoDelDocumento";
@@ -1270,7 +1272,10 @@ export function SerramentiTemplateEditor({ embedded: _embedded = false, localMod
       {/* Mobile: bottone selettore sezione (hamburger) */}
 
 
-      <TemplateEditorWorkspace moduleId={localModule?.id}>
+      <TemplateEditorWorkspace moduleId={localModule?.id} azioni={localModule && form && companyId ? (
+        <BozzaStudio key={companyId + localModule.id} id={companyId + ":serramenti:" + localModule.id} value={form} dirty={dirty}
+          restore={v => { setForm(v); setDirty(true); }} />
+      ) : undefined}>
         {/* ── SIDEBAR ──────────────────────────────────────────────── */}
         <TemplateEditorNavigation>
           <nav className={templateEditorLayout.navigationPanel}>
@@ -2123,12 +2128,8 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
             const totalStep = percorso.fasi.reduce((acc, f) => acc + f.step.length, 0);
             return (
               <TabsContent value="percorso" className="mt-4 space-y-4">
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={percorso.immagini_illustrative !== false && (percorso.immagini_illustrative === true || percorso.fasi.some(f => f.attivita_azienda?.trim() || f.conferma_cliente?.trim() || f.tempistiche?.trim()))}
-                  onChange={e => updatePercorso({ ...percorso, immagini_illustrative: e.target.checked })}
-                  className="h-4 w-4" />
-                {tr("Immagini illustrative nelle fasi personalizzate")}
-              </label>
+              <FotoStudioControlli blocchi={form.pdf_blocchi} percorso={form.percorso_cliente}
+              onBlocchi={v=>update("pdf_blocchi",v)} onPercorso={v=>update("percorso_cliente",v)}/>
               {/* Toggle attivo + titolo + sottotitolo + counter */}
               <div className="flex items-center justify-between gap-2 pb-3 border-b">
                 <label className="flex items-center gap-2 cursor-pointer">

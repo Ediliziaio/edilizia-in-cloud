@@ -1,10 +1,15 @@
-export const sportPhoto = (n: number) => `/pdf-stock/sport/${n}.jpg`;
+const sportCovers: Partial<Record<number,string>> = {
+  2: "calcio-rinnovo-v2", 3: "padel-v2", 13: "indoor-v2",
+};
+export const sportPhoto = (n: number) => `/pdf-stock/sport/${sportCovers[n] ?? n}.jpg`;
 
 export const sports = [
   {
     id: "sport-calcio",
     name: "Costruzione campo da calcio e calcetto",
-    hero: "Il futuro del gioco, parte da qui.",
+    question: "Dove finisce l’acqua dopo la pioggia?",
+    answer: "Prima di scegliere il manto si individuano le zone più basse e il punto di scarico. Le pendenze del fondo devono accompagnare l’acqua fino ai drenaggi.",
+    hero: "Il futuro del gioco parte da qui.",
     cover: 1,
     detail: 33,
     subtitle: "Dal terreno al fischio d’inizio, un campo su misura per le ore di gioco previste.",
@@ -18,6 +23,8 @@ export const sports = [
   {
     id: "sport-calcio-rinnovo",
     name: "Rifacimento campo da calcio e calcetto",
+    question: "Si può conservare il sottofondo del vecchio campo?",
+    answer: "Le zone di porta sono un buon punto di partenza. Dopo aver sollevato il tappeto si distingue un difetto del manto da un cedimento che richiede una ripresa del fondo.",
     hero: "Una nuova vita per il tuo campo.",
     cover: 2,
     detail: 32,
@@ -32,6 +39,8 @@ export const sports = [
   {
     id: "sport-padel",
     name: "Costruzione campo da padel",
+    question: "È possibile usare una platea esistente?",
+    answer: "Contano le quote, lo spazio per gli ancoraggi e la posizione degli accessi. Il confronto con i disegni della struttura chiarisce quali adattamenti servono prima di montare le vetrate.",
     hero: "Uno spazio progettato per giocare.",
     cover: 3,
     detail: 34,
@@ -46,6 +55,8 @@ export const sports = [
   {
     id: "sport-padel-rinnovo",
     name: "Rifacimento campo da padel",
+    question: "Bisogna sostituire anche i vetri?",
+    answer: "Il rinnovo del tappeto può essere indipendente dalle pareti. Prima della posa si controllano soglie, raccordi e condizioni dei pannelli per individuare eventuali interventi separati.",
     hero: "Rinnova il campo. Migliora l'esperienza.",
     cover: 4,
     detail: 35,
@@ -60,6 +71,8 @@ export const sports = [
   {
     id: "sport-tennis",
     name: "Costruzione campo da tennis",
+    question: "Come cambia la scelta tra terra e resina?",
+    answer: "Oltre al rimbalzo desiderato contano l’esposizione, le ore di gioco e il tempo disponibile per la cura quotidiana. La scelta incide anche sugli strati sotto la finitura.",
     hero: "Ogni superficie, una prestazione.",
     cover: 5,
     detail: 36,
@@ -74,6 +87,8 @@ export const sports = [
   {
     id: "sport-tennis-rinnovo",
     name: "Rifacimento campo da tennis",
+    question: "È sufficiente ridipingere le linee?",
+    answer: "Se il colore è consumato ma il fondo è compatto, si può valutare un rinnovo superficiale. Dove il rivestimento si stacca occorre prima capire perché ha perso aderenza.",
     hero: "Riportiamo il gioco sulla superficie giusta.",
     cover: 6,
     detail: 37,
@@ -88,6 +103,8 @@ export const sports = [
   {
     id: "sport-basket",
     name: "Costruzione campo da basket",
+    question: "Quando si decide la posizione dei canestri?",
+    answer: "Prima di realizzare il fondo si riportano sul disegno gli assi dei tabelloni, gli ingombri dei sostegni e le fasce libere. Le linee di tiro seguono lo stesso riferimento.",
     hero: "Diamo spazio alle prestazioni.",
     cover: 7,
     detail: 38,
@@ -102,6 +119,8 @@ export const sports = [
   {
     id: "sport-basket-rinnovo",
     name: "Rifacimento campo da basket",
+    question: "Come si trattano le fessure sotto canestro?",
+    answer: "Si distinguono le crepe della finitura da quelle che interessano il supporto. Questa verifica orienta la scelta fra riparazioni locali e rinnovo di una zona più ampia.",
     hero: "Una nuova superficie per ogni partita.",
     cover: 8,
     detail: 39,
@@ -116,6 +135,8 @@ export const sports = [
   {
     id: "sport-polivalente",
     name: "Costruzione campo polivalente",
+    question: "Come si evitano linee di gioco poco leggibili?",
+    answer: "Si assegna un colore a ogni disciplina e si confrontano gli incroci sul disegno del campo. Si verifica poi che le attrezzature mobili lascino libere le altre aree di gioco.",
     hero: "Un solo spazio. Molte possibilità.",
     cover: 9,
     detail: 40,
@@ -130,6 +151,8 @@ export const sports = [
   {
     id: "sport-polivalente-rinnovo",
     name: "Riqualificazione campo polivalente",
+    question: "Le vecchie linee rimarranno visibili?",
+    answer: "Una prova su una zona circoscritta aiuta a scegliere fra rimozione e copertura delle marcature. Il nuovo schema viene confrontato con gli innesti già presenti.",
     hero: "Nuove opportunità per il tuo impianto.",
     cover: 10,
     detail: 41,
@@ -144,6 +167,8 @@ export const sports = [
   {
     id: "sport-atletica",
     name: "Realizzazione pista di atletica",
+    question: "Perché il cordolo conta anche in rettilineo?",
+    answer: "Il bordo interno è un riferimento per le corsie e la raccolta delle acque. Raggi, quote e collegamenti con le canalette vanno letti insieme prima della posa.",
     hero: "Ogni traguardo parte dalla pista.",
     cover: 11,
     detail: 42,
@@ -158,6 +183,8 @@ export const sports = [
   {
     id: "sport-atletica-rinnovo",
     name: "Rifacimento pista di atletica",
+    question: "Si possono rinnovare solo curve e partenze?",
+    answer: "Si può valutare un intervento per zone quando gli strati vicini sono stabili. Ai margini della ripresa contano lo spessore e la compatibilità con il materiale esistente.",
     hero: "Una nuova pista per nuovi traguardi.",
     cover: 12,
     detail: 43,
@@ -172,6 +199,8 @@ export const sports = [
   {
     id: "sport-indoor",
     name: "Pavimentazioni sportive indoor",
+    question: "Il nuovo pavimento cambia la quota delle porte?",
+    answer: "Lo spessore complessivo comprende anche gli strati sotto la finitura. Prima della scelta si confrontano soglie, apertura delle porte e sedi delle attrezzature.",
     hero: "La qualità del gioco parte dal pavimento.",
     cover: 13,
     detail: 44,
@@ -186,6 +215,8 @@ export const sports = [
   {
     id: "sport-manutenzione",
     name: "Manutenzione impianti sportivi",
+    question: "Come limitare i fermi durante il campionato?",
+    answer: "Il registro delle ore di gioco aiuta a riconoscere le zone più sollecitate. Gli interventi si possono raggruppare per area e programmare nelle finestre libere tra gli allenamenti.",
     hero: "Proteggiamo il valore del tuo impianto.",
     cover: 14,
     detail: 45,
@@ -200,6 +231,8 @@ export const sports = [
   {
     id: "sport-coperture",
     name: "Coperture impianti sportivi",
+    question: "Come si valuta lo spazio utile sotto la copertura?",
+    answer: "L’altezza al centro da sola non basta. Si confrontano i punti più bassi, gli ingombri laterali e la posizione dei sostegni con le traiettorie di gioco.",
     hero: "Più spazio allo sport, in ogni stagione.",
     cover: 15,
     detail: 46,
@@ -214,6 +247,8 @@ export const sports = [
   {
     id: "sport-illuminazione",
     name: "Illuminazione sportiva",
+    question: "Allenamenti e partite richiedono la stessa luce?",
+    answer: "Si possono studiare scenari di accensione diversi. Disposizione e orientamento dei proiettori incidono sulle ombre in campo e sulla luce dispersa oltre il perimetro.",
     hero: "Una nuova luce per il gioco.",
     cover: 16,
     detail: 47,
@@ -228,6 +263,8 @@ export const sports = [
   {
     id: "sport-recinzioni",
     name: "Recinzioni e attrezzature sportive",
+    question: "Dove conviene collocare i cancelli?",
+    answer: "Si distinguono gli ingressi degli atleti dai varchi per i mezzi di manutenzione. La larghezza utile dipende anche dagli ingombri delle attrezzature da movimentare.",
     hero: "Ogni dettaglio completa il campo.",
     cover: 17,
     detail: 48,
@@ -242,6 +279,8 @@ export const sports = [
   {
     id: "sport-centro",
     name: "Realizzazione centro sportivo completo",
+    question: "È possibile aprire il centro per lotti?",
+    answer: "Ogni lotto va valutato insieme agli accessi e ai servizi che condivide con gli altri. Una prima area può essere programmata separatamente se i percorsi restano indipendenti dal cantiere.",
     hero: "Un progetto. Infinite possibilità di gioco.",
     cover: 18,
     detail: 49,

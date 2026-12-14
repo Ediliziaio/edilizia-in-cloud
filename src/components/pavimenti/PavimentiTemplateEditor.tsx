@@ -1,3 +1,4 @@
+import { BozzaStudio } from "@/components/preventivi/BozzaStudio";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { TemplateSectionNavigation } from "@/components/preventivi/TemplateSectionNavigation";
 import { edileSectionExcluded } from "@/components/preventivi/templateNavigationState";
@@ -779,7 +780,10 @@ function PavimentiEditorForm({ embedded = false, localModule, connected }: Props
         </div>
       </div>
 
-      <TemplateEditorWorkspace moduleId={localModule?.id}>
+      <TemplateEditorWorkspace moduleId={localModule?.id} azioni={localModule && form && companyId ? (
+        <BozzaStudio key={companyId + localModule.id} id={companyId + ":pavimenti:" + localModule.id} value={form} dirty={dirty}
+          restore={v => { setForm(v); setDirty(true); }} />
+      ) : undefined}>
         {/* ── SIDEBAR ──────────────────────────────────────────────── */}
         <TemplateEditorNavigation>
           <nav className={templateEditorLayout.navigationPanel}>

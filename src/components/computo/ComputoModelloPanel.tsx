@@ -1,3 +1,6 @@
+import {StudioDocumento} from "@/components/preventivi/StudioDocumento";
+import {BozzaStudio} from "@/components/preventivi/BozzaStudio";
+import {CollezioniComputo} from "./CollezioniComputo";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { FileText, Layers3, Loader2, Palette, Plus, RotateCcw, Save, Settings2, Trash2, Type } from "lucide-react";
@@ -16,7 +19,7 @@ import { AnteprimaPdfModelloMobile } from "@/components/preventivatore/Anteprima
 import { useIsMobile } from "@/hooks/use-mobile";
 import { CondizioniContratto } from "@/components/preventivi/CondizioniContratto";
 import { createPdfPreviewUrl } from "@/lib/pdfPreviewSource";
-import { ComputoFormatoSchede, ComputoOpzione } from "./ComputoPdfControls";
+import { ComputoFormatoSelect, ComputoOpzione } from "./ComputoPdfControls";
 import { bozzaDalModello, conCondizioniDellArchivio, leggiLogoPerPdf, leggiModelloComputo, modelloComputoDiSerie, modelloComputoSchema, useModelloComputo, useSalvaModelloComputo, vesteDalModello, type ModelloComputo, type VesteComputo } from "@/lib/computo/modelloComputo";
 import { ComputoAssetUpload } from "./ComputoAssetUpload";
 import { ComputoPagineModello } from "./ComputoPagineModello";
@@ -70,7 +73,7 @@ export default function ComputoModelloPanel({ canEdit }: { canEdit: boolean }) {
   }, [effectiveCompany?.logo_url]);
   // Anche la cache persistente può contenere un modello precedente all'ultimo aggiornamento.
   const salvato = useMemo(() => letto.data?.modello ? leggiModelloComputo(letto.data.modello) : undefined, [letto.data]);
-  const m = modello ?? salvato ?? modelloComputoDiSerie();
+  const m = useMemo(() => modello ?? salvato ?? modelloComputoDiSerie(), [modello,salvato]);
   const cambiato = !!modello && JSON.stringify(modello) !== JSON.stringify(salvato ?? modelloComputoDiSerie());
   useSettingsDraftGuard(cambiato);
   const cambia = (patch: Partial<ModelloComputo>) => setModello(prev => ({ ...(prev ?? salvato ?? modelloComputoDiSerie()), ...patch }));
@@ -82,10 +85,20 @@ export default function ComputoModelloPanel({ canEdit }: { canEdit: boolean }) {
   const modelloDocumento = useMemo(() => conCondizioniDellArchivio(m, archivio.modelli), [m, archivio.modelli]);
   const contrattoTroppoLungo = modelloDocumento.condizioniContrattuali.length > 100000 || modelloDocumento.clausoleDaApprovare.length > 12000;
   const archivioInAttesa = !!archivio.inCaricamento || archivio.disponibile === false;
-  const esempio = useMemo(() => bozzaEsempio(modelloDocumento), [modelloDocumento]);
+  const [numeroVoci,setNumeroVoci]=useState(6);
+  const [estese,setEstese]=useState(false);
+  const esempio = useMemo(() => {
+    const b=bozzaEsempio(modelloDocumento);
+    if(numeroVoci===6&&!estese)return b;
+    return {...b,voci:Array.from({length:numeroVoci},(_,i)=>{
+      const voce=b.voci[i%b.voci.length];
+      return {...voce,id:"demo-"+i,capitolo:numeroVoci>6?"Zona "+(1+Math.floor(i/6))+" · "+voce.capitolo:voce.capitolo,
+       descrizione:voce.descrizione+(estese?". Sono inclusi la protezione degli ambienti, il trasporto al piano, il controllo finale e la pulizia delle superfici interessate. Misure e finiture da verificare durante il sopralluogo.":"")};
+    })};
+  }, [modelloDocumento,numeroVoci,estese]);
   const nomeAzienda = effectiveCompany?.business_name || effectiveCompany?.name || "La tua azienda";
   const dettagliAzienda = [effectiveCompany?.legal_address, effectiveCompany?.legal_city, effectiveCompany?.vat_number && `P.IVA ${effectiveCompany.vat_number}`, effectiveCompany?.email, effectiveCompany?.phone].filter(Boolean).join(" | ");
-  const depsKey = useMemo(() => JSON.stringify([modelloDocumento, logo, effectiveCompany?.id, nomeAzienda, dettagliAzienda, colore, archivioInAttesa]), [modelloDocumento, logo, effectiveCompany?.id, nomeAzienda, dettagliAzienda, colore, archivioInAttesa]);
+  const depsKey = useMemo(() => JSON.stringify([numeroVoci,estese,modelloDocumento, logo, effectiveCompany?.id, nomeAzienda, dettagliAzienda, colore, archivioInAttesa]), [numeroVoci,estese,modelloDocumento, logo, effectiveCompany?.id, nomeAzienda, dettagliAzienda, colore, archivioInAttesa]);
   const anteprima = async () => {
     if (archivioInAttesa && m.sezioni.contrattuali) throw new Error("Verifica l’archivio dei contratti prima di generare il PDF.");
     if (contrattoTroppoLungo && m.sezioni.contrattuali) throw new Error("Il contratto supera il limite di 100.000 caratteri: riducilo nell’archivio prima di generare il PDF.");
@@ -111,12 +124,13 @@ export default function ComputoModelloPanel({ canEdit }: { canEdit: boolean }) {
   const fileProps = { companyId, onBusy: fileOccupato, disabled: !canEdit || salva.isPending || assetInCorso > 0 };
   const dimensione = (label: string, key: "dimensioneTitolo" | "dimensioneSottotitoli" | "dimensioneTesto", min: number, max: number, step = 1) => <div className="space-y-1.5"><Label htmlFor={`modello-${key}`} className="text-xs">{label}</Label><div className="flex items-center gap-2"><Input id={`modello-${key}`} type="number" min={min} max={max} step={step} value={m[key]} onChange={e => { const n = e.target.valueAsNumber; if (Number.isFinite(n) && n >= min && n <= max) cambia({ [key]: n }); }} /><span className="text-xs text-muted-foreground">{tr("pt")}</span></div></div>;
 
-  return <section aria-label={tr("Builder del preventivo")} className="space-y-5">
+  return <StudioDocumento titolo={tr("Studio preventivi")} azioni={companyId && canEdit ? <BozzaStudio id={companyId+":computo"} value={m} dirty={cambiato} disabled={salva.isPending||assetInCorso>0}
+    restore={v=>{const parsed=modelloComputoSchema.safeParse(v);if(parsed.success)setModello(v);else toast.error(tr("Controlla i dati del modello."))}}/> : undefined}>
+  <section aria-label={tr("Builder del preventivo")} className="space-y-2">
     <style>{cssFontDocumento}</style>
-    <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-gradient-to-br from-slate-50 via-white to-orange-50/40 p-5 sm:p-6">
-      <div className="flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border bg-white text-slate-700 shadow-sm"><Palette className="h-5 w-5" /></span>
-        <div><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-muted-foreground">{tr("Il documento della tua azienda")}</p><h2 className="mt-1 text-xl font-semibold tracking-tight">{tr("Un preventivo che ti rappresenta")}</h2>
-          <p className="mt-1 max-w-xl text-sm text-muted-foreground">{tr("Scegli lo stile, decidi cosa mostrare e controlla il PDF mentre lo personalizzi.")}</p></div></div>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div><h2 className="text-lg font-semibold tracking-tight">{tr("Preventivo e computo metrico")}</h2>
+      <p className="text-xs text-muted-foreground">{nomeAzienda}</p></div>
       <div className="flex flex-wrap items-center gap-2">
         <span role="status" className={`mr-1 text-xs max-sm:basis-full ${cambiato ? "text-amber-700" : "text-muted-foreground"}`}>{cambiato ? tr("Modifiche da salvare") : tr("Modello aziendale")}</span>
         <AnteprimaPdfModelloMobile renderBlobUrl={anteprima} depsKey={depsKey} downloadFileName="modello-preventivo.pdf" />
@@ -130,26 +144,41 @@ export default function ComputoModelloPanel({ canEdit }: { canEdit: boolean }) {
     {!canEdit && <p role="note" className="rounded-lg bg-slate-50 p-3 text-sm text-muted-foreground">{tr("Il tuo ruolo consente di consultare il modello. Le modifiche sono riservate a chi gestisce i preventivi.")}</p>}
     {archivio.disponibile === false && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs">{tr("Archivio dei contratti non disponibile. Riprova prima di scaricare un documento con le condizioni.")}<Button type="button" size="sm" variant="outline" onClick={() => { void archivio.riprova?.(); }}>{tr("Riprova archivio")}</Button></div>}
 
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-slate-50 px-3 py-1 text-xs">
+      <label className="flex items-center gap-2 font-medium">{tr("Simula il PDF")}
+       <select className="rounded-lg border bg-white px-2 py-1.5" value={numeroVoci} onChange={e=>setNumeroVoci(+e.target.value)}>
+       {[1,6,20,50,100].map(n=><option key={n} value={n}>{n} {n===1?tr("voce"):tr("voci")}</option>)}</select></label>
+       <label className="flex items-center gap-2"><input type="checkbox" checked={estese} onChange={e=>setEstese(e.target.checked)}/>{tr("Descrizioni lunghe")}</label>
+       <span className="ml-auto text-slate-600">{tr("Solo dati di esempio")}</span>
+    </div>
+    <div className="studio-computo grid items-start gap-4">
       <Tabs value={scheda} onValueChange={setScheda} className="min-w-0 rounded-2xl border bg-white">
         <TabsList aria-label={tr("Personalizza il modello")} className="grid h-auto w-full grid-cols-3 rounded-b-none rounded-t-2xl border-b bg-slate-50 p-2 max-sm:[&>button]:min-h-11 max-sm:[&>button]:whitespace-normal max-sm:[&>button]:px-1 max-sm:[&_svg]:hidden">
-          <TabsTrigger value="aspetto" className="gap-1.5 py-2.5 text-xs"><Palette className="h-4 w-4" />{tr("Aspetto")}</TabsTrigger>
-          <TabsTrigger value="pagine" className="gap-1.5 py-2.5 text-xs"><Layers3 className="h-4 w-4" />{tr("Pagine e contenuti")}</TabsTrigger>
-          <TabsTrigger value="condizioni" className="gap-1.5 py-2.5 text-xs"><Settings2 className="h-4 w-4" />{tr("Condizioni")}</TabsTrigger>
+          <TabsTrigger value="aspetto" className="gap-1.5 py-1.5 text-xs"><Palette className="h-4 w-4" />{tr("Aspetto")}</TabsTrigger>
+          <TabsTrigger value="pagine" className="gap-1.5 py-1.5 text-xs"><Layers3 className="h-4 w-4" />{tr("Pagine e contenuti")}</TabsTrigger>
+          <TabsTrigger value="condizioni" className="gap-1.5 py-1.5 text-xs"><Settings2 className="h-4 w-4" />{tr("Condizioni")}</TabsTrigger>
         </TabsList>
         <fieldset disabled={!canEdit || salva.isPending} className="lg:max-h-[74dvh] lg:overflow-y-auto">
-          <TabsContent value="aspetto" className="m-0 space-y-6 p-5">
-            <div className="space-y-2"><Label htmlFor="modello-offerta" className="text-xs">{tr("Riprendi lo stile di un modello salvato")}</Label>
+          <TabsContent value="aspetto" className="m-0 space-y-3 p-3">
+            <div className="grid gap-2" style={{gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,215px),1fr))"}}>
+              <div className="min-w-0 space-y-1">
+                <Label htmlFor="formato-studio" className="text-xs">{tr("Formato del documento")}</Label>
+                <ComputoFormatoSelect id="formato-studio" label={tr("Formato del documento")} value={m.formatoPredefinito} onChange={formatoPredefinito=>cambia({formatoPredefinito})} disabled={!canEdit}/>
+              </div>
+              <div className="min-w-0 space-y-1"><Label htmlFor="modello-offerta" className="text-xs">{tr("Stile da un’offerta")}</Label>
               <Select value={m.modelloOffertaId ?? "personalizzato"} disabled={modelliInCaricamento || !canEdit} onValueChange={id => {
                 if (id === "personalizzato") cambia({ modelloOffertaId: null });
                 else { const t = offerte.find(t => t.id === id); if (t) { cambia({ ...aspettoDaOfferta(t), sezioni: { ...m.sezioni, copertina: true } }); setRichiestaCopertina(n => n + 1); } }
               }}><SelectTrigger id="modello-offerta"><SelectValue placeholder={tr("Scegli un modello")} /></SelectTrigger><SelectContent><SelectItem value="personalizzato">{tr("Stile personalizzato")}</SelectItem>{offerte.map(t => <SelectItem key={t.id} value={t.id}>{t.name}{t.is_default ? ` ${tr("· predefinito")}` : ""}</SelectItem>)}</SelectContent></Select>
-              <p className="text-xs text-muted-foreground">{tr("Riprendi colori, font e stile delle tue offerte. Le condizioni restano quelle di questo modello.")}</p>
+              </div>
             </div>
+            {["tecnico","senza-prezzi","elenco-prezzi"].includes(m.formatoPredefinito) && <p className="text-xs text-muted-foreground">{tr("Formato tecnico senza copertina e pagina di accettazione.")}</p>}
+            {m.formatoPredefinito==="cliente"&&<label className="flex items-center gap-2 text-xs"><input type="checkbox" className="accent-teal-700" checked={m.righeCompatte!==false} onChange={e=>cambia({righeCompatte:e.target.checked})}/>{tr("Prezzi e quantità sulla stessa riga della lavorazione")}</label>}
+            <CollezioniComputo key={companyId} m={m} cambia={cambia}/>
             <ComputoSceltaCopertina modello={m} colore={colore} font={font} onChange={m => { cambia(m); setRichiestaCopertina(n => n + 1); }} />
             <ComputoAssetUpload {...fileProps} tipo="copertina" label={tr("Immagine di copertina")} valore={m.immagineCopertina} onChange={immagineCopertina => cambia({ immagineCopertina })} />
             {!m.sezioni.copertina && m.immagineCopertina && <p className="text-xs text-amber-700">{tr("L'immagine è caricata. Attiva la copertina in «Pagine e contenuti» per mostrarla.")}</p>}
-            <div className="border-t pt-5"><h3 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Type className="h-4 w-4 text-muted-foreground" />{tr("Carattere e colori")}</h3>
+            <details className="rounded-lg border p-3"><summary className="cursor-pointer mb-1 flex items-center gap-2 text-sm font-semibold"><Type className="h-4 w-4 text-muted-foreground" />{tr("Carattere e colori")}<span className="ml-auto text-xs font-normal">{tr("Personalizza")} ▾</span></summary>
               <p className="mb-3 text-xs leading-relaxed text-muted-foreground">{tr("Nove caratteri già inclusi nel sistema. Scegli quello per i testi e, se vuoi, uno diverso per i titoli.")}</p>
               <div role="radiogroup" aria-label={tr("Carattere del documento")} className="grid grid-cols-3 gap-2">{FONT_DOCUMENTO.map(f => <button key={f.id} type="button" role="radio" aria-checked={m.fontFamiglia === f.id} aria-label={f.nome} onClick={() => cambia({ fontFamiglia: f.id })} className={`min-w-0 rounded-xl border p-3 text-left ${m.fontFamiglia === f.id ? "border-primary bg-orange-50/40 ring-1 ring-primary/20" : "border-slate-200 hover:border-slate-400"}`}><span className="block text-2xl" style={{ fontFamily: f.css }}>{tr("Aa")}</span><span className="mt-1 block break-words text-xs font-medium">{f.nome}</span><span className="text-[10px] text-muted-foreground">{f.stile}</span></button>)}</div>
               {m.fontFamiglia === "personalizzato" && m.fontPersonalizzato && <p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-muted-foreground">{tr("Questo modello conserva il carattere precedente «{nome}». Puoi sostituirlo scegliendo uno dei caratteri del sistema qui sopra.", { nome: String(m.fontPersonalizzato.nome ?? "") })}</p>}
@@ -162,7 +191,7 @@ export default function ComputoModelloPanel({ canEdit }: { canEdit: boolean }) {
                 <Label htmlFor="modello-colore" className="sr-only">{tr("Colore personalizzato")}</Label><input id="modello-colore" type="color" aria-label={tr("Colore personalizzato")} className="h-9 w-12 cursor-pointer rounded-lg border bg-white p-1" value={colore} onChange={e => cambia({ colorePrimario: e.target.value })} /><span className="text-xs uppercase text-muted-foreground">{colore}</span>
                 {m.colorePrimario && <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => cambia({ colorePrimario: "" })}>{tr("Usa il marchio")}</Button>}
               </div>
-            </div>
+            </details>
             <div className="space-y-4 border-t pt-5"><h3 className="text-sm font-semibold">{tr("Identità del documento")}</h3>
               <div className="space-y-1.5"><Label htmlFor="modello-sopratitolo" className="text-xs">{tr("Sopra il titolo")}</Label><Input id="modello-sopratitolo" maxLength={120} placeholder={tr("PREVENTIVO · IL TUO PROGETTO")} value={m.sopratitolo} onFocus={() => setDestinazioneCampo("sopratitolo")} onChange={e => cambia({ sopratitolo: e.target.value })} /></div>
               {area("Presentazione dell'offerta", "premessa", 3000, "Gentile cliente, ecco la nostra proposta per il tuo progetto…")}
@@ -184,8 +213,6 @@ export default function ComputoModelloPanel({ canEdit }: { canEdit: boolean }) {
           </TabsContent>
           <TabsContent value="pagine" className="m-0 space-y-5 p-5">
             <ComputoPagineModello modello={m} onChange={cambia} contratto={modelloDocumento.contrattoOrigine} caricamento={archivio.inCaricamento} onGestisciContratto={() => setScheda("condizioni")} />
-            <details className="border-t pt-4"><summary className="cursor-pointer text-sm font-medium">{tr("Formato del documento")}</summary><div className="mt-3"><ComputoFormatoSchede value={m.formatoPredefinito} onChange={formatoPredefinito => cambia({ formatoPredefinito })} disabled={!canEdit} /></div></details>
-            {["tecnico", "senza-prezzi", "elenco-prezzi"].includes(m.formatoPredefinito) && <p className="text-xs text-muted-foreground">{tr("Il formato tecnico mantiene la tabella di computo. Copertina e pagina di accettazione fanno parte dei formati Preventivo cliente e Riepilogo per capitoli.")}</p>}
             <details className="border-t pt-5"><summary className="cursor-pointer text-sm font-semibold">{tr("Campi personalizzati")} <span className="ml-1 text-xs font-normal text-muted-foreground">{tr("{n} campi · testi e valori del modello", { n: m.campiPersonalizzati.length })}</span></summary><div className="mt-4 space-y-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">{tr("Valori e riferimenti")}</h3><p className="mt-1 text-xs text-muted-foreground">{tr("Aggiungi i valori comuni del modello e richiamali nei testi.")}</p></div><Button type="button" size="sm" variant="outline" disabled={m.campiPersonalizzati.length >= 30} onClick={() => {
               let n = m.campiPersonalizzati.length + 1; while (m.campiPersonalizzati.some(c => c.chiave === `campo_${n}`)) n++;
               cambia({ campiPersonalizzati: [...m.campiPersonalizzati, { chiave: `campo_${n}`, etichetta: `Campo ${n}`, valore: "", mostraNelDocumento: true }] });
@@ -235,5 +262,5 @@ export default function ComputoModelloPanel({ canEdit }: { canEdit: boolean }) {
           destinationRequest={richiestaCopertina} destinationLabel="Copertina" /></div>
       </aside>}
     </div>
-  </section>;
+  </section></StudioDocumento>;
 }

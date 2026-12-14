@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Impianto sportivo": "Bază sportivă",
+  "Dati del sito e attività previste.": "Date despre amplasament și activitățile planificate.",
+  "Indica eventuali attività sportive da coordinare.": "Indică activitățile sportive care trebuie coordonate.",
+  "Presenta le competenze della tua impresa negli impianti sportivi.": "Prezintă experiența firmei în amenajarea bazelor sportive.",
+  "Le immagini di serie illustrano possibili soluzioni per gli impianti sportivi. Non documentano lavori aziendali.": "Imaginile standard ilustrează soluții posibile pentru bazele sportive. Nu prezintă lucrări realizate de firmă.",
+  "Organizzazione e sicurezza": "Organizare și siguranță",
+  "Accessi e attività durante il cantiere": "Acces și activități în timpul lucrărilor",
   "Distinta della banca": "Borderoul băncii",
   "Addebito RID del {data}": "Debit RID din {data}",
   "Distinta Ri.Ba. del {data}": "Borderou Ri.Ba. din {data}",

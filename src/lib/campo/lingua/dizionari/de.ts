@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Impianto sportivo": "Sportanlage",
+  "Dati del sito e attività previste.": "Standortdaten und geplante Aktivitäten.",
+  "Indica eventuali attività sportive da coordinare.": "Gib an, welche Sportaktivitäten abgestimmt werden müssen.",
+  "Presenta le competenze della tua impresa negli impianti sportivi.": "Beschreibe die Erfahrung deines Unternehmens mit Sportanlagen.",
+  "Le immagini di serie illustrano possibili soluzioni per gli impianti sportivi. Non documentano lavori aziendali.": "Die Beispielbilder zeigen mögliche Lösungen für Sportanlagen. Sie dokumentieren keine Arbeiten deines Unternehmens.",
+  "Organizzazione e sicurezza": "Organisation und Sicherheit",
+  "Accessi e attività durante il cantiere": "Zugang und Aktivitäten während der Bauarbeiten",
   "Distinta della banca": "Bankliste",
   "Addebito RID del {data}": "RID-Lastschrift vom {data}",
   "Distinta Ri.Ba. del {data}": "Ri.Ba.-Liste vom {data}",

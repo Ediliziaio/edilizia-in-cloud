@@ -1,3 +1,4 @@
+import { isSpeciale } from "./settori";
 import {isFvModelloAzienda} from "../../../supabase/functions/_shared/fvModelliAzienda";
 /**
  * «Copia configurazione su…»: dopo aver configurato il modello di un intervento,
@@ -75,7 +76,7 @@ export function risolviTipoModello(areaId: string, moduleId: string): TipoModell
   if (areaId === "serramenti" && findSerramentiTemplateModule(moduleId)) return "serramenti";
   if (areaId === "tetti" && findTettiTemplateModule(moduleId)) return "tetti";
   if (areaId === "fotovoltaico" && isFullFvModuleId(moduleId)) return "fv";
-  if ((areaId === "ristrutturazioni" || areaId === "pareti-soffitti" || areaId === "pergole" || areaId === "sport" || areaId === "facciate") && isFullRstModuleId(moduleId)) return "rst";
+  if ((areaId === "ristrutturazioni" || areaId === "pareti-soffitti" || areaId === "pergole" || areaId === "sport" || isSpeciale(moduleId) || areaId === "facciate") && isFullRstModuleId(moduleId)) return "rst";
   if (areaId === "bagni" && isFullBgnModuleId(moduleId)) return "bgn";
   if (areaId === "termoidraulica" && isFullIdrModuleId(moduleId)) return "idr";
   if (areaId === "climatizzazione" && isFullClmModuleId(moduleId)) return "clm";

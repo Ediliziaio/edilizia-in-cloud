@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Impianto sportivo": "Sports facility",
+  "Dati del sito e attività previste.": "Site details and planned activities.",
+  "Indica eventuali attività sportive da coordinare.": "List any sports activities that need coordinating.",
+  "Presenta le competenze della tua impresa negli impianti sportivi.": "Describe your company’s expertise in sports facilities.",
+  "Le immagini di serie illustrano possibili soluzioni per gli impianti sportivi. Non documentano lavori aziendali.": "Stock images illustrate possible solutions for sports facilities. They do not show your company’s work.",
+  "Organizzazione e sicurezza": "Organisation and safety",
+  "Accessi e attività durante il cantiere": "Access and activities during construction",
   "Distinta della banca": "Bank batch",
   "Addebito RID del {data}": "Direct debit of {data}",
   "Distinta Ri.Ba. del {data}": "Ri.Ba. batch of {data}",

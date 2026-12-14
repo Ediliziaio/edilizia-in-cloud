@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Impianto sportivo": "Installation sportive",
+  "Dati del sito e attività previste.": "Données du site et activités prévues.",
+  "Indica eventuali attività sportive da coordinare.": "Indiquez les activités sportives à coordonner.",
+  "Presenta le competenze della tua impresa negli impianti sportivi.": "Présentez les compétences de votre entreprise en matière d’installations sportives.",
+  "Le immagini di serie illustrano possibili soluzioni per gli impianti sportivi. Non documentano lavori aziendali.": "Les images proposées illustrent des solutions possibles pour les installations sportives. Elles ne représentent pas des réalisations de votre entreprise.",
+  "Organizzazione e sicurezza": "Organisation et sécurité",
+  "Accessi e attività durante il cantiere": "Accès et activités pendant les travaux",
   "Distinta della banca": "Remise bancaire",
   "Addebito RID del {data}": "Prélèvement RID du {data}",
   "Distinta Ri.Ba. del {data}": "Remise Ri.Ba. du {data}",

@@ -2,6 +2,13 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Impianto sportivo": "Objekt sportiv",
+  "Dati del sito e attività previste.": "Të dhënat e vendit dhe aktivitetet e planifikuara.",
+  "Indica eventuali attività sportive da coordinare.": "Trego aktivitetet sportive që duhen bashkërenduar.",
+  "Presenta le competenze della tua impresa negli impianti sportivi.": "Paraqit përvojën e kompanisë në objektet sportive.",
+  "Le immagini di serie illustrano possibili soluzioni per gli impianti sportivi. Non documentano lavori aziendali.": "Imazhet standarde ilustrojnë zgjidhje të mundshme për objektet sportive. Ato nuk dokumentojnë punimet e kompanisë.",
+  "Organizzazione e sicurezza": "Organizimi dhe siguria",
+  "Accessi e attività durante il cantiere": "Hyrjet dhe aktivitetet gjatë punimeve",
   "Distinta della banca": "Lista e bankës",
   "Addebito RID del {data}": "Debitim RID i {data}",
   "Distinta Ri.Ba. del {data}": "Listë Ri.Ba. e {data}",

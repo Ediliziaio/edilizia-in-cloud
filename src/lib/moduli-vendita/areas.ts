@@ -1,3 +1,4 @@
+import { settori, type Intervento } from "./settori";
 import { sports } from "./sportCatalog";
 import type { ModuloVendutaSlug } from "./config";
 
@@ -162,6 +163,10 @@ export const SALES_AREAS: readonly SalesArea[] = [
     intervention("pietra", "Rivestimenti in pietra", "Pietra e listelli su facciata, con ancoraggio verificato.", "Superfici e supporto", "Materiale e formato", "Posa e ancoraggio", "Pezzi speciali e nodi"),
     intervention("pulizia", "Pulizia e protezione", "Pulizia dello sporco e trattamento protettivo delle facciate.", "Superfici e sporco", "Materiale della facciata", "Metodo di pulizia", "Trattamento protettivo"),
   ] },
+  ...settori.map(a => ({
+    id: a.id, title: a.title, summary: a.summary, sourceModule: "ristrutturazione" as const,
+    interventions: Array.from<Intervento>(a.items).map(i => intervention(i.id,i.title,i.focus+".",a.survey,i.focus,a.start,a.end)),
+  })),
 ];
 
 export function findSalesArea(id: string | null) {

@@ -1,3 +1,4 @@
+import {leggiVista} from "@/lib/moduli-vendita/visteOfferta";
 import { progressionePubblica, riepilogoProgressivo, type ProgressioneVoce } from "@/lib/preventivi/progressioneVoce";
 import { SALES_AREAS } from "@/lib/moduli-vendita/areas";
 /**
@@ -514,6 +515,7 @@ export function costruisciDatiEdile(input: {
   // solo l'alfabeto WinAnsi, e una freccia o un'emoji incollate dall'azienda
   // uscivano come caratteri a caso (e in copertina si mangiavano il resto del titolo).
   return testiPerPdf({
+    vistaStudio:leggiVista(modulo.chiave,t.pdf_blocchi),
     modulo: modelTitle ? { ...modulo, etichetta: modelTitle } : modulo,
     codice: p.code,
     // Un'azienda si intesta con la ragione sociale; il saluto resta per nome a chi la rappresenta.
