@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import {
   linkEmail,
   personalizeBody,
+  applyAudience,
   readAudience,
   sentIds,
 } from "../../../supabase/functions/send-email-campaign/policy";
@@ -113,4 +114,22 @@ it("separa la ragione sociale del mittente e quella del cliente", () => {
   expect(personalizeBody(value, { company_name: "Beta" }, "A&B", false)).toBe(
     "A&B / Beta",
   );
+});
+
+it("combina tutti o almeno uno dei tag senza perdere i filtri storici", () => {
+  const calls: unknown[] = [];
+  const query = {
+    contains(key: string, value: string[]) { calls.push(["all", key, value]); return this; },
+    overlaps(key: string, value: string[]) { calls.push(["any", key, value]); return this; },
+    eq(key: string, value: string) { calls.push([key, value]); return this; },
+  };
+  const tags = ["posa", "finestre"];
+  applyAudience(query, readAudience({ tags, tag_match: "all", source: "web" }), readAudience({ tags: ["nord"] }, true));
+  expect(calls).toEqual([["all", "tags", tags], ["source", "web"], ["any", "tags", ["nord"]]]);
+  calls.length = 0;
+  applyAudience(query, readAudience({ tags }), {});
+  expect(calls).toEqual([["any", "tags", tags]]);
+  expect(() => readAudience({ tags, tag_match: "other" })).toThrow();
+  expect(() => readAudience({ source: "web", tag_match: "all" })).toThrow();
+  expect(() => readAudience({ tags, tag_match: "all" }, true)).toThrow();
 });

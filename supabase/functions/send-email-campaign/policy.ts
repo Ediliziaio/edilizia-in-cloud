@@ -9,7 +9,7 @@ export function readAudience(raw: unknown, legacy = false) {
   if (!keys.length && legacy) return {};
   if (
     keys.some((key) =>
-      !(legacy ? ["tags"] : ["tags", "source", "contact_type"]).includes(key)
+      !(legacy ? ["tags"] : ["tags", "source", "contact_type", "tag_match"]).includes(key)
     )
   ) {
     throw Error("Filtro non supportato");
@@ -17,6 +17,9 @@ export function readAudience(raw: unknown, legacy = false) {
   const text = (v: unknown) => typeof v === "string" && v.trim().length > 0;
   if (obj.tags != null && (!Array.isArray(obj.tags) || !obj.tags.every(text))) {
     throw Error("Tag non validi");
+  }
+  if ("tag_match" in obj && (!obj.tags?.length || !["all", "any"].includes(obj.tag_match))) {
+    throw Error("Combinazione tag non valida");
   }
   for (const value of [obj.source, obj.contact_type]) {
     if (value != null && value !== "" && !text(value)) {
@@ -26,7 +29,7 @@ export function readAudience(raw: unknown, legacy = false) {
   if (!obj.tags?.length && !obj.source && !obj.contact_type) {
     throw Error("Segmento vuoto");
   }
-  return obj as { tags?: string[]; source?: string; contact_type?: string };
+  return obj as { tags?: string[]; tag_match?: "any" | "all"; source?: string; contact_type?: string };
 }
 
 export async function sentIds(
@@ -116,4 +119,20 @@ export function stillEligible<T extends { id: string; email: string }>(
   return batch.filter((row) =>
     valid.get(row.id) === row.email && !blocked.has(row.email)
   );
+}
+
+
+// PostgREST combina i campi con AND. Il filtro storico rimane indipendente.
+export function applyAudience<T extends {
+  eq(column: string, value: string): T;
+  contains(column: string, value: string[]): T;
+  overlaps(column: string, value: string[]): T;
+}>(query: T, seg: ReturnType<typeof readAudience>, filter: ReturnType<typeof readAudience>): T {
+  if (seg.tags?.length) {
+    query = seg.tag_match === "all" ? query.contains("tags", seg.tags) : query.overlaps("tags", seg.tags);
+  }
+  if (seg.source) query = query.eq("source", seg.source);
+  if (seg.contact_type) query = query.eq("contact_type", seg.contact_type);
+  if (filter.tags?.length) query = query.overlaps("tags", filter.tags);
+  return query;
 }

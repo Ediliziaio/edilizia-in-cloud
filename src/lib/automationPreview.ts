@@ -113,3 +113,16 @@ export function previewAutomationPath(nodes: PreviewNode[], edges: PreviewEdge[]
   }
   return steps;
 }
+
+/** Confronto locale limitato ai risultati della ricerca già visibili. */
+export function compareAutomationPaths(
+  nodes: PreviewNode[], edges: PreviewEdge[], contacts: Array<Record<string, unknown> & { id: string }>,
+  timeZone = "Europe/Rome",
+) {
+  return contacts.slice(0, 10).map(contact => {
+    const path = previewAutomationPath(nodes, edges, contact, timeZone);
+    const counts = { planned: 0, skipped: 0, blocked: 0, unverified: 0 };
+    for (const step of path) counts[step.status]++;
+    return { id: contact.id, counts };
+  });
+}

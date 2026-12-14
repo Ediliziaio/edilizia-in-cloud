@@ -1,3 +1,4 @@
+import { compareAutomationPaths } from "../../lib/automationPreview";
 import { describe, expect, it } from "vitest";
 import { previewAutomationConfiguration, previewAutomationPath, type PreviewNode } from "@/lib/automationPreview";
 const contact = { id: "contact", first_name: "Mario", last_name: "Rossi", email: "mario@azienda.it" };
@@ -64,4 +65,12 @@ describe("preview distinguishes missing data from an explicitly empty owner", ()
     const path = previewAutomationPath(nodes, edges, { ...contact, assigned_to: "seller-id" });
     expect(path.map(s => s.nodeId)).toEqual(["condition", "no"]);
   });
+});
+
+it("confronta al massimo dieci percorsi senza considerare le email consegnate", () => {
+  const rows = Array.from({ length: 12 }, (_, i) => ({ ...contact, id: String(i) }));
+  const result = compareAutomationPaths([trigger, email], [{ source: trigger.id, target: email.id }], rows);
+  expect(result).toHaveLength(10);
+  expect(result[0]).toEqual({ id: "0", counts: { planned: 1, unverified: 1, blocked: 0, skipped: 0 } });
+  expect(result[9].id).toBe("9");
 });

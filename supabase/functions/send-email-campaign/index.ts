@@ -19,7 +19,7 @@ import { getCorsHeaders } from "../_shared/headers.ts";
 import { loadContactCustomFieldResolver, applyContactCustomFields } from "../_shared/contactCustomFields.ts";
 import { appendTrackingSig, trackingSigSuffix } from "../_shared/emailTrackingSignature.ts";
 
-import { stillEligible, readAudience, sentIds, linkEmail, personalizeBody, htmlValue } from "./policy.ts";
+import { stillEligible, applyAudience, readAudience, sentIds, linkEmail, personalizeBody, htmlValue } from "./policy.ts";
 
 function dedupeContactsByEmail<T extends { email?: string | null }>(contacts: T[]): T[] {
   const seen = new Set<string>();
@@ -56,16 +56,14 @@ async function fetchCampaignContacts(
       .select("id, email, first_name, last_name, phone, city, province, company_name")
       .eq("company_id", companyId)
       // colonne reali: unsubscribed (globale) + optout_email (canale email)
+      .is("deleted_at", null)
       .eq("unsubscribed", false)
       .not("optout_email", "is", true)
       .not("email", "is", null)
       .order("id")
       .range(from, from + PAGE_SIZE - 1);
 
-    if (seg.tags?.length) query = query.overlaps("tags", seg.tags);
-    if (seg.source) query = query.eq("source", seg.source);
-    if (seg.contact_type) query = query.eq("contact_type", seg.contact_type);
-    if (filter.tags?.length) query = query.overlaps("tags", filter.tags);
+    query = applyAudience(query, seg, filter);
 
     const { data, error } = await query;
     if (error) return { contacts, error };
@@ -818,7 +816,7 @@ Deno.serve(async (req) => {
         const allowed = await Promise.all([
           adminClient.from("marketing_contacts").select("id,email")
             .eq("company_id",companyId).in("id",batch.map(c=>c.id))
-            .eq("unsubscribed",false).not("optout_email","is",true),
+            .is("deleted_at",null).eq("unsubscribed",false).not("optout_email","is",true),
           getSuppressedEmailMap(adminClient,batch.map(c=>c.email),companyId,"marketing",true),
         ]).then(([fresh,blocked])=>{
           if (fresh.error || !fresh.data) return null;

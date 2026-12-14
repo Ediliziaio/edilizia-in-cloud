@@ -1,4 +1,5 @@
-import { readAudience } from "../../../../supabase/functions/send-email-campaign/policy";
+import { useDebounce } from "@/hooks/useDebounce";
+import { applyAudience, readAudience } from "../../../../supabase/functions/send-email-campaign/policy";
 import { checkFiles, fileDigest, filePath, readFiles, type CampaignFile } from "../../../../supabase/functions/_shared/campaignAttachments";
 import { campaignCost } from "../../../../supabase/functions/_shared/campaignCost";
 import type { Tables, TablesUpdate } from "@/integrations/supabase/types";
@@ -102,7 +103,9 @@ export default function CampaignSendSettings() {
 function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
   const version = useRef(campaign.updated_at);
   const raw = campaign.segment_json;
-  const seg = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : null;
+  const seg = (() => {
+    try { return readAudience(raw); } catch { return null; }
+  })();
   const tr = useT();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -123,6 +126,10 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
   const [resendToUnopened, setResendToUnopened] = useState(campaign.resend_to_unopened || false);
   const [recipientMode, setRecipientMode] = useState(raw == null ? "list" : "segment");
   const [tagInput, setTagInput] = useState(Array.isArray(seg?.tags) ? seg.tags.join(", ") : "");
+  const [allTags, setAllTags] = useState(seg?.tag_match === "all");
+  const [showSample, setShowSample] = useState(false);
+  const settledInput = useDebounce(tagInput);
+  const editing = recipientMode === "segment" && settledInput !== tagInput;
   const segmentTags = [...new Set(tagInput.split(",").map(tag => tag.trim()).filter(Boolean))];
   const [segmentSource, setSegmentSource] = useState(typeof seg?.source === "string" ? seg.source : "");
   const [segmentContactType, setSegmentContactType] = useState(typeof seg?.contact_type === "string" ? seg.contact_type : "");
@@ -150,32 +157,45 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
     catch { return []; } // Il conteggio rifiuta i filtri non validi e impedisce l’invio.
   })();
   const emptySegment = recipientMode === "segment" && !segmentTags.length && !segmentSource && !segmentContactType;
-  const { data: estimate, isError: countError, refetch: retryCount, isFetching: counting } = useQuery({
-    queryKey: ["recipient-count", company?.id, campaign.id, campaign.recipient_filter, recipientMode, segmentTags, segmentSource, segmentContactType],
-    enabled: !!company?.id && !emptySegment,
-    queryFn: async () => {
-      let query = (supabase
-        .from("marketing_contacts")
-        .select("id", { count: "exact", head: true }) as any)
-        .eq("company_id", company!.id)
-        // colonne reali: unsubscribed (globale) + optout_email (canale email)
-        .eq("unsubscribed", false)
-        .not("optout_email", "is", true)
-        .not("email", "is", null);
+  const buildSegmentJson = () => {
+    if (recipientMode !== "segment") return null;
+    return {
+      tags: segmentTags.length > 0 ? segmentTags : undefined,
+      ...(segmentTags.length && allTags ? { tag_match: "all" as const } : {}),
+      source: segmentSource || undefined,
+      contact_type: segmentContactType || undefined,
+    };
+  };
 
-      if (recipientMode === "segment") {
-        if (segmentTags.length > 0) query = query.overlaps("tags", segmentTags);
-        if (segmentSource) query = query.eq("source", segmentSource);
-        if (segmentContactType) query = query.eq("contact_type", segmentContactType);
-      }
-
+  const audienceKey = ["recipient-count", company?.id, user?.id, campaign.id, campaign.recipient_filter, buildSegmentJson(), showSample];
+  const { data: audience, isError: countError, refetch: retryCount, isFetching: fetching } = useQuery({
+    queryKey: audienceKey,
+    enabled: !!company?.id && !emptySegment && !editing && !campaign.reinvio_di,
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const segment = readAudience(buildSegmentJson());
       const filter = readAudience(campaign.recipient_filter, true);
-      if (filter.tags?.length) query = query.overlaps("tags", filter.tags);
-      const { count, error } = await query;
-      if (error) throw error;
-      return count || 0;
+      const base = (fields: string, head = true) => applyAudience(
+        supabase.from("marketing_contacts").select(fields, { count: "exact", head })
+          .eq("company_id", company!.id).is("deleted_at", null) as any, segment, filter);
+      const eligible = base(showSample ? "id,first_name,last_name,email" : "id", !showSample)
+        .eq("unsubscribed", false).not("optout_email", "is", true).not("email", "is", null);
+      const [result, optedOut, missing] = await Promise.all([
+        (showSample ? eligible.order("id").limit(5) : eligible).abortSignal(signal),
+        showSample ? base("id").or("unsubscribed.eq.true,optout_email.eq.true").abortSignal(signal) : null,
+        showSample ? base("id").eq("unsubscribed", false).not("optout_email", "is", true).is("email", null).abortSignal(signal) : null,
+      ]);
+      if (result.error) throw result.error;
+      return {
+        count: Number(result.count ?? 0),
+        sample: (result.data ?? []) as Pick<Tables<"marketing_contacts">, "id" | "first_name" | "last_name" | "email">[],
+        optedOut: optedOut?.count ?? "—", missing: missing?.count ?? "—",
+      };
     },
   });
+  const counting = editing || fetching;
+  const estimate = audience?.count;
   const recipientCount = emptySegment || counting || countError ? 0 : estimate ?? 0;
 
   const quota = useQuery({
@@ -213,15 +233,6 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
       manifest.push(entry);
     }
     return manifest;
-  };
-
-  const buildSegmentJson = () => {
-    if (recipientMode !== "segment") return null;
-    return {
-      tags: segmentTags.length > 0 ? segmentTags : undefined,
-      source: segmentSource || undefined,
-      contact_type: segmentContactType || undefined,
-    };
   };
 
   const saveMut = useMutation({
@@ -399,7 +410,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
     ...(sendMode === "scheduled" ? [{ target: "scheduledAt", label: tr("Data programmazione futura"), ok: isFutureDatetime(scheduledAt) }] : []),
     ...(abTestEnabled ? [{ target: "abSubjectB", label: tr("Oggetto variante B"), ok: !!abSubjectB?.trim() }] : []),
   ];
-  const locked = !["draft", "scheduled", "failed"].includes(campaign.status);
+  const locked = !!campaign.reinvio_di || !["draft", "scheduled", "failed"].includes(campaign.status);
   const firstMissing = requiredFields.find(field => !field.ok);
   const goToField = (target: string) => {
     if (target === "builder") {
@@ -676,7 +687,18 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                       value={tagInput}
                       onChange={(e) => setTagInput(e.target.value)}
                     />
-                    <p className="text-[10px] text-muted-foreground">{tr("Solo contatti che hanno almeno uno di questi tag")}</p>
+                    <div className="flex items-center gap-1 pt-1">
+                      {[false, true].map(all => (
+                        <Button key={String(all)} type="button" size="sm" className="h-7 text-xs"
+                          variant={allTags === all ? "default" : "outline"} aria-pressed={allTags === all}
+                          onClick={() => setAllTags(all)}>
+                          {all ? tr("Tutti") + " · AND" : tr("Qualsiasi") + " · OR"}
+                        </Button>
+                      ))}
+                    </div>
+                    <p className="break-words text-xs text-muted-foreground">
+                      {segmentTags.length ? segmentTags.join(allTags ? " AND " : " OR ") : tr("Filtra per tag")}
+                    </p>
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs">{tr("Filtra per sorgente")}</Label>
@@ -787,11 +809,29 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
               </CardHeader>
               <CardContent>
                 <div aria-live="polite">
-                  {emptySegment ? <p className="text-sm font-medium text-amber-800">{tr("Filtra per tag")} / {tr("Filtra per sorgente")} / {tr("Tipo contatto")}</p>
+                  {campaign.reinvio_di ? "—" : emptySegment ? <p className="text-sm font-medium text-amber-800">{tr("Filtra per tag")} / {tr("Filtra per sorgente")} / {tr("Tipo contatto")}</p>
                     : countError ? <Button type="button" variant="outline" onClick={() => retryCount()}>{tr("Riprova")}</Button>
                     : <p className="text-2xl font-bold">{counting ? "…" : recipientCount.toLocaleString(intlCampo())}</p>}
                 </div>
-                <p className="text-xs text-muted-foreground">{tr("contatti iscritti con email")}</p>
+                {campaign.reinvio_di ? <p className="text-xs">{tr("Rinvia a chi non ha aperto")}</p> : <>
+                  <p className="text-xs text-muted-foreground">{tr("contatti iscritti con email")}</p>
+                  <button type="button" className="mt-2 text-xs font-medium text-primary underline underline-offset-4"
+                    aria-expanded={showSample} onClick={() => setShowSample(value => !value)}>
+                    {showSample ? tr("Nascondi") : tr("Mostra")} · {tr("Campione")}
+                  </button>
+                  {showSample && !campaign.reinvio_di && audience && !counting && !countError && !emptySegment && (
+                    <div className="mt-2 space-y-2 text-xs">
+                      <ul className="divide-y">
+                        {audience.sample.map(row => <li key={row.id} className="break-words py-1.5">
+                          <span className="block font-medium">{row.first_name} {row.last_name}</span>
+                          <span className="text-muted-foreground">{row.email}</span>
+                        </li>)}
+                      </ul>
+                      <div className="flex justify-between"><span>{tr("Disiscritti")} / opt-out</span><strong>{audience.optedOut}</strong></div>
+                      <div className="flex justify-between"><span>{tr("Senza email")}</span><strong>{audience.missing}</strong></div>
+                    </div>
+                  )}
+                </>}
               </CardContent>
             </Card>
 
@@ -903,7 +943,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                   <strong className="block text-foreground">{campaign.name}</strong>
                   {resendToUnopened && <div className="font-medium text-foreground">{tr("Invia nuovamente dopo 48h a chi non ha aperto")}</div>}
                   {abTestEnabled && <div>{tr("Oggetto variante B")} · {abSubjectB}</div>}
-                  <div>{recipientMode === "segment" ? [tr("Filtra per segmento"), ...segmentTags, segmentSource, segmentContactType].filter(Boolean).join(" · ") : !inheritedTags.length && tr("Invia a tutti i contatti iscritti")}</div>
+                  <div>{recipientMode === "segment" ? [tr("Filtra per segmento"), segmentTags.join(allTags ? " AND " : " OR "), segmentSource, segmentContactType].filter(Boolean).join(" · ") : !inheritedTags.length && tr("Invia a tutti i contatti iscritti")}</div>
                   {!!inheritedTags.length && <div>{tr("Tag")} · {inheritedTags.join(", ")}</div>}
                   {pricing && <div className="flex justify-between"><span>{tr("Costo stimato")}</span><strong>≈ {money(pricing.total)}</strong></div>}
                   {pricing && <div className="flex justify-between"><span>{tr("Saldo")}</span><span>{money(pricing.balance)}</span></div>}
