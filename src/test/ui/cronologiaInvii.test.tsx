@@ -17,15 +17,15 @@ vi.mock(
 );
 vi.mock(
   "@/components/whatsapp-locale/CompanyWhatsappContextHistory",
-  () => ({ CompanyWhatsappContextHistory: () => null }),
+  () => ({ CompanyWhatsappContextHistory: (): null => null }),
 );
 const q = {
   id: "p",
   revision_number: 3,
   sent_at: "2026-01-02T09:00:00Z",
   created_at: "2026-01-01T09:00:00Z",
-  viewed_at: null,
-  signed_at: null,
+  viewed_at: null as null,
+  signed_at: null as null,
 };
 function mount() {
   render(

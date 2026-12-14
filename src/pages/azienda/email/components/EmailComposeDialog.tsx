@@ -1,3 +1,5 @@
+import { selezionaAllegati } from "@/lib/email/uploadAllegati";
+import { inviaDaCasella } from "@/lib/email/inviaDaCasella";
 import { AnteprimaAllegatoBozza } from '@/components/conversazioni/AnteprimaAllegatoBozza';
 import { htmlDaTestoEmail,haFormattazioneEmail } from '@/lib/conversazioni/testoEmail';
 import { htmlToPlainText } from "@/lib/emailTemplates";
@@ -32,7 +34,6 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RichTextEditor } from "./RichTextEditor";
-import { verificaInvioEmail } from "@/lib/email/esitoInvio";
 import { segnaNelloStoricoScheda } from "@/lib/email/storicoScheda";
 import { RecipientField } from "./RecipientField";
 import { EmailTemplatePicker } from "@/components/email/EmailTemplatePicker";
@@ -209,6 +210,8 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
   const savingDraftRef=useRef(false);
   const sendingRef = useRef(false);
   const [autoSaveStatus, setAutoSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [esclusi, setEsclusi] = useState<string[]>([]);
+  const segnalaEsclusi = (nomi: string[]) => setEsclusi(prev => [...new Set([...prev, ...nomi])]);
   const [attachments, setAttachments] = useState<Array<{
     name: string;
     size: number;
@@ -254,20 +257,18 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
     setOutboxId(context.initialOutboxId??null);
     setAccountId(context.initialAccountId??"");
     setFileLocali(context.documentiDaAllegare??[]);
+    setEsclusi([]);
     setAttachments(context.initialAttachments ?? []);
   }, [open, context, initial]);
 
   // Upload allegati: storage path = <user_id>/<outbox_id|tmp>/<uuid>-<filename>
   const handleFileUpload = async (files: FileList | null) => {
     if (!files || !userId) return;
-    if(onDraftChange){const accepted=Array.from(files).filter(file=>{if(file.size>25*1024*1024){toast.error(tr("{name} > 25 MB — non supportato",{name:file.name}));return false;}return true;});setFileLocali(previous=>[...previous,...accepted]);return;}
+    const { accettati, esclusi: grandi } = selezionaAllegati(files, 25);
+    if (grandi.length) segnalaEsclusi(grandi);
+    if (onDraftChange) { setFileLocali(previous => [...previous, ...accettati]); return; }
     const folder = outboxId || "tmp";
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      if (file.size > 25 * 1024 * 1024) {
-        toast.error(tr("{name} > 25 MB — non supportato", { name: String(file.name ?? "") }));
-        continue;
-      }
+    for (const file of accettati) {
       const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       const storagePath = `${userId}/${folder}/${crypto.randomUUID()}-${safe}`;
 
@@ -279,7 +280,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
 
       const { error } = await supabase.storage
         .from("email-attachments")
-        .upload(storagePath, file, { contentType: file.type, upsert: false });
+        .upload(storagePath, file, { contentType: file.type, upsert: false }).catch(() => ({ error: new Error("Connessione interrotta") }));
 
       setAttachments((a) =>
         a.map((x) => x.storage_path === storagePath
@@ -289,9 +290,11 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
       );
 
       if (error) {
+        segnalaEsclusi([file.name]);
         toast.error(tr("Upload fallito: {errore}", { errore: String(file.name ?? "") }), { description: error.message });
         setAttachments((a) => a.filter((x) => x.storage_path !== storagePath));
       } else {
+        setEsclusi(prev => prev.filter(n => n !== file.name));
         toast.success(tr("{nome} caricato", { nome: String(file.name ?? "") }));
       }
     }
@@ -430,6 +433,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
       const invalid = invalidEmails([...recipients, ...ccRecipients, ...bccRecipients]);
       if (invalid.length > 0) throw new Error(`Email non valida: ${invalid[0]}`);
       if (!subject.trim()) throw new Error("Aggiungi un oggetto");
+      if (esclusi.length) throw new Error("Verifica gli allegati prima di inviare.");
       if (attachments.some((a) => a.uploading)) throw new Error("Attendi il caricamento degli allegati");
 
       const allegatiDaInviare = attachments.filter((a) => !a.uploading);
@@ -440,7 +444,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
           const percorso = `${userId}/${outboxId || "tmp"}/${crypto.randomUUID()}-${nome}`;
           const { error } = await supabase.storage.from("email-attachments")
             .upload(percorso, documento, { contentType: documento.type, upsert: false });
-          if (error) throw new Error("Caricamento del computo fallito. Riprova.", { cause: error });
+          if (error) throw new Error("Caricamento del documento fallito. Riprova.", { cause: error });
           caricato = { name: documento.name, size: documento.size, mime: documento.type, storage_path: percorso };
           documentiCaricati.current.set(documento, caricato);
         }
@@ -491,17 +495,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
         setOutboxId(id);
       }
 
-      // 2) Invoca edge email-send con outbox_id
-      const sendController = new AbortController();
-      const timeoutId = setTimeout(() => sendController.abort(), 90_000);
-      try {
-        const { data, error } = await supabase.functions.invoke("email-send", {
-          body: { outbox_id: id }, signal: sendController.signal,
-        });
-        await verificaInvioEmail(data, error);
-      } finally {
-        clearTimeout(timeoutId);
-      }
+      await inviaDaCasella(id);
       if (context.storicoScheda && id) await segnaNelloStoricoScheda(id);
       return true;
     },
@@ -573,6 +567,10 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
         </DialogHeader>
 
         <div className="flex-1 space-y-3 overflow-y-auto bg-white px-4 py-3">
+          {esclusi.length > 0 && <div role="alert" className="rounded-md border border-destructive/40 p-3 text-sm">
+            <p className="break-words">File non allegati (limite 25 MB per file o caricamento fallito) · {esclusi.join(", ")}</p>
+            <button type="button" className="mt-1 underline" onClick={() => setEsclusi([])}>Continua senza questi file</button>
+          </div>}
           {sendError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{sendError}</p>}
           {/* Account mittente */}
           {senderError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">{tr("Impossibile caricare le caselle email.")} <Button variant="link" size="sm" onClick={()=>void reloadSenders()}>{tr("Riprova")}</Button></div>}
@@ -744,7 +742,7 @@ export function EmailComposeDialog({ open, onOpenChange, context, companyIdOverr
               ma il bottone restava cliccabile (e n-click partivano N submit). */}
           <Button
             onClick={handleSend}
-            disabled={isSending || saveDraft.isPending || !hasActiveSender || attachments.some((a) => a.uploading)}
+            disabled={esclusi.length > 0 || isSending || saveDraft.isPending || !hasActiveSender || attachments.some((a) => a.uploading)}
             className="gap-2 rounded-xl bg-blue-600 px-5 hover:bg-blue-700"
             size="sm"
             title={attachments.some((a) => a.uploading) ? tr("Attendi il caricamento degli allegati") : undefined}

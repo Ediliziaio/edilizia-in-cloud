@@ -1,3 +1,4 @@
+import { inviaDaCasella } from "@/lib/email/inviaDaCasella";
 /**
  * CustomerComposeBar — compose inline pagina cliente.
  *
@@ -11,7 +12,7 @@
  *  - channel sms: link a /azienda/sms (placeholder coming-soon)
  *  - channel note: textarea autosize 1-3 righe → INSERT customer_messages
  */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { WhatsAppComposer } from "@/components/whatsapp/WhatsAppComposer";
@@ -113,9 +114,8 @@ export function CustomerComposeBar({
 
   // Stati specifici per ogni channel
   const [noteText, setNoteText] = useState("");
-  const [waText, setWaText] = useState("");
   const [waSending, setWaSending] = useState(false);
-  const [emailFrom, setEmailFrom] = useState<string>("");
+  const [sceltaMittente, setEmailFrom] = useState<string>("");
   const [emailSubject, setEmailSubject] = useState("");
   const [emailBody, setEmailBody] = useState("");
   const [emailExpanded, setEmailExpanded] = useState(false);
@@ -231,12 +231,8 @@ export function CustomerComposeBar({
     },
   });
 
-  // Auto-select primo account se non ancora scelto
-  useEffect(() => {
-    if (channel === "email" && !emailFrom && emailAccounts.length > 0) {
-      setEmailFrom(emailAccounts[0].id);
-    }
-  }, [channel, emailFrom, emailAccounts]);
+  const emailFrom = emailAccounts.some(a => a.id === sceltaMittente)
+    ? sceltaMittente : emailAccounts[0]?.id ?? "";
 
   // ─── Mutation: salva nota interna nel diario ───
   const saveNote = useMutation({
@@ -343,27 +339,9 @@ export function CustomerComposeBar({
       const outboxId = outboxRow?.id as string;
       if (!outboxId) throw new Error("Errore creazione bozza");
 
-      // 2) Hang-protection 30s (stesso pattern di EmailComposeDialog iter 14)
-      const sendController = new AbortController();
-      const timeoutId = setTimeout(() => sendController.abort(), 30_000);
-      try {
-        const { data, error } = await supabase.functions.invoke("email-send", {
-          body: { outbox_id: outboxId },
-        });
-        if (error) throw new Error(error.message ?? "Invio fallito");
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const r = data as any;
-        if (r?.ok === false) throw new Error(r?.error ?? "Invio fallito");
-        await segnaNelloStoricoScheda(outboxId);
-        return r;
-      } catch (err) {
-        if ((err as { name?: string })?.name === "AbortError") {
-          throw new Error("Server lento (timeout 30s). La bozza è salvata, riprova.", { cause: err });
-        }
-        throw err;
-      } finally {
-        clearTimeout(timeoutId);
-      }
+      await inviaDaCasella(outboxId);
+      await segnaNelloStoricoScheda(outboxId);
+
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["email-threads"] });

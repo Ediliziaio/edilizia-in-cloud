@@ -105,7 +105,7 @@ function base64UrlEncode(input: string): string {
   // UTF-8 safe encode
   const bytes = new TextEncoder().encode(input);
   let bin = "";
-  for (const b of bytes) bin += String.fromCharCode(b);
+  for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
@@ -130,7 +130,9 @@ async function sendViaGmail(accessToken: string, rfc822: string, threadIdHint?: 
     const err = await res.text();
     throw (res.status<500&&res.status!==408 ? new CommercialEmailRejected(`gmail_send_${res.status}: ${err.substring(0,300)}`) : new Error(`gmail_send_${res.status}: ${err.substring(0,300)}`));
   }
-  return await res.json() as { id: string; threadId: string };
+  const sent = await res.json();
+  if (!sent?.id) throw new Error("gmail_confirmation_missing");
+  return sent as { id: string; threadId: string };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -243,6 +245,9 @@ async function downloadAttachments(
       .download(a.storage_path);
     if (error || !data) {
       throw new Error(`attachment_download_failed: ${a.filename} — ${error?.message}`);
+    }
+    if (typeof a.size === "number" && a.size > 0 && data.size !== a.size) {
+      throw new Error("attachment_size_mismatch");
     }
     const buf = new Uint8Array(await data.arrayBuffer());
     let bin = "";
@@ -402,6 +407,7 @@ serveConMetriche("email-send", async (req) => {
   if(claimed.data.already_sent)return jsonResponse({ok:true,already_sent:true});
   outbox=claimed.data.outbox as OutboxRow;
   let providerAttemptStarted=false;
+  let oauthSendStarted=false;
   try {
     // 3) Carica info connessione (provider type)
     const { data: connRow } = await supabase
@@ -560,6 +566,7 @@ serveConMetriche("email-send", async (req) => {
     let rfcMessageId: string | null = null;
     if (tokens.provider === "gmail") {
       const rfc = buildRFC822({
+        gmailApi: true,
         from: tokens.email_address,
         fromName,
         to: outbox.to_emails,
@@ -575,6 +582,7 @@ serveConMetriche("email-send", async (req) => {
       });
       await assertCommercialEmailContext(supabase,commercialInput);
       providerAttemptStarted=true;
+      oauthSendStarted=true;
       const sent = await sendViaGmail(accessToken, rfc, providerThreadId);
       providerMessageId = sent.id;
       // Chi risponde cita il Message-ID, non l'id di Gmail: serve per riconoscere le risposte.
@@ -582,6 +590,7 @@ serveConMetriche("email-send", async (req) => {
     } else if (tokens.provider === "outlook") {
       await assertCommercialEmailContext(supabase,commercialInput);
       providerAttemptStarted=true;
+      oauthSendStarted=true;
       const sent = await sendViaOutlook(accessToken, {
         subject: outbox.subject,
         bodyHtml: outbox.body_html,
@@ -622,7 +631,7 @@ serveConMetriche("email-send", async (req) => {
     });
   } catch (e) {
     const errMsg = e instanceof Error ? e.message : String(e);
-    const deliveryUnknown=errMsg==="smtp_acceptance_unknown" || errMsg==="provider_accepted_but_local_mark_failed" || commercialEmailDeliveryUnknown(Boolean(commercialAdvanced||outbox.commercial_queue_dedup||outbox.commercial_pipeline_id||outbox.commercial_calendar_id),providerAttemptStarted,e);
+    const deliveryUnknown=errMsg==="smtp_acceptance_unknown" || errMsg==="provider_accepted_but_local_mark_failed" || commercialEmailDeliveryUnknown(Boolean(oauthSendStarted||commercialAdvanced||outbox.commercial_queue_dedup||outbox.commercial_pipeline_id||outbox.commercial_calendar_id),providerAttemptStarted,e);
     if(deliveryUnknown){const marked=await supabase.rpc('commercial_mark_email_unknown',{p_company_id:outbox.company_id,p_outbox_id:outbox.id});if(marked.error)console.error('[email-send] uncertain delivery could not be recorded');else if(marked.data?.status==='sent')return jsonResponse({ok:true,already_sent:true,outbox_id:outbox.id});}
     await supabase
       .from("email_outbox")

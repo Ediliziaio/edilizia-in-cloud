@@ -67,9 +67,7 @@ async function writeMailBytes(conn: { write(b: Uint8Array): Promise<number> }, b
   }
 }
 
-export async function smtpSend(cfg: SmtpConfig, msg: SmtpMessage): Promise<{ messageId: string }> {
-  const { host, port, secure, username, password } = cfg;
-
+async function openSmtpSession({ host, port, secure, username, password }: SmtpConfig) {
   let conn: Deno.TcpConn | Deno.TlsConn = secure
     ? await Deno.connectTls({ hostname: host, port })
     : await Deno.connect({ hostname: host, port });
@@ -128,35 +126,49 @@ export async function smtpSend(cfg: SmtpConfig, msg: SmtpMessage): Promise<{ mes
     // Il nome dell'EHLO finisce nell'intestazione Received che il destinatario
     // legge: «edilizia-in-cloud» non è un host, e Gmail lo nota.
     await send(`EHLO ${EHLO_HOST}`);
-    let ehloResp = await readLine();
+    const ehloResp = await expect("250");
 
-    // STARTTLS se port 587 e server lo supporta
-    if (!secure && ehloResp.toLowerCase().includes("starttls")) {
+    if (!secure) {
+      if (!/^250[ -]STARTTLS(?:\s|$)/im.test(ehloResp)) throw new Error("smtp_starttls_required");
       await send("STARTTLS");
       await expect("220");
       // Upgrade a TLS
       conn = await Deno.startTls(conn as Deno.TcpConn, { hostname: host });
       await send(`EHLO ${EHLO_HOST}`);
-      ehloResp = await readLine();
+      await expect("250");
     }
 
     // AUTH LOGIN
     await send("AUTH LOGIN");
     await expect("334");
-    await send(btoa(username));
+    await send(btoa(String.fromCharCode(...encoder.encode(username))));
     await expect("334");
-    await send(btoa(password));
+    await send(btoa(String.fromCharCode(...encoder.encode(password))));
     await expect("235");
 
+    return { conn, expect, send, readLine };
+  } catch (error) {
+    try { conn.close(); } catch { /* già chiusa */ }
+    throw error;
+  }
+}
+
+export async function smtpSend(cfg: SmtpConfig, msg: SmtpMessage): Promise<{ messageId: string }> {
+  const recipients = [...new Set([...msg.to, ...(msg.cc ?? []), ...(msg.bcc ?? [])])];
+  if (!recipients.length || [msg.from, ...recipients].some(a => !a.trim() || /[\r\n<>]/.test(a))) {
+    throw new Error("smtp_invalid_address");
+  }
+  const { conn, expect, send, readLine } = await openSmtpSession(cfg);
+  try {
     // MAIL FROM
     await send(`MAIL FROM:<${msg.from}>`);
     await expect("250");
 
-    const recipients = [...msg.to, ...(msg.cc ?? []), ...(msg.bcc ?? [])];
+
     for (const r of recipients) {
       await send(`RCPT TO:<${r}>`);
       const rcpt = await readLine();
-      if (!(rcpt.trimEnd().split("\r\n").pop() ?? rcpt).trim().startsWith("250")) {
+      if (!/^25[012](?: |$)/.test((rcpt.trimEnd().split("\r\n").pop() ?? rcpt).trim())) {
         // Rifiuto DEL DESTINATARIO (utente inesistente, relay negato): taggato
         // per distinguerlo da un guasto della casella.
         throw new Error(`smtp_rcpt_rejected: ${rcpt.slice(0, 200)}`);
@@ -197,82 +209,20 @@ export async function smtpSend(cfg: SmtpConfig, msg: SmtpMessage): Promise<{ mes
   }
 }
 
-/**
- * smtpTestConnection — verifica che le credenziali SMTP siano valide senza
- * inviare alcuna email. Imita l'handshake di `smtpSend` fino all'AUTH LOGIN:
- *   1. apre la connessione (TLS diretto se `secure`, altrimenti plain)
- *   2. legge il banner 220
- *   3. EHLO outreach.local
- *   4. se NON secure e il server annuncia STARTTLS → STARTTLS + upgrade TLS + EHLO
- *   5. AUTH LOGIN con username/password base64 (attende 235)
- *   6. QUIT e chiude.
- * Ritorna {ok:true} se l'auth riesce, altrimenti {ok:false, error}.
- */
+/** Stessa autenticazione dell'invio, senza trasmettere alcun messaggio. */
 export async function smtpTestConnection(cfg: SmtpConfig): Promise<{ ok: boolean; error?: string }> {
-  const { host, port, secure, username, password } = cfg;
-
-  let conn: Deno.TcpConn | Deno.TlsConn;
   try {
-    conn = secure
-      ? await Deno.connectTls({ hostname: host, port })
-      : await Deno.connect({ hostname: host, port });
-  } catch (e) {
-    return { ok: false, error: `smtp_connect: ${e instanceof Error ? e.message : String(e)}` };
-  }
-
-  const decoder = new TextDecoder();
-  const encoder = new TextEncoder();
-  const buf = new Uint8Array(8192);
-
-  async function readLine(): Promise<string> {
-    const n = await conn.read(buf);
-    if (n === null) throw new Error("smtp_connection_closed");
-    return decoder.decode(buf.subarray(0, n));
-  }
-  async function send(line: string): Promise<void> {
-    await writeMailBytes(conn, encoder.encode(line + "\r\n"));
-  }
-  async function expect(prefix: string): Promise<string> {
-    const resp = await readLine();
-    if (!resp.startsWith(prefix)) {
-      throw new Error(`smtp_unexpected: ${resp.slice(0, 200)}`);
-    }
-    return resp;
-  }
-
-  try {
-    // Greeting
-    await expect("220");
-    await send(`EHLO outreach.local`);
-    let ehloResp = await readLine();
-
-    // STARTTLS se port 587 e server lo supporta
-    if (!secure && ehloResp.toLowerCase().includes("starttls")) {
-      await send("STARTTLS");
-      await expect("220");
-      conn = await Deno.startTls(conn as Deno.TcpConn, { hostname: host });
-      await send(`EHLO outreach.local`);
-      ehloResp = await readLine();
-    }
-
-    // AUTH LOGIN
-    await send("AUTH LOGIN");
-    await expect("334");
-    await send(btoa(username));
-    await expect("334");
-    await send(btoa(password));
-    await expect("235");
-
-    await send("QUIT");
-    try { conn.close(); } catch { /* ignore */ }
+    const { conn, send } = await openSmtpSession(cfg);
+    try { await send("QUIT"); } catch { /* autenticazione già confermata */ }
+    try { conn.close(); } catch { /* già chiusa */ }
     return { ok: true };
   } catch (e) {
-    try { conn.close(); } catch { /* ignore */ }
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
 }
 
 function escapeHeader(s: string): string {
+  s = s.replace(/[\r\n]+/g, " ");
   // RFC 2047 encoded-word per header con caratteri non-ASCII, spezzato in
   // più parole codificate (max ~75 colonne l'una, RFC 2047 §2) e ripiegato:
   // un oggetto lungo con accenti in un'unica parola da 200 colonne è un
@@ -426,7 +376,12 @@ export function buildRFC822(opts: {
   messageId: string;
   attachments?: SmtpAttachment[];
   headers?: Record<string, string>;
+  // Solo l'API Gmail ricava la busta dai campi del MIME.
+  gmailApi?: boolean;
 }): string {
+  const values = [opts.from, ...opts.to, ...(opts.cc ?? []), ...(opts.bcc ?? []),
+    opts.messageId, opts.inReplyTo, ...(opts.references ?? []), ...Object.keys(opts.headers ?? {})];
+  if (values.some(v => v && /[\r\n]/.test(v))) throw new Error("invalid_mail_header");
   const fromHeader = opts.fromName ? `${nomeMittente(opts.fromName)} <${opts.from}>` : opts.from;
   // L'ORDINE conta. Provato il 10/09/2026 con invii differenziali dallo
   // stesso server alla stessa casella: il blocco «From, To, Subject, Date,
@@ -440,13 +395,15 @@ export function buildRFC822(opts: {
   lines.push(`From: ${fromHeader}`);
   lines.push(`To: ${opts.to.join(", ")}`);
   if (opts.cc && opts.cc.length > 0) lines.push(`Cc: ${opts.cc.join(", ")}`);
-  // Bcc NON va in headers (privacy)
+  // SMTP usa RCPT TO. Non includere mai Bcc nel MIME SMTP.
+  if (opts.gmailApi && opts.bcc?.length) lines.push(`Bcc: ${opts.bcc.join(", ")}`);
   lines.push(`Subject: ${escapeHeader(opts.subject)}`);
   lines.push(`Message-ID: ${opts.messageId}`);
   if (opts.inReplyTo) lines.push(`In-Reply-To: ${opts.inReplyTo}`);
   if (opts.references && opts.references.length > 0) lines.push(`References: ${opts.references.join(" ")}`);
   if (opts.headers) {
     for (const [k, v] of Object.entries(opts.headers)) {
+      if (/^(?:resent-)?bcc$/i.test(k.trim())) continue;
       if (v != null && String(v).length) lines.push(`${escapeHeader(k)}: ${escapeHeader(String(v))}`);
     }
   }
@@ -483,7 +440,8 @@ export function buildRFC822(opts: {
   let out = lines.join("\r\n") + "\r\n\r\n";
   out += `--${mixedBoundary}\r\n${bodyPart}\r\n\r\n`;
   for (const att of opts.attachments!) {
-    const safeName = escapeHeader(att.filename);
+    const safeName = escapeHeader(att.filename.replace(/["\\]/g, "_"));
+    if (/[\r\n]/.test(att.mimeType)) throw new Error("invalid_mail_header");
     out += `--${mixedBoundary}\r\n`;
     out += `Content-Type: ${att.mimeType}; name="${safeName}"\r\n`;
     out += `Content-Disposition: attachment; filename="${safeName}"\r\n`;
