@@ -60,16 +60,22 @@ describe("dossier economico della commessa", () => {
     expect(d.conto.struttura.consuntivo).not.toBeNull();
 
     const html = htmlContoEconomico(d, { ragione_sociale: "Demo Azienda 2 S.r.l." }, { mostraMargini: true, mostraIncassi: true });
-    for (const t of ["Preventivo e consuntivo per voce", "Fasi di lavorazione", "Incassi dal cliente", "Pagamenti della commessa", "Margine netto", "Noleggi Srl", "Acconto 30%", "41.121,31"]) {
+    for (const t of ["Preventivo e consuntivo per voce", "Fasi di lavorazione", "Incassi dal cliente", "Pagamenti della commessa", "Margine dopo struttura (stima)", "Noleggi Srl", "Acconto 30%", "41.121,31"]) {
       expect(html).toContain(t);
     }
+    const suSal = htmlContoEconomico(d, { ragione_sociale: "Demo" }, {
+      mostraMargini: true, mostraIncassi: false, baseSal: d.conto.ricavoMaturato,
+    });
+    expect(suSal).toContain("Margine su SAL");
+    expect(suSal).not.toContain("Contratto meno costi e impegni");
+    expect(suSal).not.toContain("Incassi dal cliente");
     if (process.env.CONTO_HTML_PROVA) writeFileSync(process.env.CONTO_HTML_PROVA, html);
   });
 
   it("senza i permessi su margini e incassi quelle parti non escono", async () => {
     const d = await caricaDossierEconomico(dbFinto(tabelle, quadro), "o");
     const html = htmlContoEconomico(d, { ragione_sociale: "Demo" }, { mostraMargini: false, mostraIncassi: false });
-    expect(html).not.toContain("Margine netto");
+    expect(html).not.toContain("Margine dopo struttura (stima)");
     expect(html).not.toContain("Incassi dal cliente");
   });
 

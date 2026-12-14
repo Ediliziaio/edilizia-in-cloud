@@ -129,7 +129,7 @@ export function CassaVerdettoBand({
         {canViewCosts && (
           <div className="col-span-2 sm:col-span-1">
             <NavyStatCard
-              label={t("Chi finanzia il cantiere")}
+              label={t("Chi finanzia il cantiere") + " · " + t("Movimenti con data")}
               value={
                 esposizione.hasMovimenti
                   ? `${clienteFinanzia ? "+" : "−"}${formatCurrencyCompact(Math.abs(saldo))}`
@@ -176,6 +176,7 @@ export function CassaVerdettoBand({
 }
 
 export function EsposizioneCommessa({
+  debitiQuadro,
   orderId,
   totalAmount,
   vatRate,
@@ -188,6 +189,7 @@ export function EsposizioneCommessa({
   anchorId,
   scenarioMateriali,
 }: {
+  debitiQuadro?: number | null;
   orderId: string;
   totalAmount: number;
   vatRate: number;
@@ -225,11 +227,6 @@ export function EsposizioneCommessa({
   const previsto = useCostoPrevistoCommessa(orderId, true);
   const [meseAperto, setMeseAperto] = useState<string | null>(null);
   const incassataPct = cashTotalGross > 0 ? Math.min(100, (esposizione.incassato / cashTotalGross) * 100) : 0;
-  const maturatoNonIncassato = useMemo(() => {
-    if (avanzamentoPct == null || avanzamentoPct <= 0 || cashTotalGross <= 0) return 0;
-    return Math.max(0, Math.round(((avanzamentoPct / 100) * cashTotalGross - esposizione.incassato) * 100) / 100);
-  }, [avanzamentoPct, cashTotalGross, esposizione.incassato]);
-
   type MeseCassa = (typeof esposizione.serieMensile)[number];
   const tab = useTabellaAScelta<MeseCassa>("commessa_cassa_mese", [
     { chiave: "mese", titolo: t("Mese"), prima: true, classe: "py-1.5 font-medium", valore: (m) => m.ym },
@@ -244,9 +241,10 @@ export function EsposizioneCommessa({
   if (isError) return <p role="alert" className="rounded-xl border p-4 text-sm text-amber-700">{t("Non riesco a leggere i movimenti di cassa della commessa.")}</p>;
   if (!esposizione.hasMovimenti) return null;
 
-  const { incassato, uscite, saldoOggi, picco, daPagare, serieMensile } = esposizione;
+  const { incassato, uscite, saldoOggi, picco, serieMensile } = esposizione;
+  const daPagare = debitiQuadro ?? esposizione.daPagare;
   const clienteFinanzia = saldoOggi >= 0;
-  const cassa = cassaLiberaCommessa({ saldoOggi, daPagare, costoPrevisto: previsto.costo, avanzamentoPct });
+  const cassa = cassaLiberaCommessa({ saldoOggi, daPagare, costoPrevisto: previsto.isError || previsto.isLoading || previsto.lavorazioniSenzaPrevisto || previsto.senzaFaseIncompleto ? null : previsto.costo, avanzamentoPct });
 
   return (
     <Card id={anchorId} className={`scroll-mt-24 ${clienteFinanzia ? "" : "border-l-4 border-l-red-500"}`}>
@@ -255,7 +253,7 @@ export function EsposizioneCommessa({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <CardTitle className="flex items-center gap-2 text-base">
             <HandCoins className={`h-4 w-4 ${clienteFinanzia ? "text-emerald-500" : "text-red-500"}`} />
-            {t("Chi finanzia il cantiere")}
+            {t("Chi finanzia il cantiere") + " · " + t("Movimenti con data")}
           </CardTitle>
           <div className="text-right">
             <p className={`text-2xl font-bold tabular-nums leading-none ${clienteFinanzia ? "text-emerald-700" : "text-red-700"}`}>
@@ -448,20 +446,13 @@ export function EsposizioneCommessa({
         {/* Eseguito vs incassato: il credito invisibile del manuale */}
         {avanzamentoPct != null && avanzamentoPct > 0 && cashTotalGross > 0 && (
           <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
-            {maturatoNonIncassato > 0 && avanzamentoPct - incassataPct >= 10 ? (
+            {avanzamentoPct - incassataPct >= 10 ? (
               <TrendingDown className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
             ) : null}
             <span>
               {t("Lavori")} <strong className="text-foreground">{alPct(avanzamentoPct, t)}</strong>{t(", incassato il")}{" "}
               <strong className="text-foreground">{Math.round(incassataPct)}%</strong>
-              {maturatoNonIncassato > 0 ? (
-                <>
-                  : <strong className={avanzamentoPct - incassataPct >= 10 ? "text-amber-600" : "text-foreground"}>{formatCurrency(maturatoNonIncassato)}</strong>{" "}
-                  {t("di lavoro fatto ancora da incassare.")}
-                </>
-              ) : (
-                t(": gli incassi tengono il passo dei lavori.")
-              )}
+              {t(" · Avanzamento operativo e incassi possono seguire tempi diversi.")}
             </span>
           </p>
         )}

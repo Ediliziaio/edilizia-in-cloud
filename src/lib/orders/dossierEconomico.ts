@@ -125,7 +125,9 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
       provvigioni: actual.commissions, rimborsi: actual.mileageReimbursements, errori: actual.errors,
       diretti: actual.directCosts, direttiPerTipo,
     },
-    previsto: {
+    previsto: economia.senzaFase.costoIncompleto || [...economia.perFase.values()].some(f => f.costoIncompleto || f.costoPrevisto <= 0)
+      || economia.totaleFasi.costoPrevisto + economia.senzaFase.costoPrevisto <= 0 ? null : {
+      provvigioni: actual.commissions,
       materiali: economia.totaleFasi.previsto.materiali + economia.senzaFase.previsto.materiali,
       manodopera: economia.totaleFasi.previsto.manodopera + economia.senzaFase.previsto.manodopera,
       ditte: economia.totaleFasi.previsto.ditte + economia.senzaFase.previsto.ditte,

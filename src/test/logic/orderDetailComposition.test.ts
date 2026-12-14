@@ -79,6 +79,14 @@ describe("contratto di composizione del dettaglio commessa", () => {
     expect(area(named("EsposizioneCommessa")[0])).toBe("finanza");
   });
 
+  it("condivide un solo conto economico tra finestra e scheda finanza", () => {
+    expect(named("OrderEconomicsSummary")).toHaveLength(1);
+    const code = source.getFullText();
+    expect(code.match(/\{contoEconomico\}/g)).toHaveLength(2);
+    expect(code).toMatch(/mostraConto && <Dialog[^]*?\{contoEconomico\}[^]*?<\/Dialog>/);
+    expect(code).toMatch(/activeEconomiaView === "margini" && !mostraConto[^]*?\{contoEconomico\}/);
+  });
+
   it("ha cinque pannelli senza implementazioni separate mobile/desktop", () => {
     expect(named("TabsContent").map(tag => value(tag, "value")).sort()).toEqual(['"articoli"', '"cantiere"', '"costi"', '"finanza"', '"panoramica"']);
     expect(named("OrderDetailNavigation")).toHaveLength(1);
@@ -103,7 +111,7 @@ describe("contratto di composizione del dettaglio commessa", () => {
     ["cantiere", ["OrderWorkPhases", "OrderSurveysCard", "OrderAssistenzaTab", "PianoMezziCantiere", "OrdineRapportiniCampo", "OrdineFotoCantiere", "WhatsAppActivityFeed", "TimelineCantiere", "OrderAcceptanceReports", "CantiereViewNav", "OreEPersone", "OrderResourceStatistics", "DaApprovareCommessa", "CollaudiDalCantiere"]],
     ["articoli", ["OrderMeasureControl", "MaterialiPerFase", "OrderProcurementTools", "OrderUsciteCard", "LinkedPurchaseOrdersCard", "OrderSerialsTrackingCard", "OrderBolleDdtCard"]],
     ["costi", ["OrderFattureFornitoriCard", "OrderCostiCommessaCard", "OrderLaborEconomics"]],
-    ["finanza", ["OrderEconomicsSummary", "OrdineEconomico", "EsposizioneCommessa", "AltroIncassiCommessa", "OrderCommissions", "PrevisioneCassaMateriali", "OrdineVariazione", "QuadroPagamentiCommessa", "OrderErrors", "OrdineSAL"]],
+    ["finanza", ["OrdineEconomico", "EsposizioneCommessa", "AltroIncassiCommessa", "OrderCommissions", "PrevisioneCassaMateriali", "OrdineVariazione", "QuadroPagamentiCommessa", "OrderErrors", "OrdineSAL"]],
   ] as const)("preserva ogni funzione una sola volta nell'area %s", (expected, components) => {
     for (const component of components) {
       const matches = named(component);

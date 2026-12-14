@@ -527,6 +527,8 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
   const blocked=isLoading || isError || isFetching || listIssues.length>0;
   const refreshSal=()=>{
     void queryClient.invalidateQueries({queryKey:["sal-records",orderId]});
+    void queryClient.invalidateQueries({queryKey:["sal-presenza",orderId]});
+    void queryClient.invalidateQueries({queryKey:["order-supplier-payments","quadro",orderId]});
     void queryClient.invalidateQueries({queryKey:["sal-legami",orderId]});
     void queryClient.invalidateQueries({queryKey:["sal-ritenute-registro",orderId]});
     void queryClient.invalidateQueries({queryKey:queryKeys.orders.installments(orderId)});

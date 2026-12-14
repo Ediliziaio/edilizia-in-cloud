@@ -3,6 +3,9 @@ import { mesiApertura } from "@/lib/controlloGestione/tempoCommessa";
 import { costoMensileVero, type ParametriCostoAzienda } from "@/lib/costoPersonale";
 
 export interface StructureFixedCost {
+  documento_data?: string | null;
+  due_date?: string | null;
+  recurrence_end_date?: string | null;
   amount: number | null;
   recurrence: string | null;
   allocations?: unknown;
@@ -25,9 +28,6 @@ const radice = (valore: string | null | undefined) =>
 const RADICI_CANTIERE = ["subappalt", "merc", "ditt"];
 /** Categorie già dentro il costo del personale (lordo × aliquote) o nel costo acquisti. */
 const RADICI_GIA_CONTATE = ["stipend", "salari", "inps", "inail", "tfr", "contribut", "cedolin", "irpef"];
-/** «F24» perde le cifre nella radice e resta "f": confronto esatto, o prenderebbe «ferramenta». */
-const RADICE_F24 = "f";
-
 /**
  * Dove va un costo che non ha una commessa. Mandarli tutti in struttura è
  * sbagliato in due modi opposti: un subappalto senza commessa non è una spesa
@@ -40,7 +40,7 @@ export function destinazioneCosto(costo: Pick<StructureFixedCost, "category" | "
   const categoria = radice(costo.category);
   if (!categoria) return "struttura";
   if (RADICI_CANTIERE.some((r) => categoria.startsWith(r))) return "cantiere";
-  if (categoria === RADICE_F24 || RADICI_GIA_CONTATE.some((r) => categoria.startsWith(r))) return "gia_contato";
+  if (/^\s*f\s*24(?:\b|[a-z])/i.test(costo.category ?? "") || /^(bust[ae]paga|paghe|paga$)/.test(categoria) || RADICI_GIA_CONTATE.some((r) => categoria.startsWith(r))) return "gia_contato";
   return "struttura";
 }
 
@@ -72,6 +72,8 @@ export function quotaNonRipartita(
 }
 
 export interface StructureEmployee {
+  data_assunzione?: string | null;
+  data_inizio_lavoro?: string | null;
   id: string;
   gross_salary: number | null;
   inps_rate: number | null;
@@ -226,8 +228,11 @@ export function calculateCompanyStructureSnapshot(input: {
   for (const cost of input.fixedCosts) {
     const destinazione = destinazioneCosto(cost);
     if (destinazione === "cantiere") {
-      daAttribuire.righe += 1;
-      daAttribuire.totale += finite(cost.amount);
+      const residuo = quotaNonRipartita(finite(cost.amount), cost.allocations, cost.quota_magazzino);
+      if (residuo !== 0) {
+        daAttribuire.righe += 1;
+        daAttribuire.totale += residuo;
+      }
       continue;
     }
     if (destinazione === "gia_contato") {
@@ -238,8 +243,7 @@ export function calculateCompanyStructureSnapshot(input: {
     // Solo i costi fissi entrano nella quota mensile: un costo variabile una tantum
     // non è una spesa ricorrente di struttura.
     if (cost.cost_type != null && cost.cost_type !== "fixed") continue;
-    fixedCostsMonthly += quotaNonRipartita(finite(cost.amount), cost.allocations, cost.quota_magazzino)
-      * recurrenceMultiplier(cost.recurrence ?? "monthly");
+    fixedCostsMonthly += spesaFissaMensile(cost);
   }
 
   let officeSalariesMonthly = 0;
@@ -272,6 +276,7 @@ export function calculateCompanyStructureSnapshot(input: {
  * consuntivo: serve a leggere quanto margine diretto resta dopo il tempo.
  */
 export function calculateOrderStructureImpact(input: {
+  storico?: { totale: number | null; mesi: number } | null;
   directMargin: number;
   revenue: number;
   monthlyPerActiveOrder: number | null;
@@ -283,6 +288,12 @@ export function calculateOrderStructureImpact(input: {
   statiChiusi?: ReadonlySet<string>;
   today: string;
 }): OrderStructureImpact {
+  if (input.storico !== undefined) {
+    const allocatedStructure = input.storico?.totale ?? null;
+    const marginAfterStructure = allocatedStructure == null ? null : Math.round((input.directMargin - allocatedStructure) * 100) / 100;
+    return { months: input.storico?.mesi ?? null, allocatedStructure, marginAfterStructure,
+      marginAfterStructurePct: marginAfterStructure != null && input.revenue > 0 ? marginAfterStructure * 100 / input.revenue : null };
+  }
   if (!input.monthlyPerActiveOrder || input.monthlyPerActiveOrder <= 0) {
     return { months: null, allocatedStructure: null, marginAfterStructure: null, marginAfterStructurePct: null };
   }
@@ -311,4 +322,10 @@ export function calculateOrderStructureImpact(input: {
     : null;
 
   return { months, allocatedStructure, marginAfterStructure, marginAfterStructurePct };
+}
+
+export function spesaFissaMensile(cost: StructureFixedCost) {
+  if (destinazioneCosto(cost) !== "struttura" || (cost.cost_type != null && cost.cost_type !== "fixed")) return 0;
+  return quotaNonRipartita(finite(cost.amount), cost.allocations, cost.quota_magazzino)
+    * recurrenceMultiplier(cost.recurrence ?? "monthly");
 }
