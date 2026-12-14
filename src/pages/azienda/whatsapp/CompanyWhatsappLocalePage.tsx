@@ -87,8 +87,8 @@ function CompanyWhatsappLocaleWorkspace(
       : "Da collegare")
     : "Non abilitato";
   return (
-    <div className="space-y-5">
-      <header className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+    <div className="min-w-0 space-y-3">
+      <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold tracking-tight">
@@ -96,19 +96,10 @@ function CompanyWhatsappLocaleWorkspace(
             </h1>
             {!p.isLoading && !state.isLoading &&
               (state.data || state.isError) && (
-              <Badge variant="secondary">{label}</Badge>
+              <Badge variant="outline" className={label === "Connesso" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : ""}>{label}</Badge>
             )}
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {companyName ? `${companyName} · ` : ""}I numeri dell'azienda
-            collegati col QR, senza Meta: conversazioni, bot dei cantieri e
-            invii programmati.
-            {available && (
-              <span className="ml-1 font-medium text-foreground">
-                {collegati} {collegati === 1 ? "numero collegato" : "numeri collegati"}.
-              </span>
-            )}
-          </p>
+          <p className="text-xs text-muted-foreground">{companyName}</p>
         </div>
         <Button asChild variant="outline" size="sm">
           <Link to="/azienda/whatsapp">WhatsApp Business API</Link>
@@ -120,9 +111,9 @@ function CompanyWhatsappLocaleWorkspace(
           onValueChange={(value) =>
             setParams({ tab: value }, { replace: true })}
         >
-          <TabsList className="h-auto max-w-full flex-wrap justify-start">
+          <TabsList className="h-auto w-full justify-start overflow-x-auto rounded-none border-b bg-transparent p-0">
             {tabs.map(({ id, label, icon: Icon }) => (
-              <TabsTrigger key={id} value={id} className="gap-1.5">
+              <TabsTrigger key={id} value={id} className="shrink-0 gap-1.5 rounded-none border-b-2 border-transparent py-2.5 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">
                 <Icon className="h-4 w-4" />
                 {label}
               </TabsTrigger>
@@ -196,7 +187,7 @@ function CompanyWhatsappLocaleWorkspace(
           <CompanyWhatsappLocaleInbox
             key={companyId}
             companyId={companyId}
-            canSend={canSend}
+            canViewOpportunities={p.canViewMarketingOpportunities} canViewContacts={p.canViewMarketingContacts} initialLine={params.get("line") ?? ""} canSend={canSend}
           />
         )
         : tab === "attivita"
@@ -251,6 +242,7 @@ function CompanyWhatsappLocaleWorkspace(
             key={companyId}
             companyId={companyId}
             canManage={!p.solaLettura && p.canEditSettingsIntegrations}
+            onChat={inboxAllowed ? line => setParams({tab:"conversazioni",line}) : undefined}
             onApriRegia={inboxAllowed ? () => setParams({ tab: "regia" }, { replace: true }) : undefined}
           />
         )
