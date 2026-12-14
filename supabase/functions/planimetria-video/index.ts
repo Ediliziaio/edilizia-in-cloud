@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, origineAmmessa } from "../_shared/headers.ts";
 import { checkRateLimit } from "../_shared/rateLimit.ts";
+import { haFilmatoDemo } from "../../../shared/planimetrie/regiaSeedance.ts";
 import { api, collegamento, pilota, richiesta } from "./protocollo.ts";
 
 Deno.serve(async (req) => {
@@ -70,7 +71,7 @@ Deno.serve(async (req) => {
     if (
       !input || typeof input.pianta !== "string" ||
       !Number.isSafeInteger(input.versione) ||
-      !["crea", "stato", "scarica"].includes(input.azione)
+      !["crea", "stato", "scarica", "demo"].includes(input.azione)
     ) return esito("formato", 400);
     const plan = await client.from("planimetrie").select("id").eq(
       "company_id",
@@ -81,13 +82,30 @@ Deno.serve(async (req) => {
         "archiviata",
       ).maybeSingle();
     if (!plan.data) return esito("accesso", 403);
-    const key = Deno.env.get("OPENROUTER_API_KEY");
-    if (!key) return esito("configurazione");
     const servizio = createClient(
       url,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
       { auth: { persistSession: false } },
     );
+    if (input.azione === "demo") {
+      if (!haFilmatoDemo(plan.data.id, input.versione)) {
+        return esito("accesso", 403);
+      }
+      const { data: file, error } = await servizio.storage
+        .from("planimetria-video-demo").download("trilocale-v16-720p.mp4");
+      if (error || !file?.size || file.type !== "video/mp4") {
+        return esito("assente", 404);
+      }
+      return new Response(file, {
+        headers: {
+          ...headers,
+          "Content-Type": "application/octet-stream",
+          "Content-Disposition": "attachment; filename=trilocale-720p.mp4",
+        },
+      });
+    }
+    const key = Deno.env.get("OPENROUTER_API_KEY");
+    if (!key) return esito("configurazione");
     const tabella = () => servizio.from("planimetria_video_pilota");
     const filtro = {
       company_id: pilota,
