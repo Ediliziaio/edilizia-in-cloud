@@ -1,3 +1,4 @@
+import { AccessoCassa } from "./AccessoCassa";
 import { UniformSelect } from "@/components/ui/uniform-select";
 // src/components/orders/generali/piano/PianoEconomico.tsx
 // La scheda «Piano economico» della commessa generale (piano §3.2 F6): il budget
@@ -268,7 +269,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
   }
   if (n.vuoto) {
     return (
-      <>
+      <AccessoCassa r={riepilogo}>
         <IntestazioneScheda
           icona={ChartNoAxesCombined}
           titolo={tr("Piano economico")}
@@ -293,7 +294,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
             onImportato={setVersioneId}
           />
         )}
-      </>
+      </AccessoCassa>
     );
   }
 

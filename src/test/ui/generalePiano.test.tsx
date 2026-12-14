@@ -358,3 +358,39 @@ it("da telefono cerca anche nei movimenti di costo e mantiene i totali del piano
   expect(riepilogoMobile.getByText("844.000 €")).toBeVisible();
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
 });
+
+it.each([true, false])("apre le scadenze senza versione del piano e torna al budget, telefono %s", telefono => {
+  m.mobile = telefono;
+  m.numeri = numeri(null);
+  const r = riepilogo();
+  render(<MemoryRouter initialEntries={["/azienda/ordini/G?scheda=piano&vista-piano=cassa"]}>
+    <PianoEconomico riepilogo={r} totali={totaliGenerale(r)} puoModificare={false} />
+  </MemoryRouter>);
+  expect(screen.getByText("Scadenze IVA inclusa")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Torna al piano economico" }));
+  expect(screen.queryByText("Scadenze IVA inclusa")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Apri cassa e scadenze" }));
+  expect(screen.getByText("Scadenze IVA inclusa")).toBeVisible();
+  expect(m.crea).not.toHaveBeenCalled();
+});
+it("non apre le scadenze con un collegamento diretto senza permesso sui costi", () => {
+  m.numeri = numeri(null);
+  const r = riepilogo();
+  r.permessi.costi = false;
+  render(<MemoryRouter initialEntries={["/azienda/ordini/G?scheda=piano&vista-piano=cassa"]}>
+    <PianoEconomico riepilogo={r} totali={totaliGenerale(r)} puoModificare={false} />
+  </MemoryRouter>);
+  expect(screen.queryByText("Scadenze IVA inclusa")).toBeNull();
+  expect(screen.queryByText("Apri cassa e scadenze")).toBeNull();
+});
+
+it("su telefono con piano conserva gli indicatori accanto alle scadenze", () => {
+  m.mobile = true;
+  m.numeri = numeri("approvata");
+  const r = riepilogo();
+  render(<MemoryRouter initialEntries={["/azienda/ordini/G?scheda=piano&vista-piano=cassa"]}>
+    <PianoEconomico riepilogo={r} totali={totaliGenerale(r)} puoModificare={false} />
+  </MemoryRouter>);
+  expect(screen.getByText("Scadenze IVA inclusa")).toBeVisible();
+  expect(screen.getByRole("region", { name: "Indicatori di cassa" })).toBeVisible();
+});

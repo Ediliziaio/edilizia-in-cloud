@@ -135,6 +135,11 @@ export function numeriOperazione(o: {
   // Niente venduto = si sta costruendo: il margine reale non esiste ancora.
   const vendutoVero = o.venduto !== null && o.venduto > 0 ? o.venduto : null;
   const reale = riga(vendutoVero, o.speso, mq);
+  // Zero registrazioni non dimostra che l’operazione sia priva di costi.
+  if (o.speso === 0) {
+    reale.margine = null;
+    reale.marginePct = null;
+  }
   return {
     previsionale,
     reale,

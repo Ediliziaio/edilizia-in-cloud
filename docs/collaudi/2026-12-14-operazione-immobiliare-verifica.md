@@ -56,3 +56,23 @@ Il secondo intervento estende la verifica iniziale. La cassa operativa resta la 
 Il vincolo di produzione su ordini_variazione ammette lo stato `approvato`. Il controllo al cambio prezzo usava `accettata`, etichetta dell’app. Riprodotto il rifiuto errato dell’aggiornamento a 280.001 € dopo il saldo. Con la migrazione `20291214020000_unita_prezzo_varianti_approvate.sql` applicata due volte in ambiente isolato passano 280.001 € e 280.000 €, mentre 279.999,99 € resta bloccato. La migrazione sostituisce la funzione privata esistente senza riscrivere dati o variare permessi. Verificare prima del rilascio che sia presente la migrazione 20290901640000 e conservare la definizione precedente della funzione per il rollback. Il ripristino reintrodurrebbe il difetto. Nessuna modifica o pubblicazione in produzione.
 
 Verifica aggiuntiva in PostgreSQL isolato con due sessioni e i casi di `test-unita-prezzo-pagamenti.mjs`, eseguiti tramite adattatore Docker. Il primo tentativo non aveva ancora osservato l’attesa del blocco. Ripetendo con attesa esplicita, la seconda sessione è rimasta in attesa del versamento di 50.000 €, poi ha ricevuto l’errore 22023 sul tentativo di portare il prezzo a 40.000 €. Prezzo conservato a 280.000 €.
+
+## Verifica delle pagine su localhost · Demo Azienda 2
+
+Residenza Via dei Platani, quattro appartamenti. Navigazione con sessione autenticata e senza salvataggi il 14 dicembre 2026.
+
+| Scheda | Risultato osservato |
+|---|---|
+| Panoramica | 402.000 € di vendite confermate, 208.200 € incassati e 193.800 € da incassare. Il saldo di 21.000 € dopo il rogito è un sottoinsieme del residuo complessivo. Il confronto mostrava il 100% di margine senza costi registrati. I prezzi di 812.000 € venivano mostrati al 100% rispetto a 620.000 € di stima. |
+| Dati | Il campo superficie riprende i 372 m² delle unità. Da compilare indirizzo, inizio lavori e titolo edilizio. |
+| Unità e vendite | Una libera, una prenotata, una al compromesso e una rogitata. Quattro opzioni nel simulatore e due unità da seguire. |
+| Piano economico | Nessuna versione. Disponibili importazione e avvio del piano. In precedenza anche il percorso diretto verso la cassa si fermava a questa schermata. |
+| Cantiere | Aperte Da seguire, Rapportini, Lavorazioni, Cronoprogramma, Materiali, Offerte, Ordini, DDT, Costi e Squadre. Nessuna fase, ordine, bolla, costo o timbratura da verificare su questa commessa. |
+| Investitori | Nessuna fonte registrata. Provato il rinvio a Cassa e fabbisogno. |
+| Documenti | La checklist riporta gli stessi 14 mancanti della panoramica. Aperte le viste Per unità e File originali, senza allegati disponibili. |
+
+Le correzioni mantengono separati il limite grafico delle barre e la percentuale numerica. Il margine reale viene sospeso quando i costi registrati sono zero. La cassa operativa è consultabile senza creare il budget con i permessi su importi, costi e margini. Su telefono sono mantenuti gli indicatori del piano esistente. Nessuna modifica ai dati demo, alle policy o allo schema in questa fase. I controlli delle viste vuote non coprono le scritture, il caricamento di documenti né la riconciliazione di ordini reali.
+
+Verifica dopo la compilazione locale. In Panoramica sono visibili il 131%, l’origine della stima e la dicitura «costi da verificare». Da Investitori → Cassa e fabbisogno si apre la cassa effettiva senza piano. Provati anche il ritorno al piano e la riapertura delle scadenze. Incassi di 229.020 € IVA inclusa contro 208.200 € netti in panoramica. La differenza è il 10% del netto. Due movimenti senza data restano fuori dal grafico. La previsione è parziale. Nessuna data è stata inventata.
+
+Build locale riuscita con 12.023 moduli. Test estesi 1.480 superati in 92 file, test mirati 73 superati con sovrapposizione alla suite estesa. TypeScript mirato ed ESLint superati. JSDOM ha segnalato limiti di navigazione tra documenti. Le prove su telefono di questa fase riguardano il componente in modalità mobile nei test.

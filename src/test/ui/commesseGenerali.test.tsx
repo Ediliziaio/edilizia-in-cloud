@@ -451,3 +451,12 @@ describe("costi comuni nella panoramica", () => {
     expect(screen.getByRole("columnheader", { name: "Margine a oggi" })).toBeInTheDocument();
   });
 });
+
+it("mostra il rapporto completo tra prezzi e stima anche oltre il 100% in sviluppo", () => {
+  const base = riepilogo();
+  m.riepilogo = { ...base, generale: { ...base.generale, modello: "sviluppo", valore: 620000 },
+    figlie: base.figlie.map((f, i) => ({ ...f, importo: i === 0 ? 402000 : 410000, statoVendita: i === 0 ? "rogitata" : "libera", costo: 0 })) };
+  disegna();
+  expect(screen.getByText("Prezzi delle unità").parentElement).toHaveTextContent("131%");
+  expect(screen.getByText("costi da verificare")).toBeVisible();
+});

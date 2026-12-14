@@ -97,3 +97,8 @@ it("non divide le vendite o le spese dell'intera operazione per una superficie p
   expect(risultato.reale.costiMq).toBeNull();
   expect(risultato.previsionale.margine).toBe(200000);
 });
+
+it("non presenta le vendite come utile del 100% in assenza di spese registrate", () => {
+  const n = numeriOperazione({ venditaPrevista: 620000, costiPrevisti: null, venduto: 402000, speso: 0, superficie: null });
+  expect(n.reale).toMatchObject({ vendita: 402000, costi: 0, margine: null, marginePct: null });
+});

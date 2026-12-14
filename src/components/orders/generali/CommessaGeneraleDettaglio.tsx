@@ -607,7 +607,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
               {!costruzione && numeri.some((x) => x.id === "capitale") && r.permessi.margini && <Numero tipo="capitale" etichetta={tr("Fabbisogno stimato")} valore={euro(di("capitale"))} nota={n.piano?.calendarioCompleto === false ? (n.voci.some((v) => v.importo > 0 && !v.mese) ? tr("completa il calendario del piano") : tr("completa le stime del piano")) : tr("picco di capitale previsto")} />}
               {numeri.some((x) => x.id === "assegnare") && (
                 <Numero
-                  etichetta={tr("Da assegnare")}
+                  etichetta={appalto ? tr("Da assegnare") : tr("Stima meno prezzi unità")}
                   valore={euro(t.daAssegnare)}
                   tono={t.daAssegnare !== null && t.daAssegnare < 0 ? "rosso" : undefined}
                   nota={t.daAssegnare === null ? tr("manca il valore") : undefined}
@@ -660,6 +660,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
               n={numeriPrevReale}
               etichettaVendita={nomeVendite}
               incassato={t.incassato}
+              origineVendita={r.generale.valore === null ? tr("dalle commesse") : tr("dalla commessa generale")}
               budgetParziale={!budgetCompleto} budgetInBozza={budgetInBozza}
               notaCostiPrevisti={r.permessi.costi ? tr("il piano non ha ancora un budget") : tr("costi non visibili")}
               appalto={appalto}
@@ -682,7 +683,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
                     <div key={riga.etichetta} className="grid min-w-0 grid-cols-[6.5rem_1fr] items-center gap-2 text-xs lg:flex lg:flex-col lg:items-stretch lg:gap-0.5">
                       <dt className="generale-progress-label lg:order-1">{riga.etichetta}</dt>
                       <dd className="text-right tabular-nums lg:order-2 lg:flex lg:items-baseline lg:justify-between lg:text-left">
-                        <span className="font-medium">{euro(riga.valore)}</span> <span className="generale-progress-percent">{percento(q)}</span>
+                        <span className="font-medium">{euro(riga.valore)}</span> <span className="generale-progress-percent">{percento(riga.valore !== null && baseBarre !== null && baseBarre > 0 ? riga.valore / baseBarre * 100 : null)}</span>
                       </dd>
                       {/* Da telefono bastano i numeri: la riga resta densa. */}
                       <div className="generale-progress-track h-1.5 overflow-hidden rounded-full max-lg:hidden lg:order-3" aria-hidden="true">
