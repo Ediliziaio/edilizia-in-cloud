@@ -70,12 +70,16 @@ export function useSuggerimentiMovimento(company: string, m: BankMovement, puoAb
   const valutati = (candidati.data ?? [])
     .map((c) => ({ c, ...punteggioCandidato({ importo: m.amount, controparte, causale }, c) }))
     .sort((a, b) => b.punteggio - a.punteggio);
-  const migliori = valutati.filter((v) => v.punteggio >= 30).slice(0, 4);
+  const paghe = valutati.filter(v => v.motivi.includes("Stesso periodo di paga"));
+  const pagaUnivoca = paghe.length === 1 && uscita && m.currency === "EUR" &&
+    Math.round(m.links.remaining * 100) === Math.round(Math.abs(m.amount) * 100) &&
+    !candidati.hasNextPage && !candidati.isFetching && !candidati.isError;
+  const migliori = valutati.filter(v => v.punteggio >= 30 && (pagaUnivoca || !paghe.includes(v))).slice(0, 4);
   const dellaControparte = controparte ? valutati.filter((v) => v.motivi.includes("Stessa controparte")) : [];
   const apertiControparte = Math.round(dellaControparte.reduce((s, v) => s + Number(v.c.residuo), 0) * 100) / 100;
 
   async function abbina(c: CandidatoRipartizione) {
-    if (inCorso) return;
+    if (!puoAbbinare || inCorso || !migliori.some(v => v.c.key === c.key)) return;
     setInCorso(c.key);
     let salvato = false;
     try {
