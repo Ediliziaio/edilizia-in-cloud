@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useDebounce } from "@/hooks/useDebounce";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -411,6 +411,10 @@ export function EmailCampaignsTab() {
                 return (
                   <TableRow
                     key={c.id}
+                    tabIndex={partita || !isMobile ? 0 : undefined}
+                    onKeyDown={event => {
+                      if (event.key === "Enter" && event.target === event.currentTarget) event.currentTarget.click();
+                    }}
                     className={partita || !isMobile ? "cursor-pointer" : undefined}
                     onClick={() => partita
                       ? setDetailTarget({ id: c.id, name: c.name })
@@ -431,7 +435,13 @@ export function EmailCampaignsTab() {
                       <Badge variant={badge.variant} className={badge.className}>{t(badge.label)}</Badge>
                     </TableCell>
                     <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
-                      {esitoInvio(c, t)}
+                      {c.status === "draft" && c.html_content && !isMobile ? (
+                        <Link className="inline-flex items-center gap-1 text-primary hover:underline"
+                          onClick={event => event.stopPropagation()}
+                          to={`${emailBase}/campagna/${c.id}/impostazioni`}>
+                          <Send className="h-3.5 w-3.5" />{t("Rivedi e invia")}
+                        </Link>
+                      ) : esitoInvio(c, t)}
                     </TableCell>
                     <TableCell className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">
                       {dataInvio ? format(new Date(dataInvio), "dd MMM yyyy HH:mm", { locale: dateFnsCampo() }) : "—"}
@@ -442,7 +452,7 @@ export function EmailCampaignsTab() {
                       <TableCell onClick={(e) => e.stopPropagation()} className="max-md:hidden">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button size="icon" variant="ghost"><MoreHorizontal className="h-4 w-4" /></Button>
+                            <Button aria-label={t("Azioni") + " · " + c.name} size="icon" variant="ghost"><MoreHorizontal className="h-4 w-4" /></Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             {["sent", "sending", "completed"].includes(c.status) && (

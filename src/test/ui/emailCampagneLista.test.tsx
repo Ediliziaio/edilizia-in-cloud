@@ -122,6 +122,8 @@ describe("Email Marketing › Campagne", () => {
     expect(screen.getByTestId("risultati").textContent).toBe("c-inviata");
     expect(navigate).not.toHaveBeenCalled();
 
+    expect(screen.getByRole("link", { name: "Rivedi e invia" }).getAttribute("href"))
+      .toBe("/azienda/marketing/email/campagna/c-bozza/impostazioni");
     fireEvent.click(screen.getByText("Promo autunno"));
     expect(navigate).toHaveBeenCalledWith("/azienda/marketing/email/campagna/c-bozza/editor");
   });

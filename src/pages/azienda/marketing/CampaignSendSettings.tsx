@@ -14,7 +14,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -122,8 +121,6 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
   const [utmTracking, setUtmTracking] = useState(campaign.utm_tracking || false);
   const [autoTag, setAutoTag] = useState(campaign.auto_tag || false);
   const [resendToUnopened, setResendToUnopened] = useState(campaign.resend_to_unopened || false);
-  const [customReplyTo, setCustomReplyTo] = useState(false);
-  const [replyToEmail, setReplyToEmail] = useState("");
   const [recipientMode, setRecipientMode] = useState(raw == null ? "list" : "segment");
   const [tagInput, setTagInput] = useState(Array.isArray(seg?.tags) ? seg.tags.join(", ") : "");
   const segmentTags = [...new Set(tagInput.split(",").map(tag => tag.trim()).filter(Boolean))];
@@ -147,6 +144,11 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
   const [abWinnerCriteria, setAbWinnerCriteria] = useState(campaign.ab_winner_criteria || "open_rate");
   const [abTestDurationHours, setAbTestDurationHours] = useState(campaign.ab_test_duration_hours ?? 4);
 
+  // I filtri delle campagne precedenti si sommano al segmento scelto.
+  const inheritedTags = (() => {
+    try { return readAudience(campaign.recipient_filter, true).tags ?? []; }
+    catch { return []; } // Il conteggio rifiuta i filtri non validi e impedisce l’invio.
+  })();
   const emptySegment = recipientMode === "segment" && !segmentTags.length && !segmentSource && !segmentContactType;
   const { data: estimate, isError: countError, refetch: retryCount, isFetching: counting } = useQuery({
     queryKey: ["recipient-count", company?.id, campaign.id, campaign.recipient_filter, recipientMode, segmentTags, segmentSource, segmentContactType],
@@ -274,7 +276,6 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
     mutationFn: async () => {
       if (!company?.id) throw new Error("Azienda non disponibile");
       if (!isValidEmail(senderEmail)) throw new Error("Email del mittente non valida");
-      if (customReplyTo && replyToEmail && !isValidEmail(replyToEmail)) throw new Error("Email di risposta non valida");
       if (!subject.trim()) throw new Error("Oggetto obbligatorio");
       if (!campaign?.html_content) throw new Error("Contenuto email obbligatorio");
       if (!hasUnsubscribeToken(campaign.html_content)) throw new Error("Inserisci il link di disiscrizione {{unsubscribe_url}} nel footer prima dell'invio");
@@ -390,15 +391,27 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
   };
 
   const requiredFields = [
-    { label: tr("Email mittente valida"), ok: isValidEmail(senderEmail) },
-    ...(customReplyTo ? [{ label: tr("Email di risposta valida"), ok: !replyToEmail || isValidEmail(replyToEmail) }] : []),
-    { label: tr("Oggetto"), ok: !!subject.trim() },
-    { label: tr("Contenuto email"), ok: !!(campaign?.html_content) },
-    { label: tr("Link disiscrizione"), ok: hasUnsubscribeToken(campaign?.html_content) },
-    { label: tr("Destinatari validi"), ok: recipientCount > 0 },
-    ...(sendMode === "scheduled" ? [{ label: tr("Data programmazione futura"), ok: isFutureDatetime(scheduledAt) }] : []),
-    ...(abTestEnabled ? [{ label: tr("Oggetto variante B"), ok: !!abSubjectB?.trim() }] : []),
+    { target: "senderEmail", label: tr("Email mittente valida"), ok: isValidEmail(senderEmail) },
+    { target: "subject", label: tr("Oggetto"), ok: !!subject.trim() },
+    { target: "builder", label: tr("Contenuto email"), ok: !!(campaign?.html_content) },
+    { target: "builder", label: tr("Link disiscrizione"), ok: hasUnsubscribeToken(campaign?.html_content) },
+    { target: "audience", label: tr("Destinatari validi"), ok: recipientCount > 0 },
+    ...(sendMode === "scheduled" ? [{ target: "scheduledAt", label: tr("Data programmazione futura"), ok: isFutureDatetime(scheduledAt) }] : []),
+    ...(abTestEnabled ? [{ target: "abSubjectB", label: tr("Oggetto variante B"), ok: !!abSubjectB?.trim() }] : []),
   ];
+  const locked = !["draft", "scheduled", "failed"].includes(campaign.status);
+  const firstMissing = requiredFields.find(field => !field.ok);
+  const goToField = (target: string) => {
+    if (target === "builder") {
+      const openEditor = () => navigate(`${emailBase}/campagna/${id}/${campaign.json_content ? "builder" : "editor"}`);
+      if (campaign.status === "draft") saveMut.mutate(undefined, { onSuccess: openEditor });
+      else openEditor();
+      return;
+    }
+    const field = document.getElementById("campaign-" + target);
+    field?.scrollIntoView?.({ block: "center" });
+    field?.focus({ preventScroll: true });
+  };
   const missingCount = requiredFields.filter((f) => !f.ok).length;
 
 
@@ -406,18 +419,26 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
   return (
     <div className="flex flex-col h-screen bg-muted/30">
       {/* Top bar */}
-      <div className="flex items-center justify-between px-4 py-2 bg-background border-b shrink-0">
-        <Button variant="ghost" size="sm" className="hidden md:inline-flex" onClick={() => navigate(`${emailBase}/campagna/${id}/editor`)}>
-          <ArrowLeft className="h-4 w-4 mr-1" /> {tr("Torna al builder")}
+      <div className="flex flex-wrap items-center gap-2 justify-between px-2 md:px-4 py-2 bg-background border-b shrink-0">
+        <Button variant="ghost" size="sm" aria-label={tr("Torna al builder")} disabled={saveMut.isPending || sendMut.isPending} onClick={() => goToField("builder")}>
+          <ArrowLeft className="h-4 w-4 mr-1" /> <span className="hidden md:inline">{tr("Torna al builder")}</span>
         </Button>
+        <div className="order-last flex w-full min-w-0 items-center gap-3 md:order-none md:w-auto md:flex-1">
+          <strong className="truncate text-sm">{campaign.name}</strong>
+          <span className="text-xs tabular-nums text-muted-foreground">{requiredFields.length - missingCount}/{requiredFields.length}</span>
+          {firstMissing && !locked && <button type="button" disabled={saveMut.isPending || sendMut.isPending}
+            className="truncate text-xs text-primary underline underline-offset-4" onClick={() => goToField(firstMissing.target)}>
+            {tr("Da completare")} · {firstMissing.label}
+          </button>}
+        </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => saveMut.mutate()} disabled={saveMut.isPending || sendMut.isPending}>
+          <Button variant="outline" size="sm" onClick={() => saveMut.mutate()} disabled={locked || saveMut.isPending || sendMut.isPending}>
             {saveMut.isPending ? tr("Salvataggio...") : tr("Salva")}
           </Button>
           {/* disabilitato anche su campagne già inviate/in invio: il server
               rifiuta comunque (409), ma la UI non deve invitare al doppio invio */}
           <Button size="sm" onClick={() => setConfirmSendOpen(true)}
-            disabled={saveMut.isPending || sendMut.isPending || missingCount > 0 || ["sending", "sent", "completed"].includes(campaign?.status ?? "")}
+            disabled={locked || saveMut.isPending || sendMut.isPending || missingCount > 0 || ["sending", "sent", "completed"].includes(campaign?.status ?? "")}
             title={["sending", "sent", "completed"].includes(campaign?.status ?? "") ? tr("Campagna già inviata o in invio — duplicala per rispedirla") : undefined}>
             <Send className="h-4 w-4 mr-1" />
             {sendMut.isPending ? tr("Invio...") : campaign?.status === "sent" || campaign?.status === "completed" ? tr("Già inviata") : campaign?.status === "sending" ? tr("In invio…") : tr("Rivedi e invia")}
@@ -491,7 +512,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                 <Label>{tr("Data e ora di invio")}</Label>
                 <Input
                   type="datetime-local"
-                  value={scheduledAt}
+                  id="campaign-scheduledAt" value={scheduledAt}
                   onChange={(e) => setScheduledAt(e.target.value)}
                 />
               </div>
@@ -515,7 +536,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                 <Input
                   type="email"
                   placeholder="noreply@tuodominio.com"
-                  value={senderEmail}
+                  id="campaign-senderEmail" value={senderEmail}
                   onChange={(e) => setSenderEmail(e.target.value)}
                 />
                 <p className="text-xs text-muted-foreground">
@@ -524,29 +545,6 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="custom-reply"
-                checked={customReplyTo}
-                onCheckedChange={(v) => setCustomReplyTo(!!v)}
-              />
-              <Label htmlFor="custom-reply" className="text-sm cursor-pointer">
-                {tr("Imposta indirizzo di risposta personalizzato")}
-              </Label>
-            </div>
-
-            {customReplyTo && (
-              <div className="space-y-2">
-                <Label>{tr("Email di risposta")}</Label>
-                <Input
-                  type="email"
-                  placeholder="risposte@tuodominio.com"
-                  value={replyToEmail}
-                  onChange={(e) => setReplyToEmail(e.target.value)}
-                />
-              </div>
-            )}
-
             <Separator />
 
             {/* Subject */}
@@ -554,7 +552,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
               <Label>{tr("Oggetto *")}</Label>
               <Input
                 placeholder={tr("L'oggetto della tua email...")}
-                value={subject}
+                id="campaign-subject" value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 maxLength={200}
               />
@@ -593,7 +591,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                     <Label className="text-xs">{tr("Oggetto variante B *")}</Label>
                     <Input
                       placeholder={tr("L'oggetto alternativo...")}
-                      value={abSubjectB}
+                      id="campaign-abSubjectB" value={abSubjectB}
                       onChange={(e) => setAbSubjectB(e.target.value)}
                       maxLength={200}
                       className="h-8 text-xs"
@@ -652,13 +650,13 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
               <Label className="text-base font-medium">{tr("Destinatari")}</Label>
               <div className="space-y-2">
                 {[
-                  { value: "list", label: tr("Invia a tutti i contatti iscritti") },
+                  { value: "list", label: inheritedTags.length ? tr("Tag") + " · " + inheritedTags.join(", ") : tr("Invia a tutti i contatti iscritti") },
                   { value: "segment", label: tr("Filtra per segmento") },
                 ].map((opt) => (
                   <label key={opt.value} className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="radio"
-                      name="recipient-mode"
+                      id={recipientMode === opt.value ? "campaign-audience" : undefined} name="recipient-mode"
                       value={opt.value}
                       checked={recipientMode === opt.value}
                       onChange={(e) => setRecipientMode(e.target.value)}
@@ -876,14 +874,14 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
               </CardHeader>
               <CardContent className="space-y-2">
                 {requiredFields.map((f) => (
-                  <div key={f.label} className="flex items-center gap-2 text-xs">
+                  <button type="button" disabled={locked || sendMut.isPending || saveMut.isPending} onClick={() => goToField(f.target)} key={f.label} className="flex items-center gap-2 text-xs hover:underline">
                     {f.ok ? (
                       <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
                     ) : (
                       <AlertCircle className="h-3.5 w-3.5 text-destructive" />
                     )}
                     <span className={f.ok ? "text-muted-foreground" : "text-foreground font-medium"}>{f.label}</span>
-                  </div>
+                  </button>
                 ))}
               </CardContent>
             </Card>
@@ -893,7 +891,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
 
       {/* Send confirmation dialog */}
       <AlertDialog open={confirmSendOpen} onOpenChange={setConfirmSendOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-h-[90dvh] overflow-y-auto [overflow-wrap:anywhere]">
           <AlertDialogHeader>
             <AlertDialogTitle>
               {sendMode === "scheduled" ? tr("Conferma programmazione") : tr("Conferma invio")}
@@ -901,7 +899,15 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
             <AlertDialogDescription asChild>
               <div className="space-y-3">
                 <p>{tr("Stai per")} {sendMode === "scheduled" ? tr("programmare") : tr("inviare")} {tr("la campagna con i seguenti parametri:")}</p>
-                <div className="bg-muted rounded-md p-3 space-y-1.5 text-sm">
+                <div className="bg-muted rounded-md p-3 space-y-1.5 text-sm [&>div]:gap-3 [&>div>span:last-child]:text-right">
+                  <strong className="block text-foreground">{campaign.name}</strong>
+                  {abTestEnabled && <div>{tr("Oggetto variante B")} · {abSubjectB}</div>}
+                  <div>{recipientMode === "segment" ? [tr("Filtra per segmento"), ...segmentTags, segmentSource, segmentContactType].filter(Boolean).join(" · ") : !inheritedTags.length && tr("Invia a tutti i contatti iscritti")}</div>
+                  {!!inheritedTags.length && <div>{tr("Tag")} · {inheritedTags.join(", ")}</div>}
+                  {pricing && <div className="flex justify-between"><span>{tr("Costo stimato")}</span><strong>≈ {money(pricing.total)}</strong></div>}
+                  {pricing && <div className="flex justify-between"><span>{tr("Saldo")}</span><span>{money(pricing.balance)}</span></div>}
+                  {pricing?.blocked && <p role="alert" className="text-destructive">{tr("Campagna") + " · " + tr("Bloccata")}</p>}
+                  {!pricing && <Button variant="outline" disabled={quota.isFetching} onClick={() => quota.refetch()}>{tr("Riprova")}</Button>}
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">{tr("Oggetto:")}</span>
                     <span className="font-medium text-foreground">{subject || "—"}</span>
@@ -917,13 +923,13 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                   {sendMode === "scheduled" && scheduledAt && (
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">{tr("Data invio:")}</span>
-                      <span className="font-medium text-foreground">{new Date(scheduledAt).toLocaleString(intlCampo())}</span>
+                      <span className="font-medium text-foreground">{new Date(scheduledAt).toLocaleString(intlCampo(), { timeZoneName: "short" })}</span>
                     </div>
                   )}
                   {attachedFiles.length > 0 && (
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">{tr("Allegati:")}</span>
-                      <span className="font-medium text-foreground">{tr("{n} file", { n: attachedFiles.length })}</span>
+                      <span className="font-medium text-foreground">{attachedFiles.map(file => file.name).join(", ")}</span>
                     </div>
                   )}
                 </div>
@@ -932,7 +938,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tr("Annulla")}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => sendMut.mutate()} disabled={sendMut.isPending}>
+            <AlertDialogAction onClick={() => sendMut.mutate()} disabled={locked || !!missingCount || saveMut.isPending || sendMut.isPending || !pricing || pricing.blocked}>
               {sendMut.isPending ? tr("Invio...") : sendMode === "scheduled" ? tr("Programma") : tr("Invia adesso")}
             </AlertDialogAction>
           </AlertDialogFooter>

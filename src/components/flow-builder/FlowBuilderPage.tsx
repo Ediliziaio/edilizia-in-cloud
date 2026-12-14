@@ -1110,6 +1110,12 @@ export function FlowBuilderPage() {
   const canPublish = readinessChecks.every(check => check.ok);
 
   useEffect(() => {
+    const messages = new Map<string, string>();
+    for (const issue of validationErrors) {
+      if (issue.nodeId && (issue.tipo === "errore" || !messages.has(issue.nodeId))) {
+        messages.set(issue.nodeId, issue.messaggio);
+      }
+    }
     const errorNodeIds = new Set(validationErrors.filter(e => e.tipo === "errore" && e.nodeId).map(e => e.nodeId));
     const warningNodeIds = new Set(validationErrors.filter(e => e.tipo === "avviso" && e.nodeId).map(e => e.nodeId));
 
@@ -1118,9 +1124,11 @@ export function FlowBuilderPage() {
       const next = nodes.map((node) => {
         const hasError = errorNodeIds.has(node.id);
         const hasWarning = warningNodeIds.has(node.id);
-        if (node.data?.hasError === hasError && node.data?.hasWarning === hasWarning) return node;
+        const validationMessage = messages.get(node.id);
+        if (node.data?.hasError === hasError && node.data?.hasWarning === hasWarning &&
+            node.data?.validationMessage === validationMessage) return node;
         changed = true;
-        return { ...node, data: { ...node.data, hasError, hasWarning } };
+        return { ...node, data: { ...node.data, hasError, hasWarning, validationMessage } };
       });
       return changed ? next : nodes;
     });
