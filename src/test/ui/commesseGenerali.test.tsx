@@ -366,6 +366,20 @@ describe("le schede dei moduli", () => {
     }
   });
 
+  it("mostra come provvisoria la stima a finire separandola dal budget originario",()=>{
+    const base=riepilogo();
+    m.riepilogo={...base,generale:{...base.generale,modello:"sviluppo"}};
+    m.piano=calcolaPianoEconomico({oggi:"2026-01-01",generaleId:"g",
+      voci:vociPiano(ipotesiDiPartenza("sviluppo","2026-01")),righe:[],incassi:[],immobiliare:true,figlie:[],unita:null});
+    m.piano.budgetCompleto=false;
+    disegna();
+    const area=screen.getByText("Margine a fine operazione · Bozza").closest("a")!;
+    expect(area).toHaveTextContent("Stima provvisoria");
+    expect(area).toHaveTextContent("Margine a budget");
+    expect(area).toHaveTextContent("Variazione sul budget");
+    expect(area).toHaveTextContent("Costi registrati");
+  });
+
   it("appena un'unità è prenotata la testata torna a parlare di vendite", () => {
     const base = riepilogo();
     m.riepilogo = {

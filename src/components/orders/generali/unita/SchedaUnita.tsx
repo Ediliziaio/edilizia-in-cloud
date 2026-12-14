@@ -104,7 +104,7 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
 
   const criterio = useCriterioRipartizione(riepilogo.generale.id);
   const conti = useMemo(() => (e ? contiUnita(e, criterio.data?.criterio ?? "auto") : null), [e, criterio.data]);
-  const analisi = vista === "tabella" && !!e?.permessi.importi && !!e.permessi.margini && e.permessi.costi && riepilogo.permessi.margini && riepilogo.permessi.importi && riepilogo.permessi.costi && conti?.costiComuni != null;
+  const analisi = (vista === "tabella" || !!aperta) && !!e?.permessi.importi && !!e.permessi.margini && e.permessi.costi && riepilogo.permessi.margini && riepilogo.permessi.importi && riepilogo.permessi.costi && conti?.costiComuni != null;
   const pianoUnita = useGeneralePianoNumeri(riepilogo, { enabled: analisi });
   const budget = analisi && !pianoUnita.isError && !criterio.isError && !criterio.isLoading ? pianoUnita.piano?.confronto.totali.costi.stima ?? null : null;
   const stima = !oggi && budget != null && budget > 0;
@@ -422,6 +422,8 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
       )}
 
       <UnitaDialog
+        stima={aperta && !stime.errore ? valori.get(aperta) : undefined}
+        provvisoria={pianoUnita.piano?.budgetCompleto === false}
         generaleId={generaleId}
         operazione={riepilogo.generale.nome}
         unita={unitaAperta}

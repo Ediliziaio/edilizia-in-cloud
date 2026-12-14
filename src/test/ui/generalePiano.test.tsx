@@ -331,7 +331,7 @@ describe("il riquadro in Panoramica", () => {
     expect(screen.getByText("Capitale investito a oggi", { exact: false })).toBeVisible();
     expect(screen.queryByText("Margine previsto")).not.toBeInTheDocument();
     expect(screen.queryByText("Scostamento del margine")).not.toBeInTheDocument();
-    expect(screen.getByText(/compaiono quando il budget ha tutte le stime/)).toBeVisible();
+    expect(screen.getByText(/margine rimane provvisorio finché non completi tutte le stime/)).toBeVisible();
   });
 
   it("senza piano dice il prossimo passo; senza margini non c'è", () => {

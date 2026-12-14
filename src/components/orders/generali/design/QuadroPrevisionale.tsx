@@ -107,7 +107,7 @@ export function QuadroPrevisionale({ n, origineVendita, etichettaVendita, incass
 
         <div role="row" className="contents">
           <span role="rowheader" className="quadro-prev-riga-nome">
-            {t("Previsionale")}<span className="quadro-prev-riga-sotto">{p.costi === null && origineVendita ? origineVendita : budgetInBozza ? t("piano in bozza") : t("dal piano")}</span>
+            {!appalto && p.costi !== null ? t("Budget") : t("Previsionale")}<span className="quadro-prev-riga-sotto">{p.costi === null && origineVendita ? origineVendita : budgetInBozza ? t("piano in bozza") : t("dal piano")}</span>
           </span>
           <Cella valore={euro(p.vendita)} nota={euroMq(p.venditaMq)} href={linkVendite} nome={t("Unità e vendite")} />
           <Cella

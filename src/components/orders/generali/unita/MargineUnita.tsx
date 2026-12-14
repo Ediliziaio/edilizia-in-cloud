@@ -1,14 +1,15 @@
 // src/components/orders/generali/unita/MargineUnita.tsx
 // Da dove viene il margine dell'unità: ogni riga dice cosa toglie (piano, §3.1 punto 2).
 import { Layers3, TrendingUp } from "lucide-react";
-import { euro } from "@/components/orders/generali/unita/aspetto";
+import { percentuale, type RigaEconomica } from "@/lib/orders/generali/confrontoUnita";
+import { euroPreciso as euro } from "@/components/orders/generali/unita/aspetto";
 import { percento } from "@/components/orders/generali/piano/formato";
 import { NOMI_CRITERIO, formattaNumero, type ContiUnita } from "@/lib/orders/generali/unitaConti";
 import type { UnitaGenerale } from "@/lib/orders/generali/unita";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export function MargineUnita({ unita: u, conti }: { unita: UnitaGenerale; conti: ContiUnita }) {
+export function MargineUnita({ unita: u, conti, stima, provvisoria }: { stima?: RigaEconomica; provvisoria?: boolean; unita: UnitaGenerale; conti: ContiUnita }) {
   const t = useT();
   const c = conti.perUnita.get(u.orderId);
   if (!c) return null;
@@ -30,7 +31,15 @@ export function MargineUnita({ unita: u, conti }: { unita: UnitaGenerale; conti:
   ];
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">Il calcolo usa i costi attribuiti finora. Per il confronto con il piano, seleziona il margine nella tabella delle unità.</p>
+      {stima?.stimato != null && stima.margine != null && stima.registrato != null && (
+        <section className="rounded-lg border bg-muted/25 px-4 py-3">
+          <h3 className="text-sm font-semibold">{t("Margine stimato")}{provvisoria && t(" · provvisorio")}</h3>
+          <p className="text-xl font-semibold tabular-nums">{euro(stima.margine)} <span className="text-sm">{percentuale(stima.margine, stima.prezzo)}</span></p>
+          <p className="text-sm">{t("Prezzo netto")} {euro(stima.prezzo)} − {t("Costo stimato")} {euro(stima.stimato)}</p>
+          <p className="text-xs text-muted-foreground">{t("Costi a finire")} {euro(stima.stimato - stima.registrato)} · {t("già inclusi nel costo stimato")}</p>
+        </section>
+      )}
+      <p className="text-sm text-muted-foreground">{t("Il riepilogo di oggi esclude i costi a finire. Gli incassi non modificano il margine.")}</p>
       <dl aria-label={t("Riepilogo del margine")} className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-lg border bg-card px-4 py-3">
           <dt className="text-xs text-muted-foreground">{c.varianti ? t("Prezzo con varianti") : descrizionePrezzo}</dt>
@@ -41,7 +50,7 @@ export function MargineUnita({ unita: u, conti }: { unita: UnitaGenerale; conti:
           <dd className="text-xl font-semibold tabular-nums">{euro(costi)}</dd>
         </div>
         <div className="rounded-lg border border-blue-200 bg-blue-50/60 px-4 py-3 dark:border-blue-900 dark:bg-blue-950/40">
-          <dt className="text-xs text-muted-foreground">{descrizioneMargine}</dt>
+          <dt className="text-xs text-muted-foreground">{t("Oggi")} · {descrizioneMargine}</dt>
           <dd className={cn("flex flex-wrap items-baseline gap-x-2 text-xl font-semibold tabular-nums", colore)}>
             {euro(c.margine)}
             {incidenza !== null && <span className="text-xs font-medium">{t("{incidenza} del prezzo", { incidenza: String(percento(incidenza) ?? "") })}</span>}
@@ -61,7 +70,7 @@ export function MargineUnita({ unita: u, conti }: { unita: UnitaGenerale; conti:
               <dd className="shrink-0 tabular-nums">{r.segno === "−" && r.valore ? "− " : ""}{euro(r.valore)}</dd>
             </div>)}
             <div className="flex items-baseline justify-between gap-3 bg-muted/35 px-4 py-2 font-medium">
-              <dt>{t("Margine dell’unità")}</dt>
+              <dt>{t("Margine sui costi registrati")}</dt>
               <dd className={cn("tabular-nums", colore)}>{euro(c.margine)}</dd>
             </div>
           </dl>

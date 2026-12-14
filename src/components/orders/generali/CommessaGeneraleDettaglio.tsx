@@ -1,3 +1,4 @@
+import { euroPreciso } from "./unita/aspetto";
 import "../commessa-workspace.css";
 // src/components/orders/generali/CommessaGeneraleDettaglio.tsx
 // La pagina di una commessa generale: la regia. In alto quanto del valore è assegnato,
@@ -653,13 +654,15 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
           {!appalto && !n.isError && !n.isLoading && linkPiano && r.permessi.costi && r.permessi.importi && n.piano && (
             <Link to={linkPiano} className="block rounded-md border border-current/20 p-3 text-sm hover:underline">
               <strong>Margine a fine operazione · {budgetInBozza ? "Bozza" : "Piano"}</strong>
-              {!budgetCompleto ? <p>Completa le stime mancanti per confrontare il margine.</p> :
-                <div className="mt-1 grid gap-1 tabular-nums sm:grid-cols-3">
-                  <span>Previsto {euro(n.piano.confronto.totali.margine.previsto)}</span>
-                  <span>Stima aggiornata {euro(n.piano.confronto.totali.margine.stima)}</span>
-                  <span>Variazione {euro(n.piano.confronto.totali.margine.stima - n.piano.confronto.totali.margine.previsto)}</span>
+              {!budgetCompleto && <p className="mt-1 text-xs font-medium">Stima provvisoria · mancano voci da quantificare. Il margine può cambiare.</p>}
+              {n.piano.confronto.totali.ricavi.stima > 0 && n.piano.confronto.totali.costi.stima > 0 &&
+                <div className="mt-2 grid gap-2 tabular-nums sm:grid-cols-3">
+                  <div><span className="block text-xs">Margine a budget</span>{euroPreciso(n.piano.confronto.totali.margine.previsto)}</div>
+                  <div><span className="block text-xs">Stima aggiornata</span><strong>{euroPreciso(n.piano.confronto.totali.margine.stima)}</strong></div>
+                  <div><span className="block text-xs">Variazione sul budget</span>{euroPreciso(n.piano.confronto.totali.margine.scostamento)}</div>
                 </div>}
-              <p className="mt-1 text-xs">{n.piano.costiComuni.ripartizione.motivo} Apri il dettaglio del piano →</p>
+              <p className="mt-2 text-xs">Costi registrati {euroPreciso(n.piano.confronto.totali.costi.reale)} + a finire {euroPreciso(n.piano.confronto.totali.costi.aFinire)} = {euroPreciso(n.piano.confronto.totali.costi.stima)}.</p>
+              <p className="mt-1 text-xs">{n.inVista?.criteri && Object.keys(n.inVista.criteri).length ? "Residui comuni ripartiti per categoria." : n.piano.costiComuni.ripartizione.motivo} Apri il dettaglio del piano →</p>
             </Link>
           )}
           {conPrevReale && (

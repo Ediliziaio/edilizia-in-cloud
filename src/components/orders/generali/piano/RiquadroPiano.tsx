@@ -93,7 +93,7 @@ export function RiquadroPiano({ riepilogo }: PropsScheda) {
           </div>
         )}
         <button type="button" className="mt-1 text-xs font-medium text-primary hover:underline" onClick={()=>apri(true)}>Completa le stime in Voci →</button>
-        <p className="mt-1 text-xs text-muted-foreground">{tr("Margine previsto e scostamento compaiono quando il budget ha tutte le stime.")}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{tr("Il margine rimane provvisorio finché non completi tutte le stime.")}</p>
       </section>
     );
   }

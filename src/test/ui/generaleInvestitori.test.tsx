@@ -187,6 +187,10 @@ describe("il modulo Investitori", () => {
     disegna();
     expect(screen.getByText("Da dove arrivano i soldi dell'operazione?")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Banca o mutuo/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button",{name:"Rendiconto mensile"}));
+    expect(screen.getByText("Report mensile")).toBeVisible();
+    fireEvent.click(screen.getByRole("button",{name:"Chiudi rendiconto mensile"}));
+    expect(screen.queryByText("Report mensile")).toBeNull();
   });
 
   it("tiene lo storico dei rendiconti inviati e scaricati, con la versione del piano", () => {

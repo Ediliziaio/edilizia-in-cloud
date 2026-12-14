@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
+import { MargineUnita } from "@/components/orders/generali/unita/MargineUnita";
 import { VerificaMargini } from "@/components/orders/generali/unita/VerificaMargini";
 import { controlloMargini, simulaMargini, stimePerUnita } from "@/lib/orders/generali/verificaMargini";
 import { confrontoUnita } from "@/lib/orders/generali/confrontoUnita";
@@ -16,6 +17,17 @@ const e = leggiElencoUnita({
   })),
 })!;
 const righe = confrontoUnita(e.unita,contiUnita(e),1907829.80);
+it("distingue il margine finale da quello sui soli costi registrati nella scheda", () => {
+  const r = righe[0];
+  const props = { unita: r.u, conti: contiUnita(e) };
+  const vista = render(<MargineUnita {...props} stima={r} provvisoria />);
+  expect(screen.getByText("Margine stimato · provvisorio")).toBeVisible();
+  expect(screen.getByText(/86.010,47/)).toBeVisible();
+  expect(screen.getByText("23,6%")).toBeVisible();
+  expect(screen.getAllByText(/256.176,60/).length).toBeGreaterThan(0);
+  vista.rerender(<MargineUnita {...props} />);
+  expect(screen.queryByText(/Margine stimato/)).toBeNull();
+});
 const piano = {
   costi:[{categoria:"terreno",aFinire:6000},{categoria:"costruzione",aFinire:1157656.63}],
   totali:{ricavi:{stima:2496000},costi:{reale:744173.17,stima:1907829.8,aFinire:1163656.63,scostamento:15221.17},margine:{stima:588170.2}},
