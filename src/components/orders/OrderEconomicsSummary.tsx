@@ -714,7 +714,7 @@ export function OrderEconomicsSummary({
             </details>
           )}
           {confronto && storico && storico.mesi > 0 && (
-            <ScenarioStruttura key={orderId} margine={confronto.margine} mesi={storico.mesi} mensile={storico.totale == null ? null : storico.totale / storico.mesi} />
+            <ScenarioStruttura key={orderId} sal={salConfermato!} margine={confronto.margine} mesi={storico.mesi} mensile={storico.totale == null ? null : storico.totale / storico.mesi} />
           )}
         </div>
 
@@ -800,26 +800,41 @@ function Kpi({
   );
 }
 
-function ScenarioStruttura({ margine, mesi, mensile }: { margine: number; mesi: number; mensile: number | null }) {
+function ScenarioStruttura({ margine, mesi, mensile, sal }: { sal: number; margine: number; mesi: number; mensile: number | null }) {
   const [quota, setQuota] = useState("");
   const [extra, setExtra] = useState("0");
-  const scenario = simulaStruttura(margine, quota === "" ? mensile ?? NaN : Number(quota), mesi, extra === "" ? NaN : Number(extra));
+  const importo = (v: string) => /^\d+(?:[,.]\d{1,2})?$/.test(v.trim()) ? Number(v.trim().replace(",", ".")) : NaN;
+  const base = simulaStruttura(margine, mensile ?? NaN, mesi, 0);
+  const scenario = simulaStruttura(margine, quota === "" ? mensile ?? NaN : importo(quota), mesi, importo(extra));
+  const delta = scenario && base ? Math.round((scenario.residuo - base.residuo) * 100) / 100 : null;
+  const campo = "mt-1 block w-full rounded-md border bg-background px-3 py-2 text-right tabular-nums";
   return (
-    <details className="mt-3 rounded-lg border p-3 text-sm">
+    <details className="mt-3 rounded-lg border p-4 text-sm">
       <summary className="cursor-pointer font-semibold">Simula il margine dopo i costi di struttura</summary>
-      <p className="my-2 text-muted-foreground">Simulazione locale senza IVA. La proposta è la media mensile del riparto storico. Inserisci solo costi assenti dal consuntivo.</p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label>Quota mensile della commessa (€)
-          <input className="block w-full rounded border p-2" type="number" step="0.01" min="0" placeholder={mensile == null ? "Da definire" : formatCurrency(mensile)} value={quota} onChange={e => setQuota(e.target.value)} />
-        </label>
-        <label>Costi diretti aggiuntivi totali (€)
-          <input className="block w-full rounded border p-2" type="number" step="0.01" min="0" value={extra} onChange={e => setExtra(e.target.value)} />
-        </label>
+      <p className="my-2 text-muted-foreground">Importi senza IVA. Le prove restano in questa finestra e non modificano la commessa.</p>
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="space-y-3">
+          <label className="block">Quota mensile della commessa (€)
+            <input className={campo} inputMode="decimal" placeholder={mensile == null ? "Da definire" : formatCurrency(mensile)} value={quota} onChange={e => setQuota(e.target.value)} />
+            <span className="text-xs text-muted-foreground">Lascia vuoto per usare il riparto storico di {fmtMesi(mesi)} mesi.</span>
+          </label>
+          <label className="block">Costi diretti aggiuntivi totali (€)
+            <input className={campo} inputMode="decimal" value={extra} onChange={e => setExtra(e.target.value)} />
+            <span className="text-xs text-muted-foreground">Solo spese ancora assenti dai costi registrati.</span>
+          </label>
+          <button type="button" className="underline" onClick={() => { setQuota(""); setExtra("0"); }}>Ripristina stima</button>
+        </div>
+        <output className="block rounded-lg bg-muted/50 p-4 tabular-nums" aria-live="polite">
+          {scenario ? <>
+            <span className="block">Margine simulato sul SAL</span>
+            <strong className={scenario.residuo < 0 ? "text-xl text-red-700" : "text-xl"}>{formatCurrency(scenario.residuo)} · {(scenario.residuo * 100 / sal).toLocaleString("it-IT", { maximumFractionDigits: 1 })}%</strong>
+            <span className="mb-3 block text-xs">{delta == null ? "Stima iniziale non disponibile" : delta === 0 ? "In linea con la stima iniziale" : (delta > 0 ? "+" : "") + formatCurrency(delta) + " rispetto alla stima iniziale"}</span>
+            <span className="flex justify-between border-t py-1">Margine diretto <b>{formatCurrency(margine)}</b></span>
+            <span className="flex justify-between">Struttura <b>− {formatCurrency(scenario.quota)}</b></span>
+            <span className="flex justify-between">Costi aggiuntivi <b>− {formatCurrency(importo(extra))}</b></span>
+          </> : "Indica importi positivi o zero, con al massimo due decimali e senza separatori delle migliaia."}
+        </output>
       </div>
-      <output className="mt-3 block tabular-nums" aria-live="polite">
-        {scenario ? <>Margine su SAL {formatCurrency(margine)} − struttura ({fmtMesi(mesi)} mesi) {formatCurrency(scenario.quota)} − extra {formatCurrency(Number(extra))} = <strong>{formatCurrency(scenario.residuo)}</strong></> : "Indica importi validi pari o superiori a zero."}
-      </output>
-      <button type="button" className="mt-2 underline" onClick={() => { setQuota(""); setExtra("0"); }}>Ripristina stima</button>
     </details>
   );
 }

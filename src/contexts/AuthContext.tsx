@@ -1515,7 +1515,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setImpersonatedCompanyId(companyId);
       // Wipe the entire React Query cache so the new company's pages always
       // fetch fresh data instead of showing stale results from the previous context.
-      queryClient.clear();
+      if (companyId === impersonatedCompanyId) {
+        // Il riallineamento lascia montati gli stessi osservatori.
+        void queryClient.invalidateQueries();
+      } else {
+        queryClient.clear();
+      }
       avvisaAltreSchede();
       return data.token;
     } catch (err) {
@@ -1525,7 +1530,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       avvioImpersonazioneInCorso.current = false;
     }
-  }, [state.role, queryClient]);
+  }, [state.role, queryClient, impersonatedCompanyId]);
 
   const exitImpersonation = useCallback(async () => {
     try {
