@@ -6,7 +6,7 @@ import "../commessa-workspace.css";
 // Da telefono si legge soltanto: creare, collegare e modificare si fa da tablet o computer.
 // I moduli (contratto, piano economico, unità, investitori, documenti) aggiungono le loro
 // schede accanto a «Panoramica», solo quando sono pronti e accesi dal modello (schede.tsx).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, ArrowRightLeft, ArrowUpRight, Banknote, Building2, CalendarRange, ChartNoAxesCombined, ChevronDown, ClipboardList, CircleDollarSign, FileCheck2, FolderOpen, HardHat, Info, Landmark, LayoutDashboard, Link2, ListChecks, MoreHorizontal, Pencil, Plus, Search, TrendingUp, Unlink, Wallet } from "lucide-react";
 import { ComposizioneCosti } from "@/components/orders/generali/design/ComposizioneCosti";
@@ -59,6 +59,8 @@ const dataIt = (d: string) => (/^\d{4}-\d{2}-\d{2}/.test(d) ? `${d.slice(8, 10)}
 const percento = (n: number | null) => (n === null ? "" : `${Math.round(n)}%`);
 const NESSUNA_SIGLA: string[] = [];
 
+const VerificaOperazione = lazy(() => import("./VerificaOperazione"));
+
 export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }) {
   const { data: r, isLoading, isError, refetch } = useRiepilogoGenerale(generaleId);
   const costiComuni = useQuoteCostiComuni(r);
@@ -67,6 +69,7 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
   const isMobile = useIsMobile();
   const navigate = useNavigate();
   const t = useT();
+  const [verifica, setVerifica] = useState(false);
   const [collega, setCollega] = useState(false);
   const [modifica, setModifica] = useState(false);
   const [analisiUnita, setAnalisiUnita] = useState(false);
@@ -255,6 +258,12 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
   const panoramica = (
     <>
       {immobiliare && <ProgettoOperazioneImmobiliare dati={r.generale.dati} generaleId={generaleId} puoDocumenti={schede.some(s => s.id === "documenti")} />}
+
+      {immobiliare && r.permessi.margini && r.permessi.costi && r.permessi.importi &&
+        <details className="generale-panel p-3 text-sm" open={verifica} onToggle={e => setVerifica(e.currentTarget.open)}>
+          <summary className="cursor-pointer font-semibold">Verifica operazione e chiusura</summary>
+          {verifica && <Suspense fallback={<p>Caricamento…</p>}><VerificaOperazione key={generaleId} r={r} telefono={isMobile} /></Suspense>}
+        </details>}
 
       <section className="generale-priorita-panoramica generale-panel" aria-labelledby="generale-da-seguire">
         <h2 id="generale-da-seguire" className="flex items-center gap-2 border-b bg-muted/25 px-3 py-2 text-sm font-semibold sm:px-4">

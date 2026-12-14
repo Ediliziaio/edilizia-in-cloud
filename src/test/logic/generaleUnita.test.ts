@@ -1,3 +1,4 @@
+import { verificheVendite } from "@/lib/orders/generali/verificaOperazione";
 import { leggiUnita } from "@/lib/orders/generali/pianoLettura";
 import { calcolaIpotesi, ipotesiDiPartenza, vociPiano } from "@/lib/orders/generali/simulatore";
 import { operazioneDaIpotesi } from "@/lib/orders/generali/simulatoreOperazione";
@@ -443,4 +444,31 @@ describe("continuità dell'operazione immobiliare", () => {
     expect(ritardo.giorni[58]).toMatchObject({ data: "2026-02-28", saldo: 6000 });
     expect(ritardo.scoperto).toBe(2000);
   });
+});
+
+it("separa la prima carenza dal picco, senza duplicare capitale né ritardare la banca", () => {
+  const v = { id: "v", fonteId: "f", tipo: "versamento" as const, data: "2026-01-04", importo: 100, nota: null as string | null };
+  const p = previsione13Settimane("2026-01-01", [{ id: "f", date: "2026-01-02", cents: 8000, direction: "out", estimated: false }], 0, 1, [
+    v, v, { ...v, id: "gia", data: "2025-12-01" }, { ...v, id: "a", tipo: "accollo" },
+    { ...v, id: "r", tipo: "rimborso", data: "2026-01-20", importo: 120 },
+  ]);
+  expect(p.giorni[3]).toMatchObject({ finanziamenti: 10000, entrate: 0, saldo: 2000 });
+  expect(p).toMatchObject({ primo: "2026-01-02", picco: "2026-01-20", scoperto: 10000 });
+});
+
+it("controlla prenotazioni, rinvii e permute senza sommare la madre divisa o svelare saldi nascosti", () => {
+  const e = elenco([
+    unita({ divisaIl: "2025-01-01" }),
+    unita({ stato: "prenotata", dataPrenotazione: "2026-01-01" }),
+    unita({ stato: "compromesso", rogitoPrevisto: "2026-01-30" }),
+    unita({ stato: "rogitata", rogito: 100000, movimenti: [mov("permuta", 60000), mov("saldo", 50000)] }),
+  ]);
+  const v = verificheVendite(e, "2026-01-31");
+  expect(v).toHaveLength(3);
+  expect(v[0].azioni.join()).toContain("30 giorni");
+  expect(v[1].azioni.join()).toContain("verifica rinvio");
+  expect(v[2].saldo).toBe(-10000);
+  expect(v[2].azioni.join()).toContain("superiori al prezzo");
+  e.permessi.importi = false;
+  expect(verificheVendite(e, "2026-01-31")[2].saldo).toBeNull();
 });

@@ -107,3 +107,37 @@ export function cassaOperazione(input: {
   }
   return { righe, senzaData, daRiconciliare, fabbisogno };
 }
+
+/** Ogni uscita priva di riferimento copre al massimo una fattura. Un abbinamento per
+ * importo e data è solo un indizio, da verificare in prima nota. */
+export function pagamentiDaIntegrare(
+  costi: readonly import("./costiOperazione").CostoOperazione[],
+  righe: readonly (PagamentoEffettivo & { cost_id: string | null; order_id?: string | null })[],
+) {
+  const uniche = [...new Map(righe.map(r => [r.id, r])).values()];
+  const stornate = new Set(uniche.map(r => r.reversal_of).filter(Boolean));
+  const collegate = new Set(uniche.map(r => r.cost_id).filter(Boolean));
+  const libere = new Map<string, number>();
+  const chiave = (id: string, data: string, cent: number) => JSON.stringify([id, data, cent]);
+  for (const r of uniche) {
+    if (!r.order_id || r.cost_id || r.reversal_of || stornate.has(r.id) || ["entrata", "in"].includes(r.direction)) continue;
+    const k = chiave(r.order_id, r.entry_date, Math.round(Number(r.amount) * 100));
+    libere.set(k, (libere.get(k) ?? 0) + 1);
+  }
+  let presunti = 0;
+  const aggiunte: (PagamentoEffettivo & { cost_id: string })[] = [];
+  for (const c of costi) {
+    if (!c.is_paid || !c.paid_date || c.annullato_il || collegate.has(c.id) || !(Number(c.amount) > 0)) continue;
+    const cent = Math.round(Number(c.amount) * (1 + (Number(c.vat_rate) || 0) / 100) * 100);
+    const k = chiave(c.order_id ?? "", c.paid_date, cent);
+    const n = libere.get(k) ?? 0;
+    if (n > 0) {
+      libere.set(k, n - 1);
+      presunti++;
+    } else {
+      aggiunte.push({ id: "costo-pagato:" + c.id, entry_date: c.paid_date, amount: cent / 100,
+        direction: "uscita", reversal_of: null, category: "fattura_pagata", notes: null, cost_id: c.id });
+    }
+  }
+  return { aggiunte, presunti };
+}

@@ -1,0 +1,42 @@
+import { giorniTra, type ChecklistDocumenti } from "./documenti";
+import { prezzoConVarianti, unitaVive, type ElencoUnita } from "./unita";
+import { pagamentiUnita } from "./unitaConti";
+
+export function verificheVendite(elenco: ElencoUnita, oggi: string, documenti?: ChecklistDocumenti | null) {
+  const archivio = new Map(documenti?.figlie.flatMap(f => f.caselle.map(c => [c.orderId + "/" + f.voce.id, c] as const)));
+  return unitaVive(elenco.unita).map(u => {
+    const azioni: string[] = [];
+    const prezzo = prezzoConVarianti(u);
+    const pagato = pagamentiUnita(u).pagato;
+    const saldo = elenco.permessi.importi && prezzo != null && pagato != null ? Math.round((prezzo - pagato) * 100) / 100 : null;
+    const documento = (chiave: string, nome: string) => {
+      const c = archivio.get(u.orderId + "/" + chiave);
+      if (c && (c.stato === "mancante" || c.stato === "scaduto")) azioni.push("Verifica " + nome);
+    };
+    if (u.stato === "libera" && u.movimenti.length) azioni.push("Controlla i movimenti su unità libera");
+    if (u.stato !== "libera" && !u.acquirenteId && !u.acquirente) azioni.push("Completa acquirente");
+    if (u.stato === "prenotata") {
+      const giorni = u.dataPrenotazione ? giorniTra(u.dataPrenotazione, oggi) : null;
+      if (giorni == null || !Number.isFinite(giorni) || giorni < 0) azioni.push("Verifica data prenotazione");
+      else if (giorni >= 30) azioni.push("Ricontatta il cliente · prenotazione da " + giorni + " giorni");
+    }
+    if (u.stato === "compromesso") {
+      if (!u.dataCompromesso) azioni.push("Completa data preliminare");
+      if (!u.rogitoPrevisto) azioni.push("Pianifica il rogito");
+      else {
+        const tra = giorniTra(oggi, u.rogitoPrevisto);
+        if (tra < 0) azioni.push("Rogito previsto superato · verifica rinvio o stipula");
+        else if (tra <= 14) azioni.push(tra === 0 ? "Rogito previsto oggi" : "Prepara il rogito tra " + tra + " giorni");
+      }
+      documento("preliminare", "preliminare");
+    }
+    if (u.stato === "rogitata") {
+      if (!u.dataRogito || u.dataRogito > oggi) azioni.push("Verifica data dell’atto");
+      documento("rogito", "atto di vendita");
+      if (elenco.permessi.importi && (u.rogito == null || u.rogito <= 0 || saldo == null)) azioni.push("Verifica prezzo e incassi al rogito");
+      if (saldo != null && saldo > 0) azioni.push("Controlla saldo da incassare");
+    }
+    if (saldo != null && saldo < 0) azioni.push("Versamenti e permute superiori al prezzo");
+    return { id: u.orderId, nome: [u.edificio, u.sigla].filter(Boolean).join(" · "), stato: u.stato, azioni, saldo };
+  });
+}

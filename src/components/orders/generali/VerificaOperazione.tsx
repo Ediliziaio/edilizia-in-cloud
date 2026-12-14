@@ -1,0 +1,62 @@
+import { Link } from "react-router-dom";
+import { useGeneraleInvestitori } from "@/hooks/useGeneraleInvestitori";
+import { useUnitaGenerale } from "@/hooks/useGeneraleUnita";
+import { useChecklistGenerale } from "@/hooks/useGeneraleDocumenti";
+import { useCassaOperazione } from "@/hooks/useCassaOperazione";
+import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
+import { verificheVendite } from "@/lib/orders/generali/verificaOperazione";
+import { previsione13Settimane } from "@/lib/orders/generali/decisioniOperazione";
+import { euroPreciso as euro } from "./unita/aspetto";
+
+export default function VerificaOperazione({ r, telefono }: { r: RiepilogoGenerale; telefono: boolean }) {
+  if (!r.permessi.margini || !r.permessi.costi || !r.permessi.importi || r.generale.modello === "appalto") return null;
+  return <Controlli r={r} telefono={telefono} />;
+}
+
+function Controlli({ r, telefono }: { r: RiepilogoGenerale; telefono: boolean }) {
+  const u = useUnitaGenerale(r.generale.id);
+  const d = useChecklistGenerale(r);
+  const i = useGeneraleInvestitori(r);
+  const c = useCassaOperazione(r);
+  const query = [u, d, i, c];
+  if (query.some(q => q.isLoading)) return <p role="status">Controllo dei dati in corso…</p>;
+  if (query.some(q => q.isError) || !u.data || !d.checklist) return <p role="alert">
+    Verifica incompleta. <button type="button" className="underline" onClick={() => query.forEach(q => void q.refetch())}>Riprova</button>
+  </p>;
+  if (!u.data.permessi.importi) return <p>Importi delle unità non disponibili per questo profilo.</p>;
+  const vendite = verificheVendite(u.data, i.oggi, d.checklist);
+  const aperte = vendite.filter(v => v.stato !== "rogitata");
+  const attenzione = vendite.filter(v => v.azioni.length);
+  const saldi = vendite.filter(v => v.stato === "rogitata");
+  const residuo = saldi.some(v => v.saldo === null) ? null : saldi.reduce((n, v) => n + Math.max(0, v.saldo!), 0);
+  const doc = d.checklist.conteggi;
+  const p = previsione13Settimane(i.oggi, c.previsti, 0, 0);
+  const uscite = p.giorni.reduce((n, g) => n + g.uscite, 0);
+  const incerto = c.avvisi.length > 0 || p.esclusi > 0;
+  const link = (scheda: string) => "/azienda/ordini/" + r.generale.id + "?scheda=" + scheda;
+  const righe = [
+    ["unita", "Vendite e rogiti", vendite.length ? [saldi.length + " rogitate", aperte.length + " da rogitare", "Residui dopo rogito " + euro(residuo)].join(" · ") : "Nessuna unità attiva"],
+    ["documenti", "Fascicolo", doc.richiesti ? [doc.mancanti + " mancanti", doc.scaduti + " scaduti", doc.senzaData + " senza data", doc.inScadenza + " in scadenza"].join(" · ") : "Requisiti documentali da verificare"],
+    ["piano&vista-piano=cassa", "Cassa operativa a 13 settimane", incerto ? "Scadenze da verificare" : "Uscite " + euro(uscite / 100) + " · Fabbisogno con saldo zero " + euro(p.scoperto / 100)],
+    ["cantiere&vista-cantiere=controllo", "Cantiere e pagamenti", "Verifica ordini, DDT e fatture · " + c.pagateSenzaMovimento + " pagate senza movimento · " + c.abbinamentiPresunti + " abbinamenti presunti"],
+    ["investitori", "Banca e soci", i.fonti.length ? "Capitale ancora investito " + euro(i.conti.totali.dentro) + " · Impegni da versare " + euro(i.conti.totali.daVersare) : "Nessuna fonte registrata"],
+    ["piano&vista-piano=voci", "Risultato stimato", i.conti.haPiano && i.fonti.length ? (i.pianoInBozza ? "Bozza · " : "") + "Utile stimato " + euro(i.conti.utile.stima) : "Verifica piano, calendario e fonti"],
+  ];
+  return <div className="mt-3 space-y-3">
+    <div className="grid gap-2 sm:grid-cols-2">{righe.map(([scheda, titolo, testo]) =>
+      telefono && scheda === "investitori" ?
+        <div key={scheda} className="rounded-md border p-3"><strong className="block">{titolo}</strong>{testo}
+          <p className="text-xs">Dettaglio disponibile da tablet o computer.</p>
+        </div> :
+      <Link key={scheda} to={link(scheda)} className="rounded-md border p-3 hover:bg-muted/50">
+        <strong className="block">{titolo} →</strong>{testo}
+      </Link>)}</div>
+    {attenzione.length > 0 && <div>
+      <strong>Verifiche per unità · {attenzione.length}</strong>
+      <ul className="max-h-60 divide-y overflow-auto">{attenzione.map(v =>
+        <li key={v.id} className="py-2">{v.nome} · {v.azioni.join(" · ")}</li>)}</ul>
+    </div>}
+    {i.conti.avvisi.map((a, k) => <p key={k} className="text-amber-800">{a}</p>)}
+    <p className="text-xs text-muted-foreground">Prima della chiusura confronta saldi, permute, debiti e distribuzioni con banca e contabilità. La presenza dei file richiede comunque la verifica del contenuto. Nessuna chiusura automatica.</p>
+  </div>;
+}

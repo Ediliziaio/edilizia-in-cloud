@@ -1,3 +1,5 @@
+import { verificheVendite } from "@/lib/orders/generali/verificaOperazione";
+import { oggiLocale } from "@/lib/orders/generali/documenti";
 import { SogliaVendita } from "./SogliaVendita";
 import { UniformSelect } from "@/components/ui/uniform-select";
 // src/components/orders/generali/unita/SchedaUnita.tsx
@@ -147,6 +149,7 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
   const ordinate = vista === "tabella"
     ? ordinaPer([...filtrate].sort(confrontaUnita), ordinamento, (u, chiave) => valoreUnita(u, chiave, conti))
     : raggruppaTabellone(filtrate).flatMap(e => e.piani.flatMap(p => p.unita));
+  const controlli = verificheVendite({ ...e, unita: filtrate }, oggiLocale()).filter(r => r.azioni.length);
   const dimensione = Number(parametri.get("righe-unita"));
   // Il tabellone sta su una pagina sola finché le caselle sono una schermata ragionevole: a pagine,
   // su Via Callimaco 28 due unità da 300 mila euro finivano a pagina 2 dietro 19 posti auto.
@@ -278,6 +281,15 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
         </div>
       ))}
 
+      {controlli.length > 0 && <details className="rounded-lg border bg-card p-3 text-sm">
+        <summary className="cursor-pointer font-medium">Vendite da seguire · {controlli.length}</summary>
+        <p className="my-2 text-xs text-muted-foreground">Prenotazioni da almeno 30 giorni e rogiti entro 14 giorni sono promemoria interni. Nessuna scadenza contrattuale viene modificata.</p>
+        <ul className="max-h-72 divide-y overflow-auto">{controlli.map(c => <li key={c.id}>
+          <button type="button" className="w-full py-2 text-left hover:underline" onClick={() => setAperta(c.id)}>
+            <strong>{c.nome}</strong> · {c.azioni.join(" · ")}
+          </button>
+        </li>)}</ul>
+      </details>}
       {!vuota && !criterio.isLoading && !criterio.isError && e.permessi.margini && e.permessi.costi && e.permessi.importi && conti.costiComuni !== null &&
         <SogliaVendita key={generaleId} unita={vive} conti={conti} />}
       {vuota ? (

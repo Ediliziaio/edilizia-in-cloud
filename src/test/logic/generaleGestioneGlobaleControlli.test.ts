@@ -5,7 +5,7 @@ import {
   type FatturaFornitura,
   type RigaOrdinata,
 } from "@/lib/orders/generali/controlloForniture";
-import { cassaOperazione } from "@/lib/orders/generali/cassaOperazione";
+import { cassaOperazione, pagamentiDaIntegrare } from "@/lib/orders/generali/cassaOperazione";
 import type { ForecastMovement } from "@/lib/finance/forecastLedger";
 import { quotaCostoOperazione } from "@/lib/orders/generali/costiOperazione";
 import { leggiReale } from "@/lib/orders/generali/pianoLettura";
@@ -189,4 +189,20 @@ describe("Controlli della generale", () => {
     ]);
     expect(c).toMatchObject({ senzaData: 1, daRiconciliare: 1, fabbisogno: 122000 });
   });
+});
+
+it("riduce il residuo solo per la quota di fattura abbinata e considera note di credito", () => {
+  expect(riconciliaRiga(ordine, [], [fattura, fattura]).residuoOrdine).toBe(400);
+  expect(riconciliaRiga(ordine, [], [fattura, { ...fattura, id: "nota", tipo_documento: "TD04" }]).residuoOrdine).toBe(1000);
+  expect(riconciliaRiga(ordine, [], [fattura, { ...fattura, id: "extra" }]).residuoOrdine).toBe(0);
+});
+
+it("una sola uscita senza legame non assorbe due fatture gemelle, una di un'altra unità o uno storno", () => {
+  const a = { id: "a", order_id: "u", amount: 100, vat_rate: 22, paid_date: "2026-01-01", is_paid: true, allocations: [] as never[] };
+  const b = { ...a, id: "b" };
+  const r = { id: "p", order_id: "u", entry_date: a.paid_date, amount: 122, direction: "uscita", category: "", notes: null as string | null, reversal_of: null as string | null, cost_id: null as string | null };
+  expect(pagamentiDaIntegrare([a, b], [r, r])).toMatchObject({ presunti: 1, aggiunte: [{ amount: 122 }] });
+  expect(pagamentiDaIntegrare([a], [{ ...r, order_id: "altra" }]).aggiunte).toHaveLength(1);
+  expect(pagamentiDaIntegrare([a], [r, { ...r, id: "s", reversal_of: r.id }]).aggiunte).toHaveLength(1);
+  expect(pagamentiDaIntegrare([a, b], [{ ...r, cost_id: a.id }])).toMatchObject({ presunti: 0, aggiunte: [{ cost_id: b.id }] });
 });

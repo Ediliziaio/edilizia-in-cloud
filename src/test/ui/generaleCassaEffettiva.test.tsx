@@ -139,3 +139,17 @@ it("separa 120 euro di uscite dai 40 euro di fabbisogno mensile netto", () => {
   expect(kpi).toHaveTextContent(/Da pagare alle scadenze\s*120/);
   expect(kpi).toHaveTextContent(/Fabbisogno operativo massimo.*40/);
 });
+
+it("include una tranche solo su richiesta e solo con permesso sui margini", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-10-25T12:00:00Z"));
+  const pagina = (margini: boolean) => <CassaScadenze riepilogo={{ generale: { id: "g" }, permessi: { margini } } as RiepilogoGenerale} />;
+  const vista = render(pagina(true));
+  fireEvent.click(screen.getByText(/Cassa a 13 settimane/));
+  expect(screen.queryByText("Fonti nette")).toBeNull();
+  fireEvent.click(screen.getByLabelText(/Simula anche/));
+  expect(screen.getByText("Fonti nette")).toBeVisible();
+  expect(screen.getByText(/Saldo al .*500/)).toBeVisible();
+  vista.rerender(pagina(false));
+  expect(screen.queryByLabelText(/Simula anche/)).toBeNull();
+});

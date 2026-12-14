@@ -1,3 +1,5 @@
+import type { Movimento } from "./investitoriConti";
+import { movimentoPrevisto } from "./movimentiFonti";
 import type { ContoUnita } from "./unitaConti";
 import type { ForecastMovement } from "@/lib/finance/forecastLedger";
 
@@ -24,10 +26,10 @@ const giorno = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const giornoMs = 86400000;
 
 /** Orizzonte mobile di 91 giorni. Flussi in centesimi, senza includere le fonti di finanziamento. */
-export function previsione13Settimane(oggi: string, flussi: readonly Flusso[], saldo: number, ritardoMesi: number) {
+export function previsione13Settimane(oggi: string, flussi: readonly Flusso[], saldo: number, ritardoMesi: number, fonti: readonly Movimento[] = []) {
   const inizio = Date.parse(oggi);
   const giorni = Array.from({length: 91}, (_, i) => ({
-    data: giorno(inizio + i * giornoMs), entrate: 0, uscite: 0, saldo: 0,
+    data: giorno(inizio + i * giornoMs), entrate: 0, uscite: 0, finanziamenti: 0, saldo: 0,
   }));
   let esclusi = 0, stimati = 0;
   for (const r of new Map(flussi.map(f => [f.id, f])).values()) {
@@ -47,11 +49,25 @@ export function previsione13Settimane(oggi: string, flussi: readonly Flusso[], s
     if (r.direction === "in") g.entrate += r.cents;
     else g.uscite += r.cents;
   }
+  // Le tranche non sono ricavi e non seguono il ritardo simulato degli acquirenti.
+  for (const m of new Map(fonti.map(f => [f.id, f])).values()) {
+    if (m.tipo === "accollo" || !movimentoPrevisto(m, oggi)) continue;
+    const data = Date.parse(m.data);
+    if (!Number.isFinite(data) || giorno(data) !== m.data || !Number.isSafeInteger(cent(m.importo)) || m.importo <= 0) {
+      esclusi++;
+      continue;
+    }
+    const g = giorni[Math.max(0, (data - inizio) / giornoMs)];
+    if (!g) continue;
+    g.finanziamenti += (m.tipo === "versamento" ? 1 : -1) * cent(m.importo);
+  }
+  let primo: string | null = null;
   let minimo = 0, picco: string | null = null;
   for (const g of giorni) {
-    saldo += g.entrate - g.uscite;
+    saldo += g.entrate - g.uscite + g.finanziamenti;
+    if (saldo < 0 && !primo) primo = g.data;
     g.saldo = saldo;
     if (saldo < minimo) { minimo = saldo; picco = g.data; }
   }
-  return { giorni, picco, scoperto: -minimo || 0, esclusi, stimati };
+  return { giorni, primo, picco, scoperto: -minimo || 0, esclusi, stimati };
 }
