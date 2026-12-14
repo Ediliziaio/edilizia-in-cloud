@@ -39,8 +39,7 @@ import {
   nomiColonneNonLette,
 } from "@/lib/catalogo/destinazioniImport";
 import { testoErrore } from "@/lib/impostazioni/testoErrore";
-import { prezziPerImport } from '@/lib/catalogo/prezziImport';
-import { Checkbox } from '@/components/ui/checkbox';
+import { prezziPerImport, riepilogoPrezzi } from '@/lib/catalogo/prezziImport';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   parseListinoFile,
@@ -62,7 +61,8 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
 
   const [step, setStep] = useState<Step>(1);
   const [objectType, setObjectType] = useState<CatalogObjectType>("family");
-  const [importaVendita, setImportaVendita] = useState(false);
+  // null = non ancora detto: con prezzi di vendita nel file non si va avanti senza scegliere.
+  const [importaVendita, setImportaVendita] = useState<boolean | null>(null);
   const queryClient = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [parsing, setParsing] = useState(false);
@@ -73,6 +73,8 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
   const { data: customFields = [] } = useCompanyCustomFields(objectType);
 
   const summary = useMemo(() => summarizeParsedRows(rows), [rows]);
+  const prezzi = useMemo(() => riepilogoPrezzi(rows), [rows]);
+  const daScegliere = prezzi.conVendita > 0 && importaVendita === null;
   const destinazione = DESTINAZIONI_IMPORT[objectType];
   // Nell'anteprima i campi hanno il nome della colonna del modello, non la chiave interna («Prezzo Listino», non list_price).
   const nomiCampi = useMemo(() => new Map(FIXED_COLUMNS[objectType].map((c) => [c.key, c.label] as const)), [objectType]);
@@ -101,6 +103,7 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
     async (f: File | null) => {
       setFile(f);
       setRows([]);
+      setImportaVendita(null);
       if (!f) return;
       setParsing(true);
       try {
@@ -138,7 +141,7 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
         company_id: companyId,
         object_type: objectType,
         rows: validRows.map((r) => ({
-          ...prezziPerImport(r.normalized, importaVendita),
+          ...prezziPerImport(r.normalized, importaVendita === true),
           custom_field_values: r.customFieldValues,
         })),
       };
@@ -199,7 +202,7 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
   const canNext =
     (step === 1 && !!objectType) ||
     (step === 2 && rows.length > 0 && !parsing) ||
-    (step === 3 && summary.valid > 0);
+    (step === 3 && summary.valid > 0 && !daScegliere && prezzi.ambigue.length === 0);
 
   const stepLabel =
     step === 1
@@ -260,10 +263,6 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
               </p>
             </div>
 
-            <label className="flex items-start gap-2 rounded-md border p-3 text-sm">
-              <Checkbox checked={importaVendita} onCheckedChange={v => setImportaVendita(v === true)} />
-              <span>{t("Importa anche i prezzi di vendita dal file")}<span className="block text-xs text-muted-foreground">{t("Disattivato: carico solo i costi d'acquisto. I prezzi di vendita già presenti restano invariati.")}</span></span>
-            </label>
             <div className="flex flex-wrap gap-2">
               <Button onClick={handleDownloadXlsx}>
                 <Download className="h-4 w-4 mr-2" />
@@ -381,6 +380,40 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
               </table>
             </div>
 
+            {prezzi.ambigue.length > 0 && (
+              <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertTitle>{t("Colonna prezzo da chiarire")}</AlertTitle>
+                <AlertDescription>{t("La colonna «{colonne}» non dice se è un costo o un prezzo di vendita. Rinominala «Costo» o «Prezzo Listino» e ricarica il file.", { colonne: prezzi.ambigue.join(", ") })}</AlertDescription>
+              </Alert>
+            )}
+
+            {prezzi.nomiDoppi.length > 0 && (
+              <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertTitle>{t("Nomi ripetuti nel file")}</AlertTitle>
+                <AlertDescription>{t("Di ogni nome entra solo la prima riga. Se sono prodotti diversi, cambia il nome prima di importare: {nomi}.", { nomi: prezzi.nomiDoppi.slice(0, 5).join(", ") })}</AlertDescription>
+              </Alert>
+            )}
+
+            <div className="rounded-md border p-3 text-sm">
+              <p>{t("Righe con un costo d'acquisto: {costi}. Righe con un prezzo di vendita: {vendite}.", { costi: prezzi.conCosto, vendite: prezzi.conVendita })}</p>
+              {prezzi.costoUgualeVendita > 0 && (
+                <p className="mt-2 font-medium text-destructive">{t("In {n} righe il costo è uguale al prezzo di vendita. Se sono prezzi di vendita, svuota la colonna «Costo» e ricarica il file.", { n: prezzi.costoUgualeVendita })}</p>
+              )}
+              {prezzi.conVendita > 0 && (
+                <fieldset className="mt-2 space-y-1">
+                  <legend className="font-medium">{t("Cosa faccio dei prezzi di vendita del file?")}</legend>
+                  {[true, false].map((v) => (
+                    <label key={String(v)} className="flex items-center gap-2">
+                      <input type="radio" name="importa-vendita" checked={importaVendita === v} onChange={() => setImportaVendita(v)} />
+                      {v ? t("Importa costi e prezzi di vendita") : t("Importa solo i costi d'acquisto")}
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+            </div>
+
             {summary.withErrors > 0 && (
               <Alert variant="destructive">
                 <AlertTriangle className="h-4 w-4" />
@@ -396,7 +429,7 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
         {/* ════════ STEP 4 ════════ */}
         {step === 4 && (
           <div className="space-y-4">
-            <p className="rounded-md border p-3 text-sm font-medium">{importaVendita ? t("Costi e prezzi di vendita: uso le rispettive colonne del file.") : t("Solo costi d'acquisto: non creo né modifico prezzi di vendita.")}</p>
+            <p className="rounded-md border p-3 text-sm font-medium">{importaVendita === true ? t("Costi e prezzi di vendita: uso le rispettive colonne del file.") : t("Solo costi d'acquisto: non creo né modifico prezzi di vendita.")}</p>
             <Alert>
               <CheckCircle2 className="h-4 w-4" />
               <AlertTitle>{t("Conferma")}</AlertTitle>

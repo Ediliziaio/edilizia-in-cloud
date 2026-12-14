@@ -457,14 +457,19 @@ export const vociPredefinite = (orderId: string, data: string) =>
 
 const numeroIt = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
 
+// Le stesse grafie di `private.unita_a_tempo`: un listino scrive «h», «ore», «gg».
+const UNITA_ORE = new Set(["ora", "ore", "h", "hh", "nore", "nr ore", "ora/e", "oreuomo", "ore uomo", "h uomo"]);
+const UNITA_GIORNATE = new Set(["giornata", "giornate", "giorno", "giorni", "gg", "g", "uomo_giorno", "uomo/giorno", "uomogiorno", "ug"]);
+
 /**
  * Le ore digitate nella quantità dell'unità della voce, come fa il database (`private.quantita_per_unita`):
  * giornata e uomo_giorno 0,5 fino a 4 h, 1 oltre; ora = le ore; altre unità 1 da controllare.
  */
 export function oreInUnitaVoce(ore: number, unita: string | null | undefined): { unita: string; quantita: number; avviso: string | null } {
   const u = (unita || "ora").trim();
-  if (u === "ora") return { unita: u, quantita: ore, avviso: null };
-  if (u === "giornata" || u === "uomo_giorno") {
+  const chiave = u.toLowerCase().replace(/\./g, "").trim();
+  if (UNITA_ORE.has(chiave)) return { unita: u, quantita: ore, avviso: null };
+  if (UNITA_GIORNATE.has(chiave)) {
     const quantita = ore <= 4 ? 0.5 : 1;
     return { unita: u, quantita, avviso: `Nel listino è a ${u}: ${numeroIt(ore)} h = ${numeroIt(quantita)}` };
   }

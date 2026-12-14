@@ -80,6 +80,8 @@ async function finoAllaConferma(file = new File(["x"], "listino.xlsx")) {
   fireEvent.change(screen.getByLabelText(/File Excel/), { target: { files: [file] } });
   await waitFor(() => expect(screen.getByRole("button", { name: "Avanti" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Avanti" }));
+  const scelta = screen.queryByRole("radio", { name: "Importa costi e prezzi di vendita" });
+  if (scelta) fireEvent.click(scelta);
   fireEvent.click(screen.getByRole("button", { name: "Avanti" }));
 }
 const testo = () => document.body.textContent ?? "";
@@ -307,5 +309,28 @@ describe("Importa da PDF con l'AI", () => {
     fireEvent.click(screen.getByRole("button", { name: "Leggi il PDF con l'AI" }));
     await waitFor(() => expect(state.error).toHaveBeenCalledWith("Il file deve essere un PDF"));
     expect(state.invoke).not.toHaveBeenCalled();
+  });
+});
+
+describe("Importa: i prezzi si dichiarano prima di scrivere", () => {
+  async function finoAlRiepilogo(dati: ParsedRow[]) {
+    state.parse.mockResolvedValue(dati);
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Avanti" }));
+    fireEvent.change(screen.getByLabelText(/File Excel/), { target: { files: [new File(["x"], "l.xlsx")] } });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Avanti" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Avanti" }));
+  }
+  it("con prezzi di vendita nel file non si va avanti senza scegliere", async () => {
+    await finoAlRiepilogo(righe(2));
+    expect(screen.getByRole("button", { name: "Avanti" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("radio", { name: "Importa solo i costi d'acquisto" }));
+    expect(screen.getByRole("button", { name: "Avanti" })).toBeEnabled();
+  });
+  it("una colonna «Prezzo» ferma l'importazione, i nomi ripetuti si dicono", async () => {
+    await finoAlRiepilogo(righe(2).map((r) => ({ ...r, raw: { Prezzo: "5" }, normalized: { name: "Terra di coltura" } })));
+    expect(screen.getByRole("button", { name: "Avanti" })).toBeDisabled();
+    expect(testo()).toContain("non dice se è un costo o un prezzo di vendita");
+    expect(testo()).toContain("Nomi ripetuti nel file");
   });
 });
