@@ -2,6 +2,17 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Conferma il contatto prima di aggiungere appunti.": "Confirma el contacto antes de añadir notas.",
+  "Appunti in sola lettura": "Notas de solo lectura",
+  "Nuovo appunto": "Nueva nota",
+  "Ctrl o ⌘ + Invio per salvare": "Ctrl o ⌘ + Intro para guardar",
+  "Salva appunto": "Guardar nota",
+  "Salva e sposta richiamo": "Guardar y reprogramar llamada",
+  "Salva e pianifica richiamo": "Guardar y programar llamada",
+  "Salvataggio non confermato. Controlla gli appunti prima di riprovare.": "No se confirmó el guardado. Revisa las notas antes de volver a intentarlo.",
+  "Cerca negli appunti": "Buscar en las notas",
+  "Cerca testo, autore o data": "Buscar por texto, autor o fecha",
+  "Nessun appunto trovato": "No se encontraron notas",
   "Calendario senza orari configurati": "Calendario sin horarios configurados",
   "Nessuna fascia oraria attiva": "No hay franjas horarias activas",
   "Chiedi al responsabile del calendario di impostare gli orari.": "Pide al responsable del calendario que configure los horarios.",

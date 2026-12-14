@@ -2,6 +2,17 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Conferma il contatto prima di aggiungere appunti.": "Bestätige den Kontakt, bevor du Notizen hinzufügst.",
+  "Appunti in sola lettura": "Schreibgeschützte Notizen",
+  "Nuovo appunto": "Neue Notiz",
+  "Ctrl o ⌘ + Invio per salvare": "Strg oder ⌘ + Eingabe zum Speichern",
+  "Salva appunto": "Notiz speichern",
+  "Salva e sposta richiamo": "Speichern und Rückruf verschieben",
+  "Salva e pianifica richiamo": "Speichern und Rückruf planen",
+  "Salvataggio non confermato. Controlla gli appunti prima di riprovare.": "Speichern nicht bestätigt. Prüfe die Notizen vor einem erneuten Versuch.",
+  "Cerca negli appunti": "Notizen durchsuchen",
+  "Cerca testo, autore o data": "Nach Text, Autor oder Datum suchen",
+  "Nessun appunto trovato": "Keine Notizen gefunden",
   "Calendario senza orari configurati": "Keine Kalenderzeiten eingerichtet",
   "Nessuna fascia oraria attiva": "Keine aktiven Zeitfenster",
   "Chiedi al responsabile del calendario di impostare gli orari.": "Bitte die Kalenderverwaltung, die Zeiten einzurichten.",

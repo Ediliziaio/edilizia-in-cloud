@@ -2,6 +2,17 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo egiziano — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Conferma il contatto prima di aggiungere appunti.": "أكّد جهة الاتصال قبل إضافة ملاحظات.",
+  "Appunti in sola lettura": "ملاحظات للقراءة فقط",
+  "Nuovo appunto": "ملاحظة جديدة",
+  "Ctrl o ⌘ + Invio per salvare": "Ctrl أو ⌘ + Enter للحفظ",
+  "Salva appunto": "حفظ الملاحظة",
+  "Salva e sposta richiamo": "حفظ وتغيير موعد معاودة الاتصال",
+  "Salva e pianifica richiamo": "حفظ وتحديد موعد معاودة الاتصال",
+  "Salvataggio non confermato. Controlla gli appunti prima di riprovare.": "لم يتم تأكيد الحفظ. راجع الملاحظات قبل المحاولة مرة أخرى.",
+  "Cerca negli appunti": "البحث في الملاحظات",
+  "Cerca testo, autore o data": "ابحث بالنص أو الكاتب أو التاريخ",
+  "Nessun appunto trovato": "لم يتم العثور على ملاحظات",
   "Calendario senza orari configurati": "لم يتم تحديد أوقات التقويم",
   "Nessuna fascia oraria attiva": "لا توجد فترات زمنية نشطة",
   "Chiedi al responsabile del calendario di impostare gli orari.": "اطلب من مسؤول التقويم تحديد الأوقات.",

@@ -2,6 +2,17 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Conferma il contatto prima di aggiungere appunti.": "Confirmez le contact avant d’ajouter des notes.",
+  "Appunti in sola lettura": "Notes en lecture seule",
+  "Nuovo appunto": "Nouvelle note",
+  "Ctrl o ⌘ + Invio per salvare": "Ctrl ou ⌘ + Entrée pour enregistrer",
+  "Salva appunto": "Enregistrer la note",
+  "Salva e sposta richiamo": "Enregistrer et décaler le rappel",
+  "Salva e pianifica richiamo": "Enregistrer et planifier le rappel",
+  "Salvataggio non confermato. Controlla gli appunti prima di riprovare.": "Enregistrement non confirmé. Vérifiez les notes avant de réessayer.",
+  "Cerca negli appunti": "Rechercher dans les notes",
+  "Cerca testo, autore o data": "Rechercher par texte, auteur ou date",
+  "Nessun appunto trovato": "Aucune note trouvée",
   "Calendario senza orari configurati": "Aucun horaire configuré pour ce calendrier",
   "Nessuna fascia oraria attiva": "Aucun créneau actif",
   "Chiedi al responsabile del calendario di impostare gli orari.": "Demandez au responsable du calendrier de définir les horaires.",

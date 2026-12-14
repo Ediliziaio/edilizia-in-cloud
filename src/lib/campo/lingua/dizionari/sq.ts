@@ -2,6 +2,17 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Conferma il contatto prima di aggiungere appunti.": "Konfirmo kontaktin para se të shtosh shënime.",
+  "Appunti in sola lettura": "Shënime vetëm për lexim",
+  "Nuovo appunto": "Shënim i ri",
+  "Ctrl o ⌘ + Invio per salvare": "Ctrl ose ⌘ + Enter për të ruajtur",
+  "Salva appunto": "Ruaj shënimin",
+  "Salva e sposta richiamo": "Ruaj dhe ricakto telefonatën",
+  "Salva e pianifica richiamo": "Ruaj dhe planifiko telefonatën",
+  "Salvataggio non confermato. Controlla gli appunti prima di riprovare.": "Ruajtja nuk u konfirmua. Kontrollo shënimet para se të provosh përsëri.",
+  "Cerca negli appunti": "Kërko në shënime",
+  "Cerca testo, autore o data": "Kërko sipas tekstit, autorit ose datës",
+  "Nessun appunto trovato": "Nuk u gjet asnjë shënim",
   "Calendario senza orari configurati": "Kalendar pa orar të caktuar",
   "Nessuna fascia oraria attiva": "Nuk ka intervale aktive",
   "Chiedi al responsabile del calendario di impostare gli orari.": "Kërkoji përgjegjësit të kalendarit të caktojë orarin.",

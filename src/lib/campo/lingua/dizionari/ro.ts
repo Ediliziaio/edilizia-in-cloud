@@ -2,6 +2,17 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Conferma il contatto prima di aggiungere appunti.": "Confirmă contactul înainte de a adăuga note.",
+  "Appunti in sola lettura": "Note doar pentru citire",
+  "Nuovo appunto": "Notă nouă",
+  "Ctrl o ⌘ + Invio per salvare": "Ctrl sau ⌘ + Enter pentru a salva",
+  "Salva appunto": "Salvează nota",
+  "Salva e sposta richiamo": "Salvează și reprogramează apelul",
+  "Salva e pianifica richiamo": "Salvează și programează apelul",
+  "Salvataggio non confermato. Controlla gli appunti prima di riprovare.": "Salvare neconfirmată. Verifică notele înainte de a încerca din nou.",
+  "Cerca negli appunti": "Caută în note",
+  "Cerca testo, autore o data": "Caută după text, autor sau dată",
+  "Nessun appunto trovato": "Nu s-au găsit note",
   "Calendario senza orari configurati": "Calendar fără program configurat",
   "Nessuna fascia oraria attiva": "Niciun interval orar activ",
   "Chiedi al responsabile del calendario di impostare gli orari.": "Cere responsabilului calendarului să configureze programul.",

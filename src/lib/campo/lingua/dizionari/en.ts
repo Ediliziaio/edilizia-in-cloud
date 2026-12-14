@@ -2,6 +2,17 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Conferma il contatto prima di aggiungere appunti.": "Confirm the contact before adding notes.",
+  "Appunti in sola lettura": "Read-only notes",
+  "Nuovo appunto": "New note",
+  "Ctrl o ⌘ + Invio per salvare": "Ctrl or ⌘ + Enter to save",
+  "Salva appunto": "Save note",
+  "Salva e sposta richiamo": "Save and reschedule call",
+  "Salva e pianifica richiamo": "Save and schedule call",
+  "Salvataggio non confermato. Controlla gli appunti prima di riprovare.": "Save not confirmed. Check the notes before trying again.",
+  "Cerca negli appunti": "Search notes",
+  "Cerca testo, autore o data": "Search by text, author or date",
+  "Nessun appunto trovato": "No notes found",
   "Calendario senza orari configurati": "Calendar hours not set",
   "Nessuna fascia oraria attiva": "No active time slots",
   "Chiedi al responsabile del calendario di impostare gli orari.": "Ask the calendar manager to set the hours.",

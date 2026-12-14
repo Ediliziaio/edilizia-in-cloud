@@ -2,6 +2,17 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Conferma il contatto prima di aggiungere appunti.": "أكّد جهة الاتصال قبل ما تزيد الملاحظات.",
+  "Appunti in sola lettura": "ملاحظات للقراية فقط",
+  "Nuovo appunto": "ملاحظة جديدة",
+  "Ctrl o ⌘ + Invio per salvare": "Ctrl أو ⌘ + Enter للحفظ",
+  "Salva appunto": "حفظ الملاحظة",
+  "Salva e sposta richiamo": "حفظ وتبديل موعد الاتصال من جديد",
+  "Salva e pianifica richiamo": "حفظ وتحديد موعد الاتصال من جديد",
+  "Salvataggio non confermato. Controlla gli appunti prima di riprovare.": "ما تأكدش الحفظ. راجع الملاحظات قبل ما تعاود تحاول.",
+  "Cerca negli appunti": "قلّب فالملاحظات",
+  "Cerca testo, autore o data": "قلّب بالنص أو الكاتب أو التاريخ",
+  "Nessun appunto trovato": "ما تلقات حتى ملاحظة",
   "Calendario senza orari configurati": "لم يتم تحديد أوقات التقويم",
   "Nessuna fascia oraria attiva": "لا توجد فترات زمنية نشطة",
   "Chiedi al responsabile del calendario di impostare gli orari.": "اطلب من مسؤول التقويم تحديد الأوقات.",
