@@ -2980,7 +2980,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
       if(flowError||!flow?.created_by||flow.status!=="published"||flow.deleted_at)return {success:false,error:"Automazione aziendale non pubblicata o autore non disponibile"};
       const contact=await resolveAutomationRecord(supabase,"contact",entityId,companyId,queueItem);
       if(!contact?.id)return {success:false,error:"Contatto non disponibile nell’azienda"};
-      const text=senzaSpazioPrimaDellaVirgola(await resolveContactText(supabase,ncfg.whatsapp_text||ncfg.messaggio||"",contact,companyId));
+      const text=senzaSpazioPrimaDellaVirgola(await resolveContactText(supabase,ncfg.whatsapp_text||ncfg.messaggio||"",contact,companyId,{queueItem,entityId}));
       try {
         const job=await enqueueCompanyOpenWa(supabase,{
           companyId,sessionId:String(ncfg.sessione_locale||""),contactId:contact.id,actorId:flow.created_by,text,mediaId:ncfg.allegato_locale?.id??null,
@@ -3001,7 +3001,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
     }
 
     case "send_whatsapp_locale": {
-      return await executeSendWhatsAppLocale(supabase, ncfg, entityId, companyId);
+      return await executeSendWhatsAppLocale(supabase, ncfg, entityId, companyId, queueItem);
     }
 
     case "send_email": {
@@ -5041,7 +5041,7 @@ async function inviaDaCasellaAzienda(supabase: any, p: {
 // WhatsApp Locale (canale non-ufficiale OpenWA): SOLO automazioni della piattaforma.
 // Guardia di sicurezza multi-tenant: i numeri del pool NON vanno mai esposti alle
 // automazioni delle aziende clienti.
-async function executeSendWhatsAppLocale(supabase: any, cfg: Record<string, any>, entityId: string, companyId: string) {
+async function executeSendWhatsAppLocale(supabase: any, cfg: Record<string, any>, entityId: string, companyId: string, queueItem?: any) {
   if (companyId !== OPENWA_PLATFORM_COMPANY_ID) {
     return { success: false, error: "WhatsApp Locale è disponibile solo per le automazioni della piattaforma." };
   }
@@ -5058,7 +5058,7 @@ async function executeSendWhatsAppLocale(supabase: any, cfg: Record<string, any>
 
   // «Ciao {{contatto.first_name}},» col nome vuoto: niente «Ciao ,».
   const resolvedText = senzaSpazioPrimaDellaVirgola(
-    await resolveContactText(supabase, cfg.whatsapp_text || "", contact, companyId),
+    await resolveContactText(supabase, cfg.whatsapp_text || "", contact, companyId, { queueItem, entityId }),
   );
   if (!resolvedText) return { success: false, error: "Nessun testo configurato per il messaggio WhatsApp Locale" };
 
@@ -5116,9 +5116,11 @@ async function executeSendWhatsApp(supabase: any, cfg: Record<string, any>, enti
   if (queueItem?._operations_approved_source && (queueItem._operations_approved_source.id !== contact.id || queueItem._operations_approved_source.phone !== contact.phone)) {
     return { success: false, error: "Destinatario cambiato dopo l’approvazione: nessun messaggio inviato." };
   }
-  // Migrated Solaria reminders must use their triggering appointment, not another appointment of the contact.
+  // Data e ora sono quelle dell'appuntamento che ha fatto partire il flusso, non del
+  // primo appuntamento futuro del contatto. I flussi migrati di Solaria in più si
+  // fermano se quel dato non si legge (strict).
   const resolveWhatsAppText = (text: string) => resolveContactText(supabase, text, contact, companyId,
-    isSolariaCompat(cfg, companyId) ? { queueItem, entityId, strict: true } : {});
+    { queueItem, entityId, strict: isSolariaCompat(cfg, companyId) });
   const recipient = cfg.whatsapp_to ? await resolveWhatsAppText(String(cfg.whatsapp_to)) : contact.phone;
   if (!recipient) {
     return { success: false, error: "Contatto senza numero di telefono" };

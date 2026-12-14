@@ -12,6 +12,7 @@ const queueId='44444444-4444-4444-8444-444444444444';
 const legacyFence={queue_id:queueId,actor_id:actor,revision:0,scope:null as null,definition_hash:'legacy-definition',permissions_hash:'legacy-permissions'};
 const source=readFileSync('supabase/functions/process-automation/index.ts','utf8');
 function engine(status='queued',flowExists=true,sentProof:'present'|'missing'|'error'='present',actionAllowed=true){
+ const textResolver=vi.fn(async(_a:unknown,text:string)=>text);
  const ast=ts.createSourceFile('worker.ts',source,ts.ScriptTarget.Latest,true);
  const fn=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='executeAction')!;
  const code=ts.transpileModule(fn.getText(ast),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText;
@@ -28,8 +29,8 @@ function engine(status='queued',flowExists=true,sentProof:'present'|'missing'|'e
   throw new Error(`Unexpected runtime RPC: ${name}`);
  });
  const db={rpc,from(table:string){const q:any=new Proxy({}, {get(_o,m){if(m==='then')return (yes:any)=>Promise.resolve(response(table)).then(yes);return (...args:any[])=>{calls.push([table,m,...args]);return q;};}});return q;}};
- const run=vm.runInNewContext(`${code};executeAction`,{console,Date,Set,Map,Number,String,commercialActionAllowed,commercialRenderFence,PLATFORM_ADMIN_COMPANY_ID,PLATFORM_ACTION_IDS,COMPANY_ONLY_ACTION_IDS,isPlatformCompany,UUID_RE:/^[0-9a-f-]{36}$/i,solariaSkipOutgoing:()=>false,isSolariaCompat:()=>false,runSolariaAction:async():Promise<null>=>null,actionConfigErrors,resolveAutomationRecord:async()=>({id:contact,phone:'+393330000000'}),resolveContactText:async(_a:any,text:string)=>text,senzaSpazioPrimaDellaVirgola:(s:string)=>s,enqueueCompanyOpenWa:enqueue});
- return {enqueue,calls,rpc,run:(cid=company,patch:any={})=>run(db,{...patch,item_id:'invia_whatsapp_locale_azienda',sessione_locale:session,messaggio:'Promemoria',finalita:'marketing'},contact,cid,{id:queueId,flow_id:'55555555-5555-4555-8555-555555555555',current_node_id:'node',entity_type:'contact',context_json:{payload:{}}})};
+ const run=vm.runInNewContext(`${code};executeAction`,{console,Date,Set,Map,Number,String,commercialActionAllowed,commercialRenderFence,PLATFORM_ADMIN_COMPANY_ID,PLATFORM_ACTION_IDS,COMPANY_ONLY_ACTION_IDS,isPlatformCompany,UUID_RE:/^[0-9a-f-]{36}$/i,solariaSkipOutgoing:()=>false,isSolariaCompat:()=>false,runSolariaAction:async():Promise<null>=>null,actionConfigErrors,resolveAutomationRecord:async()=>({id:contact,phone:'+393330000000'}),resolveContactText:textResolver,senzaSpazioPrimaDellaVirgola:(s:string)=>s,enqueueCompanyOpenWa:enqueue});
+ return {enqueue,calls,rpc,textResolver,run:(cid=company,patch:any={})=>run(db,{...patch,item_id:'invia_whatsapp_locale_azienda',sessione_locale:session,messaggio:'Promemoria',finalita:'marketing'},contact,cid,{id:queueId,flow_id:'55555555-5555-4555-8555-555555555555',current_node_id:'node',entity_type:'contact',context_json:{payload:{}}})};
 }
 describe('Actual automation runtime company queue branch',()=>{
  it('defers sequence advancement until the queued message is accepted',async()=>{const e=engine();const result=await e.run();expect(result).toMatchObject({success:false,defer:true,deferMinutes:1});expect(e.enqueue).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({companyId:company,sessionId:session,actorId:actor,contactId:contact,purpose:'marketing',sourceKey:`automation:${queueId}:node`,commercialRenderFence:legacyFence}));expect(e.calls).toContainEqual(['automation_flows','eq','company_id',company]);});
@@ -45,6 +46,7 @@ describe('Actual automation runtime company queue branch',()=>{
  ]));expect(e.enqueue).toHaveBeenCalledTimes(1);});
  it.each(['missing','error'] as const)('does not advance or re-enqueue when the sent timestamp proof is %s',async proof=>{const e=engine('sent',true,proof);const result=await e.run();expect(result).toMatchObject({success:false,error:'Conferma temporale dell’invio Locale non disponibile'});expect(result.defer).not.toBe(true);expect(result.output).toBeUndefined();expect(e.enqueue).toHaveBeenCalledTimes(1);});
  it('does not retry or fall back on an ambiguous queue outcome',async()=>{const e=engine('unknown');const result=await e.run();expect(result.success).toBe(false);expect(result.defer).not.toBe(true);expect(result.error).toContain('incerto');expect(e.enqueue).toHaveBeenCalledTimes(1);});
+ it('resolves date and time from the appointment that started the flow',async()=>{const e=engine();await e.run();expect(e.textResolver).toHaveBeenCalledWith(expect.anything(),'Promemoria',expect.anything(),company,expect.objectContaining({entityId:contact,queueItem:expect.objectContaining({id:queueId})}));});
  it('refuses the tenant node inside the platform company',async()=>{const e=engine();expect((await e.run(PLATFORM_ADMIN_COMPANY_ID)).success).toBe(false);expect(e.enqueue).not.toHaveBeenCalled();});
  it('does not enqueue if the company-owned published flow is unavailable',async()=>{const e=engine('queued',false);expect((await e.run()).success).toBe(false);expect(e.enqueue).not.toHaveBeenCalled();});
 });
