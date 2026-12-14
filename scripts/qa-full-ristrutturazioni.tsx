@@ -1,7 +1,7 @@
 /** Offline QA uses the actual preview enrichment, totals, images and production PDF. */
 
 import React from "react";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { renderToBuffer } from "@react-pdf/renderer";
@@ -22,13 +22,30 @@ const template = createFullRstTemplate({
 if (["rapida", "premium", "commerciale"].includes(process.argv[5])) {
   Object.assign(template.pdf_blocchi!, { studio_presentazione: process.argv[5] });
 }
+const personalizzato = process.argv[4] === "--personalizzato";
+const foto = ["/pdf-stock/interventi/florovivaismo-allestimenti-floreali-stagionali.jpg", "/pdf-stock/interventi/florovivaismo-fornitura-e-posa-di-fiori.jpg"];
 const stress = process.argv[4] === "--volumi";
 const varianti = stress ? [1,10,50,100,500].map(n=>"righe-"+n) : ["base", "sconto-100", "prezzo-manuale", "molte-voci"];
 for (const variant of varianti) {
   const quantita = stress ? Number(variant.slice(6)) : 40;
   const frozen = process.argv[4] === "--snapshot";
-  if ((frozen || process.argv[4] === "--base") && variant !== "base") continue;
+  if ((personalizzato || frozen || process.argv[4] === "--base") && variant !== "base") continue;
   const data = buildRstModulePreview("qa-company", template, module.id);
+  if (personalizzato) {
+    if (module.id !== "florovivaismo-aiuole-ornamentali") throw Error("Usa il modello di aiuole ornamentali");
+    const {saveLocalRstTemplate, loadLocalRstTemplate} = await import("../src/lib/moduli-vendita/localRstTemplates");
+    const map = new Map<string,string>();
+    const storage = { getItem:(key:string) => map.get(key) ?? null, setItem:(key:string,value:string)=>map.set(key,value) };
+    const custom = structuredClone(template);
+    custom.cover_title = "Fioriture nel cortile";
+    custom.pdf_cover_image_url = custom.cover_image_url = foto[0];
+    Object.assign(custom.pdf_blocchi!.comeFunziona!, {intro:"Disponiamo le ortensie lungo il vialetto centrale.", foto:[foto[1]], senzaFoto:false});
+    const record = saveLocalRstTemplate("qa-company", module.id, custom, null, storage);
+    const saved = loadLocalRstTemplate("qa-company", module.id, storage)!.template;
+    if (loadLocalRstTemplate("altra",module.id,storage)) throw Error("Modello di altra azienda");
+    data.progetto.modello_snapshot = JSON.parse(JSON.stringify(creaModelloPreventivo("ristrutturazione", "qa-company", module.id, saved)));
+    saveLocalRstTemplate("qa-company", module.id, template, record.savedAt, storage);
+  }
   if (frozen) {
     const saved = structuredClone(template);
     saved.cover_title = "Proposta riservata al circolo";
@@ -49,11 +66,16 @@ for (const variant of varianti) {
   }
   const enriched = await enrichRistrutturazionePdf({ ...data, company: { name: "Impresa esempio", email: "info@example.invalid" } });
   if (stress && Math.abs(enriched.totali.totale-quantita*122)>0.01) throw Error("Totale fuori attesa "+enriched.totali.totale);
-  const filename = path.join(output, `ristrutturazioni-${module.id}-${frozen ? "snapshot" : variant}.pdf`);
+  const filename = path.join(output, `ristrutturazioni-${module.id}-${personalizzato ? "personalizzato" : frozen ? "snapshot" : variant}.pdf`);
   await writeFile(filename, await renderToBuffer(<RistrutturazionePDF {...enriched} />));
   const extracted = execFileSync("pdftotext", [filename, "-"], { encoding: "utf8" });
   const text = extracted.replace(/\s+/g, " ");
   if (/\b(?:NaN|Infinity|undefined)\b/.test(text)) throw new Error("Invalid value printed in PDF");
+  if (personalizzato) {
+    if (!/fioriture nel cortile/i.test(text) || !/ortensie lungo il vialetto centrale/i.test(text)) throw Error("Testi personalizzati assenti");
+    const pdf = await readFile(filename);
+    for(const url of foto) if (!pdf.includes(await readFile("public"+url))) throw Error("Foto personalizzata assente "+url);
+  }
   if (frozen) {
     const compact = text.replace(/\s/g,"").toLowerCase();
     for (const token of ["propostariservataalcircolo", "sp-42", "circoloaurora", "fornituraconcordata", "1.220,00", "comelavoriamo", "controllidiqualità"]) {

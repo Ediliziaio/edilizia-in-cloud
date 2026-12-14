@@ -86,7 +86,7 @@ export function createFullRstTemplate(base: RstTemplatePdf, id: FullRstModuleId)
   const sport = sports.find(s => s.id === id);
   const spec = specializzazione(id);
   if (spec) {
-    result.chi_siamo = base.chi_siamo?.trim() || spec.area.summary + " Partiamo da un confronto sui dati disponibili. " + spec.area.survey + ".";
+    result.chi_siamo = base.chi_siamo?.trim() || "Il nostro lavoro nel settore «" + spec.area.title + "» parte dalle esigenze del cliente. Per questa proposta concordiamo insieme i dettagli della voce «" + spec.title + "» e il modo in cui verificarne il risultato.";
     result.show_chi_siamo = true;
     result.chi_siamo_foto_url = null;
   } else if (sport) {

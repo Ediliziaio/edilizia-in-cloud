@@ -88,3 +88,16 @@ it("imposta il solo computo alla creazione, lasciando intatte le aziende precede
     ]);
   } finally { await db.close(); }
 }, 30000);
+
+it("usa immagini distinte e coerenti con il settore nelle sei sezioni interne e nella libreria", () => {
+  for (const s of specialita) {
+    const modello = createFullRstTemplate({company_id:"demo"} as RstTemplatePdf, s.id);
+    const blocchi = modello.pdf_blocchi as Record<string, {foto?:string[]}>;
+    const immagini = ["comeFunziona","compreso","protezione","controlli","documenti","diario","pagina_chiusura"]
+      .map(key => blocchi[key].foto?.[0]);
+    const urls = [modello.pdf_cover_image_url, ...immagini];
+    expect(new Set(urls).size).toBe(8);
+    expect(immagini.filter(url=>url?.startsWith("/pdf-stock/fasi/"+s.area.id+"-"))).toHaveLength(4);
+    expect((modello.pdf_blocchi?.modulo_foto as {url:string}[]).map(f=>f.url).sort()).toEqual(urls.sort());
+  }
+});

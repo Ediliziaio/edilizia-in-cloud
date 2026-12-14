@@ -1,19 +1,152 @@
-import { type specialita } from "./settori";
+import { fotoSettore, type specialita, type Settore } from "./settori";
 import type { TetEditorialContent, TetEditorialPair } from "./fullTettiFactory";
 import type { RstComputoVoce } from "@/types/ristrutturazione";
 
 const common = (id: string) => "/pdf-stock/comune/" + id + ".jpg";
-const photos = [
-  "tavola-controlli",
-  "protezione-ambienti",
-  "controllo-finale",
-  "consegna-documenti",
-  "tavola-prima-durante-dopo",
-  "tavola-cosa-comprende",
-  "giro-consegna",
-];
-const [, protection, control, documents, record, scope, closing] =
-  photos.map(common);
+
+// Indicazioni di settore. I dati della singola lavorazione arrivano dal catalogo.
+const indicazioni = {
+  costruzioni: [
+    "Coordiniamo le fasi di cantiere con gli elaborati di progetto e le consegne dei materiali.",
+    "Planimetria e verbali di avanzamento",
+  ],
+  scavi: [
+    "Definiamo le quote di partenza e di arrivo e concordiamo la destinazione del materiale scavato.",
+    "Sezioni di scavo e registro dei volumi",
+  ],
+  industria: [
+    "Pianifichiamo le lavorazioni in funzione dei transiti dei mezzi e delle attività produttive.",
+    "Layout delle aree e programma delle fermate",
+  ],
+  metallo: [
+    "Confrontiamo i disegni di officina con gli ingombri reali prima di avviare taglio e assemblaggio.",
+    "Disegni esecutivi e schede delle finiture",
+  ],
+  legno: [
+    "Rileviamo gli appoggi e definiamo le connessioni e la protezione del legno in funzione dell’esposizione.",
+    "Distinta dei componenti e dettagli dei nodi",
+  ],
+  strade: [
+    "Organizziamo il lavoro per tratti, in base alle condizioni del fondo e alle esigenze di viabilità.",
+    "Planimetria dei tratti e misure delle superfici",
+  ],
+  risanamento: [
+    "Partiamo dai segni di degrado per individuare le zone da trattare e i raccordi da ripristinare.",
+    "Mappa delle zone interessate e schede dei prodotti",
+  ],
+  condomini: [
+    "Concordiamo con l’amministratore come mantenere accessibili le parti comuni durante il lavoro.",
+    "Avvisi ai residenti e verbale di riconsegna",
+  ],
+  strutture: [
+    "Verifichiamo con il progettista i punti di intervento e la sequenza prevista dagli elaborati strutturali.",
+    "Tavole dei particolari e registri dei controlli",
+  ],
+  ponteggi: [
+    "Rileviamo ingombri, accessi e interferenze lungo il fronte di lavoro prima di programmare il montaggio.",
+    "Disegno del ponteggio e registro delle verifiche",
+  ],
+  antincendio: [
+    "Identifichiamo le zone e i presidi interessati e programmiamo le prove con il responsabile della struttura.",
+    "Elenco dei presidi e rapporti di prova",
+  ],
+  ascensori: [
+    "Concordiamo le finestre di fermo e le verifiche di funzionamento necessarie per il rientro in servizio.",
+    "Scheda impianto e rapporto di intervento",
+  ],
+  falegnameria: [
+    "Rileviamo misure e fuori squadra e concordiamo essenze, ferramenta e campione di finitura.",
+    "Disegno quotato e distinta della ferramenta",
+  ],
+  pulizie: [
+    "Distinguiamo le superfici per materiale e grado di sporco per scegliere trattamenti e frequenze.",
+    "Piano delle aree e schede dei trattamenti",
+  ],
+  studi: [
+    "Organizziamo i dati disponibili per definire il livello di dettaglio e i formati di consegna degli elaborati.",
+    "Indice elaborati e registro delle revisioni",
+  ],
+  trasporti: [
+    "Verifichiamo il percorso dal ritiro allo scarico e scegliamo il mezzo in base al peso e all’ingombro della merce.",
+    "Distinta dei colli e prova di consegna",
+  ],
+  subappalti: [
+    "Concordiamo con la direzione di cantiere chi fornisce i materiali, chi misura le opere e chi approva le quantità.",
+    "Libretto delle misure e prospetto dei SAL passivi",
+  ],
+  florovivaismo: [
+    "Scegliamo specie e densità in base alla luce, al terreno e alla disponibilità d’acqua. Concordiamo colori e periodi di fioritura.",
+    "Elenco delle varietà e indicazioni per le prime cure",
+  ],
+  "verde-ciclico": [
+    "Adattiamo il calendario dei passaggi alla stagione e alla crescita delle piante nelle diverse zone.",
+    "Calendario degli interventi e registro dei passaggi",
+  ],
+  noli: [
+    "Definiamo la durata di utilizzo e concordiamo consegna, accessori e condizioni di restituzione del mezzo.",
+    "Verbali di consegna e rientro con lettura del contaore",
+  ],
+  igiene: [
+    "Valutiamo i punti critici e concordiamo tempi di trattamento e modalità di riapertura delle aree.",
+    "Mappa delle postazioni e rapporto di trattamento",
+  ],
+  spurghi: [
+    "Individuiamo i punti di ispezione e la distanza dal mezzo per organizzare l’accesso alla rete.",
+    "Rapporto di servizio e rilievi della rete",
+  ],
+  recupero: [
+    "Separiamo i materiali per tipologia e definiamo i punti di raccolta e la destinazione dei carichi.",
+    "Riepilogo delle pesate e documenti di trasporto",
+  ],
+  bonifiche: [
+    "Delimitiamo le aree interessate sulla base degli accertamenti disponibili e definiamo i controlli previsti.",
+    "Planimetria e rapporti di campionamento",
+  ],
+  terra: [
+    "Confrontiamo i livelli iniziali con quelli di progetto per pianificare gli spostamenti di materiale.",
+    "Rilievi delle quote e bilancio dei volumi",
+  ],
+  stabili: [
+    "Concordiamo con il gestore le priorità e le finestre di accesso per limitare i disagi agli occupanti.",
+    "Registro delle richieste e rapporti di servizio",
+  ],
+  "impianti-fabbrica": [
+    "Definiamo con la produzione le utenze coinvolte e le finestre disponibili per fermate e prove.",
+    "Schemi aggiornati e risultati delle prove",
+  ],
+  urgenze: [
+    "Distinguiamo la prima messa in sicurezza dagli interventi di ripristino da concordare dopo il sopralluogo.",
+    "Rapporto di uscita e descrizione delle attività residue",
+  ],
+  rurale: [
+    "Organizziamo gli accessi dei mezzi in funzione delle colture e delle attività dell’azienda agricola.",
+    "Mappa degli appezzamenti e registro dei passaggi",
+  ],
+  memoriali: [
+    "Concordiamo materiali, finiture e dettagli con la famiglia prima di procedere con la lavorazione.",
+    "Bozza per approvazione e schede dei materiali",
+  ],
+  segnaletica: [
+    "Verifichiamo sul posto posizione, visibilità e ingombri dei segnali prima della posa.",
+    "Planimetria dei segnali e riepilogo delle quantità",
+  ],
+  urbano: [
+    "Definiamo la posizione degli elementi in funzione dei percorsi pedonali e degli spazi di transito.",
+    "Schema di posa e schede degli elementi",
+  ],
+  officina: [
+    "Controlliamo le condizioni dei componenti e concordiamo gli eventuali ricambi prima del rimontaggio.",
+    "Distinta dei ricambi e risultati delle prove",
+  ],
+  "interni-legno": [
+    "Verifichiamo misure, aperture e raccordi con gli impianti prima di approvare il disegno su misura.",
+    "Disegni degli interni e campioni di finitura",
+  ],
+  tecnici: [
+    "Concordiamo il metodo di rilievo e il grado di precisione richiesto in base all’uso dei dati.",
+    "Relazione tecnica ed elenco dei file di consegna",
+  ],
+} satisfies Record<Settore["id"], [string, string]>;
 type Model = (typeof specialita)[number];
 type Row = [string, string, RstComputoVoce["unita_misura"], number, number];
 
@@ -42,6 +175,19 @@ export function esempioSettore(s: Model): Row[] {
 
 export function contenutoSettore(s: Model): TetEditorialContent {
   const a = s.area;
+  const [approccio, allegati] = indicazioni[a.id];
+  const fase = (nome: string) =>
+    "/pdf-stock/fasi/" + a.id + "-" + nome + ".jpg";
+  const metodo =
+    s.cover === fotoSettore(a.id)
+      ? common("tavola-controlli")
+      : fotoSettore(a.id);
+  const protection = fase("luogo"),
+    scope = fase("strumenti"),
+    control = fase("verifica"),
+    record = fase("diario");
+  const documents = common("consegna-documenti"),
+    closing = common("giro-consegna");
   const detail = s.focus + ".";
   const checks: TetEditorialPair[] = [
     ["Prima di iniziare", a.survey + "."],
@@ -70,8 +216,16 @@ export function contenutoSettore(s: Model): TetEditorialContent {
     subtitle: a.summary,
     cover: s.cover,
     closingPhoto: closing,
-    images: photos.map((name, i) => ({
-      url: i === 0 ? s.cover : common(name),
+    images: [
+      metodo,
+      protection,
+      control,
+      documents,
+      record,
+      scope,
+      closing,
+    ].map((url, i) => ({
+      url,
       name: [
         "Metodo",
         "Organizzazione",
@@ -97,7 +251,7 @@ export function contenutoSettore(s: Model): TetEditorialContent {
         "Raccolta dei dati",
         "Individuiamo insieme priorità, referenti e vincoli di calendario.",
       ],
-      ["Proposta", a.summary],
+      ["Proposta", s.title + ". " + detail],
       [
         "Programmazione",
         "Confermiamo la sequenza e le date dopo avere verificato le disponibilità.",
@@ -126,7 +280,7 @@ export function contenutoSettore(s: Model): TetEditorialContent {
       ],
       [
         "Come si legge il prezzo?",
-        "La voce principale è proposta in questa forma — " +
+        "Il criterio indicato per la voce principale è " +
           unit +
           ". Il dettaglio economico indica il criterio per ciascuna voce.",
       ],
@@ -146,8 +300,8 @@ export function contenutoSettore(s: Model): TetEditorialContent {
     blocks: {
       comeFunziona: {
         title: "Come si definisce *l’intervento*",
-        intro: a.summary,
-        photo: s.cover,
+        intro: approccio,
+        photo: metodo,
         items: [
           ["Oggetto", s.title + "."],
           ["Parametro da verificare", detail],
@@ -177,7 +331,9 @@ export function contenutoSettore(s: Model): TetEditorialContent {
       protezione: {
         title: "Organizzazione e *accessi*",
         intro:
-          "Prima dell’avvio definiamo le condizioni per svolgere le attività.",
+          "Per organizzare il lavoro verifichiamo i seguenti aspetti. " +
+          a.survey +
+          ".",
         photo: protection,
         items: [
           ["Referente", "Chi coordina accessi e approvazioni?"],
@@ -198,7 +354,7 @@ export function contenutoSettore(s: Model): TetEditorialContent {
         photo: documents,
         items: [
           ["Riferimenti", "Proposta approvata e successive revisioni."],
-          ["Allegati", "Schede e relazioni indicate nelle singole voci."],
+          ["Allegati se previsti", allegati + "."],
           ["Chiusura", a.end + "."],
         ],
       },
@@ -208,9 +364,9 @@ export function contenutoSettore(s: Model): TetEditorialContent {
           "Le immagini di esempio sono illustrative. Il resoconto fotografico è disponibile se previsto dall’incarico.",
         photo: record,
         items: [
-          ["Inizio", "Situazione di partenza e dettagli rilevanti."],
-          ["Avanzamento", "Passaggi concordati con il referente."],
-          ["Esito", "Confronto con la situazione iniziale."],
+          ["Inizio", a.start + "."],
+          ["Avanzamento", s.title + ". " + detail],
+          ["Esito", a.end + "."],
         ],
       },
     },
