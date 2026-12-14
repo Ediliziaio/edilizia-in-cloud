@@ -278,6 +278,31 @@ describe("da computer", () => {
     expect(teste[1].style.clipPath).toBe("");
   });
 
+  it("separa la percentuale dal margine e calcola i valori a metro quadro delle unità", () => {
+    m.piano = { piano: { confronto: { totali: { costi: { stima: 800000 } } } }, inVista: { numero: 1, stato: "bozza" } };
+    m.elenco!.unita[1].mq = 50;
+    m.elenco!.unita[1].variantiAccettate = 10000;
+    disegna();
+    fireEvent.click(screen.getByRole("radio", { name: "Tabella" }));
+    const tab = screen.getByRole("table") as HTMLTableElement;
+    const valore = (r: number, titolo: string) => tab.rows[r].cells[Array.from(tab.rows[0].cells).findIndex(c => c.textContent === titolo)];
+    expect(valore(1,"Margine stimato")).not.toHaveTextContent("%");
+    expect(valore(1,"Margine %")).toHaveTextContent("33,3%");
+    expect(valore(2,"Costo stimato €/m²")).toHaveTextContent("4000 €");
+    expect(valore(2,"Costo reale €/m²")).toHaveTextContent("2200 €");
+    expect(valore(2,"Vendita €/m²")).toHaveTextContent("5800 €");
+    expect(valore(2,"Ricavo previsto €/m²")).toHaveTextContent("6000 €");
+    expect(valore(2,"Margine stimato €/m²")).toHaveTextContent("2000 €");
+    expect(valore(5,"Costo stimato €/m²")).toHaveTextContent("2285,71 €");
+    fireEvent.click(screen.getByRole("button",{name:"Oggi"}));
+    expect(valore(2,"Margine oggi €/m²")).toHaveTextContent("3800 €");
+    fireEvent.click(screen.getByRole("button",{name:"Modifica m² · A1"}));
+    const input = screen.getByLabelText("Metri quadri di A1");
+    fireEvent.change(input,{target:{value:"90.5"}});
+    fireEvent.blur(input);
+    expect(m.salva).toHaveBeenCalledWith({orderId:"o-A1",dati:{mq_commerciali:90.5}},expect.any(Object));
+  });
+
   it("mostra costi, simulazioni e calcolo nella sola tabella delle unità", () => {
     m.piano = { piano: { confronto: { totali: { costi: { stima: 800000 } } } }, inVista: { numero: 1, stato: "bozza" } };
     disegna();

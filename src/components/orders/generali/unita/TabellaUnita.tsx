@@ -13,17 +13,17 @@
 // testa ordina tutte le unità (non solo la pagina): l'ordinamento lo fa SchedaUnita.
 import { TotaliIvaUnita } from "./TotaliIvaUnita";
 import { ConfrontoUnita } from "./ConfrontoUnita";
-import { lordoScenario, percentuale, type RigaEconomica } from "@/lib/orders/generali/confrontoUnita";
+import { euroMq, mediaMq, superficieUnita, lordoScenario, percentuale, type RigaEconomica } from "@/lib/orders/generali/confrontoUnita";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NOMI_STATO, etichettaPiano, type ElencoUnita, type UnitaGenerale } from "@/lib/orders/generali/unita";
-import { formattaNumero, pagamentiUnita, type ContiUnita, type RiepilogoVendite } from "@/lib/orders/generali/unitaConti";
+import { NOMI_CRITERIO, formattaNumero, pagamentiUnita, type ContiUnita, type RiepilogoVendite } from "@/lib/orders/generali/unitaConti";
 import { STILE_STATO, dataBreve, euroPreciso as euro } from "@/components/orders/generali/unita/aspetto";
 import { useSalvaUnita } from "@/hooks/useGeneraleUnita";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { TestaOrdinabile } from "@/components/tabelle/TestaOrdinabile";
-import { leggiMq } from "@/components/orders/generali/design/SuperficieAMano";
+import { toast } from "sonner";
 import type { ColonnaTabella } from "@/lib/tabelle/colonneTabella";
 import type { Ordinamento, ValoreOrdinabile } from "@/lib/tabelle/ordinamento";
 import { cn } from "@/lib/utils";
@@ -31,9 +31,6 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { PrezzoUnitaCella } from "./PrezzoUnitaCella";
 
 type ColonnaUnita = ColonnaTabella & { destra?: boolean };
-
-const euroMq = (importo: number | null, mq: number | null) =>
-  importo !== null && mq !== null && mq > 0 ? Math.round(importo / mq) : null;
 
 // Il listino è una previsione, non un prezzo concordato. Le varianti hanno la loro colonna.
 const prezzoVenduto = (u: UnitaGenerale) => (u.stato === "libera" ? null : u.rogito ?? u.trattato);
@@ -53,6 +50,7 @@ export function valoreUnita(u: UnitaGenerale, chiave: string, conti: ContiUnita)
     case "listinoMq": return euroMq(u.listino, u.mq);
     case "prezzo": return prezzoVenduto(u);
     case "prezzoMq": return euroMq(prezzoVenduto(u), u.mq);
+    case "ricavoMq": return euroMq(conto?.prezzo, u.mq);
     case "varianti": return conto?.varianti || null;
     case "stato": return ["libera", "prenotata", "compromesso", "rogitata"].indexOf(u.stato);
     case "acquirente": return u.acquirente;
@@ -119,6 +117,7 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
   // partono spente se nessuna unità le ha scritte, le più specialistiche partono spente sempre.
   const def = useMemo<ColonnaUnita[]>(() => {
     const vuota = (f: (u: UnitaGenerale) => unknown) => !tutte.some((u) => { const v = f(u); return v !== null && v !== undefined && v !== "" && v !== 0; });
+    const senzaMq = !tutte.some(u => u.mq != null && u.mq > 0);
     const colonne: (ColonnaUnita | false)[] = [
       { chiave: "unita", etichetta: "Unità", fissa: true },
       { chiave: "tipologia", etichetta: "Tipologia", spentaDiSerie: vuota((u) => u.tipologia) },
@@ -130,12 +129,17 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
       margini && { chiave: "registrato", etichetta: "Costo reale", destra: true },
       p.importi && { chiave: "listino", etichetta: "Prezzo di listino", destra: true },
       p.importi && { chiave: "minimo", etichetta: "Prezzo minimo", destra: true },
-      p.importi && { chiave: "listinoMq", etichetta: "Listino €/m²", destra: true, spentaDiSerie: vuota((u) => euroMq(u.listino, u.mq)) },
       p.importi && { chiave: "prezzo", etichetta: "Prezzo di vendita", destra: true },
-      p.importi && { chiave: "prezzoMq", etichetta: "Prezzo €/m²", destra: true, spentaDiSerie: true },
       p.importi && { chiave: "varianti", etichetta: "Varianti", destra: true, spentaDiSerie: vuota((u) => u.variantiAccettate) },
       { chiave: "stato", etichetta: "Stato" },
       margini && { chiave: "margine", etichetta: stima ? "Margine stimato" : "Margine oggi", destra: true },
+      margini && { chiave: "marginePct", etichetta: "Margine %", destra: true },
+      margini && { chiave: "costoStimatoMq", etichetta: "Costo stimato €/m²", destra: true, spentaDiSerie: senzaMq },
+      margini && { chiave: "costoRealeMq", etichetta: "Costo reale €/m²", destra: true, spentaDiSerie: senzaMq },
+      p.importi && { chiave: "ricavoMq", etichetta: "Ricavo previsto €/m²", destra: true, spentaDiSerie: senzaMq },
+      p.importi && { chiave: "listinoMq", etichetta: "Listino €/m²", destra: true, spentaDiSerie: true },
+      p.importi && { chiave: "prezzoMq", etichetta: "Vendita €/m²", destra: true, spentaDiSerie: !tutte.some(u => euroMq(prezzoVenduto(u), u.mq) != null) },
+      margini && { chiave: "margineMq", etichetta: stima ? "Margine stimato €/m²" : "Margine oggi €/m²", destra: true, spentaDiSerie: senzaMq },
       margini && { chiave: "lordo", etichetta: testoLordo, destra: true },
       { chiave: "acquirente", etichetta: "Acquirente", spentaDiSerie: vuota(u => u.acquirente) },
       { chiave: "agenzia", etichetta: "Agenzia", spentaDiSerie: true },
@@ -145,7 +149,6 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
       p.importi && { chiave: "daIncassare", etichetta: "Residuo sul prezzo", destra: true, spentaDiSerie: tutte.every(u => u.stato === "libera" && !u.movimenti.length) },
       p.costi && { chiave: "costi", etichetta: "Costi propri", destra: true, spentaDiSerie: true },
       margini && { chiave: "quotaComuni", etichetta: "Quota costi comuni", destra: true, spentaDiSerie: true },
-      margini && { chiave: "marginePct", etichetta: stima ? "Margine stimato %" : "Margine oggi %", destra: true, spentaDiSerie: true },
     ];
     return colonne.filter((c): c is ColonnaUnita => !!c).map((c) => (c.chiave === "pagato" ? { ...c, destra: true } : c));
   }, [tutte, p.importi, p.costi, margini, mqScrivibili, stima, testoLordo]);
@@ -234,11 +237,18 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
             }}
             onBlur={(ev) => {
               const testo = ev.target.value.trim();
-              const mq = leggiMq(testo);
+              const mq = superficieUnita(testo);
+              if (testo && mq === null) {
+                toast.error("Inserisci m² positivi con al massimo due decimali.");
+                ev.currentTarget.focus();
+                return;
+              }
               // Testo illeggibile: si lascia com'era, non si cancella il valore buono.
               // Campo svuotato di proposito: si cancella. Uguale a prima: niente scrittura.
               if ((testo === "" || mq !== null) && mq !== u.mq) {
-                salvaMq.mutate({ orderId: u.orderId, dati: { mq_commerciali: mq } });
+                salvaMq.mutate({ orderId: u.orderId, dati: { mq_commerciali: mq } }, {
+                  onError: () => toast.error(`Superficie di ${u.sigla} non salvata. Riprova.`),
+                });
               }
               setInModifica(dopo(u.orderId));
             }}
@@ -247,16 +257,20 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
           <button
             type="button"
             className={cn("w-full rounded px-1 text-right hover:bg-muted", u.mq === null && "text-muted-foreground")}
-            title={tr("Scrivi i metri quadri")}
+            aria-label={`Modifica m² · ${u.sigla}`} title={tr("Scrivi i metri quadri")}
             onClick={() => setInModifica(u.orderId)}
           >
-            {u.mq !== null ? formattaNumero(u.mq) : "—"}
+            {u.mq !== null ? formattaNumero(u.mq) : <span className="text-xs">Inserisci</span>}
           </button>
         );
       case "millesimi": return u.millesimi !== null ? formattaNumero(u.millesimi) : vuoto;
       case "listino": return mqScrivibili && p.importi
         ? <PrezzoUnitaCella generaleId={generaleId!} orderId={u.orderId} sigla={u.sigla} campo="prezzo_listino" valore={u.listino} etichetta="Prezzo di listino" />
         : u.listino !== null ? <span className="text-muted-foreground">{euro(u.listino)}</span> : vuoto;
+      case "costoStimatoMq": return euro(euroMq(valori.get(u.orderId)?.stimato, u.mq));
+      case "costoRealeMq": return euro(euroMq(valori.get(u.orderId)?.registrato, u.mq));
+      case "margineMq": return euro(euroMq(risultato(u), u.mq));
+      case "ricavoMq": return <span title={`${u.rogito != null ? "Rogito" : u.trattato != null ? "Trattativa" : "Listino"} netto con varianti accettate / m² commerciali`}>{euro(euroMq(conto?.prezzo, u.mq))}</span>;
       case "listinoMq": { const v = euroMq(u.listino, u.mq); return v !== null ? euro(v) : vuoto; }
       case "prezzo": {
         if (mqScrivibili && p.importi && u.stato !== "libera") return <PrezzoUnitaCella
@@ -317,12 +331,10 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
           onClick={ev => { ev.stopPropagation(); apri(dettaglio === u.orderId ? null : u.orderId); }}
           className={cn("inline-flex items-center gap-2 rounded py-1 font-medium hover:underline", v < 0 && "text-destructive")}>
           {euro(v)}
-          {!colonne.visibili.has("marginePct") && !!conto?.prezzo &&
-            <span className={cn("min-w-12 text-right text-xs font-normal", v < 0 ? "text-destructive" : "text-muted-foreground")}>{percentuale(v, conto.prezzo)}</span>}
           <ChevronDown aria-hidden="true" className={cn("size-3.5 text-muted-foreground", dettaglio === u.orderId && "rotate-180")} />
         </button>;
       }
-      case "marginePct": return percentuale(risultato(u), conto?.prezzo) || vuoto;
+      case "marginePct": return <span className={cn((risultato(u) ?? 0) < 0 && "text-destructive")} title="Margine diviso per prezzo netto, in percentuale">{percentuale(risultato(u), conto?.prezzo) || vuoto}</span>;
       default: return null;
     }
   };
@@ -330,7 +342,13 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
   const piede = (c: ColonnaUnita): React.ReactNode => {
     switch (c.chiave) {
       case "unita": return tr(totale);
-      case "mq": return riepilogo.mq ? formattaNumero(riepilogo.mq) : "—";
+      case "costoStimatoMq": return euro(mediaMq(vive, u => valori.get(u.orderId)?.stimato));
+      case "costoRealeMq": return euro(mediaMq(vive, u => valori.get(u.orderId)?.registrato));
+      case "ricavoMq": return euro(mediaMq(vive, u => conti.perUnita.get(u.orderId)?.prezzo));
+      case "listinoMq": return euro(mediaMq(vive, u => u.listino));
+      case "prezzoMq": return euro(mediaMq(vive.filter(u => prezzoVenduto(u) != null), prezzoVenduto));
+      case "margineMq": return euro(mediaMq(vive, risultato));
+      case "mq": return riepilogo.mq ? <span title="Somma delle superfici inserite">{formattaNumero(riepilogo.mq)}{vive.some(u => !u.mq) ? " parz." : ""}</span> : "—";
       case "millesimi": return formattaNumero(riepilogo.millesimi);
       case "listino": return <span className="text-muted-foreground">{euro(somma((u) => u.listino))}</span>;
       case "prezzo": return vive.some(u => prezzoVenduto(u) != null) ? euro(somma(prezzoVenduto)) : "—";
@@ -362,7 +380,7 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
   const taglio = (i: number) => i === 0 ? undefined : { clipPath: `var(--taglio-${i}, none)` };
   const spazio = (c: ColonnaUnita, i: number) => cn(i === 0 ? "unita-fissa min-w-32 px-4" : i === visibili.length - 1 ? "pl-2 pr-4" : "px-3",
     c.destra && "text-right", ["listino","prezzo","minimo","costoTotale","registrato","lordo"].includes(c.chiave) && "min-w-36",
-    c.chiave === "margine" && "min-w-48");
+    c.chiave === "margine" && "min-w-36");
 
   return (
     <div className="min-w-0 max-w-full overflow-hidden rounded-lg border bg-card">
@@ -374,7 +392,7 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
             {v ? "Stima finale" : "Oggi"}
           </button>)}
         </div>}
-        {margini && conPiano && <span className="text-xs text-muted-foreground">{stima ? origine + " · Riparto simulato" : "Prezzo netto − costi attribuiti finora"}</span>}
+        {margini && conPiano && <span className="text-xs text-muted-foreground">{stima ? origine + " · Riparto simulato " + NOMI_CRITERIO[conti.criterio] : "Prezzo netto − costi attribuiti finora"}</span>}
         <div className="flex-1" />
         {margini && <label className="text-xs text-muted-foreground">Simula IVA
           <select className="ml-1 rounded border bg-background p-1 text-foreground" value={iva} onChange={e => cambiaIva(e.target.value)}>

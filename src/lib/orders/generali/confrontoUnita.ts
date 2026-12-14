@@ -70,3 +70,31 @@ export function totaliScenario(righe: { prezzo: number | null; aliquota: number 
   return { netto, lordo, quattro: somma(4), dieci: somma(10),
     debito: netto == null || lordo == null ? null : centesimi(lordo - netto) };
 }
+
+/** Accetta 90,50 e 90.50. Il punto delle migliaia richiede gruppi di tre cifre. */
+export function superficieUnita(testo: string) {
+  const t = testo.trim();
+  const italiano = /^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(t);
+  if (!italiano && !/^\d+(?:[.,]\d{1,2})?$/.test(t)) return null;
+  const n = Number((italiano ? t.replaceAll(".", "") : t).replace(",", "."));
+  return n > 0 && n < 100000000 ? n : null;
+}
+
+export function euroMq(importo: number | null | undefined, mq: number | null) {
+  if (importo == null || !Number.isFinite(importo) || mq == null || !Number.isFinite(mq) || mq <= 0) return null;
+  const area = Math.round(mq * 100);
+  if (!area) return null;
+  const cent = Math.round(Math.abs(importo) * 100);
+  return Math.sign(importo) * Math.round(cent * 100 / area) / 100;
+}
+
+export function mediaMq(unita: UnitaGenerale[], valore: (u: UnitaGenerale) => number | null | undefined) {
+  let cent = 0, area = 0;
+  for (const u of unita) {
+    const v = valore(u);
+    if (v == null || u.mq == null || u.mq <= 0) return null;
+    cent += Math.round(v * 100);
+    area += Math.round(u.mq * 100);
+  }
+  return euroMq(cent / 100, area / 100);
+}

@@ -7,7 +7,7 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 // garanzie per gli immobili da costruire, nuove unità in serie, l'unità aperta.
 // Da telefono si guarda il tabellone e si cambia lo stato di vendita, nient'altro.
 import { CaricaFileUnita } from "@/components/orders/generali/unita/CaricaFileUnita";
-import { confrontoUnita, lordoScenario } from "@/lib/orders/generali/confrontoUnita";
+import { confrontoUnita, euroMq, lordoScenario } from "@/lib/orders/generali/confrontoUnita";
 import { useGeneralePianoNumeri } from "@/hooks/useGeneralePiano";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -159,6 +159,9 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
     const r = valori.get(u.orderId);
     if (r) {
       if (chiave === "lordo") return lordoScenario(r.prezzo, iva === "scheda" ? u.aliquotaIva ?? null : Number(iva));
+      if (chiave === "costoStimatoMq") return euroMq(r.stimato, u.mq);
+      if (chiave === "costoRealeMq") return euroMq(r.registrato, u.mq);
+      if (chiave === "margineMq") return euroMq(stima ? r.margine : r.c?.margine, u.mq);
       if (chiave === "costoTotale") return r.stimato;
       if (chiave === "registrato") return r.registrato;
       if (stima && chiave === "margine") return r.margine;
@@ -192,11 +195,11 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
           <Ruler className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="min-w-0 flex-1">
             {senzaMq === 1 ? t("Un'unità non ha i metri quadri:") : t("{n} unità su {totale} non hanno i metri quadri:", { n: senzaMq, totale: vendite.unita })}
-            <span className="text-muted-foreground"> {t("senza, l'operazione non ha il costo e il prezzo al metro quadro.")}</span>
+            <span className="text-muted-foreground"> {t("inserisci i m² commerciali per calcolare costi, ricavo e margine al m². Le medie richiedono superfici complete.")}</span>
           </span>
-          <Button size="sm" variant="outline" className="h-7" onClick={() => setVista("tabella")}>
+          {vista !== "tabella" && <Button size="sm" variant="outline" className="h-7" onClick={() => setVista("tabella")}>
             {t("Scrivili in tabella")}
-          </Button>
+          </Button>}
         </div>
       )}
       {!vuota && <div className="generale-table-toolbar generale-filtri-unita flex-wrap gap-2">

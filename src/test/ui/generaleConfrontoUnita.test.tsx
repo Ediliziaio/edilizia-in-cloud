@@ -4,7 +4,7 @@ import { contiUnita } from "@/lib/orders/generali/unitaConti";
 import { leggiElencoUnita, ordineTabella } from "@/lib/orders/generali/unita";
 import {
   confrontoUnita,
-  lordoScenario, totaliScenario,
+  lordoScenario, totaliScenario, euroMq, mediaMq, superficieUnita,
 } from "@/lib/orders/generali/confrontoUnita";
 
 
@@ -56,4 +56,17 @@ it("rispetta una posizione manuale anche tra tipi diversi", () => {
   const casa = {...elenco.unita[0], sigla:"Unità 1", posizione:2};
   const auto = {...elenco.unita[1], sigla:"Posto auto 1", tipologia:"Posto auto", posizione:1};
   expect([casa,auto].sort(ordineTabella)).toEqual([auto,casa]);
+});
+
+it("legge le superfici decimali italiane e con il punto", () => {
+  expect(["90,5","90.5","1.234,55","0","-3","", "1e2"].map(superficieUnita)).toEqual([90.5,90.5,1234.55,null,null,null,null]);
+});
+it("calcola i rapporti in centesimi senza mescolare unità con superfici mancanti", () => {
+  const campione = [{...elenco.unita[0], mq:100},{...elenco.unita[7], mq:15}];
+  expect(mediaMq(campione, u => u.listino)).toBe(3278.26);
+  expect(mediaMq([...campione, {...elenco.unita[1],mq:null}], u => u.listino)).toBeNull();
+  expect(euroMq(278989.53,90.5)).toBe(3082.76);
+  expect(euroMq(-10,3)).toBe(-3.33);
+  expect(euroMq(0,20)).toBe(0);
+  expect(euroMq(20,0)).toBeNull();
 });
