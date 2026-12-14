@@ -1,3 +1,5 @@
+import { recuperaOriginaleSdi } from "../_shared/recuperaOriginaleSdi.ts";
+import { indisponibile } from "../_shared/originaleSdi.ts";
 // 30/11/2026: l'email del documento porta finalmente il documento. Fino a oggi partiva
 // col solo riepilogo HTML e il cliente non trovava niente in allegato (Impresa Vulcano,
 // due fatture spedite il 30/11 e due clienti che hanno chiamato). Vedi _shared/fatturaPdfAllegato.ts.
@@ -124,21 +126,15 @@ Deno.serve(async (req) => {
       allegatoErrore = String(e);
       console.error("send-documento-email: PDF non allegato", e);
     }
-    if (doc.sdi_file_xml_url) {
+    if (doc.sdi_id_trasmissione || doc.sdi_identificativo || doc.sdi_file_xml_url || ["inviata_sdi","consegnata","accettata"].includes(doc.stato)) {
       try {
-        const { data: xml } = await supabase.storage.from("fatture-xml").download(doc.sdi_file_xml_url);
-        if (xml) {
-          const byte = new Uint8Array(await xml.arrayBuffer());
-          let binario = "";
-          for (let i = 0; i < byte.length; i += 0x8000) binario += String.fromCharCode(...byte.subarray(i, i + 0x8000));
-          allegati.push({
-            filename: String(doc.sdi_file_xml_url).split("/").pop() || "fattura.xml",
-            content: btoa(binario),
-            type: "application/xml",
-          });
-        }
-      } catch (e) {
-        console.warn("send-documento-email: XML non allegato", e);
+        const { nome, bytes } = await recuperaOriginaleSdi(supabase, doc, companyData.partita_iva?.trim());
+        let binario = "";
+        for (let i=0;i<bytes.length;i+=0x8000) binario+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+        allegati.push({filename:nome,content:btoa(binario),type:/\.p7m$/i.test(nome)?"application/pkcs7-mime":"application/xml"});
+      } catch {
+        await registraEsito({stato:"rifiutato",error:indisponibile});
+        return json({stato:"rifiutato",error:indisponibile},409);
       }
     }
 

@@ -1,3 +1,4 @@
+import { originaleSdi } from "@/lib/fatturazione/scaricaXml";
 import { TENDINA_STATO_BARRA, RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 import { useState, useMemo } from "react";
@@ -140,7 +141,7 @@ export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {})
     return result;
   }, [documenti, statoFilter, searchQuery]);
 
-  const handleDownloadXml = async (xmlUrl: string | null) => {
+  const handleDownloadRicevuta = async (xmlUrl: string | null) => {
     if (!xmlUrl) return;
     try {
       const { data } = await supabase.storage.from("fatture-xml").download(xmlUrl);
@@ -157,11 +158,21 @@ export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {})
     }
   };
 
-  const handlePreviewXml = async (xmlUrl: string | null, numero: string) => {
-    if (!xmlUrl) return;
+  const handleDownloadXml = async (id: string) => {
+    if (!companyId) return;
     try {
-      const { data, error } = await supabase.storage.from("fatture-xml").download(xmlUrl);
-      if (error || !data) throw error ?? new Error("File originale non disponibile.");
+      const { file, nome } = await originaleSdi(id, companyId);
+      scaricaFileOriginale(file, nome);
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+
+  const handlePreviewXml = async (id: string, numero: string) => {
+    if (!companyId) return;
+    try {
+      const { file: data, nome } = await originaleSdi(id, companyId);
+      if (/\.p7m$/i.test(nome)) return toast.info(t("File firmato. Scarica l’originale P7M."));
       const xml = await data.text();
       let html: string | null = null;
       try {
@@ -169,7 +180,7 @@ export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {})
       } catch {
         // L'originale si può ancora consultare anche se il formato non è rappresentabile.
       }
-      setXmlPreviewContent({ numero, xml, file: data, nome: xmlUrl.split("/").pop() || "fattura.xml", html });
+      setXmlPreviewContent({ numero, xml, file: data, nome, html });
       setXmlPreviewOpen(true);
     } catch {
       toast.error(t("Errore nel caricamento XML"));
@@ -301,12 +312,12 @@ export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {})
                       <TableCell className="text-xs text-muted-foreground">{doc.sdi_notifica_tipo || "—"}</TableCell>
                       <TableCell>
                         <div className="flex items-center justify-end gap-1">
-                          {doc.sdi_file_xml_url && (
+                          {(doc.sdi_file_xml_url || doc.sdi_id_trasmissione) && (
                             <>
                               <Button
                                 variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7"
                                 title={t("Visualizza XML")} aria-label={t("Visualizza XML")}
-                                onClick={() => handlePreviewXml(doc.sdi_file_xml_url, doc.numero)}
+                                onClick={() => handlePreviewXml(doc.id, doc.numero)}
                               >
                                 <Eye className="h-3.5 w-3.5" />
                               </Button>
@@ -316,7 +327,7 @@ export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {})
                                 <Button
                                   variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7"
                                   title={t("Scarica XML")} aria-label={t("Scarica XML")}
-                                  onClick={() => handleDownloadXml(doc.sdi_file_xml_url)}
+                                  onClick={() => handleDownloadXml(doc.id)}
                                 >
                                   <Download className="h-3.5 w-3.5" />
                                 </Button>
@@ -324,7 +335,7 @@ export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {})
                             </>
                           )}
                           {!isMobile && doc.sdi_ricevuta_url && (
-                            <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" title={t("Scarica ricevuta")} aria-label={t("Scarica ricevuta")} onClick={() => handleDownloadXml(doc.sdi_ricevuta_url)}>
+                            <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" title={t("Scarica ricevuta")} aria-label={t("Scarica ricevuta")} onClick={() => handleDownloadRicevuta(doc.sdi_ricevuta_url)}>
                               <FileText className="h-3.5 w-3.5" />
                             </Button>
                           )}

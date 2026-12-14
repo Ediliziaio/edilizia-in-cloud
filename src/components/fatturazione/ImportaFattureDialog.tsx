@@ -252,7 +252,7 @@ function CorpoImport({ companyId, partitaIvaAzienda, onChiudi, onImportate, onPd
     const funzione = direzione === "attiva" ? "importa-fattura-attiva-xml" : "ricevi-sdi";
     const originale = f.originale ?? f.firmato;
     const body = originale
-      ? { originale_base64: bytesToBase64(originale), xml_content: f.contenuto, company_id: companyId }
+      ? { originale_base64: bytesToBase64(originale), ...(direzione === "attiva" ? { nome_originale: f.nome } : {}), xml_content: f.contenuto, company_id: companyId }
       : { xml_content: f.contenuto, company_id: companyId };
     try {
       let resp = await supabase.functions.invoke(funzione, { body });
@@ -484,8 +484,8 @@ function CorpoImport({ companyId, partitaIvaAzienda, onChiudi, onImportate, onPd
             {conto.daCompletare > 0 && (
               <p className="text-xs text-muted-foreground">
                 {conto.daCompletare === 1
-                  ? t("«Da completare»: una fattura è già registrata senza il file. Importandole, alla riga che c'è già viene attaccato l'originale.")
-                  : t("«Da completare»: {n} fatture sono già registrate senza il file. Importandole, alla riga che c'è già viene attaccato l'originale.", { n: conto.daCompletare })}
+                  ? t("«Da completare»: una fattura è già registrata senza il file. Per le emesse serve una verifica dell’originale prima di collegarlo.")
+                  : t("«Da completare»: {n} fatture sono già registrate senza il file. Per le emesse serve una verifica dell’originale prima di collegarlo.", { n: conto.daCompletare })}
               </p>
             )}
 
