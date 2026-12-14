@@ -226,7 +226,7 @@ describe("Il riepilogo per registri isola l'imposta in scissione", () => {
 });
 
 it("giornale e incasso rispettano le righe XML anche con destinatario discordante o IVA mista", async () => {
-  const fix = migrazione("20291214161000_contabilita_split_da_riepilogo");
+  const fix = migrazione("20291214173502_contabilita_split_da_riepilogo");
   const originale = readFileSync("src/test/fixtures/bancaQuote/commercial_raw_rpc_1159044.sql","utf8");
   await db.exec("begin");
   try {

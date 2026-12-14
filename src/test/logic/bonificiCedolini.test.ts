@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 
 const migration = (name:string) => readFileSync("supabase/migrations/"+name+".sql","utf8");
 const banca = migration("20281028060040_riconciliazione_uscite_atomica");
-const modifica = migration("20291214160000_pagamenti_cedolini_mastrini");
+const modifica = migration("20291214173501_pagamenti_cedolini_mastrini");
 const azienda = "'20000000-0000-4000-8000-000000000001'";
 const netti = [1100,1200,1300,1400,1500,1600,1700,1800];
 
