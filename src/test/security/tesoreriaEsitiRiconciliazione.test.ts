@@ -178,7 +178,7 @@ beforeAll(async () => {
   const dopoCodice = await firme();
   await pg.exec(codiceCommessa);
   rilancioUguale = rilancioUguale && (await firme()) === dopoCodice;
-  await pg.exec(await readFile("supabase/migrations/20291214150000_tesoreria_esiti_pagina.sql", "utf8"));
+  await pg.exec(await readFile("supabase/migrations/20291214150014_tesoreria_esiti_pagina.sql", "utf8"));
   await pg.exec("alter table hr_cedolini add column netto numeric; create table expense_report_items(company_id uuid,amount numeric,currency text,expense_date date,bank_transaction_id uuid)");
   for (const file of ["20290701200000_tesoreria_natura_da_causale","20291214160000_tesoreria_causali_compatte","20291214161000_tesoreria_riscontri"])
     await pg.exec(await readFile("supabase/migrations/"+file+".sql", "utf8"));

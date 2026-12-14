@@ -113,7 +113,12 @@ function nomeConto(a: BankAccount): string {
   return [nomeLeggibile, ibanBreve].filter(Boolean).join(" · ") || a.account_name || "Conto";
 }
 
-export default function BankConnectionsCard({
+export default function BankConnectionsCard(props: BankConnectionsCardProps = {}) {
+  const companyId = useEffectiveCompanyId();
+  return <CompanyBankConnections key={companyId} {...props} />;
+}
+
+function CompanyBankConnections({
   onChanged,
   senzaCornice = false,
   handleReturn = true,
@@ -130,9 +135,6 @@ export default function BankConnectionsCard({
   const currentCompany=useRef(companyId);
   useEffect(()=>{
     currentCompany.current=companyId;
-    setStarting(false);
-    setRenewBank(null);
-    setExternal(null);
     return ()=>{currentCompany.current=null;};
   },[companyId]);
   const [syncingId, setSyncingId] = useState<string | null>(null);

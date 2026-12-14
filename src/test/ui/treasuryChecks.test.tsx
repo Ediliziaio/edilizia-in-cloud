@@ -1,6 +1,6 @@
+import { it,expect,vi } from "vitest";
 import { SuggerimentiAbbinamento, type SuggerimentiMovimento } from "@/components/tesoreria/MovimentoSuggerimenti";
 vi.mock("@/integrations/supabase/client",()=>({supabase:{}}));
-import { it,expect,vi } from "vitest";
 import { render,screen,fireEvent } from "@testing-library/react";
 import { liquidityWindows } from "@/lib/finance/liquidityWindows";
 import { duplicateCandidates, nextBankSlot } from "@/lib/finance/treasuryChecks";
