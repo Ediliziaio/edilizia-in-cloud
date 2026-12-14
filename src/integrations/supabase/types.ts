@@ -31209,6 +31209,7 @@ export type Database = {
           annullato_il: string | null
           annullato_motivo: string | null
           category: string | null
+          conto_generale_id: string | null
           company_id: string
           cost_type: string
           created_at: string
@@ -31254,6 +31255,7 @@ export type Database = {
           annullato_il?: string | null
           annullato_motivo?: string | null
           category?: string | null
+          conto_generale_id?: string | null
           company_id: string
           cost_type?: string
           created_at?: string
@@ -31299,6 +31301,7 @@ export type Database = {
           annullato_il?: string | null
           annullato_motivo?: string | null
           category?: string | null
+          conto_generale_id?: string | null
           company_id?: string
           cost_type?: string
           created_at?: string
@@ -31335,6 +31338,13 @@ export type Database = {
           vat_rate?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "company_costs_conto_generale_id_fkey"
+            columns: ["conto_generale_id"]
+            isOneToOne: false
+            referencedRelation: "contabilita_conti"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "company_costs_company_id_fkey"
             columns: ["company_id"]

@@ -1,3 +1,4 @@
+import { DuplicateChecks } from "./TreasuryChecks";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useLayoutEffect, useEffect, useMemo, useState, useRef, lazy, Suspense } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -132,7 +133,11 @@ export default function TransactionsFeed({
   const [params, setParams] = useSearchParams();
   const [speseBancarie, setSpeseBancarie] = useState(false);
   const previousCompany = useRef(companyId);
-  const [filters, setFilters] = useState<BankFilters>(() => ({
+  const until = params.get("apertiAl");
+  const [filters, setFilters] = useState<BankFilters>(() =>
+    mode==="reconcile" && until && /^\d{4}-\d{2}-\d{2}$/.test(until)
+      ? bankFiltriApertiVecchi({fino_al:until})
+      : ({
     ...EMPTY_BANK_FILTERS,
     state: mode === "reconcile" ? "work" : "all",
   }));
@@ -248,6 +253,21 @@ export default function TransactionsFeed({
     setSearch("");
     setPage(0);
   };
+  const idsPagina = (data.data?.rows ?? []).map(r => r.id);
+  const analisi = useQuery({
+    queryKey: ["bank-movimenti-workspace", companyId, "esiti", idsPagina, refreshKey, bankVisibilityKey(perms)],
+    queryFn: () => bankRpc<Record<string, {esito: string | null; natura: string | null; il: string | null}>>(
+      "tesoreria_esiti_pagina", { p_company: companyId, p_ids: idsPagina }),
+    enabled: !!companyId && !validation && idsPagina.length > 0 && perms.canReconcileBankTransactions,
+    retry: false,
+    refetchInterval: query => Object.values(query.state.data ?? {}).some(e => !e.esito) ? 60000 : false,
+  });
+  const aperti = (data.data?.rows ?? []).filter(r => analisi.data?.[r.id]);
+  const daControllare = aperti.filter(r => {
+    const stato = analisi.data?.[r.id]?.esito;
+    return stato && stato !== "automatico";
+  });
+  const attesa = aperti.filter(r => !analisi.data?.[r.id]?.esito).length;
   const vociPagina = useVociMovimenti(
     visible.includes("category") ? companyId : null,
     (data.data?.rows ?? []).map((r) => r.id),
@@ -864,6 +884,28 @@ export default function TransactionsFeed({
           </div>
         )}
       </div>
+      {!validation && !data.isFetching && !data.isError && <DuplicateChecks rows={data.data?.rows ?? []} open={openMovement} />}
+      {perms.canReconcileBankTransactions && !validation && !data.isFetching && !data.isError && analisi.isError &&
+        <button className="text-sm underline" onClick={() => void analisi.refetch()}>{tr("Analisi non disponibile · Riprova")}</button>}
+      {perms.canReconcileBankTransactions && !validation && !data.isFetching && !data.isError && !analisi.isError && aperti.length > 0 && (
+        <details className="rounded-xl border bg-card px-4 py-3 text-sm">
+          <summary className="cursor-pointer">
+            <strong>{tr("Regole automatiche · pagina corrente")}</strong> · {daControllare.length} {tr("da verificare")} · {aperti.length - daControllare.length - attesa} {tr("con riscontro univoco")} · {attesa} {tr("in attesa di analisi")}
+          </summary>
+          <p className="my-2 text-xs text-muted-foreground">{tr("Ultimi esiti salvati sui movimenti aperti. Apri una riga per aggiornare la verifica prima di confermare.")}</p>
+          {daControllare.map(r => {
+            const e = analisi.data![r.id];
+            const stati: Record<string,string> = {scelta:"Più alternative", proposta:"Proposta", conflitto:"Conflitto", scartato:"Scartato"};
+            const nature: Record<string,string> = {possibile_acconto:"Possibile acconto", riba_distinta:"Distinta Ri.Ba.", addebito_diretto:"Addebito diretto", spesa_bancaria:"Spesa bancaria", anticipo_fatture:"Anticipo fatture", spesa_carta:"Carta", bollettino:"Bollettino", sconosciuta:"Da identificare", stipendi:"Stipendi", f24:"F24", acconto:"Acconto", parziale:"Parziale", documento:"Documento", finanziamento:"Finanziamento"};
+            return <button key={r.id} onClick={() => openMovement(r.id)}
+              className="flex w-full gap-3 border-t py-2 text-left hover:bg-muted">
+              <span>{tr(stati[e.esito!] ?? "Da gestire")}</span>
+              <span className="min-w-0 flex-1 truncate">{bankCausale(r)}</span>
+              <span>{tr(nature[e.natura ?? ""] ?? "Dettagli")} ›</span>
+            </button>;
+          })}
+        </details>
+      )}
       {(vecchi.data?.numero ?? 0) > 0 && vecchi.data && (
         <div
           role="status"

@@ -9,18 +9,20 @@ const company = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa", user = "cccccccc-cccc-4c
 const conn = "dddddddd-dddd-4ddd-dddd-dddddddddddd";
 const db = new SaltTestDatabase();
 let handler: (req: Request) => Promise<Response>;
+let directEnabled=false;
 let denied = false;
 const fetcher = vi.fn<typeof fetch>();
 beforeAll(async () => {
   await db.setup();
-  await db.pg.exec(`alter table bank_connections add column auth_state text;
+  await db.pg.exec(`alter table bank_connections add column auth_state text, add column if not exists created_at timestamptz default now(), add column if not exists requisition_link text;
    create table bank_account_choices(company_id uuid,account_id uuid);
    create table bank_sync_settings(company_id uuid primary key,automatic_sync boolean);
    create table bank_sync_runs(id uuid primary key,company_id uuid,connection_id uuid,status text,started_at timestamptz,finished_at timestamptz,movements integer,error_message text);`);
   await db.pg.exec(await readFile("supabase/migrations/20290902090000_distyra_finestra_completa.sql", "utf8"));
+  await db.pg.exec(await readFile("supabase/migrations/20291214123000_distyra_rinnovo.sql", "utf8"));
   const source = ts.transpileModule(await readFile("supabase/functions/bank-distyra/index.ts", "utf8"), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   vm.runInNewContext(source, { exports: {}, Response, Request, URL, URLSearchParams, Date, Error, crypto, console, fetch: (...args: Parameters<typeof fetch>) => fetcher(...args),
-    Deno: { serve: (h: typeof handler) => { handler = h; }, env: { get: () => "synthetic-only" } },
+    Deno: { serve: (h: typeof handler) => { handler = h; }, env: { get: (key:string) => directEnabled && key==="DISTYRA_DIRECT_RENEWAL" ? "v1" : "synthetic-only" } },
     require: (p: string) => {
       if (p.includes("supabase-js")) return { createClient: () => db };
       if (p.endsWith("/withMetricsRapida.ts")) return {serveConMetricheRapida: (_name:string,h:typeof handler)=>{handler=h;}};
@@ -34,7 +36,7 @@ beforeAll(async () => {
   });
 }, 30000);
 beforeEach(async () => {
-  db.failTable = ""; denied = false; fetcher.mockReset();
+  db.failTable = ""; denied = false; directEnabled=false; fetcher.mockReset();
   await db.pg.exec(`delete from bank_account_choices;delete from bank_transactions;delete from bank_sync_runs;delete from bank_sync_settings;delete from bank_accounts; delete from bank_connections;
     insert into bank_connections(id,company_id,provider_slug,institution_id,institution_name,status,auth_state,created_by)
       values('${conn}','${company}','distyra','ignoto','Banca da scegliere','pending','rif','${user}');`);
@@ -42,7 +44,7 @@ beforeEach(async () => {
 afterAll(() => db.pg.close());
 const request = (body: Record<string, unknown> = {}) => handler(new Request("https://local.invalid", { method: "POST", body: JSON.stringify({ company_id: company, action: "finalize", connection_id: conn, ...body }) }));
 function provider(accounts: Record<string, unknown>[], status = "active") {
-  fetcher.mockImplementation(async url => String(url).endsWith("/v1/connect/connections")
+  fetcher.mockImplementation(async url => new URL(String(url)).pathname === "/v1/connect/connections"
     ? Response.json({ connections: [{ id: "remote", external_ref: "rif", aspsp_name: "Banca esempio", status }] })
     : Response.json({ accounts }));
 }
@@ -214,4 +216,111 @@ describe("Ripresa delle pagine bancarie", () => {
 
 it("disconnettere libera i posti e disattiva i conti soltanto dopo la revoca",async()=>{
  await db.pg.exec(`update bank_connections set status='linked',provider_connection_id='remote';insert into bank_accounts(id,company_id,connection_id,external_account_id,is_active) values('eeeeeeee-eeee-4eee-aeee-eeeeeeeeeeee','${company}','${conn}','a1',true);insert into bank_account_choices values('${company}','eeeeeeee-eeee-4eee-aeee-eeeeeeeeeeee');`);fetcher.mockResolvedValue(Response.json({ok:true}));expect((await request({action:"disconnect"})).status).toBe(200);expect((await db.pg.query("select * from bank_account_choices")).rows).toHaveLength(0);expect((await db.pg.query<{is_active:boolean}>("select is_active from bank_accounts")).rows[0].is_active).toBe(false);
+});
+
+describe("Tentativi Distyra",()=>{
+ it("riconosce una conferma oltre la prima pagina e salva la scadenza del consenso",async()=>{
+   fetcher.mockResolvedValueOnce(Response.json({connections:[{external_ref:"rif",status:"pending",id:"altro"}],next_cursor:"seconda"}))
+     .mockResolvedValueOnce(Response.json({connections:[{id:"bpm",external_ref:"rif",status:"active",aspsp_name:"Banco BPM",consent_expires_at:"2027-06-11T00:00:00Z"}]}))
+     .mockResolvedValueOnce(Response.json({accounts:[{account_id:"a"}]}));
+   expect((await request()).status).toBe(200);
+   expect(String(fetcher.mock.calls[0][0])).toContain("external_ref=rif");
+   expect(String(fetcher.mock.calls[1][0])).toContain("cursor=seconda");
+   expect((await db.pg.query("select institution_name,expires_at::date::text as fine from bank_connections")).rows[0]).toMatchObject({institution_name:"Banco BPM",fine:"2027-06-11"});
+ });
+ it("distingue la banca in attesa e archivia senza revocare il consenso",async()=>{
+   await db.pg.exec("update bank_connections set accounts_count=0");
+   provider([],"pending");
+   expect(await (await request()).json()).toMatchObject({code:"consenso_in_attesa"});
+   expect((await request({action:"discard-attempt"})).status).toBe(200);
+   expect(fetcher.mock.calls.every(([,init])=>!init?.method || init.method==="GET")).toBe(true);
+   expect((await db.pg.query("select institution_name,status from bank_connections")).rows[0]).toMatchObject({institution_name:"Banca esempio",status:"disconnected"});
+   expect((await request()).status).toBe(404);
+ });
+ it("non elimina un tentativo diventato attivo sul provider o fuori azienda",async()=>{
+   await db.pg.exec("update bank_connections set accounts_count=0");
+   provider([]);
+   expect((await request({action:"discard-attempt",company_id:"altra"})).status).toBe(403);
+   expect((await request({action:"discard-attempt"})).status).toBe(409);
+   expect((await request({action:"disconnect"})).status).toBe(404);
+   expect((await db.pg.query("select status from bank_connections")).rows[0]).toMatchObject({status:"pending"});
+ });
+});
+it("un riferimento estraneo non può autorizzare né rimuovere un tentativo",async()=>{
+  await db.pg.exec("update bank_connections set accounts_count=0");
+  fetcher.mockImplementation(async()=>Response.json({connections:[{external_ref:"altra",id:"altro",status:"active"}]}));
+  expect((await request()).status).toBe(500);
+  expect((await request({action:"discard-attempt"})).status).toBe(500);
+  expect((await db.pg.query("select status from bank_connections")).rows[0]).toMatchObject({status:"pending"});
+});
+
+describe("Rinnovo Distyra",()=>{
+  const account={account_id:"old",account_key:"key1",account_key_basis:"iban"};
+  const original={id:"remote",external_ref:"rif",aspsp_name:"UniCredit",bank_id:"uc",country:"IT",mode:"end_user",psu_type:"business",status:"expired"};
+  it("non genera un secondo link per lo stesso utente entro un minuto",async()=>{
+    expect((await request({action:"start-link"})).status).toBe(409);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it("rinnovo diretto con banca verificata e consenso vincolato alla richiesta",async()=>{
+    provider([account]);
+    expect((await request()).status).toBe(200);
+    directEnabled=true;
+    fetcher.mockResolvedValueOnce(Response.json(original))
+      .mockResolvedValueOnce(Response.json({aspsps:[{bank_id:"uc",country:"IT"}]}))
+      .mockResolvedValueOnce(Response.json({connection_id:"new",authorization_url:"https://authorize.enablebanking.com/test"}));
+    const r=await request({action:"renew",screen:"v1",bank_id:"client-injection"});
+    expect(await r.json()).toMatchObject({direct:true,url:"https://authorize.enablebanking.com/test"});
+    expect(JSON.parse(String(fetcher.mock.calls.at(-1)?.[1]?.body))).toMatchObject({external_ref:"rif",bank_id:"uc"});
+    expect((await request({action:"renew",screen:"v1"})).status).toBe(409);
+    fetcher.mockResolvedValueOnce(Response.json({connections:[{...original,id:"different",status:"active",created_at:new Date().toISOString()}]}));
+    expect((await request({renewal:true})).status).toBe(409);
+    expect((await finish("key1")).status).toBe(200);
+  });
+  it("approvazione scaduta: usa la lista bancaria solo su rifiuto esplicito",async()=>{
+    provider([account]);
+    await request();
+    directEnabled=true;
+    fetcher.mockResolvedValueOnce(Response.json(original))
+      .mockResolvedValueOnce(Response.json({aspsps:[{bank_id:"uc",country:"IT"}]}))
+      .mockResolvedValueOnce(Response.json({error:"connect_screen_approval_required"},{status:403}))
+      .mockResolvedValueOnce(Response.json({url:"https://connect.distyra.com/test"}));
+    expect(await (await request({action:"renew",screen:"v1"})).json()).toMatchObject({direct:false,url:"https://connect.distyra.com/test"});
+  });
+  async function begin(){
+    provider([account]);
+    expect((await request()).status).toBe(200);
+    await db.pg.exec("update bank_connections set status='expired'; update bank_accounts set is_active=false");
+    fetcher.mockResolvedValueOnce(Response.json(original)).mockResolvedValueOnce(Response.json({url:"https://connect.distyra.com/example"}));
+    expect((await request({action:"renew"})).status).toBe(200);
+    const body=JSON.parse(String(fetcher.mock.calls.at(-1)?.[1]?.body));
+    expect(body.external_ref).toBe("rif");
+    expect(body.return_url).toBe("https://app.ediliziaincloud.com/azienda/tesoreria?bank_provider=distyra&dy=rif&tab=conti&renew=1");
+  }
+  function finish(key:string){
+    fetcher.mockResolvedValueOnce(Response.json({connections:[{...original,id:"new",status:"active",created_at:new Date(Date.now()+1000).toISOString()}]}))
+      .mockResolvedValueOnce(Response.json({accounts:[{...account,account_id:"changed",account_key:key}]}));
+    return request({renewal:true});
+  }
+  it("riusa id e selezione del conto anche dopo scadenza, senza duplicati",async()=>{
+    await begin();
+    const before=(await db.pg.query<{id:string}>("select id from bank_accounts")).rows[0];
+    const r=await finish("key1");
+    expect(await r.json()).toMatchObject({renewed:true,conti:1});
+    fetcher.mockResolvedValueOnce(Response.json({connections:[{...original,id:"new",status:"active"}]}))
+      .mockResolvedValueOnce(Response.json({accounts:[{...account,account_id:"changed"}]}));
+    expect((await request()).status).toBe(200);
+    expect((await db.pg.query("select id,external_account_id,is_active from bank_accounts")).rows).toEqual([{...before,external_account_id:"changed",is_active:false}]);
+    expect((await db.pg.query("select status,provider_connection_id from bank_connections")).rows).toEqual([{status:"linked",provider_connection_id:"new"}]);
+  });
+  it("non accetta il vecchio consenso, un'altra banca o un altro conto",async()=>{
+    await begin();
+    fetcher.mockResolvedValueOnce(Response.json({connections:[{...original,status:"active"},{...original,status:"active",bank_id:"other",id:"wrong",created_at:new Date(Date.now()+1000).toISOString()}]}));
+    expect((await request({renewal:true})).status).toBe(409);
+    expect((await finish("wrong")).status).toBe(409);
+    expect((await db.pg.query("select external_account_id from bank_accounts")).rows).toEqual([{external_account_id:"old"}]);
+  });
+  it("non avvia un rinnovo su un tentativo in attesa",async()=>{
+    expect((await request({action:"renew"})).status).toBe(409);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
 });

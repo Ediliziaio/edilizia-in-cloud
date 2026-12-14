@@ -534,13 +534,11 @@ export default function SettingsIntegrations() {
           Logo: BancaLogo,
           titolo: c.institution_name ?? t("Conto bancario"),
           messaggio:
-            c.status === "expired"
+            c.status === "expired" || giorni <= 0
               ? t("Il consenso della banca è scaduto: i movimenti non arrivano più.")
               : c.status === "error"
                 ? t("La banca segnala un errore: i movimenti potrebbero non arrivare.")
-                : giorni <= 0
-                  ? t("Il consenso della banca scade oggi: ricollega il conto, così i movimenti non si fermano.")
-                  : t(giorni === 1 ? "Il consenso della banca scade fra {n} giorno: ricollega il conto prima." : "Il consenso della banca scade fra {n} giorni: ricollega il conto prima.", { n: giorni }),
+                : t(giorni === 1 ? "Il consenso della banca scade fra {n} giorno: ricollega il conto prima." : "Il consenso della banca scade fra {n} giorni: ricollega il conto prima.", { n: giorni }),
           azione: t("Ricollega"),
           onAzione: apri("banca"),
         });

@@ -1,3 +1,6 @@
+import { modoPersona } from "../_shared/waPersonale.ts";
+import { numeroWhatsAppOperativo } from "../_shared/telefonoE164.ts";
+import { resolveIdentity } from "../whatsapp-ai-processor/identity.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/headers.ts";
 import { normalizeOperationalSettings } from "../whatsapp-ai-processor/settings.ts";
@@ -58,12 +61,6 @@ function shouldRunAtTime(configuredHHMM: string, force: boolean) {
   if (configured == null) return false;
   const now = romeParts();
   return now.minutesOfDay >= configured && now.minutesOfDay < configured + 15;
-}
-
-function cleanPhone(phone: string | null | undefined) {
-  const digits = (phone ?? "").replace(/[^0-9]/g, "");
-  if (!digits) return null;
-  return digits.startsWith("39") ? digits : `39${digits}`;
 }
 
 function employeeName(employee: EmployeeRow) {
@@ -181,8 +178,15 @@ Deno.serve(async (req) => {
       }
 
       const employee = employeeByUser.get(assignment.user_id);
-      const phone = cleanPhone(employee?.phone_whatsapp || employee?.phone);
+      const phone = numeroWhatsAppOperativo(employee?.phone_whatsapp || employee?.phone);
       if (!employee || !phone) {
+        skipped++;
+        continue;
+      }
+
+      const mittente = await resolveIdentity(supabase, phone, waNumber.company_id);
+      if (!mittente.matched || mittente.user_id !== assignment.user_id || mittente.solaLettura ||
+          await modoPersona(supabase, waNumber.company_id, mittente.employee_id, mittente.user_id) !== "ruolo") {
         skipped++;
         continue;
       }

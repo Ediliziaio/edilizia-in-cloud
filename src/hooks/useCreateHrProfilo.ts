@@ -10,7 +10,7 @@ export function useCreateHrProfilo() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: Partial<HrProfilo>) => {
+    mutationFn: async (data: Partial<HrProfilo> & { wa_iniziale?: string }) => {
       if (!companyId) throw new Error("companyId required");
 
       const { data: creato, error } = await supabase
@@ -34,6 +34,7 @@ export function useCreateHrProfilo() {
           data_nascita: data.data_nascita,
           email: data.email,
           telefono: data.telefono,
+          ...(data.wa_iniziale ? { wa_iniziale: data.wa_iniziale } : {}),
           data_assunzione: data.data_assunzione,
           data_cessazione: data.data_cessazione,
           ccnl: data.ccnl || null,
@@ -81,6 +82,7 @@ export function useCreateHrProfilo() {
       return (creato as { id: string }).id;
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["wa-rubrica", companyId] });
       queryClient.invalidateQueries({ queryKey: ["hr-organigramma"] });
       queryClient.invalidateQueries({ queryKey: ["hr-profili-all"] });
       queryClient.invalidateQueries({ queryKey: ["stati-app-operai"] });

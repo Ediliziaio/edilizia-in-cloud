@@ -478,7 +478,7 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
               </DialogDescription>
             </DialogHeader>
             <DialogBody>
-              <MovimentoSenzaFattura
+              <MovimentoSenzaFattura key={costoDi.id} esito={costoDi}
                 tx={{
                   id: costoDi.id,
                   amount: -Math.abs(costoDi.importo),
