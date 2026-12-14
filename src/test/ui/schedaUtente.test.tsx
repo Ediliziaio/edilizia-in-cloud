@@ -36,6 +36,7 @@ vi.mock("@/integrations/supabase/client", () => {
     const b: Record<string, unknown> = {};
     for (const m of ["select", "eq", "in", "neq", "order", "limit", "is", "not", "or", "gte", "lte", "abortSignal"]) b[m] = () => b;
     const risposta = (): { data: unknown; error: unknown } => {
+      if (tabella === "platform_feature_flags") return { data: [], error: null };
       if (tabella === "profiles") return { data: stato.profilo, error: null as unknown };
       if (tabella === "user_roles") return { data: stato.ruoli, error: null };
       if (tabella === "companies") return { data: { titolare_user_id: null }, error: null };
@@ -53,7 +54,7 @@ vi.mock("@/integrations/supabase/client", () => {
   return {
     supabase: {
       from: (t: string) => builder(t),
-      rpc: async () => ({ data: { ok: true }, error: null as unknown }),
+      rpc: async (name: string) => ({ data: name === "resolve_company_features" ? [] : { ok: true }, error: null as unknown }),
       functions: {
         invoke: async (nome: string, opzioni: { body: Record<string, unknown> }) => {
           stato.invocazioni.push({ nome, body: opzioni.body });

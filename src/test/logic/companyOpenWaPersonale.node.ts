@@ -65,7 +65,7 @@ describe("Personale WhatsApp", () => {
       );
       await db.exec(
         readFileSync(
-          "supabase/migrations/20291214143000_whatsapp_personale.sql",
+          "supabase/migrations/20291214151901_whatsapp_personale.sql",
           "utf8",
         ),
       );

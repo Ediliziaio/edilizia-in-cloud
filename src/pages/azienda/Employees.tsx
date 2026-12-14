@@ -154,6 +154,9 @@ function EmployeesInner({ soloLettura = false, soloLetturaSquadre = false }: Emp
       }
     },
     onSuccess: () => {
+      for (const key of ["user-detail","company-users","staff-users","employees","wa-rubrica","wa-personale","telefono-hr-utente","hr-profili-all","hr-organigramma"]) {
+        void queryClient.invalidateQueries({queryKey:[key]});
+      }
       queryClient.invalidateQueries({ queryKey: queryKeys.employees.all });
       toast.success(editingEmployee ? t("Dipendente aggiornato") : t("Dipendente creato"), { description: t("I dati sono stati salvati.") });
       setEmployeeDialogOpen(false); setEditingEmployee(null);
