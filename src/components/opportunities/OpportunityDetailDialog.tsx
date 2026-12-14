@@ -1865,7 +1865,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
         <div className={cn("flex items-center justify-between gap-2 px-3 sm:px-6 py-2.5 sm:py-3 bg-background pb-safe sm:pb-3", tab !== "details" && "max-sm:hidden", tab === "appointments" && "hidden")}>
           <div className="hidden sm:flex items-center gap-3 min-w-0">
             <button
-              hidden={!puoGestire} onClick={() => lascia("/azienda/impostazioni/campi-personalizzati")}
+              hidden={!puoGestire} onClick={() => lascia(isPlatformCrm ? "/admin/impostazioni/campi-personalizzati" : "/azienda/impostazioni/campi-personalizzati")}
               className="text-xs text-primary hover:underline flex items-center gap-1 shrink-0"
             >
               <Settings2 className="h-3.5 w-3.5" />

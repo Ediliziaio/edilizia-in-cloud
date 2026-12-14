@@ -1,3 +1,4 @@
+import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 /**
  * EmailCreditsBanner — Alert critico sopra Email Marketing.
  *
@@ -52,12 +53,12 @@ export function EmailCreditsBanner({ warnBelowEur }: { warnBelowEur?: number } =
           <span>
             <strong>{t("Invii email bloccati")}</strong> {t("— saldo crediti esaurito.")}
           </span>
-          <Link
+          {companyId !== PLATFORM_ADMIN_COMPANY_ID && <Link
             to="/azienda/impostazioni/abbonamento?tab=portafoglio"
             className="shrink-0 text-sm font-semibold underline underline-offset-2"
           >
             {t("Ricarica ora")} <ArrowRight className="ml-1 inline h-3 w-3" />
-          </Link>
+          </Link>}
         </AlertDescription>
       </Alert>
     );
@@ -75,12 +76,12 @@ export function EmailCreditsBanner({ warnBelowEur }: { warnBelowEur?: number } =
             <strong>{t("Crediti email in esaurimento")}</strong>{" "}
             {t("— saldo {saldo}: con un invio grande potrebbe non bastare.", { saldo: balance.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", useGrouping: "always" }) })}
           </span>
-          <Link
+          {companyId !== PLATFORM_ADMIN_COMPANY_ID && <Link
             to="/azienda/impostazioni/abbonamento?tab=portafoglio"
             className="shrink-0 text-sm font-semibold underline underline-offset-2"
           >
             {t("Ricarica")} <ArrowRight className="ml-1 inline h-3 w-3" />
-          </Link>
+          </Link>}
         </AlertDescription>
       </Alert>
     );

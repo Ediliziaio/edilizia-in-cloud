@@ -1,3 +1,4 @@
+import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { UpgradeScopriWall } from "@/components/subscription/UpgradeScopriBanner";
@@ -81,7 +82,7 @@ const EmailMarketing = () => {
                 t("Per inviare campagne di email marketing devi prima collegare e verificare il tuo dominio")}
             </p>
           </div>
-          {!isMobile && <Button onClick={() => navigate("/azienda/impostazioni/dominio-email")}>
+          {!isMobile && <Button onClick={() => navigate(effectiveCompany?.id === PLATFORM_ADMIN_COMPANY_ID ? "/admin/impostazioni/email?scheda=dominio" : "/azienda/impostazioni/dominio-email")}>
             {t("Configura il dominio email")}
           </Button>}
         </section>

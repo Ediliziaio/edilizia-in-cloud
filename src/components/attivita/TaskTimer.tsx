@@ -1,3 +1,4 @@
+import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
@@ -85,7 +86,7 @@ export function TaskTimer({
       {state.running && state.running !== id ? (
         <Link
           className="underline"
-          to={"/azienda/attivita?vista=progetti&commenti=" + state.running}
+          to={(company === PLATFORM_ADMIN_COMPANY_ID ? "/admin/attivita" : "/azienda/attivita") + "?vista=progetti&commenti=" + state.running}
         >
           Apri il timer attivo
         </Link>

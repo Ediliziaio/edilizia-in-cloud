@@ -13,7 +13,7 @@ import { TodayTasks } from "@/components/admin/tasks/TodayTasks";
  * completa è ora un tab dentro Attività, evitando duplicazioni di codice e
  * di voci sidebar.
  *
- * Source dati: `cs_tasks` (entrambi i tab).
+ * CRM di piattaforma su tasks, assistenza clienti su cs_tasks.
  * Permission gate: `can_manage_companies`.
  */
 import { lazy, Suspense, useMemo, useState } from "react";
@@ -871,37 +871,50 @@ function TabFallback() {
 }
 
 // ─── Wrapper principale con tabs ──────────────────────────────────────────
+const AdminCrmTasks = lazy(() => import("./AdminCrmTasks"));
+
 export default function AdminAttivita() {
   const { permissions } = useSuperAdminPermissions();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get("tab") === "tutte" ? "tutte" : searchParams.get("tab") === "dashboard" ? "dashboard" : "oggi";
+  const crm = permissions.super_admin;
+  const requested = searchParams.get("tab");
+  const activeTab = requested === "tutte" || requested === "dashboard" || requested === "oggi"
+    ? requested : crm ? (requested === "regia" ? "regia" : "crm") : "oggi";
 
   if (!permissions.can_manage_companies) return <AccessDenied />;
 
   const handleTabChange = (value: string) => {
-    const next = value as "dashboard" | "tutte" | "oggi";
-    // Sincronizza URL — utile per deep-link e browser back/forward
-    const newParams = new URLSearchParams(searchParams);
-    if (next === "oggi") newParams.delete("tab");
-    else newParams.set("tab", next);
-    setSearchParams(newParams);
+    const next = new URLSearchParams();
+    next.set("tab", value);
+    const company = searchParams.get("company");
+    if (company && value === "tutte") next.set("company", company);
+    setSearchParams(next);
   };
 
   return (
     <div className="space-y-4 sm:space-y-6 p-3 sm:p-6">
       <AdminAttivitaHeader />
       <Tabs value={activeTab} onValueChange={handleTabChange}>
-        <TabsList className="grid w-full max-w-full sm:max-w-md grid-cols-3 h-auto">
-          <TabsTrigger value="oggi">Oggi</TabsTrigger>
+        <TabsList className="flex h-auto w-fit max-w-full flex-wrap justify-start gap-1">
+          {crm && <TabsTrigger value="crm">Le mie attività</TabsTrigger>}
+          {crm && <TabsTrigger value="regia">Regia CRM</TabsTrigger>}
+          <TabsTrigger value="oggi">{crm ? "Oggi assistenza" : "Oggi"}</TabsTrigger>
           <TabsTrigger value="dashboard" className="gap-1.5 text-xs sm:text-sm py-2">
             <LayoutDashboard className="h-4 w-4" />
-            <span>Dashboard</span>
+            <span>{crm ? "Dashboard assistenza" : "Dashboard"}</span>
           </TabsTrigger>
-          <TabsTrigger value="tutte" aria-label="Tutte le attività" className="gap-1.5 text-xs sm:text-sm py-2">
+          <TabsTrigger value="tutte" aria-label={crm ? "Tutte le attività di assistenza" : "Tutte le attività"} className="gap-1.5 text-xs sm:text-sm py-2">
             <ListChecks className="h-4 w-4" />
-            <span className="truncate"><span className="hidden sm:inline">Tutte le </span>attività</span>
+            <span className="truncate">{crm ? "Tutta l’assistenza" : "Tutte le attività"}</span>
           </TabsTrigger>
         </TabsList>
+        {crm && (activeTab === "crm" || activeTab === "regia") && (
+          <TabsContent value={activeTab} className="mt-3">
+            <Suspense fallback={<TabFallback />}>
+              <AdminCrmTasks regia={activeTab === "regia"} />
+            </Suspense>
+          </TabsContent>
+        )}
         <TabsContent value="oggi" className="mt-6"><TodayTasks /></TabsContent>
         <TabsContent value="dashboard" className="mt-6">
           <AttivitaDashboardTab />

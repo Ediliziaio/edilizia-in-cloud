@@ -810,7 +810,7 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
             className="text-xs text-primary hover:underline flex items-center gap-1"
             onClick={() => {
               onOpenChange(false);
-              navigate("/azienda/impostazioni/campi-personalizzati");
+              navigate(isPlatformCrm ? "/admin/impostazioni/campi-personalizzati" : "/azienda/impostazioni/campi-personalizzati");
             }}
           >
             <Settings2 className="h-3.5 w-3.5" />

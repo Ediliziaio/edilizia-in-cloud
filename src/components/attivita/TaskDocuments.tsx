@@ -1,3 +1,4 @@
+import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -18,6 +19,8 @@ const routes = [
 ] as const;
 function useRoutes() {
   const p = usePermissions();
+  const { effectiveCompany } = useAuth();
+  if (effectiveCompany?.id === PLATFORM_ADMIN_COMPANY_ID) return [];
   return routes.filter((r) => !p.isLoading && (p.isAdmin || p[r[3]]));
 }
 const docs = z.array(
@@ -324,7 +327,7 @@ export function RelatedTasks({
           <Link
             className="block rounded p-2 hover:bg-muted"
             key={t.id}
-            to={"/azienda/attivita?vista=progetti&commenti=" + t.id}
+            to={(company === PLATFORM_ADMIN_COMPANY_ID ? "/admin/attivita" : "/azienda/attivita") + "?vista=progetti&commenti=" + t.id}
           >
             {t.title} · {t.status.replaceAll("_", " ")}
           </Link>
@@ -385,7 +388,7 @@ export function TaskHistory({ company, id }: { company: string; id: string }) {
       {current && (
         <Link
           className="font-medium text-primary underline"
-          to={"/azienda/attivita?vista=progetti&progetto=internal:" + current}
+          to={(company === PLATFORM_ADMIN_COMPANY_ID ? "/admin/attivita" : "/azienda/attivita") + "?vista=progetti&progetto=internal:" + current}
         >
           {project(current)}
         </Link>
