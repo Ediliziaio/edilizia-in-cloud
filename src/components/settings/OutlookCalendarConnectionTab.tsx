@@ -1,3 +1,4 @@
+import { CalendarBrand } from "@/components/integrations/CalendarBrand";
 /**
  * OutlookCalendarConnectionTab — UI tab per collegare Outlook Calendar (Microsoft 365)
  *
@@ -20,7 +21,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { CheckCircle2, AlertTriangle, RefreshCw, Trash2, CalendarDays } from "lucide-react";
+import { CheckCircle2, AlertTriangle, RefreshCw, Trash2 } from "lucide-react";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 type OutlookConnection = {
@@ -103,7 +104,7 @@ export default function OutlookCalendarConnectionTab() {
 
   const syncedIds = useMemo(
     () => new Set(Array.isArray(connection?.synced_calendar_ids) ? connection.synced_calendar_ids : []),
-    [connection?.synced_calendar_ids],
+    [connection],
   );
 
   // ── OAuth popup ───────────────────────────────────────────────────────────
@@ -114,6 +115,30 @@ export default function OutlookCalendarConnectionTab() {
     popupRef.current = null;
     setConnecting(false);
   }, []);
+
+  // ── Sync ──────────────────────────────────────────────────────────────────
+  const syncMutation = useMutation({
+    mutationFn: async () => {
+      setSyncing(true);
+      const { data, error } = await supabase.functions.invoke("outlook-calendar-sync", {
+        body: { companyId },
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (data) => {
+      toast.success(t("Sincronizzazione completata: {n} eventi", { n: data?.synced ?? 0 }));
+      void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
+      queryClient.invalidateQueries({ queryKey: ["outlook-calendar-connection"] });
+      setSyncing(false);
+    },
+    onError: (e: Error) => {
+      toast.error(t("Errore sync: {message}", { message: String(e.message ?? "") }));
+      setSyncing(false);
+    },
+  });
+
+  const syncAfterConnect = syncMutation.mutate;
 
   useEffect(() => () => cleanupPopup(), [cleanupPopup]);
 
@@ -130,7 +155,7 @@ export default function OutlookCalendarConnectionTab() {
         queryClient.invalidateQueries({ queryKey: ["outlook-calendar-connection"] });
         // Prima sync subito: senza, dopo il collegamento il calendario restava
         // vuoto finche' qualcuno non premeva "Sincronizza".
-        setAutoSyncDopoCollegamento(true);
+        syncAfterConnect();
       } else {
         toast.error(t("Errore OAuth: {message}", { message: data.message ?? t("sconosciuto") }));
       }
@@ -138,7 +163,7 @@ export default function OutlookCalendarConnectionTab() {
     };
     window.addEventListener("message", handler);
     return () => window.removeEventListener("message", handler);
-  }, [cleanupPopup, queryClient, t]);
+  }, [cleanupPopup, queryClient, syncAfterConnect, t]);
 
   const handleConnect = useCallback(async () => {
     if (!userId) return;
@@ -169,37 +194,6 @@ export default function OutlookCalendarConnectionTab() {
       setConnecting(false);
     }
   }, [userId, companyId, getAccessToken, cleanupPopup, refetchConnection, t]);
-
-  const [autoSyncDopoCollegamento, setAutoSyncDopoCollegamento] = useState(false);
-
-  // ── Sync ──────────────────────────────────────────────────────────────────
-  const syncMutation = useMutation({
-    mutationFn: async () => {
-      setSyncing(true);
-      const { data, error } = await supabase.functions.invoke("outlook-calendar-sync", {
-        body: { companyId },
-      });
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: (data) => {
-      toast.success(t("Sincronizzazione completata: {n} eventi", { n: data?.synced ?? 0 }));
-      void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
-      queryClient.invalidateQueries({ queryKey: ["outlook-calendar-connection"] });
-      setSyncing(false);
-    },
-    onError: (e: Error) => {
-      toast.error(t("Errore sync: {message}", { message: String(e.message ?? "") }));
-      setSyncing(false);
-    },
-  });
-
-  useEffect(() => {
-    if (!autoSyncDopoCollegamento) return;
-    setAutoSyncDopoCollegamento(false);
-    syncMutation.mutate();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoSyncDopoCollegamento]);
 
   // ── Toggle calendar in synced list ────────────────────────────────────────
   const toggleSyncedMutation = useMutation({
@@ -247,18 +241,18 @@ export default function OutlookCalendarConnectionTab() {
   const lastSyncText = useMemo(() => {
     if (!connection?.last_sync_at) return null;
     return new Date(connection.last_sync_at).toLocaleString(intlCampo(), { dateStyle: "short", timeStyle: "short" });
-  }, [connection?.last_sync_at]);
+  }, [connection]);
 
   if (!userId || !companyId) return null;
 
   return (
     <>
-      <Card className="border-l-4 border-l-[#0078D4]">
+      <Card>
         <CardHeader>
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50">
-                <CalendarDays className="h-5 w-5 text-[#0078D4]" />
+                <CalendarBrand provider="outlook" />
               </div>
               <div>
                 <CardTitle className="text-base">{t("Outlook Calendar (Microsoft 365)")}</CardTitle>

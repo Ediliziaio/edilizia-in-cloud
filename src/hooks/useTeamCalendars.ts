@@ -9,6 +9,7 @@ export interface TeamAccount {
   provider: "google" | "apple" | "outlook";
   account: string | null;
   status: string;
+  history?: {at:string; status:"ok"|"error"|"in_progress"}[] | null;
   last_sync_at: string | null;
 }
 export interface TeamOverview {
@@ -19,6 +20,7 @@ export interface TeamOverview {
     id: string;
     name: string;
     owner_id: string;
+    calendar_type?: string;
     external_connection_id: string | null;
     external_calendar_name: string | null;
     external_calendar_id: string | null;

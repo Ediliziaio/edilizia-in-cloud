@@ -1,3 +1,4 @@
+import { preview, syncHistory } from "./checks.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getPlatformSetting } from "../_shared/getPlatformSetting.ts";
 import { getCorsHeaders } from "../_shared/headers.ts";
@@ -22,6 +23,12 @@ export async function teamCalendar(
   );
   if (error || allowed !== true) {
     return reply({ error: "Accesso non disponibile" }, 403);
+  }
+  if (body.action === "team-preview") {
+    const result = await preview(admin, company, body.calendarId, body.date);
+    return result
+      ? reply(result)
+      : reply({ error: "Disponibilità non verificabile" }, 400);
   }
   const [two, all] = await Promise.all(
     [
@@ -49,7 +56,7 @@ export async function teamCalendar(
         "user_id,sync_enabled,sync_direction,updated_at",
       ).eq("company_id", company),
       admin.from("marketing_calendars").select(
-        "id,name,owner_id,external_connection_id,external_calendar_id,external_calendar_name,is_active",
+        "id,name,calendar_type,owner_id,external_connection_id,external_calendar_id,external_calendar_name,is_active",
       ).eq("company_id", company),
       admin.from("external_teams").select(
         "google_connection_id,google_calendar_id",
@@ -58,9 +65,21 @@ export async function teamCalendar(
     if ([g, a, o, s, p, m, t].some((r) => r.error)) {
       return reply({ error: "Lettura incompleta" }, 502);
     }
+    const history = g.data?.length
+      ? await admin.from("google_calendar_sync_log").select(
+        "started_at,results",
+      ).order("started_at", { ascending: false }).limit(12)
+      : null;
     const accounts = [g, a, o].flatMap((res, i) =>
       (res.data ?? []).map((row) => ({
         ...row as unknown as { user_id: string },
+        history: i === 0 && history?.data
+          ? syncHistory(
+            history.data,
+            company,
+            (row as unknown as { user_id: string }).user_id,
+          )
+          : null,
         provider: ["google", "apple", "outlook"][i],
       }))
     );
@@ -148,7 +167,10 @@ export async function teamCalendar(
     importa: importAll,
   });
   if (result.error?.code === "PT409") {
-    return reply({ error: "Preferenze modificate da un altro utente", conflict: true }, 409);
+    return reply({
+      error: "Preferenze modificate da un altro utente",
+      conflict: true,
+    }, 409);
   }
   if (result.error) {
     return reply(

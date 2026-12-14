@@ -1,3 +1,4 @@
+import { CalendarBrand } from "@/components/integrations/CalendarBrand";
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -246,7 +247,7 @@ export default function AppleCalendarConnectionTab() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{t("Apple Calendar (iCloud)")}</CardTitle>
+          <CardTitle className="flex items-center gap-3 text-base"><CalendarBrand provider="apple"/>{t("Apple Calendar (iCloud)")}</CardTitle>
           <CardDescription>{t("Controllo lo stato del collegamento Apple Calendar...")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -261,7 +262,7 @@ export default function AppleCalendarConnectionTab() {
     return (
       <Card className="border-destructive/30">
         <CardHeader>
-          <CardTitle>{t("Apple Calendar (iCloud)")}</CardTitle>
+          <CardTitle className="flex items-center gap-3 text-base"><CalendarBrand provider="apple"/>{t("Apple Calendar (iCloud)")}</CardTitle>
           <CardDescription>{t("Non riesco a controllare Apple Calendar in questo momento.")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -283,7 +284,7 @@ export default function AppleCalendarConnectionTab() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{t("Apple Calendar (iCloud)")}</CardTitle>
+          <CardTitle className="flex items-center gap-3 text-base"><CalendarBrand provider="apple"/>{t("Apple Calendar (iCloud)")}</CardTitle>
           <CardDescription>
             {t("Collega Apple Calendar tramite CalDAV per sincronizzare gli appuntamenti e bloccare gli slot occupati.")}
           </CardDescription>
@@ -377,7 +378,7 @@ export default function AppleCalendarConnectionTab() {
       {/* Connected account card */}
       <Card>
         <CardHeader>
-          <CardTitle>{t("Apple Calendar (iCloud)")}</CardTitle>
+          <CardTitle className="flex items-center gap-3 text-base"><CalendarBrand provider="apple"/>{t("Apple Calendar (iCloud)")}</CardTitle>
           <CardDescription>{t("Il tuo account Apple Calendar è collegato via CalDAV.")}</CardDescription>
         </CardHeader>
         <CardContent>

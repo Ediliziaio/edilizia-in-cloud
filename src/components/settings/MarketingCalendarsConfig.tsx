@@ -1,3 +1,4 @@
+import { CalendarBrand } from "@/components/integrations/CalendarBrand";
 import { TeamCalendars } from "@/components/integrations/TeamCalendars";
 import { cn } from "@/lib/utils";
 import { useCommercialCapabilities } from "@/hooks/useCommercialAccess";
@@ -30,7 +31,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Plus, Search, Pencil, Trash2, CalendarDays, Link2, Clock, Route, Copy, AlertTriangle, ExternalLink, Code2, Share2, Video, Loader2 } from "lucide-react";
+import { ChevronDown, Plus, Search, Pencil, Trash2, CalendarDays, Link2, Clock, Route, Copy, AlertTriangle, ExternalLink, Code2, Share2, Video, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import CalendarDialog, { type CalendarFormData } from "./CalendarDialog";
 import GoogleCalendarConnectionTab from "./GoogleCalendarConnectionTab";
@@ -988,7 +989,7 @@ export default function MarketingCalendarsConfig() {
                             onClick={() => { setEditingCalendar(cal); setDialogOpen(true); }}
                           >
                             <span className="flex items-center gap-1.5 text-sm">
-                              <CalendarDays className="h-3.5 w-3.5 shrink-0 text-primary" />
+                              {cal.external_provider ? <CalendarBrand provider={cal.external_provider} className="size-4" /> : <CalendarDays className="h-4 w-4" />}
                               <span className="truncate">{cal.external_calendar_name || t("Collegato")}</span>
                             </span>
                             <span className="mt-0.5 block truncate text-xs text-muted-foreground">
@@ -1277,25 +1278,30 @@ export default function MarketingCalendarsConfig() {
         </TabsContent>
 
         {/* TAB: COLLEGAMENTI */}
-        {/* 09/09/2026 — Erano quattro riquadri di fila senza gerarchia: i primi
-            tre sono il TUO account (valgono solo per te), il quarto e' la vista
-            di squadra. Chi apriva la pagina non capiva se stesse guardando le
-            proprie connessioni o quelle di tutti. */}
-        <TabsContent value="connections" className="space-y-8">
+        <TabsContent value="connections" className="space-y-5">
           <section className="space-y-3">
             <h2 className="text-sm font-semibold">{t("Tutta l'azienda")}</h2>
-            {canManageCalendars ? <TeamCalendars canEdit={canConfigureCalendar} edit={id => {
+            {canManageCalendars ? <TeamCalendars hours={id=>handleTabChange("availability",id)} canEdit={canConfigureCalendar} edit={id => {
               const cal = calendars.find(c => c.id === id);
               if (cal) { setWizardCreate(false); setEditingCalendar(cal); setDialogOpen(true); }
             }}/> : <CompanyCalendarsOverview />}
           </section>
-          <details className="rounded-lg border p-4" open={!canManageCalendars}>
-            <summary className="cursor-pointer text-sm font-semibold">{t("Il tuo account")}</summary>
-            <div className="mt-4 space-y-3">
-              <GoogleCalendarConnectionTab />
-              <OutlookCalendarConnectionTab />
-              <AppleCalendarConnectionTab />
-            </div>
+          <details className="group rounded-lg border bg-card" open={!canManageCalendars}>
+            <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg px-4 py-3 hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+              <span className="mr-auto text-sm font-semibold">{t("Il tuo account")}</span>
+              <span className="flex items-center gap-3 group-open:hidden">
+                {(["google","outlook","apple"] as const).map(provider=><CalendarBrand key={provider} provider={provider} className="size-5"/>)}
+              </span>
+              <ChevronDown aria-hidden className="size-4 text-muted-foreground group-open:rotate-180"/>
+            </summary>
+            <Tabs defaultValue="google" className="space-y-3 border-t p-3">
+              <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 sm:w-fit">
+                {(["google","outlook","apple"] as const).map(provider=><TabsTrigger key={provider} value={provider} className="gap-2 py-2"><CalendarBrand provider={provider} className="size-4"/>{PROVIDER_NOME[provider]}</TabsTrigger>)}
+              </TabsList>
+              <TabsContent forceMount value="google" className="data-[state=inactive]:hidden"><GoogleCalendarConnectionTab /></TabsContent>
+              <TabsContent forceMount value="outlook" className="data-[state=inactive]:hidden"><OutlookCalendarConnectionTab /></TabsContent>
+              <TabsContent forceMount value="apple" className="data-[state=inactive]:hidden"><AppleCalendarConnectionTab /></TabsContent>
+            </Tabs>
           </details>
         </TabsContent>
       </Tabs>

@@ -1,3 +1,4 @@
+import { CalendarBrand } from "@/components/integrations/CalendarBrand";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -352,21 +353,14 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
   if (!isConnected) {
     return (
       <Card>
-        <CardHeader>
-          <CardTitle>{t("Calendari collegati")}</CardTitle>
-          <CardDescription>{perLavori ? t("Collega l’account aziendale, poi scegli i calendari per le squadre e per tutte le pose.") : t("Collega Google Calendar per sincronizzare appuntamenti e bloccare slot occupati.")}</CardDescription>
+        <CardHeader className="flex flex-row flex-wrap items-center gap-4 space-y-0">
+          <CalendarBrand provider="google" className="size-8" />
+          <div className="min-w-48 flex-1 space-y-1">
+            <CardTitle className="text-base">{t("Google Calendar")}</CardTitle>
+            <CardDescription>{perLavori ? t("Collega l’account aziendale, poi scegli i calendari per le squadre e per tutte le pose.") : t("Collega Google Calendar per sincronizzare appuntamenti e bloccare slot occupati.")}</CardDescription>
+          </div>
+          <Button onClick={handleConnect} className="gap-2"><Plus className="size-4"/>{t("Collega account Google")}</Button>
         </CardHeader>
-        <CardContent className={`flex flex-col items-center justify-center text-center ${perLavori ? "py-6" : "py-12"}`}>
-          <CalendarDays className={`${perLavori ? "h-8 w-8 mb-3" : "h-12 w-12 mb-4"} text-muted-foreground`} />
-          <h3 className="text-lg font-medium mb-2">{t("Nessun calendario collegato")}</h3>
-          <p className="text-sm text-muted-foreground max-w-sm mb-6">
-            {perLavori ? t("Dopo il collegamento, torna nella scheda Squadre per associare il calendario di ogni squadra.") : t("Collega il tuo account Google Calendar per vedere gli slot occupati e sincronizzare gli appuntamenti.")}
-          </p>
-          <Button onClick={handleConnect} className="gap-2">
-            <Plus className="h-4 w-4" />
-            {perLavori ? t("Collega account Google") : t("Aggiungi nuovo")}
-          </Button>
-        </CardContent>
       </Card>
     );
   }
@@ -388,7 +382,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
           <div className="flex items-center justify-between p-3 rounded-lg border bg-muted/30">
             <div className="flex items-center gap-3">
               <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                <CalendarDays className="h-5 w-5 text-primary" />
+                <CalendarBrand provider="google"/>
               </div>
               <div>
                 <div className="flex items-center gap-2">

@@ -116,3 +116,46 @@ it("separa responsabile e titolare, gestisce i conflitti e non scrive prima di S
     })
   );
 });
+
+it("simula senza creare eventi e cancella il risultato al cambio giorno", async () => {
+  invoke.mockImplementation((_, { body }) =>
+    Promise.resolve({
+      data: body.action === "team-preview" ? { slots: ["10:00"] } : {
+        accounts: [],
+        settings: [],
+        prefs: [],
+        teams: [],
+        people: [],
+        calendars: [{
+          id: "a",
+          name: "Sede",
+          owner_id: "u",
+          is_active: true,
+        }],
+      },
+    })
+  );
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <TeamCalendars />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+  fireEvent.click(await screen.findByText("Simula prenotazione"));
+  fireEvent.change(screen.getByLabelText(/Ora di Roma/), {
+    target: { value: "11:00" },
+  });
+  fireEvent.click(screen.getByText("Verifica orari"));
+  expect(await screen.findByText(/Orario non disponibile/)).toBeVisible();
+  fireEvent.change(screen.getByLabelText(/Ora di Roma/), {
+    target: { value: "10:00" },
+  });
+  expect(screen.getByText("Orario disponibile")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Giorno"), { target: { value: "" } });
+  expect(screen.queryByText("Orario disponibile")).toBeNull();
+  expect(invoke.mock.calls.map((c) => c[1].body.action)).toEqual([
+    "team-overview",
+    "team-preview",
+  ]);
+});

@@ -1,3 +1,4 @@
+import { CalendarBrand } from "@/components/integrations/CalendarBrand";
 /**
  * «Dove finiscono gli appuntamenti di questo calendario»: prima l'account, poi
  * il calendario dentro quell'account.
@@ -111,7 +112,7 @@ export function CalendarioEsternoPicker({
               {caselle.map((c) => (
                 <SelectItem key={c.connectionId} value={c.connectionId}>
                   <span className="flex items-center gap-2">
-                    <span className="rounded bg-muted px-1 text-[10px] font-medium uppercase">{PROVIDER_LABEL[c.provider]}</span>
+                    <CalendarBrand provider={c.provider} className="size-4"/><span className="text-xs text-muted-foreground">{PROVIDER_LABEL[c.provider]}</span>
                     {c.email}
                     {c.status !== "connected" && <span className="text-[10px] text-amber-700">{t("· da ricollegare")}</span>}
                     {!PROVIDER_SCRIVE_APPUNTAMENTI[c.provider] && <span className="text-[10px] text-muted-foreground">{t("· solo lettura")}</span>}

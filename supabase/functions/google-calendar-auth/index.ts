@@ -667,6 +667,7 @@ Deno.serve(async (req) => {
     }
 
     switch (action) {
+      case "team-preview":
       case "team-overview":
       case "team-save":
         return await teamCalendar(req,admin,userId,companyId,body,id=>handleListCalendars(req,userId,companyId,id));
