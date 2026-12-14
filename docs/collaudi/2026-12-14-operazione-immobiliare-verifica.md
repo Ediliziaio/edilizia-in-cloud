@@ -95,3 +95,16 @@ Nel caso base il riparto ipotizzato dopo i rimborsi è 225.000 € all'impresa e
 Verificati nel browser i quattro scenari e l'apertura dei movimenti. Corretto nel gestionale l'avviso di scadenza per un prestito già estinto. Il test di regressione mantiene l'avviso con un euro ancora da rimborsare.
 
 Verifica finale locale superata con 1.484 test in 93 file, TypeScript mirato, ESLint sui file modificati e build Rolldown con timeout CSS temporaneamente esteso. Restano avvisi sulle dimensioni dei bundle e sulla navigazione tra documenti in jsdom.
+
+## Persistenza dello scenario base e protezione dai doppi invii
+
+Eseguire `node scripts/test-operazione-immobiliare.mjs` con l'immagine PostgreSQL indicata nello script già disponibile. Il contenitore senza rete usa dati sintetici e viene eliminato a fine prova. Ogni comando SQL usa una connessione nuova. Lo schema è limitato alle dipendenze del collaudo, con identità e permessi di base simulati.
+
+- Piano economico di cinque voci. Due richieste restituiscono la stessa bozza. Dopo l'approvazione il database respinge il cambio dell'importo. La differenza fra ricavi e costi è 300.000 €.
+- Le policy su fonti e movimenti filtrano l'altra azienda per il ruolo di prova. Il trigger respinge gli interessi a favore di un socio a capitale. La ripetizione del versamento con lo stesso identificativo incontra il vincolo di unicità.
+- Un ordine da 260.000 €, due consegne e due fatture da 130.000 €. Residuo dopo ogni fattura rispettivamente 130.000 € e zero. Ordini, DDT, fatture e uscite sono inseriti via SQL. Il test non esegue importazione SDI, contabilizzazione automatica o invii.
+- Le funzioni di vendita registrano quattro appartamenti e sei incassi anche ripetendo il rogito. La prima nota delle vendite ammonta a 893.200 € con IVA ipotetica del 10%. Per confrontare con il piano si usano gli 812.000 € netti, meno 500.000 € di spese e 312.000 € netti in uscita dai nove movimenti di finanziamento e riparto. Risultato zero prima delle imposte. Questa quadratura non certifica il saldo bancario o la liquidazione IVA.
+
+Il modulo Nuovo movimento mantiene lo stesso UUID finché resta aperto. In caso di conflitto il client rilegge la riga nell'azienda e nell'operazione correnti. Accetta la ripetizione solo a parità di tutti i campi e segnala eventuali differenze senza sovrascrivere. Riaprire il modulo crea una nuova operazione, anche se data e importo coincidono. In caso di dubbio dopo un ricaricamento controllare il registro. Nessuna nuova migrazione.
+
+Verifiche superate in questa fase con PostgreSQL 17 isolato, 176 test mirati in 9 file (inclusi modulo e salvataggio con client simulato), TypeScript mirato, ESLint e build locale Rolldown con timeout CSS temporaneamente esteso.
