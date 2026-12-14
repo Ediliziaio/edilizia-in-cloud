@@ -75,7 +75,7 @@ export function OrdineCapitoli({ ordine, pagine, onOrdine, onPagine, campoFoto, 
     salvaOrdine(nuovo);
   };
   const duplica = (pagina: PaginaLibera, i: number) => {
-    const id = Math.random().toString(36).slice(2, 10);
+    const id = crypto.randomUUID().slice(0, 8);
     const copia = { ...pagina, id, titolo: pagina.titolo + " · " + t("Copia") };
     const ordineNuovo = [...elenco];
     ordineNuovo.splice(i+1, 0, {chiave:chiaveLibera(id),visibile:elenco[i].visibile});
@@ -90,7 +90,7 @@ export function OrdineCapitoli({ ordine, pagine, onOrdine, onPagine, campoFoto, 
   };
 
   const aggiungiPagina = (contenuto?: Omit<PaginaLibera,"id">) => {
-    const id = Math.random().toString(36).slice(2, 10);
+    const id = crypto.randomUUID().slice(0, 8);
     const nuova: PaginaLibera = { id, occhiello: null, titolo: "La nostra *qualità*.", testoHtml: null, fotoUrl: null, didascalia: null, ...contenuto };
     const pagineNuove = [...libere, nuova];
     onPagine(pagineNuove);

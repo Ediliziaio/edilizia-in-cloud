@@ -36,13 +36,14 @@ export function RitaglioFotoStudio({
     [zoom, setZoom] = useState(1);
   const [error, setError] = useState(false),
     [busy, setBusy] = useState(false),
-    [ready, setReady] = useState(false);
+    [rendered, setRendered] = useState<{src:string;ratio:number;x:number;y:number;zoom:number} | null>(null);
+  const ready = rendered?.src === src && rendered.ratio === ratio && rendered.x === x && rendered.y === y && rendered.zoom === zoom;
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (!open) return;
     const image = new Image();
     let alive = true;
-    setReady(false);
+
     image.onload = () => {
       if (!alive || !ref.current) return;
       const { left, top, width, height } = areaRitaglio(
@@ -63,7 +64,7 @@ export function RitaglioFotoStudio({
         return;
       }
       ctx.drawImage(image, left, top, width, height, 0, 0, c.width, c.height);
-      setReady(true);
+      setRendered({src,ratio,x,y,zoom});
     };
     image.onerror = () => {
       if (alive) setError(true);
@@ -106,6 +107,7 @@ export function RitaglioFotoStudio({
         className="text-xs font-medium text-teal-800 underline"
         disabled={disabled}
         onClick={() => {
+          setRendered(null);
           setOpen(true);
           setError(false);
         }}

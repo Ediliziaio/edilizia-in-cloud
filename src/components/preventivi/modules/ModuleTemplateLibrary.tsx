@@ -206,6 +206,7 @@ export default function ModuleTemplateLibrary({
   const companyId = useEffectiveCompanyId();
   const raccolta=useRaccoltaStudio(companyId);
   const [mostraOfferte, setMostraOfferte] = useState(false);
+  const [compatto, setCompatto] = useState(false);
   const [filtro,setFiltro]=useState("Tutti");
   const company = useCompanyAnagraficaForTemplate();
   const permessi = usePermissions();
@@ -472,6 +473,11 @@ export default function ModuleTemplateLibrary({
                 ? t("Scegli l’intervento: ogni modello ha testi, immagini e pagine dedicati. Personalizza i contenuti e controlla l’anteprima PDF.")
                 : t("{modelli} modelli in {aree} aree. Trova l’intervento, adatta i contenuti alla tua azienda e verifica l’anteprima.", { modelli: DOCUMENT_MODULE_COUNT, aree: SALES_AREAS.length })}
             </p>
+            {!area && (
+              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                {t("Gli interruttori «Area nel menu Nuovo preventivo» decidono quali preventivi compaiono ai tuoi colleghi.")}
+              </p>
+            )}
           </div>
           {!area && companyId && canEdit && permessi.canEditPreventivi && permessi.canViewMargins && permessi.canViewCosts && <CombinaInterventi />}
           {area && (
@@ -495,15 +501,13 @@ export default function ModuleTemplateLibrary({
         <summary className="cursor-pointer font-medium">{t("Offerta singola o tre offerte")}</summary>
         {mostraOfferte && <div className="mt-3 grid gap-2 lg:grid-cols-2">{(["sr","fv"] as const).map(s=><PreferenzaOfferte key={companyId+s} companyId={companyId} settore={s} canEdit={canEdit}/>)}</div>}
       </details>}
-      {!area&&<details className="rounded-xl border bg-white px-4 py-3 text-sm">
-        <summary className="cursor-pointer font-medium">{t("Gestisci settori attivi")}</summary>
-        <p className="my-3 text-xs text-muted-foreground">{t("Scegli quali settori mostrare ai colleghi nel menu Nuovo preventivo.")}</p>
-        <div className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
-          {SALES_AREAS.filter(a=>a.id!=="facciate").map(a=><label key={a.id} className="flex min-h-12 items-center justify-between gap-3 border-t py-2 text-xs">
-            {a.title}<Switch aria-label={a.title} checked={isAreaVisibile(a)} disabled={!canEdit||!companyId||isLoading||isSaving} aria-describedby={spiegaSolaLettura} onCheckedChange={v=>setAreaVisibile(a,v)}/>
-          </label>)}
-        </div>
-      </details>}
+      {!area && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-100 bg-sky-50/60 px-4 py-3 text-xs text-sky-950">
+        <p>{t("Il modello dell'area resta invariato.")}</p>
+        <Button type="button" size="sm" variant="outline" aria-pressed={compatto}
+          onClick={() => { setFiltro("Tutti"); setQuery(""); setCompatto(v => !v); }}>
+          {t("Gestisci settori attivi")}
+        </Button>
+      </div>}
       {raccolta.error&&<p role="alert">{t("Preferenze disponibili solo fino alla chiusura di questa pagina.")}</p>}
       {sincronia.errore && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
@@ -589,13 +593,13 @@ export default function ModuleTemplateLibrary({
                 onClick={() => navigate(a)}
                 aria-label={t("Apri area {area}", { area: a.title })}
               >
-                <img
+                {!compatto && <img
                   src={settore(a.id) ? `/quote-picker/area-${a.id}.webp` : a.id === "sport" ? sportPhoto(19) : `/module-art/${a.id}-thumb.jpg`}
                   alt=""
                   loading="lazy"
                   className="h-36 w-full object-cover"
-                />
-                <div className="p-5">
+                />}
+                <div className={compatto ? "px-5 py-2" : "p-5"}>
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-lg font-semibold">{a.title}</h3>
                     <span className="rounded-full bg-slate-100 px-2 py-1 text-xs">
@@ -614,6 +618,26 @@ export default function ModuleTemplateLibrary({
                   </span>
                 </div>
               </button>
+              {a.id !== "facciate" && (
+                <div className="flex items-center justify-between gap-2 border-t px-5 py-1">
+                  {/* L'etichetta è alta quanto un dito: l'interruttore da solo è alto 24 px. */}
+                  <label
+                    htmlFor={`area-active-${a.id}`}
+                    className="flex min-h-11 flex-1 cursor-pointer items-center text-xs text-muted-foreground"
+                  >
+                    {t("Area nel menu Nuovo preventivo")}
+                  </label>
+                  <Switch
+                    id={`area-active-${a.id}`}
+                    checked={isAreaVisibile(a)}
+                    disabled={!canEdit || !companyId || isLoading || isSaving}
+                    aria-describedby={spiegaSolaLettura}
+                    onCheckedChange={(v) =>
+                      setAreaVisibile(a, v)
+                    }
+                  />
+                </div>
+              )}
             </article>
           ))}
         </div>

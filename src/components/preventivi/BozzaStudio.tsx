@@ -50,10 +50,23 @@ export function BozzaStudio<T extends object>({
   });
   const [warning, setWarning] = useState(false);
   const [saved, setSaved] = useState(false);
-  const history = useRef([value]);
-  const position = useRef(0);
-  const last = useRef(0);
-  const moving = useRef(false);
+  const [history, setHistory] = useState({ items: [value], index: 0, current: value, grouping: false });
+  // Registra la modifica insieme al valore mostrato. Annulla e Ripeti sono
+  // disponibili anche prima del salvataggio asincrono della bozza.
+  if (value !== history.current) {
+    if (!dirty) {
+      setHistory({ items: [value], index: 0, current: value, grouping: false });
+    } else {
+      const end = history.index + (history.grouping && history.index > 0 ? 0 : 1);
+      const items = [...history.items.slice(0, end), value].slice(-25);
+      setHistory({ items, index: items.length - 1, current: value, grouping: true });
+    }
+  }
+  useEffect(() => {
+    if (!history.grouping) return;
+    const timer = setTimeout(() => setHistory(h => h === history ? { ...h, grouping: false } : h), 450);
+    return () => clearTimeout(timer);
+  }, [history]);
   const previousDirty = useRef(false);
   const pending = useRef<null | (() => void)>(null);
   useEffect(
@@ -62,40 +75,21 @@ export function BozzaStudio<T extends object>({
     },
     [],
   );
-  const [, render] = useState(0);
   useEffect(() => {
+    let active = true;
     pending.current = null;
     if (!dirty) {
       if (previousDirty.current && key)
         try {
           sessionStorage.removeItem(key);
-          setRecovery(null);
-          setSaved(false);
-          setWarning(false);
+          queueMicrotask(() => { if (active) { setRecovery(null); setSaved(false); setWarning(false); } });
         } catch {
-          setWarning(true);
+          queueMicrotask(() => { if (active) setWarning(true); });
         }
-      if (!moving.current && history.current[position.current] !== value) {
-        history.current = [value];
-        position.current = 0;
-        last.current = 0;
-      }
-      if (previousDirty.current) render((n) => n + 1);
-    } else if (!moving.current && history.current[position.current] !== value) {
-      const now = Date.now();
-      history.current.length = position.current + 1;
-      if (last.current && now - last.current < 450 && position.current > 0)
-        history.current.pop();
-      history.current.push(value);
-      if (history.current.length > 25) history.current.shift();
-      position.current = history.current.length - 1;
-      last.current = now;
-      render((n) => n + 1);
     }
-    moving.current = false;
     previousDirty.current = dirty;
-    if (!dirty || !key || recovery) return;
-    setSaved(false);
+    if (!dirty || !key || recovery) return () => { active = false; };
+    queueMicrotask(() => { if (active) setSaved(false); });
     pending.current = () => {
       try {
         sessionStorage.setItem(
@@ -122,17 +116,17 @@ export function BozzaStudio<T extends object>({
     const timer = setTimeout(write, 350);
     window.addEventListener("pagehide", write);
     return () => {
+      active = false;
       clearTimeout(timer);
       window.removeEventListener("pagehide", write);
     };
   }, [key, value, dirty, recovery]);
   const move = (step: number) => {
-    const next = position.current + step;
-    if (!history.current[next]) return;
-    moving.current = true;
-    last.current = 0;
-    position.current = next;
-    restore(history.current[next]);
+    const index = history.index + step;
+    const next = history.items[index];
+    if (!next) return;
+    setHistory({ ...history, index, current: next, grouping: false });
+    restore(next);
   };
   const clear = () => {
     try {
@@ -148,7 +142,7 @@ export function BozzaStudio<T extends object>({
       <button
         type="button"
         className="rounded-lg border p-2 disabled:opacity-30"
-        disabled={disabled || position.current === 0}
+        disabled={disabled || history.index === 0}
         aria-label={t("Annulla ultimo intervento")}
         onClick={() => move(-1)}
       >
@@ -157,7 +151,7 @@ export function BozzaStudio<T extends object>({
       <button
         type="button"
         className="rounded-lg border p-2 disabled:opacity-30"
-        disabled={disabled || position.current >= history.current.length - 1}
+        disabled={disabled || history.index === history.items.length - 1}
         aria-label={t("Ripeti modifica")}
         onClick={() => move(1)}
       >

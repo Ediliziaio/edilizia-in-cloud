@@ -38,8 +38,10 @@ export function VerificaPagine({
   const t = useT();
   const [open, setOpen] = useState(false);
   const [mini, setMini] = useState<string[]>([]);
-  const [esito, setEsito] = useState<EsitoPagina[] | null>(null);
-  const [errore, setErrore] = useState(false);
+  const [verifica, aggiorna] = useState<{doc: DocumentoLeggibile; esito: EsitoPagina[] | null} | null>(null);
+  const corrente = pronto && doc && verifica?.doc === doc ? verifica : null;
+  const esito = corrente?.esito;
+  const errore = corrente?.esito === null;
   const [prima, setPrima] = useState<{ i: number; src: string } | null>(null);
   const [confronto, confronta] = useState(false);
   const [sezioni, setSezioni] = useState<
@@ -71,21 +73,20 @@ export function VerificaPagine({
           "canvas[data-page]",
         ),
       ];
-      setMini(canvases.map((c) => copia(c, 104)));
+      const frame = requestAnimationFrame(() => { if (attivo) setMini(canvases.map((c) => copia(c, 104))); });
+      return () => { attivo = false; cancelAnimationFrame(frame); };
     }
     return () => {
       attivo = false;
     };
   }, [open, pronto, doc, container, revision]);
   useEffect(() => {
-    setErrore(false);
-    setEsito(null);
     if (!doc || !pronto || !url) return;
     let attivo = true;
     const timer = window.setTimeout(() => {
       verificaPagine(doc, () => attivo).then(
-        (r) => { if (attivo) setEsito(r); },
-        () => { if (attivo) setErrore(true); },
+        (r) => { if (attivo) aggiorna({doc,esito:r}); },
+        () => { if (attivo) aggiorna({doc,esito:null}); },
       );
     }, 250);
     return () => {

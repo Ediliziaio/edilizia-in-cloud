@@ -333,14 +333,12 @@ export default function RistrutturazioneWizard() {
   const { data: templatePdf } = useRstTemplatePdf();
   // «Come mostrare il computo nel PDF»: le usano il passo PDF e il PDF vero a destra, quindi stanno qui.
   const [opzioniPdf, setOpzioniPdf] = useState<OpzioniPdfComputo>(OPZIONI_PDF_DI_SERIE);
-  const datiAnteprima = useMemo(
-    () => anteprimaComputo(vociAnteprima, { ...(detail?.progetto ?? {}), ...form }, calcoliRst, {
+  const titoloModello = model?.title ?? null;
+  const datiAnteprima = anteprimaComputo(vociAnteprima, { ...(detail?.progetto ?? {}), ...form }, calcoliRst, {
       emittente: templatePdf?.ragione_sociale ?? effectiveCompany?.name ?? null,
-      titolo: model?.title ?? null,
+      titolo: titoloModello,
       ivaDefault: IVA_PREDEFINITA_PCT,
-    }),
-    [vociAnteprima, detail?.progetto, form, templatePdf?.ragione_sociale, effectiveCompany?.name, model],
-  );
+    });
   const statoSalvataggio: StatoSalvataggio = isNew
     ? "nuovo"
     : (upsertMut.isPending || statoComputo === "salvando") ? "salvando"

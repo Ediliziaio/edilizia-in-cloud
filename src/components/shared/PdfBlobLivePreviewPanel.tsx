@@ -197,6 +197,7 @@ export function PdfBlobLivePreviewPanel({
   const [sectionStatus, setSectionStatus] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const pdfDocRef = useRef<PdfDocumentHandle | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<PdfDocumentHandle | null>(null);
   const documentUrlRef = useRef<string | null>(null);
   const renderTokenRef = useRef(0);
   const navigationTokenRef = useRef(0);
@@ -265,6 +266,7 @@ export function PdfBlobLivePreviewPanel({
         // Capture before React removes any pages from a shorter next document.
         if (containerRef.current) pendingPositionRef.current = containerRef.current.clientWidth > 0
           ? capturePosition(containerRef.current) : lastVisiblePositionRef.current;
+        setPreviewDoc(doc as PdfDocumentHandle);
         setPageCount(doc.numPages);
         setRenderNonce((value) => value + 1);
       } catch (err) {
@@ -488,7 +490,7 @@ export function PdfBlobLivePreviewPanel({
       </div>
       {sectionStatus && (activeDestination || edileEditorDestinations(activeSection).length > 0) && <p role="status" className="shrink-0 border-b px-3 py-1 text-[10px] text-muted-foreground">{sectionStatus}</p>}
       </ComandiDocumento>
-      {activeSection && <VerificaPagine url={url} container={containerRef} doc={pdfDocRef.current} pronto={previewReady}
+      {activeSection && <VerificaPagine url={url} container={containerRef} doc={previewReady ? previewDoc : null} pronto={previewReady}
         revision={layoutRevision} modo={modoVista} onModo={setModoVista}
         vai={page=>{const el=containerRef.current;if(el)restorePosition(el,{page,fraction:0,left:0,top:0},pageCount,pageInset);}}/>}
       <div data-confronto-superficie={affiancato ? true : undefined} data-pdf-page-inset={fitWholePage ? pageInset : undefined}

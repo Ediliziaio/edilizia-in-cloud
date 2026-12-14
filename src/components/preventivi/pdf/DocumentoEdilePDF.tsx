@@ -1427,16 +1427,17 @@ function CapitoloBlocco({
 export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
   const { modulo, totali, capitoli, opzioniComputo: oc } = dati;
   const sintetica = dati.stile !== "sobrio" && dati.vistaStudio?.presentazione === "rapida";
-  const modello = sintetica ? { ...dati.modello, blocchi: { ...dati.modello.blocchi } } : dati.modello;
+  const blocchiRapidi = { ...dati.modello.blocchi };
   if (sintetica) {
     for (const { chiave } of BLOCCHI) {
-      const b = modello.blocchi[chiave];
+      const b = blocchiRapidi[chiave];
       // Le foto caricate, i disegni esplicativi e i blocchi di sole immagini rimangono.
       if (b.voci.length && chiave !== "comeFunziona" && !tavolaDelBlocco(b)) {
-        modello.blocchi[chiave] = { ...b, foto: b.foto.filter(f => !f.diSerie) };
+        blocchiRapidi[chiave] = { ...b, foto: b.foto.filter(f => !f.diSerie) };
       }
     }
   }
+  const modello = sintetica ? { ...dati.modello, blocchi: blocchiRapidi } : dati.modello;
   const baseCapitoli = capitoli.reduce((somma,c) => somma + c.subtotale,0);
   const conQuote = dati.stile !== "sobrio" && dati.vistaStudio && dati.vistaStudio.vista !== "classico"
     && oc.mostraPrezzi && baseCapitoli > 0 && capitoli.every(c=>c.subtotale>=0)

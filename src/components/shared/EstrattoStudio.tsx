@@ -24,9 +24,7 @@ export function EstrattoStudio({
   > | null>(null);
   useEffect(() => {
     let alive = true;
-    avvisa(false);
-    imposta(null);
-    setVoci([]);
+    // Il genitore ricrea il componente a ogni cambio di URL.
     proposteEstratto(doc)
       .then((lista) => {
         if (!alive) return;

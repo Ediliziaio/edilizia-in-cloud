@@ -20,7 +20,8 @@ describe('Catalogo delle simulazioni dalla tassonomia del gestionale', () => {
   });
   it('copre esattamente tutte le aree e gli interventi senza duplicare cataloghi o identità', () => {
     expect(QUOTE_SIMULATION_AREAS).toBe(SALES_AREAS);
-    expect(QUOTE_SIMULATION_AREAS).toHaveLength(14);
+    expect(QUOTE_SIMULATION_AREAS).toHaveLength(30);
+    expect(QUOTE_SIMULATION_SCENARIOS.filter(s => s.areaId)).toHaveLength(262);
     expect(QUOTE_SIMULATION_SCENARIOS.filter(s => s.areaId)).toHaveLength(SALES_AREAS.reduce((n, a) => n + a.interventions.length, 0));
     expect(new Set(QUOTE_SIMULATION_SCENARIOS.map(s => s.id)).size).toBe(QUOTE_SIMULATION_SCENARIOS.length);
     expect(new Set(QUOTE_SIMULATION_SCENARIOS.map(s => s.label.toLocaleLowerCase('it'))).size).toBe(QUOTE_SIMULATION_SCENARIOS.length);

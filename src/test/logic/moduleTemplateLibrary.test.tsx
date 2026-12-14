@@ -12,7 +12,7 @@ import { loadLocalSerramentiTemplate, saveLocalSerramentiTemplate } from "@/lib/
 import { createFullSerramentiTemplate } from "@/lib/moduli-vendita/fullSerramentiModules";
 import { MODELLO_NON_ONLINE } from "@/lib/moduli-vendita/archivioModelli";
 import { createSerramentiModuleTemplate } from "@/lib/moduli-vendita/serramentiTemplateModules";
-const state = vi.hoisted(() => ({ canEdit: true, remoteWrite: vi.fn() }));
+const state = vi.hoisted(() => ({ canEdit: true, hidden: new Set<string>(), remoteWrite: vi.fn() }));
 interface Riga { company_id: string; chiave: string; contenuto: unknown; salvato_il: string }
 const db = vi.hoisted(() => ({
   righe: [] as Riga[],
@@ -63,7 +63,7 @@ vi.mock("@/hooks/usePermissions", () => ({
 }));
 vi.mock("@/lib/moduli-vendita", () => ({
   useModuliVisibilita: () => ({
-    isAreaVisibile: () => true,
+    isAreaVisibile: ({ id }: { id: string }) => !state.hidden.has(id),
     setAreaVisibile: state.remoteWrite,
     isSaving: false,
     isLoading: false,
@@ -85,6 +85,7 @@ beforeEach(() => {
   db.erroreLettura = null;
   db.erroreScrittura = null;
   state.canEdit = true;
+  state.hidden.clear();
   state.remoteWrite.mockReset();
 });
 afterEach(() => {
@@ -148,6 +149,21 @@ describe("libreria completa dei moduli", () => {
   it.each(SALES_AREAS.find(a => a.id === "sport")!.interventions)("apre $id nel pannello condiviso", async ({id}) => {
     mount(`&modulo=ristrutturazione&area=sport&modello=${id}&section=page_percorso`);
     expect(await screen.findByTestId(id)).toHaveTextContent("Editor Ristrutturazioni originale completo");
+    expect(state.remoteWrite).not.toHaveBeenCalled();
+  });
+  it("mantiene tutti i 262 modelli nelle impostazioni anche con 13 aree escluse dal menu", () => {
+    for (const id of ["serramenti", "tetti", "ristrutturazioni", "bagni", "pergole",
+      "pareti-soffitti", "fotovoltaico", "elettrico", "climatizzazione", "termoidraulica",
+      "pavimenti", "piscine", "giardini"]) state.hidden.add(id);
+    const { container } = mount();
+    const cards = [...container.querySelectorAll("article")];
+    expect(cards).toHaveLength(30);
+    expect(container.querySelectorAll('[role="switch"][aria-checked="false"]')).toHaveLength(13);
+    for (const area of SALES_AREAS) {
+      const card = cards.find(c => c.querySelector("h3")?.textContent === area.title);
+      expect(card?.textContent).toContain(area.interventions.length + " modelli");
+    }
+    expect(SALES_AREAS.flatMap(area => area.interventions)).toHaveLength(262);
     expect(state.remoteWrite).not.toHaveBeenCalled();
   });
   it("mostra 30 aree senza modificare preferenze o copie locali", () => {
