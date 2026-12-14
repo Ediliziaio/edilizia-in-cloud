@@ -73690,5 +73690,9 @@ const dizionario: Dizionario = {
   "Apri un settore e seleziona la stella sulla copertina.": "Hap një sektor dhe zgjidh yllin në kopertinë.",
   "Identità aziendale": "Identiteti i kompanisë",
   "Il modello dell'area resta invariato.": "Modeli i sektorit mbetet i pandryshuar.",
+  "L'ultimo aggiornamento dei movimenti non è riuscito.": "Përditësimi i fundit i lëvizjeve nuk ia doli.",
+  "Ultimo tentativo: {valore}": "Përpjekja e fundit: {valore}",
+  "Il conto è collegato ma la banca non ha ancora dato nessun movimento.": "Llogaria është e lidhur, por banka nuk ka dhënë ende asnjë lëvizje.",
+  "Ultimo aggiornamento: {valore}": "Përditësimi i fundit: {valore}",
 };
 export default dizionario;

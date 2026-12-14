@@ -73710,5 +73710,9 @@ const dizionario: Dizionario = {
   "Apri un settore e seleziona la stella sulla copertina.": "Deschide un sector și selectează steaua de pe copertă.",
   "Identità aziendale": "Identitatea firmei",
   "Il modello dell'area resta invariato.": "Șablonul domeniului rămâne neschimbat.",
+  "L'ultimo aggiornamento dei movimenti non è riuscito.": "Ultima actualizare a tranzacțiilor nu a reușit.",
+  "Ultimo tentativo: {valore}": "Ultima încercare: {valore}",
+  "Il conto è collegato ma la banca non ha ancora dato nessun movimento.": "Contul este conectat, dar banca nu a trimis încă nicio tranzacție.",
+  "Ultimo aggiornamento: {valore}": "Ultima actualizare: {valore}",
 };
 export default dizionario;

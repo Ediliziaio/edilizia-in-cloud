@@ -73401,5 +73401,9 @@ const dizionario: Dizionario = {
   "Impossibile aprire il PDF. Riprova.": "No se puede abrir el PDF. Reintenta.",
   "Identità aziendale": "Identidad de la empresa",
   "Il modello dell'area resta invariato.": "La plantilla del área no cambia.",
+  "L'ultimo aggiornamento dei movimenti non è riuscito.": "La última actualización de los movimientos no se completó.",
+  "Ultimo tentativo: {valore}": "Último intento: {valore}",
+  "Il conto è collegato ma la banca non ha ancora dato nessun movimento.": "La cuenta está conectada pero el banco aún no ha dado ningún movimiento.",
+  "Ultimo aggiornamento: {valore}": "Última actualización: {valore}",
 };
 export default dizionario;

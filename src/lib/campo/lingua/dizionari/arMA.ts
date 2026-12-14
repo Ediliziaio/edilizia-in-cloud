@@ -73401,5 +73401,9 @@ const dizionario: Dizionario = {
   "Impossibile aprire il PDF. Riprova.": "تعذر فتح ملف PDF. أعد المحاولة.",
   "Identità aziendale": "هوية الشركة",
   "Il modello dell'area resta invariato.": "يبقى قالب القسم دون تغيير.",
+  "L'ultimo aggiornamento dei movimenti non è riuscito.": "آخر تحديث للحركات ما نجحش.",
+  "Ultimo tentativo: {valore}": "آخر محاولة: {valore}",
+  "Il conto è collegato ma la banca non ha ancora dato nessun movimento.": "الحساب مربوط ولكن البنك مازال ما عطى حتى حركة.",
+  "Ultimo aggiornamento: {valore}": "آخر تحديث: {valore}",
 };
 export default dizionario;
