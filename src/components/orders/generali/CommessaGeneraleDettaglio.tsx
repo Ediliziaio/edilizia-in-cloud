@@ -1,3 +1,4 @@
+import { euroPreciso } from "./unita/aspetto";
 import "../commessa-workspace.css";
 // src/components/orders/generali/CommessaGeneraleDettaglio.tsx
 // La pagina di una commessa generale: la regia. In alto quanto del valore è assegnato,
@@ -6,7 +7,7 @@ import "../commessa-workspace.css";
 // Da telefono si legge soltanto: creare, collegare e modificare si fa da tablet o computer.
 // I moduli (contratto, piano economico, unità, investitori, documenti) aggiungono le loro
 // schede accanto a «Panoramica», solo quando sono pronti e accesi dal modello (schede.tsx).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, ArrowRightLeft, ArrowUpRight, Banknote, Building2, CalendarRange, ChartNoAxesCombined, ChevronDown, ClipboardList, CircleDollarSign, FileCheck2, FolderOpen, HardHat, Info, Landmark, LayoutDashboard, Link2, ListChecks, MoreHorizontal, Pencil, Plus, Search, TrendingUp, Unlink, Wallet } from "lucide-react";
 import { ComposizioneCosti } from "@/components/orders/generali/design/ComposizioneCosti";
@@ -59,6 +60,8 @@ const dataIt = (d: string) => (/^\d{4}-\d{2}-\d{2}/.test(d) ? `${d.slice(8, 10)}
 const percento = (n: number | null) => (n === null ? "" : `${Math.round(n)}%`);
 const NESSUNA_SIGLA: string[] = [];
 
+const VerificaOperazione = lazy(() => import("./VerificaOperazione"));
+
 export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }) {
   const { data: r, isLoading, isError, refetch } = useRiepilogoGenerale(generaleId);
   const costiComuni = useQuoteCostiComuni(r);
@@ -67,6 +70,7 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
   const isMobile = useIsMobile();
   const navigate = useNavigate();
   const t = useT();
+  const [verifica, setVerifica] = useState(false);
   const [collega, setCollega] = useState(false);
   const [modifica, setModifica] = useState(false);
   const [analisiUnita, setAnalisiUnita] = useState(false);
@@ -256,6 +260,12 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
     <>
       {immobiliare && <ProgettoOperazioneImmobiliare dati={r.generale.dati} generaleId={generaleId} puoDocumenti={schede.some(s => s.id === "documenti")} />}
 
+      {immobiliare && r.permessi.margini && r.permessi.costi && r.permessi.importi &&
+        <details className="generale-panel p-3 text-sm" open={verifica} onToggle={e => setVerifica(e.currentTarget.open)}>
+          <summary className="cursor-pointer font-semibold">Verifica operazione e chiusura</summary>
+          {verifica && <Suspense fallback={<p>Caricamento…</p>}><VerificaOperazione key={generaleId} r={r} telefono={isMobile} /></Suspense>}
+        </details>}
+
       <section className="generale-priorita-panoramica generale-panel" aria-labelledby="generale-da-seguire">
         <h2 id="generale-da-seguire" className="flex items-center gap-2 border-b bg-muted/25 px-3 py-2 text-sm font-semibold sm:px-4">
           <ListChecks className="size-4 text-primary" aria-hidden="true" /> {t("Da fare")}
@@ -400,7 +410,14 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
       {puoModificare && (
         <>
           <CollegaCommesseDialog open={collega} onOpenChange={setCollega} riepilogo={r} />
-          <ModificaGeneraleDialog open={modifica} onOpenChange={setModifica} riepilogo={r} />
+          <ModificaGeneraleDialog open={modifica || parametri.get("modifica-generale") === "1"} onOpenChange={aperta => {
+            setModifica(aperta);
+            if (!aperta && parametri.has("modifica-generale")) {
+              const dopo = new URLSearchParams(parametri);
+              dopo.delete("modifica-generale");
+              setParametri(dopo, { replace: true });
+            }
+          }} riepilogo={r} />
         </>
       )}
     </div>
@@ -479,7 +496,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
   // zero per tutti (16/11/2026).
   const lavori = useAvanzamentoCantiere(r.generale.id, r.figlie.map((f) => f.id), !appalto);
   const superficie = superficieOperazione({
-    unitaMq: unita.data?.unita?.map((u) => u.mq),
+    unitaMq: unita.data?.unita?.filter(u => !u.divisaIl).map((u) => u.mq),
     mqVendibili: r.generale.dati?.area?.mq_vendibili,
     immobileMq: r.generale.dati?.immobile?.mq,
   });
@@ -598,7 +615,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
               {!costruzione && numeri.some((x) => x.id === "capitale") && r.permessi.margini && <Numero tipo="capitale" etichetta={tr("Fabbisogno stimato")} valore={euro(di("capitale"))} nota={n.piano?.calendarioCompleto === false ? (n.voci.some((v) => v.importo > 0 && !v.mese) ? tr("completa il calendario del piano") : tr("completa le stime del piano")) : tr("picco di capitale previsto")} />}
               {numeri.some((x) => x.id === "assegnare") && (
                 <Numero
-                  etichetta={tr("Da assegnare")}
+                  etichetta={appalto ? tr("Da assegnare") : tr("Stima meno prezzi unità")}
                   valore={euro(t.daAssegnare)}
                   tono={t.daAssegnare !== null && t.daAssegnare < 0 ? "rosso" : undefined}
                   nota={t.daAssegnare === null ? tr("manca il valore") : undefined}
@@ -634,11 +651,26 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
             </div>
           )}
 
+          {!appalto && !n.isError && !n.isLoading && linkPiano && r.permessi.costi && r.permessi.importi && n.piano && (
+            <Link to={linkPiano} className="block rounded-md border border-current/20 p-3 text-sm hover:underline">
+              <strong>Margine a fine operazione · {budgetInBozza ? "Bozza" : "Piano"}</strong>
+              {!budgetCompleto && <p className="mt-1 text-xs font-medium">Stima provvisoria · mancano voci da quantificare. Il margine può cambiare.</p>}
+              {n.piano.confronto.totali.ricavi.stima > 0 && n.piano.confronto.totali.costi.stima > 0 &&
+                <div className="mt-2 grid gap-2 tabular-nums sm:grid-cols-3">
+                  <div><span className="block text-xs">Margine a budget</span>{euroPreciso(n.piano.confronto.totali.margine.previsto)}</div>
+                  <div><span className="block text-xs">Stima aggiornata</span><strong>{euroPreciso(n.piano.confronto.totali.margine.stima)}</strong></div>
+                  <div><span className="block text-xs">Variazione sul budget</span>{euroPreciso(n.piano.confronto.totali.margine.scostamento)}</div>
+                </div>}
+              <p className="mt-2 text-xs">Costi registrati {euroPreciso(n.piano.confronto.totali.costi.reale)} + a finire {euroPreciso(n.piano.confronto.totali.costi.aFinire)} = {euroPreciso(n.piano.confronto.totali.costi.stima)}.</p>
+              <p className="mt-1 text-xs">{n.inVista?.criteri && Object.keys(n.inVista.criteri).length ? "Residui comuni ripartiti per categoria." : n.piano.costiComuni.ripartizione.motivo} Apri il dettaglio del piano →</p>
+            </Link>
+          )}
           {conPrevReale && (
             <QuadroPrevisionale
               n={numeriPrevReale}
               etichettaVendita={nomeVendite}
               incassato={t.incassato}
+              origineVendita={r.generale.valore === null ? tr("dalle commesse") : tr("dalla commessa generale")}
               budgetParziale={!budgetCompleto} budgetInBozza={budgetInBozza}
               notaCostiPrevisti={r.permessi.costi ? tr("il piano non ha ancora un budget") : tr("costi non visibili")}
               appalto={appalto}
@@ -661,7 +693,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
                     <div key={riga.etichetta} className="grid min-w-0 grid-cols-[6.5rem_1fr] items-center gap-2 text-xs lg:flex lg:flex-col lg:items-stretch lg:gap-0.5">
                       <dt className="generale-progress-label lg:order-1">{riga.etichetta}</dt>
                       <dd className="text-right tabular-nums lg:order-2 lg:flex lg:items-baseline lg:justify-between lg:text-left">
-                        <span className="font-medium">{euro(riga.valore)}</span> <span className="generale-progress-percent">{percento(q)}</span>
+                        <span className="font-medium">{euro(riga.valore)}</span> <span className="generale-progress-percent">{percento(riga.valore !== null && baseBarre !== null && baseBarre > 0 ? riga.valore / baseBarre * 100 : null)}</span>
                       </dd>
                       {/* Da telefono bastano i numeri: la riga resta densa. */}
                       <div className="generale-progress-track h-1.5 overflow-hidden rounded-full max-lg:hidden lg:order-3" aria-hidden="true">

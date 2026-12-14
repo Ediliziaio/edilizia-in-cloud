@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { allPaymentRows } from "./useSupplierPayments";
 import { useEffectiveCompanyId } from "./useEffectiveCompanyId";
 import { useForecastLedger } from "./useForecastLedger";
-import type { PagamentoEffettivo } from "@/lib/orders/generali/cassaOperazione";
+import { importiDocumentati, type DocumentoCassa, pagamentiDaIntegrare, type PagamentoEffettivo } from "@/lib/orders/generali/cassaOperazione";
 import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 import { leggiCostiOperazione, quotaCostoOperazione } from "@/lib/orders/generali/costiOperazione";
 
@@ -20,7 +20,7 @@ export function useCassaOperazione(r: RiepilogoGenerale) {
       const costi = await leggiCostiOperazione(companyId!, ids);
       const quote = new Map(costi.map((c) => [c.id, quotaCostoOperazione(c, ids)]));
       const rows: (PagamentoEffettivo & { cost_id: string | null })[] = [];
-      const campi = "id,entry_date,amount,direction,reversal_of,category,notes,cost_id";
+      const campi = "id,order_id,entry_date,amount,direction,reversal_of,category,notes,cost_id";
       const leggi = async (colonna: string, valori: string[]) => {
         for (let i = 0; i < valori.length; i += 40)
           rows.push(
@@ -41,31 +41,23 @@ export function useCassaOperazione(r: RiepilogoGenerale) {
         costi.map((c) => c.id),
       );
       await leggi("reversal_of", [...new Set(rows.map((r) => r.id))]);
-      // Fatture segnate «pagate» senza alcun movimento in prima nota (07/12/2026): su Via
-      // Callimaco 28 erano otto, terreno compreso, e la cassa diceva «Pagato 1.149 €» contro
-      // 733.000 € pagati davvero. Contano alla data di pagamento, IVA compresa.
-      const conMovimento = new Set(rows.map((r) => r.cost_id).filter(Boolean));
-      const lordo = (c: (typeof costi)[number]) => Math.round(Number(c.amount) * (1 + (Number(c.vat_rate) || 0) / 100) * 100) / 100;
-      // Un'uscita già in prima nota, stessa data e stesso importo ma senza il legame alla fattura,
-      // è lo stesso pagamento: non si conta due volte.
-      const giaInPrimaNota = (c: (typeof costi)[number]) => rows.some((r) => !r.cost_id && r.entry_date === c.paid_date
-        && !["entrata", "in"].includes(r.direction) && Math.abs(Number(r.amount) - lordo(c)) < 0.01);
-      const senzaMovimento = costi.filter((c) => c.is_paid && c.paid_date && !c.annullato_il && !conMovimento.has(c.id)
-        && Number(c.amount) > 0 && !giaInPrimaNota(c));
-      for (const c of senzaMovimento)
-        rows.push({
-          id: `costo-pagato:${c.id}`,
-          entry_date: c.paid_date!,
-          amount: lordo(c),
-          direction: "uscita",
-          reversal_of: null,
-          category: "fattura_pagata",
-          notes: null,
-          cost_id: c.id,
-        });
+      // Una sola lettura per blocco, con il profilo e le policy della sessione.
+      const documenti: DocumentoCassa[] = [];
+      for (let i = 0; i < costi.length; i += 40) {
+        documenti.push(...await allPaymentRows<DocumentoCassa>((a,b) => db.from("fatture_ricevute")
+          .select("company_cost_id,imponibile_totale,iva_totale,totale_documento,netto_a_pagare,tipo_documento")
+          .eq("company_id",companyId).in("company_cost_id",costi.slice(i,i+40).map(c => c.id))
+          .order("id").range(a,b)));
+      }
+      const verifica = importiDocumentati(costi,documenti);
+      const { aggiunte, presunti } = pagamentiDaIntegrare(costi, rows, verifica.importi);
+      const diretti = new Map(costi.filter(c => !c.is_paid && verifica.importi.has(c.id) && c.vat_rate != null)
+        .map(c => [c.id, { netto: verifica.importi.get(c.id)!, lordo: Math.round(Math.round(Number(c.amount) * 100) * (1 + Number(c.vat_rate)/100)) }]));
+      rows.push(...aggiunte);
       const uniche = [...new Map(rows.map((r) => [r.id, r])).values()];
       return {
-        senzaMovimento: senzaMovimento.length,
+        documenti: [...verifica.importi.keys()].every(id => quote.get(id) === 1) ? verifica.riepilogo : null,
+        senzaMovimento: aggiunte.length, presunti, diretti, incerti: verifica.incerti, trattenute: verifica.trattenute,
         quote,
         righe: uniche.map((r) => ({
           ...r,
@@ -81,18 +73,26 @@ export function useCassaOperazione(r: RiepilogoGenerale) {
   const previsti = (previsionale.data?.movements ?? []).flatMap((m) => {
     if (m.costId && quote?.has(m.costId)) {
       const quota = quote.get(m.costId)!;
-      return quota > 0 ? [{ ...m, cents: Math.round(m.cents * quota) }] : [];
+      // Mai sovrascrivere rate, acconti, compensazioni o scadenze esplicite.
+      const f = registrati.data?.diretti.get(m.costId);
+      const cents = f && m.id === "costo:" + m.costId && m.direction === "out" && m.cents === f.lordo
+        ? f.netto : m.cents;
+      return quota > 0 && (cents !== 0 || m.cents === 0) ? [{ ...m, cents: Math.round(cents * quota) }] : [];
     }
     return m.orderId && ids.includes(m.orderId) ? [m] : [];
   });
   return {
     registrati: registrati.data?.righe ?? [],
     /** Quante fatture pagate sono contate senza movimento in prima nota. */
+    abbinamentiPresunti: registrati.data?.presunti ?? 0,
     pagateSenzaMovimento: registrati.data?.senzaMovimento ?? 0,
     previsti,
     isLoading: registrati.isLoading || previsionale.isLoading,
     isError: registrati.isError || previsionale.isError,
-    avvisi: previsionale.data?.issues ?? [],
+    documenti: registrati.data?.documenti,
+    trattenute: registrati.data?.trattenute ?? 0,
+    avvisi: [...(previsionale.data?.issues ?? []), ...(registrati.data?.incerti
+      ? [registrati.data.incerti + " costi con fatture da riconciliare. Verifica gli importi stimati."] : [])],
     refetch: () => {
       void registrati.refetch();
       void previsionale.refetch();

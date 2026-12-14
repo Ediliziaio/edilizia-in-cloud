@@ -4,7 +4,8 @@
 // A finire · Stima finale · Scostamento. Il reale si apre e mostra le righe da cui viene.
 // Su una versione approvata cambia solo l'«a finire» (è una stima, non il budget).
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, Link2, MoreHorizontal, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ModificaVocePianoDialog } from "./ModificaVocePianoDialog";
+import { Pencil, ChevronRight, Link2, MoreHorizontal, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -76,7 +77,7 @@ import { TestaOrdinabile } from "@/components/tabelle/TestaOrdinabile";
 import type { ColonnaTabella } from "@/lib/tabelle/colonneTabella";
 import { ordinaPer, prossimoOrdinamento, type Ordinamento, type ValoreOrdinabile } from "@/lib/tabelle/ordinamento";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { stimaMancante } from "@/lib/orders/generali/budgetCompletezza";
+import { DA_STIMARE, stimaMancante } from "@/lib/orders/generali/budgetCompletezza";
 import { totaliRigheFiltrate } from "@/lib/orders/generali/filtriGrafici";
 import { CATEGORIE_UNITA, categoriaUnita, type CategoriaUnita } from "@/lib/orders/generali/unita";
 
@@ -329,6 +330,7 @@ export function TabellaVoci(p: PropsTabellaVoci) {
     tipo: TipoVoce,
     categoria?: CategoriaPiano,
     descrizione?: string,
+    modello?: VocePiano,
   ) => {
     const cat: CategoriaPiano =
       categoria ??
@@ -337,6 +339,11 @@ export function TabellaVoci(p: PropsTabellaVoci) {
           ? "lavori"
           : "vendite"
         : "altri_costi");
+    if (tipo === "costo") {
+      const chiave = `costo:${cat}`;
+      setAperti(x => ({ ...x, [chiave]: true }));
+      setConVuote(x => ({ ...x, [chiave]: true }));
+    }
     aggiungi.mutate(
       [
         {
@@ -344,8 +351,9 @@ export function TabellaVoci(p: PropsTabellaVoci) {
           categoria: cat,
           descrizione: descrizione ?? "",
           importo: 0,
-          mese: piano.oggi,
-          durataMesi: 1,
+          mese: modello ? modello.mese : piano.oggi,
+          durataMesi: modello?.durataMesi ?? 1,
+          ...(modello ? {nota: DA_STIMARE, figliaId: modello.figliaId} : {}),
         },
       ],
       { onError: (e) => toast.error(messaggioPiano(e, "la voce")) },
@@ -367,6 +375,17 @@ export function TabellaVoci(p: PropsTabellaVoci) {
           className="px-3 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground"
         >
           {tipo === "ricavo" ? tr("Ricavi") : tr("Costi")}
+          {modificabile && tipo === "costo" && (
+            <select className="ml-3 max-w-56 rounded border bg-background p-1 text-xs font-normal normal-case" aria-label="Aggiungi costo per categoria"
+              disabled={aggiungi.isPending} value="" onChange={e => {
+                const categoria = CATEGORIE_COSTO.find(c => c === e.target.value);
+                if (categoria) nuovaVoce("costo", categoria);
+              }}>
+              <option value="" disabled>+ Aggiungi per categoria</option>
+              {CATEGORIE_COSTO.filter(c => !p.categorieFiltrate?.length || p.categorieFiltrate.includes(c)).map(c =>
+                <option key={c} value={c}>{tr(nomeCategoria(c))}</option>)}
+            </select>
+          )}
         </th>
       </tr>
       {righe.length === 0 && (
@@ -409,6 +428,16 @@ export function TabellaVoci(p: PropsTabellaVoci) {
               vis={vis}
               tipo={tipo}
             />
+          ),
+          aperto && modificabile && tipo === "costo" && CATEGORIE_COSTO.some(c => c === g.categoria) && (
+            <tr key={`aggiunta:${chiave}`}>
+              <td colSpan={colonne}>
+                <Button type="button" size="sm" variant="ghost" disabled={aggiungi.isPending}
+                  onClick={() => nuovaVoce("costo", g.categoria as CategoriaPiano)}>
+                  <Plus className="mr-1 size-4" /> {tr("Aggiungi voce in {categoria}", { categoria: nomeCategoria(g.categoria) })}
+                </Button>
+              </td>
+            </tr>
           ),
           ...(aperto ? ordinaVoci(g.piene).map((r) => riga(r)) : []),
           aperto && g.vuote.length > 0 && (
@@ -681,10 +710,12 @@ function RigaVoce({
     tipo: TipoVoce,
     categoria?: CategoriaPiano,
     descrizione?: string,
+    modello?: VocePiano,
   ) => void;
 }) {
   const tr = useT();
   const modifica = useModificaVoce(p.generaleId, p.versioneId);
+  const [edita, setEdita] = useState(false);
   const elimina = useEliminaVoce(p.generaleId, p.versioneId);
   const v = r.voce;
   const meseNonNecessario =
@@ -826,12 +857,20 @@ function RigaVoce({
     <tr className={cn("generale-plan-voce hover:bg-muted/30", vuota && "generale-plan-row--empty")}>
       <td className="px-2 py-1">
         {p.modificabile ? (
+          <div className="flex items-center gap-1">
+            <Button type="button" size="icon" variant="ghost" className="size-7 shrink-0" disabled={modifica.isPending}
+              aria-label={tr("Modifica voce {voce}", { voce: nome })} onClick={() => setEdita(true)}>
+              <Pencil className="size-3.5" />
+            </Button>
+            {edita && <ModificaVocePianoDialog voce={v} chiudi={() => setEdita(false)}
+              salva={(patch) => modifica.mutateAsync({ id: v.id, modifica: patch, attendiConferma: true })} />}
           <CellaTesto
             valore={v.descrizione}
             etichetta={tr("Descrizione di {voce}", { voce: nome })}
             placeholder={tr(CATEGORIE_PIANO[v.categoria].nome)}
             onSalva={(descrizione) => salva({ descrizione })}
           />
+          </div>
         ) : (
           <span className="px-1.5" dir="auto">{nome}</span>
         )}
@@ -978,6 +1017,11 @@ function RigaVoce({
             >
               {tr("Vedi le righe del reale")}
             </DropdownMenuItem>
+            {p.modificabile && v.tipo === "costo" && (
+              <DropdownMenuItem onClick={() => onNuovaDaFuori("costo", v.categoria, "Copia di " + nome, v)}>
+                {tr("Duplica struttura senza importi")}
+              </DropdownMenuItem>
+            )}
             {p.modificabile && (
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>{tr("Sposta in un altro gruppo")}</DropdownMenuSubTrigger>
@@ -1020,13 +1064,14 @@ function RigaVoce({
                 <DropdownMenuItem
                   className="text-destructive focus:text-destructive"
                   disabled={elimina.isPending}
-                  onClick={() =>
+                  onClick={() => {
+                    if (!window.confirm(tr("Togliere «{voce}» dal piano? I movimenti reali resteranno registrati.", { voce: nome }))) return;
                     elimina.mutate(v.id, {
                       onSuccess: () =>
                         toast.success(tr("«{voce}» tolta dal piano", { voce: nome })),
                       onError: (e) => toast.error(messaggioPiano(e, "la voce")),
-                    })
-                  }
+                    });
+                  }}
                 >
                   <Trash2 className="mr-2 h-4 w-4" /> {tr("Togli dal piano")}
                 </DropdownMenuItem>

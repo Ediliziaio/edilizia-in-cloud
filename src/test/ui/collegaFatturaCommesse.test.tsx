@@ -256,3 +256,14 @@ describe("l'ampiezza della finestra", () => {
     });
   });
 });
+
+it.each([true, false])("Spese generali da Collega, già assegnata = %s", async (assegnata) => {
+  const scegli = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}>
+    <CollegaFatturaCommesseDialog companyId="co" onChiudi={stato.chiudi} fattura={fattura}
+      speseGenerali={{ sigla: "SG", assegnata, scegli }} />
+  </QueryClientProvider>);
+  fireEvent.click(await screen.findByRole("button", { name: "SG · Spese generali" }));
+  expect(scegli).toHaveBeenCalledTimes(assegnata ? 0 : 1);
+  expect(stato.rpc).not.toHaveBeenCalledWith("fattura_collega_commesse", expect.anything());
+});

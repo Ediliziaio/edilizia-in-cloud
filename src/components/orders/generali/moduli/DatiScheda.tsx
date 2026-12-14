@@ -179,7 +179,9 @@ function ModuloDati({ riepilogo, puoModificare }: PropsScheda) {
   const vive = unita.data ? unitaVive(unita.data.unita) : [];
   const mqUnita = vive.reduce((s, u) => s + (u.mq ?? 0), 0);
   const notaSuperficie = !conArea || vive.length === 0 ? undefined
-    : mqUnita > 0
+    : mqUnita > 0 && vive.some(u => !(u.mq && u.mq > 0))
+      ? "Superfici incomplete. La panoramica usa il totale vendibile inserito qui, se disponibile."
+      : mqUnita > 0
       ? t("Si usa la somma delle unità: {mq} m². Questo campo conta solo se le unità non hanno i m².", { mq: mqUnita.toLocaleString("it-IT", { maximumFractionDigits: 2 }) })
       // Il cartello «le unità non hanno i m²» sta in Unità e vendite (07/12/2026): qui un rimando solo.
       : <Link className="text-primary underline" to="?scheda=unita&vista-unita=tabella">{t("Scrivi i m² delle unità")}</Link>;

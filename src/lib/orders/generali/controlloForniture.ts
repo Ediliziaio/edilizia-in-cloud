@@ -193,6 +193,7 @@ export function riconciliaRiga(r: RigaOrdinata, consegne: RigaConsegnata[], fatt
     impegnato,
     maturato,
     fatturato,
+    residuoOrdine: impegnato === null || fatturato === null ? null : cent(Math.max(0, impegnato - Math.max(0, fatturato))),
     daFatturare: maturato === null || fatturato === null ? null : cent(Math.max(0, maturato - fatturato)),
     fatture: [...new Set(righe.map((x) => x.f.id))],
     bolle: [...new Set(bolle.map((b) => b.ddt_ricezione_id))],

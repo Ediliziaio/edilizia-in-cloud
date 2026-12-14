@@ -238,3 +238,13 @@ describe("dal piano: fabbisogno, oneri e TIR", () => {
 });
 
 const arrotonda = (x: number) => Math.round(x * 100) / 100;
+
+it("mantiene il preavviso per il rimborso parziale e lo toglie quando il prestito è estinto", () => {
+  const banca = fonte({ id: "M", tipo: "banca", impegno: 300000, tassoPct: 4, scadenza: "2027-01-01" });
+  const movimenti = [mov("M", "versamento", "2026-01-01", 300000), mov("M", "interessi", "2027-01-01", 12000),
+    mov("M", "rimborso", "2027-01-01", 299999)];
+  const avvisi = () => calcolaInvestitori({ fonti: [banca], movimenti, numeri: numeri(), oggi: "2027-01-31" }).avvisi.join(" ");
+  expect(avvisi()).toContain("M scade il");
+  movimenti.push(mov("M", "rimborso", "2027-01-01", 1));
+  expect(avvisi()).not.toContain("M scade il");
+});

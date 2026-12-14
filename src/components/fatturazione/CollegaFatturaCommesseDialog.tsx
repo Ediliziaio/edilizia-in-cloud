@@ -46,7 +46,8 @@ export interface FatturaDaCollegare {
 type Riga = { chiave: number; order_id: string; importo: string };
 const testoImporto = (n: number) => (Math.round(n * 100) / 100).toString().replace(".", ",");
 
-export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, onScegliOrdine, commessaIniziale, suImponibile = false }: {
+export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, speseGenerali, onScegliOrdine, commessaIniziale, suImponibile = false }: {
+  speseGenerali?: { sigla:string; assegnata:boolean; scegli:()=>void };
   fattura: FatturaDaCollegare; companyId: string; onChiudi: () => void; onScegliOrdine?: () => void; commessaIniziale?: string; suImponibile?: boolean;
 }) {
   const t = useT();
@@ -409,6 +410,14 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, onS
           <DialogTitle>{t("A quale commessa va?")}</DialogTitle>
         <DialogDescription>{fattura.fornitore ?? t("Fornitore")} · n. {fattura.numero ?? "—"} · <span className="font-medium text-foreground">{formatCurrency(totale)}</span> {data?.soloNoteCollegate ? t("imponibile netto dopo la nota di credito") : suImponibile ? t("imponibile") : t("IVA inclusa")}</DialogDescription>
         </DialogHeader>
+        {speseGenerali && !suOrdine && !isLoading && !isError && data && !data.condiviso && !salvate.length && !quotaMagazzinoDelCosto(data.costo) && (
+          <div className="space-y-1 rounded-md border p-3 text-sm">
+            <Button type="button" variant="outline" disabled={salvataggio || speseGenerali.assegnata} onClick={speseGenerali.scegli}>
+              {speseGenerali.sigla} · Spese generali
+            </Button>
+            <p className="text-xs text-muted-foreground">{speseGenerali.assegnata ? "Già archiviata nelle spese generali. Non serve collegare un cantiere." : "Archivia nel protocollo delle spese generali senza assegnare il costo a un cantiere."}</p>
+          </div>
+        )}
         {!suOrdine && apertura !== "come_sempre" && (
           <p role="status" className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs">
             {apertura === "per_bolla"

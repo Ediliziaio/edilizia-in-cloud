@@ -252,25 +252,38 @@ export function useEliminaFonte(generaleId: string) {
   });
 }
 
-export interface MovimentoDaSalvare { fonteId: string; tipo: TipoMovimento; data: string; importo: number; nota: string | null; unitaId?: string | null }
+export interface MovimentoDaSalvare { id: string; fonteId: string; tipo: TipoMovimento; data: string; importo: number; nota: string | null; unitaId?: string | null }
 
 export function useAggiungiMovimento(generaleId: string) {
   const invalida = useInvalida(generaleId);
   return useMutation({
     mutationFn: async (m: MovimentoDaSalvare) => {
-      // company_id e generale_id li riscrive il trigger dalla fonte.
-      const { data: g } = await db.from("commesse_generali").select("company_id").eq("order_id", generaleId).maybeSingle();
-      const { error } = await db.from("generale_fonti_movimenti").insert({
+      const { data: g, error: erroreGenerale } = await db.from("commesse_generali").select("company_id").eq("order_id", generaleId).single();
+      if (erroreGenerale) throw erroreGenerale;
+      const riga = {
+        id: m.id,
         fonte_id: m.fonteId,
         generale_id: generaleId,
-        company_id: g?.company_id,
+        company_id: g.company_id,
         tipo: m.tipo,
         data: m.data,
         importo: Math.round(m.importo * 100) / 100,
         nota: m.data > oggiIso() ? `${MOVIMENTO_PREVISTO} ${notaMovimento(m.nota)}`.trim() : m.nota?.trim() || null,
         unita_id: m.unitaId ?? null,
-      });
-      if (error) throw error;
+      };
+      const tabella = "generale_fonti_movimenti";
+      const { error } = await db.from(tabella).insert(riga);
+      if (!error) return;
+      if (error.code !== "23505") throw error;
+      // Risposta persa o doppio clic. Un movimento già registrato non va mai sovrascritto.
+      const { data: salvato, error: lettura } = await db.from(tabella)
+        .select("id,company_id,generale_id,fonte_id,tipo,data,importo,nota,unita_id")
+        .eq("company_id", g.company_id).eq("generale_id", generaleId).eq("id", m.id).maybeSingle();
+      if (lettura) throw lettura;
+      if (!salvato || Object.entries(riga).some(([k, v]) => salvato[k] !== v)) {
+        await invalida.movimenti();
+        throw new Error("Il movimento risulta già registrato con dati diversi. Controlla il registro prima di procedere.");
+      }
     },
     onSuccess: () => void invalida.movimenti(),
   });

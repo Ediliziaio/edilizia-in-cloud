@@ -24,10 +24,11 @@ export function useQuoteCostiComuni(r: RiepilogoGenerale | null | undefined) {
   const costi = useCostiSullaGenerale(generaleId, attivo);
   const criterio = useCriterioRipartizione(generaleId);
   const figlieIds = useMemo(() => (r?.figlie ?? []).filter((f) => !f.divisa).map((f) => f.id), [r]);
-  const unita = useUnitaGenerale(generaleId, figlieIds, attivo);
+  const unita = useUnitaGenerale(generaleId, figlieIds, attivo, !!r?.permessi.importi && r.generale.modello !== "appalto");
 
+  const errore = costi.isError || (costi.data !== 0 && (unita.isError || criterio.isError));
   const quote = useMemo((): QuoteCostiComuni | null => {
-    if (!r || !attivo || costi.isError || costi.data === undefined) return null;
+    if (!r || !attivo || errore || costi.data === undefined) return null;
     if (costi.data !== 0 && (unita.isLoading || criterio.isLoading)) return null;
     const vive = r.figlie.filter((f) => !f.divisa);
     const rip = ripartisciCostiComuni(
@@ -35,6 +36,7 @@ export function useQuoteCostiComuni(r: RiepilogoGenerale | null | undefined) {
       unita.data ?? null,
       costi.data,
       criterio.data?.criterio ?? "auto",
+      r.generale.modello !== "appalto",
     );
     return {
       totale: costi.data,
@@ -42,14 +44,14 @@ export function useQuoteCostiComuni(r: RiepilogoGenerale | null | undefined) {
       motivo: rip.motivo,
       perFiglia: new Map(rip.quote.map((q) => [q.figliaId, { importo: q.importo, parte: q.quota, base: q.base }])),
     };
-  }, [r, attivo, costi.data, costi.isError, unita.data, unita.isLoading, criterio.data, criterio.isLoading]);
+  }, [r, attivo, costi.data, errore, unita.data, unita.isLoading, criterio.data, criterio.isLoading]);
 
   return {
     quote,
-    inAttesa: attivo && !quote && !costi.isError,
-    errore: attivo && costi.isError,
-    riprova: costi.refetch,
-    ricarica: costi.isFetching,
+    inAttesa: attivo && !quote && !errore,
+    errore: attivo && errore,
+    riprova: unita.isError ? unita.refetch : criterio.isError ? criterio.refetch : costi.refetch,
+    ricarica: costi.isFetching || unita.isFetching || criterio.isFetching,
   };
 }
 
