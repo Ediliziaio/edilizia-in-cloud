@@ -103,7 +103,7 @@ export function F24Consulente({ companyId, anno, mese }: { companyId: string; an
                     {errore ? "Righe F24 non disponibili." : "Righe mancanti o importi diversi dai totali del modello."}
                     <Button variant="link" onClick={() => void riprova()}>Riprova</Button>
                   </p>}
-                  {completo && <ControlloPaghe companyId={companyId} anno={v.anno} mese={v.mese} righe={righe} />}
+                  {completo && <ControlloPaghe versamentoId={v.id} companyId={companyId} anno={v.anno} mese={v.mese} righe={righe} />}
                   <p>Il confronto usa i documenti al caricamento, inclusi eventuali collaboratori. Verifica separatamente le scritture nei mastrini.</p>
                   <div className="flex flex-wrap gap-2 text-xs">
                     {v.quadra_cedolini == null && <Badge variant="outline">Ritenute non confrontate</Badge>}

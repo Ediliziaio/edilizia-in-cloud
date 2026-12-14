@@ -309,6 +309,7 @@ export function usePrimaNota(
       return { ...esito, allineamento };
     },
     onSuccess: (risultato, richiesta) => {
+      refreshFinancialQueries(queryClient);
       if (!("invoice_id" in risultato)) return;
       const titolo = risultato.replayed ? t("Registrazione già presente") : risultato.invoice_id ? t("Incasso registrato e fattura aggiornata") : t("Registrazione creata");
       toast.success(titolo,

@@ -53,7 +53,22 @@ export function leggiPrimaNota(pagine: string[][], cf: string, anno: number, mes
       (cassaAzienda==null || cassaDipendenti==null || accantonamento==null ||
       cassa!==cassaAzienda+cassaDipendenti+accantonamento))
     throw new Error("Verifica il dettaglio Cassa Edile. Totale e componenti non riconciliati.");
-  return {anno,mese,attesi,cassa,cassaAzienda,cassaDipendenti,accantonamento,netto:voce("Netto in busta")!,
+  const competenze=voce("Altre competenze",true)??0;
+  const anticipi=voce("Totale eccedenze Cassa edile",true)??0;
+  const compensi=voce("Compensi Collab./Autonomi/Occa",true)??0;
+  const inps=voce("Contributi c/dipendente",true);
+  const trattenute=voce("Altre trattenute",true)??0;
+  const previdenza=voce("Trattenute previdenziali",true);
+  const erogazioni=voce("Erogazioni c/enti",true)??0;
+  const quotaInail=voce("Contributi Inail c/dipe",true)??0;
+  const stipendi=voce("Retribuzioni",true);
+  const contabilita=stipendi!=null && inps!=null && previdenza!=null &&
+    previdenza===inps+(quote[1]??0)+(cassaDipendenti??0)+quotaInail &&
+    voce("Rateo TFR del Mese",true)===voce("Totale Ratei del mese") &&
+    competenze>=anticipi && (voce("Erogazioni c/Inps",true)??0)===erogazioni
+    ? {stipendi,competenze,anticipi,compensi,inps,trattenute,erogazioni,quotaInail,quotaCxx:quote[1]??0}
+    : null;
+  return {anno,mese,attesi,contabilita,cassa,cassaAzienda,cassaDipendenti,accantonamento,netto:voce("Netto in busta")!,
     ratei:voce("Totale Ratei del mese")!,inail:voce("Totale Inail del mese")!};
 }
 

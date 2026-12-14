@@ -4,7 +4,7 @@ import type { QueryClient } from '@tanstack/react-query';
 const prefixes = new Set([
   'costi-ricorrenti', 'costi-ricorrenti-sintesi', 'uscite-stato', 'costs-andamento-base', 'riparto-fatturato',
   'dashboard-billing-kpi', 'top-clienti-fatturato', 'documenti-report-all',
-  'contabilita-generale', 'documenti-fiscali', 'invoices', 'invoice', 'invoice-reconciliations',
+  'stipendi-pagati-dipendente', 'prima-nota-dipendenti', 'cedolini', 'paghe-documenti', 'f24-versamenti', 'contabilita-generale', 'documenti-fiscali', 'invoices', 'invoice', 'invoice-reconciliations',
   'rate-fatture-disponibili', 'rate-fattura-quote', 'rate-piano-da-verificare', 'ritenute-attive-commessa', 'ritenute-garanzia', 'commessa-iva', 'ordine-fatture', 'fattura-ordini', 'order-ritenute-for-invoice', 'order-documenti-for-invoice', 'order-sal-for-invoice',
   'incassi-fattura', 'incassi-importate', 'movimenti-cassa', 'ritenute-bonifici',
   'fatture-emesse-importate', 'emessa-importata-dettaglio', 'fatture-ricevute-pagamento', 'fatture-costi-commesse',
