@@ -1,3 +1,8 @@
+-- Le installazioni storiche hanno già questa colonna. Allinea anche il replay da zero.
+alter table public.google_calendar_settings
+  add column if not exists event_privacy text not null default 'full'
+  check (event_privacy in ('full', 'busy_only'));
+
 -- Conserva solo la provenienza. Lo scollegamento non deve rendere pubblici i vecchi import.
 create schema if not exists private;
 create table private.calendar_google_imports(
