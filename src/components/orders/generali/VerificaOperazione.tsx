@@ -31,6 +31,7 @@ function Controlli({ r, telefono }: { r: RiepilogoGenerale; telefono: boolean })
   const residuo = saldi.some(v => v.saldo === null) ? null : saldi.reduce((n, v) => n + Math.max(0, v.saldo!), 0);
   const doc = d.checklist.conteggi;
   const p = previsione13Settimane(i.oggi, c.previsti, 0, 0);
+  const ritardo = previsione13Settimane(i.oggi, c.previsti, 0, 3);
   const uscite = p.giorni.reduce((n, g) => n + g.uscite, 0);
   const incerto = c.avvisi.length > 0 || p.esclusi > 0;
   const link = (scheda: string) => "/azienda/ordini/" + r.generale.id + "?scheda=" + scheda;
@@ -51,10 +52,16 @@ function Controlli({ r, telefono }: { r: RiepilogoGenerale; telefono: boolean })
       <Link key={scheda} to={link(scheda)} className="rounded-md border p-3 hover:bg-muted/50">
         <strong className="block">{titolo} →</strong>{testo}
       </Link>)}</div>
+    {!incerto && <details className="rounded-md border p-3">
+      <summary className="cursor-pointer">Se gli incassi slittano di tre mesi</summary>
+      <p className="mt-2">Fabbisogno a 13 settimane con saldo iniziale zero · {euro(p.scoperto / 100)} oggi in previsione, {euro(ritardo.scoperto / 100)} con ritardo.</p>
+      {ritardo.picco && <p>Picco previsto il {ritardo.picco.split("-").reverse().join("/")}</p>}
+      <p className="text-xs text-muted-foreground">Solo scadenze operative disponibili. Pagamenti invariati, finanziamenti esclusi. Le date stimate possono cambiare.</p>
+    </details>}
     {attenzione.length > 0 && <div>
       <strong>Verifiche per unità · {attenzione.length}</strong>
       <ul className="max-h-60 divide-y overflow-auto">{attenzione.map(v =>
-        <li key={v.id} className="py-2">{v.nome} · {v.azioni.join(" · ")}</li>)}</ul>
+        <li key={v.id} className="py-2"><Link className="font-medium underline" to={link("unita&unita=" + encodeURIComponent(v.id))}>{v.nome}</Link> · {v.azioni.join(" · ")}</li>)}</ul>
     </div>}
     {i.conti.avvisi.map((a, k) => <p key={k} className="text-amber-800">{a}</p>)}
     <p className="text-xs text-muted-foreground">Prima della chiusura confronta saldi, permute, debiti e distribuzioni con banca e contabilità. La presenza dei file richiede comunque la verifica del contenuto. Nessuna chiusura automatica.</p>

@@ -227,8 +227,8 @@ export function useGeneralePianoNumeri(riepilogo: RiepilogoGenerale | undefined,
   const conUnita = !!riepilogo && moduliDelModello(riepilogo.generale.modello).includes("unita");
   const varianti = useVariantiGenerale(generaleId, attivo && conUnita);
 
-  const datiInAttesa = unita.isLoading || approvate.isLoading || criterio.isLoading;
-  const datiInErrore = unita.isError || approvate.isError || criterio.isError;
+  const datiInAttesa = (conUnita && varianti.isLoading) || unita.isLoading || approvate.isLoading || criterio.isLoading;
+  const datiInErrore = (conUnita && varianti.isError) || unita.isError || approvate.isError || criterio.isError;
   const piano: PianoCalcolato | null = useMemo(() => {
     if (datiInAttesa || datiInErrore || !riepilogo || !inVista || !Array.isArray(voci.data) || !reale.data || !Array.isArray(reale.data.righe)) return null;
     const approvateVoci = confrontaCon?.id === inVista.id ? voci.data : approvate.data ?? null;
@@ -268,6 +268,7 @@ export function useGeneralePianoNumeri(riepilogo: RiepilogoGenerale | undefined,
       void versioni.refetch();
       void voci.refetch();
       void reale.refetch();
+      if (varianti.isError) void varianti.refetch();
       if (unita.isError) void unita.refetch();
       if (approvate.isError) void approvate.refetch();
       if (criterio.isError) void criterio.refetch();

@@ -11,6 +11,8 @@
 // «Colonne» già usato da commesse, fatture e scadenzario. Una colonna vuota su tutte le unità
 // parte spenta, ma si accende a mano; appena qualcuno la scrive compare da sola. Un clic sulla
 // testa ordina tutte le unità (non solo la pagina): l'ordinamento lo fa SchedaUnita.
+import type { Confronto } from "@/lib/orders/generali/pianoConti";
+import { VerificaMargini } from "./VerificaMargini";
 import { TotaliIvaUnita } from "./TotaliIvaUnita";
 import { ConfrontoUnita } from "./ConfrontoUnita";
 import { euroMq, mediaMq, superficieUnita, lordoScenario, percentuale, type RigaEconomica } from "@/lib/orders/generali/confrontoUnita";
@@ -68,6 +70,7 @@ export function valoreUnita(u: UnitaGenerale, chiave: string, conti: ContiUnita)
 }
 
 interface Props {
+  piano?: Confronto;
   valori: Map<string, RigaEconomica>;
   conPiano: boolean;
   stima: boolean;
@@ -90,7 +93,7 @@ interface Props {
   onOrdina?: (chiave: string) => void;
 }
 
-export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iva, cambiaIva, elenco, tutte, selezione, conti, riepilogo, onApri, generaleId, puoModificare, totale = "Totale", ordinamento = null, onOrdina }: Props) {
+export function TabellaUnita({ piano, valori, conPiano, stima, origine, cambiaStima, iva, cambiaIva, elenco, tutte, selezione, conti, riepilogo, onApri, generaleId, puoModificare, totale = "Totale", ordinamento = null, onOrdina }: Props) {
   const tr = useT();
   const scorrimento = useRef<HTMLDivElement>(null);
   const p = elenco.permessi;
@@ -392,7 +395,7 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
             {v ? "Stima finale" : "Oggi"}
           </button>)}
         </div>}
-        {margini && conPiano && <span className="text-xs text-muted-foreground">{stima ? origine + " · Riparto simulato " + NOMI_CRITERIO[conti.criterio] : "Prezzo netto − costi attribuiti finora"}</span>}
+        {margini && conPiano && <span className="text-xs text-muted-foreground">{stima ? origine + " · Riparto simulato " + NOMI_CRITERIO[conti.criterio] : "Prezzo netto − costi attribuiti finora · esclude i costi a finire"}</span>}
         <div className="flex-1" />
         {margini && <label className="text-xs text-muted-foreground">Simula IVA
           <select className="ml-1 rounded border bg-background p-1 text-foreground" value={iva} onChange={e => cambiaIva(e.target.value)}>
@@ -466,6 +469,8 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
           vendita: valori.get(u.orderId)?.vendita ?? null,
           aliquota: aliquota(u),
         }))} />}
+      {margini && piano && generaleId && <VerificaMargini key={generaleId + origine} piano={piano} origine={origine}
+        generaleId={generaleId} righe={Array.from(valori.values())} />}
     </div>
   );
 }

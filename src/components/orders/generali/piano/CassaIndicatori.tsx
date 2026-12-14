@@ -134,7 +134,10 @@ export function CassaIndicatori({
         role="status"
         className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/20 dark:text-amber-100"
       >
-        {t("Completa il mese delle voci nella scheda Voci. Finché manca una scadenza, il fabbisogno di capitale e i rendimenti nel tempo non sono disponibili.")}
+        {piano.budgetCompleto === false && <p>{t("In Voci apri le righe senza importo contrassegnate come «Da stimare». Inserisci il previsto oppure conferma esplicitamente zero.")}</p>}
+        {[...piano.confronto.costi, ...piano.confronto.ricavi].some(r => r.voce && r.voce.importo > 0 && !r.voce.mese) &&
+          <p>{t("Completa il mese delle voci con importo nella scheda Voci.")}</p>}
+        <p>{t("Fabbisogno di capitale e rendimenti nel tempo saranno disponibili quando stime e calendario saranno completi.")}</p>
       </div>
     );
   const ind = piano.indicatori;

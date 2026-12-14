@@ -418,3 +418,11 @@ it("su telefono con piano conserva gli indicatori accanto alle scadenze", () => 
   expect(screen.getByText("Scadenze IVA inclusa")).toBeVisible();
   expect(screen.getByRole("region", { name: "Indicatori di cassa" })).toBeVisible();
 });
+
+it("distingue gli importi ancora da stimare dalle date mancanti in cassa", () => {
+  const piano = calcolaPianoEconomico({oggi:"2026-10-30",generaleId:"G",righe:[],incassi:[],figlie:[],
+    voci:[voce({id:"m",nota:"[EIC:DA_STIMARE]",mese:null})]});
+  render(<CassaIndicatori piano={piano} scenario={{ prezzoPct: 0, ritardoMesi: 0, costiPct: 0 }} onScenario={vi.fn()} conUnita={false} />);
+  expect(screen.getByText(/conferma esplicitamente zero/)).toBeVisible();
+  expect(screen.queryByText(/Completa il mese/)).toBeNull();
+});

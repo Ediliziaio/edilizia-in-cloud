@@ -100,7 +100,7 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
 
   const criterio = useCriterioRipartizione(riepilogo.generale.id);
   const conti = useMemo(() => (e ? contiUnita(e, criterio.data?.criterio ?? "auto") : null), [e, criterio.data]);
-  const analisi = vista === "tabella" && !!e?.permessi.importi && !!e.permessi.margini && riepilogo.permessi.margini && conti?.costiComuni != null;
+  const analisi = vista === "tabella" && !!e?.permessi.importi && !!e.permessi.margini && e.permessi.costi && riepilogo.permessi.margini && riepilogo.permessi.importi && riepilogo.permessi.costi && conti?.costiComuni != null;
   const pianoUnita = useGeneralePianoNumeri(riepilogo, { enabled: analisi });
   const budget = analisi && !pianoUnita.isError && !criterio.isError && !criterio.isLoading ? pianoUnita.piano?.confronto.totali.costi.stima ?? null : null;
   const stima = !oggi && budget != null && budget > 0;
@@ -358,12 +358,18 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
         <IncassiUnita generaleId={generaleId} unita={ordinate} vedeImporti={e.permessi.importi} gestisci={gestisci}
           onApri={(id) => { setSchedaUnita("pagamenti"); setAperta(id); }} />
       ) : vista === "tabella" && !telefono ? (
-        <TabellaUnita valori={valori} stima={stima} conPiano={budget != null && budget > 0}
+        <>
+        {analisi && (pianoUnita.isError || criterio.isError) && <p className="text-sm text-destructive" role="alert">
+          Stima finale non disponibile. I dati a oggi non includono i costi residui.{" "}
+          <button type="button" className="underline" onClick={() => { pianoUnita.refetch(); void criterio.refetch(); }}>Riprova</button>
+        </p>}
+        <TabellaUnita piano={budget != null ? pianoUnita.piano?.confronto : undefined} valori={valori} stima={stima} conPiano={budget != null && budget > 0}
           origine={pianoUnita.inVista ? `Piano v${pianoUnita.inVista.numero} · ${pianoUnita.inVista.stato}` : ""}
           cambiaStima={v => setOggi(!v)} iva={iva} cambiaIva={setIva}
           elenco={elencoInVista} selezione={ordinate} tutte={vive} conti={conti} ordinamento={ordinamento}
           onOrdina={(chiave) => aggiornaFiltro({ "pagina-unita": "", "ordina-unita": scriviOrdinamento(prossimoOrdinamento(ordinamento, chiave)) })} riepilogo={venditeInVista} onApri={setAperta} generaleId={generaleId}
           puoModificare={gestisci} totale={pagine > 1 ? t("Totale pagina") : conFiltri ? t("Totale selezione") : t("Totale")} />
+        </>
       ) : (
         <div className={cn(!telefono && "rounded-lg border bg-card p-3")}>
           <TabelloneUnita unita={elencoInVista.unita} vedeImporti={e.permessi.importi} onApri={setAperta} telefono={telefono} />

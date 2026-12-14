@@ -5,7 +5,7 @@ import {
   type FatturaFornitura,
   type RigaOrdinata,
 } from "@/lib/orders/generali/controlloForniture";
-import { cassaOperazione, pagamentiDaIntegrare } from "@/lib/orders/generali/cassaOperazione";
+import { cassaOperazione, pagamentiDaIntegrare, importiDocumentati } from "@/lib/orders/generali/cassaOperazione";
 import type { ForecastMovement } from "@/lib/finance/forecastLedger";
 import { quotaCostoOperazione } from "@/lib/orders/generali/costiOperazione";
 import { leggiReale } from "@/lib/orders/generali/pianoLettura";
@@ -205,4 +205,19 @@ it("una sola uscita senza legame non assorbe due fatture gemelle, una di un'altr
   expect(pagamentiDaIntegrare([a], [{ ...r, order_id: "altra" }]).aggiunte).toHaveLength(1);
   expect(pagamentiDaIntegrare([a], [r, { ...r, id: "s", reversal_of: r.id }]).aggiunte).toHaveLength(1);
   expect(pagamentiDaIntegrare([a, b], [{ ...r, cost_id: a.id }])).toMatchObject({ presunti: 0, aggiunte: [{ cost_id: b.id }] });
+});
+
+it("per le fatture miste usa il netto documentato e preserva i movimenti effettivi", () => {
+  const c = { id:"x", order_id:"g", amount:62256.19, vat_rate:1, is_paid:true, paid_date:"2026-10-10", allocations:[] as never[] };
+  const doc = { company_cost_id:"x", imponibile_totale:62256.19, iva_totale:481.97, totale_documento:62738.16, netto_a_pagare:62300, tipo_documento:"TD01" };
+  const dati = importiDocumentati([c],[doc]);
+  expect(dati.trattenute).toBe(1);
+  expect(dati.riepilogo).toEqual({ documenti:1, iva:481.97, aperti:0, daPagare:0 });
+  expect(importiDocumentati([{...c, is_paid:false}], [doc]).riepilogo.daPagare).toBe(62300);
+  expect(pagamentiDaIntegrare([c],[],dati.importi).aggiunte[0].amount).toBe(62300);
+  const pagamento = { id:"p", order_id:"g", cost_id:"x", entry_date:c.paid_date, amount:100, direction:"uscita", category:"", notes:null as string|null, reversal_of:null as string|null };
+  expect(pagamentiDaIntegrare([c],[pagamento],dati.importi).aggiunte).toHaveLength(0);
+  expect(importiDocumentati([c],[doc,doc]).incerti).toBe(1);
+  expect(importiDocumentati([c],[{...doc,imponibile_totale:10}]).importi.size).toBe(0);
+  expect(importiDocumentati([c],[{...doc,tipo_documento:"TD04"}]).importi.size).toBe(0);
 });

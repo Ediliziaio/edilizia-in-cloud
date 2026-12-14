@@ -13,6 +13,12 @@ export function verificheVendite(elenco: ElencoUnita, oggi: string, documenti?: 
       const c = archivio.get(u.orderId + "/" + chiave);
       if (c && (c.stato === "mancante" || c.stato === "scaduto")) azioni.push("Verifica " + nome);
     };
+    if (elenco.permessi.importi) {
+      const base = u.rogito ?? u.trattato ?? u.listino;
+      if (base == null || base <= 0) azioni.push("Verifica prezzo netto");
+      if (base != null && u.minimo != null && base < u.minimo) azioni.push("Prezzo sotto il minimo");
+      if (u.stato === "compromesso" && u.trattato == null) azioni.push("Inserisci prezzo del preliminare");
+    }
     if (u.stato === "libera" && u.movimenti.length) azioni.push("Controlla i movimenti su unità libera");
     if (u.stato !== "libera" && !u.acquirenteId && !u.acquirente) azioni.push("Completa acquirente");
     if (u.stato === "prenotata") {
