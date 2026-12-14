@@ -19,12 +19,16 @@ export function DistintaVerifiche({ gruppi, incerte, verificate, lavorando, onVe
     <>
       {gruppi.length > 0 && (
         <div className="space-y-1 border-b bg-muted/40 px-4 py-2 text-xs">
-          {gruppi.map(({ chiave, effetto, troncato, coincide }) => (
+          {gruppi.map(({ chiave, effetto, troncato, coincide, quote }) => (
             <p key={chiave} className="break-words">
               <strong>{effetto.fornitore} · {effetto.numero} · {formatCurrency(Number(effetto.importo))}</strong>
               {" — "}{troncato ? t("Elenco incompleto. Verifica il dettaglio della banca.")
                 : coincide ? t("Più fatture con totale coincidente. Verifica il gruppo prima di spostare rate.")
                   : t("Più riferimenti da verificare.")}
+              {quote.map((q,i) => <span className="block pl-3" key={i}>
+                {q.numero_fattura} · {q.scadenza} · {formatCurrency(Number(q.importo))}
+                {q.fuori_distinta && t(" · Fuori distinta")}
+              </span>)}
             </p>
           ))}
         </div>
