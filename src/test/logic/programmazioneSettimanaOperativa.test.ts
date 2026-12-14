@@ -43,7 +43,8 @@ it("valuta intervalli adiacenti, pause e assegnazioni senza orario",()=>{
 
 it("cambia anno senza perdere un minuto e intercetta mezzi e persone già assegnati",()=>{
  const i:Intervento={id:"1",tipo:"altro",orderId:null,codice:null,titolo:"A",indirizzo:null,faseId:null,inizio:"08:00",fine:"12:00",persone:["a"],capoId:"a",mezzi:["m"],note:"Deposito"};
- const oggi={giorno:"2026-12-31",interventi:[i]},domani={giorno:"2027-01-01",interventi:[]};
+ const oggi: Giornata = {giorno:"2026-12-31",interventi:[i]};
+ const domani: Giornata = {giorno:"2027-01-01",interventi:[]};
  const [sera,alba]=creaTurno(oggi,domani,i,"22:30","06:00",false);
  expect(sera.interventi[0]).toMatchObject({inizio:"22:30",fine:"24:00"});
  expect(alba.interventi[0]).toMatchObject({inizio:"00:00",fine:"06:00",capoId:"a",mezzi:["m"],note:"Deposito"});
