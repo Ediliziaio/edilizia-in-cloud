@@ -11,6 +11,7 @@
 // «Colonne» già usato da commesse, fatture e scadenzario. Una colonna vuota su tutte le unità
 // parte spenta, ma si accende a mano; appena qualcuno la scrive compare da sola. Un clic sulla
 // testa ordina tutte le unità (non solo la pagina): l'ordinamento lo fa SchedaUnita.
+import { TotaliIvaUnita } from "./TotaliIvaUnita";
 import { ConfrontoUnita } from "./ConfrontoUnita";
 import { lordoScenario, minimoNumerico, percentuale, type RigaEconomica } from "@/lib/orders/generali/confrontoUnita";
 import { ChevronDown } from "lucide-react";
@@ -80,6 +81,7 @@ interface Props {
   elenco: ElencoUnita;
   /** Tutte le unità vive, non solo la pagina: decidono quali colonne sono vuote. */
   tutte: UnitaGenerale[];
+  selezione: UnitaGenerale[];
   conti: ContiUnita;
   riepilogo: RiepilogoVendite;
   onApri: (orderId: string) => void;
@@ -91,7 +93,7 @@ interface Props {
   onOrdina?: (chiave: string) => void;
 }
 
-export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iva, cambiaIva, minimi, cambiaMinimo, elenco, tutte, conti, riepilogo, onApri, generaleId, puoModificare, totale = "Totale", ordinamento = null, onOrdina }: Props) {
+export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iva, cambiaIva, minimi, cambiaMinimo, elenco, tutte, selezione, conti, riepilogo, onApri, generaleId, puoModificare, totale = "Totale", ordinamento = null, onOrdina }: Props) {
   const tr = useT();
   const p = elenco.permessi;
   const vive = elenco.unita;
@@ -110,10 +112,6 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
     const r = valori.get(u.orderId);
     return (stima ? r?.margine : r?.c?.margine) ?? null;
   };
-  const confermate = vive.filter(u => valori.get(u.orderId)?.vendita != null);
-  const totaleNetto = confermate.reduce((s,u) => s + (valori.get(u.orderId)?.vendita ?? 0), 0);
-  const totaleLordo = confermate.some(u => aliquota(u) == null) ? null : confermate.reduce((s,u) =>
-    s + (lordoScenario(valori.get(u.orderId)?.vendita ?? null, aliquota(u)) ?? 0), 0);
   const somma = (f: (u: UnitaGenerale) => number | null | undefined) => vive.reduce((t, u) => t + (f(u) ?? 0), 0);
   const pagamenti = new Map(vive.map((u) => [u.orderId, pagamentiUnita(u)]));
 
@@ -129,6 +127,8 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
       { chiave: "piano", etichetta: "Piano", spentaDiSerie: vuota(u => u.piano) },
       { chiave: "mq", etichetta: "m²", destra: true, spentaDiSerie: !mqScrivibili && vuota((u) => u.mq) },
       { chiave: "millesimi", etichetta: "Millesimi", destra: true, spentaDiSerie: vuota((u) => u.millesimi) },
+      margini && { chiave: "costoTotale", etichetta: "Costo stimato", destra: true },
+      margini && { chiave: "registrato", etichetta: "Costo reale", destra: true },
       p.importi && { chiave: "listino", etichetta: "Prezzo di listino", destra: true },
       margini && { chiave: "minimo", etichetta: "Minimo di prova", destra: true },
       p.importi && { chiave: "listinoMq", etichetta: "Listino €/m²", destra: true, spentaDiSerie: vuota((u) => euroMq(u.listino, u.mq)) },
@@ -136,7 +136,6 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
       p.importi && { chiave: "prezzoMq", etichetta: "Prezzo €/m²", destra: true, spentaDiSerie: true },
       p.importi && { chiave: "varianti", etichetta: "Varianti", destra: true, spentaDiSerie: vuota((u) => u.variantiAccettate) },
       { chiave: "stato", etichetta: "Stato" },
-      margini && { chiave: "costoTotale", etichetta: stima ? "Costo stimato" : "Costo oggi", destra: true },
       margini && { chiave: "margine", etichetta: stima ? "Margine stimato" : "Margine oggi", destra: true },
       margini && { chiave: "lordo", etichetta: "Prezzo con IVA", destra: true },
       { chiave: "acquirente", etichetta: "Acquirente", spentaDiSerie: vuota(u => u.acquirente) },
@@ -252,7 +251,7 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
         return <>
           <input aria-label={`Minimo di prova ${u.sigla}`} placeholder="—" inputMode="decimal" value={testo}
             title="Prova temporanea in euro, senza salvataggio" aria-invalid={!!testo && minimo == null}
-            className="w-24 rounded border border-dashed bg-transparent px-2 py-1 text-right hover:border-primary focus:border-primary"
+            className="w-20 rounded border border-dashed bg-transparent px-2 py-1 text-right hover:border-primary focus:border-primary"
             onChange={ev => cambiaMinimo(u.orderId, ev.target.value)} />
           {avviso && <span className="block text-xs text-destructive">{avviso}</span>}
         </>;
@@ -260,13 +259,14 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
       case "lordo": return <span title={aliquota(u) == null ? "Aliquota da verificare" : `IVA ${aliquota(u)}%`}>
         {euro(lordoScenario(conto?.prezzo ?? null, aliquota(u)))}
       </span>;
-      case "costoTotale": return euro(costo(u));
+      case "costoTotale": return <span title="Quota simulata del costo finale del piano">{euro(valori.get(u.orderId)?.stimato ?? null)}</span>;
+      case "registrato": return <span title="Costi attribuiti finora, inclusa la quota comune">{euro(valori.get(u.orderId)?.registrato ?? null)}</span>;
       case "margine": {
         const v = risultato(u);
         if (v == null) return vuoto;
         return <button type="button" aria-expanded={dettaglio === u.orderId} aria-label={`Calcolo margine · ${u.sigla}`}
           onClick={ev => { ev.stopPropagation(); apri(dettaglio === u.orderId ? null : u.orderId); }}
-          className={cn("inline-flex items-center gap-2 rounded px-1 py-1 font-semibold hover:bg-muted", v < 0 && "text-destructive")}>
+          className={cn("inline-flex items-center gap-1 rounded px-1 py-1 font-semibold hover:bg-muted", v < 0 && "text-destructive")}>
           {euro(v)}
           {!colonne.visibili.has("marginePct") && !!conto?.prezzo &&
             <span className={cn("rounded px-1.5 py-0.5 text-xs", v < 0 ? "bg-destructive/10" : "bg-muted text-muted-foreground")}>{percentuale(v, conto.prezzo)}</span>}
@@ -281,7 +281,7 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
   const piede = (c: ColonnaUnita): React.ReactNode => {
     switch (c.chiave) {
       case "unita": return tr(totale);
-      case "mq": return formattaNumero(riepilogo.mq);
+      case "mq": return riepilogo.mq ? formattaNumero(riepilogo.mq) : "—";
       case "millesimi": return formattaNumero(riepilogo.millesimi);
       case "listino": return <span className="text-muted-foreground">{euro(somma((u) => u.listino))}</span>;
       case "prezzo": return euro(somma(prezzoVenduto));
@@ -293,7 +293,12 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
       case "quotaComuni": return euro(somma((u) => conti.perUnita.get(u.orderId)?.quotaComuni));
       case "lordo": return vive.some(u => aliquota(u) == null || valori.get(u.orderId)?.prezzo == null) ? "—"
         : euro(somma(u => lordoScenario(valori.get(u.orderId)?.prezzo ?? null, aliquota(u))));
-      case "costoTotale": return vive.every(u => costo(u) != null) ? euro(somma(costo)) : "—";
+      case "costoTotale":
+      case "registrato": {
+        const campo = c.chiave === "registrato" ? "registrato" : "stimato";
+        const leggi = (u: UnitaGenerale) => valori.get(u.orderId)?.[campo];
+        return vive.every(u => leggi(u) != null) ? euro(somma(leggi)) : "—";
+      }
       case "marginePct":
       case "margine": {
         if (vive.some(u => risultato(u) == null)) return "—";
@@ -305,34 +310,35 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
     }
   };
 
-  const spazio = (c: ColonnaUnita, i: number) => cn(i === 0 ? "sticky left-0 z-10 bg-card pl-4 pr-2" : i === visibili.length - 1 ? "pl-2 pr-4" : "px-2", c.destra && "text-right");
+  const spazio = (c: ColonnaUnita, i: number) => cn(i === 0 ? "sticky left-0 z-10 bg-card pl-4 pr-2" : i === visibili.length - 1 ? "pl-2 pr-4" : "px-1.5", c.destra && "text-right");
 
   return (
     <div className="overflow-hidden rounded-lg border bg-card">
       <div className="flex flex-wrap items-center gap-3 border-b bg-muted/30 px-3 py-2">
-        {margini && conPiano && <div role="group" aria-label="Base di calcolo" className="flex rounded-md border bg-background p-0.5">
+        {margini && conPiano && <div role="group" aria-label="Base di calcolo" className="flex items-center rounded-md border bg-background p-0.5">
+          <span className="px-2 text-xs text-muted-foreground">Margine</span>
           {[true,false].map(v => <button key={String(v)} type="button" aria-pressed={stima === v} onClick={() => cambiaStima(v)}
             className={cn("rounded px-3 py-1 text-xs font-medium", stima === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>
             {v ? "Stima finale" : "Oggi"}
           </button>)}
         </div>}
-        {margini && stima && <span className="text-xs text-muted-foreground">{origine} · Riparto simulato</span>}
+        {margini && conPiano && <span className="text-xs text-muted-foreground">{origine} · Riparto simulato</span>}
         <div className="flex-1" />
-        {margini && colonne.visibili.has("lordo") && <label className="text-xs text-muted-foreground">Simula IVA
+        {margini && <label className="text-xs text-muted-foreground">Simula IVA
           <select className="ml-1 rounded border bg-background p-1 text-foreground" value={iva} onChange={e => cambiaIva(e.target.value)}>
-            <option value="scheda">Da scheda</option><option value="0">Esente</option><option value="4">4%</option><option value="10">10%</option><option value="22">22%</option>
+            <option value="scheda">Da scheda</option><option value="0">0%</option><option value="4">4%</option><option value="10">10%</option><option value="22">22%</option>
           </select>
         </label>}
         <SceltaColonne colonne={colonne} />
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm [&_tfoot]:text-[13px]">
           <thead>
             <tr className="border-b text-xs text-muted-foreground">
               {visibili.map((c, i) => (
                 <TestaOrdinabile key={c.chiave} chiave={c.chiave} etichetta={tr(c.etichetta)} destra={c.destra}
                   ordinamento={ordinamento} onOrdina={onOrdina}
-                  className={cn("whitespace-nowrap py-2.5 font-medium", spazio(c, i))} />
+                  className={cn("bg-muted/40 py-2 font-medium [&_button>span]:whitespace-normal [&_button>span]:text-balance [&_button>span]:max-w-20", spazio(c, i))} />
               ))}
             </tr>
           </thead>
@@ -358,7 +364,7 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
           </tbody>
           {vive.length > 1 && (
             <tfoot>
-              <tr className="border-t bg-muted/30 text-sm font-medium">
+              <tr className="border-t bg-muted/30 font-medium">
                 {visibili.map((c, i) => (
                   <td key={c.chiave} className={cn("whitespace-nowrap py-2.5", spazio(c, i), c.destra && "tabular-nums")}>{piede(c)}</td>
                 ))}
@@ -367,13 +373,12 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
           )}
         </table>
       </div>
-      {margini && colonne.visibili.has("lordo") && confermate.length > 0 && (
-        <div className="flex flex-wrap justify-end gap-x-4 border-t px-4 py-2 text-xs tabular-nums">
-          <span>Vendite confermate in tabella · {confermate.length}</span>
-          <span>Netto {euro(totaleNetto)}</span>
-          <span>Con IVA {euro(totaleLordo)}</span>
-        </div>
-      )}
+      {margini && <TotaliIvaUnita key={JSON.stringify(selezione.map(u => u.orderId).sort())} iva={iva}
+        righe={selezione.map(u => ({
+          prezzo: valori.get(u.orderId)?.prezzo ?? null,
+          vendita: valori.get(u.orderId)?.vendita ?? null,
+          aliquota: aliquota(u),
+        }))} />}
     </div>
   );
 }

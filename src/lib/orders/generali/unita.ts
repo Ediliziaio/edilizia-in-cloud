@@ -85,7 +85,7 @@ export interface UnitaGenerale {
   costoDiretto: number | null;
   /** Ricavo delle varianti accettate dall'acquirente (varianti.ts); assente = nessuna. */
   variantiAccettate?: number;
-  /** Posizione scelta a mano dentro il suo tipo (unita_immobiliari.posizione); assente = per sigla. */
+  /** Posizione scelta a mano nella tabella (unita_immobiliari.posizione); assente = per sigla. */
   posizione?: number | null;
 }
 
@@ -364,6 +364,11 @@ export const confrontaUnita = (
   if (pa === null && pb !== null) return 1;
   return confrontaSigle(a.sigla, b.sigla);
 };
+
+/** La tabella rispetta la sequenza globale salvata, il tabellone mantiene i gruppi. */
+export function ordineTabella(a: UnitaGenerale, b: UnitaGenerale) {
+  return (a.posizione ?? Infinity) - (b.posizione ?? Infinity) || confrontaUnita(a, b);
+}
 
 export interface GruppoTipo { categoria: CategoriaUnita; nome: string; unita: UnitaGenerale[] }
 

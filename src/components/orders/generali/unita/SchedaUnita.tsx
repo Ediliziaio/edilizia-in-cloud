@@ -33,7 +33,7 @@ import { BottoneListino } from "@/components/orders/generali/vendita/BottoneList
 import { STILE_STATO, dataBreve, euro } from "@/components/orders/generali/unita/aspetto";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useUnitaGenerale } from "@/hooks/useGeneraleUnita";
-import { NOMI_STATO, STATI_VENDITA, confrontaSigle, confrontaUnita, etichettaPiano, raggruppaTabellone, unitaVive } from "@/lib/orders/generali/unita";
+import { NOMI_STATO, STATI_VENDITA, confrontaSigle, ordineTabella, etichettaPiano, raggruppaTabellone, unitaVive } from "@/lib/orders/generali/unita";
 import { cantiereInAmbito, cercaNellOperazione, paginaRegistro } from "@/lib/orders/generali/registroOperazione";
 import { useCriterioRipartizione } from "@/hooks/useCommesseGenerali";
 import { avvisoGaranzie, contiUnita, riepilogoVendite } from "@/lib/orders/generali/unitaConti";
@@ -161,14 +161,15 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
     if (r) {
       if (chiave === "minimo") return minimoNumerico(minimi[u.orderId]);
       if (chiave === "lordo") return lordoScenario(r.prezzo, iva === "scheda" ? u.aliquotaIva ?? null : Number(iva));
-      if (chiave === "costoTotale") return stima ? r.stimato : r.registrato;
+      if (chiave === "costoTotale") return r.stimato;
+      if (chiave === "registrato") return r.registrato;
       if (stima && chiave === "margine") return r.margine;
       if (stima && chiave === "marginePct") return r.prezzo && r.margine != null ? r.margine / r.prezzo : null;
     }
     return valoreUnita(u, chiave, conti);
   };
   const ordinate = vista === "tabella"
-    ? ordinaPer([...filtrate].sort(confrontaUnita), ordinamento, ordineEconomico)
+    ? ordinaPer([...filtrate].sort(ordineTabella), ordinamento, ordineEconomico)
     : raggruppaTabellone(filtrate).flatMap(e => e.piani.flatMap(p => p.unita));
   const controlli = verificheVendite({ ...e, unita: filtrate }, oggiLocale()).filter(r => r.azioni.length);
   const dimensione = Number(parametri.get("righe-unita"));
@@ -265,7 +266,7 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
               <BottoneListino generaleId={generaleId} operazione={riepilogo.generale.nome} unita={e.unita} vedeImporti={e.permessi.importi} />
               {gestisci && vive.length > 1 && (
                 <Button size="sm" variant={riordina ? "secondary" : "outline"} onClick={() => {
-                  if (!riordina && ordinamento) aggiornaFiltro({ "ordina-unita": "", "pagina-unita": "" });
+                  if (!riordina) aggiornaFiltro({ "ordina-unita": "", "pagina-unita": "" });
                   setRiordina((r) => !r);
                 }} aria-pressed={riordina}>
                   <ArrowUpDown className="mr-1.5 h-3.5 w-3.5" /> {t("Riordina")}
@@ -360,8 +361,8 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
           origine={pianoUnita.inVista ? `Piano v${pianoUnita.inVista.numero} · ${pianoUnita.inVista.stato}` : ""}
           cambiaStima={v => setOggi(!v)} iva={iva} cambiaIva={setIva} minimi={minimi}
           cambiaMinimo={(id, testo) => setMinimi(m => ({ ...m, [id]: testo }))}
-          elenco={elencoInVista} tutte={vive} conti={conti} ordinamento={ordinamento}
-          onOrdina={(chiave) => aggiornaFiltro({ "ordina-unita": scriviOrdinamento(prossimoOrdinamento(ordinamento, chiave)) })} riepilogo={venditeInVista} onApri={setAperta} generaleId={generaleId}
+          elenco={elencoInVista} selezione={ordinate} tutte={vive} conti={conti} ordinamento={ordinamento}
+          onOrdina={(chiave) => aggiornaFiltro({ "pagina-unita": "", "ordina-unita": scriviOrdinamento(prossimoOrdinamento(ordinamento, chiave)) })} riepilogo={venditeInVista} onApri={setAperta} generaleId={generaleId}
           puoModificare={gestisci} totale={pagine > 1 ? t("Totale pagina") : conFiltri ? t("Totale selezione") : t("Totale")} />
       ) : (
         <div className={cn(!telefono && "rounded-lg border bg-card p-3")}>

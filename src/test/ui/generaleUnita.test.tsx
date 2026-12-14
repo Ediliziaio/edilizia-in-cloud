@@ -36,6 +36,7 @@ vi.mock("@/hooks/useGeneraleUnita", () => {
     useCambiaStatoUnita: () => ({ mutate: m.cambia, isPending: false }),
     useCreaUnitaInSerie: () => ({ mutate: m.serie, isPending: false }),
     useDividiUnita: () => ({ mutate: m.dividi, isPending: false }),
+    useOrdinaUnita: () => ({ mutate: m.salva, isPending: false }),
     useSalvaUnita: () => ({ mutate: m.salva, isPending: false }),
     useAggiungiMovimento: () => ({ mutate: m.aggiungi, isPending: false }),
     useEliminaMovimento: () => ({ mutate: m.storna, isPending: false }),
@@ -260,6 +261,15 @@ describe("da computer", () => {
     expect(riga).toHaveTextContent("Sotto il minimo");
     fireEvent.change(screen.getByLabelText("Simula IVA"), { target: { value: "4" } });
     expect(riga).toHaveTextContent("312.000 €");
+    const teste = screen.getAllByRole("columnheader").map(n => n.textContent);
+    expect(teste.slice(teste.indexOf("Costo stimato"), teste.indexOf("Prezzo di listino")+1)).toEqual(["Costo stimato","Costo reale","Prezzo di listino"]);
+    const iva = screen.getByRole("region", { name: "Totali IVA della selezione" });
+    expect(iva).toHaveTextContent("Totale con IVA 4%");
+    fireEvent.click(screen.getByText(/Simula IVA a debito/));
+    fireEvent.change(screen.getByLabelText(/IVA a credito ipotizzata/), {target:{value:"999999"}});
+    expect(iva).toHaveTextContent("Saldo a credito");
+    fireEvent.change(screen.getByLabelText(/IVA a credito ipotizzata/), {target:{value:"0"}});
+    expect(iva).toHaveTextContent("Saldo a debito");
     fireEvent.click(screen.getByRole("button", { name: "Calcolo margine · A1" }));
     expect(riga.nextElementSibling).toHaveTextContent("Quota comune");
     expect(screen.queryByRole("dialog")).toBeNull();

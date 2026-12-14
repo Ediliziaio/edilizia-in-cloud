@@ -62,8 +62,12 @@ export function useOrdinaUnita(generaleId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (ordine: string[]) => {
-      const { error } = await db.rpc("generale_unita_ordina", { p_generale_id: generaleId, p_ordine: ordine });
+      const { data, error } = await db.rpc("generale_unita_ordina", { p_generale_id: generaleId, p_ordine: ordine });
       if (error) throw error;
+      if (data !== ordine.length) {
+        await qc.invalidateQueries({ queryKey: chiaviUnita.elenco(generaleId) });
+        throw new Error("Ordine aggiornato solo in parte. Verifica le unità e riprova.");
+      }
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: chiaviUnita.elenco(generaleId) }),
   });

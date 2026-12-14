@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
 
 import { contiUnita } from "@/lib/orders/generali/unitaConti";
-import { leggiElencoUnita } from "@/lib/orders/generali/unita";
+import { leggiElencoUnita, ordineTabella } from "@/lib/orders/generali/unita";
 import {
   confrontoUnita,
-  lordoScenario,
+  lordoScenario, totaliScenario,
 } from "@/lib/orders/generali/confrontoUnita";
 
 
@@ -42,4 +42,18 @@ it("distingue IVA assente, zero, 4 e 10", () => {
     379600,
     401500,
   ]);
+});
+
+it("calcola gli scenari su 26 unità, separando lordo e imposta", () => {
+  const righe = elenco.unita.map(u => ({ prezzo: u.listino, aliquota: 10 }));
+  expect(totaliScenario(righe)).toEqual({netto:2496000, quattro:2595840, dieci:2745600, lordo:2745600, debito:249600});
+  expect(totaliScenario([{prezzo:0.05,aliquota:10},{prezzo:100,aliquota:4}])).toMatchObject({lordo:104.06, debito:4.01});
+  expect(totaliScenario([{prezzo:100,aliquota:null}])).toMatchObject({lordo:null,debito:null,quattro:104});
+  expect(totaliScenario([{prezzo:null,aliquota:4}]).netto).toBeNull();
+});
+
+it("rispetta una posizione manuale anche tra tipi diversi", () => {
+  const casa = {...elenco.unita[0], sigla:"Unità 1", posizione:2};
+  const auto = {...elenco.unita[1], sigla:"Posto auto 1", tipologia:"Posto auto", posizione:1};
+  expect([casa,auto].sort(ordineTabella)).toEqual([auto,casa]);
 });
