@@ -15,7 +15,7 @@ import { TotaliIvaUnita } from "./TotaliIvaUnita";
 import { ConfrontoUnita } from "./ConfrontoUnita";
 import { lordoScenario, percentuale, type RigaEconomica } from "@/lib/orders/generali/confrontoUnita";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { Fragment, useMemo, useRef, useState } from "react";
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NOMI_STATO, etichettaPiano, type ElencoUnita, type UnitaGenerale } from "@/lib/orders/generali/unita";
 import { formattaNumero, pagamentiUnita, type ContiUnita, type RiepilogoVendite } from "@/lib/orders/generali/unitaConti";
 import { STILE_STATO, dataBreve, euroPreciso as euro } from "@/components/orders/generali/unita/aspetto";
@@ -151,6 +151,53 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
   }, [tutte, p.importi, p.costi, margini, mqScrivibili, stima, testoLordo]);
   const colonne = useColonneTabella("unita_generale", def);
   const visibili = colonne.colonne as ColonnaUnita[];
+
+  // Se il bordo fisso taglia una colonna, non mostrare cifre parziali.
+  // Una variabile sul contenitore evita di ridisegnare tutte le righe a ogni pixel.
+  useLayoutEffect(() => {
+    const area = scorrimento.current;
+    const table = area?.querySelector("table");
+    if (!area || !table) return;
+    let precedente = -1;
+    let testa: HTMLTableCellElement | undefined;
+    const ripristina = () => {
+      if (precedente < 1) return;
+      area.style.removeProperty(`--taglio-${precedente}`);
+      testa?.style.removeProperty("clip-path");
+    };
+    const aggiorna = () => {
+      const celle = table.tHead?.rows[0]?.cells;
+      if (!celle?.length) return;
+      const bordo = celle[0].getBoundingClientRect().right;
+      let indice = -1;
+      for (let i = 1; i < celle.length; i++) {
+        const col = celle[i].getBoundingClientRect();
+        if (col.left >= bordo - 2) break;
+        if (col.right > bordo + 1 && col.width < area.clientWidth - celle[0].offsetWidth) {
+          indice = i;
+          break;
+        }
+      }
+      if (indice === precedente) return;
+      ripristina();
+      if (indice > 0) {
+        area.style.setProperty(`--taglio-${indice}`, "inset(50%)");
+        testa = celle[indice];
+        testa.style.clipPath = "inset(50%)";
+      }
+      precedente = indice;
+    };
+    aggiorna();
+    area.addEventListener("scroll", aggiorna, { passive: true });
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(aggiorna);
+    observer?.observe(area);
+    observer?.observe(table);
+    return () => {
+      area.removeEventListener("scroll", aggiorna);
+      observer?.disconnect();
+      ripristina();
+    };
+  }, [visibili]);
 
   const cella = (c: ColonnaUnita, u: UnitaGenerale) => {
     const pag = pagamenti.get(u.orderId) ?? pagamentiUnita(u);
@@ -312,6 +359,7 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
     }
   };
 
+  const taglio = (i: number) => i === 0 ? undefined : { clipPath: `var(--taglio-${i}, none)` };
   const spazio = (c: ColonnaUnita, i: number) => cn(i === 0 ? "unita-fissa min-w-32 px-4" : i === visibili.length - 1 ? "pl-2 pr-4" : "px-3",
     c.destra && "text-right", ["listino","prezzo","minimo","costoTotale","registrato","lordo"].includes(c.chiave) && "min-w-36",
     c.chiave === "margine" && "min-w-48");
@@ -368,7 +416,7 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
               <Fragment key={u.orderId}>
               <tr className="unita-riga group cursor-pointer" onClick={() => onApri(u.orderId)}>
                 {visibili.map((c, i) => (
-                  <td key={c.chiave}
+                  <td key={c.chiave} style={taglio(i)}
                     className={cn("whitespace-nowrap py-2.5", spazio(c, i), c.destra && "tabular-nums", c.chiave !== "unita" && c.chiave !== "stato" && "text-[13px]")}
                     onClick={mqScrivibili && (["mq", "listino", "prezzo"].includes(c.chiave) || (c.chiave === "minimo" && u.minimo !== undefined)) ? (ev) => ev.stopPropagation() : undefined}>
                     {cella(c, u)}
@@ -387,7 +435,7 @@ export function TabellaUnita({ valori, conPiano, stima, origine, cambiaStima, iv
             <tfoot>
               <tr className="border-t bg-muted/30 font-medium">
                 {visibili.map((c, i) => (
-                  <td key={c.chiave} className={cn("whitespace-nowrap py-2.5", spazio(c, i), c.destra && "tabular-nums")}>{piede(c)}</td>
+                  <td key={c.chiave} style={taglio(i)} className={cn("whitespace-nowrap py-2.5", spazio(c, i), c.destra && "tabular-nums")}>{piede(c)}</td>
                 ))}
               </tr>
             </tfoot>

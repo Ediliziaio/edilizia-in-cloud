@@ -261,6 +261,23 @@ describe("da computer", () => {
     expect(screen.getByRole("button", { name: "Prezzo di listino · A1" })).toHaveTextContent("300.000 €");
   });
 
+  it("nasconde solo la colonna tagliata dal bordo fisso e la ripristina al ritorno", () => {
+    disegna();
+    fireEvent.click(screen.getByRole("radio", { name: "Tabella" }));
+    const area = screen.getByRole("region", {name: "Tabella unità scorrevole"});
+    const teste = area.querySelectorAll("th");
+    Object.defineProperty(area, "clientWidth", {value: 900});
+    vi.spyOn(teste[0], "getBoundingClientRect").mockReturnValue(new DOMRect(0,0,130,44));
+    const col = vi.spyOn(teste[1], "getBoundingClientRect").mockReturnValue(new DOMRect(60,0,110,44));
+    fireEvent.scroll(area);
+    expect(area.style.getPropertyValue("--taglio-1")).toBe("inset(50%)");
+    expect(teste[1].style.clipPath).toBe("inset(50%)");
+    col.mockReturnValue(new DOMRect(130,0,110,44));
+    fireEvent.scroll(area);
+    expect(area.style.getPropertyValue("--taglio-1")).toBe("");
+    expect(teste[1].style.clipPath).toBe("");
+  });
+
   it("mostra costi, simulazioni e calcolo nella sola tabella delle unità", () => {
     m.piano = { piano: { confronto: { totali: { costi: { stima: 800000 } } } }, inVista: { numero: 1, stato: "bozza" } };
     disegna();
