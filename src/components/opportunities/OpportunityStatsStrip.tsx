@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { AlertTriangle, CircleDot, Percent, Trophy, XCircle, Ban, Euro, TrendingUp, BellRing } from "lucide-react";
+import { Layers, AlertTriangle, CircleDot, Percent, Trophy, XCircle, Ban, Euro, TrendingUp, BellRing } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatCount } from "@/lib/formatters";
 import type { OpportunityStage } from "@/types/opportunities";
@@ -13,11 +13,14 @@ interface Props {
   /** I numeri li calcola il database su TUTTE le opportunità filtrate: prima
    *  la striscia contava solo quelle già scaricate (al massimo 1.500). */
   riepilogo: RiepilogoOpportunita | null | undefined;
+  stati?: string[];
+  onStato?: (key: string) => void;
   filtroAttivo?: FiltroStrip;
   onFiltro?: (filtro: FiltroStrip) => void;
 }
 
 const STATS_CONFIG = [
+  { key: "all", label: "Tutte", icon: Layers, colorClass: "border-l-orange-500 text-orange-600" },
   { key: "open", label: "Aperte", icon: CircleDot, colorClass: "border-l-blue-500 text-blue-600 dark:text-blue-400" },
   { key: "won", label: "Vinte", icon: Trophy, colorClass: "border-l-green-500 text-green-600 dark:text-green-400" },
   { key: "lost", label: "Perse", icon: XCircle, colorClass: "border-l-red-500 text-red-600 dark:text-red-400" },
@@ -54,10 +57,10 @@ export function costruisciSoglieStallo(stages?: OpportunityStage[]): Map<string,
   return m;
 }
 
-/** I soli numeri che restano sotto i 1024px (tablet e telefono): quante sono, quanto valgono, cosa c'è da fare. */
-const NUMERI_SCHERMO_PICCOLO = new Set<string>(["open", "pipeline_value", "azioni_scadute"]);
+/** Su tablet e telefono rimangono i cinque pulsanti di stato. */
+const STATI = new Set<string>(["all", "open", "won", "lost", "abandoned"]);
 
-export function OpportunityStatsStrip({ riepilogo, filtroAttivo, onFiltro }: Props) {
+export function OpportunityStatsStrip({ riepilogo, filtroAttivo, onFiltro, stati = [], onStato }: Props) {
   const t = useT();
   const stats = useMemo(() => {
     const r = riepilogo;
@@ -65,6 +68,7 @@ export function OpportunityStatsStrip({ riepilogo, filtroAttivo, onFiltro }: Pro
     const lost = r?.perse ?? 0;
     const closed = won + lost;
     return {
+      all: r?.totale ?? 0,
       open: r?.aperte ?? 0,
       won,
       lost,
@@ -89,11 +93,7 @@ export function OpportunityStatsStrip({ riepilogo, filtroAttivo, onFiltro }: Pro
       : formatCount(v);
 
   return (
-    // Dal computer resta la griglia: cinque per riga fino a 1280 (a quattro erano tre righe, l'ultima con un
-    // riquadro solo), nove da 1280.
-    // Sotto i 1024px (tablet e telefono, 25/11/2026): solo tre numeri, Aperte, Pipeline e Da fare, su una riga che
-    // non scorre. Prima erano nove riquadri in fila da scorrere di lato, troncati («733.20…»).
-    <div className="grid grid-cols-3 lg:grid-cols-5 xl:grid-cols-9 gap-1.5">
+    <div className="grid grid-cols-5 xl:grid-cols-10 gap-1.5">
       {STATS_CONFIG.map(({ key, label, icon: Icon, colorClass }) => {
         const isCurrency = key === "pipeline_value" || key === "weighted_value" || key === "won_value";
         const value = stats[key];
@@ -110,20 +110,23 @@ export function OpportunityStatsStrip({ riepilogo, filtroAttivo, onFiltro }: Pro
         // "Da fare" e "In stallo" sono FILTRI, non solo numeri: un click
         // restringe la pipeline alle opportunità da lavorare adesso.
         const filtro: FiltroStrip = key === "stale" ? "stallo" : key === "azioni_scadute" ? "azioni_scadute" : null;
-        const cliccabile = !!filtro && !!onFiltro;
-        const attivo = !!filtro && filtroAttivo === filtro;
+        const stato = STATI.has(key);
+        const cliccabile = stato ? !!onStato : !!filtro && !!onFiltro;
+        const attivo = stato
+          ? (key === "all" ? stati.length === 0 : stati.includes(key))
+          : !!filtro && filtroAttivo === filtro;
 
         const contenuto = (
           <>
-            <Icon className={`h-3.5 w-3.5 shrink-0 ${colorClass.split(" ").slice(1).join(" ")}`} />
+            <Icon className={`hidden sm:block h-3.5 w-3.5 shrink-0 ${colorClass.split(" ").slice(1).join(" ")}`} />
             <div className="min-w-0 text-left">
               <p className="text-sm font-bold leading-tight text-foreground truncate">
                 {fmt(value, isCurrency)}
               </p>
               {/* Le note («senza stima», win-rate) sulla riga dell'etichetta: prima erano una
                   terza riga e alzavano tutti i riquadri a 49px (25/11/2026). */}
-              <p className="text-[10px] text-muted-foreground leading-tight truncate">
-                {t(label)}
+              <p className="text-[10px] text-muted-foreground leading-tight truncate max-sm:text-[9px]">
+                {key === "abandoned" ? <><span className="sm:hidden">{t("Abband.")}</span><span className="hidden sm:inline">{t(label)}</span></> : t(label)}
                 {weightedHint && (
                   <span className="text-amber-600 dark:text-amber-400"> · {t("{n} senza stima", { n: stats.unscored ?? 0 })}</span>
                 )}
@@ -137,7 +140,7 @@ export function OpportunityStatsStrip({ riepilogo, filtroAttivo, onFiltro }: Pro
 
         const classi = cn(
           "flex items-center gap-2 rounded-md border-l-2 bg-muted/30 px-2 py-1 min-w-0 max-sm:gap-1.5 max-sm:px-1.5",
-          !NUMERI_SCHERMO_PICCOLO.has(key) && "max-lg:hidden",
+          !stato && "max-lg:hidden",
           colorClass.split(" ")[0],
           cliccabile && "cursor-pointer transition-colors hover:bg-muted/60",
           attivo && "ring-1 ring-primary bg-primary/5",
@@ -147,10 +150,11 @@ export function OpportunityStatsStrip({ riepilogo, filtroAttivo, onFiltro }: Pro
           <button
             key={key}
             type="button"
-            title={attivo ? t("Togli il filtro") : t("Mostra solo: {label}", { label: t(label) })}
+            title={stato ? t(label) : attivo ? t("Togli il filtro") : t("Mostra solo: {label}", { label: t(label) })}
+            aria-label={stato ? `${fmt(value, false)} ${t(label)}` : undefined}
             aria-pressed={attivo}
             className={classi}
-            onClick={() => onFiltro!(attivo ? null : filtro)}
+            onClick={() => stato ? onStato!(key) : onFiltro!(attivo ? null : filtro)}
           >
             {contenuto}
           </button>

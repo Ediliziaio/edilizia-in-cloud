@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   filterAndSortOpportunities,
-  filtriPerServer,
+  filtriPerServer, cambiaStatoFiltro, statiPreferiti,
   normalizeOpportunityUrlState,
   resolveOpportunityPipelineId,
   sanitizeOpportunitySearchTerm,
@@ -128,18 +128,33 @@ describe("marketing opportunities helpers", () => {
 });
 
 describe("filtri per il database (opportunita_filtrate)", () => {
-  it("senza filtri manda solo «chiuse al loro posto»: la chiave della cache resta la stessa", () => {
-    expect(filtriPerServer({})).toEqual({ chiuse_al_loro_posto: true });
+  it("senza stati non nasconde le chiuse in fasi operative", () => {
+    expect(filtriPerServer({})).toEqual({});
     expect(filtriPerServer({
       searchQuery: "   ",
       filters: { statuses: [], assignedTo: "", source: "", valueMin: "", valueMax: "", dateFrom: "", dateTo: "", tags: [] },
       onlyMine: false,
-    })).toEqual({ chiuse_al_loro_posto: true });
+    })).toEqual({});
   });
 
-  // Solaria, 23/11/2026: le perse importate stavano nelle colonne normali
-  // insieme alle aperte e le colonne non tornavano col vecchio gestionale.
-  it("le chiuse restano nelle loro colonne finché non si sceglie uno stato o si cerca", () => {
+  it("seleziona più stati e li azzera con Tutte", () => {
+    const stati = cambiaStatoFiltro(["open"], "lost");
+    expect(filtriPerServer({ filters: { statuses: stati } })).toEqual({ stati: ["lost", "open"] });
+    expect(cambiaStatoFiltro(stati, "open")).toEqual(["lost"]);
+    expect(cambiaStatoFiltro(stati, "all")).toEqual([]);
+  });
+
+  it("ricorda Tutte separatamente per utente e ripiega sulle aperte", () => {
+    localStorage.setItem("test-opp-a", "[]");
+    localStorage.setItem("test-opp-b", "corrotto");
+    expect(statiPreferiti("test-opp-a")).toEqual([]);
+    expect(statiPreferiti("test-opp-b")).toEqual(["open"]);
+    expect(statiPreferiti(null)).toEqual(["open"]);
+    localStorage.removeItem("test-opp-a");
+    localStorage.removeItem("test-opp-b");
+  });
+
+  it("rispetta lo stato scelto indipendentemente dalla fase", () => {
     expect(filtriPerServer({ filters: { statuses: ["lost"] } })).toEqual({ stati: ["lost"] });
     expect(filtriPerServer({ searchQuery: "Rossi" })).toEqual({ cerca: "rossi" });
   });
@@ -180,7 +195,7 @@ describe("filtri per il database (opportunita_filtrate)", () => {
   });
 
   it("«I miei deal» senza utente non filtra (non si vede una pagina vuota)", () => {
-    expect(filtriPerServer({ onlyMine: true, currentUserId: null })).toEqual({ chiuse_al_loro_posto: true });
+    expect(filtriPerServer({ onlyMine: true, currentUserId: null })).toEqual({});
   });
 });
 

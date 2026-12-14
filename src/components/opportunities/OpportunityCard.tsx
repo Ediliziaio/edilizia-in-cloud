@@ -1,3 +1,4 @@
+import { STATUS_MAP } from "@/types/opportunities";
 import { commercialValueVisible } from '@/lib/commercial/access';
 import { memo, useState, useMemo, forwardRef } from "react";
 import { differenceInDays } from "date-fns";
@@ -173,6 +174,7 @@ export const OpportunityCard = memo(forwardRef<HTMLDivElement, OpportunityCardPr
         onClick={handleCardClick}
         className={cn(
           "bg-background border rounded-md px-2 py-1.5 cursor-grab active:cursor-grabbing shadow-sm hover:shadow-md hover:border-primary/30 transition-all border-l-[3px]",
+          opportunity.status !== "open" && !isDragging && "opacity-80 hover:opacity-100",
           opportunity.status === "open" && "border-l-blue-500",
           opportunity.status === "won" && "border-l-green-500",
           opportunity.status === "lost" && "border-l-red-500",
@@ -190,6 +192,11 @@ export const OpportunityCard = memo(forwardRef<HTMLDivElement, OpportunityCardPr
           )}
           <p className="text-xs font-semibold leading-tight truncate flex-1 min-w-0">{displayName}</p>
           <RichiestaRipetutaBadge dati={opportunity.richiesta_ripetuta} compatta />
+          {STATUS_MAP[opportunity.status] && (
+            <span className={cn("shrink-0 rounded px-1 text-[10px] font-medium", STATUS_MAP[opportunity.status].className)}>
+              {t(STATUS_MAP[opportunity.status].label)}
+            </span>
+          )}
           {opportunity.status === 'open' && <DealHealthBadge opportunity={opportunity} compact />}
           {updatedAgo && (
             <span className="shrink-0 text-[9px] text-muted-foreground whitespace-nowrap max-md:text-[11px]">{t("Agg. {tempo}", { tempo: updatedAgo ?? "" })}</span>
@@ -243,6 +250,7 @@ export const OpportunityCard = memo(forwardRef<HTMLDivElement, OpportunityCardPr
           // far stare più schede nella stessa altezza di schermo. (run density:
           // ulteriore giro di stretta — p-1.5/md:p-2, interlinea md a 1.)
           "bg-background border rounded-lg p-1.5 md:p-2 cursor-grab active:cursor-grabbing shadow-sm hover:shadow-md hover:border-primary/30 transition-all space-y-1 md:space-y-1 border-l-[3px]",
+          opportunity.status !== "open" && !isDragging && "opacity-80 hover:opacity-100",
           opportunity.status === "open" && "border-l-blue-500",
           opportunity.status === "won" && "border-l-green-500",
           opportunity.status === "lost" && "border-l-red-500",
@@ -279,6 +287,11 @@ export const OpportunityCard = memo(forwardRef<HTMLDivElement, OpportunityCardPr
             )}
           </div>
           <div className="flex items-center gap-1.5">
+          {STATUS_MAP[opportunity.status] && (
+            <span className={cn("shrink-0 rounded px-1 text-[10px] font-medium", STATUS_MAP[opportunity.status].className)}>
+              {t(STATUS_MAP[opportunity.status].label)}
+            </span>
+          )}
           {opportunity.status === 'open' && <DealHealthBadge opportunity={opportunity} compact />}
           {isFieldActive("owner") && (
             <Tooltip>
