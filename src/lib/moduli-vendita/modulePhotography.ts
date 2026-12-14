@@ -4,6 +4,8 @@ import { TETTI_PHOTOGRAPHY_CORRECTIONS } from "./tettiPhotographyCorrections";
 import { RST_PHOTO_CORRECTIONS } from "./rstPhotoCorrections";
 import { IDR_PHOTO_CORRECTIONS } from "./idrPhotoCorrections";
 import { CLM_PHOTO_CORRECTIONS } from "./clmPhotoCorrections";
+import { sports } from "./sportCatalog";
+import { sportPhotos } from "./sportEditorial";
 import { SALES_AREAS } from "./areas";
 import { SERRAMENTI_DETAIL_IMAGES } from "./serramentiEditorialPhotography";
 type Blocks = Record<string, unknown>;
@@ -116,7 +118,19 @@ export function prepareModulePhotoRefresh(value: unknown, sector: string, knownM
       } : {}),
     }])),
   };
-  const replacements = maps[sector]?.[id] ?? {};
+  const replacements = { ...maps[sector]?.[id] };
+  const sport = sector === "ristrutturazione" && sports.find(s => s.id === id);
+  if (sport) {
+    // Solo i vecchi asset di serie fotografati nei default. La verifica sotto
+    // protegge le rimozioni e le sostituzioni fatte nel frattempo dall’azienda.
+    for (const [key, newUrl] of Object.entries(sportPhotos(sport))) {
+      const previous = record(oldDefaults[key]).foto;
+      if (Array.isArray(previous) && previous.length === 1 && typeof previous[0] === "string"
+          && previous[0].startsWith("/pdf-stock/sport/") && previous[0] !== newUrl) {
+        replacements[key] = { oldUrl: previous[0], newUrl };
+      }
+    }
+  }
   for (const [key, change] of Object.entries(replacements)) {
     const before = record(corrected[key]);
     if (JSON.stringify(before.foto ?? []) !== JSON.stringify(change.oldUrl ? [change.oldUrl] : [])) continue;
@@ -124,7 +138,7 @@ export function prepareModulePhotoRefresh(value: unknown, sector: string, knownM
   }
   // Revision 2 only retries exact mapped replacements;
   // never rerun generic fill-in over a document that was already refreshed.
-  const nextDefaults = alreadyRefreshed ? corrected : completeModulePhotography(corrected, sector);
+  const nextDefaults = sport || alreadyRefreshed ? corrected : completeModulePhotography(corrected, sector);
   const appliedDefaults = structuredClone(oldDefaults);
   let added = 0;
   for (const [key, candidate] of Object.entries(nextDefaults)) {
@@ -138,7 +152,7 @@ export function prepareModulePhotoRefresh(value: unknown, sector: string, knownM
     // Check photo fields independently: editing a title must not prevent adding the missing photo.
     if (JSON.stringify(current.foto ?? []) !== JSON.stringify(before.foto ?? []) || current.senzaFoto !== before.senzaFoto) continue;
     // Captions are editable copy too: a photo refresh must not erase them.
-    const caption = !key.startsWith("pagina_") && current.nota === before.nota ? { nota: note } : {};
+    const caption = !sport && !key.startsWith("pagina_") && current.nota === before.nota ? { nota: note } : {};
     blocks[key] = { ...current, foto: record(candidate).foto, senzaFoto: record(candidate).senzaFoto ?? false, ...caption };
     appliedDefaults[key] = { ...record(candidate), ...caption };
     added++;

@@ -123,9 +123,14 @@ const cases = [
 describe.each(cases)("$name", ({ template }) => {
   it("provides actual photos in editorial blocks, all files available locally", () => {
     const blocks = template.pdf_blocchi as Record<string, any>;
-    for (const key of ["protezione", "controlli", "documenti", "diario"]) {
+    // I due modelli industriali hanno i controlli in forma di elenco e foto su produzione e decisione.
+    const industrial = ["aziendale", "aziendale-noleggio"].includes(blocks.modulo_intervento);
+    const keys = industrial ? ["protezione", "pagina_produzione", "pagina_decisione", "documenti", "diario"]
+      : ["protezione", "controlli", "documenti", "diario"];
+    if (industrial) expect(blocks.controlli.voci).toHaveLength(4);
+    for (const key of keys) {
       expect(blocks[key].foto.length, key).toBeGreaterThan(0);
-      expect(blocks[key].senzaFoto, key).toBe(false);
+      expect(industrial ? blocks[key].senzaFoto ?? false : blocks[key].senzaFoto, key).toBe(false);
       for (const url of blocks[key].foto) expect(existsSync(`public${url}`), url).toBe(true);
     }
     for (const photo of blocks.modulo_foto) expect(existsSync(`public${photo.url}`), photo.url).toBe(true);

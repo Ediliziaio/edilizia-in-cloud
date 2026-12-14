@@ -40,7 +40,8 @@ export function TemplateCoverTextFields({ value, onChange, placeholders, dynamic
           ? <Input id={`${id}-${key}`} aria-describedby={`${id}-${key}-hint`} value={value[key] ?? ""} onChange={e => change(e.target.value)} />
           : <Textarea id={`${id}-${key}`} aria-describedby={`${id}-${key}-hint`} rows={3} value={value[key] ?? ""} onChange={e => change(e.target.value)} />}
         <p id={`${id}-${key}-hint`} className="text-xs text-muted-foreground">{t(field.hint)}</p>
-        {placeholders?.(value[key] ?? "", change)}
+        {key==="title" && (value[key]?.length??0)>85 && <p className="text-xs text-amber-800">{t("Titolo lungo. Controlla la leggibilità nella copertina PDF.")}</p>}
+        {placeholders&&<details className="text-xs"><summary className="cursor-pointer py-1 font-medium text-teal-800">{t("Inserisci dato dinamico")}</summary>{placeholders(value[key] ?? "", change)}</details>}
       </div>;
     })}
   </section>;

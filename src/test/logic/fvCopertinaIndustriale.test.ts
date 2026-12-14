@@ -17,7 +17,7 @@ describe("Copertina industriale editoriale", () => {
     expect(cover).toContain("Immagine illustrativa"); expect(cover).not.toContain("70.000");
     expect(h.match(/<div class="page">/g)).toHaveLength(getFvPdfRenderedPagesCount(d));
     const cat = catalogoPersonalizzazioneFv(h, contestoPersonalizzazioneFv(d))[0];
-    expect(cat.immagini.some(i => i.originale.includes("capannone-copertina"))).toBe(true);
+    expect(cat.immagini.some(i => i.originale.includes("fv-locazione"))).toBe(true);
     expect(cat.testi.some(t => t.originale.includes("Energia per crescere"))).toBe(true);
   });
   it("rispetta titoli personalizzati, dati del cliente e scelta del layout precedente", () => {

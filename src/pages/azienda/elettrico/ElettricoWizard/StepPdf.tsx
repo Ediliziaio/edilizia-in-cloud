@@ -466,6 +466,9 @@ export default function StepPdf({ progetto, computo, media, onIndietro, onVaiAlP
           (bridge sulla tabella quotes — vedi src/lib/moduli/quoteBridge.ts). */}
       {progetto.id && progetto.company_id && (
         <InviaFirmaCard
+          commerciale={{ righe: computo, prezzoManuale: progetto.prezzo_manuale, piano: progetto.piano_pagamento,
+            condizioni: progetto.condizioni_nel_pdf, condizioniModello: (template as {condizioni_legali_attivo?: boolean} | null)?.condizioni_legali_attivo }}
+          nomeModello={titoloModello}
           companyId={progetto.company_id}
           moduleKey="ele"
           progettoId={progetto.id}

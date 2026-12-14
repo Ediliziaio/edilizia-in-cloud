@@ -116,3 +116,25 @@ describe("editor: ordine e pagine", () => {
     expect(screen.getByPlaceholderText("Le nostre *certificazioni*.")).toBeInTheDocument();
   });
 });
+
+it("duplica una pagina libera e ne mantiene indipendenti i testi",()=>{
+ render(<Editor/>);
+ fireEvent.click(screen.getByRole("button",{name:/Aggiungi una pagina vostra/}));
+ fireEvent.change(screen.getByLabelText("Testo"),{target:{value:"Scheda materiali"}});
+ fireEvent.click(screen.getByRole("button",{name:/Duplica/}));
+ fireEvent.change(screen.getByLabelText("Testo"),{target:{value:"Nuova scheda"}});
+ const {pagine,ordine}=salvato();
+ expect(pagine.map((p:{testoHtml:string})=>p.testoHtml)).toEqual(["Scheda materiali","Nuova scheda"]);
+ const celle=ordine.map((v:{chiave:string})=>v.chiave);
+ expect(celle.indexOf("libera:"+pagine[1].id)).toBe(celle.indexOf("libera:"+pagine[0].id)+1);
+});
+it("il trascinamento conserva l'apertura fissa",()=>{
+ render(<Editor/>);
+ const grip=screen.getAllByTitle("Trascina per spostare");
+ const prima=righe();
+ const dataTransfer={effectAllowed:"",setData:vi.fn()};
+ fireEvent.dragStart(grip[0],{dataTransfer});
+ fireEvent.drop(grip[2].closest("li")!,{dataTransfer});
+ expect(righe()[0]).toBe(prima[0]);
+ expect(righe()[3]).toBe(prima[1]);
+});

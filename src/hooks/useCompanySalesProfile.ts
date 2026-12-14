@@ -78,13 +78,15 @@ export function useCompanySalesProfile() {
       if (error) throw new Error(error.message);
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["company-sales-profile", companyId] });
+      return qc.invalidateQueries({ queryKey: ["company-sales-profile", companyId] });
     },
   });
 
   return {
     profile: query.data ?? EMPTY_SALES_PROFILE,
     isLoading: query.isLoading,
+    isError: query.isError,
+    retry: query.refetch,
     save: save.mutateAsync,
     isSaving: save.isPending,
   };

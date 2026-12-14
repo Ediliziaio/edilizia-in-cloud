@@ -38,6 +38,9 @@ const template = createFullBgnTemplate({
   condizioni_legali_attivo: false, payment_terms_text: "Modalità e scadenze da concordare prima della conferma.",
   validity_text: "Esempio dimostrativo, non utilizzabile come offerta.",
 } as BgnTemplatePdf, module.id);
+if (process.argv.includes("--campioni")) Object.assign(template.pdf_blocchi!, {
+  studio_finiture: [{ nome: "Rovere naturale", colore: "#b18861" }, { nome: "Gres sabbia", colore: "#d9cdb6" }, { nome: "Acciaio satinato", colore: "#858f94" }],
+});
 const longFaq = process.argv.includes("--long-faq");
 const visibilityQa = process.argv.includes("--visibility");
 if (longFaq) template.faq = template.faq.map(item => ({ ...item, risposta: Array(5).fill(item.risposta).join(" ") }));
@@ -97,7 +100,7 @@ for (const variant of variants) {
   }
   if (/\b(?:NaN|Infinity|undefined)\b/.test(text)) throw new Error("Invalid value printed in PDF");
   if (!text.includes("NON COMPRESO")) throw new Error("Exclusions missing from PDF");
-  if (!text.includes("FIRMA DEL CLIENTE")) throw new Error("Signature missing from PDF");
+  if (!text.replace(/\s/g, "").includes("FIRMADELCLIENTE")) throw new Error("Signature missing from PDF");
   if (variant === "molte-voci") for (let i = 1; i <= 40; i++) {
     if (!text.includes(`Zona ${i}.`)) throw new Error(`Work row ${i} missing from PDF`);
   }

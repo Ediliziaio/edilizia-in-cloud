@@ -1,3 +1,5 @@
+import { CombinaInterventi } from "@/components/preventivi/modules/CombinaInterventi";
+import { righePreventivo } from "@/lib/moduli-vendita/propostaCombinata";
 import { useQuoteInputHydration } from "@/hooks/useQuoteInputHydration";
 import { unitaCompatibili } from "@/lib/prezzario/confronto";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
@@ -2928,6 +2930,11 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
           {/* Left: items list */}
           <div className="flex-1 min-w-0 space-y-4">
             {!localEditor && <QuoteCustomFieldsPanel />}
+            {!localEditor && canEditPreventivi && permissions.canViewMargins && permissions.canViewCosts && !saving && (
+              <CombinaInterventi cliente={clientName} onImport={(rows,level) => {
+                setItems(prev=>[...prev,...righePreventivo(rows,level,prev.length)]);
+              }} />
+            )}
             {/* AI Quote Panel — anche su telefono (testo, voce, foto): generare le
                 righe con l'AI dal cantiere è il caso d'uso; lì è compatto. */}
               {companyId && !localEditor && (

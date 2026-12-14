@@ -1,3 +1,5 @@
+import { specializzazione } from "@/lib/moduli-vendita/settori";
+import { isSport } from "@/lib/moduli-vendita/sportCatalog";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -42,9 +44,12 @@ function Workspace({ companyId, moduleId, base }: { companyId: string; moduleId:
     document.addEventListener("click", guard, true);
     return () => { document.removeEventListener("click", guard, true); };
   }, []);
+  const spec = specializzazione(moduleId);
   const navigate = (previous: boolean) => {
     const next = new URLSearchParams(params);
     next.delete("section");
+    if (spec) next.set("area", spec.area.id);
+    if (isSport(moduleId)) next.set("area", "sport");
     if (previous) next.set("edizione", "precedente");
     else { next.delete("modello"); next.delete("edizione"); }
     setParams(next);
@@ -57,9 +62,9 @@ function Workspace({ companyId, moduleId, base }: { companyId: string; moduleId:
         <AlertDialogFooter><AlertDialogCancel>{t("Resta nel modulo")}</AlertDialogCancel><AlertDialogAction onClick={() => { const target = leaveTarget; setLeaveTarget(null); dirtyRef.current = false; target?.click(); }}>{t("Esci senza salvare")}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-    <div className="flex flex-wrap justify-between gap-2"><Button variant="outline" onClick={() => navigate(false)}>{t("← Moduli Ristrutturazioni")}</Button><Button variant="ghost" onClick={() => navigate(true)}>{t("Apri la bozza precedente")}</Button></div>
-    <div><p className="text-xs font-semibold uppercase tracking-wider text-orange-700">{t("Area Ristrutturazioni · Modulo PDF")}</p><h2 className="text-2xl font-semibold">{RST_MODULE_TITLES[moduleId]}</h2><p className="text-sm text-muted-foreground">{t("Le pagine del modello originale, con testi e immagini dedicati a questo intervento.")}</p></div>
-    <p className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950"><strong>{t("Modello dell'azienda.")}</strong> {t("Testi, immagini e impostazioni si salvano online e li vedono tutti i colleghi. Quando crei un preventivo con questo intervento, il PDF usa questo modello. La bozza precedente e il template aziendale restano invariati.")}</p>
+    <div className="flex flex-wrap justify-between gap-2"><Button variant="outline" onClick={() => navigate(false)}>{spec ? "← "+spec.area.title : isSport(moduleId) ? "← Sport" : t("← Moduli Ristrutturazioni")}</Button><Button variant="ghost" onClick={() => navigate(true)}>{t("Apri la bozza precedente")}</Button></div>
+    <div><p className="text-xs font-semibold uppercase tracking-wider text-orange-700">{spec ? spec.area.title : isSport(moduleId) ? t("Impianto sportivo") : t("Area Ristrutturazioni · Modulo PDF")}</p><h2 className="text-2xl font-semibold">{RST_MODULE_TITLES[moduleId]}</h2><p className="text-sm text-muted-foreground">{t("Le pagine del modello originale, con testi e immagini dedicati a questo intervento.")}</p></div>
+    <p className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950"><strong>{t("Modello dell'azienda.")}</strong> {import.meta.env.DEV && import.meta.env.VITE_UFFICIO_LOCAL_COPY === "1" ? t("Copia di prova. Salva modello aggiorna solo i tuoi preventivi locali. Per condividere testi e grafica usa Modifica pagine → Versioni.") : t("Testi, immagini e impostazioni si salvano online e li vedono tutti i colleghi. Quando crei un preventivo con questo intervento, il PDF usa questo modello. La bozza precedente e il template aziendale restano invariati.")}</p>
     <div data-rst-module-editor><RistrutturazioneTemplateEditor embedded localModule={{ id: moduleId, template: initial.template, saved: !!initial.record, onDirtyChange,
       save: template => { revision.current = saveLocalRstTemplate(companyId, moduleId, template, revision.current).savedAt; },
     }} /></div>

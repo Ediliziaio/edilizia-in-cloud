@@ -1,3 +1,4 @@
+import { colonnePercorso } from "@/lib/preventivi/colonnePercorso";
 /**
  * DocumentoEdilePDF — il «Piano dei lavori»: il documento che gli otto
  * preventivatori edili consegnano al cliente.
@@ -132,11 +133,11 @@ function stimaSchede(tema: TemaDocumento, voci: DocEdileVoceElenco[], colonne: 2
 }
 
 function stimaPassi(tema: TemaDocumento, voci: DocEdileVoceElenco[]): number {
-  const perRiga = voci.length <= 5 ? voci.length : Math.ceil(voci.length / 2);
+  const perRiga = colonnePercorso(voci);
   let totale = 0;
   for (let i = 0; i < voci.length; i += perRiga) {
     const riga = voci.slice(i, i + perRiga);
-    const colonna = UTILE / perRiga;
+    const colonna = UTILE / riga.length;
     const alte = riga.map((v, j) => {
       const larga = colonna - (j === riga.length - 1 ? 0 : 10);
       return 24 + 8 + altezzaTesto(senzaNumeroDavanti(v.titolo), larga, fam(tema.caratteri.forte), 10, 1.25)
@@ -345,6 +346,21 @@ function TavolaDiProgetto({ colore, conSegni }: { colore: string; conSegni: bool
 }
 
 // ─── Intestazione e piè di pagina delle pagine interne ───────────────────────
+// Il segno di sezione si ripete in testata, senza cambiare colori o logo aziendali.
+function FilettoSettore({ dati, tema }: { dati: DocEdileDati; tema: TemaDocumento }) {
+  const v = dati.vistaStudio?.vista;
+  if (!v || v === "classico") return <BarraSegmenti colore={tema.fondo} larghezza={UTILE} />;
+  const frazioni = {
+    tecnico: [1,1,1,1,1,1,1,1], interni: [2,1,1], architettura: [5,1],
+    energia: [1,2,3,5], esterni: [1,4,1], prodotto: [1,1,4],
+    essenziale: [1], cantiere: [1,1,1,1],
+  }[v];
+  return <View style={{flexDirection:"row",height:2.5}}>
+    {frazioni.map((peso,i)=><View key={i} style={{flex:peso,marginLeft:i?3:0,
+      height:v==="essenziale"?0.7:2.5,backgroundColor:i%2?tema.tintaForte:tema.fondo}}/>)}
+  </View>;
+}
+
 function Intestazione({ tema, dati }: { tema: TemaDocumento; dati: DocEdileDati }) {
   const { azienda, modulo, codice } = dati;
   const sobrio = dati.stile === "sobrio";
@@ -363,7 +379,7 @@ function Intestazione({ tema, dati }: { tema: TemaDocumento; dati: DocEdileDati 
       </View>
       {sobrio
         ? <View style={{ marginTop: 4, height: 0.8, backgroundColor: tema.inchiostro }} />
-        : <View style={{ marginTop: 4 }}><BarraSegmenti colore={tema.fondo} larghezza={UTILE} /></View>}
+        : <View style={{ marginTop: 4 }}><FilettoSettore dati={dati} tema={tema} /></View>}
     </View>
   );
   return (
@@ -390,7 +406,7 @@ function Intestazione({ tema, dati }: { tema: TemaDocumento; dati: DocEdileDati 
       </View>
       {sobrio
         ? <View style={{ marginTop: 6, height: 0.8, backgroundColor: tema.inchiostro }} />
-        : <View style={{ marginTop: 8 }}><BarraSegmenti colore={tema.fondo} larghezza={UTILE} /></View>}
+        : <View style={{ marginTop: 8 }}><FilettoSettore dati={dati} tema={tema} /></View>}
     </View>
   );
 }
@@ -476,28 +492,111 @@ function ElencoInOrdine({ tema, voci }: { tema: TemaDocumento; voci: DocEdileVoc
 }
 
 // ─── Come lavoriamo: i passi in fila, uniti da una linea ─────────────────────
-function Passi({ tema, voci }: { tema: TemaDocumento; voci: DocEdileVoceElenco[] }) {
-  const perRiga = voci.length <= 5 ? voci.length : Math.ceil(voci.length / 2);
+function Passi({
+  tema,
+  voci,
+  vista,
+  verticale,
+}: {
+  verticale?: boolean;
+  tema: TemaDocumento;
+  voci: DocEdileVoceElenco[];
+  vista?: VistaDati["vista"];
+}) {
+  if (
+    verticale &&
+    voci.length >= 3 &&
+    voci.length <= 5 &&
+    voci.every((v) => v.titolo.length <= 45 && (v.descrizione?.length ?? 0) < 160)
+  ) {
+    return (
+      <View>
+        {voci.map((v, i) => (
+          <View
+            key={i}
+            wrap={false}
+            style={{ flexDirection: "row", paddingVertical: 21, borderTopWidth: 0.7, borderTopColor: tema.filetto }}
+          >
+            <Text
+              style={{
+                width: 80,
+                fontFamily: vista === "interni" || vista === "architettura" ? "Times-Italic" : tema.caratteri.forte,
+                fontSize: 30,
+                color: tema.inchiostroMarca,
+              }}
+            >
+              {dueCifre(i + 1)}
+            </Text>
+            <View style={{ flex: 1, paddingRight: 28 }}>
+              <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 15, color: tema.inchiostro }}>
+                {senzaNumeroDavanti(v.titolo.replace(/^\s*\d{1,2}\s*·\s*/, ""))}
+              </Text>
+              {v.descrizione ? (
+                <Text
+                  style={{ marginTop: 6, lineHeight: 1.45, fontFamily: tema.caratteri.testo, fontSize: 11, color: tema.grigio }}
+                >
+                  {v.descrizione}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        ))}
+      </View>
+    );
+  }
+  const perRiga = colonnePercorso(voci);
   const righe: DocEdileVoceElenco[][] = [];
   for (let i = 0; i < voci.length; i += perRiga) righe.push(voci.slice(i, i + perRiga));
   let contatore = 0;
   return (
     <View>
       {righe.map((riga, r) => (
-        <View key={r} wrap={false} style={{ flexDirection: "row", marginBottom: 14 }}>
+        <View key={r} wrap={perRiga === 1 && (riga[0].descrizione?.length ?? 0) > 1600} style={{ flexDirection: "row", marginBottom: 14 }}>
           {riga.map((v, i) => {
             contatore += 1;
             const ultimo = i === riga.length - 1;
             return (
               <View key={i} style={{ flex: 1, paddingRight: ultimo ? 0 : 10 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 8 }}>
-                  <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: tema.fondo, alignItems: "center", justifyContent: "center" }}>
-                    <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 10, color: tema.bianco }}>{contatore}</Text>
-                  </View>
-                  {!ultimo ? <View style={{ flex: 1, height: 1, backgroundColor: tema.tintaForte, marginLeft: 6 }} /> : null}
+                  {vista === "cantiere" || vista === "tecnico" ? (
+                    <View style={{ height: 24, flex: 1, justifyContent: "center", backgroundColor: tema.tinta }}>
+                      <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 9, color: tema.inchiostroMarca, marginLeft: 7 }}>
+                        {vista === "cantiere" ? "FASE" : "STEP"} {dueCifre(contatore)}
+                      </Text>
+                      <View style={{ position: "absolute", bottom: 0, height: 3, width: "100%", backgroundColor: tema.fondo }} />
+                    </View>
+                  ) : vista === "interni" || vista === "architettura" ? (
+                    <Text style={{ height: 24, fontFamily: "Times-Italic", fontSize: 18, color: tema.inchiostroMarca }}>
+                      {dueCifre(contatore)}
+                    </Text>
+                  ) : (
+                    <View
+                      style={{
+                        width: 24,
+                        height: 24,
+                        borderRadius: 12,
+                        backgroundColor: tema.fondo,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 10, color: tema.bianco }}>{contatore}</Text>
+                    </View>
+                  )}
+                  {!ultimo && vista !== "cantiere" && vista !== "tecnico" ? (
+                    <View style={{ flex: 1, height: 1, backgroundColor: tema.tintaForte, marginLeft: 6 }} />
+                  ) : null}
                 </View>
-                <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 10, color: tema.inchiostro, lineHeight: 1.25 }}>{senzaNumeroDavanti(v.titolo)}</Text>
-                {v.descrizione ? <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 9, color: tema.grigio, marginTop: 3, lineHeight: 1.45 }}>{v.descrizione}</Text> : null}
+                <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 10, color: tema.inchiostro, lineHeight: 1.25 }}>
+                  {senzaNumeroDavanti(v.titolo.replace(/^\s*\d{1,2}\s*·\s*/, ""))}
+                </Text>
+                {v.descrizione ? (
+                  <Text
+                    style={{ fontFamily: tema.caratteri.testo, fontSize: 9, color: tema.grigio, marginTop: 3, lineHeight: 1.45 }}
+                  >
+                    {v.descrizione}
+                  </Text>
+                ) : null}
               </View>
             );
           })}
@@ -508,6 +607,7 @@ function Passi({ tema, voci }: { tema: TemaDocumento; voci: DocEdileVoceElenco[]
 }
 
 // ─── Schede (perché sceglierci, garanzie) ────────────────────────────────────
+
 function Schede({ tema, voci, colonne }: { tema: TemaDocumento; voci: DocEdileVoceElenco[]; colonne: 2 | 3 }) {
   const righe: DocEdileVoceElenco[][] = [];
   for (let i = 0; i < voci.length; i += colonne) righe.push(voci.slice(i, i + colonne));
@@ -573,7 +673,7 @@ function Galleria({ tema, foto }: { tema: TemaDocumento; foto: DocEdileFoto[] })
 }
 
 // ─── I tempi: una barra per fase, una dopo l'altra ───────────────────────────
-function Tempi({ tema, fasi }: { tema: TemaDocumento; fasi: DocEdileFase[] }) {
+function Tempi({ tema, fasi, cantiere }: { cantiere?:boolean; tema: TemaDocumento; fasi: DocEdileFase[] }) {
   const giorni = fasi.map((f) => giorniDellaDurata(f.durata));
   const misurabile = giorni.every((g) => g != null);
   const pesi = misurabile ? (giorni as number[]) : fasi.map(() => 1);
@@ -593,7 +693,7 @@ function Tempi({ tema, fasi }: { tema: TemaDocumento; fasi: DocEdileFase[] }) {
             </View>
             <View style={{ width: pista }}>
               <View style={{ height: 9, backgroundColor: tema.tinta }}>
-                <View style={{ position: "absolute", left: Math.min(x, pista - w), top: 0, width: w, height: 9, backgroundColor: tema.fondo }} />
+                <View style={{ position: "absolute", left: Math.min(x, pista - w), top: 0, width: cantiere&&!misurabile?9:w, borderRadius:cantiere&&!misurabile?5:0, height: 9, backgroundColor: tema.fondo }} />
               </View>
               {f.durata ? <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 8.5, color: tema.grigio, marginTop: 3, marginLeft: Math.min(x, pista - 60) }}>{f.durata}</Text> : null}
             </View>
@@ -962,8 +1062,8 @@ function altezzaTestoBlocco(tema: TemaDocumento, blocco: DocEdileBlocco, conEscl
 }
 
 /** Le voci di un blocco: icona in un cerchio di tinta, titolo, spiegazione. */
-function VociBlocco({ tema, voci, attenuate = false, colonne: scelte, larghezzaTotale = UTILE }: {
-  tema: TemaDocumento; voci: DocEdileBlocco["voci"]; attenuate?: boolean;
+function VociBlocco({ tema, voci, variante="classico", attenuate = false, colonne: scelte, larghezzaTotale = UTILE }: {
+  variante?:VistaDati["vista"]; tema: TemaDocumento; voci: DocEdileBlocco["voci"]; attenuate?: boolean;
   /** Accanto a una tavola le voci stanno in una colonna sola, larga `larghezzaTotale`. */
   colonne?: 1 | 2 | 3; larghezzaTotale?: number;
 }) {
@@ -979,9 +1079,14 @@ function VociBlocco({ tema, voci, attenuate = false, colonne: scelte, larghezzaT
         <View key={r} wrap={false} style={{ flexDirection: "row", marginBottom: colonne === 3 ? 9 : 12 }}>
           {riga.map((x, i) => (
             <View key={i} style={{ width: larghezza, marginLeft: i === 0 ? 0 : spazio, flexDirection: "row" }}>
-              <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: attenuate ? tema.cartaCalda : tema.tinta, alignItems: "center", justifyContent: "center", marginRight: 8 }}>
+              {variante==="cantiere"||variante==="architettura"?(
+                <Text style={{ width:30,fontFamily:variante==="architettura"?"Times-Italic":tema.caratteri.forte,fontSize:variante==="architettura"?17:12,color:tema.inchiostroMarca }}>{dueCifre(r*colonne+i+1)}</Text>
+              ):variante==="interni"||variante==="esterni"?(
+                <View style={{width:30}}><View style={{width:variante==="interni"?19:4,height:variante==="interni"?3:21,marginTop:5,backgroundColor:tema.fondo}}/></View>
+              ):(              <View style={{ width: 22, height: 22, borderRadius: variante==="prodotto"?2:11, backgroundColor: attenuate ? tema.cartaCalda : tema.tinta, alignItems: "center", justifyContent: "center", marginRight: 8 }}>
                 {x.icona ? <IconaPdf nome={x.icona} colore={attenuate ? tema.grigio : tema.inchiostroMarca} lato={11} /> : null}
               </View>
+)}
               <View style={{ flex: 1, paddingTop: x.testo ? 1 : 5 }}>
                 <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 10, color: attenuate ? tema.grigio : tema.inchiostro, lineHeight: 1.3 }}>{x.titolo}</Text>
                 {x.testo ? <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 9.5, color: tema.grigio, marginTop: 2, lineHeight: 1.45 }}>{x.testo}</Text> : null}
@@ -1019,9 +1124,9 @@ function altezzaVociInColonna(tema: TemaDocumento, voci: DocEdileBlocco["voci"],
  * che resta. Con poche voci la tavola prende quasi tutta la larghezza; con tante si
  * stringe, e la colonna si allarga.
  */
-function misuraTavola(tema: TemaDocumento, blocco: DocEdileBlocco, proporzione: number) {
+function misuraTavola(tema: TemaDocumento, blocco: DocEdileBlocco, proporzione: number, riserva=0) {
   const nota = blocco.nota && blocco.foto.some((f) => f.diSerie) ? 5 + 8 * 1.2 : 0;
-  const disponibile = ALTEZZA_UTILE - stimaTesta(tema, blocco.titolo, blocco.intro) - nota - SICUREZZA_RIEMPIMENTO;
+  const disponibile = ALTEZZA_UTILE - riserva - stimaTesta(tema, blocco.titolo, blocco.intro) - nota - SICUREZZA_RIEMPIMENTO;
   const massima = Math.floor(Math.min(disponibile * proporzione, UTILE - STACCO_TAVOLA - COLONNA_VOCI_MINIMA));
   let larghezza = massima;
   while (larghezza > 220 && Math.max(larghezza / proporzione, altezzaVociInColonna(tema, blocco.voci, UTILE - STACCO_TAVOLA - larghezza)) > disponibile) {
@@ -1049,26 +1154,201 @@ function VociColonna({ tema, voci }: { tema: TemaDocumento; voci: DocEdileBlocco
   );
 }
 
-function TavolaBlocco({ tema, blocco, proporzione }: { tema: TemaDocumento; blocco: DocEdileBlocco; proporzione: number }) {
-  const { larghezza, altezza, colonna } = misuraTavola(tema, blocco, proporzione);
+function TavolaBlocco({
+  tema,
+  blocco,
+  proporzione,
+  studio,
+}: {
+  studio?: VistaDati | null;
+  tema: TemaDocumento;
+  blocco: DocEdileBlocco;
+  proporzione: number;
+}) {
+  const campioni = studio?.vista === "interni" ? studio.campioni.filter((x) => x.nome.trim()) : [];
+  const inversa = studio?.vista === "architettura" || studio?.vista === "tecnico";
+  const { larghezza, altezza, colonna } = misuraTavola(tema, blocco, proporzione, campioni.length ? 82 : 0);
   return (
-    <View wrap={false} style={{ flexDirection: "row", alignItems: "flex-start" }}>
-      <View style={{ width: larghezza }}>
-        <Image src={blocco.foto[0].src} style={{ width: larghezza, height: altezza, objectFit: "contain" }} />
-        {blocco.nota && blocco.foto[0].diSerie ? (
-          <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 8, color: tema.grigioChiaro, marginTop: 5 }}>{blocco.nota}</Text>
-        ) : null}
+    <>
+      <Campioni tema={tema} campioni={campioni} />
+      <View
+        wrap={false}
+        style={{ flexDirection: inversa ? "row-reverse" : "row", justifyContent: "space-between", alignItems: "flex-start" }}
+      >
+        <View style={{ width: larghezza }}>
+          <Image src={blocco.foto[0].src} style={{ width: larghezza, height: altezza, objectFit: "contain" }} />
+          {blocco.nota && blocco.foto[0].diSerie ? (
+            <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 8, color: tema.grigioChiaro, marginTop: 5 }}>
+              {blocco.nota}
+            </Text>
+          ) : null}
+        </View>
+        <View style={{ width: colonna, paddingTop: 2 }}>
+          <VociColonna tema={tema} voci={blocco.voci} />
+        </View>
       </View>
-      <View style={{ width: colonna, marginLeft: STACCO_TAVOLA, paddingTop: 2 }}>
-        <VociColonna tema={tema} voci={blocco.voci} />
+    </>
+  );
+}
+
+/** Un blocco della libreria come capitolo del documento (con `riempi`, su una pagina sua). */
+type VistaDati = NonNullable<DocEdileDati["vistaStudio"]>;
+// Il contenuto rimane quello dell'impresa. Ogni composizione utilizza lo spazio
+// riservato al blocco originale e conserva le foto e le relative didascalie.
+function Campioni({ tema, campioni }: { tema: TemaDocumento; campioni: VistaDati["campioni"] }) {
+  if (!campioni.length) return null;
+  return (
+    <View wrap={false} style={{ marginBottom: 12 }}>
+      <Text style={{ fontSize: 8, letterSpacing: 1, color: tema.grigio, fontFamily: tema.caratteri.forte, marginBottom: 5 }}>
+        FINITURE · COLORI INDICATIVI
+      </Text>
+      <View style={{ flexDirection: "row" }}>
+        {campioni.map((c, k) => (
+          <View key={k} style={{ flex: 1, marginRight: k === campioni.length - 1 ? 0 : 10 }}>
+            <View style={{ height: 20, backgroundColor: c.colore, borderWidth: 0.5, borderColor: tema.filetto }} />
+            <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 9, marginTop: 4, color: tema.inchiostro }}>{c.nome}</Text>
+          </View>
+        ))}
       </View>
     </View>
   );
 }
 
-/** Un blocco della libreria come capitolo del documento (con `riempi`, su una pagina sua). */
-function CapitoloBlocco({ tema, numero, chiave, blocco, riempi = false, altezzaFoto }: {
-  tema: TemaDocumento; numero: number; chiave: ChiaveBlocco; blocco: DocEdileBlocco; riempi?: boolean;
+function DettagliSettore({
+  tema,
+  blocco,
+  studio,
+  altezza,
+  dati,
+}: {
+  tema: TemaDocumento;
+  blocco: DocEdileBlocco;
+  studio: VistaDati;
+  altezza: number;
+  dati: DocEdileDati;
+}) {
+  const { vista } = studio;
+  const campioni = vista === "interni" ? studio.campioni.filter((x) => x.nome.trim()) : [];
+  const { voci } = blocco;
+  const impianto =
+    vista === "energia"
+      ? dati.scheda
+          .filter(
+            (x) =>
+              x.valore &&
+              x.valore.length <= 22 &&
+              x.etichetta.length <= 22 &&
+              ["Superficie", "Generatore", "Terminali", "Tipologia di impianto", "Unità interne"].includes(x.etichetta),
+          )
+          .slice(0, 3)
+      : [];
+  const tecnico = vista === "tecnico" || vista === "essenziale";
+  const sintetico = vista === "essenziale";
+  const inversa = tecnico || vista === "cantiere";
+  const spazioExtra = campioni.length ? 82 : impianto.length ? 72 : 0;
+  const compatibile = voci.length <= 6 && voci.every((x) => x.titolo.length <= 54 && x.testo.length <= 145);
+  const riduzione = spazioExtra + (tecnico ? 10 * voci.length : 0);
+  if ((vista === "prodotto" || vista === "architettura") && blocco.foto.length === 1 && voci.length > 0) {
+    const colonna = vista === "prodotto" ? 225 : 192;
+    const larghezza = UTILE - colonna - STACCO_TAVOLA;
+    const h = Math.floor(altezza + altezzaTestoBlocco(tema, blocco) - stimaTesta(tema, blocco.titolo, blocco.intro) - 28);
+    if (h >= 190 && altezzaVociInColonna(tema, voci, colonna) <= h) {
+      const elenco = (
+        <View style={{ width: colonna }}>
+          <VociColonna tema={tema} voci={voci} />
+        </View>
+      );
+      return (
+        <View wrap={false} style={{ flexDirection: "row", justifyContent: "space-between" }}>
+          {vista === "architettura" && elenco}
+          <View style={{ width: larghezza }}>
+            <Image
+              src={blocco.foto[0].src}
+              style={{ width: larghezza, height: h, objectFit: blocco.foto[0].diSerie ? "cover" : "contain" }}
+            />
+            {blocco.nota && blocco.foto[0].diSerie ? (
+              <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 8, color: tema.grigio, marginTop: 5 }}>
+                {blocco.nota}
+              </Text>
+            ) : null}
+          </View>
+          {vista === "prodotto" && elenco}
+        </View>
+      );
+    }
+  }
+  const foto = <FotoBlocco tema={tema} foto={blocco.foto} nota={blocco.nota} altezza={Math.max(92, altezza - riduzione)} />;
+  const griglia =
+    tecnico && compatibile ? (
+      <View style={{ marginBottom: 12 }}>
+        {voci.map((v, i) => (
+          <View
+            key={i}
+            wrap={false}
+            style={{
+              flexDirection: "row",
+              backgroundColor: i % 2 ? tema.tinta : tema.bianco,
+              paddingVertical: 6,
+              borderBottomWidth: 0.6,
+              borderBottomColor: tema.filetto,
+            }}
+          >
+            {!sintetico && (
+              <Text style={{ width: 32, fontSize: 9, color: tema.inchiostroMarca, fontFamily: tema.caratteri.forte }}>
+                {dueCifre(i + 1)}
+              </Text>
+            )}
+            <Text
+              style={{ width: 146, fontFamily: tema.caratteri.forte, fontSize: 10, lineHeight: 1.25, color: tema.inchiostro }}
+            >
+              {v.titolo}
+            </Text>
+            <Text style={{ flex: 1, fontSize: 9.5, lineHeight: 1.3, fontFamily: tema.caratteri.testo, color: tema.grigio }}>
+              {v.testo}
+            </Text>
+          </View>
+        ))}
+      </View>
+    ) : (
+      <VociBlocco tema={tema} voci={voci} variante={vista} />
+    );
+  return (
+    <>
+      {impianto.length > 0 && (
+        <View wrap={false} style={{ flexDirection: "row", marginBottom: 12 }}>
+          {impianto.map((d, k) => (
+            <View
+              key={k}
+              style={{ flex: 1, marginRight: k === impianto.length - 1 ? 0 : 6, padding: 10, backgroundColor: tema.fondo }}
+            >
+              <Text style={{ fontSize: 8, color: tema.bianco, fontFamily: tema.caratteri.testo }}>{d.etichetta}</Text>
+              <Text style={{ fontSize: 12, marginTop: 4, fontFamily: tema.caratteri.forte, color: tema.bianco }}>{d.valore}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+      {inversa ? griglia : foto}
+      <Campioni tema={tema} campioni={campioni} />
+      {inversa ? foto : griglia}
+    </>
+  );
+}
+
+function CapitoloBlocco({
+  tema,
+  numero,
+  chiave,
+  blocco,
+  riempi = false,
+  altezzaFoto,
+  dati,
+}: {
+  dati: DocEdileDati;
+  tema: TemaDocumento;
+  numero: number;
+  chiave: ChiaveBlocco;
+  blocco: DocEdileBlocco;
+  riempi?: boolean;
   /** Sulla pagina divisa con un capitolo corto (vedi `sulBlocco`): la foto prende quello che resta. */
   altezzaFoto?: number;
 }) {
@@ -1079,8 +1359,22 @@ function CapitoloBlocco({ tema, numero, chiave, blocco, riempi = false, altezzaF
     // pagina sua, e la foto la riempie.
     return (
       <View wrap={false}>
-        <Capitolo sectionKey={chiave} tema={tema} numero={numero} occhiello={blocco.occhiello} titolo={blocco.titolo} sommario={blocco.intro} />
-        {riempi ? <FotoBlocco tema={tema} foto={blocco.foto} nota={blocco.nota} altezza={altezzaFoto ?? altezzaFotoPiena(tema, blocco, true)} /> : null}
+        <Capitolo
+          sectionKey={chiave}
+          tema={tema}
+          numero={numero}
+          occhiello={blocco.occhiello}
+          titolo={blocco.titolo}
+          sommario={blocco.intro}
+        />
+        {riempi ? (
+          <FotoBlocco
+            tema={tema}
+            foto={blocco.foto}
+            nota={blocco.nota}
+            altezza={altezzaFoto ?? altezzaFotoPiena(tema, blocco, true)}
+          />
+        ) : null}
         <TitolinoSezione tema={tema} testo="Compreso nel prezzo" />
         <VociBlocco tema={tema} voci={blocco.voci} />
         {blocco.escluse.length > 0 ? (
@@ -1093,12 +1387,36 @@ function CapitoloBlocco({ tema, numero, chiave, blocco, riempi = false, altezzaF
     );
   }
   const tavola = riempi ? tavolaDelBlocco(blocco) : null;
+  const studio =
+    dati.stile !== "sobrio" && chiave === "comeFunziona" && dati.vistaStudio?.vista !== "classico" ? dati.vistaStudio : null;
   return (
     <View>
-      <Capitolo sectionKey={chiave} tema={tema} numero={numero} occhiello={blocco.occhiello} titolo={blocco.titolo} sommario={blocco.intro} />
-      {tavola != null ? <TavolaBlocco tema={tema} blocco={blocco} proporzione={tavola} /> : (
+      <Capitolo
+        sectionKey={chiave}
+        tema={tema}
+        numero={numero}
+        occhiello={blocco.occhiello}
+        titolo={blocco.titolo}
+        sommario={blocco.intro}
+      />
+      {studio && tavola == null ? (
+        <DettagliSettore
+          tema={tema}
+          blocco={blocco}
+          studio={studio}
+          dati={dati}
+          altezza={altezzaFoto ?? altezzaFotoPiena(tema, blocco)}
+        />
+      ) : tavola != null ? (
+        <TavolaBlocco tema={tema} blocco={blocco} proporzione={tavola} studio={studio} />
+      ) : (
         <>
-          <FotoBlocco tema={tema} foto={blocco.foto} nota={blocco.nota} altezza={riempi ? altezzaFoto ?? altezzaFotoPiena(tema, blocco) : undefined} />
+          <FotoBlocco
+            tema={tema}
+            foto={blocco.foto}
+            nota={blocco.nota}
+            altezza={riempi ? (altezzaFoto ?? altezzaFotoPiena(tema, blocco)) : undefined}
+          />
           <VociBlocco tema={tema} voci={blocco.voci} />
         </>
       )}
@@ -1107,7 +1425,23 @@ function CapitoloBlocco({ tema, numero, chiave, blocco, riempi = false, altezzaF
 }
 
 export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
-  const { modello, modulo, totali, capitoli, opzioniComputo: oc } = dati;
+  const { modulo, totali, capitoli, opzioniComputo: oc } = dati;
+  const sintetica = dati.stile !== "sobrio" && dati.vistaStudio?.presentazione === "rapida";
+  const blocchiRapidi = { ...dati.modello.blocchi };
+  if (sintetica) {
+    for (const { chiave } of BLOCCHI) {
+      const b = blocchiRapidi[chiave];
+      // Le foto caricate, i disegni esplicativi e i blocchi di sole immagini rimangono.
+      if (b.voci.length && chiave !== "comeFunziona" && !tavolaDelBlocco(b)) {
+        blocchiRapidi[chiave] = { ...b, foto: b.foto.filter(f => !f.diSerie) };
+      }
+    }
+  }
+  const modello = sintetica ? { ...dati.modello, blocchi: blocchiRapidi } : dati.modello;
+  const baseCapitoli = capitoli.reduce((somma,c) => somma + c.subtotale,0);
+  const conQuote = dati.stile !== "sobrio" && dati.vistaStudio && dati.vistaStudio.vista !== "classico"
+    && oc.mostraPrezzi && baseCapitoli > 0 && capitoli.every(c=>c.subtotale>=0)
+    && Math.abs(baseCapitoli - (totali.mostraSconti === false ? totali.imponibile : totali.imponibileLordo)) < 0.03;
   // Le clausole che questo PDF fa approvare a parte: chi lo manda in firma le passa alla pagina di firma,
   // così il cliente approva le stesse (31/10/2026). Le condizioni si stampano solo fuori dalla bozza locale.
   segnaClausoleDelDocumento(clausoleStampateEdile(dati));
@@ -1183,7 +1517,7 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
     foto: "Foto e render", piano: modulo.titoloComputo.replace(/\*/g, ""), investimento: "Il tuo investimento",
     garanzie: tGaranzie.occhiello, tempi: "I tempi", recensioni: tRecensioni.occhiello, domande: tDomande.occhiello,
     ...Object.fromEntries(BLOCCHI.map((b) => [b.chiave, b.etichetta])),
-    protezione: "Protezione degli ambienti",
+    protezione: dati.settoreIntervento ? "Organizzazione e accessi" : dati.impiantoSportivo ? "Organizzazione e sicurezza" : "Protezione degli ambienti",
   };
   const sommario: Array<{ numero: number; titolo: string }> = [
     ...sequenza.map((v) => ({
@@ -1220,7 +1554,9 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
       return b ? modello.blocchi[b.chiave].foto.map((f) => f.src) : [];
     }),
   ]);
-  const fotoChiusura = modello.fotoChiusura && !fotoUsate.has(modello.fotoChiusura.src) ? modello.fotoChiusura : null;
+  const rapida = sintetica;
+  const fotoChiusura = modello.fotoChiusura && !(rapida && modello.fotoChiusura.diSerie)
+    && !fotoUsate.has(modello.fotoChiusura.src) ? modello.fotoChiusura : null;
   if (fotoChiusura) fotoUsate.add(fotoChiusura.src);
 
   // I segmenti: un blocco con le foto ha una pagina sua, il resto scorre. Le sezioni
@@ -1528,6 +1864,8 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
     let bilico: number | null = null;
     const chiudi = () => {
       const foto = ultimo ? modello.fotoRiempimento[ultimo] : null;
+      if (!sobrio && foto?.diSerie && (rapida ||
+        (ultimo==="percorso" && dati.vistaStudio && dati.vistaStudio.vista!=="classico"))) return;
       if (usato == null || usatoPerFoto == null || !ultimo || !foto || fotoUsate.has(foto.src)) return;
       const altezza = Math.min(380, Math.floor(ALTEZZA_UTILE - usatoPerFoto - CORNICE_RIEMPIMENTO - SICUREZZA_RIEMPIMENTO));
       if (altezza >= RIEMPIMENTO_MINIMO) {
@@ -1627,7 +1965,11 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
     const b = BLOCCHI.find((x) => x.chiave === blocco.chiavi[0]);
     if (!b || (b.chiave !== "compreso" && tavolaDelBlocco(modello.blocchi[b.chiave]) != null)) continue;
     const foto = ALTEZZA_UTILE - usatoPagina - STACCO - altezzaTestoBlocco(tema, modello.blocchi[b.chiave], b.chiave === "compreso") - 16 - 16 - SICUREZZA_RIEMPIMENTO;
-    if (foto < FOTO_BLOCCO_DIVISA) continue;
+    const layout = !sobrio && b.chiave==="comeFunziona" ? dati.vistaStudio : null;
+    if(layout?.presentazione==="premium") continue;
+    const riservaVista=layout?.vista==="energia"||layout?.vista==="interni"&&layout.campioni.some(x=>x.nome.trim())?82:layout?.vista==="tecnico"||layout?.vista==="essenziale"?60:0;
+    const minima=layout&&layout.vista!=="classico"?94:FOTO_BLOCCO_DIVISA;
+    if (foto < minima+riservaVista) continue;
     // La foto di riempimento che l'ultimo capitolo aveva preso non serve più: c'è quella del blocco.
     riempimento.delete(corti[corti.length - 1]);
     corti.forEach((k) => aCapo.delete(k));
@@ -1691,6 +2033,9 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
           {sezione.nota ? <Text style={[corpoTesto, { fontSize: sobrio ? 8 : 9, marginTop: sobrio ? 4 : 10, color: tema.grigio }]}>{sezione.nota}</Text> : null}
   </>);
 
+  const percorsoIsolato = !rapida && !sobrio && dati.vistaStudio && dati.vistaStudio.vista!=="classico"
+    && !riempimento.has("percorso") && segmenti.some(segmento=>!segmento.propria
+      && segmento.chiavi.at(-1)==="percorso" && (segmento.chiavi.length===1 || aCapo.has("percorso") || segmento.chiavi.at(-2)==="progetto"));
   const contenutoCapitolo = (chiave: string, numero: number, riempi = false, altezzaFoto?: number): React.ReactNode => {
     const tecnica = tecniche.get(chiave);
     if (tecnica) return contenutoTecnico(tecnica);
@@ -1710,7 +2055,7 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
       );
     }
     const blocco = BLOCCHI.find((b) => b.chiave === chiave);
-    if (blocco) return <CapitoloBlocco tema={tema} numero={numero} chiave={blocco.chiave} blocco={modello.blocchi[blocco.chiave]} riempi={riempi} altezzaFoto={altezzaFoto} />;
+    if (blocco) return <CapitoloBlocco dati={dati} tema={tema} numero={numero} chiave={blocco.chiave} blocco={modello.blocchi[blocco.chiave]} riempi={riempi} altezzaFoto={altezzaFoto} />;
     switch (chiave) {
       case "chiSiamo": return (<>
           <Capitolo sectionKey={chiave} tema={tema} numero={numero} occhiello="Chi siamo" titolo={`Chi c'è *dietro* questo progetto.`} />
@@ -1756,7 +2101,7 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
             </View>);
       case "percorso": return (            <View>
               <Capitolo sectionKey={chiave} tema={tema} numero={numero} occhiello="Come lavoriamo" titolo="Dal primo incontro alla *consegna*." />
-              <Passi tema={tema} voci={modello.percorso} />
+              <Passi tema={tema} voci={modello.percorso} verticale={percorsoIsolato} vista={sobrio?undefined:dati.vistaStudio?.vista} />
             </View>);
       case "lavori": return (<>
           <Capitolo sectionKey={chiave} tema={tema} numero={numero} occhiello={tLavori.occhiello} titolo={tLavori.titolo} sommario={tLavori.intro} />
@@ -1811,7 +2156,7 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
         )}
 </>);
       case "investimento": return (<>
-        <Capitolo sobrio={sobrio} staccoSopra={sobrio ? 10 : 0} sectionKey={chiave} tema={tema} numero={numero} occhiello={sobrio ? "Totale e pagamento" : "L'investimento"} titolo="Il tuo *investimento*." sommario="Un prezzo chiaro: quanto costa e che cosa comprende, senza giri di parole." />
+        <Capitolo sobrio={sobrio} staccoSopra={sobrio ? 10 : 0} sectionKey={chiave} tema={tema} numero={numero} occhiello={sobrio ? "Totale e pagamento" : "L'investimento"} titolo="Il tuo *investimento*." sommario={prezzoManuale ? "Prezzo complessivo per le opere descritte nell’offerta." : conQuote && capitoli.length > 1 && oc.livello !== "corpo" ? "Le percentuali indicano la quota di ciascun capitolo sul totale dei lavori prima dell’IVA." : "Importi, imposte e condizioni di pagamento."} />
 
         {/* Nel documento sobrio i capitoli coi loro importi sono già nella tabella sopra. */}
         {!sobrio && oc.livello !== "corpo" && capitoli.length > 1 && !prezzoManuale ? (
@@ -1819,13 +2164,20 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
             <View style={{ flexDirection: "row", backgroundColor: tema.fondo, paddingVertical: 6, paddingHorizontal: 10 }}>
               <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 7.5, color: tema.bianco, letterSpacing: 1.2, width: 30 }}>N.</Text>
               <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 7.5, color: tema.bianco, letterSpacing: 1.2, flex: 1 }}>CAPITOLO</Text>
-              <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 7.5, color: tema.bianco, letterSpacing: 1.2 }}>IMPONIBILE</Text>
+              {conQuote && <Text style={{width:95,fontFamily:tema.caratteri.forte,fontSize:7.5,color:tema.bianco,letterSpacing:1}}>QUOTA</Text>}
+              <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 7.5, color: tema.bianco, letterSpacing: 1.2, width:conQuote?83:undefined, textAlign:"right" }}>IMPONIBILE</Text>
             </View>
             {capitoli.map((cap, i) => (
               <View key={cap.nome} wrap={false} style={{ flexDirection: "row", paddingVertical: capitoli.length > 6 ? 5 : 8, paddingHorizontal: 10, backgroundColor: i % 2 === 0 ? tema.tinta : tema.carta }}>
                 <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 10, color: tema.inchiostroMarca, width: 30 }}>{dueCifre(i + 1)}</Text>
                 <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 10, color: tema.inchiostro, flex: 1 }}>{cap.nome}</Text>
-                <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 10, color: tema.inchiostro }}>{formatCurrency(cap.subtotale)}</Text>
+                {conQuote && <View style={{width:95,flexDirection:"row",alignItems:"center"}}>
+                  <View style={{width:48,height:4,backgroundColor:tema.filetto,marginRight:5}}>
+                    <View style={{height:4,width:48*cap.subtotale/baseCapitoli,backgroundColor:tema.fondo}}/>
+                  </View>
+                  <Text style={{fontFamily:tema.caratteri.forte,fontSize:8,color:tema.inchiostroMarca}}>{percento(100*cap.subtotale/baseCapitoli)}</Text>
+                </View>}
+                <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 10, color: tema.inchiostro, width:conQuote?83:undefined, textAlign:"right" }}>{formatCurrency(cap.subtotale)}</Text>
               </View>
             ))}
           </View>
@@ -1963,7 +2315,7 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
           // Un cronoprogramma spezzato fra due pagine non si legge: fino a otto fasi resta intero.
           <View wrap={modello.cronoprogramma.length > 8} style={{ marginBottom: 30 }}>
             <Capitolo sectionKey={chiave} tema={tema} numero={numero} occhiello="I tempi" titolo="Quanto *dura* il cantiere." />
-            <Tempi tema={tema} fasi={modello.cronoprogramma} />
+            <Tempi tema={tema} cantiere={!sobrio&&dati.vistaStudio?.vista==="cantiere"} fasi={modello.cronoprogramma} />
           </View>
       );
       default: return null;
@@ -2090,7 +2442,9 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
         <Text id={edileSectionDestination("apertura")} style={{ fontFamily: tema.caratteri.forte, fontSize: 8, color: tema.inchiostroMarca, letterSpacing: 1.6, marginBottom: 8 }}>LA TUA PROPOSTA</Text>
         <TitoloAccento tema={tema} testo={dati.clienteNome ? `Per *${dati.clienteNome}*,` : "Gentile *cliente*,"} corpo={34} colore={tema.inchiostro} coloreAccento={tema.inchiostroMarca} />
         <Text style={[corpoTesto, { fontSize: 11, marginTop: 14, maxWidth: 420, color: tema.grigio }]}>
-          {`in queste pagine trovi il piano dei lavori che ${dati.azienda.nome} ha preparato per ${dati.cantiere ? `l'immobile di ${dati.cantiere}` : "il tuo immobile"}: che cosa faremo, in che ordine, e con quale investimento.`}
+          {dati.settoreIntervento ? dati.azienda.nome + " presenta la proposta per “" + dati.settoreIntervento + "”. Nelle pagine seguenti trovi le attività previste, i tempi e il dettaglio dei costi." : dati.impiantoSportivo
+            ? `${dati.azienda.nome} presenta il piano dei lavori per l’impianto sportivo${dati.cantiere ? " di " + dati.cantiere : ""}. Qui trovi le lavorazioni proposte, le fasi e il dettaglio dei costi.`
+            : `in queste pagine trovi il piano dei lavori che ${dati.azienda.nome} ha preparato per ${dati.cantiere ? `l'immobile di ${dati.cantiere}` : "il tuo immobile"}: che cosa faremo, in che ordine, e con quale investimento.`}
         </Text>
 
         {dati.scheda.length > 0 ? (
@@ -2168,11 +2522,11 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
               pagina, sbordava da solo su un foglio bianco. I prossimi passi in coda
               portano lo stacco sopra di sé (vedi `chiusura`). */}
           {segmento.chiavi.map((chiave, i) => {
-            const scorre = i > 0 && (scorreIntero(chiave) || (sobrio && chiave !== "piano"));
+            const scorre = i > 0 && ((rapida && chiave==="investimento" && capitoli.length<=6 && !dati.pianoPagamento && (modello.pagamentoHtml?.length??0)<220 && !promo && !totali.detrazionePct && !totali.aliquoteIva && capitoli.every(c=>c.nome.length<=45)) || scorreIntero(chiave) || (sobrio && chiave !== "piano"));
             // Nel documento sobrio il prezzo segue la tabella se ci sta davvero: lo decide il motore (wrap false),
             // non la stima, pensata per i titoli grandi e la banda del documento edile.
             const sobrioSegue = (k: string) => sobrio && k === "investimento";
-            const segue = i > 0 && (sobrio || (seguePrecedente(chiave) && (!aCapo.has(chiave) || sobrioSegue(chiave))));
+            const segue = i > 0 && (sobrio || (rapida && (["percorso","progetto","garanzie","tempi"].includes(chiave) || (chiave==="investimento" && scorre))) || (seguePrecedente(chiave) && (!aCapo.has(chiave) || sobrioSegue(chiave))));
             const prossimo = segmento.chiavi[i + 1];
             const foto = riempimento.get(chiave);
             const fotoRiempimento = modello.fotoRiempimento[chiave];

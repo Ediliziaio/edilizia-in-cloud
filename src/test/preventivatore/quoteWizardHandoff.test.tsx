@@ -82,7 +82,7 @@ describe('Fasi strutturate importate', () => {
   });
 });
 describe('Routing verificato di tutte le aree e interventi', () => {
-  it('usa l’intera tassonomia disponibile, non un campione di moduli', () => expect(SALES_AREAS).toHaveLength(14));
+  it('usa l’intera tassonomia disponibile, non un campione di moduli', () => expect(SALES_AREAS).toHaveLength(30));
   it.each(SALES_AREAS.flatMap(area => area.interventions.map(intervention => ({ area, intervention, label: `${area.id}/${intervention.id}` }))))('$label non viene aperto in un wizard diverso', ({ area, intervention }) => {
     const workflow = quoteAiWorkflow(area, intervention);
     expect(workflow.engine).toBe(area.sourceModule); expect(workflow.modelId).toBe(intervention.id);

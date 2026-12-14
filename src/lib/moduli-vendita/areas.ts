@@ -1,3 +1,5 @@
+import { settori, type Intervento } from "./settori";
+import { sports } from "./sportCatalog";
 import type { ModuloVendutaSlug } from "./config";
 
 /** Tassonomia editoriale. Non concede accessi e non crea nuovi preventivatori. */
@@ -52,6 +54,10 @@ export const SALES_AREAS: readonly SalesArea[] = [
     intervention("condominio", "Parti comuni del condominio", "Androni, scale e parti comuni, per fasi.", "Parti comuni interessate", "Accessi e sicurezza", "Fasi", "Referente"),
     intervention("montascale", "Montascale e piattaforme", "Montascale, servoscala e piattaforme elevatrici.", "Esigenza d'uso", "Scala reale", "Alimentazione", "Collaudo"),
   ] },
+  { id: "sport", title: "Sport e impianti sportivi", sourceModule: "ristrutturazione",
+    summary: "Costruzione, riqualificazione, rifacimento e manutenzione di campi e strutture sportive.",
+    interventions: sports.map(s => intervention(s.id, s.name, s.subtitle, s.survey, s.design, s.work, s.check)),
+  },
   { id: "pareti-soffitti", title: "Pareti e soffitti", sourceModule: "ristrutturazione", summary: "Pittura, carta da parati, cartongesso e risanamento delle pareti.", interventions: [
     intervention("tinteggiatura-interna", "Tinteggiatura interna", "Preparazione del fondo e mani di finitura sulle pareti indicate.", "Superfici da tinteggiare", "Stato del fondo", "Tinta e finitura", "Protezioni e pulizia"),
     intervention("carta-da-parati", "Carta da parati", "Preparazione del muro e posa allineata del disegno.", "Pareti da rivestire", "Stato del fondo", "Tipo di carta e motivo", "Raccordi e giunzioni"),
@@ -157,6 +163,10 @@ export const SALES_AREAS: readonly SalesArea[] = [
     intervention("pietra", "Rivestimenti in pietra", "Pietra e listelli su facciata, con ancoraggio verificato.", "Superfici e supporto", "Materiale e formato", "Posa e ancoraggio", "Pezzi speciali e nodi"),
     intervention("pulizia", "Pulizia e protezione", "Pulizia dello sporco e trattamento protettivo delle facciate.", "Superfici e sporco", "Materiale della facciata", "Metodo di pulizia", "Trattamento protettivo"),
   ] },
+  ...settori.map(a => ({
+    id: a.id, title: a.title, summary: a.summary, sourceModule: "ristrutturazione" as const,
+    interventions: Array.from<Intervento>(a.items).map(i => intervention(i.id,i.title,i.focus+".",a.survey,i.focus,a.start,a.end)),
+  })),
 ];
 
 export function findSalesArea(id: string | null) {

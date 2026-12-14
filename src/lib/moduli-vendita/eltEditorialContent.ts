@@ -49,7 +49,7 @@ export const ELT_EDITORIAL = {
   quadro: {
     title: "Quadro elettrico", hero: "Circuiti ordinati.\nComandi riconoscibili.",
     subtitle: "Un quadro definito sui carichi e sulle linee reali, con protezioni, collegamenti ed etichette coerenti.",
-    cover: "/pdf-stock/elettrico/quadro.jpg", detail: "/module-art/elettrico-quadro-dettaglio-v1.jpg", context: "/pdf-stock/fotovoltaico/quadro-elettrico.jpg",
+    cover: "/pdf-stock/edizioni/quadro.jpg", detail: "/module-art/elettrico-quadro-dettaglio-v1.jpg", context: "/pdf-stock/fotovoltaico/quadro-elettrico.jpg",
     scope: "L'offerta comprende carpenteria, dispositivi e collegamenti del quadro descritti. Linee a valle, montante, impianto di terra, contatore e opere murarie restano esclusi salvo voce specifica. La sostituzione del quadro non rinnova automaticamente i circuiti esistenti; compatibilità e criticità rilevate devono essere documentate.",
     specs: [["Circuiti censiti", "Si identificano utenze, carichi e linee in arrivo e in partenza, chiarendo eventuali circuiti non riconoscibili."], ["Carpenteria e spazio", "Ingombri, posa, accessibilità e spazio per i dispositivi si verificano sul posto; eventuali moduli liberi vengono esplicitati."], ["Protezioni coordinate", "Tipologia e caratteristiche dei dispositivi si definiscono in relazione alle linee e agli utilizzatori; la foto non è uno schema di cablaggio."], ["Etichette e schema", "Ogni circuito deve essere riconoscibile nella configurazione consegnata, con legenda e documentazione riferite alle opere."]],
     stages: [["Censimento", "Rileviamo quadro, circuiti, carichi e disponibilità degli spazi."], ["Configurazione", "Definiamo involucro, dispositivi, morsetti e identificazione delle linee."], ["Sostituzione programmata", "Concordiamo il periodo senza alimentazione e le utenze che richiedono organizzazione preventiva."], ["Prove e legenda", "Verifichiamo il quadro e consegniamo l'identificazione dei circuiti e i documenti previsti."]],
@@ -93,7 +93,7 @@ export const ELT_EDITORIAL = {
   antifurto: {
     title: "Antifurto e videosorveglianza", hero: "Sapere cosa succede.\nAnche quando non ci sei.",
     subtitle: "Centrale, sensori e telecamere dimensionati sugli accessi reali: una protezione che riconosci, con gli obblighi della videosorveglianza da rispettare.",
-    cover: "/module-art/elettrico-videocitofonia-cover.jpg", detail: "/module-art/elettrico-videocitofonia-editorial.jpg", context: "/pdf-stock/elettrico/risultato.jpg",
+    cover: "/pdf-stock/edizioni/antifurto.jpg", detail: "/module-art/elettrico-videocitofonia-editorial.jpg", context: "/pdf-stock/elettrico/risultato.jpg",
     scope: "La proposta comprende centrale, sensori, telecamere e configurazione elencati. Connettività, canoni cloud, vigilanza, collegamento a istituti e opere murarie estese richiedono voci specifiche. La videosorveglianza comporta obblighi su informativa, segnaletica e aree riprese, da rispettare secondo le regole in vigore: vanno verificati con il tecnico, non si presumono qui.",
     specs: [
       ["Aree e accessi da proteggere", "Porte, finestre, zone di passaggio e perimetro guidano il numero e il tipo di sensori. Ogni punto va individuato prima di scegliere il sistema."],
@@ -125,7 +125,7 @@ export const ELT_EDITORIAL = {
   automazioni: {
     title: "Cancelli e portoni automatici", hero: "Aprire senza scendere.\nChiudere in sicurezza.",
     subtitle: "Motore, comandi e sicurezze scelti sul cancello reale: l'automazione con le protezioni anti-schiacciamento previste.",
-    cover: "/module-art/elettrico-domotica-cover.jpg", detail: "/module-art/elettrico-domotica-editorial.jpg", context: "/module-art/elettrico.jpg",
+    cover: "/pdf-stock/edizioni/automazioni.jpg", detail: "/module-art/elettrico-domotica-editorial.jpg", context: "/module-art/elettrico.jpg",
     scope: "La fornitura comprende motore, comandi, sicurezze e configurazione elencati. Struttura del cancello o del portone, opere murarie, alimentazione dedicata, videocitofonia e integrazioni domotiche richiedono voci proprie. Le protezioni per il movimento vanno realizzate secondo le regole in vigore: non si presumono qui.",
     specs: [
       ["Cancello e peso reali", "Tipo (battente, scorrevole, basculante), dimensioni, peso e stato della struttura determinano il motore. Un'automazione non irrobustisce un cancello inadeguato."],

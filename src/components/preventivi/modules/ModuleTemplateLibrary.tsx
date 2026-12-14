@@ -1,3 +1,10 @@
+import { PreferenzaOfferte } from "@/components/moduli/TreOfferte";
+import {useRaccoltaStudio} from "./useRaccoltaStudio";
+import {Star} from "lucide-react";
+import {Dialog,DialogContent,DialogTitle,DialogDescription} from "@/components/ui/dialog";
+import { CombinaInterventi } from "./CombinaInterventi";
+import { settore } from "@/lib/moduli-vendita/settori";
+import { sportPhoto } from "@/lib/moduli-vendita/sportCatalog";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -5,7 +12,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Search,
-  Monitor,
   FileText,
   Check,
   Copy,
@@ -125,7 +131,7 @@ function savedStatus(company: string | null, area: string, module: string) {
       if (loadLocalBgnTemplate(company, module)) return "Salvato";
       return loadModuleDocument(company, area, module) ? "Edizione completa disponibile · bozza precedente conservata" : "Da personalizzare";
     }
-    if ((area === "ristrutturazioni" || area === "pareti-soffitti" || area === "pergole" || area === "facciate") && isFullRstModuleId(module)) {
+    if ((area === "ristrutturazioni" || area === "pareti-soffitti" || area === "pergole" || area === "sport" || settore(area) || area === "facciate") && isFullRstModuleId(module)) {
       if (loadLocalRstTemplate(company, module)) return "Salvato";
       return loadModuleDocument(company, area, module) ? "Edizione completa disponibile · bozza precedente conservata" : "Da personalizzare";
     }
@@ -194,9 +200,14 @@ export default function ModuleTemplateLibrary({
 }) {
   const t = useT();
   const [params, setParams] = useSearchParams();
+  const [preview,setPreview]=useState<{a:SalesArea;m:SalesIntervention;cover:string}|null>(null);
   const [query, setQuery] = useState("");
   const [copiaSorgente, setCopiaSorgente] = useState<{ areaId: string; moduleId: string; titolo: string; areaTitolo: string } | null>(null);
   const companyId = useEffectiveCompanyId();
+  const raccolta=useRaccoltaStudio(companyId);
+  const [mostraOfferte, setMostraOfferte] = useState(false);
+  const [compatto, setCompatto] = useState(false);
+  const [filtro,setFiltro]=useState("Tutti");
   const company = useCompanyAnagraficaForTemplate();
   const permessi = usePermissions();
   const canEdit = permessi.canEditSettingsPricing;
@@ -217,6 +228,8 @@ export default function ModuleTemplateLibrary({
   const selected = params.get("modello");
   const module = area?.interventions.find((m) => m.id === selected);
   const navigate = (a?: SalesArea, m?: string) => {
+    if(a && m && m!=="generale")raccolta.aggiorna("recenti",a.id+"/"+m);
+    if(!m){setFiltro("Tutti");setQuery("")}
     const next = new URLSearchParams(params);
     next.set("tab", "moduli-vendita");
     next.delete("section");
@@ -278,7 +291,7 @@ export default function ModuleTemplateLibrary({
           <Tetti />
         ) : area.id === "fotovoltaico" && isFullFvModuleId(module.id) && params.get("edizione") !== "precedente" ? (
           <Fotovoltaico moduleId={module.id} />
-        ) : (area.id === "ristrutturazioni" || area.id === "pareti-soffitti" || area.id === "pergole" || area.id === "facciate") && isFullRstModuleId(module.id) && params.get("edizione") !== "precedente" ? (
+        ) : (area.id === "ristrutturazioni" || area.id === "pareti-soffitti" || area.id === "pergole" || area.id === "sport" || settore(area.id) || area.id === "facciate") && isFullRstModuleId(module.id) && params.get("edizione") !== "precedente" ? (
           <Ristrutturazioni moduleId={module.id} />
         ) : area.id === "bagni" && isFullBgnModuleId(module.id) && params.get("edizione") !== "precedente" ? (
           <Bagni moduleId={module.id} />
@@ -320,18 +333,39 @@ export default function ModuleTemplateLibrary({
           `${a.title} ${m.title} ${m.summary} ${m.fields.join(" ")}`,
         ).includes(w),
       ),
-    );
+    )
+    .filter(({a,m})=>{
+      const key=a.id+"/"+m.id;
+      if(filtro==="Preferiti")return raccolta.preferiti.includes(key);
+      if(filtro==="Recenti")return raccolta.recenti.includes(key);
+      if(filtro==="Personalizzati")return savedStatus(companyId,a.id,m.id)==="Salvato";
+      return true;
+    });
+  if(filtro==="Recenti")results.sort((x,y)=>raccolta.recenti.indexOf(x.a.id+"/"+x.m.id)-raccolta.recenti.indexOf(y.a.id+"/"+y.m.id));
+  // Un solo titolo pertinente. Non suggerire in caso di ambiguità o in base alla sola area.
+  const candidati = words.some(w => w.length >= 3)
+    ? results.filter(({m}) => words.every(w => normalize(m.title).includes(w)))
+    : [];
+  const esatti = candidati.filter(({m}) => normalize(m.title).trim() === words.join(" "));
+  const suggerito = esatti.length === 1 ? esatti[0] : candidati.length === 1 ? candidati[0] : null;
+  if (suggerito && filtro !== "Recenti") {
+    results.splice(results.indexOf(suggerito),1);
+    results.unshift(suggerito);
+  }
   const card = (a: SalesArea, m: SalesIntervention, i: number) => {
     const status = savedStatus(companyId, a.id, m.id);
     const cover = fullModuleCover(a.id, m.id);
+    const key=a.id+"/"+m.id;
+    const preferito=raccolta.preferiti.includes(key);
     return (
       <article
         key={`${a.id}/${m.id}`}
         className="flex flex-col overflow-hidden rounded-2xl border bg-white transition-shadow hover:shadow-md"
       >
         {cover && <div className="relative h-36 overflow-hidden max-sm:h-24">
-          <img src={coverThumb(cover)} alt={t("Copertina illustrativa — {titolo}", { titolo: m.title })} loading="lazy" className="h-full w-full object-cover object-center" />
-          <span className="absolute bottom-2 left-3 rounded-full bg-black/65 px-2 py-1 text-[10px] text-white max-sm:hidden">{t("Immagine del modello · illustrativa")}</span>
+          <button type="button" className="absolute right-3 top-3 z-10 rounded-full bg-white p-2.5 text-slate-800 shadow-sm hover:bg-amber-50" aria-label={t("Preferito") + " · " + m.title} aria-pressed={preferito} onClick={()=>raccolta.aggiorna("preferiti",key)}><Star size={18} className={preferito?"fill-amber-400 text-amber-600":""}/></button>
+          <img src={a.id==="sport"||cover.startsWith("/module-art/")?coverThumb(cover):cover.startsWith("/pdf-stock/settori/")?`/quote-picker/area-${a.id}.webp`:`/quote-picker/${a.id}-${m.id}.webp`} onError={e=>{if(e.currentTarget.getAttribute("src")!==cover)e.currentTarget.src=cover}} alt={t("Copertina illustrativa — {titolo}", { titolo: m.title })} loading="lazy" className="h-full w-full object-cover object-center" />
+          <button type="button" className="absolute bottom-3 left-3 rounded-full bg-slate-950/75 px-3 py-2 text-xs font-medium text-white hover:bg-slate-900" onClick={()=>setPreview({a,m,cover})}>{t("Anteprima rapida")}</button>
         </div>}
         <div className="flex items-center gap-3 border-b bg-slate-50/60 px-5 py-4 max-sm:px-3 max-sm:py-2">
           <span
@@ -351,6 +385,9 @@ export default function ModuleTemplateLibrary({
         </div>
         <div className="flex flex-1 flex-col p-5 max-sm:p-3">
           <span className={`mb-3 w-fit rounded-full px-2 py-1 text-xs max-sm:hidden ${cover ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>{cover ? t("PDF con pagine dedicate") : t("Edizione essenziale · da completare")}</span>
+          {suggerito?.m === m && suggerito.a === a && (
+            <p className="mb-1 text-xs font-semibold text-teal-800">{t("Consigliato per la tua ricerca")}</p>
+          )}
           <h3 className="text-lg font-semibold leading-snug max-sm:text-base">{m.title}</h3>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             {m.summary}
@@ -392,6 +429,21 @@ export default function ModuleTemplateLibrary({
   };
   return (
     <div className="space-y-6">
+      {preview&&<Dialog open onOpenChange={open=>{if(!open)setPreview(null)}}>
+        <DialogContent className="max-w-3xl max-h-[92dvh] overflow-auto">
+          <div className="grid gap-6 sm:grid-cols-2">
+           <img src={preview.cover} className="max-h-60 w-full rounded-xl object-cover sm:h-full sm:max-h-[65dvh]" alt={preview.m.title}/>
+           <div className="flex flex-col gap-4 py-4">
+            <p className="text-xs font-medium uppercase tracking-wide text-teal-800">{preview.a.title}</p>
+            <DialogTitle>{preview.m.title}</DialogTitle>
+            <DialogDescription>{preview.m.summary}</DialogDescription>
+            <ul className="space-y-2 text-sm">{preview.m.fields.map(f=><li key={f} className="flex gap-2"><Check className="h-4 w-4 shrink-0 text-teal-700"/>{f}</li>)}</ul>
+            <p className="mt-auto text-xs text-muted-foreground">{t("Immagine di serie illustrativa. Apri il modello per verificare il PDF aziendale.")}</p>
+            {canEdit&&companyId&&<Button onClick={()=>{setPreview(null);navigate(preview.a,preview.m.id)}}>{t("Personalizza PDF")}</Button>}
+           </div>
+          </div>
+        </DialogContent>
+      </Dialog>}
       {/* Chi non può modificare lo legge per primo; i pulsanti spenti qui sotto rimandano a questa frase. */}
       {mostraAvvisoSolaLettura && (
         <Alert id={ID_AVVISO_SOLA_LETTURA_MODULI}>
@@ -427,6 +479,7 @@ export default function ModuleTemplateLibrary({
               </p>
             )}
           </div>
+          {!area && companyId && canEdit && permessi.canEditPreventivi && permessi.canViewMargins && permessi.canViewCosts && <CombinaInterventi />}
           {area && (
             <Button variant="outline" onClick={() => navigate()}>
               <ArrowLeft className="mr-2 h-4 w-4" />
@@ -435,12 +488,27 @@ export default function ModuleTemplateLibrary({
           )}
         </div>
       </header>
-      <div className="flex items-start gap-2 rounded-xl border border-sky-100 bg-sky-50/60 px-4 py-3 text-xs leading-relaxed text-sky-950">
-        <Monitor className="mt-0.5 h-4 w-4 shrink-0" />
-        <p>
-          <strong>{t("Modelli dell'azienda.")}</strong> {t("Le personalizzazioni si salvano online e le vedono tutti i colleghi. Quando crei un preventivo da un intervento, il PDF usa il suo modello. Fanno eccezione solo le Facciate, che non hanno ancora un preventivatore. Il modello dell'area resta invariato.")}
-        </p>
-      </div>
+      <details className="rounded-xl border bg-white px-4 py-2 text-sm">
+        <summary className="cursor-pointer font-medium">{t("Come configurare il preventivo")}</summary>
+        <ol className="mt-2 grid list-inside list-decimal gap-2 text-xs leading-relaxed md:grid-cols-3">
+          <li>{t("Cerca il lavoro da proporre, ad esempio “Da vasca a doccia”. Apri il modello con Personalizza PDF.")}</li>
+          <li>{t("Scegli lo stile, sostituisci le foto illustrative e verifica cosa è incluso nel prezzo.")}</li>
+          <li>{t("Controlla l’anteprima e salva. Nel preventivatore verifica importi, rate e condizioni prima della firma.")}</li>
+        </ol>
+      </details>
+      {companyId && (area?.id==="serramenti" || area?.id==="fotovoltaico") && <PreferenzaOfferte key={companyId+area.id} companyId={companyId} settore={area.id==="serramenti"?"sr":"fv"} canEdit={canEdit}/>}
+      {companyId && !area && <details open={mostraOfferte} onToggle={e=>setMostraOfferte(e.currentTarget.open)} className="rounded-xl border bg-background px-4 py-3 text-sm">
+        <summary className="cursor-pointer font-medium">{t("Offerta singola o tre offerte")}</summary>
+        {mostraOfferte && <div className="mt-3 grid gap-2 lg:grid-cols-2">{(["sr","fv"] as const).map(s=><PreferenzaOfferte key={companyId+s} companyId={companyId} settore={s} canEdit={canEdit}/>)}</div>}
+      </details>}
+      {!area && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-100 bg-sky-50/60 px-4 py-3 text-xs text-sky-950">
+        <p>{t("Il modello dell'area resta invariato.")}</p>
+        <Button type="button" size="sm" variant="outline" aria-pressed={compatto}
+          onClick={() => { setFiltro("Tutti"); setQuery(""); setCompatto(v => !v); }}>
+          {t("Gestisci settori attivi")}
+        </Button>
+      </div>}
+      {raccolta.error&&<p role="alert">{t("Preferenze disponibili solo fino alla chiusura di questa pagina.")}</p>}
       {sincronia.errore && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
           <span>{t("Non riesco a leggere i modelli salvati online: stai vedendo le copie di questo browser.")}</span>
@@ -502,14 +570,18 @@ export default function ModuleTemplateLibrary({
           />
         </div>
         <span role="status" className="text-xs text-muted-foreground">
-          {query.trim()
+          {query.trim() || filtro!=="Tutti"
             ? t(results.length === 1 ? "{n} modello trovato" : "{n} modelli trovati", { n: results.length })
             : area
               ? t("{n} modelli", { n: area.interventions.length })
               : t("{aree} aree · {modelli} modelli", { aree: SALES_AREAS.length, modelli: DOCUMENT_MODULE_COUNT })}
         </span>
       </div>
-      {!area && !query.trim() ? (
+      <div className="flex flex-wrap gap-2">
+        {["Tutti","Preferiti","Recenti","Personalizzati"].map(label=><button type="button" key={label} aria-pressed={filtro===label} onClick={()=>setFiltro(label)}
+          className="rounded-full border bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:border-slate-500 aria-pressed:border-slate-900 aria-pressed:bg-slate-900 aria-pressed:text-white">{t(label)}</button>)}
+      </div>
+      {!area && !query.trim() && filtro==="Tutti" ? (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {SALES_AREAS.map((a) => (
             <article
@@ -521,13 +593,13 @@ export default function ModuleTemplateLibrary({
                 onClick={() => navigate(a)}
                 aria-label={t("Apri area {area}", { area: a.title })}
               >
-                <img
-                  src={`/module-art/${a.id}-thumb.jpg`}
+                {!compatto && <img
+                  src={settore(a.id) ? `/quote-picker/area-${a.id}.webp` : a.id === "sport" ? sportPhoto(19) : `/module-art/${a.id}-thumb.jpg`}
                   alt=""
                   loading="lazy"
                   className="h-36 w-full object-cover"
-                />
-                <div className="p-5">
+                />}
+                <div className={compatto ? "px-5 py-2" : "p-5"}>
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-lg font-semibold">{a.title}</h3>
                     <span className="rounded-full bg-slate-100 px-2 py-1 text-xs">
@@ -577,7 +649,8 @@ export default function ModuleTemplateLibrary({
         <div className="rounded-xl border border-dashed p-10 text-center">
           <Search className="mx-auto mb-3 h-6 w-6 text-muted-foreground" />
           <p>{t("Nessun modulo trovato.")}</p>
-          <Button variant="link" onClick={() => setQuery("")}>
+          {filtro==="Preferiti"&&<p className="mt-1 text-sm text-muted-foreground">{t("Apri un settore e seleziona la stella sulla copertina.")}</p>}
+          <Button variant="link" onClick={() => {setQuery("");setFiltro("Tutti")}}>
             {t("Mostra tutti i moduli")}
           </Button>
         </div>

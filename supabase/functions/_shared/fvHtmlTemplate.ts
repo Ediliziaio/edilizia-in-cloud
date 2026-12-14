@@ -1287,8 +1287,7 @@ function pageCover(d: FvPdfTemplateData): string {
 
 function propostaConCanoniAzienda(d:FvPdfTemplateData){return d.economia_azienda?.input.parametri.modo==="noleggio"||d.economia_azienda?.input.parametri.modo==="leasing";}
 
-function pageInvestimento(d: FvPdfTemplateData, pageN: number, total: number): string {
-  const valoreProposta = safeRichText(d.template?.valore_proposta_html);
+function gruppiInclusi(d: FvPdfTemplateData): string[][] {
   const inclusi: string[] = [];
   const pannello = d.componenti.find((c) => c.categoria === "pannello");
   const inverter = d.componenti.find((c) => c.categoria === "inverter");
@@ -1297,7 +1296,7 @@ function pageInvestimento(d: FvPdfTemplateData, pageN: number, total: number): s
   // aggiungevano garanzie di 25 e 10 anni, «3 giornate» di posa, pratiche e app
   // di monitoraggio anche a chi non le offriva.
   const nomeProdotto = (c: { marca?: string | null; modello?: string | null }) =>
-    [c.marca, c.modello].filter(Boolean).join(" ");
+    [...new Set([c.marca, c.modello].filter(Boolean))].join(" ");
   const conGaranzia = (testo: string, anni: number | null | undefined) =>
     anni && anni > 0 ? `${testo} · garanzia ${anni} anni` : testo;
   if (pannello) inclusi.push(conGaranzia([`${pannello.quantita} pannelli`, nomeProdotto(pannello)].filter(Boolean).join(" "), pannello.garanzia_anni));
@@ -1312,7 +1311,36 @@ function pageInvestimento(d: FvPdfTemplateData, pageN: number, total: number): s
     const testo = plainText(s.descrizione);
     if (testo) inclusi.push(testo);
   }
-  const altriInclusi = Math.max(0, inclusi.length - 10);
+  // Riserviamo spazio al prezzo e alle condizioni nella pagina principale.
+  const gruppi: string[][] = [[]];
+  let peso = 0;
+  for (const voce of inclusi) {
+    const righe = 1 + Math.ceil(voce.length / 72);
+    if (peso + righe > (gruppi.length === 1 ? 10 : 30)) {
+      gruppi.push([]);
+      peso = 0;
+    }
+    gruppi[gruppi.length - 1].push(voce);
+    peso += righe;
+  }
+  return gruppi;
+}
+
+function pageInvestimento(d: FvPdfTemplateData, pageN: number, total: number, inclusi: string[], parte: number, pagine: number): string {
+  const valoreProposta = safeRichText(d.template?.valore_proposta_html);
+  const lista = `<ul class="bullets" style="margin-bottom:3mm;overflow-wrap:anywhere">
+    ${inclusi.map(i => `<li>${escHtml(i)}</li>`).join("")}
+  </ul>`;
+  if (parte > 0) return `<div class="page">
+    ${header(d.progetto.numero, d.azienda.name)}
+    <div class="content">
+      <div class="eyebrow">L’investimento · ${parte + 1} / ${pagine}</div>
+      <h1 class="page-title">Forniture e servizi inclusi</h1>
+      <p class="page-subtitle">Queste voci sono già comprese nell’importo della proposta.</p>
+      ${lista}
+    </div>
+    ${footer(d, pageN, total)}
+  </div>`;
 
   return `<div class="page">
     ${header(d.progetto.numero, d.azienda.name)}
@@ -1330,10 +1358,8 @@ function pageInvestimento(d: FvPdfTemplateData, pageN: number, total: number): s
         <div class="desc">IVA ${d.costi.iva_perc}% inclusa${inclusi.length > 0 ? " · componenti e servizi elencati qui sotto." : "."}</div>
       </div>
       ${inclusi.length > 0 ? `<h3 style="font-size:12pt;color:#1E3A5F;margin-bottom:2mm;">Cosa è incluso</h3>
-      <ul class="bullets" style="margin-bottom:3mm;">
-        ${inclusi.slice(0, 10).map((i) => `<li>${escHtml(i)}</li>`).join("")}
-        ${altriInclusi > 0 ? `<li>e altre ${altriInclusi} voci del preventivo</li>` : ""}
-      </ul>` : ""}
+      ${lista}` : ""}
+      ${pagine > 1 ? "<p>Il dettaglio delle voci incluse prosegue nella pagina seguente.</p>" : ""}
       ${d.foto_di_serie?.impianto ? fasciaImmagineFv(d.foto_di_serie.impianto,"center",false,true) : ""}
       ${d.costi.detrazione_eur > 0 ? `<div class="callout callout-success">
         <span class="callout-icon">✓</span>
@@ -2780,7 +2806,7 @@ export function getFvPdfRenderedPagesCount(d: FvPdfTemplateData): number {
   // Il contratto (condizioni, firma, modulo di recesso) si conta con la decisione,
   // che lo porta con sé.
   return 1 + (imageHref(d.render_impianto?.img)?1:0) + (d.economia_azienda&&!modelloAzienda(d.template)?sezioniEconomiaAzienda(d.economia_azienda).length:0) + (haPaginaKit(d) ? 1 : 0) + pagineDaDisegnare(d).reduce((count, page) => (
-    count + (page.id === "piano_tetto" ? quantePagineTetto(d) : isFvPaginaAzienda(page.id)&&d.economia_azienda?capitoliEconomiaAzienda(d.economia_azienda,d.template?.pdf_blocchi)[page.id].length:page.id === "macro_categorie" ? macroPages.length : page.id === "chi_siamo" ? gruppiChiSiamoFv(d).length : page.id === "ambito_offerta" ? gruppiAmbitoOffertaFv(d).length : page.id === "componenti" ? pagineFornitura(d).length : page.id === "schede_prodotti" ? gruppiSchedeProdotti(d).length : page.id === "faq" ? gruppiFaq(d).length : page.id === "decisione" ? d.simulazione_azienda||d.anteprima_dimostrativa?1:1 + quantePagineContratto(d) : 1)
+    count + (page.id === "investimento" ? gruppiInclusi(d).length : page.id === "piano_tetto" ? quantePagineTetto(d) : isFvPaginaAzienda(page.id)&&d.economia_azienda?capitoliEconomiaAzienda(d.economia_azienda,d.template?.pdf_blocchi)[page.id].length:page.id === "macro_categorie" ? macroPages.length : page.id === "chi_siamo" ? gruppiChiSiamoFv(d).length : page.id === "ambito_offerta" ? gruppiAmbitoOffertaFv(d).length : page.id === "componenti" ? pagineFornitura(d).length : page.id === "schede_prodotti" ? gruppiSchedeProdotti(d).length : page.id === "faq" ? gruppiFaq(d).length : page.id === "decisione" ? d.simulazione_azienda||d.anteprima_dimostrativa?1:1 + quantePagineContratto(d) : 1)
   ), 0);
 }
 
@@ -2875,7 +2901,7 @@ function renderFvPdfHtmlBase(d: FvPdfTemplateData): string {
     if(isFvPaginaAzienda(page.id)&&d.economia_azienda){append(page.id,...capitoliEconomiaAzienda(d.economia_azienda,d.template?.pdf_blocchi)[page.id].map(contenuto=>`<div class="page">${header(d.progetto.numero,d.azienda.name)}<div class="content" style="font-size:10pt;line-height:1.5">${contenuto}</div>${footer(d,++pageN,TOTAL)}</div>`));continue;}
     switch (page.id) {
       case "investimento":
-        append(page.id, pageInvestimento(d, ++pageN, TOTAL));
+        append(page.id, ...gruppiInclusi(d).map((voci, i, gruppi) => pageInvestimento(d, ++pageN, TOTAL, voci, i, gruppi.length)));
         break;
       case "anteprima":
         append(page.id, pageAnteprima(d, ++pageN, TOTAL));

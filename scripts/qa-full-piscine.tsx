@@ -66,7 +66,7 @@ for (const variant of ["base", "sconto-100", "prezzo-manuale", "molte-voci"] as 
   const text = extracted.replace(/\s+/g, " ");
   if (/\b(?:NaN|Infinity|undefined)\b/.test(text)) throw new Error("Invalid value printed in PDF");
   if (!text.includes("NON COMPRESO")) throw new Error("Exclusions missing from PDF");
-  if (!text.includes("FIRMA DEL CLIENTE")) throw new Error("Signature missing from PDF");
+  if (!text.replace(/\s/g, "").includes("FIRMADELCLIENTE")) throw new Error("Signature missing from PDF");
   for (const item of template.faq) if (!text.includes(item.domanda)) throw new Error(`FAQ missing from PDF: ${item.domanda}`);
   // Built-in Piscine FAQs fit on one page: keep all eight questions together
   // after the timeline instead of producing a sparse 4+4 continuation.

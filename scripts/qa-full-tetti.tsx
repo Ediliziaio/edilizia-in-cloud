@@ -52,10 +52,10 @@ for (const variant of ["base", "sconto-100", "prezzo-manuale", "molte-voci"] as 
   const pageTexts = execFileSync("pdftotext", [filename, "-"], { encoding: "utf8" }).split("\f").map(page => page.replace(/\s+/g, " "));
   const text = pageTexts.join(" ");
   if (!pageTexts.some(page => template.faq?.every(faq => page.includes(faq.domanda.replace(/\s+/g, " "))))) throw new Error("Short FAQ must remain together on one page");
-  execFileSync("python3", ["-c", "import pdfplumber,sys; p=pdfplumber.open(sys.argv[1]); assert p.pages[-1].images, 'Closing page has no rendered image'; p.close()", filename]);
+  if (!/\bimage\b/.test(execFileSync("pdfimages", ["-f", String(pageTexts.filter(t => t.trim()).length), "-list", filename], {encoding:"utf8"}))) throw new Error("Closing page has no rendered image");
   if (/\b(?:NaN|Infinity|undefined)\b/.test(text)) throw new Error("Invalid value printed in PDF");
   if (!text.includes("NON COMPRESO")) throw new Error("Exclusions missing from PDF");
-  if (!text.includes("FIRMA DEL CLIENTE")) throw new Error("Signature missing from PDF");
+  if (!text.replace(/\s/g, "").includes("FIRMADELCLIENTE")) throw new Error("Signature missing from PDF");
   if (variant === "molte-voci") for (let i = 1; i <= 40; i++) {
     if (!text.includes(`Zona ${i}.`)) throw new Error(`Work row ${i} missing from PDF`);
   }

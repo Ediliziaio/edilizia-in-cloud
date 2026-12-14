@@ -1,16 +1,16 @@
-import {IMMAGINE_COPERTINA_INDUSTRIALE} from "../../../supabase/functions/_shared/fvCopertinaIndustriale";
+import {fotoIndustrialeStandard} from "../../../supabase/functions/_shared/fvCopertinaIndustriale";
 import type {FullFvTemplate} from "./fullFvModules";
 import {FV_PDF_PAGES_META} from "@/lib/fotovoltaico/pdfPages";
 import {FV_PAGINE_AZIENDA,type FvModelloAzienda} from "../../../supabase/functions/_shared/fvModelliAzienda";
 import type {ContenutoBlocco} from "../../../supabase/functions/_shared/blocchiPreventivo";
 export const FV_BUSINESS_TITOLI={aziendale:"Fotovoltaico aziende", "aziendale-noleggio":"Fotovoltaico aziende · Noleggio operativo"} as const;
 const foto="/pdf-stock/fotovoltaico/capannone.jpg";
-const copertina=IMMAGINE_COPERTINA_INDUSTRIALE;
+
 const blocco=(titolo:string,intro:string,voci:[string,string][],immagine?:string):ContenutoBlocco=>({titolo,intro,occhiello:"FOTOVOLTAICO PER LE IMPRESE",voci:voci.map(([titolo,testo])=>({titolo,testo,icona:"verifica"})),escluse:[],foto:immagine?[immagine]:[],nota:immagine?"Immagine illustrativa: non identifica il sito del cliente né un lavoro dell’installatore.":null});
 /** Replica la struttura del modello privati, con contenuti aziendali e pagine economiche dinamiche. */
 export function personalizzaModelloAzienda(t:FullFvTemplate,id:FvModelloAzienda):FullFvTemplate {
  const noleggio=id==="aziendale-noleggio",ordine=["chi_siamo","garanzie","come_funziona","piano_tetto","componenti","schede_prodotti","monitoraggio","produzione","flussi","ambito_offerta","investimento","azienda_sintesi","azienda_flussi","azienda_scadenze","azienda_ipotesi","iter","protezione","controlli","documenti","recensioni","faq","decisione"];
- t={...structuredClone(t),id:`local-fotovoltaico-${id}`,pdf_cover_hero:"Il tuo tetto.\nEnergia per crescere.",pdf_cover_eyebrow:noleggio?"FOTOVOLTAICO AZIENDALE · NOLEGGIO OPERATIVO":"FOTOVOLTAICO PER LE IMPRESE",pdf_cover_subhero:"Produci energia sul tuo tetto e riduci gli acquisti dalla rete.",pdf_cover_subhero_template:"",pdf_cover_image_url:copertina,pdf_cover_bg_color:"#163d40",pdf_cover_text_color:"#ffffff",pdf_cover_title_size:38,pdf_cover_subtitle_size:12,pdf_cover_eyebrow_size:8,pdf_cover_overlay_opacity:72,pdf_cover_overlay_style:"gradient",pdf_cover_show_decoration:false,
+ t={...structuredClone(t),id:`local-fotovoltaico-${id}`,pdf_cover_hero:"Il tuo tetto.\nEnergia per crescere.",pdf_cover_eyebrow:noleggio?"FOTOVOLTAICO AZIENDALE · NOLEGGIO OPERATIVO":"FOTOVOLTAICO PER LE IMPRESE",pdf_cover_subhero:"Produci energia sul tuo tetto e riduci gli acquisti dalla rete.",pdf_cover_subhero_template:"",pdf_cover_image_url:fotoIndustrialeStandard(id),pdf_cover_bg_color:"#163d40",pdf_cover_text_color:"#ffffff",pdf_cover_title_size:38,pdf_cover_subtitle_size:12,pdf_cover_eyebrow_size:8,pdf_cover_overlay_opacity:72,pdf_cover_overlay_style:"gradient",pdf_cover_show_decoration:false,
   chi_siamo_titolo:"Un referente per l’energia della tua impresa",
   render_disclaimer:"Immagini illustrative del modello. Foto, ortofoto e render del cliente vanno identificati con la loro fonte; la disposizione commerciale richiede conferma tecnica.",
   percorso_cliente_intro:"<p>Dai consumi dell’attività alla configurazione dell’impianto: sopralluogo, proposta, verifiche e programma delle lavorazioni si definiscono sul sito concreto. Pratiche, responsabilità e servizi inclusi sono quelli elencati nell’offerta.</p>",

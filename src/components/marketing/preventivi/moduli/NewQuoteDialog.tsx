@@ -1,3 +1,5 @@
+import { settore, specializzazione } from "@/lib/moduli-vendita/settori";
+import { sports, sportPhoto } from "@/lib/moduli-vendita/sportCatalog";
 import { useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, FileText, Search, Check } from "lucide-react";
@@ -38,7 +40,7 @@ export function NewQuoteDialog({ open, onOpenChange, params, trigger, fonti, ai 
 
 function AreaImage({ area }: { area: SalesArea }) {
   const [failed, setFailed] = useState(false);
-  const src = `/quote-picker/${area.id}-${area.interventions[0].id}.webp`;
+  const src = settore(area.id) ? `/quote-picker/area-${area.id}.webp` : area.id === "sport" ? sportPhoto(19) : `/quote-picker/${area.id}-${area.interventions[0].id}.webp`;
   return src && !failed
     ? <img src={src} alt="" width={320} height={120} loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-20 w-full object-cover sm:h-24 max-sm:h-14" />
     : <span className="flex h-20 items-center justify-center bg-orange-50 text-orange-600 sm:h-24 max-sm:h-14"><FileText aria-hidden="true" className="h-8 w-8 max-sm:h-5 max-sm:w-5" /></span>;
@@ -46,7 +48,7 @@ function AreaImage({ area }: { area: SalesArea }) {
 
 function InterventionImage({ area, modelId }: { area: SalesArea; modelId: string }) {
   const [failed, setFailed] = useState(false);
-  return failed ? <AreaImage area={area} /> : <img src={`/quote-picker/${area.id}-${modelId}.webp`} alt="" width={640} height={360} loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-24 w-full object-cover sm:h-28 max-sm:h-16" />;
+  return failed ? <AreaImage area={area} /> : <img src={specializzazione(modelId)?.cover.startsWith("/pdf-stock/settori/") ? `/quote-picker/area-${area.id}.webp` : area.id === "sport" ? sportPhoto(sports.find(s => s.id === modelId)?.cover ?? 19) : `/quote-picker/${area.id}-${modelId}.webp`} alt="" width={640} height={360} loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-24 w-full object-cover sm:h-28 max-sm:h-16" />;
 }
 
 function QuoteChooser({ params, onSelect, ai, fonti }: { fonti?: ReactNode; params: URLSearchParams; onSelect: () => void; ai: boolean }) {
@@ -165,10 +167,11 @@ function QuoteChooser({ params, onSelect, ai, fonti }: { fonti?: ReactNode; para
                 ? { supported: modelliSupport.supportato(item.sourceModule), isLoading: modelliSupport.isLoading, isError: modelliSupport.isError }
                 : srSupport;
             const ready = href && support.supported && !support.isLoading && !support.isError;
+            const spec = specializzazione(intervention.id);
             const content = <>
               <span className="block max-sm:w-16 max-sm:shrink-0 max-sm:bg-muted"><InterventionImage area={item} modelId={intervention.id} /></span>
               <span className="block min-w-0 flex-1 p-3 max-sm:p-2.5">
-                <span className="text-[11px] text-muted-foreground">{item.title}</span>
+                <span className="text-[11px] text-muted-foreground">{item.title}{spec && " · " + ({mq:"m²",mc:"m³",ml:"m",cad:"cad.",kg:"kg",h:"ore",corpo:"a corpo"} as const)[spec.unit]}</span>
                 <span className="mt-1 block break-words font-semibold max-sm:mt-0 max-sm:leading-snug">{intervention.title}</span>
                 <span className="mt-2 block text-xs leading-relaxed text-muted-foreground max-sm:hidden">{intervention.summary}</span>
                 <span className={`mt-3 flex items-center gap-2 text-xs ${ready ? (ai && workflow.kind === "manual-only" ? "text-amber-800 max-sm:mt-1" : "text-blue-700 max-sm:hidden") : "text-amber-800 max-sm:mt-1"}`}>

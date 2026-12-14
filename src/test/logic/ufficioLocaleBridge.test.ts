@@ -1,10 +1,11 @@
 // @vitest-environment node
+import {tmpdir} from 'node:os';
 import { Readable } from 'node:stream';
 import { resolve } from 'node:path';
-import { rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { afterEach,beforeEach,expect,it,vi } from 'vitest';
 const company='a1000000-0000-4000-a000-000000000002',userId='00000000-0000-4000-a000-000000000812';
-vi.mock('@supabase/supabase-js',()=>({createClient:()=>({auth:{getUser:async()=>({data:{user:{id:userId}},error:null as null})},from:()=>({select:()=>({ilike:async()=>({data:[{id:company,name:'Demo Azienda 2 S.r.l.'}],error:null as null})})})})}));
+vi.mock('@supabase/supabase-js',()=>({createClient:()=>({rpc:async(name:string)=>({data:name==='has_permission_for_company',error:null as null}),auth:{getUser:async()=>({data:{user:{id:userId}},error:null as null})},from:()=>({select:()=>({ilike:async()=>({data:[{id:company,name:'Demo Azienda 2 S.r.l.'}],error:null as null})})})})}));
 import { ufficioLocale } from '../../../dev/ufficio-locale/plugin';
 let handler:(req:unknown,res:unknown)=>Promise<void>;
 beforeEach(async()=>{
@@ -62,4 +63,62 @@ it('template creation remains local and cannot write to another company',async()
  const saved=await invoke('/rest/v1/email_templates','POST',{company_id:company,name:'DEMO locale',subject:'Consegna',body_text:'Testo inventato',category:'generale'});expect(saved.status).toBe(200);
  const loaded=await invoke(`/rest/v1/email_templates?company_id=eq.${company}`,'GET');expect(loaded.data).toEqual(expect.arrayContaining([expect.objectContaining({name:'DEMO locale'})]));
  expect((await invoke('/rest/v1/email_templates','POST',{company_id:'other-company',name:'Vietato'})).status).toBe(400);expect(network.mock.calls.every(([,options])=>!options?.method||options.method==='GET')).toBe(true);
+});
+it('conserva versioni e modelli in locale e rifiuta riferimenti ad altre aziende',async()=>{
+ const root=mkdtempSync(resolve(tmpdir(),'studio-versioni-'));
+ vi.stubEnv('HOME',root);
+ try{
+ const network=vi.fn(async()=>new Response('[]',{status:200}));
+ vi.stubGlobal('fetch',network);
+ const path='/rest/v1/rpc/studio_versioni_locali';
+ const id=company+':computo';
+ const versione={nome:'Ingresso',campi:{premessa:'Preventivo'}};
+ expect((await invoke(path,'POST',{company,id,versione},false)).status).toBe(400);
+ expect((await invoke(path,'POST',{company,id:'altra:computo',versione})).status).toBe(400);
+ expect((await invoke(path,'POST',{company,id,versione})).status).toBe(200);
+ expect((await invoke(path,'POST',{company,id})).data[0]).toMatchObject(versione);
+ expect((await invoke(path,'POST',{company,id:company+':bagni:completo'})).data).toEqual([]);
+ const table='/rest/v1/computo_modelli';
+ const model={company_id:company,impostazioni:{premessa:'Prova'}};
+ expect((await invoke(table,'POST',model)).status).toBe(200);
+ expect((await invoke(table+'?company_id=eq.'+company+'&select=impostazioni','GET')).data).toEqual([{impostazioni:model.impostazioni}]);
+ expect((await invoke('/rest/v1/modelli_libreria_azienda','POST',{company_id:company,chiave:'eic:full-bgn-module:v1:altro:bagni',contenuto:{}})).status).toBe(400);
+ expect(network).toHaveBeenCalledTimes(1);
+ const fv='/storage/v1/object/sign/fv-progetti/'+company+'/'+userId+'/123-FV1-vendita.html';
+ expect((await invoke(fv,'POST',{expiresIn:120})).status).toBe(200);
+ expect((await invoke(fv,'POST',{expiresIn:600})).status).toBe(400);
+ expect((await invoke(fv.replace(company,'altro'),'POST',{expiresIn:120})).status).toBe(400);
+ expect((await invoke(fv.replace('vendita','tecnico'),'POST',{expiresIn:120})).status).toBe(400);
+ expect((await invoke('/storage/v1/object/sign/quote-template-assets/altro/logo.png','POST',{expiresIn:600})).status).toBe(400);
+ expect((await invoke('/storage/v1/object/sign/quote-template-assets/'+company+'/logo.png','POST',{expiresIn:600})).status).toBe(200);
+ expect((await invoke('/storage/v1/object/quote-template-assets/'+company+'/logo.png','POST',{data:'upload'})).status).toBe(400);
+ expect(network).toHaveBeenCalledTimes(3);
+ }finally{rmSync(root,{recursive:true,force:true})}
+});
+
+import { SALES_AREAS } from '@/lib/moduli-vendita/areas';
+it.each(Object.entries({rst:'ristrutturazione', bgn:'bagni',clm:'climatizzazione',ele:'elettrico',idr:'termoidraulico',pav:'pavimenti',pis:'piscine',tet:'tetti'}))('salva e riapre il modello %s solo nella copia locale',async(prefix,modulo)=>{
+ const network=vi.fn(async(_input:RequestInfo|URL,_init?:RequestInit)=>new Response('[]'));
+ vi.stubGlobal('fetch',network);
+ const path='/rest/v1/'+prefix;
+ try {
+ const modelId=SALES_AREAS.find(a=>a.sourceModule===modulo)!.interventions[0].id;
+ const modello_snapshot={version:1,companyId:company,modulo,modelId,template:{company_id:company,pdf_blocchi:{modulo_intervento:modelId}}};
+ const body={company_id:company,modello_snapshot};
+ expect((await invoke(path+'_progetti','POST',{...body,modello_snapshot:{...modello_snapshot,modulo:'altro'}})).status).toBe(400);
+ const saved=await invoke(path+'_progetti','POST',body);
+ expect(saved.status).toBe(200);
+ const id=saved.data[0].id;
+ const route=path+'_progetti?id=eq.'+id;
+ expect((await invoke(route,'PATCH',{cliente_nome:'Demo'})).data[0].cliente_nome).toBe('Demo');
+ const rpc='/rest/v1/rpc/computo_salva_atomico';
+ const args={p_prefisso:prefix,p_progetto_id:id,p_righe:[{company_id:company,progetto_id:id,descrizione:'Posa'}],p_totali:{totale:122,totale_imponibile:100}};
+ expect((await invoke(rpc,'POST',args)).status).toBe(200);
+ expect((await invoke(rpc,'POST',{...args,p_righe:[{company_id:'altra',progetto_id:id}]})).status).toBe(400);
+ expect((await invoke(route,'GET')).data[0]).toMatchObject({...body,totale:122,cliente_nome:'Demo'});
+ expect((await invoke(path+'_computo_voci?progetto_id=eq.'+id,'GET')).data[0].descrizione).toBe('Posa');
+ expect(network.mock.calls.every(([,options])=>!options?.method||options.method==='GET')).toBe(true);
+ } finally {
+ for(const suffix of ['_progetti','_computo_voci'])rmSync(resolve('work/ufficio-local-copy',userId+'-'+prefix+suffix+'.json'),{force:true});
+ }
 });

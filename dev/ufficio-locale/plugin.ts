@@ -1,3 +1,5 @@
+import { homedir } from 'node:os';
+import { renameSync } from 'node:fs';
 import { createHash,randomUUID } from 'node:crypto';
 import { readFileSync,readdirSync,mkdirSync,writeFileSync,existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -5,10 +7,18 @@ import { createClient,type SupabaseClient } from '@supabase/supabase-js';
 import { loadEnv,type Plugin } from 'vite';
 import { creaDatabaseConversazioniDemo2 } from '../../src/test/helpers/conversazioniDemoDatabase';
 import { totaliRigheOda } from '../../src/lib/orders/articoloAcquisto';
+import { SALES_AREAS } from "../../src/lib/moduli-vendita/areas";
+const moduli = new Map(Object.entries({
+  rst:"ristrutturazione", bgn:"bagni", clm:"climatizzazione", ele:"elettrico",
+  idr:"termoidraulico", pav:"pavimenti", pis:"piscine", tet:"tetti",
+}));
+const progetti = new Map([...moduli].map(([key,slug])=>[key+"_progetti",slug]));
+const computi = new Set([...moduli.keys()].map(key=>key+"_computo_voci"));
+
 import type { PGlite } from '@electric-sql/pglite';
 type Riga=Record<string,unknown>;
 const fonti=['conversazioni','suppliers','subappaltatori','purchase_orders','supplier_rfqs','supplier_rfq_suppliers','email_outbox','email_inbox','procurement_document_events'];
-const modificabili=new Set(['quote_builder_drafts','computo_preventivo_drafts','computo_preventivo_costi','purchase_orders','purchase_order_items','supplier_rfqs','supplier_rfq_items','supplier_rfq_suppliers','supplier_rfq_quotes','suppliers','subappaltatori','email_outbox','email_templates','conversazioni','profiles','notifications','user_notifications']);
+const modificabili=new Set([...progetti.keys(),...computi,'quote_builder_drafts','computo_preventivo_drafts','computo_preventivo_costi','purchase_orders','purchase_order_items','supplier_rfqs','supplier_rfq_items','supplier_rfq_suppliers','supplier_rfq_quotes','suppliers','subappaltatori','email_outbox','email_templates','conversazioni','profiles','notifications','user_notifications']);
 const chiave=(r:Riga)=>String(r.id??'');
 export function coincide(r:Riga,q:URLSearchParams){
  for(const [k,v]of q){if(['select','order','limit','offset','on_conflict','or','and'].includes(k))continue;
@@ -61,8 +71,42 @@ export function ufficioLocale():Plugin{return {name:'official-app-local-copy',ap
    if(req.headers.origin&&req.headers.origin!==`http://${req.headers.host}`)throw Error('Origine non consentita');
    const token=req.headers.authorization;if(!token)throw Error('Accedi al gestionale');const s=await sessione(token);
    const url=new URL(req.url??'/','http://localhost');const parts=url.pathname.split('/').filter(Boolean);let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>4_000_000)throw Error('Richiesta troppo grande');}const body=raw?JSON.parse(raw):null;
+   // Versioni esplicite, condivise solo tra editor autorizzati di questa copia.
+   const verificaStudio=async(company:string)=>{
+    if(!s.demo.has(company))throw Error('Seleziona Demo Azienda 2');
+    const check=await s.client.rpc('has_permission_for_company',{_user_id:s.userId,_permission:'can_edit_settings_pricing',_company_id:company});
+    if(check.error||check.data!==true)throw Error('Permesso di modifica dei modelli non verificato');
+   };
+   const studioFile=(id:string)=>{
+    const dir=resolve(homedir(),'.eic-ufficio-locale','studio');
+    mkdirSync(dir,{recursive:true,mode:0o700});
+    return resolve(dir,createHash('sha256').update(base+'|'+id).digest('hex')+'.json');
+   };
+   const scrivi=(file:string,data:unknown)=>{
+    const tmp=file+'.'+randomUUID();
+    writeFileSync(tmp,JSON.stringify(data),{mode:0o600});renameSync(tmp,file);
+   };
+   if(url.pathname==='/rest/v1/rpc/studio_versioni_locali'&&req.method==='POST'){
+    const {company,id,versione}=body;
+    await verificaStudio(company);
+    if(typeof id!=='string'||!id.startsWith(company+':')||id.length>350)throw Error('Modello non valido');
+    const file=studioFile('storia:'+id);
+    const list=existsSync(file)?JSON.parse(readFileSync(file,'utf8')):[];
+    if(versione!=null){
+      if(typeof versione.nome!=='string'||!versione.nome.trim()||versione.nome.length>70||
+         !versione.campi||typeof versione.campi!=='object'||Array.isArray(versione.campi)||raw.length>180000)
+        throw Error('Verifica nome e dimensioni della versione.');
+      list.unshift({nome:versione.nome,campi:versione.campi,data:new Date().toISOString(),autore:s.userId});
+      scrivi(file,list.slice(0,20));
+    }
+    res.end(JSON.stringify(list.slice(0,20)));return;
+   }
    if(parts[0]==='storage'){
     const buckets=new Set(['email-attachments','order-attachments','whatsapp-media','openwa-media','company-openwa-media','messaging-attachments']);
+    if(parts[4]==='fv-progetti' && s.demo.has(parts[5]) && parts.length===8 &&
+       /^[a-f0-9-]{36}$/i.test(parts[6]) && /^\d+-[\w.-]+-vendita\.html$/.test(parts[7]) &&
+       !parts[7].includes('..') && body?.expiresIn<=300) buckets.add('fv-progetti');
+    if(parts[4]==='quote-template-assets' &&s.demo.has(parts[5])&&parts.length>=7&&parts.slice(6).every(p=>/^[\w.-]+$/.test(p)&&!p.includes('..')))buckets.add('quote-template-assets');
     if(req.method!=='POST'||parts[1]!=='v1'||parts[2]!=='object'||parts[3]!=='sign'||!buckets.has(parts[4])||parts.length<6||!Number.isInteger(body?.expiresIn)||body.expiresIn<1||body.expiresIn>3600||body.transform)throw Error('Nella copia locale sono consentiti solo i collegamenti di lettura ai file.');
     // Signing is a read operation: the caller's existing Storage RLS checks the path.
     const remote=await fetch(`${base}${url.pathname}${url.search}`,{method:'POST',headers:{...originalHeaders(token),'content-type':'application/json'},body:JSON.stringify({expiresIn:body.expiresIn})});res.statusCode=remote.status;res.end(await remote.text());return;
@@ -78,6 +122,29 @@ export function ufficioLocale():Plugin{return {name:'official-app-local-copy',ap
      const updated_at=new Date().toISOString();const next={...current,id:body.p_id,company_id:body.p_company_id,revision:body.p_revision+1,payload:body.p_payload,total:body.p_total,updated_at};map.set(body.p_id,next);s.shadow.set('computo_preventivo_drafts',map);
      if(body.p_costi!==null){const costs=s.shadow.get('computo_preventivo_costi')??new Map<string,Riga>();costs.set(body.p_id,{id:body.p_id,draft_id:body.p_id,company_id:body.p_company_id,costi:body.p_costi});s.shadow.set('computo_preventivo_costi',costs);audit(s,'computo_preventivo_costi',[...costs.values()]);}
      audit(s,'computo_preventivo_drafts',[...map.values()]);res.end(JSON.stringify({id:next.id,revision:next.revision,updated_at}));return;
+    }
+    if(name==='genera_codice_progetto' && [...moduli.values()].includes(body.p_modulo)){
+     if(!s.demo.has(body.p_company_id)) throw Error('Seleziona Demo Azienda 2');
+     res.end(JSON.stringify('LOCALE-'+body.p_modulo.toUpperCase()+'-'+randomUUID().slice(0,8).toUpperCase()));return;
+    }
+    if(name==='computo_salva_atomico' && moduli.has(body.p_prefisso)){
+     const tabProgetti=body.p_prefisso+'_progetti', tabVoci=body.p_prefisso+'_computo_voci';
+     const projects=s.shadow.get(tabProgetti);
+     const project=projects?.get(body.p_progetto_id);
+     if(!project || project.__deleted || !s.demo.has(String(project.company_id)) || !Array.isArray(body.p_righe)) throw Error('Serve una bozza locale');
+     const items=new Map(s.shadow.get(tabVoci));
+     for(const [id,row] of items) if(row.progetto_id===project.id) items.delete(id);
+     for(const row of body.p_righe){
+      if(row.company_id!==project.company_id || row.progetto_id!==project.id) throw Error('Riga estranea al preventivo');
+      const id=randomUUID();items.set(id,{...row,id});
+     }
+     const {totale,totale_imponibile}=body.p_totali;
+     if(!Number.isFinite(totale)||!Number.isFinite(totale_imponibile)) throw Error('Totali non validi');
+     Object.assign(project,{totale,totale_imponibile,updated_at:new Date().toISOString()});
+     s.shadow.set(tabVoci,items);
+     audit(s,tabVoci,[...items.values()]);
+     audit(s,tabProgetti,[...projects!.values()]);
+     res.end('null');return;
     }
     if(name==='generate_quote_number'){res.end(JSON.stringify(`LOCALE-${Date.now()}`));return;}
     if(['conversazioni_partner','conversazioni_partner_messaggi','conversazioni_partner_sommari'].includes(name)){await snapshot(s,body.p_company_id);const args=name==='conversazioni_partner_sommari'?[body.p_company_id,JSON.stringify(body.p_persone)]:name==='conversazioni_partner'?[body.p_company_id,body.p_cerca??'',body.p_offset??0,body.p_tipo??null]:[body.p_company_id,body.p_tipo,body.p_id,body.p_documento_tipo??null,body.p_documento_id??null,body.p_offset??0];const query=name==='conversazioni_partner_sommari'?'select * from conversazioni_partner_sommari($1,$2)':name==='conversazioni_partner'?'select * from conversazioni_partner($1,$2,$3,$4)':'select conversazioni_partner_messaggi($1,$2,$3,$4,$5,$6) value';const {rows}=await s.db!.query<Riga>(query,args);res.end(JSON.stringify(name!=='conversazioni_partner_messaggi'?rows:rows[0].value));return;}
@@ -96,12 +163,54 @@ export function ufficioLocale():Plugin{return {name:'official-app-local-copy',ap
     throw Error('Questa funzione è disattivata nella copia locale: nessun invio o modifica online.');
    }
    if(parts[0]!=='rest'||parts.length!==3)throw Error('Operazione non disponibile nella copia locale');const table=parts[2];
+   const studio=table==='modelli_libreria_azienda'||table==='computo_modelli';
+   const computo=table==='computo_modelli';
+   const azienda=String(body?.company_id??url.searchParams.get('company_id')?.match(/^eq\.(.+)$/)?.[1]??'');
+   const fileModelli=()=>studioFile(s.userId+':'+azienda+':'+table);
+   const locali=():Riga[]=>existsSync(fileModelli())?JSON.parse(readFileSync(fileModelli(),'utf8')):[];
+   if(studio&&req.method==='POST'){
+     await verificaStudio(azienda);
+     if(computo ? !body.impostazioni : !body.contenuto||!/^eic:(local-module-template|module-document|full-[a-z]+-module):v1:/.test(body.chiave)||body.chiave.split(':')[3]!==azienda)
+       throw Error('Modello incompatibile con questa azienda');
+     const rows=locali();
+     const old=rows.find(r=>r.chiave===body.chiave);
+     if(!computo&&old&&String(old.salvato_il)>body.salvato_il)throw Error('Esiste una copia locale più recente');
+     scrivi(fileModelli(),computo?[body]:[...rows.filter(r=>r.chiave!==body.chiave),body]);
+     res.end('null');return;
+   }
    if(req.method==='GET'||req.method==='HEAD'){
     const remote=await leggi(url.pathname+url.search,token);let data:unknown;try{data=await remote.json();}catch{data=[];}
     if(!remote.ok&&remote.status!==406){console.error('[ufficio-locale-lettura]',table,remote.status,(data as {message?:string})?.message);res.statusCode=remote.status;res.end(JSON.stringify(data));return;}
     let rows:Riga[]=Array.isArray(data)?data:(remote.ok&&data&&typeof data==='object'?[data as Riga]:[]);
+    if(studio&&s.demo.has(azienda)){
+     const col=url.searchParams.get('select')?.split(',').map(k=>k.trim());
+     for(const row of locali()){
+      if(!coincide(row,url.searchParams))continue;
+      rows=rows.filter(r=>!computo&&r.chiave!==row.chiave);
+      rows.push(col&&!col.includes('*')?Object.fromEntries(col.map(k=>[k,row[k]])):row);
+     }
+    }
     const changes=s.shadow.get(table);if(changes){const byId=new Map(rows.map(r=>[chiave(r),r]));for(const row of changes.values()){if(row.__deleted){byId.delete(chiave(row));continue;}if(coincide(row,url.searchParams))byId.set(chiave(row),{...byId.get(chiave(row)),...row});else byId.delete(chiave(row));}rows=[...byId.values()];}
     const single=String(req.headers.accept).includes('vnd.pgrst.object');res.statusCode=200;res.setHeader('content-range',`0-${Math.max(0,rows.length-1)}/${rows.length}`);res.end(JSON.stringify(single?rows[0]??null:rows));return;
+   }
+   if(computi.has(table)) throw Error('Usa il salvataggio del computo');
+   if(progetti.has(table)){
+    const modulo=progetti.get(table);
+    if(req.method==='POST'){
+     const model=body?.modello_snapshot;
+     if(Array.isArray(body) || 'id' in body || model?.version!==1 || (model.modulo!==undefined && model.modulo!==modulo) ||
+       !SALES_AREAS.some(area=>area.sourceModule===modulo && area.interventions.some(i=>i.id===model.modelId)) ||
+       model.companyId!==body.company_id ||
+       model.template?.company_id!==body.company_id || model.template?.pdf_blocchi?.modulo_intervento!==model.modelId ||
+       !s.demo.has(body.company_id)) throw Error('Servono modello e azienda demo coerenti');
+     Object.assign(body,{created_by:s.userId,updated_at:new Date().toISOString(),totale:0,totale_imponibile:0});
+    }else{
+     const id=url.searchParams.get('id')?.match(/^eq\.(.+)$/)?.[1];
+     const project=id && s.shadow.get(table)?.get(id);
+     if(!project || project.__deleted || !s.demo.has(String(project.company_id)) || (body?.id!==undefined && body.id!==id) ||
+       (body?.modello_snapshot!==undefined && JSON.stringify(body.modello_snapshot)!==JSON.stringify(project.modello_snapshot)) ||
+       body?.company_id!==undefined && body.company_id!==project.company_id) throw Error('Solo bozze locali');
+    }
    }
    if(!modificabili.has(table))throw Error('Modifica non supportata nella copia locale');
    let rows:Riga[]=[];

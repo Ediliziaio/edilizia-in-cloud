@@ -36,7 +36,7 @@ export function ComputoFormatoSelect({ value, onChange, disabled, id, label }: {
   return <Select value={value ?? "cliente"} onValueChange={value => onChange(value as BozzaComputo["formatoPdf"])} disabled={disabled}>
     <SelectTrigger id={id} aria-label={label} className="min-w-0 bg-white text-left"><SelectValue /></SelectTrigger>
     <SelectContent className="max-w-[calc(100vw-2rem)]">
-      {formati.map(([value, title]) => <SelectItem key={value} value={value} className="py-2.5 data-[state=checked]:bg-blue-50 data-[state=checked]:text-blue-950"><span className="whitespace-normal">{t(title)}</span></SelectItem>)}
+      {formati.map(([value, title, descrizione]) => <SelectItem key={value} value={value} title={t(descrizione)} className="py-2.5 data-[state=checked]:bg-blue-50 data-[state=checked]:text-blue-950"><span className="whitespace-normal">{t(title)}</span></SelectItem>)}
     </SelectContent>
   </Select>;
 }

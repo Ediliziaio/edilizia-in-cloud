@@ -5,7 +5,8 @@ import path from "node:path";
 import { MODULE68_EXPECTED } from "../src/test/audits/module68ContentAudit";
 
 const output = path.resolve(process.argv[2] || "../all-module-export-qa");
-const scripts: Record<string, string> = { serramenti: "serramenti.tsx", tetti: "tetti.tsx", ristrutturazioni: "ristrutturazioni.tsx", bagni: "bagni.tsx", fotovoltaico: "fv.ts", climatizzazione: "climatizzazione.tsx", termoidraulica: "termoidraulico.tsx", elettrico: "elettrico.tsx", pavimenti: "pavimenti.tsx", piscine: "piscine.tsx", facciate: "facciate.tsx" };
+const scripts: Record<string, string> = { costruzioni: "ristrutturazioni.tsx", scavi: "ristrutturazioni.tsx", industria: "ristrutturazioni.tsx", metallo: "ristrutturazioni.tsx", legno: "ristrutturazioni.tsx", strade: "ristrutturazioni.tsx", risanamento: "ristrutturazioni.tsx", condomini: "ristrutturazioni.tsx", strutture: "ristrutturazioni.tsx", ponteggi: "ristrutturazioni.tsx", antincendio: "ristrutturazioni.tsx", ascensori: "ristrutturazioni.tsx", falegnameria: "ristrutturazioni.tsx", pulizie: "ristrutturazioni.tsx", studi: "ristrutturazioni.tsx", serramenti: "serramenti.tsx", tetti: "tetti.tsx", ristrutturazioni: "ristrutturazioni.tsx", sport: "ristrutturazioni.tsx", bagni: "bagni.tsx", fotovoltaico: "fv.ts", climatizzazione: "climatizzazione.tsx", termoidraulica: "termoidraulico.tsx", elettrico: "elettrico.tsx", pavimenti: "pavimenti.tsx", piscine: "piscine.tsx", facciate: "ristrutturazioni.tsx", "pareti-soffitti": "ristrutturazioni.tsx", pergole: "ristrutturazioni.tsx", giardini: "pavimenti.tsx" };
+for (const area of Object.keys(MODULE68_EXPECTED)) if (!scripts[area]) throw Error("Missing QA engine: "+area);
 const jobs = Object.entries(MODULE68_EXPECTED).flatMap(([area, ids]) => ids.map(id => ({ area, id })));
 const results: Array<{ area: string; id: string; passed: boolean; pdfs: number; html: number; log: string }> = [];
 let next = 0;

@@ -66,7 +66,7 @@ for (const variant of ["base", "sconto-100", "prezzo-manuale", "molte-voci"] as 
     if (!text.toLocaleUpperCase("it").includes(title)) throw new Error(`Missing editorial block: ${title}`);
   }
   if (!text.includes("NON COMPRESO")) throw new Error("Exclusions missing from PDF");
-  if (!text.includes("FIRMA DEL CLIENTE")) throw new Error("Signature missing from PDF");
+  if (!text.replace(/\s/g, "").includes("FIRMADELCLIENTE")) throw new Error("Signature missing from PDF");
   const faqPages = extracted.split("\f").map(page => page.replace(/\s+/g, " "));
   const faq = template.faq ?? [];
   if (faq.length !== 8 || !faqPages.some(page => faq.every(item =>

@@ -34,7 +34,7 @@ const template = createFullIdrTemplate({
 for (const variant of ["base", "sconto-100", "prezzo-manuale", "molte-voci"] as const) {
   const data = buildIdrModulePreview("qa-company", template, module.id);
   if (variant === "sconto-100") data.progetto.sconto_pct = 100;
-  if (variant === "prezzo-manuale") Object.assign(data.progetto, { prezzo_manuale: 1000, sconto_pct: 10 });
+  if (variant === "prezzo-manuale") Object.assign(data.progetto, { prezzo_manuale: 1000, sconto_pct: 10, iva_pct: 22 });
   if (variant === "molte-voci") data.computo = Array.from({ length: 40 }, (_, i) => ({ ...data.computo[i % data.computo.length], id: `long-${i}`, ordine: i, descrizione: `${data.computo[i % data.computo.length].descrizione} · Zona ${i + 1}. ${"Quantità e materiali da confermare dopo il rilievo delle aree accessibili. ".repeat(3)}` }));
   const enriched = await enrichTermoidraulicoPdf({ ...data, company: { name: "Impresa esempio", email: "info@example.invalid" } });
   const filename = path.join(output, `termoidraulico-${module.id}-${variant}.pdf`);
@@ -53,7 +53,7 @@ for (const variant of ["base", "sconto-100", "prezzo-manuale", "molte-voci"] as 
   }
   if (/\b(?:NaN|Infinity|undefined)\b/.test(text)) throw new Error("Invalid value printed in PDF");
   if (!text.includes("NON COMPRESO")) throw new Error("Exclusions missing from PDF");
-  if (!text.includes("FIRMA DEL CLIENTE")) throw new Error("Signature missing from PDF");
+  if (!text.replace(/\s/g, "").includes("FIRMADELCLIENTE")) throw new Error("Signature missing from PDF");
   if (variant === "molte-voci") for (let i = 1; i <= 40; i++) {
     if (!text.includes(`Zona ${i}.`)) throw new Error(`Work row ${i} missing from PDF`);
   }

@@ -45,7 +45,19 @@ type Work = [
   unit: NativeComputoRow["unita_misura"],
   price: number,
 ];
+const specialistAreas = [
+  "sport", "costruzioni", "scavi", "industria", "metallo", "legno", "strade", "risanamento",
+  "condomini", "strutture", "ponteggi", "antincendio", "ascensori", "falegnameria", "pulizie", "studi",
+];
 const cases: Array<{ area: string; works: Work[] }> = [
+  ...specialistAreas.map((area): { area: string; works: Work[] } => {
+    const model = SALES_AREAS.find(a => a.id === area)!.interventions[0];
+    return { area, works: [
+      ["Preparazione", `Rilievo per ${model.title}`, 1, "corpo", 120],
+      ["Intervento", model.title, 2, "cad", 500],
+      ["Consegna", `Verifica finale per ${model.title}`, 1, "corpo", 80],
+    ] };
+  }),
   {
     area: "bagni",
     works: [
@@ -183,7 +195,7 @@ const operation = (
   fields: Object.entries(data).map(([key, value]) => ({ key, value })),
 });
 
-it("covers all 14 actual sales areas, with dedicated technical scenarios for Serramenti and FV", () => {
+it("covers all 30 actual sales areas, with dedicated technical scenarios for Serramenti and FV", () => {
   expect(
     [...cases.map((c) => c.area), "serramenti", "fotovoltaico"].sort(),
   ).toEqual(SALES_AREAS.map((a) => a.id).sort());
