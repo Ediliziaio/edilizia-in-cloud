@@ -53,6 +53,144 @@ export { FLO_AVATAR };
 
 const blogPostsBase: BlogPost[] = [
 {
+  "id": "eic-20261214-prova-permessi",
+  "slug": "permessi-gestionale-edile-prova-ruoli-commesse",
+  "title": "Permessi in un gestionale edile: la prova con tre ruoli e due commesse",
+  "excerpt": "Prova i permessi di un gestionale edile con capocantiere, tecnico e amministrazione: due commesse fittizie, un rapportino e un cambio di squadra.",
+  "category": "Digitalizzazione",
+  "tags": [
+    "permessi gestionale edile",
+    "ruoli e commesse",
+    "test software gestionale"
+  ],
+  "readTime": 10,
+  "coverImage": "/blog/covers/permessi-gestionale-edile-prova-ruoli-commesse.jpg",
+  "publishedAt": "2026-12-14",
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "content": [
+    {
+      "type": "intro",
+      "body": "Per verificare i permessi di un gestionale edile durante una demo, usa tre account temporanei: capocantiere, tecnico e amministrazione. Crea due commesse fittizie, assegna al capocantiere soltanto la prima e chiedigli di inserire un rapportino senza poter approvare la propria registrazione. Il tecnico deve poter verificare il lavoro che gli compete; l’amministrazione deve poter leggere gli importi previsti dal suo incarico. Ripeti la prova da telefono e dopo aver cambiato un’assegnazione. Se tutto funziona soltanto entrando da amministratore, non hai ancora verificato i permessi con cui le persone lavoreranno."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/permessi-gestionale-edile-prova-ruoli-commesse.jpg",
+      "alt": "Tre figure professionali esaminano un prospetto in un ufficio di cantiere.",
+      "caption": "Illustrazione generata con IA: non raffigura un team, un prodotto o un cantiere reale.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "body": "La domanda non è quanti ruoli compaiano in un menu. È se un profilo limitato consenta di finire il proprio lavoro senza aprire dati di altri cantieri o chiedere ogni volta l’intervento del titolare. Un software può avere un’interfaccia comoda e, nello stesso tempo, richiedere troppi passaggi per gestire un cambio di squadra. La prova proposta qui serve a rendere confrontabili le alternative. Non è un audit di sicurezza, non prova una caratteristica di un prodotto specifico e non richiede dati dell’impresa o prove su ambienti di produzione."
+    },
+    {
+      "type": "section",
+      "heading": "Parti dalle cose che ogni persona deve poter fare",
+      "body": "Scrivi cinque azioni con un verbo e un oggetto: vedere la commessa assegnata, registrare il lavoro, correggere una registrazione prima dell’approvazione, approvare ciò che si è verificato e leggere i costi autorizzati. Per ognuna chiedi chi ha bisogno di farla e quando. Dire «il tecnico vede il cantiere» è troppo vago: può significare consultare lavorazioni e note, cambiare il programma oppure aprire un riepilogo economico. Sono esigenze diverse. Anche nel piccolo ufficio in cui una persona svolge due mansioni, è utile distinguerle prima di decidere quali accorpare."
+    },
+    {
+      "type": "section",
+      "body": "Usa una matrice semplice. Nella prima colonna metti il ruolo; nella seconda l’azione e la commessa; nella terza scrivi l’esito atteso: sì, no, oppure solo in una certa fase. La quarta colonna serve per l’esito osservato, non per una valutazione impressionistica. Una riga come «capocantiere: corregge il proprio rapportino sul cantiere assegnato prima dell’approvazione» permette di capire che cosa riprovare al termine della demo. La riga complementare, «non modifica da solo il documento dopo l’approvazione», chiarisce il punto in cui cambia il processo."
+    },
+    {
+      "type": "section",
+      "body": "Il principio adottato è quello del privilegio minimo: assegnare alle persone soltanto gli accessi necessari per svolgere le responsabilità previste. È descritto nel [controllo AC-6 del catalogo NIST](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final). La [guida OWASP sulle autorizzazioni](https://devguide.owasp.org/en/04-design/02-web-app-checklist/07-access-controls/) distingue i controlli sulla funzione, sul dato e sul singolo campo. Sono riferimenti tecnici, non prescrizioni per il contratto di un’impresa italiana. In questa guida aiutano a separare tre domande operative: posso aprire la scheda, posso usarla su quella commessa e posso leggere proprio quei valori?"
+    },
+    {
+      "type": "section",
+      "heading": "Prepara due cantieri fittizi che si somigliano",
+      "body": "Chiama le commesse «Corte A» e «Corte B». Crea per entrambe una fase chiamata «Opere interne», così il nome della lavorazione non basta a distinguerle. In Corte A inserisci un rapportino vuoto e un esempio di nota con due attività. In Corte B inserisci una bozza simile ma chiaramente etichettata come esempio della seconda commessa. Per i costi usa numeri fittizi: 480 euro in A e 760 euro in B. Non mettere nominativi, retribuzioni o fotografie reali; la demo deve funzionare anche con allegati creati apposta."
+    },
+    {
+      "type": "section",
+      "body": "Prepara tre account separati con nomi che rendano evidente il contesto, per esempio Campo Demo, Tecnico Demo e Ufficio Demo. Non usare il profilo che il fornitore adopera per mostrare tutte le schermate. Ogni partecipante deve ripetere il flusso con il proprio ruolo, da una sessione distinta, documentando se l’operazione è riuscita. Prima di iniziare annota quale account sta usando e quale commessa gli è stata assegnata. Un risultato ottenuto per sbaglio con il profilo di amministrazione è un caso da ripetere, non una conferma."
+    },
+    {
+      "type": "section",
+      "body": "Nell’esempio il campo lavora soltanto su Corte A; il tecnico verifica A, mentre l’amministrazione legge le due commesse con il perimetro necessario alla contabilità. La separazione è una scelta dell’impresa, non una regola universale: un’altra impresa può volere un tecnico trasversale e un amministrativo limitato a un’unità. Per confrontare due gestionali usa però la stessa matrice. Se cambi le aspettative quando trovi una limitazione, non stai più verificando lo stesso problema."
+    },
+    {
+      "type": "section",
+      "heading": "Verifica il lavoro del capocantiere dal telefono",
+      "body": "Chiedi al capocantiere di entrare dal dispositivo che userebbe durante una giornata di lavoro, aprire Corte A e registrare un rapportino con due attività e una nota. Il punto non è valutare il design con una schermata ferma. Conta quanti passaggi servono per arrivare al cantiere giusto, capire che la bozza è salvata e ritrovarla evitando omonimie. Se il profilo ha accesso ma l’azione è troppo difficile da individuare sul telefono, è un problema di usabilità, non necessariamente di autorizzazione. Annotalo separatamente."
+    },
+    {
+      "type": "section",
+      "body": "Poi chiedi di correggere la nota prima di inviarla. Se il flusso distingue «bozza», «inviato» e «approvato», osserva che cosa cambia nelle tre fasi. Per esempio, un campo modificabile in bozza potrebbe richiedere una richiesta di riapertura dopo l’invio. Fai descrivere al fornitore chi vede la richiesta e come viene notificata, ma contala come provata soltanto se la provi nella demo. La possibilità di correggere tutti i documenti senza distinzione non vale come prova di un buon flusso di correzione."
+    },
+    {
+      "type": "section",
+      "body": "Aspettati che Corte B rimanga fuori dalle attività disponibili al capocantiere e che il profilo non debba poter consultare gli importi riservati all’ufficio per svolgere il suo compito. Controlla questo risultato usando i normali percorsi di navigazione della demo, compresa la ricerca interna e la vista mobile. Non cercare di aggirare controlli, forzare indirizzi o usare dati di soggetti terzi. Se il software non offre una vista o un percorso che ti interessa, chiedi che sia spiegato o verificato in un ambiente autorizzato, senza improvvisare prove in un account operativo."
+    },
+    {
+      "type": "section",
+      "heading": "Fai passare lo stesso rapportino al tecnico e all’ufficio",
+      "body": "Con l’account del tecnico, apri il rapportino inviato e controlla che rimanga collegato alla stessa commessa, alla stessa fase e all’autore corretto. La nota deve essere leggibile senza chiedere al capocantiere di riscriverla su un altro canale. Poi esegui l’operazione prevista: approvare se il tecnico ne ha il mandato, oppure chiedere un chiarimento. Registra se si vede il nuovo stato e se è chiaro chi deve fare il passo successivo. Un pulsante disponibile a un amministratore non dimostra che il tecnico autorizzato possa completare il flusso."
+    },
+    {
+      "type": "section",
+      "body": "Passa infine all’amministrazione. In questo esempio deve poter distinguere i 480 euro della prima commessa dai 760 della seconda, consultare la registrazione approvata e non confondere un dato inserito con una voce già verificata. Se nella vostra impresa il tecnico non deve vedere questi importi, puoi far verificare a un secondo tester che la sua vista continui a mostrare le attività, senza dipendere dai campi economici. Un profilo che vede troppo non si corregge togliendogli anche gli strumenti indispensabili a meno che sia stata concordata un’alternativa praticabile."
+    },
+    {
+      "type": "section",
+      "body": "Controlla anche il passaggio inverso: una rettifica dell’ufficio non dovrebbe diventare un nuovo rapportino apparentemente scritto dal campo. Chiedi come si distinguono l’autore originario, chi ha approvato e chi ha fatto l’ultima modifica. Non occorre imporre la forma di un particolare registro: può bastare la cronologia associata alla scheda se risponde in modo verificabile alle domande che vi servono. Quando un dettaglio è indispensabile per il vostro processo, segna anche quale livello del servizio lo include invece di attribuirlo a tutti i piani."
+    },
+    {
+      "type": "section",
+      "heading": "Simula un cambio di squadra, senza toccare account attivi",
+      "body": "Una volta finito il giro, revoca l’assegnazione di Corte A al profilo Campo Demo e assegnagli Corte B. Prima stabilisci la regola per le registrazioni vecchie. L’impresa può decidere che il capocantiere conservi la consultazione delle proprie registrazioni oppure che debba chiederle al referente una volta spostato. Non presume che la scelta sia la stessa per tutte le aziende. Nel test è importante sapere quale comportamento è voluto: altrimenti un dato storico visibile potrà sembrare un problema anche quando è stato consentito deliberatamente."
+    },
+    {
+      "type": "section",
+      "body": "Con l’account Campo Demo, ricarica la vista e poi ripeti l’accesso. Verifica che il lavoro assegnato oggi sia identificabile e che i permessi della vecchia commessa rispettino la regola fissata. Se il profilo mostra ancora una scheda salvata nella vista precedente, distingui la schermata visualizzata da ciò che è effettivamente disponibile dopo un nuovo accesso. Chiedi quando diventano effettive le modifiche, se occorre uscire dall’app e che cosa avviene quando sul dispositivo esistono bozze non ancora inviate."
+    },
+    {
+      "type": "section",
+      "body": "Fai anche il caso della sostituzione per un solo giorno. Il referente assente viene sostituito da un collega che deve poter vedere l’attività di oggi, non necessariamente tutto l’archivio della squadra. Se l’app non gestisce scadenze dei permessi, chiedi quale controllo organizzativo può sostituirle e chi deve rimuovere l’assegnazione. Un apparente problema tecnico può essere gestibile con una procedura semplice; un passaggio senza responsabile, invece, tende a ripetersi nei giorni in cui il cantiere è più movimentato."
+    },
+    {
+      "type": "section",
+      "heading": "Annota le prove, non la quantità di funzioni",
+      "body": "Prepara un verbale con pochi risultati ripetibili. Per ogni prova scrivi data, profilo, azione, commessa, risultato atteso e osservato. Usa tre esiti: verificato, da chiarire, non soddisfatto. «Da chiarire» copre una funzione che il fornitore spiega ma che non hai potuto usare nel campione. «Non soddisfatto» descrive il caso in cui l’esito provato contraddice una necessità concordata. Per esempio, se chi registra può anche approvare il proprio rapportino quando voi richiedete una seconda persona, non compensare quel limite con funzioni secondarie."
+    },
+    {
+      "type": "section",
+      "body": "Valuta a parte due costi: il tempo iniziale per configurare il perimetro e il tempo ricorrente per tenerlo aggiornato. In un’impresa che cambia spesso squadre, spostare la stessa persona su tre cantieri può contare più della disponibilità di molti ruoli predefiniti. Fai cronometrare lo stesso giro a due persone, annotando i dubbi incontrati. Il numero di minuti da solo non è una stima di risparmio; è un segnale che ti aiuta a capire dove serviranno formazione, una procedura interna o un chiarimento commerciale."
+    },
+    {
+      "type": "section",
+      "body": "Se il gestionale offre un assistente AI, prova solo il normale flusso previsto con gli stessi profili. Chiedi al capocantiere di riassumere le attività della propria commessa fittizia e valuta che il risultato rimanga utile senza attingere alle informazioni riservate. Chiedi al tecnico di verificare le frasi della sintesi contro il rapportino approvato. Un assistente che non ha accesso a quel dato può rispondere che non è disponibile o orientare verso chi può consultarlo. Non qualificare una risposta sicura come corretta soltanto perché sembra plausibile o perché cita numeri."
+    },
+    {
+      "type": "section",
+      "heading": "Ripeti la prova su un passaggio critico",
+      "body": "Prima di salutare, chiedi a una persona che non era presente all’inizio di rifare il passaggio più importante a partire dal verbale. La persona deve sapere quale account usare, su quale delle due commesse lavorare e che cosa aspettarsi dopo il salvataggio. Se riesce senza farsi prestare credenziali o senza chiedere al fornitore dove si trova il comando, la procedura è più chiara. Se invece deve conoscere un dettaglio che nessuno aveva registrato, aggiungilo al verbale e ripeti. Lo stesso vale se sul telefono un’etichetta è diversa da quella vista sul portatile."
+    },
+    {
+      "type": "section",
+      "body": "Tieni una riga separata per i campi o le viste che non avete ancora deciso di usare. Per esempio, un’impresa può voler provare questo mese i rapportini e rimandare alla fase successiva il controllo dei preventivi. Dire che i preventivi non sono stati verificati evita che un buon esito sui rapportini venga letto come conferma per tutti i moduli. Se quel secondo flusso diventa indispensabile prima della firma, fissate un caso altrettanto ridotto: un preventivo fittizio, il destinatario autorizzato a vederlo e una sola decisione da registrare."
+    },
+    {
+      "type": "section",
+      "heading": "Porta alla scelta quattro risposte, non una promessa",
+      "body": "Alla fine devi sapere se il campo lavora davvero dal proprio account, se la verifica resta separata quando serve, se i dati economici sono visibili alle persone giuste e come si gestisce un cambio di squadra. Se una risposta è ancora incerta, chiedi di ripetere soltanto quel passaggio con le stesse condizioni e senza usare l’amministratore. È più utile di rivedere tutta la presentazione. Segna inoltre quale prova richiede una configurazione specifica, un piano diverso o un impegno da chiarire nella proposta sulla quale prenderai la decisione."
+    },
+    {
+      "type": "section",
+      "body": "Per orientarti sul tipo di applicazione, usa la pagina [software gestionale per imprese edili](/software-gestionale-edilizia/). Se stai valutando anche come recuperare documenti e movimenti, tieni separata la [prova di esportazione della commessa](/blog/esportare-dati-gestionale-edile-test-commessa/): una verifica riguarda ciò che ogni persona può fare nell’applicazione, l’altra ciò che l’impresa riesce a ricostruire fuori. Insieme aiutano a evitare due errori diversi: scegliere uno strumento che obbliga tutti a lavorare con troppo accesso, oppure uno che rende difficile consegnare i dati a chi ne ha realmente bisogno."
+    },
+    {
+      "type": "section",
+      "body": "Non serve una matrice perfetta per iniziare. Serve un caso semplice per il quale due persone possano arrivare alla stessa conclusione. Quando la squadra riesce a portare a termine il rapportino, l’ufficio distingue i propri dati e il cambio di assegnazione è comprensibile, hai un fatto concreto da confrontare. Quando qualcosa non passa, hai il nome dell’azione e della commessa da discutere. Il vantaggio della prova è proprio questo: sposta la decisione dal vocabolario della scheda prodotto a un lavoro che riconosci."
+    }
+  ]
+},
+{
   "id": "eic-20261213-esportare-dati",
   "slug": "esportare-dati-gestionale-edile-test-commessa",
   "title": "Esportare i dati da un gestionale edile: la prova su una commessa",
