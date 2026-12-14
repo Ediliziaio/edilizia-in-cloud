@@ -73401,5 +73401,8 @@ const dizionario: Dizionario = {
   "Impossibile aprire il PDF. Riprova.": "Cannot open PDF. Try again.",
   "Identità aziendale": "Company identity",
   "Il modello dell'area resta invariato.": "The area template remains unchanged.",
+  "La provincia del cliente non comparirà nell’XML. Inserisci la sigla di due lettere prima dell’invio.": "The customer's province will be missing from the XML. Enter the two-letter code before sending.",
+  "Rata a zero. Verifica gli importi.": "Zero instalment. Check the amounts.",
+  "Ripartisci in parti uguali": "Split equally",
 };
 export default dizionario;

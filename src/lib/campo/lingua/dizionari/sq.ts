@@ -73690,5 +73690,8 @@ const dizionario: Dizionario = {
   "Apri un settore e seleziona la stella sulla copertina.": "Hap një sektor dhe zgjidh yllin në kopertinë.",
   "Identità aziendale": "Identiteti i kompanisë",
   "Il modello dell'area resta invariato.": "Modeli i sektorit mbetet i pandryshuar.",
+  "La provincia del cliente non comparirà nell’XML. Inserisci la sigla di due lettere prima dell’invio.": "Provinca e klientit nuk do të shfaqet në XML. Vendos kodin me dy shkronja para dërgimit.",
+  "Rata a zero. Verifica gli importi.": "Kësti është zero. Kontrollo shumat.",
+  "Ripartisci in parti uguali": "Ndaj në pjesë të barabarta",
 };
 export default dizionario;
