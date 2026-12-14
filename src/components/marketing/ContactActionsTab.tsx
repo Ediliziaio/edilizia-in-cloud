@@ -1,3 +1,5 @@
+import { usePermissions } from "@/hooks/usePermissions";
+import type { Campo } from "@/lib/custom-fields/anagrafica";
 import { forwardRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Mail, MessageSquare, Smartphone, Phone, ArrowRight, Bot, Loader2, UserCheck } from "lucide-react";
@@ -15,11 +17,14 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface ContactActionsTabProps {
   contact: any;
+  campi: Campo[]; valori: Record<string,string>; pronti: boolean;
   companyId: string;
 }
 
-export const ContactActionsTab = forwardRef<HTMLDivElement, ContactActionsTabProps>(function ContactActionsTab({ contact, companyId }, ref) {
+export const ContactActionsTab = forwardRef<HTMLDivElement, ContactActionsTabProps>(function ContactActionsTab({ contact, companyId, campi, valori, pronti }, ref) {
   const t = useT();
+  const p = usePermissions();
+  const puoConvertire = p.isAdmin && !p.solaLettura && !p.isLoading && !p.loadError;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [showAICallDialog, setShowAICallDialog] = useState(false);
@@ -144,29 +149,29 @@ export const ContactActionsTab = forwardRef<HTMLDivElement, ContactActionsTabPro
       <div className="mb-3 pb-3 border-b">
 
         {/* STATO: non ancora convertito */}
-        {!contact.customer_profile_id && (
+        {puoConvertire && !contact.customer_profile_id && (
           <div className="space-y-1">
             <Button
               className="w-full justify-start h-9 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white"
               size="sm"
-              onClick={() => setConvertOpen(true)}
+              disabled={!pronti} onClick={() => setConvertOpen(true)}
             >
               <UserCheck className="h-3.5 w-3.5 mr-2" />
-              {t("Converti in Cliente")}
+              {t("Crea cliente")}
             </Button>
             <p className="text-[9px] text-muted-foreground px-0.5">
-              {t("Crea account portale con accesso area riservata")}
+              {t("Verifica i dati prima di creare il cliente")}
             </p>
           </div>
         )}
 
         {/* STATO: già convertito */}
-        {contact.customer_profile_id && (
+        {(p.isAdmin || p.canViewCustomers) && contact.customer_profile_id && (
           <div className="flex items-center gap-1.5 p-2 rounded-md bg-emerald-50 border border-emerald-200">
             <UserCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
             <div className="flex-1 min-w-0">
               <p className="text-[10px] font-semibold text-emerald-700">{t("Cliente attivo")}</p>
-              <p className="text-[9px] text-emerald-600">{t("Account portale creato")}</p>
+              <p className="text-[9px] text-emerald-600">{t("Anagrafica collegata")}</p>
             </div>
             <Button
               variant="ghost"
@@ -219,7 +224,7 @@ export const ContactActionsTab = forwardRef<HTMLDivElement, ContactActionsTabPro
       />
 
       {/* Dialog conversione */}
-      <ConvertToCustomerDialog
+      {puoConvertire && convertOpen && <ConvertToCustomerDialog campi={campi} valori={valori} pronti={pronti}
         // Si rimonta a ogni apertura: campi e passo ripartono dal contatto di adesso.
         key={`${contact.id}-${convertOpen}`}
         open={convertOpen}
@@ -231,6 +236,7 @@ export const ContactActionsTab = forwardRef<HTMLDivElement, ContactActionsTabPro
           email: contact.email || null,
           phone: contact.phone || null,
           address: contact.address || null,
+          country: contact.country,
           city: contact.city || null,
           province: contact.province || null,
           postal_code: contact.postal_code || null,
@@ -243,7 +249,7 @@ export const ContactActionsTab = forwardRef<HTMLDivElement, ContactActionsTabPro
           queryClient.invalidateQueries({ queryKey: ["marketing_contact", contact.id] });
           toast.success(t("Cliente creato con successo!"));
         }}
-      />
+      />}
 
       <Dialog open={showAICallDialog} onOpenChange={setShowAICallDialog}>
         <DialogContent className="sm:max-w-md">

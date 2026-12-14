@@ -189,7 +189,7 @@ export default function CommittenteDetail() {
   const tr = useT();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, user, role, viewAsUserId } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const permessi = usePermissions();
@@ -225,7 +225,7 @@ export default function CommittenteDetail() {
   const committente = useQuery({
     // Non ["committente", …]: la pagina del contratto usa quella chiave con meno colonne,
     // e dalla cache arriverebbe una riga senza customer_type e created_at.
-    queryKey: ["committente-scheda", companyId, id],
+    queryKey: ["committente-scheda", companyId, id, user?.id, role, viewAsUserId],
     enabled: !!companyId && !!id,
     queryFn: async (): Promise<Committente | null> => {
       const { data, error } = await supabase
@@ -252,7 +252,7 @@ export default function CommittenteDetail() {
     },
   });
   const comunicazioni = useComunicazioniScheda(id, companyId ?? undefined, committente.data?.email);
-  const { data: contattoCollegato } = useContattoCollegato(committente.data?.marketing_contact_id);
+  const { data: contattoCollegato, isError: erroreCRM, refetch: riprovaCRM } = useContattoCollegato(committente.data?.marketing_contact_id);
 
   const contratti = useQuery({
     queryKey: ["appalto-contratti", companyId, id],
@@ -986,7 +986,7 @@ export default function CommittenteDetail() {
 
       <div className="flex flex-col gap-3 lg:h-[calc(100dvh-14rem)] lg:flex-row lg:gap-4">
         <ColonnaAnagrafica chiusa={anagraficaChiusa} cediSpazio={!!sezione} onApri={() => { setAnagraficaChiusa(false); if (window.innerWidth < 1536) setSezione(null); }}>
-          <CustomerProfileCard customer={c} linkedContact={contattoCollegato} onSaved={() => committente.refetch()} perCommittente onChiudi={() => setAnagraficaChiusa(true)} />
+          <CustomerProfileCard riprovaCRM={erroreCRM ? () => void riprovaCRM() : undefined} customer={c} linkedContact={contattoCollegato} onSaved={() => committente.refetch()} perCommittente onChiudi={() => setAnagraficaChiusa(true)} />
           <ContactCallHistory contactId={c.marketing_contact_id ?? undefined} phone={c.phone} name={nome} showActions={false} />
         </ColonnaAnagrafica>
 

@@ -1,3 +1,7 @@
+import { GruppoAnagrafica } from "@/components/shared/GruppoAnagrafica";
+import { useCampiProfilo } from "@/hooks/useCampiProfilo";
+import { trova } from "@/lib/custom-fields/anagrafica";
+import { CustomFieldValueEditor } from "@/components/shared/CustomFieldValueEditor";
 /**
  * CustomerProfileCard — sidebar dettaglio cliente.
  *
@@ -33,7 +37,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   ChevronDown, Search, User, ExternalLink, Calendar, Lock, Building2, ClipboardCheck, X as XIcon } from "lucide-react";
@@ -101,6 +105,7 @@ interface CustomerProfileCardProps {
     site_postal_code?: string | null;
     site_province?: string | null;
   };
+  riprovaCRM?: () => void;
   linkedContact?: LinkedContact | null;
   onSaved?: () => void;
   /** Sulla scheda di un committente: è sempre un'impresa e non ha un cantiere suo. */
@@ -109,7 +114,7 @@ interface CustomerProfileCardProps {
   dopoDatiFattura?: ReactNode;
 }
 
-export function CustomerProfileCard({ customer, linkedContact, onSaved, perCommittente = false, onChiudi, dopoDatiFattura }: CustomerProfileCardProps) {
+export function CustomerProfileCard({ riprovaCRM, customer, linkedContact, onSaved, perCommittente = false, onChiudi, dopoDatiFattura }: CustomerProfileCardProps) {
   const t = useT();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -125,7 +130,7 @@ export function CustomerProfileCard({ customer, linkedContact, onSaved, perCommi
   // can_edit_customers): gli altri vedevano i campi modificabili e scoprivano
   // il divieto solo al salvataggio. Ora li vedono in sola lettura.
   const permessi = usePermissions();
-  const puoModificare = !permessi.isLoading && !permessi.solaLettura && (permessi.isAdmin || permessi.canEditCustomers);
+  const puoModificare = !!companyId && !permessi.loadError && !permessi.isLoading && !permessi.solaLettura && (permessi.isAdmin || permessi.canEditCustomers);
   const solaLettura = !puoModificare;
 
   // Titolare = agente/venditore dell'azienda (tabella salespeople), collegato
@@ -187,7 +192,7 @@ export function CustomerProfileCard({ customer, linkedContact, onSaved, perCommi
       const { data, error } = await supabase
         .from("profiles")
         .update({ [field]: value, ...(extra ?? {}) } as never)
-        .eq("id", customer.id)
+        .eq("id", customer.id).eq("company_id", companyId!)
         .select("id");
       if (error) throw error;
       // Senza permesso la RLS non dà errore: aggiorna zero righe e il valore
@@ -217,7 +222,7 @@ export function CustomerProfileCard({ customer, linkedContact, onSaved, perCommi
             return supabase
               .from("profiles")
               .update({ address_lat: coords.lat, address_lng: coords.lng } as never)
-              .eq("id", customer.id);
+              .eq("id", customer.id).eq("company_id", companyId!);
           });
       } else if (siteFields.includes(field)) {
         void geocodeBestEffort([merged.site_address, merged.site_postal_code, merged.site_city, merged.site_province])
@@ -226,7 +231,7 @@ export function CustomerProfileCard({ customer, linkedContact, onSaved, perCommi
             return supabase
               .from("profiles")
               .update({ site_lat: coords.lat, site_lng: coords.lng } as never)
-              .eq("id", customer.id);
+              .eq("id", customer.id).eq("company_id", companyId!);
           });
       }
     },
@@ -250,7 +255,7 @@ export function CustomerProfileCard({ customer, linkedContact, onSaved, perCommi
       const { data, error } = await supabase.from("profiles")
         // Il nome passa nella ragione sociale; nome e cognome restano per il referente.
         .update({ is_business: true, business_name: customer.business_name?.trim() || nomeIntero } as never)
-        .eq("id", customer.id).select("id");
+        .eq("id", customer.id).eq("company_id", companyId!).select("id");
       if (error) throw error;
       if (!data || data.length === 0) throw new Error("Modifica non salvata: non hai il permesso di modificare questo cliente.");
     },
@@ -265,12 +270,24 @@ export function CustomerProfileCard({ customer, linkedContact, onSaved, perCommi
   // Cosa manca per chiamare, scrivere e fatturare: un tocco filtra la scheda su quel campo.
   const mancano = campiDaCompletare(customer, anaFiscale);
 
-  // Filtro sezioni per search box
-  const matchesSearch = (label: string): boolean => {
-    if (!fieldSearch.trim()) return true;
-    return label.toLowerCase().includes(fieldSearch.toLowerCase());
+  const crmVisibile = !permessi.isLoading && !permessi.loadError && (permessi.isAdmin || permessi.canViewMarketingContacts);
+  const extra = useCampiProfilo(customer.id, !!perCommittente, riprovaCRM ? undefined : linkedContact?.id, fieldSearch);
+  const ricerca = !!fieldSearch.trim();
+  const valori: Record<string, unknown> = {
+    ...(customer.is_business ? {"Ragione sociale": customer.business_name} : {}),
+    Nome: customer.first_name, Cognome: customer.last_name, Email: emailDaMostrare(customer.email), Telefono: customer.phone,
+    "Codice fiscale": codiceFiscaleVisto, "Partita IVA": partitaIvaVista,
+    Indirizzo: customer.address, "Città": customer.city, CAP: customer.postal_code,
+    Provincia: customer.province, Paese: customer.country, Note: customer.notes,
+    "Dati per la fattura": "fatturazione PEC SDI",
+    ...(!perCommittente ? {
+      "Tipo cliente": anaFiscale ? etichettaTipoCliente(anaFiscale.tipo_cliente) : customer.is_business ? "azienda" : "privato",
+      "Indirizzo cantiere": customer.site_address, "Città cantiere": customer.site_city,
+      "CAP cantiere": customer.site_postal_code, "Provincia cantiere": customer.site_province,
+    } : {}),
+    ...(crmVisibile && !riprovaCRM && linkedContact ? {"Origine Marketing": ["Fonte", linkedContact.source, "Campagna", linkedContact.attr_campaign, "Tag", linkedContact.tags, "Lead score", linkedContact.lead_score]} : {}),
   };
-
+  const matchesSearch = (label: string) => label in valori && trova(fieldSearch, t(label), valori[label]);
   return (
     <div className="rounded-2xl border bg-card shadow-sm flex flex-col h-full">
       {/* Header sticky */}
@@ -386,8 +403,7 @@ export function CustomerProfileCard({ customer, linkedContact, onSaved, perCommi
             </TabsList>
 
             <TabsContent value="all_fields" className="mt-2 space-y-2">
-              {/* Search bar — mobile no: con i gruppi chiusi basta aprirne uno. */}
-              <div className="relative max-sm:hidden">
+              <div className="relative">
                 <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
                 <Input
                   placeholder={t("Cerca campi")}
@@ -397,8 +413,10 @@ export function CustomerProfileCard({ customer, linkedContact, onSaved, perCommi
                 />
               </div>
 
+              {ricerca && !Object.keys(valori).some(matchesSearch) && extra.sezioni.every(z => !z.campi.some(c => c.visibile) && !z.errore && !z.loading) &&
+                <p role="status" className="text-sm">{t("Nessun campo trovato")}</p>}
               {/* Collapsible: Anagrafica */}
-              <Collapsible defaultOpen={!isMobile}>
+              <GruppoAnagrafica ricerca={!!fieldSearch.trim()} hidden={!['Ragione sociale', 'Nome', 'Cognome', 'Email', 'Telefono', 'Codice fiscale', 'Partita IVA', 'Tipo cliente'].some(matchesSearch)} defaultOpen={!isMobile}>
                 <CollapsibleTrigger className="flex items-center gap-1 text-xs font-semibold w-full group py-1 hover:bg-muted/50 rounded px-1">
                   <ChevronDown className="h-3 w-3 transition-transform group-data-[state=closed]:-rotate-90" />
                   {t("Anagrafica")}
@@ -501,10 +519,10 @@ export function CustomerProfileCard({ customer, linkedContact, onSaved, perCommi
                     />
                   )}
                 </CollapsibleContent>
-              </Collapsible>
+              </GruppoAnagrafica>
 
               {/* Collapsible: Dati per la fattura (tipo Privato / Azienda / PA, codici, uffici PA) */}
-              <Collapsible defaultOpen={!isMobile}>
+              <GruppoAnagrafica ricerca={!!fieldSearch.trim()} hidden={!['Dati per la fattura'].some(matchesSearch)} defaultOpen={!isMobile}>
                 <CollapsibleTrigger className="flex items-center gap-1 text-xs font-semibold w-full group py-1 hover:bg-muted/50 rounded px-1">
                   <ChevronDown className="h-3 w-3 transition-transform group-data-[state=closed]:-rotate-90" />
                   {t("Dati per la fattura")}
@@ -512,12 +530,12 @@ export function CustomerProfileCard({ customer, linkedContact, onSaved, perCommi
                 <CollapsibleContent className="pt-1">
                   <DatiFatturaCliente customer={customer} puoModificare={puoModificare} />
                 </CollapsibleContent>
-              </Collapsible>
+              </GruppoAnagrafica>
 
-              {dopoDatiFattura}
+              {!ricerca && dopoDatiFattura}
 
               {/* Collapsible: Indirizzo residenza / sede legale */}
-              <Collapsible defaultOpen={!isMobile}>
+              <GruppoAnagrafica ricerca={!!fieldSearch.trim()} hidden={!['Indirizzo', 'Città', 'CAP', 'Provincia', 'Paese'].some(matchesSearch)} defaultOpen={!isMobile}>
                 <CollapsibleTrigger className="flex items-center gap-1 text-xs font-semibold w-full group py-1 hover:bg-muted/50 rounded px-1">
                   <ChevronDown className="h-3 w-3 transition-transform group-data-[state=closed]:-rotate-90" />
                   {customer.is_business ? t("Sede legale") : t("Indirizzo residenza")}
@@ -578,10 +596,10 @@ export function CustomerProfileCard({ customer, linkedContact, onSaved, perCommi
                     />
                   )}
                 </CollapsibleContent>
-              </Collapsible>
+              </GruppoAnagrafica>
 
               {/* Collapsible: Indirizzo cantiere */}
-              {!perCommittente && <Collapsible defaultOpen={!isMobile}>
+              {!perCommittente && <GruppoAnagrafica ricerca={!!fieldSearch.trim()} hidden={!['Indirizzo cantiere', 'Città cantiere', 'CAP cantiere', 'Provincia cantiere'].some(matchesSearch)} defaultOpen={!isMobile}>
                 <CollapsibleTrigger className="flex items-center gap-1 text-xs font-semibold w-full group py-1 hover:bg-muted/50 rounded px-1">
                   <ChevronDown className="h-3 w-3 transition-transform group-data-[state=closed]:-rotate-90" />
                   {t("Indirizzo cantiere")}
@@ -634,10 +652,10 @@ export function CustomerProfileCard({ customer, linkedContact, onSaved, perCommi
                     />
                   )}
                 </CollapsibleContent>
-              </Collapsible>}
+              </GruppoAnagrafica>}
 
               {/* Collapsible: Note */}
-              <Collapsible>
+              <GruppoAnagrafica ricerca={!!fieldSearch.trim()} hidden={!['Note'].some(matchesSearch)}>
                 <CollapsibleTrigger className="flex items-center gap-1 text-xs font-semibold w-full group py-1 hover:bg-muted/50 rounded px-1">
                   <ChevronDown className="h-3 w-3 transition-transform group-data-[state=closed]:-rotate-90" />
                   {t("Note interne")}
@@ -650,11 +668,12 @@ export function CustomerProfileCard({ customer, linkedContact, onSaved, perCommi
                     onSave={(v) => updateField.mutate({ field: "notes", value: v || null })}
                   />
                 </CollapsibleContent>
-              </Collapsible>
+              </GruppoAnagrafica>
 
               {/* Collapsible: Origine Marketing (se linkedContact) */}
-              {linkedContact && (
-                <Collapsible>
+              {crmVisibile && riprovaCRM && <div role="alert">Contatto collegato non disponibile <Button size="sm" onClick={riprovaCRM}>Riprova</Button></div>}
+              {crmVisibile && !riprovaCRM && linkedContact && (
+                <GruppoAnagrafica ricerca={!!fieldSearch.trim()} hidden={!['Origine Marketing'].some(matchesSearch)}>
                   <CollapsibleTrigger className="flex items-center gap-1 text-xs font-semibold w-full group py-1 hover:bg-muted/50 rounded px-1">
                     <ChevronDown className="h-3 w-3 transition-transform group-data-[state=closed]:-rotate-90" />
                     {t("Origine Marketing")}
@@ -700,8 +719,19 @@ export function CustomerProfileCard({ customer, linkedContact, onSaved, perCommi
                       </Button>
                     )}
                   </CollapsibleContent>
-                </Collapsible>
+                </GruppoAnagrafica>
               )}
+            {extra.sezioni.map(z => (
+                <div key={String(z.dalCRM)} className="space-y-2">
+                  {z.loading && <p role="status">{t("Caricamento campi…")}</p>}
+                  {z.errore && <div role="alert">{z.dalCRM ? t("Campi CRM non disponibili") : t("Campi del profilo non disponibili")} <Button variant="outline" size="sm" onClick={z.riprova}>{t("Riprova")}</Button></div>}
+                  {!!z.campi.some(c => c.visibile) && <h4 className="text-xs font-semibold">{z.dalCRM ? t("Dal contatto CRM · sola lettura") : t("Campi dell’azienda")}</h4>}
+                  {z.campi.map(c => <div key={extra.scope + customer.id + c.id} hidden={!c.visibile}><CustomFieldValueEditor
+                    fieldId={c.id} label={c.gruppo ? c.gruppo + " · " + c.name : c.name} type={c.field_type}
+                    value={c.value} options={c.options} required={c.is_required} helpText={c.help_text}
+                    disabled={z.dalCRM || solaLettura} onSave={v => extra.salva(c.id, v)} /></div>)}
+                </div>
+              ))}
             </TabsContent>
 
             <TabsContent value="actions" className="mt-2 space-y-1">

@@ -1,3 +1,5 @@
+import { useAuth } from "@/contexts/AuthContext";
+import { usePermissions } from "@/hooks/usePermissions";
 /**
  * Lo storico delle comunicazioni di una riga di `profiles`: email, WhatsApp/SMS
  * e note interne. Serve la scheda cliente e la scheda committente, che sono la
@@ -29,13 +31,17 @@ export function useComunicazioniScheda(
   /** Il contatto marketing da cui viene questa anagrafica: le chiamate sono registrate lì. */
   contattoId?: string | null,
 ) {
+  const { user, role, viewAsUserId } = useAuth();
+  const p = usePermissions();
+  const crm = !!user?.id && !p.loadError && !p.isLoading && (p.isAdmin || p.canViewMarketingContacts);
+  const scope = [user?.id, role, viewAsUserId, p.onlyAssigned, crm];
   const indirizzo = (() => {
     const e = (email ?? "").trim().toLowerCase();
     return e && e.includes("@") && !e.endsWith(DOMINIO_SENZA_EMAIL) ? e : null;
   })();
 
   const { data: emailConversazioni = [] } = useQuery({
-    queryKey: ["customer-email-timeline", id, companyId, indirizzo],
+    queryKey: ["customer-email-timeline", id, companyId, indirizzo, ...scope],
     enabled: !!companyId && !!indirizzo,
     staleTime: 60_000,
     queryFn: async () => {
@@ -71,7 +77,7 @@ export function useComunicazioniScheda(
   // della storia della scheda, viste da chiunque la apra. Le note stanno nella
   // lettura qui sotto.
   const { data: messaggiCondivisi = [] } = useQuery({
-    queryKey: ["customer-conversazioni-timeline", id],
+    queryKey: ["customer-conversazioni-timeline", id, companyId, ...scope],
     enabled: !!id,
     staleTime: 60_000,
     queryFn: async () => {
@@ -86,7 +92,7 @@ export function useComunicazioniScheda(
   });
 
   const { data: note = [] } = useQuery({
-    queryKey: ["customer-diary-timeline", id, companyId],
+    queryKey: ["customer-diary-timeline", id, companyId, ...scope],
     enabled: !!id && !!companyId,
     staleTime: 30_000,
     queryFn: async () => {
@@ -125,15 +131,15 @@ export function useComunicazioniScheda(
   // Le chiamate stanno sul contatto marketing, non sull'anagrafica: nella scheda del
   // cliente non c'erano, e una telefonata è una comunicazione come le altre.
   const { data: chiamate = [] } = useQuery({
-    queryKey: ["customer-chiamate-timeline", contattoId],
-    enabled: !!contattoId,
+    queryKey: ["customer-chiamate-timeline", contattoId, companyId, ...scope],
+    enabled: !!contattoId && !!companyId && crm,
     staleTime: 60_000,
     queryFn: async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any)
         .from("call_logs")
         .select("id, outcome, notes, started_at, duration_seconds:duration_sec")
-        .eq("contact_id", contattoId!)
+        .eq("contact_id", contattoId!).eq("company_id", companyId!)
         .order("started_at", { ascending: false })
         .limit(30);
       if (error) {
@@ -149,20 +155,24 @@ export function useComunicazioniScheda(
 
 /** Il contatto marketing da cui viene questa anagrafica, se c'è. */
 export function useContattoCollegato(contattoId: string | null | undefined) {
+  const { effectiveCompany, user, viewAsUserId, role } = useAuth();
+  const p = usePermissions();
+  const companyId = effectiveCompany?.id;
+  const allowed = !!companyId && !!user?.id && !p.isLoading && !p.loadError && (p.isAdmin || p.canViewMarketingContacts);
   return useQuery({
-    queryKey: ["linked-marketing-contact", contattoId],
+    queryKey: ["linked-marketing-contact", contattoId, companyId, user?.id, viewAsUserId, role, p.isAdmin, p.onlyAssigned, allowed],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("marketing_contacts")
         .select("id, first_name, last_name, source, lead_score, contact_type, created_at, attr_campaign, tags")
-        .eq("id", contattoId!)
+        .eq("id", contattoId!).eq("company_id", companyId!)
         .maybeSingle();
       // Il contatto collegato può essere stato cancellato: maybeSingle ritorna null
       // senza errore; un errore reale invece va propagato, non ingoiato.
       if (error) throw error;
       return data;
     },
-    enabled: !!contattoId,
+    enabled: allowed && !!contattoId,
     staleTime: 5 * 60 * 1000,
   });
 }

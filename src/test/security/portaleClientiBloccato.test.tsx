@@ -59,7 +59,8 @@ describe("«Converti in cliente» rispetta il portale", () => {
   it("nessuna email senza portale, e mai la password dentro l'email", () => {
     expect(funzione).toContain("if (portaleAttivo) {");
     expect(funzione).not.toContain("emailCredenziali(");
-    expect(funzione).toContain("password: portaleAttivo ? password : null");
+    expect(funzione).toContain("password: null");
+    expect(funzione).not.toContain("password: portaleAttivo ? password");
   });
 
   it("chi converte deve lavorare in quell'azienda", () => {
@@ -69,7 +70,7 @@ describe("«Converti in cliente» rispetta il portale", () => {
   it("la finestra non mostra una password quando il cliente non ha accesso", () => {
     const finestra = leggi("src/components/marketing/ConvertToCustomerDialog.tsx");
     expect(finestra).toContain("Il portale clienti non è attivo");
-    expect(finestra).toContain("setGeneratedPassword(data.password ?? \"\")");
+    expect(finestra).not.toContain("data.password");
   });
 });
 

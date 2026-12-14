@@ -7,8 +7,7 @@
  * nessun form mostra, e per «solo API» Appuntamento, Attività, Dipendente e Magazzino, che invece hanno la sezione), un
  * campo con valori non si poteva eliminare (e il messaggio indicava una conferma che non c'era), e i campi eliminati
  * restavano nelle schede. Qui si tiene fermo:
- *   · niente «Sezione», «Campo obbligatorio», «Testo di aiuto», niente scheda «Cartelle»; il payload di creazione e di
- *     modifica non porta più is_required né help_text, e la sezione parte da quella dell'oggetto;
+ *   · i controlli anagrafici sono disponibili solo nei moduli collegati.
  *   · il cartellino «Non compare nelle schede» c'è solo dove nessuna scheda mostra il campo; il menu «Dove compare»
  *     divide gli oggetti in «Compare nelle schede» e «Non compare ancora nelle schede»;
  *   · i campi dell'azienda stanno in cima all'elenco; i nomi di sistema sono in italiano (id e chiavi non cambiano);
@@ -179,10 +178,21 @@ describe("la finestra «Nuovo campo»", () => {
     for (const morto of [/^Sezione$/, /Campo obbligatorio/, /Testo di aiuto/, /Anteprima campo/, /API.only/i, /Oggetto \*/]) {
       expect(within(finestra).queryByText(morto), String(morto)).toBeNull();
     }
-    // Nessuna casella da spuntare: l'unico controllo a due stati era «Campo obbligatorio».
-    expect(within(finestra).queryByRole("checkbox")).toBeNull();
+    expect(within(finestra).getByLabelText("Mostra nella creazione rapida")).toBeTruthy();
+    expect(within(finestra).getByLabelText("Istruzioni per chi compila")).toBeTruthy();
   });
 
+  it("salva aiuto, obbligo e regole del modulo", async () => {
+    monta();
+    await apriNuovoCampo();
+    fireEvent.change(screen.getByLabelText("Nome del campo *"), {target: {value:"Zona"}});
+    fireEvent.change(screen.getByLabelText("Istruzioni per chi compila"), {target:{value:"Indica la zona"}});
+    fireEvent.change(screen.getByLabelText(/Quando è richiesto/), {target:{value:"sempre"}});
+    fireEvent.click(screen.getByLabelText("Includi nell’esportazione contatti"));
+    fireEvent.click(screen.getByRole("button", {name:"Aggiungi"}));
+    await waitFor(() => expect(chiamate("insert")).toHaveLength(1));
+    expect(argomenti(chiamate("insert")[0], "insert")[0]).toMatchObject({is_required:true, help_text:"Indica la zona", anagrafica:{esporta:false}});
+  });
   it("crea il campo senza is_required né help_text, con la sezione di partenza del contatto", async () => {
     monta();
     await apriNuovoCampo();
@@ -426,7 +436,7 @@ describe("l'elenco dei campi", () => {
 
   it("RENDERED_OBJECT_TYPES elenca esattamente gli oggetti con un form che li mostra", () => {
     expect([...RENDERED_OBJECT_TYPES].sort()).toEqual(
-      ["appointment", "contact", "duvri_document", "employee", "giornale_lavori", "opportunity", "order", "ordini_variazione", "quote", "task", "warehouse"],
+      ["appointment", "contact", "customer", "duvri_document", "employee", "giornale_lavori", "opportunity", "order", "ordini_variazione", "quote", "task", "warehouse"],
     );
   });
 

@@ -157634,6 +157634,10 @@ export type Database = {
       }
     }
     Functions: {
+      crea_contatto_con_campi: {
+        Args: { azienda: string; scheda: Json; valori: Json }
+        Returns: string
+      }
       _avvisa_importazione: {
         Args: {
           j: Database["public"]["Tables"]["importazioni_programmate"]["Row"]

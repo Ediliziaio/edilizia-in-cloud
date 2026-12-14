@@ -1,3 +1,4 @@
+import { regole } from "@/lib/custom-fields/anagrafica";
 import { COLUMNS, DEFAULT_VISIBLE } from "@/components/marketing/colonneContatti";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useColonneTabella, type TraduciPreferenza } from "@/hooks/useColonneTabella";
@@ -519,15 +520,16 @@ export default function MarketingContacts() {
   const idAgente = viewAsUserId ?? user?.id;
   const companyId = effectiveCompany?.id;
   const permissions = usePermissions();
-  const contactsAccessScope = permissions.onlyAssigned ? idAgente : "tutti";
+  const contactsAccessScope = JSON.stringify([user?.id, viewAsUserId, permissions.isAdmin, permissions.onlyAssigned, permissions.canViewMarketingContacts]);
   const contactsContext = JSON.stringify([companyId, contactsAccessScope]);
-  const canEditContacts = permissions.canEditMarketingContacts;
+  const canEditContacts = !permissions.isLoading && !permissions.loadError && !permissions.solaLettura && permissions.canEditMarketingContacts;
   // «Esporta Clienti»: senza, niente bottoni di esportazione (gli
   // amministratori ce l'hanno sempre). Il database lo ricontrolla.
   const canExportClients = permissions.canExportClients;
   const columnsStorageKey = useMemo(() => getStorageKey(user?.id, companyId), [user?.id, companyId]);
   const queryClient = useQueryClient();
-  const { data: contactCustomFields = [] } = useContactCustomFields();
+  const definizioniContatto = useContactCustomFields();
+  const contactCustomFields = useMemo(() => definizioniContatto.data ?? [], [definizioniContatto.data]);
   useContactsLive();
 
   const importFields = useMemo(() => {
@@ -712,9 +714,12 @@ export default function MarketingContacts() {
   const clearSourceFilter = useCallback(() => setURLParam("source", ""), [setURLParam]);
 
 
-  useEffect(() => {
+  const filtroSelezione = JSON.stringify([contactsContext, activeTab, search, pageSize, sortField, sortDirection, filters, stalePreset, qualityFilter, meseFilter, sourceFilter]);
+  const [ultimoFiltro, setUltimoFiltro] = useState(filtroSelezione);
+  if (ultimoFiltro !== filtroSelezione) {
+    setUltimoFiltro(filtroSelezione);
     setSelectedIds(new Set());
-  }, [companyId, activeTab, search, pageSize, sortField, sortDirection, filters, stalePreset, qualityFilter]);
+  }
 
   // Helper: apply a single group's rules to get matching contact IDs
   // ── I filtri attivi, applicati a una query qualsiasi ───────────────────
@@ -898,7 +903,8 @@ export default function MarketingContacts() {
       ];
 
       // Add custom field columns
-      const cfColumns = contactCustomFields.map(f => ({ key: `cf_${f.id}`, label: f.name }));
+      const esportabili = contactCustomFields.filter(c => regole(c).esporta !== false);
+      const cfColumns = esportabili.map(f => ({ key: `cf_${f.id}`, label: f.name }));
 
       // Fetch custom field values for exported contacts if any
       const cfMap: Record<string, Record<string, string>> = {};
@@ -916,7 +922,7 @@ export default function MarketingContacts() {
               .from("marketing_contact_field_values")
               .select("contact_id, field_id, value")
               .in("contact_id", lotto)
-              .order("contact_id", { ascending: true })
+              .order("contact_id", { ascending: true }).order("field_id")
               .range(pagina * 1000, (pagina + 1) * 1000 - 1);
             if (error) throw error;
             righe.push(...(vals || []));
@@ -946,7 +952,7 @@ export default function MarketingContacts() {
           created_at: c.created_at ? new Date(c.created_at).toLocaleDateString("it-IT") : "",
         };
         // Add custom field values
-        for (const cf of contactCustomFields) {
+        for (const cf of esportabili) {
           row[`cf_${cf.id}`] = cfMap[c.id]?.[cf.id] || "";
         }
         return row;
@@ -1137,11 +1143,10 @@ export default function MarketingContacts() {
   });
   const contacts = useMemo(() => data?.contacts ?? [], [data?.contacts]);
   const previewContact = contacts.find((contact) => contact.id === previewContactId) ?? null;
-  useEffect(() => {
-    // Un contatto eliminato o uscito dai filtri non deve riaprire da solo il
+  // Un contatto eliminato o uscito dai filtri non deve riaprire da solo il
     // pannello tornando a una pagina già visitata.
     if (previewContactId && !isLoading && !isPlaceholderData && !previewContact) setPreviewContactId(null);
-  }, [previewContactId, previewContact, isLoading, isPlaceholderData]);
+
   const totalCount = data?.count || 0;
   const contactIds = useMemo(() => contacts.map((c) => c.id), [contacts]);
   const duplicateKeys = useMemo(() => {
@@ -1184,18 +1189,21 @@ export default function MarketingContacts() {
 
   // Fetch custom field values for visible contacts
   const { data: customFieldValues = {} } = useQuery({
-    queryKey: queryKeys.marketingContacts.fieldValues(companyId, contactIds),
+    queryKey: [...queryKeys.marketingContacts.fieldValues(companyId, contactIds), user?.id, viewAsUserId, permissions.onlyAssigned, permissions.canViewMarketingContacts],
     queryFn: async () => {
       if (contactIds.length === 0) return {} as Record<string, Record<string, string>>;
-      const { data: vals, error } = await supabase
-        .from("marketing_contact_field_values")
-        .select("contact_id, field_id, value")
-        .in("contact_id", contactIds);
-      if (error) throw error;
       const map: Record<string, Record<string, string>> = {};
-      for (const v of vals || []) {
-        if (!map[v.contact_id]) map[v.contact_id] = {};
-        if (v.value) map[v.contact_id][v.field_id] = v.value;
+      for (let from = 0; ; from += 500) {
+        const { data: vals, error } = await supabase
+          .from("marketing_contact_field_values")
+          .select("contact_id, field_id, value")
+          .in("contact_id", contactIds).order("contact_id").order("field_id").range(from, from + 499);
+        if (error) throw error;
+        for (const v of vals || []) {
+          map[v.contact_id] ??= {};
+          if (v.value != null) map[v.contact_id][v.field_id] = v.value;
+        }
+        if (!vals || vals.length < 500) break;
       }
       return map;
     },
@@ -1272,23 +1280,25 @@ export default function MarketingContacts() {
       if (!companyId) throw new Error("No company");
       if (!canEditContacts) throw new Error("Non hai i permessi per modificare i contatti");
       // Codice fiscale e partita IVA puliti; vuoti = null, non stringhe vuote.
-      const cleanFormData = { ...formData, tags: normalizeTagList(formData.tags),
+      const { valoriExtra, ...base } = formData;
+      const cleanFormData = { ...base, tags: normalizeTagList(formData.tags),
         fiscal_code: formData.fiscal_code?.replace(/\s+/g, "").toUpperCase() || null,
         vat_number: formData.vat_number?.replace(/\s+/g, "").toUpperCase().replace(/^IT/, "") || null };
       if (editingContact) {
         // Un contatto letto senza codice fiscale e partita IVA (vecchia cache) non li azzera salvando.
         if (!("fiscal_code" in editingContact)) { delete (cleanFormData as Partial<typeof cleanFormData>).fiscal_code; delete (cleanFormData as Partial<typeof cleanFormData>).vat_number; }
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from("marketing_contacts")
           .update({ ...cleanFormData, updated_at: new Date().toISOString() })
           .eq("id", editingContact.id)
-          .eq("company_id", companyId);
+          .eq("company_id", companyId).select("id").single();
         if (error) throw error;
+        if (!data) throw new Error("Modifica non confermata");
       } else {
-        const { error } = await supabase
-          .from("marketing_contacts")
-          .insert({ ...cleanFormData, company_id: companyId });
+        const { data, error } = await supabase.rpc("crea_contatto_con_campi",
+          { azienda: companyId, scheda: cleanFormData, valori: valoriExtra ?? {} });
         if (error) throw error;
+        if (!data) throw new Error("Creazione non confermata");
       }
     },
     onSuccess: async (_, formData) => {
@@ -1936,7 +1946,7 @@ export default function MarketingContacts() {
         onApply={handleApplyFilters}
         companyId={companyId}
         pipelines={pipelines}
-        customFields={contactCustomFields}
+        customFields={contactCustomFields.filter(c => regole(c).filtra !== false)}
         contaContatti={contaConFiltri}
       />
 
@@ -1967,6 +1977,10 @@ export default function MarketingContacts() {
       />
 
       <ContactDialog
+        key={companyId}
+        campi={contactCustomFields}
+        caricamento={definizioniContatto.isLoading}
+        riprova={definizioniContatto.isError ? () => void definizioniContatto.refetch() : undefined}
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         onSave={(data) => saveMutation.mutateAsync(data)}
