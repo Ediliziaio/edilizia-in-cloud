@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 const mocks=vi.hoisted(()=>({elenco:vi.fn(),rpc:vi.fn(),overlay:vi.fn(),localEnabled:false,timeline:null as null|Record<string,unknown>[],timelineError:false,retryTimeline:vi.fn()}));
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({user:{id:'user'},effectiveCompany:{id:'company'},profile:{company_id:'company'}})}));
 vi.mock('@/hooks/usePermissions',()=>({usePermissions:()=>({})}));
-vi.mock('@/hooks/useCompanyWhatsappLocale',()=>({useCompanyWhatsappLocale:()=>({data:{sessions:[{id:'line1',phone:'39000000000'}]}}),companyWaInvoke:async()=>({threads:[{id:'m1',session_id:'line1',chat_id:'393333333333@c.us',direction:'outbound',body:'Risposta dal telefono',created_at:'2026-12-15T12:00:00Z'}],next_cursor:null})}));
+vi.mock('@/hooks/useCompanyWhatsappLocale',()=>({useCompanyWhatsappLocale:()=>({data:{sessions:[{id:'line1',phone:'39000000000'}]}}),companyWaInvoke:async()=>({threads:[{id:'m1',session_id:'line1',chat_id:'393333333333@c.us',direction:'outbound',body:'Risposta dal telefono',created_at:'2026-12-15T12:00:00Z'}],next_cursor:null as string | null})}));
 vi.mock('@/lib/companyWhatsappInboxAccess',()=>({companyWhatsappInboxAccess:()=>({canRead:mocks.localEnabled,canSend:false})}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:mocks.rpc}}));
 vi.mock('@/lib/conversazioni/adapterAziendale',()=>({adapterAziendale:()=>({elenco:mocks.elenco,aggiorna:vi.fn(async()=>{})})}));

@@ -23,7 +23,7 @@ describe("Precalcolo per fonte", () => {
     const client = {
       from: (table: string) => {
         const chain: object = new Proxy({}, { get: (_,key) => key === "range"
-          ? async () => ({data: table === "bank_accounts_operativi" ? [{id:"b",current_balance:amount,currency:"EUR",balance_updated_at:"2026-12-15"}] : [],error:null})
+          ? async () => ({data: table === "bank_accounts_operativi" ? [{id:"b",current_balance:amount,currency:"EUR",balance_updated_at:"2026-12-15"}] : [],error:null as null})
           : () => chain });
         return chain;
       },
@@ -34,7 +34,7 @@ describe("Precalcolo per fonte", () => {
         }
         if (name==="previsionale_liquidazioni_iva") return Promise.resolve({data:{movements:[],warnings:[]},error:null});
         if (name==="get_prima_nota_saldo") return Promise.resolve({data:{entry_count:0},error:null});
-        return {order(){return this},range:async()=>({data:[],error:null})};
+        return {order(){return this},range:async()=>({data:[] as unknown[],error:null as null})};
       },
     } as unknown as ReadClient;
     const run = (reads?:ReturnType<typeof incrementalReads>) => loadForecastDataset("demo","2026-12-15",client,365,true,reads?.read);
