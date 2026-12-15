@@ -683,7 +683,8 @@ export function calcolaInvestitori(input: {
     }
     if (aPrestito(c.fonte.tipo) && c.capitaleDentro > 0 && c.fonte.scadenza && giorniTra(oggi, c.fonte.scadenza) <= 30) {
       avvisi.push(`${c.fonte.nome}: prestito ${c.fonte.scadenza < oggi ? "scaduto il" : "in scadenza il"} ${dataIt(c.fonte.scadenza)}. Capitale residuo ${eur(c.capitaleDentro)}, interessi esclusi.`);
-    } else if (!estinto && aPrestito(c.fonte.tipo) && c.fonte.scadenza && c.fonte.scadenza < fine && c.fonte.rimborso !== "vendite") {
+    }
+    if (!estinto && aPrestito(c.fonte.tipo) && c.fonte.scadenza && c.fonte.scadenza < fine && c.fonte.rimborso !== "vendite") {
       avvisi.push(`${c.fonte.nome} scade il ${dataIt(c.fonte.scadenza)}, prima della fine dell'operazione (${dataIt(fine)}): serve la cassa per rimborsarlo.`);
     }
   }

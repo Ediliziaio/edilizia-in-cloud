@@ -315,6 +315,19 @@ export function CassaIndicatori({
             )}
           </div>
         </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
+          <span className="text-xs text-muted-foreground">{t("Prove rapide senza modificare il piano")}</span>
+          {[
+            { prezzoPct: 5, costiPct: 0, ritardoMesi: 0, nome: "Prezzi −5%" },
+            { prezzoPct: 0, costiPct: 10, ritardoMesi: 0, nome: "Costi residui +10%" },
+            { prezzoPct: 0, costiPct: 0, ritardoMesi: 3, nome: "Incassi +3 mesi" },
+            { prezzoPct: 5, costiPct: 10, ritardoMesi: 3, nome: "Tutte e tre le ipotesi" },
+          ].map(({nome, ...prova}) => (
+            <Button key={nome} type="button" size="sm" variant="outline"
+              aria-pressed={scenario.prezzoPct === prova.prezzoPct && scenario.costiPct === prova.costiPct && scenario.ritardoMesi === prova.ritardoMesi}
+              className="aria-pressed:bg-secondary" onClick={() => onScenario(prova)}>{t(nome)}</Button>
+          ))}
+        </div>
       </section>
 
       <section
