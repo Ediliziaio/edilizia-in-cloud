@@ -9,7 +9,8 @@
  *    (una RPC aggregata), per ricostruire il saldo all'indietro.
  * Le ipotesi (scaduti, stime) si applicano nel componente: cambiarle non rilegge niente.
  */
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { allPaymentRows } from "@/hooks/useSupplierPayments";
@@ -79,9 +80,11 @@ const db = supabase as any;
 
 export function useRendicontoCassa(anno: number, attivo = true) {
   const companyId = useEffectiveCompanyId();
-  const qc = useQueryClient();
   const today = dayKey(new Date());
-  return useQuery({
+  const conPrevisione = anno >= Number(today.slice(0, 4));
+  // Il consuntivo vive separato dalle fonti previsionali, così una fonte
+  // lenta non ritarda i movimenti già contabilizzati.
+  const consuntivo = useQuery({
     queryKey: ["cg", "rendiconto-cassa", anno, companyId, today] as const,
     enabled: attivo && !!companyId,
     staleTime: 5 * 60_000,
@@ -113,15 +116,6 @@ export function useRendicontoCassa(anno: number, attivo = true) {
           .order("id")
           .range(from, to),
       );
-
-      const previsione = futuro
-        ? qc.fetchQuery({
-            // Stessa chiave (e stessa lettura) della pagina Previsionale.
-            queryKey: ["cashflow", "ledger", companyId, today],
-            queryFn: () => loadForecastDataset(companyId!, today),
-            staleTime: 5 * 60_000,
-          })
-        : null;
 
       const saldoStorico = futuro
         ? null
@@ -173,9 +167,8 @@ export function useRendicontoCassa(anno: number, attivo = true) {
         return (data ?? { movimenti: [], dopo_anno_cents: 0 }) as { movimenti: MovimentoBancaCassa[]; dopo_anno_cents: number };
       }, { movimenti: [] as MovimentoBancaCassa[], dopo_anno_cents: 0 });
 
-      const [righe, dataset, storico, vociManuali, movimentiBanca] = await Promise.all([
+      const [righe, storico, vociManuali, movimentiBanca] = await Promise.all([
         primaNota,
-        previsione,
         saldoStorico,
         manuali,
         banca,
@@ -202,7 +195,7 @@ export function useRendicontoCassa(anno: number, attivo = true) {
       }));
       const unione = uniscMovimentiBanca(registrati, movimentiBanca.movimenti);
 
-      const opening = dataset?.opening ?? storico?.opening ?? { cents: null, source: "nessuna" as const, updatedAt: null };
+      const opening = storico?.opening ?? { cents: null, source: "nessuna" as const, updatedAt: null };
       return {
         today,
         saldoOggiCents: opening.cents,
@@ -218,11 +211,53 @@ export function useRendicontoCassa(anno: number, attivo = true) {
         daBanca: unione.daBanca,
         bancaForseDoppi: unione.forseDoppi,
         bancaNonRegistrati: movimentiBanca.movimenti.filter((m) => !m.in_prima_nota),
-        previsti: dataset?.movements ?? null,
+        previsti: null,
         manuali: vociManuali,
-        mutui: dataset?.loans ?? [],
-        fontiNonLette: [...(dataset?.issues ?? []), ...fontiNonLette].sort(),
+        mutui: [],
+        fontiNonLette: fontiNonLette.sort(),
       };
     },
   });
+
+  const previsione = useQuery({
+    queryKey: ["cashflow", "ledger", companyId, today],
+    queryFn: () => loadForecastDataset(companyId!, today),
+    enabled: attivo && !!companyId && conPrevisione,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+  const base = consuntivo.data;
+  const dataset = conPrevisione ? previsione.data : undefined;
+  const data = useMemo<DatiRendicontoCassa | undefined>(() => {
+    if (!conPrevisione) return base;
+    if (!base || !dataset) return undefined;
+    const { opening } = dataset;
+    return {
+      ...base,
+      saldoOggiCents: opening.cents,
+      saldoFonte: opening.source,
+      saldoAggiornatoAl: opening.updatedAt,
+      saldoBancaCents: opening.bancaCents ?? null,
+      saldoDopoCents: opening.dopoCents ?? 0,
+      saldoDopoMovimenti: opening.dopoMovimenti ?? 0,
+      avvisoSaldo: opening.warning,
+      previsti: dataset.movements,
+      mutui: dataset.loans ?? [],
+      fontiNonLette: [...dataset.issues, ...base.fontiNonLette].sort(),
+    };
+  }, [base, dataset, conPrevisione]);
+
+  const error = consuntivo.error ?? (conPrevisione ? previsione.error : null);
+  return {
+    data,
+    anteprima: !data && !error && anno === Number(today.slice(0, 4)) && base &&
+      !base.fontiNonLette.length ? base : undefined,
+    isLoading: !error && (consuntivo.isLoading || (conPrevisione && previsione.isLoading)),
+    isError: !!error,
+    error,
+    refetch: () => {
+      if (consuntivo.isError) void consuntivo.refetch();
+      if (conPrevisione && previsione.isError) void previsione.refetch();
+    },
+  };
 }

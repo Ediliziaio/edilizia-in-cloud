@@ -243,3 +243,14 @@ it("rimanda il confronto finché manca il rendiconto corrente e lo evita nel ria
   vista.rerender(<MemoryRouter><TabCashFlow anno={2026} /></MemoryRouter>);
   expect(state.query).not.toHaveBeenCalledWith(2025);
 });
+
+it("mostra solo i flussi registrati durante il calcolo del previsionale", () => {
+  state.query.mockReturnValue({ isLoading: true, anteprima: { ...dati(), previsti: null, saldoOggiCents: null, bancaForseDoppi: { numero: 1, cents: 100 } } });
+  apri();
+  expect(screen.getByRole("status").textContent).toContain("Consuntivo");
+  expect(screen.getByRole("alert").textContent).toContain("entrambe le righe");
+  expect(screen.getByText("Flusso netto")).toBeTruthy();
+  expect(screen.getByText(/59[. ]626/)).toBeTruthy();
+  expect(screen.queryByText("Saldo di cassa oggi")).toBeNull();
+  expect(screen.queryByText(/Saldo previsto/)).toBeNull();
+});
