@@ -2,7 +2,7 @@
  * Filtri, ricerca e ordinamento dell'elenco «Uscite senza fattura» (11/12/2026).
  * Puri: lavorano sulle righe già caricate (poche centinaia per azienda).
  */
-import { daClassificare, leggiNoteUscita } from "@/lib/costi/dettaglioUscita";
+import { totaleConIva, daClassificare, leggiNoteUscita } from "@/lib/costi/dettaglioUscita";
 import { costruisciCsv } from "@/lib/csv";
 
 export const SENZA_COMMESSA = "__senza_commessa__";
@@ -10,6 +10,7 @@ export const SENZA_COMMESSA = "__senza_commessa__";
 export type OrdineUscite = "data_desc" | "data_asc" | "importo_desc" | "importo_asc" | "nome";
 
 export interface FiltriUscite {
+  fornitore?: string; mezzo?: string; doppioni?: boolean;
   cerca: string;
   /** «2026» oppure vuoto = tutti gli anni. */
   anno: string;
@@ -36,7 +37,7 @@ const giorno = (r: RigaUscitaFiltrabile) => r.documento_data ?? r.due_date;
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export function filtriAttivi(f: FiltriUscite): number {
-  return [f.cerca.trim(), f.anno, f.mese, f.conto, f.commessa, f.origine, f.pagamento, f.soloDaClassificare ? "x" : ""].filter(Boolean).length;
+  return [f.fornitore, f.mezzo, f.doppioni, f.cerca.trim(), f.anno, f.mese, f.conto, f.commessa, f.origine, f.pagamento, f.soloDaClassificare ? "x" : ""].filter(Boolean).length;
 }
 
 export function commesseDellaRiga(r: RigaUscitaFiltrabile): string[] {
@@ -47,6 +48,8 @@ export function commesseDellaRiga(r: RigaUscitaFiltrabile): string[] {
 export function filtraUscite<T extends RigaUscitaFiltrabile>(righe: readonly T[], f: FiltriUscite, nomeCommessa: (id: string) => string = () => ""): T[] {
   const parole = norm(f.cerca).split(/[\s_]+/).filter(Boolean);
   const fuori = righe.filter((r) => {
+    if (f.fornitore && r.suppliers?.name !== f.fornitore) return false;
+    if (f.mezzo && r.mezzi?.nome !== f.mezzo) return false;
     const g = giorno(r);
     if (f.anno && g.slice(0, 4) !== f.anno) return false;
     if (f.mese && g.slice(5, 7) !== f.mese) return false;
@@ -148,4 +151,35 @@ export function suggerimentiPerConto<T extends RigaUscitaFiltrabile & { id: stri
     if (s) perConto.set(s.conto, [...(perConto.get(s.conto) ?? []), r.id]);
   }
   return perConto;
+}
+
+export type PerConfronto = { fornitore_id?: string | null; numero_fattura: string; data_fattura: string; totale_documento: number | null; tipo_documento: string; stato: string };
+type Importi = { amount: number; vat_rate?: number | null; is_paid: boolean };
+export function totaliVista(righe: Importi[]) {
+  let iva = 0, totale = 0, saldate = 0;
+  for (const r of righe) {
+    const v = totaleConIva(r.amount, r.vat_rate);
+    iva += Math.round(v.iva * 100);
+    totale += Math.round(v.totale * 100);
+    if (r.is_paid) saldate += Math.round(v.totale * 100);
+  }
+  return { iva: iva / 100, totale: totale / 100, saldate: saldate / 100, aperte: (totale - saldate) / 100 };
+}
+
+// Solo avvisi, mai una compensazione automatica.
+export function confrontaDocumenti(uscite: (Importi & { id: string; supplier_id: string | null; documento_data: string | null; due_date: string })[], fatture: PerConfronto[]) {
+  const indice = new Map<string, string[]>();
+  const chiave = (id: string, data: string, importo: number) => [id, data, Math.round(importo * 100)].join("|");
+  for (const f of fatture) {
+    if (!f.fornitore_id || !f.totale_documento || ["TD04", "TD08"].includes(f.tipo_documento) || f.stato === "rifiutata") continue;
+    const k = chiave(f.fornitore_id, f.data_fattura, f.totale_documento);
+    indice.set(k, [...(indice.get(k) ?? []), f.numero_fattura]);
+  }
+  const esiti = new Map<string, string[]>();
+  for (const u of uscite) {
+    if (!u.supplier_id) continue;
+    const lista = indice.get(chiave(u.supplier_id, u.documento_data ?? u.due_date, totaleConIva(u.amount, u.vat_rate).totale));
+    if (lista) esiti.set(u.id, lista);
+  }
+  return esiti;
 }

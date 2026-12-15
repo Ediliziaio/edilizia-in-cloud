@@ -161,7 +161,7 @@ export function DettaglioUscitaSenzaFattura({ costo, companyId, puoModificare, p
         </ul>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
       <section className="space-y-2 rounded-lg border p-3">
         <h3 className="flex items-center gap-1.5 text-sm font-semibold"><Link2 className="h-4 w-4" />{t("A cosa è collegata")}</h3>
         <dl className="grid grid-cols-1 items-baseline gap-x-3 gap-y-0.5 text-sm sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:gap-y-2 [&>dd]:mb-2 sm:[&>dd]:mb-0">
@@ -174,7 +174,10 @@ export function DettaglioUscitaSenzaFattura({ costo, companyId, puoModificare, p
           <dd className="min-w-0">{piano === undefined && statoPiano ? statoPiano : !modifica ? <span>{etichetta}</span> : piano
             ? <SelettoreContoPiano conti={piano} corrente={corrente?.id} etichetta={etichetta} disabled={salva.isPending} scegli={c => cambiaConto(nomeConto(c), c)} />
             : <ViaggioSelect label={t("Conto di costo")} value={costo.category ?? ""} onValueChange={cambiaConto}
-                options={conti.map((c) => ({ value: c, label: c }))} emptyMessage={t("Nessun conto trovato.")} />}</dd>
+                options={conti.map((c) => ({ value: c, label: c }))} emptyMessage={t("Nessun conto trovato.")} />}
+            {piano === null && modifica && <p className="mt-1 text-xs text-muted-foreground">{t("Contabilità generale disattivata. Il conto scelto viene salvato come categoria.")}</p>}
+            {piano?.length === 0 && <p className="text-xs text-amber-700">{t("Nel piano aziendale non risultano conti di costo attivi e movimentabili.")}</p>}
+          </dd>
 
           <dt className="text-muted-foreground">{righe.length > 1 ? t("Dove va") : t("Commessa")}</dt>
           <dd className="min-w-0 space-y-2">
