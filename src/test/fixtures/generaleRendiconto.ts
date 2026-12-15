@@ -164,3 +164,29 @@ export const inputAppalto = (p: Partial<InputDossier> = {}): InputDossier => ({
   checklist: null,
   ...p,
 });
+
+// Snapshot numerico DEMO2-0033, senza dati identificativi del committente.
+export function dossier0033() {
+  const r = riepilogoAppalto();
+  r.generale = { ...r.generale, codice: "DEMO2-0033", nome: "Manutenzione verde e arredo urbano", cliente: null, creataIl: "2026-01-01", valore: 57000 };
+  r.fattureGenerale = { fatturato: 0, incassato: 0 };
+  r.figlie = [310.04,426.87,182.18].map((eseguito,i) => figlia(String(i), "Intervento "+(i+1), {
+    codice: "DEMO2-00"+(34+i), eseguito, importo: 0, avanzamento: 0, fatturato: 0, incassato: 0, costo: 0, margine: 0,
+  }));
+  const c = contrattoAppalto();
+  c.contratto = { ...CONTRATTO_VUOTO, importoBase: 57000, ritenutaPct: 0.5 };
+  c.atti = []; c.garanzie = []; c.fatture = [];
+  Object.assign(c.sal[0], { data:"2026-11-30", dal:"2026-01-01", al:"2026-11-30", cumulativo:919.09, lordo:919.09, ritenuta:4.60, recuperoPct:0, recupero:0, netto:914.49 });
+  const oggi = "2026-12-15";
+  const piano = calcolaPianoEconomico({oggi, generaleId:r.generale.id, righe:[], incassi:[], figlie:r.figlie, voci:[
+    voce({ id:"v0", tipo:"ricavo", categoria:"lavori", descrizione:"lavori", importo:57000, mese:"2027-01", durataMesi:12 }),
+    voce({ id:"v1", tipo:"costo", categoria:"materiali", descrizione:"materiali", importo:9000, mese:"2026-12", durataMesi:12 }),
+    voce({ id:"v2", tipo:"costo", categoria:"manodopera", descrizione:"manodopera", importo:13000, mese:"2026-12", durataMesi:12 }),
+    voce({ id:"v3", tipo:"costo", categoria:"subappalti", descrizione:"subappalti", importo:16000, mese:"2026-12", durataMesi:12 }),
+    voce({ id:"v4", tipo:"costo", categoria:"noli", descrizione:"noli", importo:4000, mese:"2026-12", durataMesi:12 }),
+    voce({ id:"v5", tipo:"costo", categoria:"sicurezza", descrizione:"sicurezza", importo:1200, mese:"2026-12", durataMesi:1 }),
+    voce({ id:"v6", tipo:"costo", categoria:"generali", descrizione:"generali", importo:3500, mese:"2026-12", durataMesi:12 }),
+    voce({ id:"v7", tipo:"costo", categoria:"imprevisti", descrizione:"imprevisti", importo:1800, mese:"2027-06", durataMesi:6 }),
+  ]});
+  return inputAppalto({oggi, periodo:{dal:null,al:oggi}, riepilogo:r, contratto:c, piano});
+}
