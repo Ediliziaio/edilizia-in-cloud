@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { TabDashboard } from "@/components/controllo-gestione/tabs/TabDashboard";
 
-const varianti = vi.hoisted(() => ({ erroreCassa: false, riprova: vi.fn(), altre: vi.fn(), grafico: vi.fn() }));
+const varianti = vi.hoisted(() => ({ erroreCassa: false, parziale: false, riprova: vi.fn(), altre: vi.fn(), grafico: vi.fn() }));
 const q = <T,>(data: T) => ({ data, isLoading: false, isError: false, refetch: varianti.altre });
 const voce = (codice: string, valore: number) => ({ codice, label: codice, tipo: "voce", valore });
 
@@ -20,7 +20,7 @@ vi.mock("@/hooks/controlloGestione/useStatoPatrimoniale", () => ({
   useRating: () => q({ anno: 2026, classe: "AAA", score: 95, attendibile: false, motivi: ["Stato patrimoniale non riconciliato: differenza 1346331.55 €"], indicatori: [] }),
 }));
 vi.mock("@/hooks/controlloGestione/useCashFlow", () => ({
-  useCashFlow: () => varianti.erroreCassa ? { ...q(undefined), isError: true, refetch: varianti.riprova } : q({ meta: { saldo_apertura: 250111.8, saldo_chiusura: 120000 }, mesi: [{ mese: 11, saldo_fine: 180000, sotto_zero: false }, { mese: 12, saldo_fine: 120000, sotto_zero: false }] }),
+  useCashFlow: () => varianti.erroreCassa ? { ...q(undefined), isError: true, refetch: varianti.riprova } : q({ meta: { fonti_non_lette: varianti.parziale ? ["prova"] : [], saldo_apertura: 250111.8, saldo_chiusura: 120000 }, mesi: [{ mese: 11, saldo_fine: 180000, sotto_zero: false }, { mese: 12, saldo_fine: 120000, sotto_zero: false }] }),
 }));
 vi.mock("@/hooks/controlloGestione/usePFN", () => ({ usePFN: () => q({ pfn: -6611.8 }) }));
 vi.mock("@/hooks/controlloGestione/useIndiciAvanzati", () => ({ useIndiciAvanzati: () => q({ altman: { classe: "safe" }, dscr: { valore: null, classe: "na" } }) }));
@@ -37,6 +37,7 @@ vi.mock("recharts", () => ({
 afterEach(() => {
   cleanup();
   varianti.erroreCassa = false;
+  varianti.parziale = false;
   vi.clearAllMocks();
 });
 
@@ -95,4 +96,18 @@ it("un errore di cassa non equivale a una cassa vuota e riprova solo la fonte fa
 it("rinvia la serie mensile quando i grafici sono chiusi", () => {
   render(<MemoryRouter><TabDashboard anno={2026} /></MemoryRouter>);
   expect(varianti.grafico).toHaveBeenCalledWith(false);
+});
+
+it("distingue la quadratura da verificare da un errore di rete e consente di aggiornare", () => {
+  render(<MemoryRouter><TabDashboard anno={2026} /></MemoryRouter>);
+  expect(screen.getByText(/Fonti e aggiornamenti/)).toHaveTextContent("Dati da riconciliare");
+  fireEvent.click(screen.getByRole("button", { name: "Aggiorna" }));
+  expect(varianti.altre).toHaveBeenCalledWith({ cancelRefetch: false });
+});
+
+it("se il registro di cassa ha fonti mancanti segnala dati parziali", () => {
+  varianti.parziale = true;
+  render(<MemoryRouter><TabDashboard anno={2026} /></MemoryRouter>);
+  expect(screen.getByText(/Fonti e aggiornamenti/)).toHaveTextContent("Dati parziali");
+  expect(screen.queryByText("Assistente CFO")).toBeNull();
 });

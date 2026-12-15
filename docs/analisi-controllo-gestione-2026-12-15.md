@@ -90,3 +90,14 @@ Controlli aggiornati con 17 suite e 188 test superati, TypeScript mirato superat
 Confrontare i piani della funzione completa e della marginalità su un ambiente con viste, ruoli e volumi realistici. Verificare anche la variante commerciale ristretta e l'accesso autenticato da desktop e telefono. Per ripristinare il database dopo un eventuale rilascio, salvare prima le definizioni delle funzioni restituite da private.fattura_rpc_implementazioni per cg_get_bep(uuid,integer) e riapplicare quelle stesse definizioni in transazione. La migrazione iniziale del 2029 da sola non contiene tutti i controlli aggiunti successivamente.
 
 Build Vite della seconda fase completata. Il file principale del modulo pesa 108,57 kB, esclusi i moduli condivisi.
+
+## Verifica successiva · Demo Azienda 2 e preparazione del rilascio
+
+Con ruolo aziendale di prova, interrogazioni in transazioni di sola lettura chiuse con rollback, esercizio 2026. Gli esiti vengono riportati senza importi o nominativi.
+
+- Coincidono i ricavi tra conto economico e punto di pareggio. I costi fissi corrispondono alla formula del conto economico meno i costi variabili, con minimo zero. L'utile dopo le imposte coincide con il dettaglio fiscale.
+- Lo stato patrimoniale non quadra. Il rating risulta provvisorio per lo stesso motivo. Il riepilogo segnala la necessità di riconciliare i dati. Non è stato registrato alcun aggiustamento.
+- Sulle 177 commesse la vista della marginalità e la lettura separata della manodopera coincidono in ogni riga. La migrazione 20291215172500 aggiunge il costo della vista al risultato della funzione. Il client interroga il percorso precedente solo quando il campo manca. Con i dati di prova questo elimina quattro chiamate a economia_commesse. Sono ancora necessarie le letture di ore e fasi.
+- I confronti temporali non hanno mostrato un vantaggio apprezzabile disabilitando JIT. La configurazione è rimasta invariata. Le funzioni di stato patrimoniale e imposte richiedono ancora analisi specifica. La lettura diretta della vista dei costi non è consentita al ruolo di prova. I controlli economici usano le funzioni autorizzate.
+- La dashboard consente l'aggiornamento manuale, mostra l'orario locale di lettura per fonte, segnala componenti di cassa mancanti e non richiede un esercizio parziale per un budget assente. Gli orari indicano la lettura da parte del gestionale, non la data di chiusura contabile.
+- Controlli locali con 193 test su 17 suite, verifica TypeScript mirata, lint senza errori e un avviso preesistente. Entrambi gli script SQL di collaudo funzionano su PGlite. Per il ripristino includere anche le due implementazioni di cg_get_marginalita_commesse(uuid,integer,text). Prima dell'intervento sono state salvate le definizioni delle quattro funzioni interessate.

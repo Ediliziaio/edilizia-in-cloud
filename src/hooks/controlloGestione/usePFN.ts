@@ -33,7 +33,8 @@ export function usePFN(anno: number) {
       if (error) throw error;
       // La RPC risponde per l'azienda della sessione sul server: se non è quella
       // scelta qui (azienda appena cambiata), non salviamo numeri di un'altra azienda.
-      const pfn = data as PFNResult;
+      if (!data) throw new Error("Posizione finanziaria non disponibile.");
+      const pfn = data;
       if (pfn?.meta?.company_id && pfn.meta.company_id !== companyId)
         throw new Error("I dati sono arrivati per un'altra azienda: riprova tra un attimo.");
       return pfn;

@@ -1,3 +1,4 @@
+import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { avanzamentoMedioFasi } from "@/lib/controlloGestione/avanzamentoFasi";
 
@@ -45,7 +46,12 @@ vi.mock("@/integrations/supabase/client", () => {
 import { useMarginalitaCommesse } from "@/hooks/controlloGestione/useMarginalitaCommesse";
 
 type Opts = { queryFn: (ctx: { signal: AbortSignal }) => Promise<{ righe: { id: string; pct_avanzamento: number; costo_manodopera: number; ore_manodopera: number; margine_atteso: number | null }[]; kpi: { n_in_perdita: number } }> };
-const leggi = () => (useMarginalitaCommesse(2026) as unknown as Opts).queryFn({ signal: new AbortController().signal });
+const leggi = () => {
+  const { result, unmount } = renderHook(() => useMarginalitaCommesse(2026));
+  const options = result.current as unknown as Opts;
+  unmount();
+  return options.queryFn({ signal: new AbortController().signal });
+};
 const riga = (over: Record<string, unknown> = {}) => ({
   id: "job", order_code: "C1", description: "Bagno", cliente: null as unknown, status: null as unknown, work_state: "open", creation_year: 2026,
   pct_avanzamento: 40, work_start: null as unknown, work_end: null as unknown, preventivo: 1000, consuntivo: 450, costo_acquisti: 0, costo_errori: 0,
@@ -83,7 +89,17 @@ describe("marginalità commesse del Controllo di gestione", () => {
     expect(r.righe[0].pct_avanzamento).toBe(0.4);
   });
 
+  it.each([250, 0, null])("riusa il costo restituito dalla vista senza altre letture (%s)", async costo => {
+    state.rpc = { ...(state.rpc as object), righe: [riga({ costo_manodopera: costo })] };
+    const r = await leggi();
+    expect(state.lettureCosti).toHaveLength(0);
+    expect(r.righe[0].costo_manodopera).toBe(costo ?? 0);
+    expect(r.righe[0].ore_manodopera).toBe(1200);
+  });
+
   it("legge il costo di manodopera per gli ID richiesti e conta le ore oltre le mille righe", async () => {
+    // La versione precedente della RPC non restituiva il campo manodopera.
+    state.rpc = { ...(state.rpc as object), righe: [riga({ costo_manodopera: undefined })] };
     const r = await leggi();
     expect(state.lettureCosti).toEqual([{ nome: "economia_commesse", ids: ["job"], colonne: "id,costo_manodopera", azienda: "demo" }]);
     expect(r.righe[0].costo_manodopera).toBe(300);

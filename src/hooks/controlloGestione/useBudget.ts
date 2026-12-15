@@ -52,25 +52,30 @@ export function useBudgetRows(anno: number) {
  * consuntivo dei mesi chiusi, previsione lineare a 12 mesi, totali A…L anche
  * per il budget.
  */
-export function useBudgetConfronto(anno: number): {
+export function useBudgetConfronto(anno: number, soloSePianificato = false): {
   data: RiepilogoBudget | undefined;
   note: Record<string, string | null>;
   isLoading: boolean;
   isError: boolean;
   refetch: () => void;
+  isFetching: boolean;
+  dataUpdatedAt: number;
 } {
   const n = mesiChiusi(anno);
   const righe = useBudgetRows(anno);
   // Senza mesi chiusi il confronto non usa il consuntivo.
-  const ce = useCEriclassificato(anno, 1, Math.max(n, 1), n > 0);
+  // Nel riepilogo, senza un piano non esiste alcuno scostamento da calcolare.
+  // La scheda Budget continua a mostrare i consuntivi anche senza obiettivi.
+  const leggiCE = n > 0 && (!soloSePianificato || !!righe.data?.length);
+  const ce = useCEriclassificato(anno, 1, Math.max(n, 1), leggiCE);
   const righeData = righe.data;
-  const ceData = ce.data;
+  const ceData = leggiCE ? ce.data : undefined;
   const data = useMemo(() => {
-    if (!righeData || (n > 0 && !ceData)) return undefined;
+    if (!righeData || (leggiCE && !ceData)) return undefined;
     const budget: Record<string, number> = {};
     for (const r of righeData) budget[r.codice] = Number(r.importo) || 0;
     return costruisciBudget(budget, n > 0 ? ceData?.voci : [], n);
-  }, [righeData, ceData, n]);
+  }, [righeData, ceData, n, leggiCE]);
   const note = useMemo(() => {
     const out: Record<string, string | null> = {};
     for (const r of righeData ?? []) out[r.codice] = r.note;
@@ -79,11 +84,13 @@ export function useBudgetConfronto(anno: number): {
   return {
     data,
     note,
-    isLoading: righe.isLoading || (n > 0 && ce.isLoading),
-    isError: righe.isError || (n > 0 && ce.isError),
+    isFetching: righe.isFetching || (leggiCE && ce.isFetching),
+    dataUpdatedAt: leggiCE ? Math.min(righe.dataUpdatedAt, ce.dataUpdatedAt) : righe.dataUpdatedAt,
+    isLoading: righe.isLoading || (leggiCE && ce.isLoading),
+    isError: righe.isError || (leggiCE && ce.isError),
     refetch: () => {
-      if (!ce.isError || righe.isError) void righe.refetch();
-      if (n > 0 && (!righe.isError || ce.isError)) void ce.refetch();
+      if (!leggiCE || !ce.isError || righe.isError) void righe.refetch();
+      if (leggiCE && (!righe.isError || ce.isError)) void ce.refetch({ cancelRefetch: false });
     },
   };
 }
