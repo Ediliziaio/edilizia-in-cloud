@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
-  filterSignatureRequests,
+  filterSignatureRequests, moduliPerFirma, unisciPagineFirma, TIPO_DOC_LABEL,
   formatFirmaDate,
   getLegacyQuoteStatusFilter,
   getFirmaRequestErrorMessage,
@@ -122,4 +122,34 @@ describe("firma elettronica hub helpers", () => {
     expect(migration).toContain("idx_quotes_company_status_signature_created_at");
     expect(migration).toContain("WHERE signature_token IS NOT NULL");
   });
+});
+
+it.each(["aperte", "scadenza"])("include i preventivi inviati nel filtro %s", filtro => {
+  expect(getLegacyQuoteStatusFilter(filtro)).toEqual(["inviata"]);
+});
+
+it("cerca solo nei moduli pronti e non ripropone quelli firmati o senza PDF", () => {
+  const modulo = { nome: "Collaudo A", stato: "generato", pdf_url: "a.pdf" };
+  const altro = { ...modulo, nome: "Consegna", stato: "bozza" };
+  const righe = [modulo, altro, { ...modulo, stato: "firmato" }, { ...modulo, pdf_url: null }];
+  expect(moduliPerFirma(righe, "  COLLauDO ")).toEqual([modulo]);
+  expect(moduliPerFirma(righe, "")).toEqual([modulo, altro]);
+});
+
+it("offre un filtro per ogni documento accettato dalla funzione di invio", () => {
+  const sorgente = readFileSync("supabase/functions/fea-richiedi-firma/index.ts", "utf8");
+  const mappa = sorgente.split("const tabellaDocumento:")[1].split("};")[0];
+  const tipi = Array.from(mappa.matchAll(/^\s*(\w+):\s*"/gm), m => m[1]);
+  expect(Object.keys(TIPO_DOC_LABEL).sort()).toEqual(tipi.sort());
+  expect(TIPO_DOC_LABEL.odv).toBe("Variante");
+});
+
+it("riunisce 250 richieste su tre pagine senza ripetere la riga di confine e senza perdere i cofirmatari", () => {
+  const righe = Array.from({ length: 250 }, (_, i) => ({
+    id: String(i), created_at: "2026-12-01", expires_at: new Date(i * 60000).toISOString(),
+    quote_id: "stesso-preventivo",
+  })).reverse();
+  const pagine = [{ righe: righe.slice(0, 100) }, { righe: righe.slice(99, 199) }, { righe: righe.slice(199) }];
+  expect(unisciPagineFirma(pagine, false)).toEqual(righe);
+  expect(unisciPagineFirma(pagine, true)).toEqual([...righe].reverse());
 });
