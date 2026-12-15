@@ -17,6 +17,13 @@ type Richiamo = {
   completed_at: string | null;
   status: string;
 };
+function durata(min: number | null) {
+  if (min == null) return "—";
+  if (min < 1) return "< 1 min";
+  const n = Math.round(min);
+  return n < 60 ? n + " min" : Math.floor(n / 60) + " h " + n % 60 + " min";
+}
+
 export function AgendaRichiami(
   { giorno, apri }: { giorno?: string; apri?: (id: string) => void },
 ) {
@@ -92,6 +99,17 @@ export function AgendaRichiami(
       return { data, count };
     },
   });
+  const stats = useQuery({
+    queryKey: ["opportunities", "prima-risposta", company, user?.id],
+    enabled: allowed && open && !!apri,
+    staleTime: 60000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("tempi_risposta_crm", { p_company: company! }).single();
+      if (error) throw error;
+      return data;
+    },
+  });
+  const m = stats.data;
   if (!allowed) return null;
   const rows = query.data ?? [];
   const state = (r: Richiamo) =>
@@ -223,6 +241,26 @@ export function AgendaRichiami(
                 </div>
               </>
             )}
+          {apri && <section className="mt-4 border-t pt-3">
+            <h3 className="font-semibold">Prima risposta telefonica · Ultimi 30 giorni</h3>
+            <p className="text-xs text-muted-foreground">Dalla creazione delle trattative assegnate a te. Il primo tentativo include le chiamate senza risposta. Per la risposta conta solo l’esito “Risposto”.</p>
+            {stats.isError ? <button type="button" onClick={() => void stats.refetch()}>Statistiche non disponibili · Riprova</button>
+              : !m ? <p>Calcolo in corso…</p> : !m.totale ? <p>Nessuna nuova trattativa.</p> : <>
+              <dl className="my-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+                {[
+                  ["Primo tentativo medio", durata(m.primo)],
+                  ["Prima risposta media", durata(m.media)],
+                  ["Prima risposta mediana", durata(m.mediana)],
+                  ["Risposte entro 1 ora", m.risposte ? m.entro_ora + " su " + m.risposte : "—"],
+                ].map(([label,value]) => <div key={label} className="rounded-lg bg-muted/50 p-3">
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className="mt-1 text-lg font-semibold tabular-nums">{value}</dd>
+                </div>)}
+              </dl>
+              <p>{m.totale} trattative · {m.tentati} con tentativi registrati · {m.risposte} con risposta</p>
+              <p className="text-xs text-muted-foreground">Solo chiamate visibili e attribuibili. Per lo storico senza collegamento diretto si considerano i contatti con una sola trattativa visibile. I tempi includono notti e festivi.</p>
+            </>}
+          </section>}
         </div>
       )}
     </section>

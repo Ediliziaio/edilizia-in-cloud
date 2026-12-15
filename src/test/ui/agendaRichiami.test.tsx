@@ -10,6 +10,7 @@ vi.mock("@/contexts/AuthContext", () => ({
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: true }) }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    rpc: () => ({ single: async () => ({ data: {totale: 5, tentati: 4, risposte: 2, primo: 5, media: 87, mediana: 87, entro_ora: 1} }) }),
     from: () => ({
       eq,
       maybeSingle: async () => ({ data: { segnala_senza_azione: false } }),
@@ -37,6 +38,8 @@ it("limita i richiami per azienda, operatore e giorno e apre la trattativa filtr
   );
   fireEvent.click(screen.getByText(/I miei richiami/));
   fireEvent.click(await screen.findByText("In ritardo · 1"));
+  expect(await screen.findByText("1 su 2")).toBeTruthy();
+  expect(screen.getAllByText("1 h 27 min")).toHaveLength(2);
   expect(screen.getByText(/Ritardo medio alla chiusura 12 min/)).toBeTruthy();
   const draft = vi.fn();
   window.addEventListener("silvio:open-chat", draft, { once: true });

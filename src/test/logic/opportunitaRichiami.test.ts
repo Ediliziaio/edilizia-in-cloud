@@ -33,11 +33,11 @@ create table user_notification_preferences(user_id uuid,task_due_soon_in_app boo
 create table notifications(id uuid default gen_random_uuid(),is_read boolean default false,is_dismissed boolean default false,created_at timestamptz default now(),company_id uuid,user_id uuid,type text,title text,body text,entity_type text,entity_id uuid,action_url text);
 create function auth.uid() returns uuid language sql as $$select '00000000-0000-0000-0000-000000000001'::uuid$$;
 create table public.profiles(id uuid,company_id uuid,first_name text,last_name text);
-create table public.marketing_opportunities(id uuid,company_id uuid,contact_id uuid,deleted_at timestamptz,next_action text,next_action_date date,name text,status text default 'open',created_by uuid default auth.uid());
+create table public.marketing_opportunities(id uuid,company_id uuid,contact_id uuid,deleted_at timestamptz,next_action text,next_action_date date,name text,status text default 'open',created_by uuid default auth.uid(),assigned_to uuid default auth.uid(),created_at timestamptz default now());
 create table companies(id uuid primary key);
 create function get_user_company_id(uuid) returns uuid language sql as $$select null::uuid$$;
 create function has_role(uuid,text) returns boolean language sql as $$select false$$;
-create table public.call_logs(id uuid primary key,company_id uuid,contact_id uuid,user_id uuid,outcome text,notes text,started_at timestamptz,duration_sec int);
+create table public.call_logs(id uuid primary key,company_id uuid,contact_id uuid,user_id uuid,outcome text,notes text,started_at timestamptz,duration_sec int,commercial_opportunity_id uuid);
 ${migration}
 insert into profiles values(auth.uid(),auth.uid(),'Test','Unico');
 insert into marketing_opportunities values(gen_random_uuid(),auth.uid(),gen_random_uuid(),null,'Richiamare (tel) · 11:20 · Test Unico',current_date+3,'Storico');
@@ -108,9 +108,16 @@ assert (select count(*) from call_logs where outcome='no_answer')=1;
 assert (select count(*) from marketing_contact_notes where callback_source='chiamata' and content like '%Riprovo')=1;
 assert (select callback_minutes=30 from tasks where status='da_fare');
 assert (select max(callback_moves)>=1 from tasks);
+assert (select bool_and(commercial_opportunity_id=o) from call_logs);
+update marketing_opportunities set created_at=now()-interval '2 hours';
+update call_logs set started_at=now()-interval '105 minutes' where outcome='no_answer';
+insert into marketing_opportunities(id,company_id,contact_id) values(gen_random_uuid(),c,r);
+insert into call_logs(id,company_id,contact_id,outcome,started_at) values(gen_random_uuid(),c,r,'answered',now()-interval '1 hour');
+assert (select totale=2 and tentati=1 and risposte=1 and primo=15 and media=120 and mediana=120 and entro_ora=0 from tempi_risposta_crm(c));
+assert (select totale=0 and media is null from tempi_risposta_crm(gen_random_uuid()));
 
 end $$;`);
- const {rows}=await db.query("select notes from call_logs");
+ const {rows}=await db.query("select notes from call_logs where commercial_opportunity_id is not null");
  expect(rows).toHaveLength(3);
  }finally{await db.close()}
 },30000);

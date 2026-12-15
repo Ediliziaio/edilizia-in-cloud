@@ -157664,6 +157664,10 @@ export type Database = {
       }
     }
     Functions: {
+      tempi_risposta_crm: {
+        Args: { p_company: string }
+        Returns: { totale: number; tentati: number; risposte: number; primo: number | null; media: number | null; mediana: number | null; entro_ora: number }[]
+      }
       rinvia_richiamo: {
         Args: { p_company: string; p_avviso: string }
         Returns: undefined

@@ -53,3 +53,28 @@ create policy lettura on public.crm_regole_richiami for select to authenticated
 create policy gestione on public.crm_regole_richiami for all to authenticated
  using(company_id=public.get_user_company_id(auth.uid()) and public.has_role(auth.uid(),'company_admin'));
 grant select,insert,update on public.crm_regole_richiami to authenticated;
+
+create function public.tempi_risposta_crm(p_company uuid)
+returns table(totale bigint,tentati bigint,risposte bigint,primo numeric,media numeric,mediana numeric,entro_ora bigint)
+language sql stable security invoker set search_path='' as $$
+with tempi as (
+ select o.id,o.created_at,min(l.started_at) as tentativo,
+ min(l.started_at) filter(where l.outcome='answered') as risposta
+ from public.marketing_opportunities o
+ left join public.call_logs l on l.company_id=o.company_id and l.contact_id=o.contact_id
+ and l.started_at between o.created_at and now()
+ and (l.commercial_opportunity_id=o.id or (l.commercial_opportunity_id is null and not exists(
+ select 1 from public.marketing_opportunities x where x.company_id=o.company_id and x.contact_id=o.contact_id and x.id<>o.id)))
+ where o.deleted_at is null and o.created_at between now()-interval '30 days' and now()
+ and o.company_id=p_company and o.assigned_to=auth.uid()
+ group by o.id,o.created_at
+)
+select count(*) as totale,count(tentativo) as tentati,count(risposta) as risposte,
+ round(avg(extract(epoch from tentativo-created_at))/60,1) as primo,
+ round(avg(extract(epoch from risposta-created_at))/60,1) as media,
+ round((percentile_cont(0.5) within group(order by extract(epoch from risposta-created_at)/60))::numeric,1) as mediana,
+ count(*) filter(where risposta-created_at<=interval '1 hour') as entro_ora
+ from tempi
+$$;
+revoke all on function public.tempi_risposta_crm(uuid) from public,anon;
+grant execute on function public.tempi_risposta_crm(uuid) to authenticated;

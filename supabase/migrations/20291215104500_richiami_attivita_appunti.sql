@@ -149,10 +149,10 @@ begin
         ||chr(10)||v_note,auth.uid(),false,case when p_outcome in ('schedule','complete') then 'richiamo' else 'chiamata' end);
   end if;
   if p_outcome not in ('schedule','complete') then
-    insert into public.call_logs(id,company_id,contact_id,user_id,outcome,notes,started_at,duration_sec)
+    insert into public.call_logs(id,company_id,contact_id,user_id,outcome,notes,started_at,duration_sec,commercial_opportunity_id)
     values(p_request,p_company,p_contact,auth.uid(),p_outcome,
       nullif(concat_ws(' — ',case when v_callback then v_action || ' · ' || to_char(p_date,'DD/MM/YYYY') end,
-      nullif(trim(p_notes),'')),''),now(),0);
+      nullif(trim(p_notes),'')),''),now(),0,p_opp);
   end if;
   return case when v_callback or v_previous then v_action else p_before end;
 end;
