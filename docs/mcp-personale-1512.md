@@ -10,6 +10,16 @@ Con costi di 56.000 € e ricavi di 80.000 € il margine lordo è 24.000 €, p
 
 La simulazione usa solo i valori forniti. Prima di applicare un prezzo verificare il costo complessivo, le quantità e la versione del preventivo. Il comando non salva le modifiche.
 
+## Dal contratto alla commessa
+
+Per un preventivo classico accettato usare trasforma_preventivo_in_commessa. Per i dieci moduli specializzati occorrono il contratto firmato e il modello salvato con il progetto. Usare un collegamento personale aziendale con il modulo attivo, accesso alle opportunità e agli importi, e permessi di modifica di preventivi e commesse. Per salvare occorre la modalità operativa.
+
+1. Richiedere anteprima_commessa_intervento con chiave e progetto_id. Nei moduli edili si può scegliere raggruppa_capitoli per avere una fase per capitolo. Per fotovoltaico e serramenti lasciarlo disattivato.
+2. Leggere tutte le pagine usando prossimo_offset e la stessa revisione. Ricontrollare imponibile, IVA, totale, materiali proposti, esclusioni, fasi e rate. Per modificare manualmente la selezione dei materiali utilizzare il gestionale.
+3. Chiedere conferma. Usare converti_commessa_intervento con le stesse opzioni, la revisione, confirmed e un request_id univoco. Se la revisione cambia, ripetere l’anteprima. Una copia dello stesso contratto già convertito richiede una variante.
+4. Conservare commessa_id. Se avvio_confermato è falso la commessa esiste già. Controllare le fasi e le rate di partenza senza ripetere il salvataggio. I conteggi presentati provengono dall’anteprima, prima degli eventuali modelli di avvio.
+5. Se la risposta si interrompe, verificare stato_lavoro e richiedere nuovamente l’anteprima. Con gia_convertito il server ha riletto la commessa esistente mediante l’identità dell’utente. Nessun nuovo ordine di acquisto viene inviato ai fornitori.
+
 ## Collegamento a una trattativa
 
 Per i dieci moduli specializzati, leggere prima dettaglio_preventivo_intervento e lista_opportunita. Mostrare al titolare o al collaboratore il cliente, il numero della bozza, la trattativa e l’importo. Avvisare che il gestionale può aggiornare il valore dell’opportunità. Dopo conferma usare collega_preventivo_opportunita con la revisione della bozza, l’identificativo della trattativa, il suo updated_at e contact.id. Il comando richiede un collegamento personale operativo, i moduli attivi, la modifica di preventivi e opportunità e la visibilità di contatti e importi.

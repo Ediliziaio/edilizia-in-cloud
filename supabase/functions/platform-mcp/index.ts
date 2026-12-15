@@ -75,6 +75,7 @@ crea_preventivo_fotovoltaico → documento_fotovoltaico → pdf_preventivo_chat.
 Per un obiettivo di margine usa simula_margine_preventivo con costi netti confermati e ricavi al netto di IVA e sconti. Chiedi i costi mancanti. Non modificare i prezzi senza conferma.
 Per collegare una bozza specializzata a una trattativa rileggi dettaglio_preventivo_intervento e lista_opportunita, conferma con l’utente il possibile aggiornamento del valore CRM e usa collega_preventivo_opportunita. Rileggi entrambe dopo il collegamento.
 Per salvare una bozza email di un preventivo specializzato verifica caselle_email_personali e dettaglio_preventivo_intervento, mostra mittente, destinatario, testo e versione e chiedi conferma per bozza_email_preventivo. La bozza resta nella posta senza invio.
+Per trasformare un intervento firmato in commessa usa anteprima_commessa_intervento. Mostra tutte le pagine e le esclusioni, poi dopo conferma usa converti_commessa_intervento con identiche opzioni e revisione. Non usare crea_commessa per aggirare un blocco.
 Per un PDF firmato imposta solo_firmato=true. Non rigenerare un PDF in sostituzione di un originale.
 Per il classico scegli modello_id da modelli_preventivo e conserva famiglia_id per ogni voce del listino.
 Preventivi: proponi_voci_preventivo (prezzi dal listino dell'azienda) → mostra le voci → crea_preventivo → pdf_preventivo

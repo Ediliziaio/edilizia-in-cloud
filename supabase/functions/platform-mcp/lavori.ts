@@ -5,7 +5,8 @@ import { interventoNegato } from "./modelliTools.ts";
 // Mantiene solo i dati che servono per rivalutare i permessi sulla destinazione.
 export function controlliPasso(nome: string, a: Record<string, unknown>) {
   return {
-    ...((nome === "bozza_email_preventivo" ||
+    ...((nome === "converti_commessa_intervento" ||
+        nome === "bozza_email_preventivo" ||
         nome === "collega_preventivo_opportunita")
       ? { chiave: a.chiave }
       : {}),
@@ -105,7 +106,9 @@ export function statoLavoro(
         const refs = riferimentiPasso(r.riferimenti);
         const controllo = refs.progetto_id && r.controlli.chiave
           ? {
-            strumento: "dettaglio_preventivo_intervento",
+            strumento: t.name === "converti_commessa_intervento"
+              ? "anteprima_commessa_intervento"
+              : "dettaglio_preventivo_intervento",
             parametri: {
               chiave: r.controlli.chiave,
               progetto_id: refs.progetto_id,

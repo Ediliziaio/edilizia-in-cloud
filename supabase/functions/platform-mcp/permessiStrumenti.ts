@@ -31,6 +31,7 @@ export interface Attore {
 
 // Stesse chiavi delle FeatureRoute aziendali. Il modulo non concede di per sé accesso.
 export function moduloStrumento(nome: string): string | undefined {
+  if (["anteprima_commessa_intervento","converti_commessa_intervento"].includes(nome)) return "preventivi_crm";
   if (["modelli_computo","voci_modello_computo"].includes(nome)) return "preventivi_analisi_costi";
   if (nome.endsWith("_fotovoltaico")) return "modulo_fotovoltaico_attivo";
   if (nome === "disegna_planimetria") return "render_ai";
@@ -205,6 +206,8 @@ export const REGOLE_STRUMENTI: Record<string, RegolaStrumento> = {
   // dell'utente: valgono anche le regole sulle righe del database.
   voci_preventivo: { permessi: ["can_view_preventivi"] },
   modifica_voci_preventivo: { permessi: ["can_edit_preventivi"] },
+  anteprima_commessa_intervento: { permessi: ["can_edit_orders","can_edit_preventivi","can_view_marketing_opportunities","importi"], ampio:true },
+  converti_commessa_intervento: { permessi: ["can_edit_orders","can_edit_preventivi","can_view_marketing_opportunities","importi"], ampio:true },
   trasforma_preventivo_in_commessa: { permessi: ["can_edit_orders", "can_edit_preventivi"] },
   disegna_planimetria: { permessi: [["can_edit_preventivi", "can_edit_orders"], "can_view_render_ai"] },
   aggiorna_fase_commessa: { permessi: ["can_edit_orders"] },
@@ -285,7 +288,7 @@ export function richiedeSessionePersonale(nome: string): boolean {
     "crea_preventivo_intervento","registra_preavviso_ddt","apri_pratica_gara","richiedi_revisione_post","programma_post_social","annulla_programmazione_post",
     "modifica_azienda", "importa_computo", "crea_preventivo_fotovoltaico", "crea_componente_fotovoltaico", "documento_fotovoltaico",
     "collega_preventivo_opportunita", "pianifica_ricontatto_opportunita", "bozza_email_preventivo", "rispondi_email", "invia_preventivo_in_firma", "modifica_voci_preventivo",
-    "trasforma_preventivo_in_commessa", "disegna_planimetria", "crea_bozza_fattura",
+    "converti_commessa_intervento", "trasforma_preventivo_in_commessa", "disegna_planimetria", "crea_bozza_fattura",
     "emetti_fattura", "aggiorna_fase_commessa", "modifica_contatto",
   ].includes(nome);
 }

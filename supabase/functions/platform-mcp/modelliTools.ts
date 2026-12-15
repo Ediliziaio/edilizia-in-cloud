@@ -1,3 +1,4 @@
+import { conversioneIntervento } from "./commessaIntervento.ts";
 import { leggiProgetto, revisionePreventivo } from "./revisionePreventivo.ts";
 import { emailPreventivo } from "./emailPreventivo.ts";
 import { generaPdfChat } from "./pdfChat.ts";
@@ -39,6 +40,8 @@ function disponibile(ctx: KeyCtx, i: Intervento) {
 // Controllo anche prima di leggere la ricevuta di una scrittura precedente.
 export function interventoNegato(ctx: KeyCtx, nome: string, chiave: unknown) {
   if (
+    nome !== "anteprima_commessa_intervento" &&
+    nome !== "converti_commessa_intervento" &&
     nome !== "collega_preventivo_opportunita" &&
     nome !== "bozza_email_preventivo" &&
     nome !== "crea_preventivo_intervento" &&
@@ -73,6 +76,13 @@ const normalizzaModello = (s: string) =>
   ).trim();
 const idModello = { type: "string", format: "uuid" };
 
+function scegliIntervento(ctx: KeyCtx, chiave: unknown) {
+  const modello = edizioni.find((m) => m.chiave === chiave);
+  if (!modello || !disponibile(ctx, modello)) {
+    throw new ToolError("Modello non disponibile.");
+  }
+  return { modello, pref: prefissiModelli[modello.modulo] };
+}
 export const MODELLI_VENDITA_TOOLS: ToolDef[] = [
   {
     name: "simula_margine_preventivo",
@@ -123,13 +133,8 @@ export const MODELLI_VENDITA_TOOLS: ToolDef[] = [
       };
     },
   },
-  ...emailPreventivo((ctx, chiave) => {
-    const modello = edizioni.find((m) => m.chiave === chiave);
-    if (!modello || !disponibile(ctx, modello)) {
-      throw new ToolError("Modello non disponibile.");
-    }
-    return { modello, pref: prefissiModelli[modello.modulo] };
-  }),
+  ...emailPreventivo(scegliIntervento),
+  ...conversioneIntervento(scegliIntervento),
   {
     name: "collega_preventivo_opportunita",
     scope: "opportunities:write",
