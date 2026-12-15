@@ -73629,5 +73629,9 @@ const dizionario: Dizionario = {
   "Valutazioni esplicite sulle risposte con ricordi caricati.": "Avis explicites sur les réponses avec souvenirs chargés.",
   "Preferenza della sessione": "Préférence de session",
   "Scadute o inattive da 90 giorni": "Expirées ou inactives depuis 90 jours",
+  "Contatto da identificare": "Contact non identifié",
+  "Riprova a caricare WhatsApp Locale": "Réessayer de charger WhatsApp local",
+  "Mostra altre chat WhatsApp Locale": "Afficher plus de discussions WhatsApp local",
+  "Non è stato possibile aprire la pagina. Verifica la connessione e riprova.": "Impossible d’ouvrir la page. Vérifiez votre connexion et réessayez.",
 };
 export default dizionario;

@@ -73918,5 +73918,9 @@ const dizionario: Dizionario = {
   "Valutazioni esplicite sulle risposte con ricordi caricati.": "Vlerësime të përgjigjeve me kujtime të ngarkuara.",
   "Preferenza della sessione": "Preferenca e sesionit",
   "Scadute o inattive da 90 giorni": "Të skaduara ose joaktive prej 90 ditësh",
+  "Contatto da identificare": "Kontakt i paidentifikuar",
+  "Riprova a caricare WhatsApp Locale": "Provo të ngarkosh përsëri WhatsApp lokal",
+  "Mostra altre chat WhatsApp Locale": "Shfaq më shumë biseda në WhatsApp lokal",
+  "Non è stato possibile aprire la pagina. Verifica la connessione e riprova.": "Faqja nuk u hap. Kontrollo lidhjen dhe provo përsëri.",
 };
 export default dizionario;

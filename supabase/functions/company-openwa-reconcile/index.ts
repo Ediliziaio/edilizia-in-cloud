@@ -1,3 +1,4 @@
+// Aggiorna anche le sottoscrizioni delle linee già collegate.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireInternalSecret } from "../_shared/auth.ts";
 import { getOwaConfig, owaFetch } from "../_shared/openwaSend.ts";

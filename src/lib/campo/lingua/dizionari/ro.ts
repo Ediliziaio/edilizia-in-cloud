@@ -73938,5 +73938,9 @@ const dizionario: Dizionario = {
   "Valutazioni esplicite sulle risposte con ricordi caricati.": "Evaluări explicite ale răspunsurilor cu amintiri încărcate.",
   "Preferenza della sessione": "Preferința sesiunii",
   "Scadute o inattive da 90 giorni": "Expirate sau inactive de 90 de zile",
+  "Contatto da identificare": "Contact neidentificat",
+  "Riprova a caricare WhatsApp Locale": "Reîncearcă încărcarea WhatsApp local",
+  "Mostra altre chat WhatsApp Locale": "Arată mai multe conversații WhatsApp local",
+  "Non è stato possibile aprire la pagina. Verifica la connessione e riprova.": "Pagina nu a putut fi deschisă. Verifică conexiunea și încearcă din nou.",
 };
 export default dizionario;
