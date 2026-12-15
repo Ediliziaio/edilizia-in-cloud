@@ -47,7 +47,8 @@ export interface EsitoCompressione { compressi: number; byte_prima: number; byte
 
 /**
  * Comprime un lotto. L'originale si sostituisce solo dopo aver riaperto la copia compressa e trovato gli stessi
- * byte; dopo il caricamento il file si riscarica e si ricontrolla, e se non torna si rimette l'originale.
+ * byte. Dopo il caricamento si confrontano i byte gzip, evitando una seconda espansione.
+ * Se il confronto o la rilettura fallisce, si tenta di ripristinare e verificare l'originale.
  */
 export async function comprimiFile(
   archivio: ArchivioBackup,
