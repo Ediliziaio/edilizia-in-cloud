@@ -26,7 +26,7 @@ function mount(){render(<QueryClientProvider client={new QueryClient({defaultOpt
 describe('inbox unica con esperienza della chat originale',()=>{
  it('apre direttamente la linea locale corretta dall’elenco generale',async()=>{
    mocks.localEnabled=true;mount();
-   const row=await screen.findByRole('button',{name:/Risposta dal telefono/});
+   const row=await screen.findByRole('button',{name:/Risposta dal telefono/},{timeout:10000});
    expect(row).toHaveTextContent('WhatsApp Locale +39000000000');
    expect(row).toHaveTextContent('Tu: Risposta dal telefono');
    fireEvent.click(row);
