@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import BankConnectionsCard from "@/components/integrations/BankConnectionsCard";
 const state=vi.hoisted(()=>({manage:true,rows:[] as Record<string,unknown>[],invoke:vi.fn(),eq:vi.fn(),toast:{error:vi.fn(),success:vi.fn(),loading:vi.fn(),info:vi.fn(),warning:vi.fn()}}));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: {id:"azienda", subscription_plan_id:null as string | null} }) }));
 vi.mock("sonner",()=>({toast:state.toast}));
 vi.mock("@/hooks/useEffectiveCompanyId",()=>({useEffectiveCompanyId:()=>"azienda"}));
 vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({canViewTesoreria:true,canViewBankBalances:true,canEditSettingsIntegrations:state.manage,isLoading:false})}));
