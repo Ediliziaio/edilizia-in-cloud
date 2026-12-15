@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
-const mock = vi.hoisted(() => ({ rpc: vi.fn() }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: mock.rpc } }));
-import { leggiAllegatiDrive } from "@/lib/leggiAllegatiDrive";
+const mock = vi.hoisted(() => ({ rpc: vi.fn(), from:vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: mock }));
+import { leggiAllegatiDrive,storicoPerCommessa } from "@/lib/leggiAllegatiDrive";
 const righe = Array.from({ length: 80 }, (_, i) => ({ id: `id-${i}`, created_at: "2026-12-11T12:00:00.123456+00:00" }));
 const risposta = (data: typeof righe | null, error: { message: string } | null = null) => ({ abortSignal: () => Promise.resolve({ data, error }) });
 beforeEach(() => vi.resetAllMocks());
@@ -64,4 +64,47 @@ it("dopo un timeout riduce la pagina e continua dall’ultimo allegato acquisito
   expect(mock.rpc.mock.calls.map(([,p])=>[p.p_dopo_id,p.p_limit])).toEqual([
     ["inizio",500],["file-499",500],["file-499",160],["file-499",80],["id-79",80],
   ]);
+});
+
+it("legge 50.000 allegati per gruppi di commesse con al massimo quattro richieste attive",async()=>{
+  mock.rpc.mockReturnValue({abortSignal:async()=>({data:null,error:{message:"RPC assente",code:"PGRST202"}})});
+  let massimo=0,attive=0;
+  const ordini=Array.from({length:250},(_,i)=>({id:String(i),order_code:"C"+i}));
+  mock.from.mockImplementation((table:string)=>{
+    let ids:string[]=[],ultimo=-1,limite=0;
+    const q={
+      select:()=>q, eq:()=>q, is:()=>q,order:()=>q,lte:()=>q,
+      limit:(n:number)=>{limite=n;return q;},
+      or:(s:string)=>{ultimo=Number(s.split("id.gt.").at(-1)?.slice(0,-1));return q;},
+      in:(_:string,id:string[])=>{ids=id;return q;},
+      abortSignal:async()=>{
+        if(table==="orders_visibili") return {data:ordini,error:null as null};
+        massimo=Math.max(massimo,++attive);
+        await Promise.resolve();
+        attive--;
+        const data=ids.flatMap(o=>Array.from({length:200},(_,i)=>({order_id:o,id:String(Number(o)*200+i)}))).filter(r=>Number(r.id)>ultimo).slice(0,limite);
+        return {data,error:null as null};
+      }
+    };
+    return q;
+  });
+  const pubblicati:string[]=[];
+  const result=await storicoPerCommessa("demo",new AbortController().signal,righe[79],righe=>pubblicati.push(...righe.map(r=>r.id)));
+  expect(new Set(pubblicati).size).toBe(50000);
+  expect(pubblicati.length).toBe(50000);
+  expect(massimo).toBe(4);
+  expect(mock.rpc.mock.calls.every(([nome])=>nome==="drive_storico_gruppo")).toBe(true);
+  expect(new Set(result.data.map(r=>r.id)).size).toBe(50000);
+  expect(result.data.at(-1)?.order_code).toBe("C249");
+});
+
+it("usa il cursore composto della RPC e restituisce anche l'ultima pagina",async()=>{
+  const q={select:()=>q,eq:()=>q,is:()=>q,order:()=>q,limit:()=>q,
+    abortSignal:async()=>({data:[{id:"ordine",order_code:"C1"}],error:null})};
+  mock.from.mockReturnValue(q);
+  const rows=Array.from({length:501},(_,i)=>({...righe[0],id:String(i),order_id:"ordine"}));
+  mock.rpc.mockReturnValueOnce(risposta(rows.slice(0,500))).mockReturnValueOnce(risposta(rows.slice(500)));
+  const result=await storicoPerCommessa("demo",new AbortController().signal,righe[79]);
+  expect(result.data).toEqual(rows);
+  expect(mock.rpc).toHaveBeenLastCalledWith("drive_storico_gruppo",expect.objectContaining({p_after_order:"ordine",p_after_id:"499"}));
 });

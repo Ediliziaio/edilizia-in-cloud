@@ -853,8 +853,11 @@ export function creaRicercaDrive(items:MediaLibraryItem[], formato:string, ordin
   const gruppi=raggruppaFileDrive(items);
   const elenco=ordinaDrive(formato ? gruppi.filter(item=>formatoDrive(item)===formato) : gruppi,ordine);
   let indice: string[][] | undefined;
+  let precedente = "";
+  let corrispondenze: number[] = [];
   return (query:string)=>{
-    const parole=normalizzaRicercaDrive(query).split(/\s+/).filter(Boolean);
+    const testoNormalizzato=normalizzaRicercaDrive(query).trim();
+    const parole=testoNormalizzato.split(/\s+/).filter(Boolean);
     if(!parole.length) return elenco;
     if(!indice) {
       const testi=new Map<string,string[]>();
@@ -867,6 +870,38 @@ export function creaRicercaDrive(items:MediaLibraryItem[], formato:string, ordin
       indice=elenco.map(r=>testi.get(chiaveDrive(r))??[]);
     }
     const righe=indice;
-    return elenco.filter((_,i)=>righe[i].some(testo=>parole.every(p=>testo.includes(p))));
+    const verifica=(i:number)=>righe[i].some(testo=>parole.every(p=>testo.includes(p)));
+    if (precedente && testoNormalizzato.startsWith(precedente)) {
+      corrispondenze=corrispondenze.filter(verifica);
+    } else {
+      corrispondenze=[];
+      for(let i=0;i<righe.length;i++) if(verifica(i)) corrispondenze.push(i);
+    }
+    precedente=testoNormalizzato;
+    return corrispondenze.map(i=>elenco[i]);
   };
+}
+
+export function possibiliCopieDrive(items: MediaLibraryItem[]) {
+  const gruppi = new Map<string, MediaLibraryItem[]>();
+  for (const item of items) {
+    if (!item.fileSize || !item.fileName.trim()) continue;
+    const k = item.fileSize + "/" + item.fileName.trim().normalize("NFC").toLowerCase();
+    const gruppo = gruppi.get(k) ?? [];
+    gruppo.push(item);
+    gruppi.set(k, gruppo);
+  }
+  return [...gruppi.values()].filter(g=>g.length>1).flat();
+}
+
+export function riepilogoSpazioDrive(items: MediaLibraryItem[]) {
+  const formati = new Map<string, number>();
+  let totale = 0, ignoti = 0;
+  for (const item of items) {
+    if (item.fileSize == null || item.fileSize < 0) { ignoti++; continue; }
+    const tipo = formatoDrive(item);
+    formati.set(tipo, (formati.get(tipo) ?? 0) + item.fileSize);
+    totale += item.fileSize;
+  }
+  return { totale, ignoti, gruppi: [...formati].sort((a,b)=>b[1]-a[1]) };
 }

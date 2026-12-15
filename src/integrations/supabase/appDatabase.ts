@@ -16,7 +16,7 @@ type QrCantiereRow = { order_id: string; token: string; documento_ids: string[];
 import type { RigaDriveCliente } from "@/lib/driveClienti";
 type MediaFolder = Database["public"]["Tables"]["media_library_folders"];
 export type DriveFolderMode = "automatic" | "manual";
-export type DriveFileRow = { id: string; company_id: string; folder_id: string | null; name: string; mime_type: string; size_bytes: number; storage_path: string; shared: boolean; created_by: string | null; created_at: string };
+export type DriveFileRow = { trashed_at?: string | null; id: string; company_id: string; folder_id: string | null; name: string; mime_type: string; size_bytes: number; storage_path: string; shared: boolean; created_by: string | null; created_at: string };
 type Tasks = Database["public"]["Tables"]["tasks"];
 type Account = Database["public"]["Tables"]["bank_accounts"];
 type GiornataMezzo = Database["public"]["Tables"]["mezzi_giornate"];
@@ -107,6 +107,12 @@ export type AppDatabase = Omit<Database, "public"> & {
       drive_documenti_clienti: { Args: Record<string, never>; Returns: RigaDriveCliente[] };
       drive_allegati_commesse: {
         Args: { p_company_id: string; p_offset?: number; p_limit?: number };
+        Returns: (Pick<Database["public"]["Tables"]["order_attachments"]["Row"],
+          "id" | "order_id" | "file_name" | "file_type" | "file_size" | "file_url" | "created_at" | "uploaded_by" | "access_scope"
+        > & { order_code: string | null })[];
+      };
+      drive_storico_gruppo: {
+        Args: { p_company_id: string; p_orders: string[]; p_until: string; p_after_order: string | null; p_after_id: string | null };
         Returns: (Pick<Database["public"]["Tables"]["order_attachments"]["Row"],
           "id" | "order_id" | "file_name" | "file_type" | "file_size" | "file_url" | "created_at" | "uploaded_by" | "access_scope"
         > & { order_code: string | null })[];
@@ -320,8 +326,8 @@ export type AppDatabase = Omit<Database, "public"> & {
       };
       media_library_files: {
         Row: DriveFileRow;
-        Insert: Omit<DriveFileRow, "created_at" | "created_by">;
-        Update: Pick<DriveFileRow, "folder_id">;
+        Insert: Omit<DriveFileRow, "created_at" | "created_by" | "trashed_at">;
+        Update: Partial<Pick<DriveFileRow, "folder_id" | "name" | "trashed_at">>;
         Relationships: [];
       };
       order_attachments: Omit<OrderAttachment, "Row" | "Insert" | "Update"> & {

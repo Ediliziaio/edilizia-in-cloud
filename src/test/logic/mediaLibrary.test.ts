@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  contaFileDrive,creaRicercaDrive,unisciPagineDrive,dataDrive,nomeBreveDrive,formatoDrive,ordinaDrive,
+  possibiliCopieDrive,riepilogoSpazioDrive,contaFileDrive,creaRicercaDrive,unisciPagineDrive,dataDrive,nomeBreveDrive,formatoDrive,ordinaDrive,
   buildMediaLibraryItem,
   buildDefaultFolderMatchQuery,
   buildMediaLibraryIntegrationCoverage,
@@ -635,4 +635,18 @@ it("legge solo la coda della fonte e termina se la pagina si ripete",async()=>{
   expect(chiamate).toEqual([80,82]);
   expect(esito.data).toHaveLength(2);
   expect(esito.error).toBeTruthy();
+});
+
+it("conserva risultati esatti restringendo, cancellando e cambiando la ricerca",()=>{
+  const righe=["Città di Roma","Cantù","Roma 24","Relazione"].map((fileName,i)=>buildMediaLibraryItem({id:String(i),source:"attachment",fileName}));
+  const cerca=creaRicercaDrive(righe,"","recenti");
+  for (const q of ["c","ci","citta","citta roma","c","cant","", "roma","roma 24","roma 25","rel"]) {
+    expect(cerca(q)).toEqual(righe.filter(r=>mediaLibraryItemMatchesSearch(r,q)));
+  }
+});
+
+it("esclude dimensioni ignote dalle copie e separa le dimensioni note",()=>{
+  const righe=[12,13,12,null,null].map((fileSize,i)=>buildMediaLibraryItem({id:String(i),source:"attachment",fileName:"Prova.pdf",fileSize}));
+  expect(possibiliCopieDrive(righe).map(r=>r.id)).toEqual(["0","2"]);
+  expect(riepilogoSpazioDrive(righe)).toEqual({totale:37,ignoti:2,gruppi:[["PDF",37]]});
 });
