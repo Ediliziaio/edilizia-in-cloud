@@ -1,3 +1,4 @@
+import { PdfMultiplo } from "@/components/orders/PdfMultiplo";
 /**
  * Commesse → Rapportini → Rendiconti: i rendiconti giornalieri di TUTTE le commesse, senza entrare
  * nelle singole. Stessa riga della scheda della commessa, più cantiere e committente. Il popup è lo
@@ -234,6 +235,9 @@ export default function RendicontiAzienda() {
               {filtriAttivi && <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => setFiltri(FILTRI_AZIENDA_VUOTI)}><X className="mr-1 h-3.5 w-3.5" />{tr("Togli i filtri")}</Button>}
               <SceltaColonne colonne={tab.scelta} compatto />
               </div>}
+              {vista === "elenco" && <PdfMultiplo key={companyId + JSON.stringify([filtri, intervallo])} tipo="rendiconti" righe={tab.ordina(filtrati).filter(r => r.stato !== "annullato").map(r => ({
+                id: r.id, label: [fmtSafeDate(r.data, "dd/MM/yyyy"), "N. " + r.numero, r.commessa_nome, r.committente_nome, r.stato].join(" · "),
+              }))} />}
               <div role="group" aria-label={tr("Dividi i rendiconti")} className="ml-auto flex max-w-full gap-1 overflow-x-auto rounded-lg p-0.5 [scrollbar-width:none] max-sm:ml-0">
                 {([["elenco", tr("Elenco")], ["committenti", tr("Per committente")], ["dafatturare", tr("Da fatturare")]] as const).map(([id, etichetta]) => (
                   <button key={id} type="button" aria-pressed={vista === id} onClick={() => setVista(id)}

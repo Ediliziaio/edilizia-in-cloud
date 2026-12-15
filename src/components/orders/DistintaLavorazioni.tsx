@@ -224,6 +224,7 @@ interface Props {
   onRinomina: (id: string, nome: string) => void;
   onElimina: (id: string) => void;
   /** Elimina la fase con i controlli del gestionale, dopo la conferma. */
+  onEliminaFasi?: (ids: string[]) => Promise<unknown>;
   onEliminaFase?: (id: string) => Promise<unknown>;
   onRiordina: (ids: string[]) => void;
   /** I giorni di lavoro del cantiere, per mettere le righe in fila. */
@@ -243,7 +244,7 @@ type Elemento =
 
 export function DistintaLavorazioni({
   orderId, fasi, sottofasiDi, voci, economiaDi, consuntivoSenzaFase = 0, onCostiSenzaFase, apriSottofase, onSottofaseAperta, chiSottofasi, onAggiungiChi, onTogliChi, iva, chiDi, squadre, persone, ditte, puoSquadre, vedeVenduto, vedeCosti, vedeMargini, puoModificare, oggi,
-  onAssegna, assegnaInCorso, onSegna, onSegnaTutte, onAvanza, onPianifica, onPianificaTutte, onDateFase, onDalleVoci, onAggiungi, onAggiungiTante, onAvanzaTante, onSalvaVoce, onRisorse, onParallelo, onRinomina, onElimina, onEliminaFase, onRiordina, lavorativo, onApriScheda, onOrganizza, renderOrganizza, soloOrganizza,
+  onAssegna, assegnaInCorso, onSegna, onSegnaTutte, onAvanza, onPianifica, onPianificaTutte, onDateFase, onDalleVoci, onAggiungi, onAggiungiTante, onAvanzaTante, onSalvaVoce, onRisorse, onParallelo, onRinomina, onElimina, onEliminaFasi, onEliminaFase, onRiordina, lavorativo, onApriScheda, onOrganizza, renderOrganizza, soloOrganizza,
 }: Props) {
   const tr = useT();
   // Il consuntivo si legge già sotto il nome della fase: in colonna è spento di serie, perché
@@ -282,6 +283,7 @@ export function DistintaLavorazioni({
   }, [nuovaIn]);
   const [nuova, setNuova] = useState("");
   const [daEliminare, setDaEliminare] = useState<RigaDistinta | null>(null);
+  const [blocco, setBlocco] = useState<FaseTabella[]>([]);
   const [faseDaEliminare, setFaseDaEliminare] = useState<FaseTabella | null>(null);
   const [eliminandoFase, setEliminandoFase] = useState(false);
   const [divisione, setDivisione] = useState<string | null>(null);
@@ -745,6 +747,13 @@ export function DistintaLavorazioni({
       </nav>
       <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
       <div className="flex flex-wrap items-center gap-2 border-b p-2.5">
+        {puoModificare && onEliminaFasi && fasi.length > 0 && !filtrando && (
+          <label className="flex items-center gap-2 text-xs">
+            <Checkbox checked={fasi.every(f => scelteFasi.has(f.id)) ? true : scelteFasi.size ? "indeterminate" : false}
+              onCheckedChange={v => { azzeraScelte(); setFaseId(null); if (v) setScelteFasi(new Set(fasi.map(f => f.id))); }} />
+            {tr("Seleziona tutto")} · {tr("Fasi")} ({fasi.length})
+          </label>
+        )}
         <div className="relative min-w-[min(100%,12rem)] flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" aria-hidden="true" />
           <Input value={testo} onChange={(e) => setTesto(e.target.value)} placeholder={tr("Cerca voce o codice…")} aria-label={tr("Cerca nella distinta")} className="h-9 pl-8 pr-8" />
@@ -811,6 +820,9 @@ export function DistintaLavorazioni({
       {inSelezione && (
         <div role="group" aria-label={tr("Azioni sulle righe scelte")} className="sticky bottom-3 z-20 mx-auto flex w-fit max-w-full flex-wrap items-center gap-1.5 rounded-lg bg-foreground px-3 py-1.5 text-xs text-background shadow-lg">
           <span className="font-medium">{[scelteFasi.size ? tr(scelteFasi.size === 1 ? "{n} fase" : "{n} fasi", { n: scelteFasi.size }) : null, scelteRighe.size ? tr(scelteRighe.size === 1 ? "{n} voce" : "{n} voci", { n: scelteRighe.size }) : null].filter(Boolean).join(", ")}</span>
+          {puoModificare && onEliminaFasi && scelteFasi.size > 0 && !scelteRighe.size &&
+            <Button type="button" size="sm" variant="destructive" className="h-6 text-xs"
+              onClick={() => setBlocco(fasi.filter(f => scelteFasi.has(f.id)))}>{tr("Elimina selezionate")}</Button>}
           {(scelteFasi.size > 0 || (onOrganizza && scelteRighe.size > 0)) && <Button type="button" size="sm" variant="secondary" className="h-6 gap-1 text-xs" onClick={() => apriAssegnazione([...scelteFasi, ...(onOrganizza ? scelteRighe : [])])}><Users className="h-3 w-3" aria-hidden="true" />{tr("Assegna")}</Button>}
           {scelteRighe.size > 0 && <>
             {conSottofase.length < righeScelte.length && <span className="text-amber-300">{tr("{n} senza sottofase", { n: righeScelte.length - conSottofase.length })}</span>}
@@ -869,6 +881,34 @@ export function DistintaLavorazioni({
         onAssegna={(s, fatto) => onAssegna({ fasi: assegnaA ?? [], ...s }, () => { fatto(); setAssegnaA(null); setScelteFasi(new Set()); })}
       />
 
+      <AlertDialog open={blocco.length > 0} onOpenChange={(aperto) => { if (!aperto && !eliminandoFase) setBlocco([]); }}>
+        <AlertDialogContent onEscapeKeyDown={(e) => { if (eliminandoFase) e.preventDefault(); }}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("Elimina selezionate") + " · " + blocco.length}</AlertDialogTitle>
+            <AlertDialogDescription className="max-h-[45dvh] overflow-auto">
+              {tr("Eliminare la fase «{fase}»? Persone, ditte e materiali restano nella commessa, senza fase. Con la fase se ne vanno anche le sue sottofasi, le voci previste (e con loro il previsto della ditta calcolato dalle voci), la validazione dei materiali, le squadre e le note.", { fase: blocco.map(f => f.name).join(" · ") })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={eliminandoFase}>{tr("Annulla")}</AlertDialogCancel>
+            <AlertDialogAction disabled={eliminandoFase} className="bg-rose-600 hover:bg-rose-700" onClick={async (e) => {
+              e.preventDefault();
+              if (!blocco.length || !onEliminaFasi || eliminandoFase || !puoModificare) return;
+              setEliminandoFase(true);
+              try {
+                await onEliminaFasi(blocco.map(f => f.id));
+                azzeraScelte();
+                setFaseId(null);
+                setBlocco([]);
+              } catch {
+                // La mutazione mostra il motivo del rifiuto; la conferma resta aperta per riprovare.
+              } finally {
+                setEliminandoFase(false);
+              }
+            }}>{tr(eliminandoFase ? "Eliminazione…" : "Elimina")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={!!faseDaEliminare} onOpenChange={(aperto) => { if (!aperto && !eliminandoFase) setFaseDaEliminare(null); }}>
         <AlertDialogContent onEscapeKeyDown={(e) => { if (eliminandoFase) e.preventDefault(); }}>
           <AlertDialogHeader>

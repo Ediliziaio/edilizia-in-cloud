@@ -1,3 +1,4 @@
+import { PdfMultiplo } from "@/components/orders/PdfMultiplo";
 import { documentSearchErrors, prepareDocumentSearchFields } from "@/lib/search/documentTextSearch";
 import { AzioniRapportino } from "@/components/orders/AzioniRapportino";
 import { BarraApprovazioneMultipla } from "@/components/orders/BarraApprovazioneMultipla";
@@ -383,6 +384,10 @@ function Pagina({ companyId }: { companyId?: string }) {
         </>}
       />
 
+      {!isError && !isLoading && <PdfMultiplo key={companyId + chiaveFiltri} tipo="rapportini" righe={filtrate.filter(r => ["inviato", "approvato"].includes(statoDi(r))).map(r => ({
+        id: r.id, label: [giornoBreve(r.data_lavoro), nomeCantiere(r), personeDi(r).map(p => p.nome).join(", "), statoDi(r)].filter(Boolean).join(" · "),
+        pdf_url: (r as RapportinoCompleto).pdf_url,
+      }))} />}
       {intervallo && !isError && !isLoading && isMobile && <RapportiPeriodoDialog key={companyId} companyId={companyId} mese={periodo === "mese" ? mese : periodoLabel} righe={filtrate as RapportinoCompleto[]} conDatiEconomici={canViewCosts} />}
       {!intervallo ? <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{t("Scegli una data iniziale e una finale valide. La data finale deve essere uguale o successiva a quella iniziale.")}</p> : isError ? (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">

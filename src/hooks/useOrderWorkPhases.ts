@@ -538,6 +538,19 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
     onError: (e: unknown) => { invalidate(); onError(e); },
   });
 
+  const deletePhases = useMutation({
+    mutationFn: async (ids: string[]) => {
+      if (!companyId || !orderId || !ids.length) throw new Error("Selezione non valida");
+      const { data, error } = await db.rpc("elimina_fasi_selezionate", {
+        p_azienda: companyId, p_commessa: orderId, p_fasi: ids,
+      });
+      if (error) throw error;
+      if (data !== ids.length) throw new Error("Eliminazione non confermata");
+    },
+    onSuccess: invalidate,
+    onError,
+  });
+
   const deletePhase = useMutation({
     // ON DELETE SET NULL: le assegnazioni non vengono cancellate, tornano "Senza fase"
     // → nessun costo/margine perso.
@@ -750,7 +763,7 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
     applyTemplate,
     updatePhase,
     riordinaFasi,
-    deletePhase,
+    deletePhase, deletePhases,
     addAssignment,
     updateAssignment,
     deleteAssignment,

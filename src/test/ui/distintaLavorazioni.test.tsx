@@ -361,3 +361,16 @@ describe("Tabella delle lavorazioni", () => {
     expect(riepilogo()).toHaveTextContent("senza date sulle fasi");
   });
 });
+
+it("richiede conferma per tutte le fasi e invia una sola operazione", async () => {
+  const elimina = vi.fn().mockResolvedValue(undefined);
+  mostra({ onEliminaFasi: elimina });
+  fireEvent.click(screen.getByRole("checkbox", { name: /Seleziona tutto.*Fasi/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Elimina selezionate" }));
+  const dialog = await screen.findByRole("alertdialog");
+  expect(dialog).toHaveTextContent("Impianti");
+  expect(dialog).toHaveTextContent("Murature");
+  expect(elimina).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Elimina" }));
+  expect(elimina).toHaveBeenCalledExactlyOnceWith(["f1", "f2"]);
+});
