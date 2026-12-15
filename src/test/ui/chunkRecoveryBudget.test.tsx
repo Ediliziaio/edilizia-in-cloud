@@ -132,6 +132,18 @@ describe("budget unico del recupero chunk", () => {
     expect(next.recovery.chunkRecoveryState().count).toBe(1);
   });
 
+  it("offre subito il recupero e il click anticipa il timer senza un secondo reload", async () => {
+    const { ErrorBoundary } = await freshDocument();
+    render(<ErrorBoundary><MissingPage /></ErrorBoundary>);
+    fireEvent.click(screen.getByRole("button", { name: "Ricarica adesso" }));
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(replace).toHaveBeenCalledTimes(1);
+    const url = new URL(replace.mock.calls[0][0]);
+    expect(url.pathname).toBe("/azienda/ordini");
+    expect(url.searchParams.get("filtro")).toBe("attivi");
+    expect(url.hash).toBe("#riga");
+  });
+
   it("il click manuale dopo il limite riparte da uno anche senza storage", async () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw Error("disabled"); });
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw Error("disabled"); });

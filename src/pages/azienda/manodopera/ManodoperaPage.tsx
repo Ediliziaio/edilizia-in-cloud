@@ -6,7 +6,8 @@
  * aperta sta nell'indirizzo (?tab=operai|subappaltatori|mezzi); le schede di
  * dettaglio restano dove erano (/azienda/subappaltatori/:id, /azienda/mezzi/:id).
  */
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
+import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { HardHat, Truck, Users } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";

@@ -40,7 +40,9 @@ export function retryChunkUrl(url: string, stamp: number): string {
   return next.href;
 }
 
-export function lazyWithRetry<T extends ComponentType<unknown>>(
+// Come React.lazy, preserva le proprietà del componente, anche se obbligatorie.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function lazyWithRetry<T extends ComponentType<any>>(
   factory: () => Promise<{ default: T }>,
 ): LazyExoticComponent<T> {
   return lazy(async () => {

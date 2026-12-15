@@ -18,6 +18,7 @@ import {suggerisciCambio,sostituisci} from "@/lib/programmazione/sostituzioni";
  * La giornata viene salvata e pubblicata con le RPC esistenti. Gli incarichi
  * continuativi di «Tutti i cantieri» restano separati dalla presenza giornaliera.
  */
+import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useSensor, useSensors,
@@ -84,7 +85,7 @@ import { NuovaPersonaVeloce } from "@/components/programmazione/NuovaPersonaVelo
 import {ControlloPubblicazione} from "./ControlloPubblicazione";
 import {controlliPubblicazione} from "@/lib/programmazione/controlliPubblicazione";
 const ImportaGiornata = lazy(()=>import("./ImportaGiornata"));
-const BloccoNote = lazy(()=>import("./BloccoNote"));
+const BloccoNote = lazyWithRetry(() => import("./BloccoNote"));
 type Vista = "settimana" | "mese" | "note" | "ibrida" | "lavagna" | "giorno" | "persone" | "mappa" | "tutti_cantieri" | "periodo" | "riepilogo";
 
 function etichettaGiorno(giorno: string): string {
