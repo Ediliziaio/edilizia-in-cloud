@@ -73610,5 +73610,11 @@ const dizionario: Dizionario = {
   "Prova una correzione": "Tester une correction",
   "Revisioni dall’attivazione. Eliminando il ricordo si elimina anche la sua cronologia.": "Révisions depuis l’activation. Supprimer un souvenir efface aussi son historique.",
   "Situazione iniziale": "État initial",
+  "Risposte con memoria": "Réponses avec mémoire",
+  "Memoria utile": "Mémoire utile",
+  "Memoria non utile": "Mémoire inutile",
+  "Valutazioni esplicite sulle risposte con ricordi caricati.": "Avis explicites sur les réponses avec souvenirs chargés.",
+  "Preferenza della sessione": "Préférence de session",
+  "Scadute o inattive da 90 giorni": "Expirées ou inactives depuis 90 jours",
 };
 export default dizionario;

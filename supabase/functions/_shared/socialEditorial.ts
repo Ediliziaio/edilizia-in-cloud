@@ -18,7 +18,7 @@ export function stileAzienda(azienda: string, righe: Memoria[], now = Date.now()
     if (!azienda || r.company_id !== azienda || r.user_id !== null || !r.enabled ||
       !["marketing","direttore_marketing"].includes(r.persona_key) ||
       !["preference","avoid","decision"].includes(r.memory_type) ||
-      r.source !== "user_explicit" || (r.confidence !== null && r.confidence < 0.8) ||
+      r.source !== "user_explicit" || !((r.confidence ?? 0) >= 0.8) ||
       (r.expires_at !== null && !(Date.parse(r.expires_at) > now))) continue;
     for (const c of r.content.toLowerCase().replace(/\s+/g," ").split(/[,.;!?]| e (?=senza |non |niente |mai |evita )/)) {
       const evita = r.memory_type === "avoid" || /\b(non|senza|mai|evita|evitare|niente|no)\b/.test(c);

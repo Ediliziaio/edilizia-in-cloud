@@ -25,7 +25,7 @@ import { createElement, useMemo, useState, useEffect, useRef, useCallback } from
 import { useSearchParams } from "react-router-dom";
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { preferenzaRipetuta } from "../../../../supabase/functions/_shared/memorySelection";
+import { correzioni, esitiMemoria, preferenzaRipetuta } from "../../../../supabase/functions/_shared/memorySelection";
 import { useAuth } from "@/contexts/AuthContext";
 import { useDebounce } from "@/hooks/useDebounce";
 import { isDemoCompanyId } from "@/lib/constants/demoCompany";
@@ -211,6 +211,8 @@ interface SessionRow {
 }
 
 interface MessageRow {
+  richiamati?: string | null;
+  giudizio?: string | null;
   id: string;
   role: "user" | "assistant" | "tool" | "system";
   content: string;
@@ -560,8 +562,8 @@ export default function AIPersonasSessionsTab() {
     staleTime: 30000,
     queryFn: async (): Promise<MessageRow[]> => {
       const { data, error } = await supabase
-        .from("ai_persona_messages")
-        .select("id, role, content, cost_billed_eur, tokens_in, tokens_out, model_used, created_at")
+        .from("ai_persona_messages" as never)
+        .select("id, role, content, cost_billed_eur, tokens_in, tokens_out, model_used, created_at, richiamati:metadata->>persona_memory_count, giudizio:metadata->>memory_helpful")
         .eq("session_id", openSessionId)
         .order("created_at", { ascending: true });
       if (error) throw error;
@@ -632,7 +634,9 @@ export default function AIPersonasSessionsTab() {
   }, [knownPersonaKeys, openSession, personaByKey]);
 
   const messagesForOpenSession = isDemoSession(openSession) ? demoOpenMessages : openMessages;
-  const suggerimento = useMemo(() => preferenzaRipetuta(messagesForOpenSession), [messagesForOpenSession]);
+  const regole = useMemo(()=>[...correzioni(messagesForOpenSession).values()], [messagesForOpenSession]);
+  const esiti = useMemo(()=>esitiMemoria(messagesForOpenSession), [messagesForOpenSession]);
+  const suggerimento = regole.at(-1) ?? preferenzaRipetuta(messagesForOpenSession);
   const [ignorata, ignora] = useState<string | null>(null);
   const messagesAreLoading = isDemoSession(openSession) ? false : messagesLoading;
 
@@ -1347,9 +1351,15 @@ export default function AIPersonasSessionsTab() {
             </Button>
           </div>
 
+          {openSession && !isDemoSession(openSession) && esiti.risposte>0 &&
+            <div className="border-b p-3 text-sm">
+              <strong>{t("Risposte con memoria")} · {esiti.risposte}</strong>
+              <p>{t("Memoria utile")} · {esiti.utili} — {t("Memoria non utile")} · {esiti.inutili}</p>
+              <p className="text-muted-foreground">{t("Valutazioni esplicite sulle risposte con ricordi caricati.")}</p>
+            </div>}
           {openSession && !isDemoSession(openSession) && ignorata !== openSession.id && suggerimento &&
             <div className="border-b bg-muted/40 p-3 text-sm">
-              <strong>{t("Preferenza ripetuta nella conversazione")}</strong>
+              <strong>{regole.length?t("Preferenza della sessione"):t("Preferenza ripetuta nella conversazione")}</strong>
               <p>{suggerimento}</p>
               <Button size="sm" onClick={() => setPromoteState({sessionId:openSession.id, personaKey:openSession.persona_key,
                 sourceMessageId:null, memoryType:"preference",content:suggerimento})}>{t("Rivedi e salva")}</Button>

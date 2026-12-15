@@ -1,4 +1,4 @@
-import { selezionaRicordi } from "../../../supabase/functions/_shared/memorySelection";
+import { correzioni, selezionaRicordi } from "../../../supabase/functions/_shared/memorySelection";
 
 export interface PreviewRow {
   id: string;
@@ -22,14 +22,14 @@ export function previewMemory<T extends PreviewRow>(
 ) {
   const relevant = rows.filter(r => company && user && persona && r.company_id === company &&
     (r.user_id === null || r.user_id === user) && !r.isDemoPreview &&
-    !["demo_preview", "demo_coverage", "demo_fallback"].includes(r.source ?? "") &&
+    !r.source?.startsWith("demo_") &&
     (r.persona_key === persona || (r.shared_with_assistants && r.source === "user_explicit" && r.memory_type === "preference")));
   const eligible = relevant.filter(r => r.enabled && (r.confidence ?? 0) >= 0.5 &&
     (!r.expires_at || Date.parse(r.expires_at) > now))
     .sort((a,b) => Date.parse(b.created_at) - Date.parse(a.created_at) ||
       (b.confidence ?? 0) - (a.confidence ?? 0) || a.id.localeCompare(b.id));
   const candidates = eligible.slice(0,20);
-  const selected = selezionaRicordi(candidates.map(r => ({...r, source:r.source ?? undefined})), question);
+  const selected = selezionaRicordi(candidates.map(r => ({...r, source:r.source ?? undefined})), question, correzioni([{role:"user",content:question}]));
   return { selected, eligible: eligible.length, excluded: relevant.length - eligible.length };
 }
 
