@@ -22,7 +22,7 @@ create publication supabase_realtime;
 create function auth.uid() returns uuid language sql as $$select current_setting('mock.actor')::uuid$$;
 create function public.utente_bloccato() returns boolean language sql as $$select false$$;
 create function public.get_user_company_id(uuid) returns uuid language sql as $$select $1$$;
-create function public.has_role(uuid,public.app_role) returns boolean language sql as $$select right($1::text,1) in ('1','2')$$;
+create function public.e_amministratore_di(uuid) returns boolean language sql as $$select auth.uid()=$1 and right($1::text,1) in ('1','2')$$;
 create function public.has_permission(uuid,text) returns boolean language sql as $$select false$$;
 create function public.admin_ha_uno_di(text[]) returns boolean language sql as $$select right(auth.uid()::text,1) in ('3','4')$$;
 create function public.admin_azienda_consentita(uuid) returns boolean language sql as $$select right($1::text,1)='1'$$;
