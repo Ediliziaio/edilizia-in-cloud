@@ -1,3 +1,4 @@
+import { planBlock } from "../_shared/freePlan.ts";
 // 07/12/2026: le righe delle fatture ricevute portano il loro tipo (_shared/tipoRigaFattura.ts; falsi positivi corretti in serata).
 // Adattatori dei provider in _shared/billingAdapter.ts (anche Zucchetti Digital Hub, 23/10/2026).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -38,6 +39,8 @@ Deno.serve(async (req) => {
 
     // Verifica ownership: l'utente deve appartenere all'azienda della fattura (SEC-013)
     if (!await canAccessCompany(supabaseAdmin, userId, invoice.company_id)) return json({ error: "Non autorizzato" }, 403);
+    const blocked = await planBlock(supabaseAdmin, invoice.company_id, "sdi_live");
+    if (blocked) return json(blocked, 403);
 
     if (preferredProvider && invoice.external_provider && preferredProvider !== invoice.external_provider) {
       return json({ error: "Lo stato va verificato con il provider di questa fattura." }, 400);

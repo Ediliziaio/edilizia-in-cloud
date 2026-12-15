@@ -1,3 +1,4 @@
+import { planBlock } from "../_shared/freePlan.ts";
 // sdi-onboarding — registra il cedente (P.IVA azienda) sul provider openapi.it
 // (POST /IT-configurations) e traccia lo stato in sdi_cedente_config.
 //
@@ -47,6 +48,8 @@ Deno.serve(async (req) => {
       return json({ error: "Accesso negato a questa azienda" }, 403);
     }
 
+    const blocked = await planBlock(supabase, company_id, "sdi_live");
+    if (blocked) return json(blocked, 403);
     // Dati anagrafici azienda
     const { data: azienda } = await supabase.from("anagrafica_azienda")
       .select("partita_iva, ragione_sociale, pec, email").eq("company_id", company_id).single();

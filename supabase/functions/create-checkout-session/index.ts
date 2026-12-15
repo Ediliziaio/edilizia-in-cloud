@@ -1,3 +1,4 @@
+import { FREE_PLAN_ID, freeUpgradeSlugs, isNativeFree } from "../../../shared/freemium.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 import { getCorsHeaders } from "../_shared/headers.ts";
@@ -848,7 +849,7 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
     // che gli è stato assegnato e solo se non ha già un abbonamento Stripe in corso.
     const { plan_id, billing_period, promo_code } = body;
 
-    if (!plan_id) {
+    if (!plan_id || plan_id === FREE_PLAN_ID) {
       return new Response(JSON.stringify({ error: "plan_id è obbligatorio" }), {
         status: 400,
         headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
@@ -898,7 +899,7 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
           headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
         });
       }
-      if (company.subscription_plan_id !== plan_id) {
+      if (company.subscription_plan_id !== plan_id && !isNativeFree(company)) {
         return new Response(JSON.stringify({ error: "Puoi attivare solo il piano assegnato alla tua azienda" }), {
           status: 403,
           headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
@@ -916,7 +917,7 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
     const priceField = billing_period === "yearly" ? "stripe_price_yearly_id" : "stripe_price_monthly_id";
     const { data: plan, error: planError } = await supabaseAdmin
       .from("subscription_plans")
-      .select(`id, name, trial_days, price_monthly, price_yearly, ${priceField}`)
+      .select(`id, name, slug, produttore_id, is_active, trial_days, price_monthly, price_yearly, ${priceField}`)
       .eq("id", plan_id)
       .single();
 
@@ -931,6 +932,12 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
     // Un piano senza prezzo su Stripe (per esempio quello riservato a una sola
     // azienda) si paga col suo importo passato in linea, come fa public-checkout.
     const importoPiano = Number((plan as Record<string, unknown>)[billing_period === "yearly" ? "price_yearly" : "price_monthly"] ?? 0);
+    const fromFree = isNativeFree(company);
+    if (fromFree && (!stripeSecretKey.startsWith("sk_test_") || !plan.is_active || plan.produttore_id ||
+      !freeUpgradeSlugs.includes(plan.slug) || !stripePriceId || !(importoPiano > 0) || promo_code ||
+      !["monthly","yearly"].includes(billing_period) || ["active","trialing","past_due"].includes(company.stripe_subscription_status ?? ""))) {
+      return Response.json({error:"Piano non disponibile per questo upgrade di prova"},{status:403,headers:getCorsHeaders(req)});
+    }
     if (!stripePriceId && !(importoPiano > 0)) {
       return new Response(
         JSON.stringify({ error: `Nessun prezzo Stripe configurato per questo piano (${priceField}) e nessun importo nel piano` }),
@@ -1033,6 +1040,13 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
       checkoutParams["metadata[promo_code_attempted]"] = promo_code;
     }
 
+    if (fromFree) {
+      checkoutParams["metadata[type]"]="free_upgrade";
+      checkoutParams["metadata[price_id]"]=stripePriceId;
+      delete checkoutParams["subscription_data[trial_period_days]"];
+      delete checkoutParams["subscription_data[trial_end]"];
+      delete checkoutParams["allow_promotion_codes"];
+    }
     // Create Checkout Session
     const sessionRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {
       method: "POST",

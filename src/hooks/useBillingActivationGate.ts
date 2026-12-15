@@ -1,10 +1,11 @@
+import { isNativeFree } from "../../shared/freemium";
 import { useAuth } from "@/contexts/AuthContext";
 import { isDemoCompanyId } from "@/lib/constants/demoCompany";
 import { GIFTED_EXEMPT_METHODS } from "@/lib/paymentStatus";
 
 /**
  * Gate "attivazione gestionale": l'azienda NON può usare il gestionale finché
- * non ha un metodo di pagamento registrato (vale anche col piano gratuito), e
+ * non ha un metodo di pagamento registrato (salvo piano Free nativo), e
  * resta fuori se l'abbonamento è scaduto o cancellato.
  *
  * I dati di fatturazione (ragione sociale, P.IVA, indirizzo legale) servono lo
@@ -87,7 +88,7 @@ export function statoAttivazione(
   const trialEndsAtMs = trialEndsRaw ? Date.parse(String(trialEndsRaw)) : NaN;
   const isActiveTrial = status === "trial" && (!Number.isFinite(trialEndsAtMs) || trialEndsAtMs > Date.now());
 
-  const exempt = !company || isDemoCompany || isGifted || roleExempt || isActiveTrial;
+  const exempt = !company || isDemoCompany || isGifted || roleExempt || isActiveTrial || (status === "free" && isNativeFree(company));
 
   // Lockout duro: abbonamento scaduto/cancellato (chi non paga più) → blocco totale
   // finché non rinnova. Le esenzioni (demo/comped/super_admin) valgono anche qui.

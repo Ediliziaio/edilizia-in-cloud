@@ -1,3 +1,5 @@
+import { FreeUpgrade } from "@/components/billing/FreeUpgrade";
+import { isNativeFree } from "../../../../shared/freemium";
 import { ComuneAutocomplete } from "@/components/shared/ComuneAutocomplete";
 import { sedeFiscale } from "../../../../supabase/functions/_shared/sedeFiscale";
 import { useState, useRef } from "react";
@@ -617,7 +619,7 @@ export default function ImpostazioniFatturazione() {
         {/* TAB: FATTURAZIONE ELETTRONICA                         */}
         {/* ═══════════════════════════════════════════════════════ */}
         <TabsContent value="elettronica" className="space-y-4 mt-4">
-          <FatturaElettronicaPassi
+          {isNativeFree(effectiveCompany) ? <FreeUpgrade feature="sdi_live" /> : <FatturaElettronicaPassi
             demo={isDemoCompanyId(companyId)}
             datiPerAttivare={datiBastanoPerAttivare(azienda as unknown as Record<string, unknown> | null | undefined)}
             anagraficaDaSalvare={["partita_iva", "ragione_sociale", "pec", "email"].some((k) => k in form)}
@@ -630,7 +632,7 @@ export default function ImpostazioniFatturazione() {
             controllando={controllaRicevuteMutation.isPending}
             conservazioneAderitoIl={current.conservazione_ade_aderito_il}
             onConservazioneAderitoIl={(valore) => updateField("conservazione_ade_aderito_il", valore)}
-          />
+          />}
 
         </TabsContent>
 
