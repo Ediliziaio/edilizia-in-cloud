@@ -1,3 +1,4 @@
+import { generaPdfChat } from "./pdfChat.ts";
 import { nomiComputi, righeComputo } from "./modelliVendita.mjs";
 import { type KeyCtx, num, str, type ToolDef, ToolError } from "./lib.ts";
 import { clienteUtente, URL_APP } from "./aziendaTools.ts";
@@ -37,7 +38,7 @@ function disponibile(ctx: KeyCtx, i: Intervento) {
 export function interventoNegato(ctx: KeyCtx, nome: string, chiave: unknown) {
   if (
     nome !== "crea_preventivo_intervento" &&
-    nome !== "cerca_preventivi_intervento"
+    nome !== "pdf_preventivo_chat" && nome !== "cerca_preventivi_intervento"
   ) return null;
   const modello = edizioni.find((i) => i.chiave === chiave);
   return modello && disponibile(ctx, modello)
@@ -68,6 +69,36 @@ const normalizzaModello = (s: string) =>
 const idModello = { type: "string", format: "uuid" };
 
 export const MODELLI_VENDITA_TOOLS: ToolDef[] = [
+  {
+    name: "pdf_preventivo_chat",
+    scope: "quotes:read",
+    description:
+      "Genera in chat una copia PDF del modello salvato del progetto, senza emettere o inviare. Usa la chiave di catalogo_modelli_vendita e progetto_id. Per FV esegui prima documento_fotovoltaico se manca il calcolo. Mostra il link temporaneo. Usa incorpora solo per client MCP con supporto ai file binari.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        chiave: testoModello,
+        progetto_id: idModello,
+        incorpora: { type: "boolean" },
+      },
+      required: ["chiave", "progetto_id"],
+      additionalProperties: false,
+    },
+    handler: async (admin, ctx, a) => {
+      const i = edizioni.find((m) => m.chiave === a.chiave);
+      if (!i || !disponibile(ctx, i)) {
+        throw new ToolError("Modello non disponibile.");
+      }
+      return generaPdfChat(
+        admin,
+        ctx,
+        i,
+        prefissiModelli[i.modulo],
+        String(a.progetto_id),
+        a.incorpora === true,
+      );
+    },
+  },
   {
     name: "catalogo_modelli_vendita",
     scope: "quotes:read",
@@ -233,7 +264,7 @@ export const MODELLI_VENDITA_TOOLS: ToolDef[] = [
         apri: URL_APP + "/azienda/" + i.modulo + "/" + data.progetto_id +
           "/modifica?step=pdf",
         documento:
-          "Apri la bozza e verifica le sezioni tecniche prima di esportare il PDF dal gestionale.",
+          "Verifica i dati tecnici e usa pdf_preventivo_chat con chiave e progetto_id per la copia PDF.",
       };
     },
   },

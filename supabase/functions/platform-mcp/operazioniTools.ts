@@ -46,6 +46,43 @@ async function leggiGara(ctx: KeyCtx, id: unknown) {
 
 export const OPERAZIONI_TOOLS: ToolDef[] = [
   {
+    name: "rapportini_commessa",
+    scope: "orders:read",
+    description:
+      "Leggi i rapportini non annullati di una commessa trovata con cerca_commesse, in ordine di data. Le ore di ogni riga non sono un consuntivo del personale. Segui prossimo_offset fino alla fine.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        commessa_id: idOp,
+        offset: { type: "integer", minimum: 0 },
+      },
+      required: ["commessa_id"],
+      additionalProperties: false,
+    },
+    handler: async (_, ctx, a) => {
+      const { db, cid } = aziendaPersonale(ctx);
+      const offset = Number(a.offset ?? 0);
+      const { data, error } = await db.from("campo_rapportini")
+        .select(
+          "id,data_lavoro,stato,approvato,ore_lavorate,ore_straordinario,descrizione_lavori,lavoro_completato",
+        )
+        .eq("company_id", cid).eq("order_id", a.commessa_id).is(
+          "annullato_at",
+          null,
+        )
+        .order("data_lavoro", { ascending: false }).order("id").range(
+          offset,
+          offset + 25,
+        );
+      if (error || !data) throw new ToolError("Rapportini non disponibili.");
+      return {
+        commessa_id: a.commessa_id,
+        rapportini: data.slice(0, 25),
+        prossimo_offset: data.length > 25 ? offset + 25 : null,
+      };
+    },
+  },
+  {
     name: "dettaglio_ordine_acquisto",
     scope: "orders:read",
     description:

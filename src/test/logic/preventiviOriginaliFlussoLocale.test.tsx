@@ -195,7 +195,7 @@ describe("Flusso locale, risposte AI sintetiche e renderer originali", () => {
     expect(text).toContain("Vista frontale catalogo QA");
     expect(text).toContain("Sezione originale catalogo QA");
     expect(text).not.toContain("IMMAGINE ESCLUSA NON STAMPARE");
-    for (const content of ["Immagine del produttore", "Le informazioni da conservare", "Sistema QA dimostrativo", "Conservato integralmente", "RAL 9010", "RAL 7016", "Nero opaco QA",
+    for (const content of ["Immagine del produttore", "Scheda tecnica del produttore: Scheda QA", "Sistema QA dimostrativo", "Conservato integralmente", "RAL 9010", "RAL 7016", "Nero opaco QA",
       "Da dentro", "Da fuori", "Soggiorno", "Camera", "Verifica misure sul posto QA", "Conferma finiture QA", "Data concordata dopo il rilievo QA"])
       expect(text).toContain(content);
     const pianoPagina = pages.find(page => page.includes("Verifica misure sul posto QA"))!;

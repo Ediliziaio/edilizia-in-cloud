@@ -22,6 +22,7 @@ const SH = path.join(here, "shims");
 const nodePrefix = {
   name: "node-prefix",
   setup(build) {
+    if (chat) build.onResolve({ filter: /^\.\/pdfImageUtils$/ }, () => ({ path: path.join(SH, "pdfImageUtils.ts") }));
     const builtins = new Set(["fs", "path", "buffer", "stream", "util", "crypto", "zlib", "events", "os", "http", "https", "url", "assert", "process", "tty", "net", "string_decoder", "punycode", "querystring", "child_process", "module", "perf_hooks", "worker_threads", "async_hooks"]);
     build.onResolve({ filter: /^[a-z_/]+$/ }, (args) => {
       const base = args.path.replace(/^node:/, "");
@@ -31,23 +32,33 @@ const nodePrefix = {
   },
 };
 
+const chat = process.argv.includes("--mcp");
 await esbuild.build({
-  entryPoints: [path.join(here, "entry.tsx")],
+  entryPoints: [path.join(here, chat ? "chat.tsx" : "entry.tsx")],
   bundle: true,
+  define: chat ? { "import.meta.env": "{}" } : {},
   minify: true,
+  supported: chat ? { "template-literal": false } : {},
   format: "esm",
   platform: "node",
   target: "es2022",
   absWorkingDir: EIC,
   tsconfig: path.join(EIC, "tsconfig.app.json"),
   jsx: "automatic",
-  outfile: path.join(EIC, "supabase/functions/bgn-genera-pdf/_render.mjs"),
+  outfile: path.join(EIC, chat ? "supabase/functions/platform-mcp/renderModelli.mjs" : "supabase/functions/bgn-genera-pdf/_render.mjs"),
   alias: {
+    ...(chat ? { "@/hooks/useTermoidraulicoProgetto": path.join(SH, "chat.ts") } : {}),
+    ...(chat ? { "@/hooks/usePiscineProgetto": path.join(SH, "chat.ts") } : {}),
+    ...(chat ? { "@/hooks/usePavimentiProgetto": path.join(SH, "chat.ts") } : {}),
+    ...(chat ? { "@/hooks/useElettricoProgetto": path.join(SH, "chat.ts") } : {}),
+    ...(chat ? { "@/hooks/useClimatizzazioneProgetto": path.join(SH, "chat.ts") } : {}),
+    ...(chat ? { "@/hooks/useRistrutturazioneProgetto": path.join(SH, "chat.ts") } : {}),
+    ...(chat ? { "@/hooks/useTettiProgetto": path.join(SH, "chat.ts") } : {}),
     "@/lib/serramenti/pdfImageUtils": path.join(SH, "pdfImageUtils.ts"),
-    "@/integrations/supabase/client": path.join(SH, "supabaseClient.ts"),
+    "@/integrations/supabase/client": path.join(SH, chat ? "dbChat.ts" : "supabaseClient.ts"),
     "@/lib/pdf/votiOnline": path.join(SH, "votiOnline.ts"),
     "@/hooks/useBagniProgetto": path.join(SH, "useBagniProgetto.ts"),
-    "@/lib/storage/fileRiservati": path.join(SH, "fileRiservati.ts"),
+    "@/lib/storage/fileRiservati": path.join(SH, chat ? "fileChat.ts" : "fileRiservati.ts"),
   },
   banner: {
     // Nomi lunghi e unici: la minificazione genera nomi corti (_B, a, …) e

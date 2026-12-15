@@ -41,7 +41,7 @@ async function funzioneInterna(nome: string, corpo: Record<string, unknown>): Pr
 }
 
 /** Chiamata col token dell'utente: la funzione applica le sue regole come se fosse nell'app. */
-async function funzioneComeUtente(ctx: KeyCtx, nome: string, corpo: Record<string, unknown>): Promise<Record<string, unknown>> {
+export async function funzioneComeUtente(ctx: KeyCtx, nome: string, corpo: Record<string, unknown>): Promise<Record<string, unknown>> {
   if (!ctx.tokenUtente) {
     throw new ToolError(messaggioTokenUtenteMancante(ctx));
   }
@@ -315,7 +315,7 @@ export const AZIENDA_TOOLS: ToolDef[] = [
       const modello_snapshot = await modelloFvPerBozza(db,az.id,String(args.modello));
       const {data,error}=await db.rpc("mcp_bozza_fotovoltaico",{p_company_id:az.id,p_dati:{...args,modello_snapshot}});
       if(error||!data?.progetto_id) throw new ToolError(error?.message??"Bozza non salvata");
-      return {...data, modello:"Fotovoltaico", intervento:modello_snapshot.modelId,apri:`${URL_APP}/azienda/marketing/fotovoltaico/${data.progetto_id}`,prossimo_passo:"documento_fotovoltaico"};
+      return {...data, modello:"Fotovoltaico", intervento:modello_snapshot.modelId,chiave:"fotovoltaico/"+modello_snapshot.modelId,apri:`${URL_APP}/azienda/marketing/fotovoltaico/${data.progetto_id}`,prossimo_passo:"documento_fotovoltaico"};
     },
   },
   {
@@ -340,13 +340,13 @@ export const AZIENDA_TOOLS: ToolDef[] = [
       const da=num(args.offset)??0;
       const {data,error}=await q.order("updated_at",{ascending:false}).order("id").range(da,da+25);
       if(error) throw new ToolError("Ricerca fotovoltaico non disponibile.");
-      return {progetti:data.slice(0,25).map(({pdf_vendita_url,...r})=>({...r,documento_disponibile:!!pdf_vendita_url,
+      return {progetti:data.slice(0,25).map(({pdf_vendita_url,...r})=>({...r,chiave:r.intervento?"fotovoltaico/"+r.intervento:null,documento_disponibile:!!pdf_vendita_url,
         apri:`${URL_APP}/azienda/marketing/fotovoltaico/${r.id}`})),prossimo_offset:data.length>25?da+25:null};
     },
   },
   {
     name:"documento_fotovoltaico",
-    description:"Calcola la bozza FV e prepara il documento commerciale con il modello Fotovoltaico dell'azienda. Ritorna la scheda da cui stampare in PDF, senza emettere o inviare.",
+    description:"Calcola la bozza FV e prepara il documento commerciale con il modello Fotovoltaico dell'azienda. Poi usa pdf_preventivo_chat con chiave e progetto_id. Nessun invio.",
     scope:"quotes:write",
     inputSchema:{type:"object",properties:{company:{type:"string"},progetto_id:{type:"string",format:"uuid"}},required:["progetto_id"],additionalProperties:false},
     handler:async(admin,ctx,args)=>{
@@ -451,11 +451,11 @@ export const AZIENDA_TOOLS: ToolDef[] = [
   },
   {
     name: "pdf_preventivo",
-    description: "Genera il PDF di un preventivo e restituisce un link per scaricarlo (valido 1 ora).",
+    description: "Genera il PDF classico con link valido 1 ora. Usa incorpora solo per client MCP con supporto ai file binari. Per i modelli specializzati usa pdf_preventivo_chat.",
     scope: "quotes:read",
     inputSchema: {
       type: "object",
-      properties: { company: { type: "string" }, preventivo: { type: "string", description: "UUID o numero" } },
+      properties: { incorpora: {type:"boolean"}, company: { type: "string" }, preventivo: { type: "string", description: "UUID o numero" } },
       required: ["preventivo"],
       additionalProperties: false,
     },
@@ -463,6 +463,7 @@ export const AZIENDA_TOOLS: ToolDef[] = [
       const az = await resolveCompany(admin, ctx, args);
       const p = await preventivoDa(admin, az.id, args.preventivo);
       const esito = await funzioneInterna("generate-quote-pdf", { quote_id: p.id, per_utente: ctx.created_by });
+      if(!esito.signed_url) throw new ToolError("Link del preventivo non disponibile.");
       return { preventivo: p.quote_number, cliente: p.client_name, link_pdf: esito.signed_url ?? null, valido_per: "1 ora" };
     },
   },

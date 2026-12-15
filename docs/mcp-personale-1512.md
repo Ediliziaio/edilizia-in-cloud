@@ -1,5 +1,7 @@
 # Assistenti personali e preventivi per intervento
 
+Vedi [collaudo, consegna PDF e attività residue](mcp-collaudo-1512.md).
+
 ## Accesso
 
 In Impostazioni → Integrazioni l’amministratore abilita i collegamenti del personale. Ogni utente interno abilitato apre Impostazioni → Mio profilo, copia l’indirizzo e collega il proprio account in ciascun client OAuth. Claude e ChatGPT possono coesistere. Una nuova autorizzazione dello stesso utente e client sostituisce il precedente ambito, anche se il client è usato su un’altra impresa. Le chiavi API restano amministrative.
@@ -12,7 +14,7 @@ Consulente legge. Proponi accoda le modifiche compatibili con l’esecuzione dif
 
 1. Verificare in staging le definizioni delle RPC rispetto alle migrazioni del repository. Applicare prima i due file 20291215151000 e 20291215151100. Il secondo aggiorna i consensi per accettare Proponi senza riattivare consensi revocati. Applicare poi 20291215160000 e 20291215160100 per preavvisi DDT e stato delle proposte.
 2. Applicare 20291215170000 per i moduli edili e i serramenti e 20291215170100 per le varianti FV. Quando cambiano gli editor eseguire `node scripts/build-mcp-modelli.mjs` e `node scripts/build-mcp-fv.mjs`. Verificare la parità con mcpCatalogoVendita e mcpModelliFv.
-3. Pubblicare platform-mcp con modelliVendita.mjs e modelloFv.mjs, poi il frontend. Non attivare in blocco aziende esistenti. Verificare la disponibilità degli strumenti dopo una nuova sessione OAuth.
+3. Applicare 20291215183000, pubblicare fv-genera-pdf e poi platform-mcp con modelliVendita.mjs, modelloFv.mjs e renderModelli.mjs, poi il frontend. Non attivare in blocco aziende esistenti. Verificare la disponibilità degli strumenti dopo una nuova sessione OAuth.
 4. Su due imprese di test eseguire accesso con due utenti e due client. Revocare un client personale e verificare che gli altri funzionino. Togliere una pagina durante la sessione e verificare sia elenco sia chiamata diretta. Ripetere dopo approvazione differita e con un ruolo ristretto.
 5. Provare in entrambi i client il percorso riportato sotto. Verificare che un cambio delle ipotesi o del modello avvenuto dopo il salvataggio non alteri il documento già creato.
 6. In caso di regressione sospendere i collegamenti interessati, ripristinare server e client precedenti e conservare i documenti creati. Verificare lo stato delle richieste prima di ripetere una scrittura.
@@ -24,7 +26,7 @@ Il catalogo specializzato usa SALES_AREAS e i costruttori del gestionale. La rev
 1. Cercare il modello per nome in `catalogo_modelli_vendita`. Controllare anche le offerte classiche in `modelli_preventivo`. Se più modelli corrispondono, far scegliere prima di creare. Un nome di intervento e un UUID di offerta classica non sono intercambiabili.
 2. Verificare le misure e i prezzi. Per le lavorazioni, `modelli_computo` propone 133 modelli standard e le versioni aziendali. `voci_modello_computo` usa le formule del gestionale. Chiedere le misure effettive prima di calcolare e confermare inclusioni, quantità manuali e prezzi. Le due operazioni richiedono il modulo analisi costi e i permessi di lettura sui preventivi, sui costi e sui margini. Il modello di lavoro fornisce voci e quantità, quello di vendita definisce la veste del documento. Cercare gli articoli con `lista_listino` e usare `carica_voce_listino` per l’inserimento richiesto e autorizzato. Passare `famiglia_id` per conservare il collegamento. Il fotovoltaico usa il proprio catalogo tecnico.
 3. Per esempio, per una trasformazione vasca in doccia, usare `crea_preventivo_intervento` con `bagni/vasca-doccia`. Confermare cliente, cantiere, IVA, quantità e prezzi netti. Gli otto computi edili partono senza detrazioni. I serramenti richiedono anche tipologia, pezzi interi, larghezza e altezza in millimetri. Per un intervento su impianto FV esistente indicare anche potenza e pannelli totali dopo i lavori. La manutenzione può contenere solo servizi.
-4. Verificare il modello salvato e il link alla sezione PDF. Per le bozze esistenti usare `cerca_preventivi_intervento` con la stessa chiave. Il link richiede accesso al gestionale. Controllare misure, condizioni e parti tecniche prima dell’esportazione. Le copie personalizzate rimaste solo nel browser non sono disponibili al server.
+4. Verificare il modello salvato e chiamare `pdf_preventivo_chat` con chiave e progetto_id. Il link alla scheda è distinto dal PDF. Per le bozze esistenti usare `cerca_preventivi_intervento` con la stessa chiave. Il link richiede accesso al gestionale. Controllare misure, condizioni e parti tecniche prima dell’esportazione. Le copie personalizzate rimaste solo nel browser non sono disponibili al server.
 5. In staging provare una personalizzazione sincronizzata e una non valida. Nel secondo caso la creazione deve fermarsi. Riprovare dopo aver tolto il modulo, anche con lo stesso identificativo della richiesta precedente.
 
 ## Prove funzionali

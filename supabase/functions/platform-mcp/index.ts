@@ -35,6 +35,7 @@ import {
 } from "./lib.ts";
 import { SILVIO_TOOLS } from "./silvioTools.ts";
 import { PLATFORM_TOOLS, ISTRUZIONI_PIATTAFORMA } from "./platformTools.ts";
+import { rispostaPdf, incorporaClassico } from "./pdfChat.ts";
 import { COMPUTI_MCP, MODELLI_VENDITA_TOOLS, interventoNegato } from "./modelliTools.ts";
 import { OPERAZIONI_TOOLS } from "./operazioniTools.ts";
 import { clienteUtente, AZIENDA_TOOLS, PONTE_SILVIO_TOOLS, ALTRI_TOOLS, COMPLETI_TOOLS } from "./aziendaTools.ts";
@@ -66,9 +67,9 @@ Distingui modello classico e intervento specialistico, chiedi quale se ambiguo. 
 Per ogni intervento usa chiave e strumento indicati, chiedi le misure e i prezzi mancanti, mostra il riepilogo prima di creare.
 Per i modelli delle lavorazioni consulta modelli_computo e voci_modello_computo. Chiedi le dimensioni effettive e conferma i prezzi, anche quando sono presenti nella versione salvata.
 Cerca i prodotti in lista_listino e conserva famiglia_id. Se l'utente vuole aggiungere un prodotto mancante usa carica_voce_listino solo con permesso e prezzo confermato.
-Per le bozze esistenti usa cerca_preventivi_intervento. Il link alla scheda non equivale a un PDF già generato.
+Per le bozze esistenti usa cerca_preventivi_intervento. Genera il PDF con pdf_preventivo_chat (chiave e progetto_id), mostra direttamente il link temporaneo e specifica che è una copia. Non sostituire il PDF con la scheda.
 Per il modello Fotovoltaico usa catalogo_fotovoltaico → crea_componente_fotovoltaico se richiesto →
-crea_preventivo_fotovoltaico → documento_fotovoltaico. Per riprendere una bozza usa cerca_progetto_fotovoltaico. Mai ripiegare sul generico. Chiedi i dati mancanti.
+crea_preventivo_fotovoltaico → documento_fotovoltaico → pdf_preventivo_chat. Per riprendere una bozza usa cerca_progetto_fotovoltaico. Mai ripiegare sul generico. Chiedi i dati mancanti.
 Per il classico scegli modello_id da modelli_preventivo e conserva famiglia_id per ogni voce del listino.
 Preventivi: proponi_voci_preventivo (prezzi dal listino dell'azienda) → mostra le voci → crea_preventivo → pdf_preventivo
 → invia_preventivo_in_firma solo con conferma. Per portare in Edilizia in Cloud una planimetria o un computo allegati in chat:
@@ -117,16 +118,28 @@ const TOOLS_MANUALI: ToolDef[] = [
   },
   {
     name: "guida_piattaforma",
-    description: "Spiega come usare questa API: convenzioni, ambiti, elenco capacità. Chiamala se hai dubbi.",
+    description: "Verifica ruolo, ambito e capacità effettive di questo collegamento. Usa cerca per trovare azioni per argomento, con parametri obbligatori e modalità di esecuzione.",
     scope: null,
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
-    handler: async (_admin, ctx) => ({
-      piattaforma: "Edilizia in Cloud — gestionale per imprese edili italiane",
-      chiave: { nome: ctx.name, ambito: ctx.company_id ? "azienda singola" : "piattaforma (area superadmin, tutte le aziende)", scopes: ctx.scopes },
-      convenzioni: istruzioniPer(ctx),
-      livello: ctx.livello,
-      tool_disponibili: TOOLS.filter((t) => visibile(ctx, t)).map((t) => t.name),
-    }),
+    inputSchema: { type: "object", properties: {cerca:{type:"string",minLength:1,maxLength:100}}, additionalProperties: false },
+    handler: async (_admin, ctx,args) => {
+      const parole=str(args.cerca)?.toLowerCase().split(/\s+/).filter(Boolean);
+      const strumenti=TOOLS.filter(t=>visibile(ctx,t));
+      const risultati=parole?.length ? strumenti.filter(t=>parole.every(p=>
+        (t.name+" "+t.description).toLowerCase().includes(p))) : [];
+      return {
+        piattaforma: "Edilizia in Cloud — gestionale per imprese edili italiane",
+        chiave: { nome: ctx.name, ambito: ctx.company_id ? "azienda singola" : "piattaforma (area superadmin, tutte le aziende)", scopes: ctx.scopes },
+        convenzioni: istruzioniPer(ctx),
+        livello: ctx.livello,
+        azienda_id:ctx.company_id,
+        ruolo:ctx.ambito==="piattaforma"?"super_admin":ctx.attore?.ruolo,
+        tool_disponibili: strumenti.map(t=>t.name),
+        ...(parole?.length?{totale:risultati.length,azioni:risultati.slice(0,20).map(t=>({
+          nome:t.name,descrizione:t.description,obbligatori:toolToMcp(t).inputSchema.required??[],
+          modalita:!t.scope||t.scope.endsWith(":read")?"lettura":ctx.livello==="proponi"?"proposta":"scrittura",
+        }))}:{}),
+      };
+    },
   },
   {
     name: "lista_aziende",
@@ -1253,7 +1266,9 @@ Deno.serve(async (req) => {
 
         const result = await tool.handler(admin, ctx, args);
         assertToolSucceeded(result);
-        const response: Json = { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+        const response: Json = (tool.name === "pdf_preventivo_chat" || tool.name === "pdf_preventivo") && (result as Json)?.link_pdf
+          ? rispostaPdf(tool.name==="pdf_preventivo" && args.incorpora===true ? await incorporaClassico(result as Json) : result as Json)
+          : { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
         await complete(response);
         await log(200, typeof (result as Json)?.company_id === "string" ? (result as Json).company_id as string : null);
         const { data: primoUso } = await admin.from(ctx.kind === "oauth" ? "mcp_oauth_grants" : "api_keys")

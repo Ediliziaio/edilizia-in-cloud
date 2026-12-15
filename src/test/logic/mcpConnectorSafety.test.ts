@@ -18,7 +18,7 @@ const COMPANY = "10000000-0000-4000-8000-000000000001";
 const ACTOR = "20000000-0000-4000-8000-000000000002";
 const ENTITY = "30000000-0000-4000-8000-000000000003";
 const REQUEST = "40000000-0000-4000-8000-000000000004";
-const source = ["protocol.ts", "permessiStrumenti.ts", "lib.ts", "silvioTools.ts", "aziendaTools.ts", "operazioniTools.ts", "modelliTools.ts", "platformTools.ts", "assistenzaTools.ts", "automazioniTools.ts", "crmAvanzatoTools.ts", "marketingVenditaTools.ts", "index.ts"].map(file =>
+const source = ["protocol.ts", "permessiStrumenti.ts", "lib.ts", "silvioTools.ts", "aziendaTools.ts", "operazioniTools.ts", "pdfChat.ts", "modelliTools.ts", "platformTools.ts", "assistenzaTools.ts", "automazioniTools.ts", "crmAvanzatoTools.ts", "marketingVenditaTools.ts", "index.ts"].map(file =>
   readFileSync(resolve("supabase/functions/platform-mcp", file), "utf8")
     .replace(/^import\s[\s\S]*?from\s+["'][^"']+["'];\s*/gm, "")
     .replace(/\bexport\s+/g, "")
@@ -43,6 +43,10 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
     silvio_outbound_messages: [{ id: ENTITY, company_id: COMPANY, status: "queued", canale: "email" }],
   };
   const admin = {
+    storage:{from:(bucket:string)=>({
+      upload:async(path:string)=>{calls.push({name:"upload",args:{bucket,path}});return {error:null};},
+      createSignedUrl:async(path:string,seconds:number)=>({data:{signedUrl:"https://example.test/storage/v1/object/sign/"+bucket+"/"+path+"?token=test"+seconds}})
+    })},
     auth: {
       getUser: async (): Promise<{ data: { user: { id: string } }; error: null }> => ({ data: { user: { id: ACTOR } }, error: null }),
       admin: { getUserById: async (): Promise<{ data: { user: { id: string; email: string } }; error: null }> => ({ data: { user: { id: ACTOR, email: "titolare@example.test" } }, error: null }) },
@@ -121,7 +125,19 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
     calcolaQuantita: () => ({}),
     // Gli import si tolgono: la funzione vera si passa qui (dal #290 la chiamano index, silvioTools e aziendaTools).
     assertCommercialServiceSurface,
-    fetch: () => { throw new Error("Network calls are forbidden in this test"); },
+    fvSchedeFirma:async()=>[],btoa,
+    fotovoltaicoPdfOriginale:async()=>{
+      if(rows.cambia)rows.fv_progetti[0].numero="altra revisione";
+      return new TextEncoder().encode("%PDF-test");
+    },
+    AbortSignal,
+    fetch: async (url:string|URL,opts:RequestInit) => {
+      if(url instanceof URL && url.href==="https://example.test/storage/v1/object/sign/quote-pdfs/demo.pdf?token=test")
+        return new Response("%PDF-demo",{headers:{"content-length":"9"}});
+      if(typeof url!=="string") throw new Error("URL inatteso");
+      if(url.endsWith("/generate-quote-pdf"))return Response.json({signed_url:"https://example.test/storage/v1/object/sign/quote-pdfs/demo.pdf?token=test"});
+      if(url.endsWith("/fv-genera-pdf")&&JSON.parse(String(opts.body)).solo_anteprima===true)return Response.json({html:"<p>Test</p>",documento_verificato:JSON.parse(String(opts.body)).verifica_documento===true&&!rows.simulazione});
+      throw new Error("Network calls are forbidden in this test"); },
     crypto: webcrypto, TextEncoder, TextDecoder, Request, Response, Headers, URL, atob,
     console: { error() {} },
   });
@@ -201,6 +217,50 @@ describe("Assistenti personali e modelli", () => {
   const permessiEdili={can_view_preventivi:true,can_edit_preventivi:true,can_view_marketing_opportunities:true,can_edit_marketing_opportunities:true};
   const bagno={chiave:"bagni/vasca-doccia",cliente:"Test",indirizzo:"Via Test",iva:10,confirmed:true,request_id:ENTITY,
     voci:[{descrizione:"Box",quantita:1,unita:"pz",prezzo_unitario:100}]};
+  it("incorpora anche il PDF classico usando il link firmato restituito dal generatore",async()=>{
+    const s=server({staff:permessiEdili});
+    const r=await s.call("pdf_preventivo",{preventivo:ENTITY,incorpora:true});
+    expect(r.body.result.content[2]).toMatchObject({type:"resource",resource:{mimeType:"application/pdf",blob:btoa("%PDF-demo")}});
+  });
+  it("consegna un PDF privato come risorsa o link e non salva il token nella ricevuta",async()=>{
+    for(const incorpora of [true,false]){
+      const s=server({staff:permessiEdili});
+      s.rows.fv_progetti=[progettoPdf()];
+      const r=await s.call("pdf_preventivo_chat",{chiave:"fotovoltaico/nuovo",progetto_id:ENTITY,incorpora});
+      expect(r.body.result.content[2]).toMatchObject(incorpora?{type:"resource",resource:{mimeType:"application/pdf",blob:btoa("%PDF-test")}}:{type:"resource_link",mimeType:"application/pdf"});
+      expect(r.body.result.content[1].text).toContain("token=test900");
+      expect(JSON.stringify(s.calls)).not.toContain("token=test900");
+    }
+  });
+  function progettoPdf(){
+    return {company_id:COMPANY,id:ENTITY,annullato:false,prezzo_vendita_iva_inclusa:244,modello_snapshot:{
+      version:1,capturedAt:new Date().toISOString(),companyId:COMPANY,modelId:"nuovo",template:{company_id:COMPANY,pdf_blocchi:{modulo_intervento:"nuovo"}}}};
+  }
+  it("blocca modello errato, cambio di revisione, altra impresa e importi nascosti prima del caricamento",async()=>{
+    for(const caso of ["modello","revisione","azienda","importi","simulazione"]){
+      const s=server({staff:{...permessiEdili,can_view_order_amounts:caso!=="importi"}});
+      const p=progettoPdf();
+      if(caso==="modello")p.modello_snapshot.modelId="accumulo";
+      if(caso==="revisione")s.rows.cambia=[];
+      if(caso==="simulazione")s.rows.simulazione=[];
+      if(caso==="azienda")p.company_id=ACTOR;
+      s.rows.fv_progetti=[p];
+      const r=await s.call("pdf_preventivo_chat",{chiave:"fotovoltaico/nuovo",progetto_id:ENTITY});
+      expect(r.body.result.isError,caso).toBe(true);
+      expect(s.calls.some(c=>c.name==="upload")).toBe(false);
+    }
+  });
+  it("cerca solo strumenti consentiti e filtra i rapportini per azienda e commessa",async()=>{
+    const s=server({staff:{can_view_giornale_lavori:true,can_view_orders:true}});
+    const guida=async()=>JSON.parse((await s.call("guida_piattaforma",{cerca:"rapportini"})).body.result.content[0].text);
+    expect((await guida()).azioni).toContainEqual(expect.objectContaining({nome:"rapportini_commessa",modalita:"lettura",obbligatori:["commessa_id"]}));
+    s.rows.campo_rapportini=[{id:REQUEST,company_id:COMPANY,order_id:ENTITY},{company_id:ACTOR,order_id:ENTITY},{company_id:COMPANY,order_id:ACTOR}];
+    const leggi=async()=>(await s.call("rapportini_commessa",{commessa_id:ENTITY})).body.result;
+    expect(JSON.parse((await leggi()).content[0].text).rapportini).toHaveLength(1);
+    s.rows.staff_permissions[0].can_view_giornale_lavori=false;
+    expect((await guida()).tool_disponibili).not.toContain("rapportini_commessa");
+    expect((await leggi()).isError).toBe(true);
+  });
   it("espone solo le edizioni dei moduli attivi e non sostituisce un modello mancante",async()=>{
     const s=server({staff:permessiEdili});
     const lista=JSON.parse((await s.call("catalogo_modelli_vendita")).body.result.content[0].text);
@@ -386,7 +446,7 @@ describe("MCP handler offline integration", () => {
     expect(avvio.status).toBe(401);
     expect(avvio.www).toContain('resource_metadata="https://example.test/functions/v1/platform-mcp/.well-known/oauth-protected-resource"');
     const listing = await s.post({ jsonrpc: "2.0", id: 2, method: "tools/list" }, false);
-    expect(listing.body.result.tools).toHaveLength(156); // +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
+    expect(listing.body.result.tools).toHaveLength(158); // +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
     for (const tool of listing.body.result.tools) expect(tool.securitySchemes).toEqual([{ type: "oauth2", scopes: [] }]);
     const unauth = await s.post({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "kpi_azienda" } }, false);
     expect(unauth.status).toBe(401);

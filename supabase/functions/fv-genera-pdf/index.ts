@@ -97,6 +97,7 @@ interface Payload {
    * aggiornamento del progetto, niente registro. Il wizard la chiede dopo ogni salvataggio, non a ogni tasto.
    */
   solo_anteprima?: boolean;
+  verifica_documento?: boolean;
 }
 
 type FvListinoMacroForPdf =
@@ -143,6 +144,7 @@ Deno.serve(async (req: Request) => {
     payloadProgettoId = p.progetto_id;
     payloadTipo = p.tipo ?? "vendita";
     soloAnteprima = p.solo_anteprima === true;
+    const verificaDocumento = !soloAnteprima || p.verifica_documento === true;
     if (!["vendita", "tecnico", "mobile"].includes(payloadTipo)) {
       return errorResponse("tipo non valido", 400, corsHeaders);
     }
@@ -1054,9 +1056,9 @@ Deno.serve(async (req: Request) => {
           originale={...(archivio.contenuto as TabellaNoleggio),attiva:archivio.attiva===true};
         }
         data.economia_azienda=economiaAziendaPerDocumento(prog.economia_azienda,{companyId:prog.company_id,clienteRiferimento:riferimentoClienteEconomia(prog),imponibile:Math.round(Number(prog.prezzo_vendita_iva_inclusa)/(1+data.costi.iva_perc/100)*100)/100,iva:data.costi.iva_perc/100,produzioneAnnua:Math.round(Number(prog.produzione_annua_kwh)*100)/100},originale);
-        if(!soloAnteprima&&data.economia_azienda.input.parametri.modo==="noleggio"&&(data.economia_azienda.input.parametri.tabellaNoleggio?.prova||data.economia_azienda.input.parametri.tabellaNoleggio?.soloSimulazione||data.economia_azienda.input.parametri.tabellaNoleggio?.assicurazioneDaQuotare))return errorResponse("Condizioni utilizzabili solo per simulazione o costi obbligatori da quotare: conferma l’offerta prima di emettere.",409,corsHeaders);
+        if(verificaDocumento&&data.economia_azienda.input.parametri.modo==="noleggio"&&(data.economia_azienda.input.parametri.tabellaNoleggio?.prova||data.economia_azienda.input.parametri.tabellaNoleggio?.soloSimulazione||data.economia_azienda.input.parametri.tabellaNoleggio?.assicurazioneDaQuotare))return errorResponse("Condizioni utilizzabili solo per simulazione o costi obbligatori da quotare: conferma l’offerta prima di emettere.",409,corsHeaders);
       }catch(e){
-        if(!soloAnteprima)return errorResponse(e instanceof Error?e.message:"Prospetto aziendale da confermare.",409,corsHeaders);
+        if(verificaDocumento)return errorResponse(e instanceof Error?e.message:"Prospetto aziendale da confermare.",409,corsHeaders);
         data.configurationOnly=true;
       }
     }
@@ -1064,7 +1066,7 @@ Deno.serve(async (req: Request) => {
     // ── Render HTML ────────────────────────────────────────────────────────
     const pagesCount = getFvPdfRenderedPagesCount(data);
     const html = renderFvPdfHtml(data);
-    if (soloAnteprima) return jsonResponse({ html, pages_count: pagesCount, format: "html" }, 200, corsHeaders);
+    if (soloAnteprima) return jsonResponse({ html, documento_verificato: verificaDocumento && !data.configurationOnly, pages_count: pagesCount, format: "html" }, 200, corsHeaders);
     const htmlBytes = new TextEncoder().encode(html);
 
     // ── Upload su storage ──────────────────────────────────────────────────
