@@ -342,6 +342,10 @@ const VsExcel       = lazy(() => import("@/pages/confronto/VsExcel"));
 const VsBuildertrend = lazy(() => import("@/pages/confronto/VsBuildertrend"));
 
 const isNonRetriableQueryError = (error: unknown) => {
+  // PostgREST restituisce anche oggetti semplici con messaggi tradotti.
+  // Non ripetere una query cancellata dal server o rifiutata dai permessi.
+  if (error && typeof error === "object" && "code" in error &&
+      ["57014", "42501", "PGRST301"].includes(String(error.code))) return true;
   const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
   return (
     message.includes("timeout") ||

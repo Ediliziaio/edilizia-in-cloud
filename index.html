@@ -26,23 +26,10 @@
           try {
             sessionStorage.setItem('_sw_rec_reason', reason || 'unknown');
           } catch (e) {}
-          Promise.all([
-            'serviceWorker' in navigator
-              ? navigator.serviceWorker.getRegistrations().then(function (regs) {
-                  return Promise.all(regs.map(function (r) { return r.unregister(); }));
-                })
-              : Promise.resolve(),
-            (typeof caches !== 'undefined' && caches.keys)
-              ? caches.keys().then(function (keys) {
-                  return Promise.all(keys.map(function (k) { return caches.delete(k); }));
-                })
-              : Promise.resolve()
-          ]).then(function () {
-            var url = new URL(location.href);
-            url.searchParams.set('__recovery', Date.now().toString());
-            url.searchParams.set('__fresh', '1');
-            location.replace(url.toString());
-          }).catch(function () { location.reload(); });
+          // Evita che il gestore iniziale ricarichi una pagina già interattiva.
+          // Il recupero dei moduli dopo l'avvio è gestito da React.
+          if (!document.getElementById('eic-boot-guard')) return;
+          if (window.__EIC_RECOVER_BOOT__) window.__EIC_RECOVER_BOOT__(reason);
         }
 
         // Bump DEPLOY_KEY on forced SW reset (v13: 2026-05-19)
@@ -56,12 +43,12 @@
           }
         } catch (e) {}
 
-        var _recovered = sessionStorage.getItem('_sw_rec');
+        var _recovered = new URL(location.href).searchParams.has('__recovery');
         function isAssetElement(target) {
           if (!target || !target.tagName) return false;
           var tag = String(target.tagName).toLowerCase();
           var src = target.src || target.href || '';
-          return (tag === 'script' || tag === 'link') && /\/assets-v\d+\//.test(src);
+          return (tag === 'script' || tag === 'link') && /\/assets-(?:v|cb)\d+\//.test(src);
         }
         function onError(msg, target) {
           if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
@@ -72,7 +59,7 @@
             try { sourcePath = source ? new URL(source, location.href).pathname : ''; } catch (e) {}
             window.__EIC_LOCAL_BOOT_ERROR__ = msg || ('Modulo non caricato: ' + sourcePath);
           }
-          if (_recovered) return;
+          if (_recovered || !document.getElementById('eic-boot-guard')) return;
           var targetUrl = target && (target.src || target.href || '');
           var isLocalDevModule =
             (location.hostname === 'localhost' || location.hostname === '127.0.0.1') &&
@@ -93,7 +80,7 @@
             isAssetElement(target);
           if (isChunkError) {
             _recovered = '1';
-            sessionStorage.setItem('_sw_rec', '1');
+            try { sessionStorage.setItem('_sw_rec', '1'); } catch (e) {}
             nukeAndReload('asset-load-error');
           }
         }
@@ -126,7 +113,7 @@
           if (!isAppHost() || !isPrivateAppPath()) return;
           if (!bodyLooksLikeMarketingHome()) return;
           _recovered = '1';
-          sessionStorage.setItem('_sw_rec', '1');
+          try { sessionStorage.setItem('_sw_rec', '1'); } catch (e) {}
           nukeAndReload('app-host-marketing-cache');
         }
 
@@ -790,7 +777,7 @@
         }
 
         function clearBrowserAppState() {
-          return Promise.all([
+          return Promise.resolve().then(function () { return Promise.all([
             'serviceWorker' in navigator
               ? navigator.serviceWorker.getRegistrations().then(function (regs) {
                   return Promise.all(regs.map(function (r) { return r.unregister(); }));
@@ -801,6 +788,13 @@
                   return Promise.all(keys.map(function (k) { return caches.delete(k); }));
                 })
               : Promise.resolve()
+          ]); });
+        }
+
+        function pulisciConLimite() {
+          return Promise.race([
+            clearBrowserAppState().catch(function () {}),
+            new Promise(function (done) { window.setTimeout(done, 1500); })
           ]);
         }
 
@@ -820,7 +814,7 @@
               '<div style="max-width:420px">',
                 '<div style="width:44px;height:44px;border-radius:999px;background:#fff7ed;color:#ea580c;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-weight:800">!</div>',
                 '<p style="margin:0;font-size:18px;font-weight:700">Caricamento bloccato</p>',
-                '<p style="margin:10px 0 0;font-size:14px;line-height:1.5;color:#6b7280">La pagina non ha completato il bootstrap. Riprova senza restare fermo sulla rotellina.</p>',
+                '<p style="margin:10px 0 0;font-size:14px;line-height:1.5;color:#6b7280">Controlla la connessione e riprova. La sessione rimane salvata.</p>',
                 '<p style="margin:12px 0 0;font-size:11px;line-height:1.4;color:#9ca3af">Dettaglio: ' + String(reason || 'bootstrap-timeout').replace(/[<>&"]/g, '') + '</p>',
                 '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px">',
                   '<button id="eic-boot-retry" style="height:40px;border:0;border-radius:8px;background:#f97316;color:#fff;font-weight:700;padding:0 16px;cursor:pointer">Riprova</button>',
@@ -841,7 +835,7 @@
           if (reset) {
             reset.onclick = function () {
               clearRecoveryMarkers();
-              clearBrowserAppState().finally(function () {
+              pulisciConLimite().then(function () {
                 var url = new URL(location.href);
                 url.searchParams.set('__recovery', Date.now().toString());
                 location.replace(url.toString());
@@ -857,27 +851,36 @@
           } catch (e) {}
           // Boot riuscito → azzera l'escalation di recovery: il prossimo load
           // lento nella stessa tab riparte dall'auto-recovery, non dal fallback.
-          clearRecoveryMarkers();
+          // Il montaggio dell'app non dimostra che la pagina richiesta sia
+          // caricata. Non azzerare qui il limite dei tentativi dei moduli.
+          try {
+            sessionStorage.removeItem(BOOT_RECOVERY_KEY);
+            sessionStorage.removeItem(BLANK_RECOVERY_KEY);
+          } catch (e) {}
         };
 
+        var recovering = false;
+        window.__EIC_RECOVER_BOOT__ = recoverBootstrap;
         function recoverBootstrap(reason) {
+          if (recovering || !document.getElementById('eic-boot-guard')) return;
+          recovering = true;
+          var url = new URL(location.href);
+          var attempted = url.searchParams.has('__recovery');
           try {
-            if (sessionStorage.getItem(BOOT_RECOVERY_KEY)) {
-              showBootstrapFallback(reason || 'bootstrap-timeout-after-recovery');
-              return;
-            }
+            attempted = attempted || !!sessionStorage.getItem(BOOT_RECOVERY_KEY);
             sessionStorage.setItem(BOOT_RECOVERY_KEY, reason || 'bootstrap-timeout');
           } catch (e) {}
-
-          clearBrowserAppState().finally(function () {
-            var url = new URL(location.href);
-            if (PRIVATE_HOST_RE.test(location.hostname) && location.pathname === '/') {
-              url.pathname = '/login';
-              url.search = '';
+          // Mostra subito i comandi anche se la navigazione viene annullata.
+          showBootstrapFallback(reason);
+          if (attempted || navigator.onLine === false) return;
+          // Un solo tentativo. Conserva percorso, filtri e passaggio di sessione.
+          // La cancellazione della cache offline resta un comando esplicito.
+          url.searchParams.set('__recovery', Date.now().toString());
+          window.setTimeout(function () {
+            if (document.getElementById('eic-boot-guard') && document.getElementById('eic-initial-spinner')) {
+              location.replace(url.toString());
             }
-            url.searchParams.set('__recovery', Date.now().toString());
-            location.replace(url.toString());
-          });
+          }, 1200);
         }
 
         function recoverBlankScreen() {
@@ -899,7 +902,7 @@
             sessionStorage.setItem(BLANK_RECOVERY_KEY, '1');
           } catch (e) {}
 
-          clearBrowserAppState().finally(function () {
+          pulisciConLimite().then(function () {
             var url = new URL(location.href);
             url.searchParams.set('__recovery', Date.now().toString());
             location.replace(url.toString());
@@ -917,14 +920,14 @@
         armProgressAwareWatchdog(function () {
           var root = document.getElementById('root');
           if (!root) return;
-          var text = root.textContent || '';
-          var stillInitialBootstrap = text.indexOf('Caricamento Edilizia in Cloud') !== -1;
+          if (!document.getElementById('eic-boot-guard')) return;
+          var stillInitialBootstrap = !!root.querySelector('#eic-initial-spinner');
           var privateRootStillSpinner =
             PRIVATE_HOST_RE.test(location.hostname) &&
             location.pathname === '/' &&
             !root.querySelector('input, button, a[href*="login"]');
 
-          if (stillInitialBootstrap || privateRootStillSpinner) {
+          if ((stillInitialBootstrap && (IS_LOCAL_DEV || PRIVATE_HOST_RE.test(location.hostname) || PRIVATE_PATH_RE.test(location.pathname))) || privateRootStillSpinner) {
             if (IS_LOCAL_DEV && stillInitialBootstrap) {
               showBootstrapFallback('local-dev-bootstrap-timeout');
               return;

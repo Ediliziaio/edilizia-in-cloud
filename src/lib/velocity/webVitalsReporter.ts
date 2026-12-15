@@ -38,8 +38,13 @@ function getEndpoint(): string | null {
   return `${url.replace(/\/$/, "")}/functions/v1/web-vitals-collect`;
 }
 
-function getAnonKey(): string | null {
-  return (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ?? null;
+let tokenAttuale: () => string | null = () => null;
+
+export function intestazioniMetriche(chiave: string | undefined, jwt: string | null) {
+  // La chiave pubblicabile identifica il progetto ma non è un JWT utente.
+  const bearer = jwt || (chiave?.startsWith("eyJ") ? chiave : null);
+  if (!chiave || !bearer) return null;
+  return { apikey: chiave, Authorization: `Bearer ${bearer}` };
 }
 
 function getContext() {
@@ -79,7 +84,14 @@ function flush() {
     buffer.length = 0;
     return;
   }
-  const anonKey = getAnonKey();
+  const auth = intestazioniMetriche(
+    import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+    tokenAttuale(),
+  );
+  if (!auth) {
+    buffer.length = 0;
+    return;
+  }
   const payload = JSON.stringify({
     session_id: getSessionId(),
     metrics: buffer.splice(0, buffer.length),
@@ -99,7 +111,7 @@ function flush() {
       body: payload,
       headers: {
         "Content-Type": "application/json",
-        ...(anonKey ? { apikey: anonKey, Authorization: `Bearer ${anonKey}` } : {}),
+        ...auth,
       },
       keepalive: true,
       // Timeout via AbortSignal: se non parte in 5s, lascia perdere.
@@ -148,9 +160,10 @@ export function daMisurare(
   return caso < CAMPIONE_SITO_PUBBLICO;
 }
 
-export async function initWebVitalsReporter(): Promise<void> {
+export async function initWebVitalsReporter(token: () => string | null = () => null): Promise<void> {
   if (initialized) return;
   initialized = true;
+  tokenAttuale = token;
 
   // In dev non inviamo: troppa rumore e non c'è utente reale
   if (import.meta.env.DEV) return;

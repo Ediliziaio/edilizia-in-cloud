@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { daMisurare } from "@/lib/velocity/webVitalsReporter";
+import { daMisurare, intestazioniMetriche } from "@/lib/velocity/webVitalsReporter";
 
 describe("misure di velocità: app sempre, sito pubblico a campione", () => {
   it("le pagine dell'app si misurano sempre", () => {
@@ -25,5 +25,12 @@ describe("misure di velocità: app sempre, sito pubblico a campione", () => {
   it("il campo «name» dei moduli Meta diventa il nome del contatto", () => {
     const sorgente = readFileSync("supabase/functions/meta-process-leads/index.ts", "utf8");
     expect(sorgente).toMatch(/pick\("full_name", "name"\)/);
+  });
+});
+
+it("le metriche usano il JWT della sessione e non inviano una chiave pubblicabile come Bearer", () => {
+  expect(intestazioniMetriche("sb_publishable_test", null)).toBeNull();
+  expect(intestazioniMetriche("sb_publishable_test", "test-token")).toEqual({
+    apikey: "sb_publishable_test", Authorization: "Bearer test-token",
   });
 });

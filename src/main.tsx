@@ -7,6 +7,7 @@ import { installInvalidAuthSessionRecovery } from "./lib/authInvalidSessionRecov
 import App from "./App.tsx";
 import "./index.css";
 // v8.6.117 — Sentry + WebVitals lazy-loaded DOPO mount per non bloccare FCP.
+import { getCachedTokens } from "./contexts/AuthContext";
 import { initWebVitalsReporter } from "./lib/velocity/webVitalsReporter";
 // Meta Ads attribution: cattura fbclid → _fbc, bootstrap _fbp per CAPI.
 import { initFacebookClickTracker } from "./lib/meta/fbcTracker";
@@ -161,4 +162,4 @@ createRoot(rootEl).render(<App />);
 
 // Velocity RUM — Web Vitals reporter (no-op in dev).
 // Avviato DOPO il mount in modo da non sottrarre millisecondi al first paint.
-void initWebVitalsReporter();
+void initWebVitalsReporter(() => getCachedTokens().accessToken);
