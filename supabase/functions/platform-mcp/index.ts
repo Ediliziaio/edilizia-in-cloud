@@ -72,6 +72,7 @@ Cerca i prodotti in lista_listino e conserva famiglia_id. Se l'utente vuole aggi
 Per le bozze esistenti usa cerca_preventivi_intervento. Rileggi le voci con dettaglio_preventivo_intervento dopo eventuali calcoli. Genera il PDF con pdf_preventivo_chat (chiave, progetto_id e revisione), mostra direttamente il link temporaneo e specifica che è una copia. Non sostituire il PDF con la scheda.
 Per il modello Fotovoltaico usa catalogo_fotovoltaico → crea_componente_fotovoltaico se richiesto →
 crea_preventivo_fotovoltaico → documento_fotovoltaico → pdf_preventivo_chat. Per riprendere una bozza usa cerca_progetto_fotovoltaico. Mai ripiegare sul generico. Chiedi i dati mancanti.
+Per salvare una bozza email di un preventivo specializzato verifica caselle_email_personali e dettaglio_preventivo_intervento, mostra mittente, destinatario, testo e versione e chiedi conferma per bozza_email_preventivo. La bozza resta nella posta senza invio.
 Per un PDF firmato imposta solo_firmato=true. Non rigenerare un PDF in sostituzione di un originale.
 Per il classico scegli modello_id da modelli_preventivo e conserva famiglia_id per ogni voce del listino.
 Preventivi: proponi_voci_preventivo (prezzi dal listino dell'azienda) → mostra le voci → crea_preventivo → pdf_preventivo
@@ -286,7 +287,7 @@ const TOOLS_MANUALI: ToolDef[] = [
         // Le note non stanno più sull'opportunità: dal 23/09/2026 il campo
         // viene svuotato e il testo finisce nel registro (marketing_contact_notes),
         // da cui si prende l'ultima (ordine e tetto valgono sull'annidata).
-        .select("id, name, value, status, source, expected_close_date, created_at, contact:marketing_contacts(first_name, last_name, email), note:marketing_contact_notes(content, created_at)")
+        .select("id, name, value, status, source, expected_close_date, created_at, updated_at, contact:marketing_contacts(id, first_name, last_name, email), note:marketing_contact_notes(content, created_at)")
         .eq("company_id", company.id)
         .is("deleted_at", null)
         .order("created_at", { ascending: false })

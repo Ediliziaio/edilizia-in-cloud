@@ -14,13 +14,12 @@ import { fvSchedeFirma } from "../_shared/fvSchedeFirma.ts";
 type DB = ReturnType<typeof clienteUtente>;
 type ModelloChat = { modulo: string; id: string; chiave: string; nome: string };
 
-export async function generaPdfChat(
+export async function preparaPdfIntervento(
   admin: DB,
   ctx: KeyCtx,
   i: ModelloChat,
   pref: string,
   id: string,
-  incorpora: boolean,
   soloFirmato: boolean,
   revisione?: string,
 ) {
@@ -150,13 +149,7 @@ export async function generaPdfChat(
     if (prima !== JSON.stringify(await leggi())) {
       throw new ToolError("Firma modificata, rileggi il documento.");
     }
-    return {
-      ...originale,
-      chiave: i.chiave,
-      progetto_id: id,
-      modello: i.nome,
-      blob: incorpora ? codificaPdf(bytes) : undefined,
-    };
+    return { bytes, originale };
   }
   let bytes: Uint8Array;
   if (fv) {
@@ -216,6 +209,38 @@ export async function generaPdfChat(
     throw new ToolError(
       "Il progetto è cambiato. Controllalo prima di rigenerare il PDF.",
     );
+  }
+  return { bytes, originale: null };
+}
+
+export async function generaPdfChat(
+  admin: DB,
+  ctx: KeyCtx,
+  i: ModelloChat,
+  pref: string,
+  id: string,
+  incorpora: boolean,
+  soloFirmato: boolean,
+  revisione?: string,
+) {
+  const cid = ctx.company_id!;
+  const { bytes, originale } = await preparaPdfIntervento(
+    admin,
+    ctx,
+    i,
+    pref,
+    id,
+    soloFirmato,
+    revisione,
+  );
+  if (originale) {
+    return {
+      ...originale,
+      chiave: i.chiave,
+      progetto_id: id,
+      modello: i.nome,
+      blob: incorpora ? codificaPdf(bytes) : undefined,
+    };
   }
   const path = cid + "/" + id + "/" + crypto.randomUUID() + ".pdf";
   const bucket = admin.storage.from("mcp-pdf-chat");

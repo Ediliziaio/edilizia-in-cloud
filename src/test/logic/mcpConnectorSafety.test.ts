@@ -18,7 +18,7 @@ const COMPANY = "10000000-0000-4000-8000-000000000001";
 const ACTOR = "20000000-0000-4000-8000-000000000002";
 const ENTITY = "30000000-0000-4000-8000-000000000003";
 const REQUEST = "40000000-0000-4000-8000-000000000004";
-const source = ["protocol.ts", "permessiStrumenti.ts", "lib.ts", "silvioTools.ts", "aziendaTools.ts", "operazioniTools.ts", "revisionePreventivo.ts", "originaleFirmato.ts", "lavori.ts", "pdfChat.ts", "modelliTools.ts", "platformTools.ts", "assistenzaTools.ts", "automazioniTools.ts", "crmAvanzatoTools.ts", "marketingVenditaTools.ts", "index.ts"].map(file =>
+const source = ["protocol.ts", "permessiStrumenti.ts", "lib.ts", "silvioTools.ts", "aziendaTools.ts", "operazioniTools.ts", "revisionePreventivo.ts", "originaleFirmato.ts", "lavori.ts", "pdfChat.ts", "emailPreventivo.ts", "modelliTools.ts", "platformTools.ts", "assistenzaTools.ts", "automazioniTools.ts", "crmAvanzatoTools.ts", "marketingVenditaTools.ts", "index.ts"].map(file =>
   readFileSync(resolve("supabase/functions/platform-mcp", file), "utf8")
     .replace(/^import\s[\s\S]*?from\s+["'][^"']+["'];\s*/gm, "")
     .replace(/\bexport\s+/g, "")
@@ -61,7 +61,7 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
         is() { return query; }, ilike() { return query; }, gte() { return query; }, lt() { return query; },
         range() { return query; }, in() { return query; }, order() { return query; }, limit() { return query; },
         select() { return query; }, gt() { return query; }, update(v:any) { if(table==="social_posts") patch=v; return query; },
-        insert(v: any) { inserted = v; if (table === "api_usage_log") logs.push(v); return query; },
+        insert(v: any) { inserted = v; if(table==="tasks")(rows.tasks??=[]).push(v); if(table==="email_outbox")(rows.email_outbox??=[]).push(v); if (table === "api_usage_log") logs.push(v); return query; },
         async maybeSingle() { return result(true); }, async single() { return result(true); },
         then(res: any, rej: any) { return Promise.resolve(result(false)).then(res, rej); },
       };
@@ -338,6 +338,51 @@ describe("Assistenti personali e modelli", () => {
     s.rows.staff_permissions[0].can_view_order_amounts=false;
     expect((await s.call("dettaglio_preventivo_intervento",args)).body.result.isError).toBe(true);
   });
+  it("collega il ricontatto al contatto corrente e rispetta la revoca",async()=>{
+    const staff={...permessiEdili,can_view_marketing_activities:true,can_view_marketing_contacts:true,can_edit_marketing_opportunities:true};
+    const s=server({staff});
+    const stamp="2026-12-15T10:00:00Z";
+    s.rows.marketing_opportunities=[{id:ENTITY,company_id:COMPANY,contact_id:ACTOR,updated_at:stamp}];
+    s.rows.marketing_contacts=[{id:ACTOR,company_id:COMPANY}];
+    const args={opportunita_id:ENTITY,contatto_id:ACTOR,aggiornato_il:stamp,titolo:"Verifica offerta",scadenza:"2027-01-15",confirmed:true,request_id:REQUEST};
+    const go=async(a:Record<string,unknown>)=>(await s.call("pianifica_ricontatto_opportunita",a)).body.result;
+    for(const delta of [{scadenza:"2027-02-30"},{contatto_id:REQUEST},{aggiornato_il:"2026-12-14T10:00:00Z"}]){
+      expect((await go({...args,...delta,request_id:webcrypto.randomUUID()})).isError).toBe(true);
+    }
+    expect(s.rows.tasks).toBeUndefined();
+    const res=await go(args);
+    expect(JSON.parse(res.content[0].text)).toMatchObject({messaggio_inviato:false});
+    expect(await go(args)).toEqual(res);
+    expect(s.rows.tasks).toEqual([expect.objectContaining({company_id:COMPANY,assigned_to:ACTOR,contact_id:ACTOR,opportunity_id:ENTITY})]);
+    s.rows.staff_permissions[0].can_view_marketing_activities=false;
+    expect((await go(args)).isError).toBe(true);
+  });
+  it("salva solo una bozza con il PDF verificato nella casella personale",async()=>{
+    const staff={...permessiEdili,can_view_marketing_email:true};
+    const s=server({staff});
+    s.rows.fv_progetti=[progettoPdf()];
+    const mailbox={id:ACTOR,user_id:ACTOR,company_id:COMPANY,status:"active",email_address:"mittente@example.test",provider:"demo"};
+    s.rows.v_email_oauth_connections_meta=[mailbox,{...mailbox,id:REQUEST,user_id:REQUEST},{...mailbox,id:COMPANY,company_id:REQUEST}];
+    const lista=JSON.parse((await s.call("caselle_email_personali")).body.result.content[0].text);
+    expect(lista.caselle).toEqual([{casella_id:ACTOR,email:mailbox.email_address,provider:"demo"}]);
+    const progetto={chiave:"fotovoltaico/nuovo",progetto_id:ENTITY};
+    const {revisione}=JSON.parse((await s.call("dettaglio_preventivo_intervento",progetto)).body.result.content[0].text);
+    const args={...progetto,revisione,casella_id:ACTOR,destinatario:"cliente@example.test",oggetto:"Preventivo",testo:"<b>Verifica</b>",confirmed:true,request_id:ENTITY};
+    const draft=async(a:Record<string,unknown>)=>(await s.call("bozza_email_preventivo",a)).body.result;
+    for(const delta of [{casella_id:REQUEST},{revisione:"0".repeat(64)},{oggetto:"A\nBcc: altro@example.test"},{destinatario:"a@test.it,b@test.it"},{confirmed:false},{link_pdf:"url"}]){
+      expect((await draft({...args,...delta,request_id:webcrypto.randomUUID()})).isError).toBe(true);
+    }
+    expect(s.rows.email_outbox).toBeUndefined();
+    const res=await draft(args);
+    expect(JSON.parse(res.content[0].text)).toMatchObject({stato:"bozza",inviata:false});
+    expect(await draft(args)).toEqual(res);
+    expect(s.rows.email_outbox).toHaveLength(1);
+    expect(s.rows.email_outbox[0]).toMatchObject({user_id:ACTOR,company_id:COMPANY,oauth_connection_id:ACTOR,status:"draft",to_emails:[args.destinatario],body_html:"<p>&lt;b&gt;Verifica&lt;/b&gt;</p>",attachments:[{mime:"application/pdf",storage_path:expect.stringContaining(ACTOR+"/tmp/")}]});
+    expect(s.calls.filter(c=>c.name==="upload")).toHaveLength(1);
+    s.rows.staff_permissions[0].can_view_marketing_email=false;
+    expect((await draft(args)).isError).toBe(true);
+    expect(await elenco(server({staff,livello:"proponi"}))).not.toContain("bozza_email_preventivo");
+  });
   it("espone solo le edizioni dei moduli attivi e non sostituisce un modello mancante",async()=>{
     const s=server({staff:permessiEdili});
     const lista=JSON.parse((await s.call("catalogo_modelli_vendita")).body.result.content[0].text);
@@ -523,7 +568,7 @@ describe("MCP handler offline integration", () => {
     expect(avvio.status).toBe(401);
     expect(avvio.www).toContain('resource_metadata="https://example.test/functions/v1/platform-mcp/.well-known/oauth-protected-resource"');
     const listing = await s.post({ jsonrpc: "2.0", id: 2, method: "tools/list" }, false);
-    expect(listing.body.result.tools).toHaveLength(160); // +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
+    expect(listing.body.result.tools).toHaveLength(163); // +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
     for (const tool of listing.body.result.tools) expect(tool.securitySchemes).toEqual([{ type: "oauth2", scopes: [] }]);
     const unauth = await s.post({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "kpi_azienda" } }, false);
     expect(unauth.status).toBe(401);

@@ -55,6 +55,7 @@ export const REGOLE_STRUMENTI: Record<string, RegolaStrumento> = {
   cerca_contatto: { permessi: [CONTATTI], ampio: true },
   crea_contatto: { permessi: ["can_edit_marketing_contacts"] },
   crea_lead: { permessi: ["can_edit_marketing_contacts"] },
+  pianifica_ricontatto_opportunita: { permessi: ["can_view_marketing_activities", "can_view_marketing_contacts", "can_edit_marketing_opportunities"], ampio: true },
   lista_opportunita: { permessi: ["can_view_marketing_opportunities"], ampio: true },
   crea_opportunita: { permessi: ["can_edit_marketing_opportunities", "can_edit_marketing_contacts"] },
   aggiorna_opportunita: { permessi: ["can_edit_marketing_opportunities"], ampio: true },
@@ -208,6 +209,8 @@ export const REGOLE_STRUMENTI: Record<string, RegolaStrumento> = {
   disegna_planimetria: { permessi: [["can_edit_preventivi", "can_edit_orders"], "can_view_render_ai"] },
   aggiorna_fase_commessa: { permessi: ["can_edit_orders"] },
   modifica_contatto: { permessi: ["can_edit_marketing_contacts"], ampio: true },
+  caselle_email_personali: { permessi:[POSTA] },
+  bozza_email_preventivo: { permessi:[POSTA,"can_edit_preventivi","can_view_marketing_opportunities","importi"],ampio:true },
   email_conversazioni: { permessi: [POSTA] },
   leggi_email: { permessi: [POSTA] },
   rispondi_email: { permessi: [POSTA] },
@@ -278,7 +281,7 @@ export function richiedeSessionePersonale(nome: string): boolean {
   return [
     "crea_preventivo_intervento","registra_preavviso_ddt","apri_pratica_gara","richiedi_revisione_post","programma_post_social","annulla_programmazione_post",
     "modifica_azienda", "importa_computo", "crea_preventivo_fotovoltaico", "crea_componente_fotovoltaico", "documento_fotovoltaico",
-    "rispondi_email", "invia_preventivo_in_firma", "modifica_voci_preventivo",
+    "pianifica_ricontatto_opportunita", "bozza_email_preventivo", "rispondi_email", "invia_preventivo_in_firma", "modifica_voci_preventivo",
     "trasforma_preventivo_in_commessa", "disegna_planimetria", "crea_bozza_fattura",
     "emetti_fattura", "aggiorna_fase_commessa", "modifica_contatto",
   ].includes(nome);

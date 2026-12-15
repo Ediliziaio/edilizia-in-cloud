@@ -46,6 +46,69 @@ async function leggiGara(ctx: KeyCtx, id: unknown) {
 
 export const OPERAZIONI_TOOLS: ToolDef[] = [
   {
+    name: "pianifica_ricontatto_opportunita",
+    description:
+      "Crea un promemoria CRM assegnato a te, collegato a opportunità e contatto. Usa id, updated_at e contact.id di lista_opportunita. Conferma titolo e scadenza. Nessun messaggio al cliente.",
+    scope: "tasks:write",
+    conferma: true,
+    inputSchema: schemaOp({
+      opportunita_id: idOp,
+      contatto_id: idOp,
+      aggiornato_il: versioneOp,
+      titolo: { type: "string", minLength: 1, maxLength: 160 },
+      scadenza: { type: "string", format: "date" },
+    }),
+    handler: async (_admin, ctx, a) => {
+      const { db, cid } = aziendaPersonale(ctx);
+      const titolo = str(a.titolo);
+      const giorno = String(a.scadenza);
+      const date = new Date(giorno + "T00:00:00Z");
+      if (
+        !titolo || !Number.isFinite(date.getTime()) ||
+        date.toISOString().slice(0, 10) !== giorno
+      ) {
+        throw new ToolError("Controlla titolo e data di scadenza.");
+      }
+      const { data: opp, error } = await db.from("marketing_opportunities")
+        .select("id,contact_id").eq("company_id", cid).eq(
+          "id",
+          a.opportunita_id,
+        )
+        .eq("contact_id", a.contatto_id).eq("updated_at", a.aggiornato_il)
+        .is("deleted_at", null).maybeSingle();
+      if (error || !opp) {
+        throw new ToolError(
+          "Opportunità non disponibile o cambiata. Ripeti lista_opportunita.",
+        );
+      }
+      const contatto = await db.from("marketing_contacts").select("id").eq(
+        "company_id",
+        cid,
+      )
+        .eq("id", opp.contact_id).is("deleted_at", null).maybeSingle();
+      if (contatto.error || !contatto.data) {
+        throw new ToolError("Contatto non disponibile.");
+      }
+      const result = await db.from("tasks").insert({
+        id: crypto.randomUUID(),
+        company_id: cid,
+        created_by: ctx.created_by,
+        assigned_to: ctx.created_by,
+        title: titolo,
+        due_date: giorno,
+        priority: "normale",
+        opportunity_id: opp.id,
+        contact_id: opp.contact_id,
+      }).select("id,title,due_date,opportunity_id,contact_id").single();
+      if (result.error || !result.data) {
+        throw new ToolError(
+          "Salvataggio non confermato. Verifica le attività del contatto prima di riprovare.",
+        );
+      }
+      return { attivita: result.data, messaggio_inviato: false };
+    },
+  },
+  {
     name: "rapportini_commessa",
     scope: "orders:read",
     description:

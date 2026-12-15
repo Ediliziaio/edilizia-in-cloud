@@ -2,6 +2,12 @@
 
 Vedi [collaudo, consegna PDF e attività residue](mcp-collaudo-1512.md).
 
+## Posta e attività commerciali
+
+Per un preventivo specializzato, dopo la verifica della revisione si può chiedere di preparare una bozza dalla propria casella attiva. Confermare il destinatario, il testo e l'allegato. La bozza resta in Posta e non parte alcuna email. Le caselle degli altri utenti sono escluse. Questa funzione richiede accesso operativo personale, visibilità di Posta, opportunità e importi e facoltà di modificare i preventivi.
+
+Per il ricontatto, indicare un'opportunità, un titolo e una scadenza. L'assistente verifica il contatto corrente, chiede conferma e crea un'attività assegnata all'utente collegato. Se l'opportunità è cambiata, ripetere la lettura prima di confermare. Servono visibilità di contatti e attività e permesso di modifica delle opportunità.
+
 ## Accesso
 
 In Impostazioni → Integrazioni l’amministratore abilita i collegamenti del personale. Ogni utente interno abilitato apre Impostazioni → Mio profilo, copia l’indirizzo e collega il proprio account in ciascun client OAuth. Claude e ChatGPT possono coesistere. Una nuova autorizzazione dello stesso utente e client sostituisce il precedente ambito, anche se il client è usato su un’altra impresa. Le chiavi API restano amministrative.

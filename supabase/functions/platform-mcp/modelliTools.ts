@@ -1,4 +1,5 @@
 import { revisionePreventivo } from "./revisionePreventivo.ts";
+import { emailPreventivo } from "./emailPreventivo.ts";
 import { generaPdfChat } from "./pdfChat.ts";
 import { nomiComputi, righeComputo } from "./modelliVendita.mjs";
 import { type KeyCtx, num, str, type ToolDef, ToolError } from "./lib.ts";
@@ -38,6 +39,7 @@ function disponibile(ctx: KeyCtx, i: Intervento) {
 // Controllo anche prima di leggere la ricevuta di una scrittura precedente.
 export function interventoNegato(ctx: KeyCtx, nome: string, chiave: unknown) {
   if (
+    nome !== "bozza_email_preventivo" &&
     nome !== "crea_preventivo_intervento" &&
     nome !== "dettaglio_preventivo_intervento" &&
     nome !== "pdf_preventivo_chat" && nome !== "cerca_preventivi_intervento"
@@ -71,6 +73,13 @@ const normalizzaModello = (s: string) =>
 const idModello = { type: "string", format: "uuid" };
 
 export const MODELLI_VENDITA_TOOLS: ToolDef[] = [
+  ...emailPreventivo((ctx, chiave) => {
+    const modello = edizioni.find((m) => m.chiave === chiave);
+    if (!modello || !disponibile(ctx, modello)) {
+      throw new ToolError("Modello non disponibile.");
+    }
+    return { modello, pref: prefissiModelli[modello.modulo] };
+  }),
   {
     name: "dettaglio_preventivo_intervento",
     scope: "quotes:read",

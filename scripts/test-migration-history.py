@@ -363,6 +363,9 @@ try:
         sql((ROOT/'scripts/fixtures/backup-servizio-aziende-configurate.sql').read_text())
         sql((ROOT/'scripts/fixtures/rapporto-mattino-servizio.sql').read_text())
         sql((ROOT/'scripts/fixtures/office-area-tasks.sql').read_text())
+        stage = 'mcp_personale'
+        sql((ROOT/'scripts/fixtures/mcp-personale.sql').read_text())
+        stage = 'post_replay_guards'
         # Controllo di gestione: numeri fissi di CE e Stato patrimoniale (TFR, patrimonio, crediti, debiti).
         # Le prove usano solo dati inventati: il messaggio d'errore si può stampare (le migrazioni no).
         for prova in ('controllo-gestione-tfr-patrimonio.sql', 'controllo-gestione-crediti-debiti.sql', 'commesse-rate-puntuali.sql', 'commesse-costi-isolati.sql', 'commesse-caricamento-rapportini.sql', 'commesse-storage-piani-statici.sql', 'commesse-figlie-catena-verificata.sql', 'public-qr-compatibility.sql', 'automation-read-context.sql', 'contact-membership-once.sql'):
