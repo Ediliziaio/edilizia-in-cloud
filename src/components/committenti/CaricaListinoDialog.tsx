@@ -12,11 +12,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Copy, Download, FileSpreadsheet, Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { euro } from "@/lib/clienti/schedaCliente";
+
 import { assicuraContratto, nomeContrattoPredefinito } from "@/lib/appalto/contrattoPredefinito";
 import { abbinaListino, chiaveVoce, contaAbbinamenti, type VoceGenerale } from "@/lib/appalto/abbinaListino";
 import {
-  interpretaListino, leggiFoglio, scaricaModelloListino, vociGiaPresenti, LIMITE_RIGHE, TIPI_VOCE,
+  nettoCommittente, percentualeListino, interpretaListino, leggiFoglio, scaricaModelloListino, vociGiaPresenti, LIMITE_RIGHE, TIPI_VOCE,
   type RigaListino, type VoceEsistente,
 } from "@/lib/appalto/listinoExcel";
 import { cn } from "@/lib/utils";
@@ -30,6 +30,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
 
+const euroListino = new Intl.NumberFormat("it-IT", {style:"currency", currency:"EUR", maximumFractionDigits:4});
 const UNITA_ETICHETTA: Record<string, string> = { uomo_giorno: "uomo/giorno", mq: "m²", ml: "m", mc: "m³", corpo: "a corpo" };
 
 export function CaricaListinoDialog({
@@ -48,13 +49,15 @@ export function CaricaListinoDialog({
   const t = useT();
   const qc = useQueryClient();
   const [righe, setRighe] = useState<RigaListino[] | null>(null);
+  const [sconto, setSconto] = useState("");
+  const [mostraSconto, setMostraSconto] = useState(false);
   const [origine, setOrigine] = useState("");
   const [errore, setErrore] = useState<string | null>(null);
   const [leggendo, setLeggendo] = useState(false);
   const [sostituisci, setSostituisci] = useState(false);
   const [daCopiare, setDaCopiare] = useState("");
 
-  const ricomincia = () => { setRighe(null); setOrigine(""); setErrore(null); setSostituisci(false); setDaCopiare(""); };
+  const ricomincia = () => { setMostraSconto(false); setSconto(""); setRighe(null); setOrigine(""); setErrore(null); setSostituisci(false); setDaCopiare(""); };
   const chiudi = () => { ricomincia(); onChiudi(); };
 
   const leggi = async (file: File | undefined) => {
@@ -92,6 +95,10 @@ export function CaricaListinoDialog({
   const gia = useMemo(() => vociGiaPresenti(righe ?? [], esistenti, sostituisci), [righe, esistenti, sostituisci]);
   const buone = useMemo(() => (righe ?? []).filter((r) => !r.problema && !gia.has(r.riga)), [righe, gia]);
 
+  const applicabile = buone.some(r => r.scontoPct == null);
+  const pct = applicabile && mostraSconto ? percentualeListino(sconto) : 0;
+  const conSconti = buone.some(r => (r.scontoPct ?? pct ?? 0) > 0);
+
   // Le voci del listino generale servono a collegare le righe: senza il legame il
   // prezzo del committente non arriva nei rapportini (vedi lib/appalto/abbinaListino).
   const generali = useQuery({
@@ -121,11 +128,12 @@ export function CaricaListinoDialog({
 
   const carica = useMutation({
     mutationFn: async () => {
+      if (pct === null) throw new Error(t("Sconto percentuale"));
       const dove = await assicuraContratto(db, { companyId, committenteId, contratto });
       const { data, error } = await db.rpc("appalto_listino_carica", {
         p_contratto_id: dove.id,
         p_sostituisci: sostituisci,
-        p_righe: buone.map(({ tipo, codice, descrizione, unita_misura, prezzo_unitario, qualifica, note }) => ({ tipo, codice, descrizione, unita_misura, prezzo_unitario, qualifica, note })),
+        p_righe: buone.map(r => nettoCommittente(r, pct)).map(({ tipo, codice, descrizione, unita_misura, prezzo_unitario, qualifica, note }) => ({ tipo, codice, descrizione, unita_misura, prezzo_unitario, qualifica, note })),
       });
       if (error) throw error;
 
@@ -220,13 +228,36 @@ export function CaricaListinoDialog({
             {errore && <p className="flex items-start gap-1.5 text-sm text-destructive sm:col-span-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{errore}</p>}
           </div>
         ) : (
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">
+          <div className="min-w-0 space-y-3">
+            <p className="break-words text-sm text-muted-foreground">
               {t("Da")} <span className="font-medium text-foreground">{origine}</span>: {t(buone.length === 1 ? "{n} voce entra" : "{n} voci entrano", { n: buone.length })}
               {scartate > 0 && <span className="text-destructive">{" "}· {t("{scartate} con un problema, restano fuori", { scartate })}</span>}
               {gia.size > 0 && ` · ${t("{size} già in listino", { size: gia.size })}`}
+              {applicabile && !mostraSconto && (
+                <button type="button" className="ml-2 text-xs font-medium text-primary hover:underline"
+                  disabled={carica.isPending} onClick={() => setMostraSconto(true)}>
+                  + {t("Sconto")}
+                </button>
+              )}
             </p>
-
+            {applicabile && mostraSconto && (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <label className="flex items-center gap-2">
+                  {t("Sconto concordato")}
+                  <input className="w-20 rounded border bg-background px-2 py-1" inputMode="decimal" placeholder="0"
+                    value={sconto} aria-invalid={pct === null} disabled={carica.isPending} onChange={e => setSconto(e.target.value)} />
+                  %
+                </label>
+                {pct === null && <span role="alert" className="text-destructive">0–100%</span>}
+                <button type="button" className="text-xs text-muted-foreground hover:underline" disabled={carica.isPending}
+                  onClick={() => { setSconto(""); setMostraSconto(false); }}>
+                  {t("Rimuovi")}
+                </button>
+                {buone.some(r => r.scontoPct != null) && (
+                  <span className="w-full text-xs text-muted-foreground">{t("Lo sconto nel file sostituisce quello generale. Scrivi 0 per mantenere il prezzo pieno.")}</span>
+                )}
+              </div>
+            )}
             {inUso > 0 && (
               <div className="grid gap-2 sm:grid-cols-2">
                 {[
@@ -235,7 +266,7 @@ export function CaricaListinoDialog({
                     ? t("La voce di adesso non si potrà più scegliere. I rendiconti già fatti non cambiano; le eccezioni di prezzo dei cantieri restano sulle voci vecchie.")
                     : t("Le {n} voci di adesso non si potranno più scegliere. I rendiconti già fatti non cambiano; le eccezioni di prezzo dei cantieri restano sulle voci vecchie.", { n: inUso }) },
                 ].map((o) => (
-                  <button key={o.t} type="button" onClick={() => setSostituisci(o.v)} aria-pressed={sostituisci === o.v}
+                  <button key={o.t} type="button" disabled={carica.isPending} onClick={() => setSostituisci(o.v)} aria-pressed={sostituisci === o.v}
                     className={cn("rounded-lg border p-2.5 text-left text-xs transition-colors", sostituisci === o.v ? "border-primary bg-primary/5" : "hover:bg-muted/50")}>
                     <Label className="cursor-pointer text-sm font-semibold">{o.t}</Label>
                     <span className="mt-0.5 block text-muted-foreground">{o.d}</span>
@@ -265,33 +296,37 @@ export function CaricaListinoDialog({
 
             <div className="max-h-[40vh] overflow-y-auto rounded-lg border">
               <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-muted text-left text-xs text-muted-foreground">
-                  <tr><th className="px-2 py-1.5 font-medium">{t("Voce")}</th><th className="px-2 py-1.5 font-medium">{t("Tipo")}</th><th className="px-2 py-1.5 font-medium">{t("Unità")}</th><th className="px-2 py-1.5 text-right font-medium">{t("Prezzo")}</th><th className="px-2 py-1.5 font-medium">{t("Nel listino generale")}</th><th className="px-2 py-1.5 font-medium">{t("Esito")}</th></tr>
+                <thead className="max-sm:sr-only sticky top-0 bg-muted text-left text-xs text-muted-foreground">
+                  <tr><th className="px-2 py-1.5 font-medium">{t("Voce")}</th><th className="px-2 py-1.5 font-medium">{t("Tipo")}</th><th className="px-2 py-1.5 font-medium">{t("Unità")}</th><th className="px-2 py-1.5 text-right font-medium">{conSconti ? t("Prezzo netto") : t("Prezzo")}</th><th className="px-2 py-1.5 font-medium">{t("Nel listino generale")}</th><th className="px-2 py-1.5 font-medium">{t("Esito")}</th></tr>
                 </thead>
                 <tbody className="divide-y">
                   {righe.map((r) => (
-                    <tr key={r.riga} className={cn(r.problema && "bg-red-50 dark:bg-red-950/20", gia.has(r.riga) && "text-muted-foreground")}>
-                      <td className="px-2 py-1.5">{r.descrizione || "—"}{r.codice && <span className="ml-1.5 text-xs text-muted-foreground">{r.codice}</span>}</td>
+                    <tr key={r.riga} className={cn("max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center max-sm:p-1", r.problema && "bg-red-50 dark:bg-red-950/20", gia.has(r.riga) && "text-muted-foreground")}>
+                      <td className="px-2 py-1.5 break-words max-sm:font-medium">{r.descrizione || "—"}{r.codice && <span className="ml-1.5 text-xs text-muted-foreground">{r.codice}</span>}</td>
                       <td className="px-2 py-1">
                         <UniformSelect
                           aria-label={r.descrizione ? t("Tipo di {voce}", { voce: r.descrizione }) : t("Tipo di riga {riga}", { riga: r.riga })}
                           value={r.tipo}
-                          disabled={!!r.problema || gia.has(r.riga)}
+                          disabled={carica.isPending || !!r.problema || gia.has(r.riga)}
                           onChange={(e) => cambiaTipo(r.riga, e.target.value)}
                           className={cn("rounded border bg-background px-1 py-0.5 text-xs disabled:opacity-50", r.tipoDaScegliere && "border-amber-400 bg-amber-50")}
                         >
                           {TIPI_VOCE.map((tipo) => <option key={tipo.v} value={tipo.v}>{t(tipo.label)}</option>)}
                         </UniformSelect>
                       </td>
-                      <td className="px-2 py-1.5 whitespace-nowrap">{UNITA_ETICHETTA[r.unita_misura] ?? (r.unita_misura || "—")}</td>
-                      <td className="px-2 py-1.5 text-right tabular-nums">{/rezzo/.test(r.problema ?? "") ? "—" : euro(r.prezzo_unitario, true)}</td>
-                      <td className="px-2 py-1.5 text-xs">
+                      <td className="px-2 py-1.5 whitespace-nowrap max-sm:text-right">{UNITA_ETICHETTA[r.unita_misura] ?? (r.unita_misura || "—")}</td>
+                      <td className="px-2 py-1.5 text-right tabular-nums max-sm:col-start-2 max-sm:row-start-1">{pct === null || gia.has(r.riga) || r.problema ? "—" : <>
+                        {!!(r.scontoPct ?? pct) && <small className="block text-muted-foreground"><s>{euroListino.format(r.prezzo_unitario)}</s> −{String(r.scontoPct ?? pct).replace(".", ",")}%</small>}
+                        <span className={conSconti ? "font-semibold" : undefined}>{euroListino.format(nettoCommittente(r, pct).prezzo_unitario)}</span>
+                      </>}</td>
+                      <td className="px-2 py-1.5 text-xs max-sm:text-muted-foreground">
+                        <span className="sm:hidden">{t("Nel listino generale")} · </span>
                         {r.problema || gia.has(r.riga)
                           ? "—"
                           : perRiga.get(r.riga)?.nome
                             ?? <span className="text-amber-700">{t("da collegare")}</span>}
                       </td>
-                      <td className="px-2 py-1.5 text-xs">{r.problema ? <span className="text-destructive">{t("Riga {riga}: {problema}", { riga: String(r.riga ?? ""), problema: String(r.problema ?? "") })}</span> : gia.has(r.riga) ? t("Già in listino") : t("Entra")}</td>
+                      <td className={cn("px-2 py-1.5 text-xs max-sm:text-right", r.problema && "max-sm:col-span-2")}>{r.problema ? <span className="text-destructive">{t("Riga {riga}: {problema}", { riga: String(r.riga ?? ""), problema: String(r.problema ?? "") })}</span> : gia.has(r.riga) ? t("Già in listino") : t("Entra")}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -304,7 +339,7 @@ export function CaricaListinoDialog({
           {righe && <Button variant="ghost" onClick={ricomincia}>{t("Indietro")}</Button>}
           <Button variant="outline" onClick={chiudi}>{t("Annulla")}</Button>
           {righe && (
-            <Button disabled={buone.length === 0 || carica.isPending} onClick={() => carica.mutate()}>
+            <Button disabled={pct === null || buone.length === 0 || carica.isPending} onClick={() => carica.mutate()}>
               {carica.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
               {sostituisci ? t("Sostituisci") : t("Carica")} {buone.length === 1 ? t("1 voce") : t("{n} voci", { n: buone.length })}
             </Button>

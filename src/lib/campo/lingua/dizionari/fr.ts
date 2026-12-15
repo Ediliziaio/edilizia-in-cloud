@@ -73511,5 +73511,9 @@ const dizionario: Dizionario = {
   "Lordo e ore non possono essere vuoti. Modifica solo i dati compilati.": "Le brut et les heures ne peuvent pas être vides. Modifiez seulement les données remplies.",
   "Inserisci valori numerici validi e non negativi.": "Saisissez des valeurs numériques valides et non négatives.",
   "Le ore mensili devono essere intere, tra 1 e 744 (come il campo del database).": "Les heures mensuelles doivent être entières, entre 1 et 744 (comme le champ de la base de données).",
+  "Lo sconto nel file sostituisce quello generale. Scrivi 0 per mantenere il prezzo pieno.": "La remise du fichier remplace la remise générale. Saisissez 0 pour garder le prix plein.",
+  "Verifica saldo e limiti dei servizi": "Vérifier le solde et les limites des services",
+  "Benvenuto AI": "Bonus de bienvenue IA",
+  "Solo per l’AI. Il residuo resta disponibile nel piano Free e non si rinnova.": "Uniquement pour l’IA. Le solde reste disponible avec le forfait Free et ne se renouvelle pas.",
 };
 export default dizionario;

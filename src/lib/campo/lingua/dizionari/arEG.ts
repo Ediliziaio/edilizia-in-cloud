@@ -73511,5 +73511,9 @@ const dizionario: Dizionario = {
   "Lordo e ore non possono essere vuoti. Modifica solo i dati compilati.": "الإجمالي والساعات ماينفعش يبقوا فاضيين. عدّل البيانات المكتوبة بس.",
   "Inserisci valori numerici validi e non negativi.": "اكتب أرقام صحيحة ومش بالسالب.",
   "Le ore mensili devono essere intere, tra 1 e 744 (come il campo del database).": "ساعات الشهر لازم تكون عدد صحيح من 1 لـ 744 (زي خانة قاعدة البيانات).",
+  "Lo sconto nel file sostituisce quello generale. Scrivi 0 per mantenere il prezzo pieno.": "يحل خصم الملف محل الخصم العام. أدخل 0 للإبقاء على السعر الكامل.",
+  "Verifica saldo e limiti dei servizi": "تحقق من الرصيد وحدود الخدمات",
+  "Benvenuto AI": "مكافأة الترحيب بالذكاء الاصطناعي",
+  "Solo per l’AI. Il residuo resta disponibile nel piano Free e non si rinnova.": "للذكاء الاصطناعي فقط. يبقى الرصيد المتبقي متاحًا في خطة Free ولا يتجدد.",
 };
 export default dizionario;
