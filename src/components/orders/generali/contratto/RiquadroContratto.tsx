@@ -100,7 +100,7 @@ export function RiquadroContratto({ riepilogo, totali }: PropsScheda) {
         </div>
       </dl>
       </div>
-      {!telefono && <ControlloAppalto riepilogo={riepilogo} totali={totali} sal={dati.sal} valore={valore.aggiornato} aSal={t.aSal} />}
+      {!telefono && <ControlloAppalto contratto={dati} riepilogo={riepilogo} totali={totali} sal={dati.sal} valore={valore.aggiornato} aSal={t.aSal} />}
       {ultimo && <details className="mx-4 mb-3 rounded-lg border bg-muted/20 text-sm">
         <summary className="cursor-pointer px-3 py-2 font-medium">
           SAL n. {ultimo.numero} · Dal lordo al netto · {euro(ultimo.netto)}

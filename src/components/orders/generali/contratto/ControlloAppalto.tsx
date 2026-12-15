@@ -1,17 +1,18 @@
+import { VerificaAppalto } from "./VerificaAppalto";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, FileCheck2, Wallet, HardHat } from "lucide-react";
 import { useFattureGenerale } from "@/hooks/useGeneraleFatture";
 import { useSubappaltiGenerale } from "@/hooks/useGeneraleSubappalti";
-import { salEmesso, type SalContratto } from "@/lib/orders/generali/contratto";
+import { salEmesso, type DatiContratto, type SalContratto } from "@/lib/orders/generali/contratto";
 import { quotaSubappaltata, salPassivi } from "@/lib/orders/generali/subappalti";
 import type { PropsScheda } from "@/components/orders/generali/tipiScheda";
 import { euro } from "./formato";
 
 type Props = Pick<PropsScheda,"riepilogo"|"totali"> & {
-  sal: SalContratto[]; valore: number; aSal: number;
+  contratto:DatiContratto; sal: SalContratto[]; valore: number; aSal: number;
 };
 
-export function ControlloAppalto({riepilogo,totali,sal,valore,aSal}: Props) {
+export function ControlloAppalto({riepilogo,totali,sal,valore,aSal,contratto}: Props) {
   const id = riepilogo.generale.id;
   const fatture = useFattureGenerale(id);
   const sub = useSubappaltiGenerale(id, riepilogo.permessi.costi);
@@ -49,6 +50,7 @@ export function ControlloAppalto({riepilogo,totali,sal,valore,aSal}: Props) {
         {passivi.contestati > 0 && <span>Contestati {passivi.contestati}</span>}
         {quota.stato === "oltre" && <strong>Soglia superata</strong>}
       </Link>}
+    <VerificaAppalto riepilogo={riepilogo} contratto={contratto} sub={dati?.subappalti ?? null}/>
     {sub.isError && riepilogo.permessi.costi && <button type="button" onClick={()=>void sub.refetch()}>Subappalti non disponibili · Riprova</button>}
   </div>;
 }
