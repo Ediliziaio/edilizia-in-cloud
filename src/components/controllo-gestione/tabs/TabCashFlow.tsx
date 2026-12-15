@@ -172,6 +172,33 @@ export function TabCashFlow({ anno }: Props) {
   // Senza catalogo (non ancora letto o non disponibile) resta il riassunto.
   const vistaAttiva: Vista = vista === "categorie" && perCategorie ? "categorie" : "riassunto";
 
+  if (q.isLoading && q.anteprima) {
+    const { bancaForseDoppi } = q.anteprima;
+    const registrato = costruisciRendiconto({ ...q.anteprima, anno, ipotesi });
+    if (!registrato.registratiScartati && (registrato.entrateRegistrate.some(Boolean) || registrato.usciteRegistrate.some(Boolean))) {
+      const entrate = registrato.entrateRegistrate.reduce((a, b) => a + b, 0);
+      const uscite = registrato.usciteRegistrate.reduce((a, b) => a + b, 0);
+      return (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm" role="status">
+            <strong>{t("Consuntivo")} · {anno}</strong>
+            <span className="text-muted-foreground">{t("Previsionale")} · {t("Aggiornamento in corso")}</span>
+          </div>
+          {bancaForseDoppi.numero > 0 && (
+            <p role="alert" className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
+              {t("{numero} movimenti da verificare per una possibile doppia registrazione (netto {cents}). I totali includono entrambe le righe fino al collegamento.", { numero: String(bancaForseDoppi.numero ?? ""), cents: euro(bancaForseDoppi.cents) })}
+            </p>
+          )}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Riquadro label={t("Entrate")} value={euro(entrate)} />
+            <Riquadro label={t("Uscite")} value={euro(uscite)} />
+            <Riquadro label={t("Flusso netto")} value={euro(entrate - uscite)} />
+          </div>
+          <Skeleton className="h-96 w-full rounded-xl" />
+        </div>
+      );
+    }
+  }
   if (q.isLoading)
     return (
       <div className="space-y-3" role="status">
@@ -509,7 +536,7 @@ function Avvisi({ r, daBanca, bancaForseDoppi, onClassifica, onIncludiGiaInBanca
   if (daBanca)
     righe.push({ chiave: "banca", testo: t("{n} movimenti di banca non ancora registrati in prima nota sono contati nel consuntivo: sono soldi già passati dal conto.", { n: daBanca }) });
   if (bancaForseDoppi?.numero)
-    righe.push({ chiave: "banca-doppi", testo: <>{t("{numero} movimenti di banca (netto {cents}) hanno una scrittura di prima nota con lo stesso importo, nello stesso verso e a pochi giorni, non collegata: conto solo quella. Collegale in Tesoreria per toglierle da qui.", { numero: String(bancaForseDoppi.numero ?? ""), cents: euro(bancaForseDoppi.cents) })}</> });
+    righe.push({ chiave: "banca-doppi", testo: <>{t("{numero} movimenti da verificare per una possibile doppia registrazione (netto {cents}). I totali includono entrambe le righe fino al collegamento.", { numero: String(bancaForseDoppi.numero ?? ""), cents: euro(bancaForseDoppi.cents) })}</> });
   if (r.registratiScartati)
     righe.push({ chiave: "scartati", testo: t("{n} movimenti di prima nota con importo o data da verificare non sono contati.", { n: r.registratiScartati }) });
   if (r.registratiFuturi)

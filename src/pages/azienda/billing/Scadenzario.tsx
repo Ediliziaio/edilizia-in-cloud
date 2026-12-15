@@ -433,7 +433,7 @@ function ScadenzarioContenuto() {
   // non solo la pagina visibile. Righe, colonne e file li costruisce esportaScadenzario.ts.
   const caricaPerEsportazione = async (): Promise<Scadenza[]> => {
     if (!companyId) return [];
-    const data = await readAllPages(async (from, to) => filtraScadenzario(queryFontiScadenzario(companyId, {cartella: serverFilters.cartella})
+    const data = await readAllPages(async (from, to) => filtraScadenzario(queryFontiScadenzario(companyId, {cartella: serverFilters.cartella, search: serverFilters.search, conteggio: false})
       .select(`*, suppliers(name), invoices(invoice_number, client_company_name, issue_date),
         orders(order_code, description, indirizzo_lavori, client_name, client_company),
         company_costs(name, order_id, allocations, notes, documento_riferimento),
@@ -503,9 +503,9 @@ function ScadenzarioContenuto() {
   }), [serverFilters, periodoRange, datePreset, inArretrato, ritornoPeriodo]);
   // «Personalizzato» senza date è «tutto il tempo»: non si legge, i riquadri aspettano le date.
   const senzaDatePersonalizzato = !filtriRiepilogo.dateFrom && !filtriRiepilogo.dateTo && (inArretrato ? ritornoPeriodo!.preset : datePreset) === "custom";
-  const riepilogoQuery = useRiepilogoPeriodo(companyId, filtriRiepilogo, !ricercaInAttesa && !dateInvertite && !senzaDatePersonalizzato, effettiAperti);
+  const riepilogoQuery = useRiepilogoPeriodo(companyId, filtriRiepilogo, !isLoading && !ricercaInAttesa && !dateInvertite && !senzaDatePersonalizzato, effettiAperti);
   const riepilogo = ricercaInAttesa || dateInvertite || senzaDatePersonalizzato ? undefined : riepilogoQuery.data;
-  const settimanaQuery = useSettimanaScadenzario(companyId, filtriRiepilogo, !ricercaInAttesa && !dateInvertite);
+  const settimanaQuery = useSettimanaScadenzario(companyId, filtriRiepilogo, !isLoading && !ricercaInAttesa && !dateInvertite);
   // In arretrato i riquadri restano quelli del mese, ma l'elenco mostra il periodo «fino al…»:
   // i numeri del mese sulle linguette direbbero «Scadute (23)» sopra 211 righe. Lì niente numero.
   const nLinguetta = (k: LinguettaConConteggio): number | undefined => inArretrato ? undefined : riepilogo?.linguette[k];
@@ -668,7 +668,7 @@ function ScadenzarioContenuto() {
       {/* Mobile: ricerca e bottone dei filtri (linguette, periodo e tipo nel pannello). */}
       <CercaConFiltri
         className="lg:hidden"
-        segnaposto={tr("Cerca scadenze")}
+        segnaposto={tr("Numero fattura o descrizione")}
         valore={search}
         onCambia={(v) => { setSearch(v); setPage(1); }}
         filtriAttivi={nFiltriMobile}
@@ -721,7 +721,7 @@ function ScadenzarioContenuto() {
         <div className="flex flex-wrap items-center gap-2">
           <div className={cn(RICERCA_BARRA, "max-sm:w-full")}>
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input aria-label={tr("Cerca nello scadenzario")} placeholder={tr("Cerca cliente, fornitore o descrizione…")} value={search}
+            <Input aria-label={tr("Cerca nello scadenzario")} placeholder={tr("Numero fattura, cliente, fornitore o descrizione…")} value={search}
               onChange={e => { setSearch(e.target.value); setPage(1); }} className="h-8 pl-8 text-xs" />
           </div>
           {vistaElenco && <>

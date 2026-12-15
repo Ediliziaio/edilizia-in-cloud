@@ -108,8 +108,8 @@ export function RiquadroContratto({ riepilogo, totali }: PropsScheda) {
         <div className="space-y-3 border-t p-3">
           <dl className="grid grid-cols-2 gap-3 tabular-nums lg:grid-cols-4">
             <div><dt className="text-xs text-muted-foreground">Lavori del periodo</dt><dd>{euro(ultimo.lordo)}</dd></div>
-            <div><dt className="text-xs text-muted-foreground">Ritenuta</dt><dd>{euro(-ultimo.ritenuta)}</dd></div>
-            <div><dt className="text-xs text-muted-foreground">Recupero anticipo</dt><dd>{euro(-ultimo.recupero)}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Ritenuta</dt><dd>{euro(-ultimo.ritenuta || 0)}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Recupero anticipo</dt><dd>{euro(-ultimo.recupero || 0)}</dd></div>
             <div><dt className="text-xs text-muted-foreground">Netto del periodo</dt><dd className="font-semibold">{euro(ultimo.netto)}</dd></div>
           </dl>
           {quote.size > 0 && <table className="w-full text-xs tabular-nums">

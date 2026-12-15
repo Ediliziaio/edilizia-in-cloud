@@ -108,8 +108,9 @@ const EURO = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 0, useGroup
  * «€ 1.250.000», «-€ 3.500». Il trattino normale, non il segno meno (U+2212): l'Helvetica
  * standard del PDF non ha quel carattere e lo lascia cadere, e un'uscita diventerebbe un'entrata.
  */
+const centesimi = new Intl.NumberFormat("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
 const soldi = (n: number | null | undefined) =>
-  n === null || n === undefined || !Number.isFinite(n) ? "—" : `${n < -0.5 ? "-" : ""}€ ${EURO.format(Math.abs(n))}`;
+  n === null || n === undefined || !Number.isFinite(n) ? "—" : `${n <= -0.005 ? "-" : ""}€ ${(Number.isInteger(n) ? EURO : centesimi).format(Math.abs(n))}`;
 const conSegno = (n: number) => (Math.abs(n) < 1 ? "—" : `${n > 0 ? "+" : ""}${soldi(n)}`);
 const percento = (n: number | null | undefined) =>
   n === null || n === undefined || !Number.isFinite(n) ? "—" : `${(n * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })}%`;
@@ -389,7 +390,7 @@ function Piano({ d }: { d: DatiDossier }) {
 /** «1,2 mln», «450k»: per il centro delle torte. */
 const cifraBreve = (n: number) => {
   const a = Math.abs(n);
-  const segno = n < -0.5 ? "-" : "";
+  const segno = n <= -0.005 ? "-" : "";
   if (a >= 1_000_000) return `${segno}€ ${(a / 1_000_000).toLocaleString("it-IT", { maximumFractionDigits: 2 })} mln`;
   if (a >= 1_000) return `${segno}€ ${Math.round(a / 1_000)}k`;
   return soldi(n);
@@ -616,6 +617,8 @@ function Unita({ d }: { d: DatiDossier }) {
   );
 }
 
+const euroSal = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+
 function Contratto({ d }: { d: DatiDossier }) {
   const k = d.contratto;
   if (!k) return null;
@@ -627,9 +630,9 @@ function Contratto({ d }: { d: DatiDossier }) {
           <Titolo sezione="contratto" sotto={[k.riferimento, k.cig ? `CIG ${k.cig}` : null, k.cup ? `CUP ${k.cup}` : null].filter(Boolean).join(" · ") || undefined} />
         </View>
         <Numero n={{ etichetta: "Valore aggiornato", valore: v?.aggiornato ?? null, formato: "euro", nota: v ? `base ${soldi(v.base)}, ribasso ${soldi(v.ribasso)}, sicurezza ${soldi(v.sicurezza)}, atti ${soldi(v.atti)}` : undefined }} />
-        <Numero n={{ etichetta: "Messo a SAL", valore: k.aSal, formato: "euro" }} />
+        <Numero n={{ etichetta: "Messo a SAL", valore: euroSal.format(k.aSal), formato: "testo" }} />
         <Numero n={{ etichetta: "Fatturato · incassato", valore: `${soldi(k.fatture.emesso)} · ${soldi(k.fatture.incassato)}`, formato: "testo" }} />
-        <Numero n={{ etichetta: "Ritenute da svincolare", valore: k.ritenute.daSvincolare, formato: "euro", nota: `trattenute ${soldi(k.ritenute.trattenute)}, svincolate ${soldi(k.ritenute.svincolate)}` }} />
+        <Numero n={{ etichetta: "Ritenute da svincolare", valore: euroSal.format(k.ritenute.daSvincolare), formato: "testo", nota: `trattenute ${euroSal.format(k.ritenute.trattenute)}, svincolate ${euroSal.format(k.ritenute.svincolate)}` }} />
         <Numero n={{ etichetta: "Anticipazione da recuperare", valore: k.anticipazione.daRecuperare, formato: "euro", nota: `ricevuta ${soldi(k.anticipazione.importo)}, recuperata ${soldi(k.anticipazione.recuperato)}` }} />
         <Numero n={{ etichetta: "Fine dei lavori", valore: k.ultimazione ? `ultimati il ${giornoIt(k.ultimazione)}` : giornoIt(k.fineAggiornata), formato: "testo", nota: k.penale ? `penale maturata ${soldi(k.penale.importo)} (${k.penale.giorni} giorni)` : k.finePrevista && k.fineAggiornata !== k.finePrevista ? `prevista all'inizio il ${giornoIt(k.finePrevista)}` : undefined }} />
       </View>
@@ -647,7 +650,7 @@ function Contratto({ d }: { d: DatiDossier }) {
           <Tabella
             prima={<Text style={s.label}>Stati di avanzamento</Text>}
             col={[{ titolo: "SAL", w: "8%" }, { titolo: "Al", w: "12%" }, { titolo: "Stato", w: "16%" }, { titolo: "Cumulativo", w: "14%", destra: true }, { titolo: "Questo SAL", w: "14%", destra: true }, { titolo: "Ritenuta", w: "12%", destra: true }, { titolo: "Recupero ant.", w: "12%", destra: true }, { titolo: "Netto", w: "12%", destra: true }]}
-            righe={k.sal.map((x) => [`n. ${x.numero}`, giornoIt(x.al), x.stato, soldi(x.cumulativo), soldi(x.lordo), soldi(x.ritenuta), soldi(x.recupero), soldi(x.netto)])}
+            righe={k.sal.map((x) => [`n. ${x.numero}`, giornoIt(x.al), x.stato, euroSal.format(x.cumulativo), euroSal.format(x.lordo), euroSal.format(x.ritenuta), euroSal.format(x.recupero), euroSal.format(x.netto)])}
           />
         </View>
       ) : null}

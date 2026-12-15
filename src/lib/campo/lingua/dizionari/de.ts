@@ -65108,6 +65108,8 @@ const dizionario: Dizionario = {
   "Altre viste dello scadenzario": "Weitere Ansichten des Fälligkeitsplans",
   "Altre viste": "Weitere Ansichten",
   "Cerca nello scadenzario": "Im Fälligkeitsplan suchen",
+  "Numero fattura o descrizione": "Rechnungsnummer oder Beschreibung",
+  "Numero fattura, cliente, fornitore o descrizione…": "Rechnungsnummer, Kunde, Lieferant oder Beschreibung…",
   "Cerca cliente, fornitore o descrizione…": "Kunde, Lieferant oder Beschreibung suchen…",
   "Caricamento scadenze": "Fälligkeiten werden geladen",
   "Non riesco a caricare le scadenze. Riprova senza modificare i filtri.": "Ich kann die Fälligkeiten nicht laden. Versuch es nochmal, ohne die Filter zu ändern.",

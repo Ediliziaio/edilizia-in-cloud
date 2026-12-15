@@ -65108,6 +65108,8 @@ const dizionario: Dizionario = {
   "Altre viste dello scadenzario": "Otras vistas de los vencimientos",
   "Altre viste": "Otras vistas",
   "Cerca nello scadenzario": "Buscar en los vencimientos",
+  "Numero fattura o descrizione": "Número de factura o descripción",
+  "Numero fattura, cliente, fornitore o descrizione…": "Número de factura, cliente, proveedor o descripción…",
   "Cerca cliente, fornitore o descrizione…": "Busca cliente, proveedor o descripción…",
   "Caricamento scadenze": "Cargando vencimientos",
   "Non riesco a caricare le scadenze. Riprova senza modificare i filtri.": "No puedo cargar los vencimientos. Vuelve a intentarlo sin cambiar los filtros.",

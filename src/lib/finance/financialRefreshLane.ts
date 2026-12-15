@@ -5,7 +5,9 @@ export class FinancialRefreshDeferred extends Error {
 }
 
 type LaneOptions = { signal?: AbortSignal; maxRefetches?: number };
-const priority = (query: Query): number => query.queryKey[0] === 'orders'
+const priority = (query: Query): number =>
+  query.queryKey[0] === 'scadenzario' && query.queryKey[1] === 'list' ? -1
+  : query.queryKey[0] === 'orders'
   ? query.queryKey[2] === 'prima-pagina' ? 0 : 1
   : query.queryKey[0] === 'orders-global-stats' ? 2 : 3;
 
