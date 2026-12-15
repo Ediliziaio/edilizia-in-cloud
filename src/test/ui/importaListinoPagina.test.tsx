@@ -234,6 +234,23 @@ describe("Importa: la conferma", () => {
     expect(state.error).toHaveBeenCalledWith("Non riesco a leggere il file", { description: "Riprova tra poco." });
   });
 
+  it("blocca il costo uguale alla vendita e permette la sola vendita", async () => {
+    const dati = righe(1);
+    dati[0].normalized.cost = 10;
+    state.parse.mockResolvedValueOnce(dati);
+    open();
+    fireEvent.click(screen.getByRole("button", {name:"Avanti"}));
+    fireEvent.change(screen.getByLabelText(/File Excel/), {target:{files:[new File(["x"],"a.xlsx")]}});
+    const avanti = () => screen.getByRole("button", {name:"Avanti"});
+    await waitFor(() => expect(avanti()).toBeEnabled());
+    fireEvent.click(avanti());
+    expect(avanti()).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", {name:/Importa anche i prezzi/}));
+    fireEvent.click(screen.getByRole("checkbox", {name:/Solo vendita/}));
+    expect(avanti()).toBeEnabled();
+    expect(screen.getByText("Costo: 10").tagName).toBe("DEL");
+  });
+
   it("nell'anteprima i campi hanno il nome della colonna, non la chiave interna", async () => {
     open();
     await finoAllaConferma();

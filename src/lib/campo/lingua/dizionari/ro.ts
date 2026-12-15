@@ -73803,5 +73803,9 @@ const dizionario: Dizionario = {
   "Verifica le date di inizio e fine lavori.": "Verifică datele începerii și finalizării lucrărilor.",
   "Voci senza fase da completare": "Completează pozițiile fără etapă",
   "costi e impegni": "costuri și angajamente",
+  "Solo vendita · ignora la colonna Costo": "Doar vânzare · ignoră coloana Cost",
+  "Prezzo Listino": "Preț de listă",
+  "Manca il prezzo di vendita. Controlla le colonne del file.": "Lipsește prețul de vânzare. Verifică coloanele fișierului.",
+  "Confermo i costi uguali ai prezzi di vendita": "Confirm costurile egale cu prețurile de vânzare",
 };
 export default dizionario;

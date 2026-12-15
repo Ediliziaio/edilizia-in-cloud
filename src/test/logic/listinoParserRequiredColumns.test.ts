@@ -58,3 +58,15 @@ describe("listinoParser — colonne obbligatorie nell'header", () => {
     expect(missing).toEqual(["Codice", "Descrizione"]);
   });
 });
+
+describe("Prodotti del listino", () => {
+  it("blocca prezzi ambigui", () => {
+    expect(() => parseCsv("Nome Famiglia,Prezzo\nPietra,54", {objectType:"family"})).toThrow(/ambigua/);
+  });
+  it("segnala entrambe le unità omonime, anche oltre la riga 200", () => {
+    const file = ["Nome Famiglia,Codice", ...Array.from({length:231}, (_,i)=> "Voce"+i+",P"+i), "Pietra,MC", "pietra,TN"];
+    const rows = parseCsv(file.join("\n"), {objectType:"family"});
+    expect(rows.filter(r=>r.errors.length).map(r=>r.rowIndex)).toEqual([233,234]);
+    expect(rows[231].errors.join()).toContain("234");
+  });
+});

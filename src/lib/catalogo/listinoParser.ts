@@ -245,6 +245,9 @@ export function findMissingRequiredColumns(headers: string[], opts: ParseOpts): 
 }
 
 function assertRequiredColumns(headers: string[], opts: ParseOpts): void {
+  if (opts.objectType === "family" && headers.some(h => /^prezzo(_€)?$/.test(headerKey(h)))) {
+    throw new Error("La colonna «Prezzo» è ambigua. Rinominala «Prezzo Listino» per la vendita o «Costo» per l’acquisto.");
+  }
   const missing = findMissingRequiredColumns(headers, opts);
   if (missing.length > 0) {
     throw new Error(
@@ -262,6 +265,23 @@ export async function parseListinoFile(file: File, opts: ParseOpts): Promise<Par
   return parseExcel(await file.arrayBuffer(), opts);
 }
 
+function controllaOmonimi(rows: ParsedRow[], opts: ParseOpts) {
+  if (opts.objectType !== "family") return rows;
+  const seen = new Map<string,ParsedRow>();
+  for (const row of rows) {
+    for (const field of ["name","code"]) {
+      const key = String(row.normalized[field] ?? "").trim().toLowerCase();
+      if (!key) continue;
+      const before = seen.get(field+":"+key);
+      if (!before) { seen.set(field+":"+key,row); continue; }
+      const label = field === "name" ? "Nome Famiglia" : "Codice";
+      before.errors.push(label+" duplicato alla riga "+row.rowIndex);
+      row.errors.push(label+" duplicato alla riga "+before.rowIndex);
+    }
+  }
+  return rows;
+}
+
 export function parseCsv(text: string, opts: ParseOpts): ParsedRow[] {
   const parsed = Papa.parse<string[]>(text, { skipEmptyLines: true });
   const rows: string[][] = (parsed.data as string[][]).filter((r) => Array.isArray(r) && r.some((c) => (c ?? "").toString().trim() !== ""));
@@ -273,7 +293,7 @@ export function parseCsv(text: string, opts: ParseOpts): ParsedRow[] {
   for (let i = 1; i < rows.length; i++) {
     out.push(buildRow(i + 1, headers, rows[i], hmap, opts));
   }
-  return out;
+  return controllaOmonimi(out, opts);
 }
 
 export async function parseExcel(buffer: ArrayBuffer, opts: ParseOpts): Promise<ParsedRow[]> {
@@ -296,7 +316,7 @@ export async function parseExcel(buffer: ArrayBuffer, opts: ParseOpts): Promise<
     const vals: string[] = [];
     row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
       const raw = cell.value;
-      let str = "";
+      let str: string;
       if (raw === null || raw === undefined) {
         str = "";
       } else if (typeof raw === "object" && "richText" in (raw as object)) {
@@ -324,7 +344,7 @@ export async function parseExcel(buffer: ArrayBuffer, opts: ParseOpts): Promise<
     if (vals.every((v) => !v || v.trim() === "")) return;
     out.push(buildRow(rowNumber, headers, vals, hmap, opts));
   });
-  return out;
+  return controllaOmonimi(out, opts);
 }
 
 /** Aggrega statistiche per la UI di preview. */

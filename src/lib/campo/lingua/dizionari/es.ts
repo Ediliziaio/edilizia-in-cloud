@@ -73494,5 +73494,9 @@ const dizionario: Dizionario = {
   "Verifica le date di inizio e fine lavori.": "Revise las fechas de inicio y fin de obra.",
   "Voci senza fase da completare": "Completar partidas sin fase",
   "costi e impegni": "costes y compromisos",
+  "Solo vendita · ignora la colonna Costo": "Solo venta · ignorar la columna Coste",
+  "Prezzo Listino": "Precio de lista",
+  "Manca il prezzo di vendita. Controlla le colonne del file.": "Falta el precio de venta. Revisa las columnas del archivo.",
+  "Confermo i costi uguali ai prezzi di vendita": "Confirmo los costes iguales a los precios de venta",
 };
 export default dizionario;

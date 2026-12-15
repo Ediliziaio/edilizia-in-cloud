@@ -73783,5 +73783,9 @@ const dizionario: Dizionario = {
   "Verifica le date di inizio e fine lavori.": "Kontrollo datat e fillimit dhe përfundimit të punimeve.",
   "Voci senza fase da completare": "Plotëso zërat pa fazë",
   "costi e impegni": "kosto dhe angazhime",
+  "Solo vendita · ignora la colonna Costo": "Vetëm shitje · shpërfill kolonën Kosto",
+  "Prezzo Listino": "Çmimi i listës",
+  "Manca il prezzo di vendita. Controlla le colonne del file.": "Mungon çmimi i shitjes. Kontrollo kolonat e skedarit.",
+  "Confermo i costi uguali ai prezzi di vendita": "Konfirmoj kostot e barabarta me çmimet e shitjes",
 };
 export default dizionario;
