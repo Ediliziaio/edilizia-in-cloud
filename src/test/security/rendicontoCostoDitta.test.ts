@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const sql = readFileSync("supabase/migrations/20291214223000_rendiconto_costo_listino_ditta.sql", "utf8");
+const sql = readFileSync("supabase/migrations/20291215120000_rendiconto_costo_listino_ditta.sql", "utf8");
 
 describe("costo della ditta nel rendiconto", () => {
   it("legge il listino della ditta alla data della riga, nella stessa azienda", () => {
