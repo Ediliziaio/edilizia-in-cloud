@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 const mocks=vi.hoisted(()=>({elenco:vi.fn(),rpc:vi.fn(),overlay:vi.fn(),localEnabled:false,timeline:null as null|Record<string,unknown>[],timelineError:false,retryTimeline:vi.fn()}));
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({user:{id:'user'},effectiveCompany:{id:'company'},profile:{company_id:'company'}})}));
 vi.mock('@/hooks/usePermissions',()=>({usePermissions:()=>({})}));
-vi.mock('@/hooks/useCompanyWhatsappLocale',()=>({useCompanyWhatsappLocale:()=>({data:null as null})}));
+vi.mock('@/hooks/useCompanyWhatsappLocale',()=>({useCompanyWhatsappLocale:()=>({data:{sessions:[{id:'line1',phone:'39000000000'}]}}),companyWaInvoke:async()=>({threads:[{id:'m1',session_id:'line1',chat_id:'393333333333@c.us',direction:'outbound',body:'Risposta dal telefono',created_at:'2026-12-15T12:00:00Z'}],next_cursor:null})}));
 vi.mock('@/lib/companyWhatsappInboxAccess',()=>({companyWhatsappInboxAccess:()=>({canRead:mocks.localEnabled,canSend:false})}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:mocks.rpc}}));
 vi.mock('@/lib/conversazioni/adapterAziendale',()=>({adapterAziendale:()=>({elenco:mocks.elenco,aggiorna:vi.fn(async()=>{})})}));
@@ -15,7 +15,7 @@ vi.mock('@/hooks/useConversazioni',()=>({
 }));
 vi.mock('@/pages/azienda/conversazioni/ConversazioneComposer',()=>({default:()=> <textarea aria-label="Scrivi in basso"/>}));
 vi.mock('@/pages/azienda/conversazioni/ContactDetailPanel',()=>({default:()=> <aside>Dettagli cliente</aside>}));
-vi.mock('@/components/whatsapp-locale/CompanyWhatsappLocaleInbox',()=>({default:()=> <div>Storico WhatsApp Locale</div>}));
+vi.mock('@/components/whatsapp-locale/CompanyWhatsappLocaleInbox',()=>({default:({initialChat}:{initialChat:string})=> <div data-chat={initialChat}>Storico WhatsApp Locale</div>}));
 vi.mock('@/components/conversazioni/PartnerDetailPanel',()=>({PartnerDetailPanel:()=> <aside>Dettagli fornitore</aside>}));
 vi.mock('@/components/conversazioni/ConversazioniAziendali',()=>({ConversazioniAziendali:({iniziale}:{iniziale:{nome:string}})=><section aria-label="Storico fornitore">{iniziale.nome}<textarea aria-label="Risposta fornitore"/></section>}));
 import ConversazioniInbox from '@/pages/azienda/conversazioni/ConversazioniInbox';
@@ -24,6 +24,14 @@ beforeEach(()=>{sessionStorage.clear();mocks.localEnabled=false;mocks.timeline=n
 afterEach(cleanup);
 function mount(){render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter><ConversazioniInbox/></MemoryRouter></QueryClientProvider>);}
 describe('inbox unica con esperienza della chat originale',()=>{
+ it('apre direttamente la linea locale corretta dall’elenco generale',async()=>{
+   mocks.localEnabled=true;mount();
+   const row=await screen.findByRole('button',{name:/Risposta dal telefono/});
+   expect(row).toHaveTextContent('WhatsApp Locale +39000000000');
+   expect(row).toHaveTextContent('Tu: Risposta dal telefono');
+   fireEvent.click(row);
+   expect(screen.getByText('Storico WhatsApp Locale')).toHaveAttribute('data-chat','line1|393333333333@c.us');
+ });
  it('mostra tutti i filtri nella vista principale e conserva il composer sotto lo storico',async()=>{mount();for(const name of ['Tutte','Aperte','Mie','Chiuse','Filtra Instagram','Filtra Messenger'])expect(screen.getByRole('button',{name})).toBeVisible();fireEvent.click(screen.getByRole('button',{name:/Cliente Demo/}));expect(await screen.findByLabelText('Scrivi in basso')).toBeVisible();expect(await screen.findByText('Preventivo spedito dal sistema')).toBeVisible();});
  it('trova un allegato e un messaggio precedenti alle ultime trenta righe e apre il messaggio dalla raccolta',async()=>{
   mocks.timeline=Array.from({length:35},(_,i)=>({canale:'email',direzione:'in',controparte:'Cliente Demo',oggetto:`Oggetto ${i}`,testo:i===0?'Computo storico del bagno':'Messaggio recente '+i,ts:`2026-11-${String(Math.min(i+1,28)).padStart(2,'0')}T10:00:00Z`,ref_tabella:'fixture',ref_id:String(i),fileAllegati:i===0?[{id:'pdf',nome:'Computo-storico.pdf',url:'https://files.demo.invalid/computo.pdf'}]:[]}));

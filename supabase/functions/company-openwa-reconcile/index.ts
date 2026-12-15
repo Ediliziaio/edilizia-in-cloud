@@ -17,6 +17,7 @@ Deno.serve(async (req) => {
     const report = await reconcileCompanyOpenWa(
       admin,
       (path, init) => owaFetch(cfg, path, init, 8000),
+      Deno.env.get("SUPABASE_URL") + "/functions/v1/company-openwa-webhook",
     );
     return new Response(JSON.stringify(report), {
       headers,

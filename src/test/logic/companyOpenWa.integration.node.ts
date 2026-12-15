@@ -115,7 +115,7 @@ describe("Company WhatsApp: actual database and HTTP handler", () => {
     await ctx.db.query("INSERT INTO company_openwa_access(company_id,enabled) VALUES($1,true)", [A]);
     // The deployed v0.23.3 Create/UpdateWebhookDto accepts these subscriptions;
     // message.receipt is a parser compatibility alias, not a gateway event.
-    const supported = new Set(["message.received", "session.status", "message.ack", "message.failed"]);
+    const supported = new Set(["message.received", "message.sent", "session.status", "message.ack", "message.failed"]);
     remote.mockImplementation(async (path, init) => {
       if (path === "/api/sessions" && init?.method === "POST") return ok({ id: "created-remote" });
       if (path.endsWith("/webhooks") && !init) return ok(existing ? [{ id: "hook-1", url: "https://test/webhook", events: ["message.received", "session.status"] }] : []);
@@ -468,6 +468,46 @@ describe("Authenticated provider callbacks", () => {
     await Promise.all([hook(payload), hook(payload)]);
     expect((await ctx.db.query("SELECT * FROM company_openwa_messages")).rows)
       .toHaveLength(1);
+  });
+  it("subscribes existing verified lines to phone sends without changing other hooks", async () => {
+    await seed();
+    const url = "https://test/webhook";
+    remote.mockImplementation(async (path) => path.endsWith("/webhooks")
+      ? ok([{id:"other",url:"https://other.invalid",events:[]},{id:"own",url,events:["message.received","message.ack"]}])
+      : ok({status:"ready",phone:"393331234567"}));
+    expect((await reconcileCompanyOpenWa(ctx.admin, remote, url)).failed).toBe(0);
+    const writes = remote.mock.calls.filter(([,init]) => init?.method === "PUT");
+    expect(writes).toHaveLength(1);
+    expect(writes[0][0]).toMatch(/webhooks\/own$/);
+    expect(JSON.parse(String(writes[0][1]?.body)).events).toEqual(["message.received","message.ack","message.sent"]);
+  });
+  it("preserves the original request when the gateway echoes a CRM send", async () => {
+    await seed();
+    const data = {id:"msg-1",fromMe:true,to:"393339876543@c.us",body:"Ciao"};
+    const echo = () => hook({event:"message.sent",session:"remote-a",data});
+    let raceStatus = 0;
+    remote.mockImplementation(async path => {
+      if (path.endsWith("send-text")) {
+        raceStatus = (await echo()).status;
+        return ok({id:data.id});
+      }
+      return ok({status:"ready",phone:"393331234567"});
+    });
+    expect((await call("send_text",A,{session_id:SA,to:"+393339876543",text:data.body,request_id:USER})).status).toBe(200);
+    expect(raceStatus).toBe(503);
+    expect((await echo()).status).toBe(200);
+    expect((await ctx.db.query("SELECT request_id,status FROM company_openwa_messages")).rows)
+      .toEqual([{request_id:USER,status:"sent"}]);
+  });
+  it("stores linked-device sends once on the recipient thread and ignores group sends", async () => {
+    await seed();
+    const data = {id:"phone-1", fromMe:true, from:"393331234567@c.us", to:"393339876543@s.whatsapp.net", body:"Confermato"};
+    for (const event of ["message.sent","message.received"]) {
+      expect((await hook({event,session:"remote-a",data})).status).toBe(200);
+    }
+    await hook({event:"message.sent",session:"remote-a",data:{...data,id:"group",to:"123@g.us"}});
+    expect((await ctx.db.query("SELECT direction,status,chat_id,body FROM company_openwa_messages")).rows)
+      .toEqual([{direction:"outbound",status:"sent",chat_id:"393339876543@c.us",body:"Confermato"}]);
   });
   it("ignores echo, unknown events, groups and disabled company callbacks", async () => {
     await seed();

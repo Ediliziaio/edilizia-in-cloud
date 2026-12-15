@@ -59,6 +59,7 @@ export function createCompanyOpenWaWebhook({ admin, secret }: Deps) {
       if (
         ![
           "message.received",
+          "message.sent",
           "session.status",
           "message.ack",
           "message.receipt",
@@ -181,29 +182,28 @@ export function createCompanyOpenWaWebhook({ admin, secret }: Deps) {
         return reply({ ok: true, ignored: "identity-conflict" });
       }
 
-      if (msg.fromMe === true || msg.from_me === true) {
-        return reply({ ok: true, ignored: "echo" });
-      }
-      const source = msg.from ?? msg.chatId ?? msg.sender;
+      const outbound = event === "message.sent" || msg.fromMe === true || msg.from_me === true;
+      const direction = outbound ? "outbound" : "inbound";
+      const source = outbound ? msg.to ?? msg.chatId ?? msg.chat_id : msg.from ?? msg.chatId ?? msg.sender;
       if (typeof source !== "string" || /@g\.us$|@broadcast$/i.test(source)) {
         return reply({ ok: true, ignored: "non-direct" });
       }
       const phone = /@lid$/i.test(source)
-        ? tenantPhone(msg.senderPhone ?? msg.phone)
+        ? tenantPhone(outbound ? msg.recipientPhone ?? msg.toPhone : msg.senderPhone ?? msg.phone)
         : tenantPhone(source);
       const chatId = phone
         ? `${phone}@c.us`
         : /^\d+@lid$/.test(source)
         ? source
         : null;
-      if (!chatId) return reply({ ok: true, ignored: "invalid-sender" });
+      if (!chatId || (outbound && phone && phone === tenantPhone(session.phone))) return reply({ ok: true, ignored: "invalid-sender" });
       const text = typeof (msg.body ?? msg.text ?? msg.caption) === "string"
         ? String(msg.body ?? msg.text ?? msg.caption).slice(0, 32000)
         : "";
       const b64 = msg.media?.data ?? msg.mediaData ??
         (typeof msg.data === "string" ? msg.data : null);
       const unavailableMedia =
-        !!(msg.media?.omitted || msg.mediaUrl || msg.media_url) && !b64;
+        !!((outbound && (msg.hasMedia || msg.media)) || msg.media?.omitted || msg.mediaUrl || msg.media_url) && !b64;
       if (!text && !b64 && !unavailableMedia) {
         return reply({ ok: true, ignored: "empty" });
       }
@@ -243,20 +243,29 @@ export function createCompanyOpenWaWebhook({ admin, secret }: Deps) {
           console.warn(JSON.stringify({ fn: "company-openwa-webhook", bot_operativo: esito }));
         }
       };
-      await recordCompanyOpenWaStop(admin,{companyId:session.company_id,sessionId:session.id,phone,text,providerMsgId:providerId});
+      if (!outbound) await recordCompanyOpenWaStop(admin,{companyId:session.company_id,sessionId:session.id,phone,text,providerMsgId:providerId});
       if (!channelAllowed(access,company)) return reply({ok:true,ignored:"disabled"});
       const { data: duplicate, error: de } = await admin.from(
         "company_openwa_messages",
       ).select("id,body,media_path,media_type").eq("session_id", session.id).eq(
         "provider_msg_id",
         providerId,
-      ).eq("direction", "inbound").maybeSingle();
+      ).eq("direction", direction).maybeSingle();
       if (de) throw de;
       if (duplicate) {
         // Un nuovo tentativo del gateway: se il bot non l'aveva ancora ricevuto
         // (errore al giro prima), glielo si porta ora. È idempotente.
-        await inoltra(duplicate.body ?? "", duplicate.media_path, duplicate.media_type);
+        if (!outbound) await inoltra(duplicate.body ?? "", duplicate.media_path, duplicate.media_type);
         return reply({ ok: true, duplicate: true });
+      }
+      if (outbound) {
+        // An API send reserves a row before calling OpenWA. Let it bind its
+        // provider id before accepting the echo on a webhook retry.
+        const pending = await admin.from("company_openwa_messages").select("id")
+          .eq("session_id", session.id).eq("chat_id", chatId).eq("direction", "outbound")
+          .eq("status", "sending").gte("created_at", new Date(Date.now() - 60000).toISOString())
+          .limit(1);
+        if (pending.error || pending.data?.length) return reply({ error: "Send in progress, retry" }, 503);
       }
       let contactId = null;
       if (phone) {
@@ -317,18 +326,18 @@ export function createCompanyOpenWaWebhook({ admin, secret }: Deps) {
         provider_msg_id: providerId,
         contact_id: contactId,
         chat_id: chatId,
-        direction: "inbound",
+        direction,
         body: text ||
           (unavailableMedia
             ? "Allegato non disponibile: il provider non ha fornito il contenuto."
             : null),
         media_path: mediaPath,
         media_type: mediaType,
-        status: "received",
+        status: outbound ? "sent" : "received",
         error: unavailableMedia ? "Media URL-only non acquisito" : null,
       });
       if (error && error.code !== "23505") throw error;
-      await inoltra(text, mediaPath, mediaType);
+      if (!outbound) await inoltra(text, mediaPath, mediaType);
       return reply({ ok: true, duplicate: error?.code === "23505" });
     } catch {
       return reply({ error: "Processing failed, retry" }, 500);

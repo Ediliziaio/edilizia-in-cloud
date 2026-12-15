@@ -1025,7 +1025,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
         );
         if (
           existingHook?.id &&
-          !["message.ack", "message.failed"].every((e) =>
+          !["message.sent", "message.ack", "message.failed"].every((e) =>
             existingHook.events?.includes(e)
           )
         ) {
@@ -1039,6 +1039,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
               body: JSON.stringify({
                 events: [
                   "message.received",
+                  "message.sent",
                   "session.status",
                   "message.ack",
                   "message.failed",
@@ -1058,6 +1059,7 @@ export function createCompanyOpenWaHandler(deps: CompanyOpenWaDeps) {
                 secret: hook.secret,
                 events: [
                   "message.received",
+                  "message.sent",
                   "session.status",
                   "message.ack",
                   "message.failed",

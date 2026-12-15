@@ -1,3 +1,4 @@
+import { useCompanyWhatsappThreads } from "@/hooks/useCompanyWhatsappThreads";
 import { useConversationDrafts } from '@/hooks/useConversationDrafts';
 import { RaccoltaAllegati } from '@/components/conversazioni/RaccoltaAllegati';
 import { RicercaEvidenziata } from '@/components/conversazioni/RicercaEvidenziata';
@@ -63,7 +64,13 @@ const CANALE_META: Record<CanaleConversazione, { label: string; Icon: typeof Mai
   messenger: { label: "Messenger", Icon: Facebook,    dot: "bg-blue-600" },
 };
 
-type RigaInbox = ConversazioneListItem | (Omit<ConversazioneListItem,'entita_tipo'> & {entita_tipo:'fornitore'|'subappaltatore';partner:Interlocutore});
+type RigaLocale = Omit<ConversazioneListItem, "entita_tipo"> & {
+  entita_tipo: "openwa";
+  session: string;
+  chat: string;
+  numero: string | null;
+};
+type RigaInbox = RigaLocale | ConversazioneListItem | (Omit<ConversazioneListItem,'entita_tipo'> & {entita_tipo:'fornitore'|'subappaltatore';partner:Interlocutore});
 const keyOf = (c: {entita_tipo:string;entita_id:string}) => `${c.entita_tipo}:${c.entita_id}`;
 
 function iniziali(nome: string | null, email: string | null): string {
@@ -119,7 +126,7 @@ interface Props {
 function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
   const t = useT();
   const [params, setParams] = useSearchParams();
-  const [showCompanyLocal,setShowCompanyLocal]=useState(()=>params.get("provider")==="openwa");
+  const showCompanyLocal = params.get("provider") === "openwa";
   const localPermissions = usePermissions();
   const { profile, effectiveCompany, user } = useAuth();
   const companyId = companyIdOverride ?? effectiveCompany?.id ?? profile?.company_id ?? null;
@@ -137,9 +144,27 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
   const [messaggioTarget,setMessaggioTarget]=useState<{id:string}|null>(null);
   const bozze=useConversationDrafts(user?.id,companyId);
   const localAccess = companyWhatsappInboxAccess(companyId, localWaState.data, localPermissions);
-  const selectProvider = (provider: ConversationProvider) => {
-    setShowCompanyLocal(provider === "openwa" && localAccess.canRead);
+  const local = useCompanyWhatsappThreads(companyId ?? "", user?.id,
+    !!localPermissions.canViewMarketingContacts, localAccess.canRead);
+  const localRows = Array.from(local.rows, ([key, row]): RigaLocale => ({
+    entita_tipo: "openwa", entita_id: key, session: row.session_id, chat: row.chat_id!,
+    numero: localWaState.data?.sessions.find(line => line.id === row.session_id)?.phone ?? null,
+    nome: local.names.data?.[row.contact_id ?? ""] || null, email: null,
+    telefono: row.chat_id?.endsWith("@c.us") ? "+" + row.chat_id.split("@")[0] : t("Contatto da identificare"),
+    ultimo_ts: row.created_at, ultimo_canale: "whatsapp",
+    ultimo_direzione: row.direction === "outbound" ? "out" : "in",
+    anteprima: row.body || t("Allegato"), non_letti: 0, totale_messaggi: 1,
+    stato: row.workspace?.archived === row.id ? "chiusa" : "aperta",
+    assegnato_a: row.workspace?.assignee ?? null,
+  }));
+  const selectProvider = (provider: ConversationProvider, localRow?: RigaLocale) => {
     const next=new URLSearchParams(params);
+    next.delete("session");
+    next.delete("chat");
+    if (localRow) {
+      next.set("session", localRow.session);
+      next.set("chat", localRow.chat);
+    }
     if(provider==="other")next.delete("provider");else next.set("provider",provider);
     setParams(next,{replace:true});
     if (provider !== "openwa") setCanaleFilter(provider === "meta" ? "whatsapp" : "tutti");
@@ -243,15 +268,16 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
 
   const filtrate = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return [...lista,...(partnerSearch===search.trim()?partnerRighe:[])].filter((c) => {
+    return [...lista,...localRows,...(partnerSearch===search.trim()?partnerRighe:[])].filter((c) => {
       if (statoFilter === "non_lette" && c.non_letti <= 0) return false;
       if (statoFilter === "mie" && c.assegnato_a !== user?.id) return false;
       if (statoFilter === "chiuse" && c.stato !== "chiusa") return false;
       // Le conversazioni chiuse compaiono solo nel filtro dedicato (archivio).
       if ((statoFilter === "aperte" || statoFilter === "non_lette" || statoFilter === "mie") && c.stato === "chiusa") return false;
-      if (canaleFilter !== "tutti" && c.ultimo_canale !== canaleFilter) return false;
+      if (canaleFilter !== "tutti" && (c.entita_tipo === "openwa" || c.ultimo_canale !== canaleFilter)) return false;
       if (q) {
         const clientMatch =
+          (c.entita_tipo === "openwa" && (c.numero ?? "").includes(q)) ||
           (c.nome || "").toLowerCase().includes(q) ||
           (c.email || "").toLowerCase().includes(q) ||
           (c.telefono || "").toLowerCase().includes(q) ||
@@ -264,7 +290,7 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
       }
       return true;
     }).sort((a,b)=>(b.ultimo_ts??"").localeCompare(a.ultimo_ts??"")||(a.nome??"").localeCompare(b.nome??""));
-  }, [lista, partnerRighe, partnerSearch, search, statoFilter, canaleFilter, user?.id, contentSearch.data]);
+  }, [lista, localRows, partnerRighe, partnerSearch, search, statoFilter, canaleFilter, user?.id, contentSearch.data]);
 
   const nonLetteTot = useMemo(
     () => [...lista,...partnerRighe].reduce((n, c) => n + (c.stato !== "chiusa" && c.non_letti > 0 ? 1 : 0), 0),
@@ -274,6 +300,7 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
   // Apre una conversazione e la segna come letta (scrive last_read_at sull'overlay
   // → il badge non-letti si azzera davvero; prima restava sempre acceso).
   const handleSelect = (c: RigaInbox) => {
+    if (c.entita_tipo === "openwa") return selectProvider("openwa", c);
     setSelectedKey(keyOf(c));
     setShownCount(30);setCercaMessaggi('');setRaccoltaAperta(false);setMessaggioTarget(null);
     if ('partner' in c) {setSelectedPartner(c.partner);if(c.non_letti>0)void partnerAdapter?.aggiorna?.(c.partner,{last_read_at:new Date().toISOString()}).then(()=>qc.invalidateQueries({queryKey:['inbox-partner-classica',companyId]})).catch(()=>toast.error(t('Non riesco a segnare la conversazione come letta.')));return;}
@@ -346,7 +373,7 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
 
   if (showCompanyLocal && localAccess.canRead && companyId) return <div className="space-y-3 p-3">
     <div className="flex items-center gap-3"><Button variant="ghost" size="sm" onClick={() => selectProvider("other")}><ChevronLeft className="mr-1 size-4"/>{t('Conversazioni')}</Button><span className="text-sm font-medium">WhatsApp Locale aziendale</span></div>
-    <CompanyWhatsappLocaleInbox key={companyId} companyId={companyId} canSend={localAccess.canSend} initialChat={params.get("session")&&params.get("chat")?`${params.get("session")}|${params.get("chat")}`:""}/>
+    <CompanyWhatsappLocaleInbox key={companyId} companyId={companyId} canViewContacts={localPermissions.canViewMarketingContacts} canSend={localAccess.canSend} initialChat={params.get("session")&&params.get("chat")?`${params.get("session")}|${params.get("chat")}`:""}/>
   </div>;
 
   return (
@@ -496,6 +523,7 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
                         </div>
                         <div className="flex items-center justify-between gap-2 mt-0.5">
                           <span className="text-xs text-muted-foreground truncate">
+                            {c.entita_tipo === "openwa" && <strong className="block truncate text-[11px] text-emerald-700 dark:text-emerald-400">WhatsApp Locale {c.numero && "+" + c.numero}</strong>}
                             {bozze.has(keyOf(c))&&<span className="mr-1 font-semibold text-amber-700">{t("Bozza")} · </span>}{c.ultimo_direzione === "out" ? `${t("Tu:")} ` : ""}{c.anteprima || "—"}
                           </span>
                           {c.non_letti > 0 && (
@@ -509,6 +537,9 @@ function ConversazioniInboxClassica({ companyIdOverride }: Props = {}) {
               })}
             </ul>
           )}
+          {localAccess.canRead && local.q.isError && <Button variant="ghost" onClick={()=>void local.q.refetch()}>{t("Riprova a caricare WhatsApp Locale")}</Button>}
+          {localAccess.canRead && local.q.hasNextPage && canaleFilter === "tutti" &&
+            <Button variant="ghost" className="w-full" disabled={local.q.isFetching} onClick={()=>void local.q.fetchNextPage()}>{t("Mostra altre chat WhatsApp Locale")}</Button>}
           {partnerQuery.isError&&<p role="alert" className="p-3 text-xs text-red-700">{t('Non riesco a caricare fornitori e subappaltatori.')} <Button size="sm" variant="ghost" onClick={()=>void partnerQuery.refetch()}>{t('Riprova')}</Button></p>}
           {(partnerQuery.isFetching||partnerSearch!==search.trim())&&<p role="status" className="p-3 text-xs text-muted-foreground">{t('Caricamento interlocutori…')}</p>}
           {partnerQuery.hasNextPage&&<Button variant="ghost" className="w-full" disabled={partnerQuery.isFetching} onClick={()=>void partnerQuery.fetchNextPage()}>{t('Mostra altri interlocutori')}</Button>}

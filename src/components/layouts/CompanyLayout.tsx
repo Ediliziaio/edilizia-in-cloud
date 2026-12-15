@@ -740,7 +740,9 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
             const isEmailItem = item.url === "/azienda/email";
             const isChatItem = item.url === "/azienda/chat";
             const itemUrl =
-              item.url === "/azienda/cruscotto"
+              isChatItem && (permissions.canViewCompanyWhatsappInbox || permissions.canViewMarketingWhatsapp)
+                ? "/azienda/chat?tab=conversazioni"
+                : item.url === "/azienda/cruscotto"
                 ? (permissions.isLoading ? item.url : getSmartCruscottoPath(permissions, role))
                 : item.url;
 
