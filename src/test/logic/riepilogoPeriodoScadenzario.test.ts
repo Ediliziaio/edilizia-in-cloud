@@ -66,6 +66,14 @@ describe("caricaRiepilogoPeriodo", () => {
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(x.arretrato).toBeNull();
   });
+  it("per 1001 righe richiede solo due pagine", async () => {
+    rpc.mockReset();
+    rpc.mockImplementationOnce(() => finto(Array.from({ length: 1000 }, (_, i) => r({ id: String(i) }))));
+    rpc.mockImplementationOnce(() => finto([r({ id: "1000" })]));
+    const x = await caricaRiepilogoPeriodo("c1", {});
+    expect(x.uscite.totale.n).toBe(1001);
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
   it("oltre il tetto segna troncato", async () => {
     rpc.mockReset(); rpc.mockImplementation(() => finto(Array.from({ length: 1000 }, (_, i) => r({ id: String(i) }))));
     const x = await caricaRiepilogoPeriodo("c1", {});
