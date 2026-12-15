@@ -8,7 +8,7 @@ import { createFullFvTemplate as modelloMcp } from "../../../supabase/functions/
 
 describe("Modello di vendita FV generato da MCP", () => {
   afterEach(() => { vi.useRealTimers(); });
-  it.each(["nuovo", "aziendale"] as const)("usa la stessa impaginazione del wizard per %s", modelId => {
+  it.each(["nuovo", "aziendale","aziendale-noleggio","accumulo","ampliamento","componenti","manutenzione"] as const)("usa la stessa impaginazione del wizard per %s", modelId => {
     vi.useFakeTimers({toFake:["Date"]});
     vi.setSystemTime(new Date("2026-12-15T10:00:00Z"));
     const base = { logo_url: "/azienda.png", colore_primario: "#134167" };

@@ -3,6 +3,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
+import {catalogoInterventi,preparaIntervento} from "../supabase/functions/platform-mcp/modelliVendita.mjs";
 import { createFullFvTemplate } from "../supabase/functions/platform-mcp/modelloFv.mjs";
 const sql = name => readFileSync(new URL("../supabase/migrations/"+name+".sql",import.meta.url),"utf8");
 const db=new PGlite();
@@ -66,6 +67,8 @@ try {
   await db.exec(sql("20261007160000_silvio_atomic_quote_draft"));
   await db.exec(sql("20291215151000_mcp_preventivi_personali"));
   await db.exec(sql("20291215151100_mcp_consensi_personali"));
+  await db.exec("create function utente_sola_lettura(uuid) returns boolean language sql as $$select false$$;");
+  await db.exec(sql("20291215170100_mcp_varianti_fv"));
   const inbox=await db.query("select last_subject from mcp_email_conversazioni($1,null,false,20)",[company]);
   assert.deepEqual(inbox.rows,[{last_subject:"Visibile"}]);
   const classico=(model,family)=>one("select mcp_bozza_con_modello($1,$2,$3,$4)",[company,actor,model,JSON.stringify({
@@ -89,7 +92,7 @@ try {
   await update();await assert.rejects(update(),/cambiata/);
   const componenti=[{articolo_id:panel,quantita:12,prezzo_unitario:100},{articolo_id:inverter,quantita:1,prezzo_unitario:900}];
   const create=(modelId,rows=componenti)=>one("select mcp_bozza_fotovoltaico($1,$2) as bozza",[company, JSON.stringify({
-    cliente_nome:"Test",indirizzo:"Via Demo",archetipo:modelId==="nuovo"?"privato_prima":"pmi",iva:22,ore_sole_annue:1300,consumo_annuo_kwh:4000,costo_kwh:0.25,
+    cliente_nome:"Test",indirizzo:"Via Demo",pannelli_finali:16,potenza_finale_kwp:8,archetipo:modelId.startsWith("aziendale")?"pmi":"privato_prima",iva:22,ore_sole_annue:1300,consumo_annuo_kwh:4000,costo_kwh:0.25,
     servizi:[{descrizione:"Posa",quantita:1,prezzo_unitario:600}],componenti:rows,modello_snapshot:{companyId:company,version:1,modelId,capturedAt:new Date().toISOString(),template:createFullFvTemplate({},company,modelId)}
   })]);
   for (const model of ["nuovo","aziendale"]) {
@@ -107,7 +110,64 @@ try {
   await assert.rejects(create("nuovo",[{...componenti[0],articolo_id:actor},componenti[1]]),/non disponibile/);
   assert.equal((await one("select count(*)::int as n from fv_progetti")).n,2);
   assert.equal((await one("select count(*)::int as n from fv_componenti_progetto")).n,4);
-  console.log("OK · consensi distinti, modifica admin, modelli FV e componenti");
+  await db.exec(`insert into articoli_native(company_id,id,categoria_fv,descrizione,prezzo_vendita,capacita_kwh) values ('${company}','${actor}','accumulo','Batteria',2000,5)`);
+  await assert.rejects(create("accumulo",componenti),/accumulo/);
+  for(const [modello,righe] of [["accumulo",[{articolo_id:actor,quantita:1,prezzo_unitario:2000}]],["ampliamento",[componenti[0]]],["componenti",[componenti[1]]],["manutenzione",[]],["aziendale-noleggio",componenti]]){
+    const {bozza}=await create(modello,righe);
+    assert.equal((await one("select modello_snapshot->>'modelId' as id from fv_progetti where id=$1",[bozza.progetto_id])).id,modello);
+  }
+  console.log("OK · consensi distinti, modifica admin, sette modelli FV e componenti");
+  await db.exec(`
+    create function genera_codice_progetto(p_company_id uuid,p_modulo text) returns text language sql as $$select p_modulo||'-1'$$;
+    create table sr_progetti(id uuid default gen_random_uuid(),company_id uuid,created_by uuid,consulente_id uuid,code text default 'SR-1',stato text,
+      cliente_nome text,cantiere_indirizzo text,iva_percentuale numeric(4,2),iva_inclusa boolean,modello_snapshot jsonb,esigenze jsonb,soluzione jsonb,
+      perche_noi text[],incluso_investimento text[],prossimi_passi text[],valido_fino_giorni int);
+    create table sr_serramenti_progetto(company_id uuid,progetto_id uuid,position int,tipologia text,tipologia_label text,larghezza_mm int,
+      altezza_mm int,quantita int,prezzo_unitario numeric,prezzo_totale numeric,family_id uuid);
+  `);
+  const moduli={bagni:"bgn",tetti:"tet",ristrutturazione:"rst",climatizzazione:"clm",elettrico:"ele",piscine:"pis",pavimenti:"pav",termoidraulico:"idr"};
+  for(const pref of Object.values(moduli)){
+    await db.exec(`
+      create table ${pref}_progetti(id uuid default gen_random_uuid(),company_id uuid,created_by uuid,code text,stato text,cliente_nome text,
+        cantiere_indirizzo text,tipo_intervento text,iva_pct numeric,detrazione_pct numeric,modello_snapshot jsonb,
+        totale_imponibile numeric,totale numeric,updated_at timestamptz);
+      create table ${pref}_computo_voci(company_id uuid,progetto_id uuid,descrizione text,capitolo_nome text,unita_misura text,quantita numeric,
+        prezzo_unitario numeric,importo numeric,famiglia_id uuid,ordine int);
+    `);
+  }
+  for(const vincolo of [
+    "20280925231500_modelli_preventivo_moduli_edili",
+    "20280926230000_elettrico_quattro_interventi_in_piu",
+    "20280926240000_termoidraulica_tre_interventi_in_piu",
+    "20280926290000_giardini_al_motore_pavimenti",
+    "20291214210101_servizi_modelli_rst",
+  ])await db.exec(sql(vincolo));
+  await db.exec(sql("20281025140000_computo_salva_atomico"));
+  await db.exec(sql("20291215170000_mcp_interventi"));
+  const voci=[{descrizione:"Fornitura",quantita:2,prezzo_unitario:100,unita:"pz",tipologia:"personalizzata",larghezza_mm:800,altezza_mm:1000,famiglia_id:panel}];
+  const salva=async(modulo,modello,righe=voci)=>(await one("select mcp_bozza_intervento($1,$2,$3,$4,'Cliente','Via Test',22,$5) as esito",
+    [company,modulo,JSON.stringify(modello.snapshot),modello.tipo??null,JSON.stringify(righe)])).esito;
+  let provati=0;
+  for(const i of catalogoInterventi){
+    if(i.modulo==="fotovoltaico")continue;
+    const modello=preparaIntervento(i.chiave,company,{});
+    const esito=await salva(i.modulo,modello);
+    assert.equal(esito.totale,244);
+    const pref=moduli[i.modulo]??"sr";
+    const salvato=await one(`select modello_snapshot->>'modelId' as modello, modello_snapshot#>>'{template,pdf_blocchi,modulo_intervento}' as layout from ${pref}_progetti where id=$1`,[esito.progetto_id]);
+    assert.deepEqual(salvato,{modello:i.id,layout:i.id});
+    const riga=await one(pref==="sr"?"select prezzo_totale as importo from sr_serramenti_progetto where progetto_id=$1":`select importo from ${pref}_computo_voci where progetto_id=$1`,[esito.progetto_id]);
+    assert.equal(Number(riga.importo),200);
+    provati++;
+  }
+  const modello=preparaIntervento("bagni/vasca-doccia",company,{});
+  await assert.rejects(salva("tetti",modello),/Modello non valido/);
+  await assert.rejects(salva("bagni",modello,[{...voci[0],famiglia_id:actor}]),/listino/);
+  await db.exec("alter table bgn_computo_voci add constraint prova_rollback check (quantita<3)");
+  await assert.rejects(salva("bagni",modello,[{...voci[0],quantita:4}]),/prova_rollback/);
+  assert.equal((await one("select count(*)::int as n from bgn_progetti")).n,catalogoInterventi.filter(i=>i.modulo==="bagni").length);
+  console.log("OK ·",provati,"modelli edili e serramenti, righe e rollback");
+
   await db.exec(`
     create schema if not exists private;
     create table private.agente_azioni_in_attesa(id uuid,kind text,principal_id uuid,actor_id uuid,company_id uuid,ambito text,
@@ -127,7 +187,7 @@ try {
   console.log("OK · stato proposte isolato per collegamento, utente e azienda");
   // Esegue anche la RPC DDT nativa su tabelle ridotte ai campi utilizzati.
   await db.exec(`
-    create function utente_sola_lettura(uuid) returns boolean language sql as $$select false$$;
+
     create table warehouses(id uuid,company_id uuid,is_active boolean);
     create table purchase_orders(id uuid,company_id uuid,updated_at timestamptz,status text,supplier_id uuid,order_id uuid,delivery_warehouse_id uuid);
     create table purchase_order_items(id uuid,company_id uuid,purchase_order_id uuid,updated_at timestamptz,warehouse_id uuid,ripartito boolean,

@@ -1,3 +1,4 @@
+import { modelloSincronizzato } from "./modelliVendita.mjs";
 import { createFullFvTemplate } from "./modelloFv.mjs";
 import { modelloFotovoltaico } from "../_shared/modelloFotovoltaico.ts";
 import { assertCommercialServiceSurface } from "../_shared/commercialService.ts";
@@ -25,7 +26,7 @@ import { calcolaQuantita } from "../../../shared/planimetrie/quantita.ts";
 
 const URL_BASE = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "");
 // L'app sta sul sottodominio app.: il dominio del sito risponde 404 alle pagine interne.
-const URL_APP = (Deno.env.get("APP_URL") ?? "https://app.ediliziaincloud.com").replace(/\/$/, "");
+export const URL_APP = (Deno.env.get("APP_URL") ?? "https://app.ediliziaincloud.com").replace(/\/$/, "");
 
 /** Chiamata a un'altra nostra funzione come servizio, per conto dell'utente (per_utente). */
 async function funzioneInterna(nome: string, corpo: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -121,7 +122,11 @@ async function modelloFvPerBozza(db: SupabaseClient, companyId: string, modelId:
   const { data: copia, error } = await db.from("modelli_libreria_azienda").select("contenuto")
     .eq("company_id", companyId).eq("chiave", `eic:full-fv-module:v1:${companyId}:${modelId}`).maybeSingle();
   if (error) throw new ToolError("Impossibile leggere il modello fotovoltaico personalizzato.");
-  let template = copia?.contenuto?.template;
+  let template;
+  if(copia){
+    try{template=modelloSincronizzato("fotovoltaico",companyId,modelId,copia.contenuto);}
+    catch{throw new ToolError("Personalizzazione fotovoltaica non valida.");}
+  }
   if (!copia) {
     const { data: base, error: erroreBase } = await db.from("fv_template_pdf").select("*").eq("company_id", companyId).maybeSingle();
     if (erroreBase) throw new ToolError("Modello di base fotovoltaico non disponibile.");
@@ -229,7 +234,7 @@ export const AZIENDA_TOOLS: ToolDef[] = [
   },
   {
     name: "modelli_preventivo",
-    description: "Modelli attivi di offerta classica. Per il modulo Fotovoltaico usa invece catalogo_fotovoltaico e crea_preventivo_fotovoltaico.",
+    description: "Modelli attivi di offerta classica. Per ogni intervento specializzato cerca prima in catalogo_modelli_vendita.",
     scope: "quotes:read",
     inputSchema: { type: "object", properties: { company: { type: "string" } }, additionalProperties: false },
     handler: async (admin, ctx, args) => {
@@ -290,15 +295,17 @@ export const AZIENDA_TOOLS: ToolDef[] = [
     scope: "quotes:write",
     inputSchema: { type:"object",properties:{
       company:{type:"string"},cliente_nome:{type:"string"},indirizzo:{type:"string"},
-      modello:{type:"string",enum:["nuovo","aziendale"],description:"Nuovo impianto residenziale o aziendale"},
+      modello:{type:"string",enum:["nuovo","aziendale","aziendale-noleggio","accumulo","ampliamento","componenti","manutenzione"],description:"ID esatto da catalogo_modelli_vendita"},
       archetipo:{type:"string",enum:["privato_prima","privato_seconda","privato_isee","pmi","condominio","cer","industriale_grande"]},
       iva:{type:"number",minimum:0,maximum:100,description:"Percentuale, es. 10"},
+      pannelli_finali:{type:"integer",minimum:1,maximum:100000,description:"Obbligatorio per interventi su impianti esistenti. Numero totale dopo i lavori."},
+      potenza_finale_kwp:{type:"number",minimum:0.01,maximum:100000,description:"Obbligatorio per interventi su impianti esistenti. Potenza complessiva dopo i lavori."},
       ore_sole_annue:{type:"number",minimum:1,maximum:8760},consumo_annuo_kwh:{type:"number",minimum:1},costo_kwh:{type:"number",minimum:0.0001},
       servizi:{type:"array",description:"Posa e altri servizi extra a preventivo, importi IVA esclusa",maxItems:100,
         items:{type:"object",properties:{descrizione:{type:"string",minLength:1},quantita:{type:"number",minimum:0.01},
           costo_unitario:{type:"number",minimum:0},prezzo_unitario:{type:"number",minimum:0}},
           required:["descrizione","quantita","prezzo_unitario"],additionalProperties:false}},
-      componenti:{type:"array",minItems:2,maxItems:200,items:{type:"object",properties:{
+      componenti:{type:"array",minItems:0,maxItems:200,description:"Solo articoli effettivi. Per la sola manutenzione passa [] e specifica i servizi.",items:{type:"object",properties:{
         articolo_id:{type:"string",format:"uuid"},quantita:{type:"integer",minimum:1},prezzo_unitario:{type:"number",minimum:0.01}
       },required:["articolo_id","quantita","prezzo_unitario"],additionalProperties:false}}
     },required:["modello","cliente_nome","indirizzo","archetipo","iva","ore_sole_annue","consumo_annuo_kwh","costo_kwh","componenti"],additionalProperties:false},
@@ -394,7 +401,7 @@ export const AZIENDA_TOOLS: ToolDef[] = [
   },
   {
     name: "crea_preventivo",
-    description: "Solo modello classico. Per fotovoltaico usa crea_preventivo_fotovoltaico. Crea un preventivo in BOZZA dentro Edilizia in Cloud, con numero vero e totali calcolati. Mostra prima cliente e voci all'utente. Poi puoi usare pdf_preventivo.",
+    description: "Solo offerte classiche. Per i modelli specializzati usa catalogo_modelli_vendita e lo strumento indicato. Crea un preventivo in BOZZA dentro Edilizia in Cloud, con numero vero e totali calcolati. Mostra prima cliente e voci all'utente. Poi puoi usare pdf_preventivo.",
     scope: "quotes:write",
     inputSchema: {
       type: "object",

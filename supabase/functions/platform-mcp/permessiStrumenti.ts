@@ -31,6 +31,7 @@ export interface Attore {
 
 // Stesse chiavi delle FeatureRoute aziendali. Il modulo non concede di per sé accesso.
 export function moduloStrumento(nome: string): string | undefined {
+  if (["modelli_computo","voci_modello_computo"].includes(nome)) return "preventivi_analisi_costi";
   if (nome.endsWith("_fotovoltaico")) return "modulo_fotovoltaico_attivo";
   if (nome === "disegna_planimetria") return "render_ai";
   if (nome.endsWith("_whatsapp")) return "whatsapp";
@@ -135,6 +136,11 @@ export const REGOLE_STRUMENTI: Record<string, RegolaStrumento> = {
   richieste_preventivo: { permessi: [POSTA], ampio: true },
   proponi_voci_preventivo: { permessi: ["can_edit_preventivi", "can_view_settings_pricing"] },
   crea_preventivo: { permessi: ["can_edit_preventivi"] },
+  modelli_computo: { permessi: ["can_view_preventivi","can_view_costs","can_view_margins","importi"], ampio:true },
+  voci_modello_computo: { permessi: ["can_view_preventivi","can_view_costs","can_view_margins","importi"], ampio:true },
+  catalogo_modelli_vendita: { permessi: ["can_view_preventivi","can_view_marketing_opportunities"], ampio:true },
+  crea_preventivo_intervento: { permessi: ["can_edit_preventivi","can_edit_marketing_opportunities","importi"], ampio:true },
+  cerca_preventivi_intervento: { permessi: ["can_view_preventivi","can_view_marketing_opportunities","importi"], ampio:true },
   modelli_preventivo: { permessi: ["can_view_preventivi"] },
   crea_preventivo_fotovoltaico: { permessi: ["can_edit_preventivi", "can_edit_marketing_opportunities", "can_view_settings_pricing", "importi"], ampio: true },
   catalogo_fotovoltaico: { permessi: ["can_view_marketing_opportunities", "can_view_settings_pricing", "importi"] },
@@ -266,7 +272,7 @@ export function motivoNegato(attore: Attore | undefined, nome: string, scrive: b
 export function richiedeSessionePersonale(nome: string): boolean {
   // Un consenso differito non può impersonare una sessione personale.
   return [
-    "registra_preavviso_ddt","apri_pratica_gara","richiedi_revisione_post","programma_post_social","annulla_programmazione_post",
+    "crea_preventivo_intervento","registra_preavviso_ddt","apri_pratica_gara","richiedi_revisione_post","programma_post_social","annulla_programmazione_post",
     "modifica_azienda", "importa_computo", "crea_preventivo_fotovoltaico", "crea_componente_fotovoltaico", "documento_fotovoltaico",
     "rispondi_email", "invia_preventivo_in_firma", "modifica_voci_preventivo",
     "trasforma_preventivo_in_commessa", "disegna_planimetria", "crea_bozza_fattura",
@@ -291,6 +297,7 @@ export function destinazioneNegata(attore: Attore | undefined, nome: string, arg
     else if (metrica === "cantieri_per_stato") richiesti.push("can_view_orders");
     else richiesti.push("can_view_billing", "can_view_orders", "importi");
   }
+  if (nome==="crea_preventivo_intervento" && Array.isArray(args.voci) && args.voci.some(v=>v?.famiglia_id)) richiesti.push("can_view_settings_pricing");
   if (nome === "crea_commessa" && args.importo != null) richiesti.push("importi");
   if (["crea_opportunita","aggiorna_opportunita"].includes(nome) && args.value != null) richiesti.push("importi");
   const p = attore?.permessi;

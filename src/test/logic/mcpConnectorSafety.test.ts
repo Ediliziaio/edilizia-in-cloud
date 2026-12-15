@@ -10,11 +10,15 @@ import { assistenteDelClient, statoCollegamentoAi } from "@/lib/aiConnector";
 import { destinazioneNegata, REGOLE_STRUMENTI, SOLO_AMMINISTRATORI, motivoNegato } from "../../../supabase/functions/platform-mcp/permessiStrumenti";
 import { assertCommercialServiceSurface } from "../../../supabase/functions/_shared/commercialService";
 
+// @ts-expect-error Bundle JavaScript per Deno, generato dai sorgenti del wizard
+import {catalogoInterventi,preparaIntervento,chiaveModello,modelloSincronizzato} from "../../../supabase/functions/platform-mcp/modelliVendita.mjs";
+// @ts-expect-error Bundle JavaScript per Deno generato dal computo
+import { nomiComputi, righeComputo } from "../../../supabase/functions/platform-mcp/modelliVendita.mjs";
 const COMPANY = "10000000-0000-4000-8000-000000000001";
 const ACTOR = "20000000-0000-4000-8000-000000000002";
 const ENTITY = "30000000-0000-4000-8000-000000000003";
 const REQUEST = "40000000-0000-4000-8000-000000000004";
-const source = ["protocol.ts", "permessiStrumenti.ts", "lib.ts", "silvioTools.ts", "aziendaTools.ts", "operazioniTools.ts", "platformTools.ts", "assistenzaTools.ts", "automazioniTools.ts", "crmAvanzatoTools.ts", "marketingVenditaTools.ts", "index.ts"].map(file =>
+const source = ["protocol.ts", "permessiStrumenti.ts", "lib.ts", "silvioTools.ts", "aziendaTools.ts", "operazioniTools.ts", "modelliTools.ts", "platformTools.ts", "assistenzaTools.ts", "automazioniTools.ts", "crmAvanzatoTools.ts", "marketingVenditaTools.ts", "index.ts"].map(file =>
   readFileSync(resolve("supabase/functions/platform-mcp", file), "utf8")
     .replace(/^import\s[\s\S]*?from\s+["'][^"']+["'];\s*/gm, "")
     .replace(/\bexport\s+/g, "")
@@ -70,12 +74,13 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
     async risultatoRpc(name: string, args: Record<string, any>): Promise<{ data: any; error: { message: string } | null }> {
       calls.push({ name, args });
       if (name === "puo_approvare_post_social") return {data:!!rows.approvatori?.length,error:null};
+      if (name === "mcp_bozza_intervento") return {data:{progetto_id:REQUEST},error:null};
       if (name === "mcp_stato_proposta") return {data:rows.proposte[0],error:null};
       if (name === "gare_pilot_role") return {data:"editor",error:null};
       if (name === "gare_blockers") return {data:["Firma"],error:null};
       if (["mcp_preavviso_ddt","gare_start_participation"].includes(name)) return {data:ENTITY,error:null};
       if (name === "mcp_e_admin_azienda") return {data:!options.staff || !!rows.adminAzienda?.length,error:null};
-      if (name === "resolve_company_features") return {data:["preventivi_crm","crm_modulo","modulo_fotovoltaico_attivo"].map(feature_key=>({feature_key,is_enabled:true})),error:null};
+      if (name === "resolve_company_features") return {data:["preventivi_crm","crm_modulo","preventivi_analisi_costi","modulo_fotovoltaico_attivo",...(rows.senzaBagni?[]:["modulo_bagni_attivo"])].map(feature_key=>({feature_key,is_enabled:true})),error:null};
       if (name === "mcp_authorize_principal") return { data: options.authorized !== false, error: null };
       if (name === "mcp_reserve_tool_call") {
         if (options.reserveFailure) return { data: null, error: { message: "missing function" } };
@@ -103,6 +108,7 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
   let handler: (request: Request) => Promise<Response>;
   runInNewContext(compiled, {
     Deno: { env: { get: (key: string) => key === "SUPABASE_URL" ? "https://example.test" : "offline-only" }, serve: (h: typeof handler) => { handler = h; } },
+    nomiComputi,righeComputo,catalogoInterventi,preparaIntervento,chiaveModello,modelloSincronizzato,
     createClient: () => admin, getCorsHeaders: () => ({}),
     sendEmailUnified: () => { throw new Error("Real sending is forbidden in this test"); },
     changeCompanyPlan: () => { throw new Error("Plan changes are forbidden in this test"); },
@@ -191,6 +197,51 @@ describe("Assistenti personali e modelli", () => {
     expect(JSON.parse(res.content[0].text).progetti[0]).toMatchObject({numero:"FV1",documento_disponibile:true,apri:expect.stringContaining(ENTITY)});
     s.rows.staff_permissions[0].can_view_order_amounts=false;
     expect(await elenco(s)).not.toContain("cerca_progetto_fotovoltaico");
+  });
+  const permessiEdili={can_view_preventivi:true,can_edit_preventivi:true,can_view_marketing_opportunities:true,can_edit_marketing_opportunities:true};
+  const bagno={chiave:"bagni/vasca-doccia",cliente:"Test",indirizzo:"Via Test",iva:10,confirmed:true,request_id:ENTITY,
+    voci:[{descrizione:"Box",quantita:1,unita:"pz",prezzo_unitario:100}]};
+  it("espone solo le edizioni dei moduli attivi e non sostituisce un modello mancante",async()=>{
+    const s=server({staff:permessiEdili});
+    const lista=JSON.parse((await s.call("catalogo_modelli_vendita")).body.result.content[0].text);
+    expect(lista.totale).toBe(13);
+    expect(lista.modelli.every((m:{modulo:string})=>["bagni","fotovoltaico"].includes(m.modulo))).toBe(true);
+    for(const chiave of ["serramenti/finestre","bagni/inesistente","fotovoltaico/nuovo"]){
+      const negato=await server({staff:permessiEdili}).call("crea_preventivo_intervento",{...bagno,chiave});
+      expect(negato.body.result.isError).toBe(true);
+    }
+    expect(await elenco(server({staff:{...permessiEdili,can_view_marketing_opportunities:false}}))).not.toContain("catalogo_modelli_vendita");
+    expect(await elenco(server({staff:{...permessiEdili,sola_lettura:true}}))).not.toContain("crea_preventivo_intervento");
+    expect(await elenco(server({staff:permessiEdili,livello:"proponi"}))).not.toContain("crea_preventivo_intervento");
+  });
+  it("conserva il modello personalizzato della stessa azienda e apre il passo PDF",async()=>{
+    const s=server({staff:permessiEdili});
+    const {snapshot}=preparaIntervento(bagno.chiave,COMPANY,{});
+    snapshot.template.cover_title="Copertina Demo";
+    const contenuto={version:1,companyId:COMPANY,moduleId:snapshot.modelId,savedAt:snapshot.capturedAt,template:snapshot.template};
+    s.rows.modelli_libreria_azienda=[{company_id:COMPANY,chiave:"eic:full-bgn-module:v1:"+COMPANY+":vasca-doccia",contenuto}];
+    const risultato=await s.call("crea_preventivo_intervento",bagno);
+    expect(JSON.parse(risultato.body.result.content[0].text)).toMatchObject({personalizzato:true,apri:expect.stringContaining("/bagni/"+REQUEST+"/modifica?step=pdf")});
+    expect(s.calls.find(c=>c.name==="mcp_bozza_intervento")?.args.p_snapshot.template.cover_title).toBe("Copertina Demo");
+    s.rows.senzaBagni=[];
+    expect((await s.call("crea_preventivo_intervento",bagno)).body.result.isError).toBe(true);
+    delete s.rows.senzaBagni;
+    contenuto.companyId=ACTOR;
+    expect((await s.call("crea_preventivo_intervento",{...bagno,request_id:ACTOR})).body.result.isError).toBe(true);
+    expect(s.calls.filter(c=>c.name==="mcp_bozza_intervento")).toHaveLength(1);
+    expect(s.calls.some(c=>c.name==="mcp_bozza_con_modello")).toBe(false);
+  });
+  it("applica i permessi di analisi costi e non confonde le versioni aziendali con i modelli standard",async()=>{
+    const s=server({staff:{can_view_preventivi:true,can_view_costs:true,can_view_margins:true}});
+    const dati={origine:"standard",nome:"Bagno Standard",misure:{lunghezza:4,larghezza:3,altezza:3,rivestimento:2,aperture:0,vaniRivestiti:0,sfrido:0}};
+    const leggi=async(args:unknown)=>(await s.call("voci_modello_computo",args)).body.result;
+    const esito=await leggi(dati);
+    expect(esito.isError).not.toBe(true);
+    expect(esito.content[0].text).not.toContain('"materiali":');
+    expect((await leggi({...dati,origine:"azienda",versione:1})).isError).toBe(true);
+    s.rows.staff_permissions[0].can_view_margins=false;
+    expect(await elenco(s)).not.toContain("modelli_computo");
+    expect((await leggi(dati)).isError).toBe(true);
   });
   const versione="2026-12-15T10:00:00Z";
   const scrittura={request_id:REQUEST,confirmed:true};
@@ -335,7 +386,7 @@ describe("MCP handler offline integration", () => {
     expect(avvio.status).toBe(401);
     expect(avvio.www).toContain('resource_metadata="https://example.test/functions/v1/platform-mcp/.well-known/oauth-protected-resource"');
     const listing = await s.post({ jsonrpc: "2.0", id: 2, method: "tools/list" }, false);
-    expect(listing.body.result.tools).toHaveLength(151); // +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
+    expect(listing.body.result.tools).toHaveLength(156); // +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
     for (const tool of listing.body.result.tools) expect(tool.securitySchemes).toEqual([{ type: "oauth2", scopes: [] }]);
     const unauth = await s.post({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "kpi_azienda" } }, false);
     expect(unauth.status).toBe(401);

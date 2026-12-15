@@ -51,12 +51,11 @@ var FV_PDF_PAGES_META = [
   // come tendenza, e toni da urgenza. L'azienda che la vuole la riaccende dall'ordine pagine.
   { id: "bollette_240", label: "Perch\xE9 farlo ora", descrizione: "Aumento delle bollette 2012-2022 e urgenza: dati di quel periodo, da rileggere prima di accenderla.", obbligatoria: false, diSerie: false },
   // — Durante e dopo i lavori: rispondono ai dubbi proprio quando il cliente decide.
-  // Promettono qualcosa: accese di serie (22/09/2026), l'azienda le rilegge e le
-  // spegne se non lo fa. In testa, con la fiducia, erano sei pagine prima dell'impianto.
+  // Documenti e diario richiedono una scelta esplicita nel modello.
   { id: "protezione", label: "Sicurezza sul tetto", descrizione: "Come lavorate sul tetto e proteggete la casa.", obbligatoria: false },
   { id: "controlli", label: "Controlli di qualit\xE0", descrizione: "Cosa verificate prima di mettere in servizio l'impianto.", obbligatoria: false },
-  { id: "documenti", label: "Documenti consegnati", descrizione: "Conformit\xE0, pratiche, garanzie e monitoraggio consegnati al cliente.", obbligatoria: false },
-  { id: "diario", label: "Diario fotografico", descrizione: "Le foto dell'installazione, anche di quello che poi resta sotto i pannelli.", obbligatoria: false },
+  { id: "documenti", label: "Documenti consegnati", descrizione: "Conformit\xE0, pratiche, garanzie e monitoraggio consegnati al cliente.", obbligatoria: false, diSerie: false },
+  { id: "diario", label: "Diario fotografico", descrizione: "Le foto dell'installazione, anche di quello che poi resta sotto i pannelli.", obbligatoria: false, diSerie: false },
   // Il voto su Google o Trustpilot (Profilo azienda), le parole dei clienti e le foto
   // degli impianti fatti (dal 22/09/2026): prima erano due riquadri nella pagina delle
   // garanzie, in testa al documento. Qui stanno con le domande, dove il cliente decide.
@@ -88,9 +87,9 @@ function personalizzaModelloAzienda(t, id) {
   t = {
     ...structuredClone(t),
     id: `local-fotovoltaico-${id}`,
-    pdf_cover_hero: "Il tuo tetto.\nEnergia per crescere.",
+    pdf_cover_hero: noleggio ? "Noleggio dell\u2019impianto\nfotovoltaico" : "Fotovoltaico\nper la tua impresa",
     pdf_cover_eyebrow: noleggio ? "FOTOVOLTAICO AZIENDALE \xB7 NOLEGGIO OPERATIVO" : "FOTOVOLTAICO PER LE IMPRESE",
-    pdf_cover_subhero: "Produci energia sul tuo tetto e riduci gli acquisti dalla rete.",
+    pdf_cover_subhero: "Produzione stimata e consumi aziendali nelle ore di attivit\xE0.",
     pdf_cover_subhero_template: "",
     pdf_cover_image_url: fotoIndustrialeStandard(id),
     pdf_cover_bg_color: "#163d40",
@@ -114,7 +113,7 @@ function personalizzaModelloAzienda(t, id) {
     pdf_cta_finale_testo: "<p>Rivediamo insieme sito, configurazione, fornitura e condizioni economiche. Il sopralluogo e le verifiche completano i dati prima della conferma definitiva.</p>",
     modulo_recesso_attivo: false,
     urgenza_attiva: false,
-    pdf_pages_order: [...ordine.map((id2) => ({ id: id2, visible: !["chi_siamo", "schede_prodotti", "ambito_offerta"].includes(id2) })), ...FV_PDF_PAGES_META.filter((p) => !ordine.includes(p.id)).map((p) => ({ id: p.id, visible: false }))]
+    pdf_pages_order: [...ordine.map((id2) => ({ id: id2, visible: !["documenti", "diario", "chi_siamo", "schede_prodotti", "ambito_offerta"].includes(id2) })), ...FV_PDF_PAGES_META.filter((p) => !ordine.includes(p.id)).map((p) => ({ id: p.id, visible: false }))]
   };
   const old = t.pdf_blocchi ?? {};
   t.pdf_blocchi = {
@@ -128,7 +127,7 @@ function personalizzaModelloAzienda(t, id) {
     pagina_produzione: { foto: [foto], senzaFoto: false },
     pagina_decisione: { foto: [foto], senzaFoto: false },
     azienda_pagine: Object.fromEntries(Object.entries(FV_PAGINE_AZIENDA).map(([k, v]) => [k, { occhiello: v.occhiello, titolo: k === "azienda_sintesi" && noleggio ? "Il noleggio della tua impresa." : v.titolo, intro: v.intro }])),
-    comeFunziona: blocco("L\u2019energia del tetto,\nnel lavoro di ogni giorno.", "La stima mette a confronto la produzione disponibile e i consumi dell\u2019attivit\xE0, con le ipotesi dichiarate.", [["Produzione", "Moduli e inverter trasformano l\u2019irraggiamento disponibile in energia elettrica."], ["Autoconsumo", "L\u2019energia utilizzata durante la produzione riduce gli acquisti dalla rete."], ["Scambio con la rete", "L\u2019energia non utilizzata viene immessa; il fabbisogno residuo viene prelevato."], ["Gestione", "Accumulo e gestione dei carichi incidono solo se previsti nella configurazione."]], "/pdf-stock/fotovoltaico/dettaglio-celle.jpg"),
+    comeFunziona: blocco("L\u2019energia del tetto,\nnel lavoro di ogni giorno.", noleggio ? "Per valutare il noleggio confronta il canone con il valore dell\u2019energia che l\u2019attivit\xE0 pu\xF2 utilizzare. Considera anche la durata del contratto, i servizi compresi e le condizioni alla scadenza." : "Due imprese con lo stesso consumo annuo possono utilizzare quote diverse di energia solare. Per leggere la stima confronta le ore di produzione con i turni, le pause e i giorni di chiusura.", [["Produzione", "Moduli e inverter trasformano l\u2019irraggiamento disponibile in energia elettrica."], ["Autoconsumo", "L\u2019energia utilizzata durante la produzione riduce gli acquisti dalla rete."], ["Scambio con la rete", "L\u2019energia non utilizzata viene immessa; il fabbisogno residuo viene prelevato."], ["Gestione", "Accumulo e gestione dei carichi incidono solo se previsti nella configurazione."]], "/pdf-stock/fotovoltaico/dettaglio-celle.jpg"),
     protezione: blocco("Lavorare sul tetto,\ncoordinarsi con l\u2019attivit\xE0.", "Accessi, movimentazione e interferenze con le attivit\xE0 aziendali vanno pianificati.", [["Copertura", "Verificare stato, accessibilit\xE0 e aree interessate dalla posa."], ["Interferenze", "Concordare percorsi, aree di deposito e lavorazioni durante l\u2019attivit\xE0."], ["Interruzioni", "Programmare e comunicare eventuali interruzioni elettriche."], ["Esclusioni", "Opere e mezzi ulteriori richiedono una voce esplicita nella fornitura."]]),
     controlli: blocco("Dalla configurazione\nai riscontri finali.", "Le verifiche riguardano le componenti e le lavorazioni previste dal progetto.", [["Fornitura", "Confrontare modelli e quantit\xE0 con la proposta confermata."], ["Posa", "Verificare le parti installate rispetto alla configurazione tecnica."], ["Funzionamento", "Eseguire le prove applicabili alla fornitura."], ["Monitoraggio", "Verificare i servizi concordati e gli accessi previsti."]]),
     documenti: blocco("Un fascicolo\nper l\u2019impianto dell\u2019impresa.", "La documentazione consegnata segue l\u2019incarico e le attivit\xE0 effettivamente eseguite.", [["Componenti", "Schede, identificazione e condizioni di garanzia dei prodotti."], ["Impianto", "Elaborati e dichiarazioni previsti per le opere eseguite."], ["Pratiche", "Documenti delle pratiche e della connessione comprese nell\u2019incarico."], ["Gestione", "Istruzioni, manutenzione concordata e riferimenti di assistenza."]]),
@@ -341,7 +340,7 @@ var sports = [
     name: "Costruzione campo da calcio e calcetto",
     question: "Dove finisce l\u2019acqua dopo la pioggia?",
     answer: "Prima di scegliere il manto si individuano le zone pi\xF9 basse e il punto di scarico. Le pendenze del fondo devono accompagnare l\u2019acqua fino ai drenaggi.",
-    hero: "Il futuro del gioco parte da qui.",
+    hero: "Realizzazione del\ncampo da calcio",
     cover: 1,
     detail: 33,
     subtitle: "Dal terreno al fischio d\u2019inizio, un campo su misura per le ore di gioco previste.",
@@ -357,7 +356,7 @@ var sports = [
     name: "Rifacimento campo da calcio e calcetto",
     question: "Si pu\xF2 conservare il sottofondo del vecchio campo?",
     answer: "Le zone di porta sono un buon punto di partenza. Dopo aver sollevato il tappeto si distingue un difetto del manto da un cedimento che richiede una ripresa del fondo.",
-    hero: "Una nuova vita per il tuo campo.",
+    hero: "Rinnovo del\ncampo da calcio",
     cover: 2,
     detail: 32,
     subtitle: "Rinnovare il manto salvaguardando le parti del campo ancora efficienti.",
@@ -373,7 +372,7 @@ var sports = [
     name: "Costruzione campo da padel",
     question: "\xC8 possibile usare una platea esistente?",
     answer: "Contano le quote, lo spazio per gli ancoraggi e la posizione degli accessi. Il confronto con i disegni della struttura chiarisce quali adattamenti servono prima di montare le vetrate.",
-    hero: "Uno spazio progettato per giocare.",
+    hero: "Realizzazione del\ncampo da padel",
     cover: 3,
     detail: 34,
     subtitle: "Struttura, vetri e terreno di gioco coordinati con gli spazi del circolo.",
@@ -389,7 +388,7 @@ var sports = [
     name: "Rifacimento campo da padel",
     question: "Bisogna sostituire anche i vetri?",
     answer: "Il rinnovo del tappeto pu\xF2 essere indipendente dalle pareti. Prima della posa si controllano soglie, raccordi e condizioni dei pannelli per individuare eventuali interventi separati.",
-    hero: "Rinnova il campo. Migliora l'esperienza.",
+    hero: "Rinnovo del\ncampo da padel",
     cover: 4,
     detail: 35,
     subtitle: "Il rinnovo del tappeto parte dall\u2019esame della struttura esistente.",
@@ -405,7 +404,7 @@ var sports = [
     name: "Costruzione campo da tennis",
     question: "Come cambia la scelta tra terra e resina?",
     answer: "Oltre al rimbalzo desiderato contano l\u2019esposizione, le ore di gioco e il tempo disponibile per la cura quotidiana. La scelta incide anche sugli strati sotto la finitura.",
-    hero: "Ogni superficie, una prestazione.",
+    hero: "Realizzazione del\ncampo da tennis",
     cover: 5,
     detail: 36,
     subtitle: "Una superficie scelta in base al ritmo di gioco e alla gestione del circolo.",
@@ -421,7 +420,7 @@ var sports = [
     name: "Rifacimento campo da tennis",
     question: "\xC8 sufficiente ridipingere le linee?",
     answer: "Se il colore \xE8 consumato ma il fondo \xE8 compatto, si pu\xF2 valutare un rinnovo superficiale. Dove il rivestimento si stacca occorre prima capire perch\xE9 ha perso aderenza.",
-    hero: "Riportiamo il gioco sulla superficie giusta.",
+    hero: "Rinnovo del\ncampo da tennis",
     cover: 6,
     detail: 37,
     subtitle: "Dal recupero del fondo alla nuova finitura delle linee di servizio.",
@@ -437,7 +436,7 @@ var sports = [
     name: "Costruzione campo da basket",
     question: "Quando si decide la posizione dei canestri?",
     answer: "Prima di realizzare il fondo si riportano sul disegno gli assi dei tabelloni, gli ingombri dei sostegni e le fasce libere. Le linee di tiro seguono lo stesso riferimento.",
-    hero: "Diamo spazio alle prestazioni.",
+    hero: "Realizzazione del\ncampo da basket",
     cover: 7,
     detail: 38,
     subtitle: "Il campo da gioco prende forma intorno ai canestri e alle fasce di rispetto.",
@@ -453,7 +452,7 @@ var sports = [
     name: "Rifacimento campo da basket",
     question: "Come si trattano le fessure sotto canestro?",
     answer: "Si distinguono le crepe della finitura da quelle che interessano il supporto. Questa verifica orienta la scelta fra riparazioni locali e rinnovo di una zona pi\xF9 ampia.",
-    hero: "Una nuova superficie per ogni partita.",
+    hero: "Rinnovo del\ncampo da basket",
     cover: 8,
     detail: 39,
     subtitle: "Recuperare il supporto e ridare leggibilit\xE0 alle aree di tiro.",
@@ -469,7 +468,7 @@ var sports = [
     name: "Costruzione campo polivalente",
     question: "Come si evitano linee di gioco poco leggibili?",
     answer: "Si assegna un colore a ogni disciplina e si confrontano gli incroci sul disegno del campo. Si verifica poi che le attrezzature mobili lascino libere le altre aree di gioco.",
-    hero: "Un solo spazio. Molte possibilit\xE0.",
+    hero: "Nuovo campo\npolivalente",
     cover: 9,
     detail: 40,
     subtitle: "Discipline diverse, linee riconoscibili e attrezzature coordinate.",
@@ -485,7 +484,7 @@ var sports = [
     name: "Riqualificazione campo polivalente",
     question: "Le vecchie linee rimarranno visibili?",
     answer: "Una prova su una zona circoscritta aiuta a scegliere fra rimozione e copertura delle marcature. Il nuovo schema viene confrontato con gli innesti gi\xE0 presenti.",
-    hero: "Nuove opportunit\xE0 per il tuo impianto.",
+    hero: "Rinnovo del campo\npolivalente",
     cover: 10,
     detail: 41,
     subtitle: "Nuovi usi per la piastra esistente, con percorsi e colori ripensati.",
@@ -501,7 +500,7 @@ var sports = [
     name: "Realizzazione pista di atletica",
     question: "Perch\xE9 il cordolo conta anche in rettilineo?",
     answer: "Il bordo interno \xE8 un riferimento per le corsie e la raccolta delle acque. Raggi, quote e collegamenti con le canalette vanno letti insieme prima della posa.",
-    hero: "Ogni traguardo parte dalla pista.",
+    hero: "Nuova pista\ndi atletica",
     cover: 11,
     detail: 42,
     subtitle: "Dal disegno delle curve alla finitura delle corsie e delle partenze.",
@@ -517,7 +516,7 @@ var sports = [
     name: "Rifacimento pista di atletica",
     question: "Si possono rinnovare solo curve e partenze?",
     answer: "Si pu\xF2 valutare un intervento per zone quando gli strati vicini sono stabili. Ai margini della ripresa contano lo spessore e la compatibilit\xE0 con il materiale esistente.",
-    hero: "Una nuova pista per nuovi traguardi.",
+    hero: "Rinnovo della pista\ndi atletica",
     cover: 12,
     detail: 43,
     subtitle: "Individuare i tratti usurati e raccordare il nuovo manto alla pista.",
@@ -533,7 +532,7 @@ var sports = [
     name: "Pavimentazioni sportive indoor",
     question: "Il nuovo pavimento cambia la quota delle porte?",
     answer: "Lo spessore complessivo comprende anche gli strati sotto la finitura. Prima della scelta si confrontano soglie, apertura delle porte e sedi delle attrezzature.",
-    hero: "La qualit\xE0 del gioco parte dal pavimento.",
+    hero: "Pavimentazione sportiva\nper interni",
     cover: 13,
     detail: 44,
     subtitle: "Un pavimento per la palestra, dalle soglie alle linee di gioco.",
@@ -549,7 +548,7 @@ var sports = [
     name: "Manutenzione impianti sportivi",
     question: "Come limitare i fermi durante il campionato?",
     answer: "Il registro delle ore di gioco aiuta a riconoscere le zone pi\xF9 sollecitate. Gli interventi si possono raggruppare per area e programmare nelle finestre libere tra gli allenamenti.",
-    hero: "Proteggiamo il valore del tuo impianto.",
+    hero: "Manutenzione\ndell\u2019impianto sportivo",
     cover: 14,
     detail: 45,
     subtitle: "Programmare la cura delle superfici tra allenamenti e gare.",
@@ -565,7 +564,7 @@ var sports = [
     name: "Coperture impianti sportivi",
     question: "Come si valuta lo spazio utile sotto la copertura?",
     answer: "L\u2019altezza al centro da sola non basta. Si confrontano i punti pi\xF9 bassi, gli ingombri laterali e la posizione dei sostegni con le traiettorie di gioco.",
-    hero: "Pi\xF9 spazio allo sport, in ogni stagione.",
+    hero: "Coperture per\nimpianti sportivi",
     cover: 15,
     detail: 46,
     subtitle: "Una copertura coordinata con gli ingombri di gioco e le strutture esistenti.",
@@ -581,7 +580,7 @@ var sports = [
     name: "Illuminazione sportiva",
     question: "Allenamenti e partite richiedono la stessa luce?",
     answer: "Si possono studiare scenari di accensione diversi. Disposizione e orientamento dei proiettori incidono sulle ombre in campo e sulla luce dispersa oltre il perimetro.",
-    hero: "Una nuova luce per il gioco.",
+    hero: "Illuminazione\ndelle aree di gioco",
     cover: 16,
     detail: 47,
     subtitle: "Definire le zone da illuminare per allenamenti e gare serali.",
@@ -597,7 +596,7 @@ var sports = [
     name: "Recinzioni e attrezzature sportive",
     question: "Dove conviene collocare i cancelli?",
     answer: "Si distinguono gli ingressi degli atleti dai varchi per i mezzi di manutenzione. La larghezza utile dipende anche dagli ingombri delle attrezzature da movimentare.",
-    hero: "Ogni dettaglio completa il campo.",
+    hero: "Recinzioni per\ncampi sportivi",
     cover: 17,
     detail: 48,
     subtitle: "Protezione del perimetro e accessi pensati per atleti e mezzi.",
@@ -613,7 +612,7 @@ var sports = [
     name: "Realizzazione centro sportivo completo",
     question: "\xC8 possibile aprire il centro per lotti?",
     answer: "Ogni lotto va valutato insieme agli accessi e ai servizi che condivide con gli altri. Una prima area pu\xF2 essere programmata separatamente se i percorsi restano indipendenti dal cantiere.",
-    hero: "Un progetto. Infinite possibilit\xE0 di gioco.",
+    hero: "Progetto del\ncentro sportivo",
     cover: 18,
     detail: 49,
     subtitle: "Un piano per coordinare campi, servizi e percorsi tra le diverse aree.",
@@ -647,6 +646,26 @@ function sportPhotos(s) {
     pagina_chiusura: sportPhoto(29)
   };
 }
+var introduzioni = {
+  "sport-calcio": "Il numero di allenamenti e partite previsti nella settimana orienta la scelta della superficie. Considera anche le fasce laterali e i percorsi tra campo e spogliatoi.",
+  "sport-calcio-rinnovo": "Le aree davanti alle porte possono usurarsi pi\xF9 del resto del campo. Distingui gli interventi localizzati dal rinnovo del manto e dalle opere sugli strati sottostanti.",
+  "sport-padel": "Per valutare lo spazio disponibile considera il campo, gli ingressi e il passaggio dei giocatori tra una partita e l\u2019altra. Verifica quali opere sono previste intorno alla struttura.",
+  "sport-padel-rinnovo": "La superficie di gioco, le pareti e le chiusure possono richiedere interventi in momenti diversi. Controlla quali elementi vengono mantenuti e per quanto tempo il campo rester\xE0 indisponibile.",
+  "sport-tennis": "Frequenza d\u2019uso e tempo disponibile per la manutenzione incidono sulla scelta della superficie. Considera anche lo spazio oltre le linee di gioco e gli accessi al campo.",
+  "sport-tennis-rinnovo": "Le zone di fondo campo e quelle vicino alla rete possono mostrare segni diversi. Distingui il ripristino delle aree usurate dalla nuova finitura sull\u2019intero campo.",
+  "sport-basket": "Considera sia il campo segnato a terra sia lo spazio attorno ai canestri. La posizione dei sostegni e degli accessi incide sulla disposizione delle attrezzature.",
+  "sport-basket-rinnovo": "Individua le zone pi\xF9 utilizzate sotto i canestri. Nel preventivo puoi distinguere le riprese del fondo dal rinnovo della superficie, delle linee e delle attrezzature.",
+  "sport-polivalente": "Parti dalle discipline che si alterneranno sul campo. Colori delle linee, posizione delle attrezzature e spazio per riporle incidono sul passaggio da un\u2019attivit\xE0 all\u2019altra.",
+  "sport-polivalente-rinnovo": "Prima di rifare le linee, considera quali attivit\xE0 rimangono in programma. Verifica se le nuove tracciature coincidono con i punti di fissaggio delle attrezzature esistenti.",
+  "sport-atletica": "Il numero di corsie e le specialit\xE0 previste definiscono le superfici interessate. Distingui l\u2019anello di corsa dalle pedane e dalle altre aree dedicate agli allenamenti.",
+  "sport-atletica-rinnovo": "Curve, rettilinei e zone di partenza possono presentare usure diverse. Controlla quali tratti richiedono un ripristino del fondo e dove si rinnova lo strato superficiale.",
+  "sport-indoor": "Le attivit\xE0 previste nella palestra orientano la scelta della pavimentazione. Considera anche il passaggio delle attrezzature mobili e i raccordi con porte e locali adiacenti.",
+  "sport-manutenzione": "Il calendario delle gare aiuta a individuare i periodi disponibili. Confronta gli interventi ricorrenti con le attivit\xE0 che richiedono la chiusura di una parte dell\u2019impianto.",
+  "sport-coperture": "Per valutare la copertura considera l\u2019altezza libera sopra l\u2019area di gioco e l\u2019ingombro dei sostegni. Controlla quali accessi e percorsi rimangono disponibili lungo il perimetro.",
+  "sport-illuminazione": "Individua le zone utilizzate la sera e gli orari delle attivit\xE0. L\u2019illuminazione del campo, delle tribune e dei percorsi di accesso pu\xF2 essere prevista in voci distinte.",
+  "sport-recinzioni": "Una recinzione lungo il campo pu\xF2 avere tratti di altezze diverse. Individua le zone dietro le porte e gli accessi necessari per giocatori, pubblico e mezzi di manutenzione.",
+  "sport-centro": "Segui il percorso di chi arriva al centro, dagli ingressi agli spogliatoi e ai campi. Questo aiuta a distinguere le opere comuni da quelle dedicate alle singole discipline."
+};
 function edition(s) {
   const photos = sportPhotos(s);
   const journey = [
@@ -689,7 +708,7 @@ function edition(s) {
     blocks: {
       comeFunziona: {
         title: "Le scelte *tecniche*",
-        intro: "La scelta dipende dalle condizioni del sito e dalle ore di utilizzo previste. Questi sono i punti da chiarire prima di confermare la proposta.",
+        intro: introduzioni[s.id],
         items: [["Scelta principale", sentence(s.design)], ["Da valutare a parte", sentence(s.option)], ["Uso quotidiano", "Chi gestir\xE0 l\u2019impianto e quanto tempo potr\xE0 dedicare alla manutenzione?"], ["Cura programmata", sentence(s.care)]],
         photo: photos.comeFunziona
       },
@@ -706,7 +725,7 @@ function edition(s) {
         photo: photos.protezione,
         items: [["Accessi", "Concordare i percorsi dei mezzi e delimitare le aree operative."], ["Attivit\xE0 sportive", "Separare gli utenti dal cantiere e programmare le eventuali sospensioni."], ["Materiali", "Individuare i depositi e proteggere le strutture esistenti."], ["Riapertura", "Concordare pulizia, rimozione delle delimitazioni e riconsegna delle aree."]]
       },
-      controlli: { title: "Controlli di *qualit\xE0*", intro: "I riscontri si riferiscono alle lavorazioni concordate.", items: checks, photo: photos.controlli },
+      controlli: { title: "Controlli di *qualit\xE0*", intro: "I controlli riguardano le lavorazioni indicate nel preventivo.", items: checks, photo: photos.controlli },
       documenti: {
         title: "Documenti *di consegna*",
         intro: "Il fascicolo dipende dalle opere eseguite e dagli incarichi previsti.",
@@ -730,13 +749,13 @@ var settoriServizi = [
     "title": "Trasporti e logistica",
     "survey": "Percorso, carico utile e finestre di accesso",
     "start": "Presa in carico della merce",
-    "end": "Riscontro di consegna e viaggi",
+    "end": "Verifica dei viaggi e delle consegne",
     "extra": "Pedaggi e tempi di attesa",
     "items": [
       {
         "id": "trasporti-materiali-edili-su-pallet",
         "title": "Materiali edili su pallet",
-        "focus": "Numero di bancali e sponda",
+        "focus": "Numero di bancali e necessit\xE0 di una sponda idraulica",
         "unit": "cad",
         "quantity": 5,
         "price": 216
@@ -870,7 +889,7 @@ var settoriServizi = [
         "price": 216
       }
     ],
-    "summary": "Percorso, carico utile e finestre di accesso. Riscontro di consegna e viaggi."
+    "summary": "Percorso, carico utile e finestre di accesso. Verifica dei viaggi e delle consegne."
   },
   {
     "id": "subappalti",
@@ -1318,7 +1337,7 @@ var settoriServizi = [
     "title": "Noleggi di cantiere",
     "survey": "Durata, accessibilit\xE0 e dotazioni",
     "start": "Consegna e verbale di stato",
-    "end": "Rientro e lettura contaore",
+    "end": "Restituzione del mezzo e verifica delle ore di utilizzo",
     "extra": "Danni e proroghe",
     "items": [
       {
@@ -1458,7 +1477,7 @@ var settoriServizi = [
         "price": 120
       }
     ],
-    "summary": "Durata, accessibilit\xE0 e dotazioni. Rientro e lettura contaore."
+    "summary": "Durata, accessibilit\xE0 e dotazioni. Restituzione del mezzo e verifica delle ore di utilizzo."
   },
   {
     "id": "igiene",
@@ -1759,7 +1778,7 @@ var settoriServizi = [
     "title": "Rifiuti e recupero materiali",
     "survey": "Tipologia di rifiuto, peso e sito di ritiro",
     "start": "Identificazione dei lotti",
-    "end": "Riscontro pesate e conferimenti",
+    "end": "Verifica dei pesi e dei conferimenti",
     "extra": "Analisi di caratterizzazione",
     "items": [
       {
@@ -1899,7 +1918,7 @@ var settoriServizi = [
         "price": 840
       }
     ],
-    "summary": "Tipologia di rifiuto, peso e sito di ritiro. Riscontro pesate e conferimenti."
+    "summary": "Tipologia di rifiuto, peso e sito di ritiro. Verifica dei pesi e dei conferimenti."
   },
   {
     "id": "bonifiche",
@@ -5179,7 +5198,7 @@ var img = (name) => `/pdf-stock/fotovoltaico/${name}.jpg`;
 var FV_EDITORIAL = {
   nuovo: {
     title: "Nuovo impianto fotovoltaico",
-    hero: "La tua casa.\nUna nuova energia.",
+    hero: "Fotovoltaico\nper la tua casa",
     subtitle: "Un progetto fotovoltaico costruito sui tuoi consumi, sul tuo tetto e sulle tue priorit\xE0.",
     cover: img("villa-tetto-coppi"),
     detail: img("dettaglio-celle"),
@@ -5190,7 +5209,7 @@ var FV_EDITORIAL = {
   },
   ampliamento: {
     title: "Ampliamento fotovoltaico",
-    hero: "Pi\xF9 possibilit\xE0.\nDal tuo impianto attuale.",
+    hero: "Ampliamento\ndel fotovoltaico",
     subtitle: "Nuove componenti, compatibilit\xE0 e lavorazioni distinte da ci\xF2 che possiedi gi\xE0.",
     cover: img("dettaglio-celle"),
     detail: img("villa-tetto-coppi"),
@@ -5201,7 +5220,7 @@ var FV_EDITORIAL = {
   },
   componenti: {
     title: "Sostituzione componenti",
-    hero: "Il componente giusto.\nNel sistema che hai gi\xE0.",
+    hero: "Interventi sui componenti\ndel fotovoltaico",
     subtitle: "Una sostituzione mirata, con prodotti identificati e compatibilit\xE0 verificata.",
     cover: img("inverter-monofase"),
     detail: img("componenti-elettrici"),
@@ -5212,7 +5231,7 @@ var FV_EDITORIAL = {
   },
   manutenzione: {
     title: "Manutenzione fotovoltaico",
-    hero: "Conoscere lo stato.\nDecidere con chiarezza.",
+    hero: "Manutenzione\ndel fotovoltaico",
     subtitle: "Controlli concordati, evidenze leggibili e interventi aggiuntivi solo se autorizzati.",
     cover: img("controllo-termografico"),
     detail: img("dettaglio-celle"),
@@ -5274,7 +5293,7 @@ function createFullFvTemplate(base, companyId, id) {
     ...structuredClone(base),
     id: `local-fotovoltaico-${id}`,
     company_id: companyId,
-    pdf_cover_hero: "Pi\xF9 spazio alla tua\nenergia solare.",
+    pdf_cover_hero: "Batteria di accumulo\nper il tuo fotovoltaico",
     pdf_cover_subhero: "Un sistema di accumulo da integrare nel tuo impianto esistente.",
     pdf_cover_subhero_template: "Accumulo {accumulo_kwh}: compatibilit\xE0, componenti e lavorazioni da confermare per {indirizzo}.",
     pdf_cover_eyebrow: "AGGIUNTA SISTEMA DI ACCUMULO",
@@ -5337,14 +5356,14 @@ function createFullFvTemplate(base, companyId, id) {
     urgenza_descrizione: "",
     noleggio_operativo_attivo: false,
     noleggio_note_legali: "",
-    pdf_pages_order: pagineResidenziali.map((id2) => ({ id: id2, visible: !FV_ACCUMULO_PAGINE_NON_APPLICABILI.has(id2) })),
+    pdf_pages_order: pagineResidenziali.map((id2) => ({ id: id2, visible: !["documenti", "diario"].includes(id2) && !FV_ACCUMULO_PAGINE_NON_APPLICABILI.has(id2) })),
     pdf_blocchi: {
       modulo_intervento: "accumulo",
       modulo_edizione: 2,
       modulo_foto: [{ url: photo, nome: "Sistema di accumulo \xB7 illustrativa" }],
       testata_garanzie: { occhiello: "COMPATIBILIT\xC0 E ASSISTENZA", titolo: "Le basi di una\nscelta consapevole.", intro: "Componenti identificati, verifiche preliminari e un ambito definito." },
       testata_domande: { occhiello: "PRIMA DI CONFERMARE", titolo: "Le risposte\nsull'accumulo.", intro: "Le differenze che contano quando integri un impianto gi\xE0 presente." },
-      comeFunziona: block("L'energia disponibile,\nnel momento utile.", "L'accumulo si integra con l'impianto esistente per gestire parte dell'energia disponibile. Il risultato dipende dalla compatibilit\xE0 e dalle condizioni d'uso.", [
+      comeFunziona: block("L'energia disponibile,\nnel momento utile.", "La batteria permette di usare pi\xF9 tardi parte dell\u2019energia prodotta di giorno. Per valutarne la capacit\xE0, confronta l\u2019energia che immetti in rete con quella che prelevi la sera.", [
         ["Capacit\xE0", "Nominale e utile non sono la stessa cosa: la fornitura riporta i valori del sistema scelto."],
         ["Potenza", "La potenza di carica e scarica determina ci\xF2 che il sistema pu\xF2 gestire istante per istante."],
         ["Compatibilit\xE0", "Inverter e controllo devono essere compatibili; eventuali dispositivi aggiuntivi vanno elencati."],
@@ -5356,7 +5375,7 @@ function createFullFvTemplate(base, companyId, id) {
         ["Impianto esistente", "Pianificare le lavorazioni e le eventuali interruzioni da comunicare al cliente."],
         ["Perimetro", "Eventuali adeguamenti ulteriori si quantificano separatamente prima dell'esecuzione."]
       ]),
-      controlli: block("Verifiche sull'integrazione,\nnon promesse generiche.", "Il riscontro finale riguarda la configurazione prevista, con le verifiche applicabili ai componenti installati.", [
+      controlli: block("Collegamento all\u2019impianto\nesistente", "Il riscontro finale riguarda la configurazione prevista, con le verifiche applicabili ai componenti installati.", [
         ["Componenti", "Confrontare modelli, capacit\xE0 e dispositivi con la fornitura concordata."],
         ["Comunicazione", "Verificare l'interazione prevista tra accumulo, inverter e sistema di controllo."],
         ["Monitoraggio", "Controllare la lettura dei dati e la configurazione degli accessi concordati."],
@@ -5381,6 +5400,12 @@ function createFullFvTemplate(base, companyId, id) {
   t.pdf_blocchi = { ...t.pdf_blocchi, modulo_defaults: structuredClone(t.pdf_blocchi) };
   return t;
 }
+var introduzioni2 = {
+  "nuovo": "Osserva in quali ore usi gli elettrodomestici pi\xF9 spesso. A parit\xE0 di consumo annuo, la parte di energia che puoi usare direttamente dipende da quanto i consumi coincidono con la produzione.",
+  "ampliamento": "Per valutare l\u2019ampliamento, confronta la produzione attuale con le ore in cui prelevi ancora energia dalla rete. Indica anche eventuali nuovi consumi previsti, come la ricarica dell\u2019auto.",
+  "componenti": "Individua il componente da sostituire e quelli che resteranno in servizio. Marca e modello dell\u2019impianto esistente aiutano a capire quali collegamenti e adattamenti sono previsti.",
+  "manutenzione": "Se hai notato una variazione nella produzione, indica da quando e in quali condizioni. Nel preventivo distingui le verifiche iniziali dagli eventuali ricambi e dalle riparazioni."
+};
 function createEditorialFvTemplate(base, companyId, id) {
   const c = FV_EDITORIAL[id];
   const t = createFullFvTemplate(base, companyId, "accumulo");
@@ -5392,7 +5417,7 @@ function createEditorialFvTemplate(base, companyId, id) {
     pdf_cover_subhero_template: "",
     pdf_cover_eyebrow: c.title.toUpperCase(),
     pdf_cover_image_url: c.cover,
-    chi_siamo_titolo: "Un referente, dalla scelta alla consegna",
+    chi_siamo_titolo: "Chi segue la tua proposta",
     percorso_cliente_intro: `<p>${c.subtitle}</p>`,
     valore_proposta_html: `<p>${c.scope}</p>`,
     consulente_descrizione_default: "Confronta con il referente prodotti, lavorazioni, responsabilit\xE0 e condizioni prima di confermare.",
@@ -5400,21 +5425,21 @@ function createEditorialFvTemplate(base, companyId, id) {
     cronoprogramma: c.phases.map(([fase, descrizione]) => ({ fase, descrizione, durata: "Da concordare" })),
     faq_items: c.faq.map(([domanda, risposta]) => ({ domanda, risposta })),
     garanzie_conversione: [
-      { icona: "shield", titolo: "Perimetro riconoscibile", descrizione: c.scope },
+      { icona: "shield", titolo: "Lavori inclusi", descrizione: c.scope },
       { icona: "tools", titolo: c.checks[2][0], descrizione: c.checks[2][1] },
       { icona: "clock", titolo: "Programma concordato", descrizione: c.phases[2][1] },
       { icona: "document", titolo: "Consegna documentata", descrizione: c.phases[3][1] }
     ],
-    pdf_cta_finale_titolo: "La tua proposta.\nIl prossimo passo.",
+    pdf_cta_finale_titolo: "Prima di confermare",
     pdf_cta_finale_testo: `<p>Rivediamo insieme ${c.title.toLowerCase()}: attivit\xE0, componenti, prezzo e condizioni. Le parti non elencate restano da concordare.</p>`
   });
   t.pdf_blocchi = {
     modulo_intervento: id,
     modulo_edizione: 2,
     modulo_foto: [{ url: c.cover, nome: `${c.title} \xB7 copertina illustrativa` }, { url: c.detail, nome: "Dettaglio \xB7 immagine illustrativa" }, { url: "/pdf-stock/fotovoltaico/controllo-termografico.jpg", nome: "Controllo strumentale \xB7 solo se previsto, illustrativa" }, { url: "/pdf-stock/fotovoltaico/sopralluogo.jpg", nome: "Sopralluogo \xB7 illustrativa" }, { url: "/pdf-stock/fotovoltaico/consegna-app.jpg", nome: "Spiegazione e consegna \xB7 illustrativa" }].filter((x, i, all) => all.findIndex((y) => y.url === x.url) === i),
-    comeFunziona: editorialBlock(c.title, c.subtitle, c.checks, c.detail),
+    comeFunziona: editorialBlock(c.title, introduzioni2[id], c.checks, c.detail),
     protezione: editorialBlock("Prima delle lavorazioni.\nSpazi e responsabilit\xE0.", c.scope, [c.checks[0], ["Accessi e aree interessate", "Concordare accessi, mezzi e aree di deposito riferiti alle attivit\xE0 descritte."], ["Interruzioni e interferenze", "Comunicare le interruzioni previste e coordinare le lavorazioni con l'utilizzo dell'immobile."], ["Parti da conservare", "Distinguere le componenti interessate dalle parti esistenti che restano escluse."]], "/pdf-stock/fotovoltaico/sopralluogo.jpg"),
-    controlli: editorialBlock("Dalle scelte ai riscontri.", "La verifica riguarda ci\xF2 che \xE8 effettivamente compreso, con evidenza degli eventuali limiti.", c.checks),
+    controlli: editorialBlock("Controlli sui componenti", "I controlli dipendono dai componenti e dai collegamenti previsti.", c.checks),
     documenti: editorialBlock("Un dossier da conservare.", "Documenti pertinenti all'intervento, non certificazioni o coperture presunte. Monitoraggio e app soltanto se inclusi.", [["Riepilogo delle attivit\xE0", c.scope], ["Prodotti e materiali", "Identificare i componenti forniti con schede, istruzioni e condizioni applicabili."], ["Riscontri e limiti", "Annotare verifiche svolte, parti non controllate ed eventuali attivit\xE0 residue."], ["Referente e assistenza", "Conservare i contatti e distinguere assistenza inclusa da servizi aggiuntivi."]], "/pdf-stock/fotovoltaico/consegna-app.jpg"),
     diario: editorialBlock("Le immagini del tuo intervento.", "Se concordata, la documentazione fotografica accompagna le fasi reali. Le foto illustrative del modello non sono lavori dell'azienda.", [["Prima", c.phases[0][1]], ["Durante", c.phases[2][1]], ["Consegna", c.phases[3][1]]]),
     testata_garanzie: { occhiello: "IMPEGNI E ASSISTENZA", titolo: "Chiarezza,\nanche dopo l'intervento.", intro: "Perimetro, prodotti e riferimenti da confermare nella proposta." },

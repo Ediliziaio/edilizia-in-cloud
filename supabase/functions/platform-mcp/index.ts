@@ -35,6 +35,7 @@ import {
 } from "./lib.ts";
 import { SILVIO_TOOLS } from "./silvioTools.ts";
 import { PLATFORM_TOOLS, ISTRUZIONI_PIATTAFORMA } from "./platformTools.ts";
+import { COMPUTI_MCP, MODELLI_VENDITA_TOOLS, interventoNegato } from "./modelliTools.ts";
 import { OPERAZIONI_TOOLS } from "./operazioniTools.ts";
 import { clienteUtente, AZIENDA_TOOLS, PONTE_SILVIO_TOOLS, ALTRI_TOOLS, COMPLETI_TOOLS } from "./aziendaTools.ts";
 import { ASSISTENZA_PIATTAFORMA_TOOLS, ASSISTENZA_AZIENDA_TOOLS } from "./assistenzaTools.ts";
@@ -60,6 +61,12 @@ Per ogni scrittura genera un request_id UUID e riusa LO STESSO UUID e gli stessi
 Non ripetere con un nuovo UUID un invio con esito incerto. Prima degli invii mostra destinatario e testo
 all'utente e richiedi conferma esplicita: confirmed=true. Email accodata non significa consegnata;
 usa stato_invio. Usa WhatsApp solo se disponibile tra gli strumenti autorizzati.
+Per qualsiasi preventivo con modello o tipo di lavoro, prima cerca con catalogo_modelli_vendita e modelli_preventivo.
+Distingui modello classico e intervento specialistico, chiedi quale se ambiguo. Non sostituire mai quello richiesto.
+Per ogni intervento usa chiave e strumento indicati, chiedi le misure e i prezzi mancanti, mostra il riepilogo prima di creare.
+Per i modelli delle lavorazioni consulta modelli_computo e voci_modello_computo. Chiedi le dimensioni effettive e conferma i prezzi, anche quando sono presenti nella versione salvata.
+Cerca i prodotti in lista_listino e conserva famiglia_id. Se l'utente vuole aggiungere un prodotto mancante usa carica_voce_listino solo con permesso e prezzo confermato.
+Per le bozze esistenti usa cerca_preventivi_intervento. Il link alla scheda non equivale a un PDF già generato.
 Per il modello Fotovoltaico usa catalogo_fotovoltaico → crea_componente_fotovoltaico se richiesto →
 crea_preventivo_fotovoltaico → documento_fotovoltaico. Per riprendere una bozza usa cerca_progetto_fotovoltaico. Mai ripiegare sul generico. Chiedi i dati mancanti.
 Per il classico scegli modello_id da modelli_preventivo e conserva famiglia_id per ogni voce del listino.
@@ -685,7 +692,7 @@ const TOOLS_MANUALI: ToolDef[] = [
 
 // Tool scritti a mano + ponte verso il catalogo silvio_tool_* (silvioTools.ts)
 // + area superadmin (platformTools.ts, solo per i collegamenti di piattaforma).
-const TOOLS: ToolDef[] = [...TOOLS_MANUALI, ...SILVIO_TOOLS, ...AZIENDA_TOOLS, ...OPERAZIONI_TOOLS, ...PONTE_SILVIO_TOOLS, ...ALTRI_TOOLS, ...COMPLETI_TOOLS, ...PLATFORM_TOOLS, ...ASSISTENZA_PIATTAFORMA_TOOLS, ...ASSISTENZA_AZIENDA_TOOLS, ...AUTOMAZIONI_TOOLS, ...CRM_AVANZATO_TOOLS, ...MARKETING_VENDITA_TOOLS, {
+const TOOLS: ToolDef[] = [...TOOLS_MANUALI, ...SILVIO_TOOLS, ...AZIENDA_TOOLS, ...OPERAZIONI_TOOLS, ...MODELLI_VENDITA_TOOLS, ...COMPUTI_MCP, ...PONTE_SILVIO_TOOLS, ...ALTRI_TOOLS, ...COMPLETI_TOOLS, ...PLATFORM_TOOLS, ...ASSISTENZA_PIATTAFORMA_TOOLS, ...ASSISTENZA_AZIENDA_TOOLS, ...AUTOMAZIONI_TOOLS, ...CRM_AVANZATO_TOOLS, ...MARKETING_VENDITA_TOOLS, {
   name: "stato_invio",
   description: "Verifica un'email accodata tramite outbound_id. queued = in attesa, failed = errore, sent = accettata dal provider (non prova di lettura o consegna).",
   scope: "email:read",
@@ -717,7 +724,7 @@ function visibile(ctx: KeyCtx, t: ToolDef): boolean {
 function negatoAllAttore(ctx: KeyCtx, t: ToolDef): string | null {
   if (t.name==="cerca_progetto_fotovoltaico" && !ctx.company_id) return "Serve un collegamento aziendale.";
   if (t.name==="stato_proposta" && ctx.kind!=="oauth") return "Serve un collegamento personale.";
-  if (OPERAZIONI_TOOLS.includes(t) && (ctx.kind !== "oauth" || ctx.ambito !== "azienda" || !ctx.company_id)) {
+  if ((OPERAZIONI_TOOLS.includes(t) || MODELLI_VENDITA_TOOLS.includes(t) || COMPUTI_MCP.includes(t)) && (ctx.kind !== "oauth" || ctx.ambito !== "azienda" || !ctx.company_id)) {
     return "Serve un collegamento personale aziendale.";
   }
   if (richiedeSessionePersonale(t.name) && (ctx.livello !== "operativo" && ctx.kind === "oauth")) {
@@ -1177,7 +1184,7 @@ Deno.serve(async (req) => {
       };
 
       // Scope e permessi dell'utente che ha collegato
-      const negata = destinazioneNegata(ctx.attore, tool.name, args);
+      const negata = destinazioneNegata(ctx.attore, tool.name, args) ?? interventoNegato(ctx,tool.name,args.chiave);
       if (!visibile(ctx, tool) || negata) {
         await log(403, null);
         const motivo = negata ?? negatoAllAttore(ctx, tool);
