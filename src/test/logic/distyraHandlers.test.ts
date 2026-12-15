@@ -35,8 +35,6 @@ beforeAll(async () => {
       if (p.endsWith("/headers.ts")) return { getCorsHeaders: () => ({}), jsonResponse: (v: unknown, s: number) => Response.json(v, { status: s }), errorResponse: (e: string, s: number) => Response.json({ error: e }, { status: s }) };
       if (p.endsWith("/auth.ts")) return { requireAuth: async () => ({ userId: user, supabaseAdmin: db }), requireCompanyAccess: async (_db: unknown, _user: string, id: string) => { if (id !== company) throw new Response(null, { status: 403 }); } };
       if (p.endsWith("/permessoAzienda.ts")) return { verificaPermessoAzienda: async () => { if (denied) throw new Error("Non autorizzato"); } };
-      // Il blocco del piano Free si prova altrove: qui l'azienda ha un piano a pagamento.
-      if (p.endsWith("/freePlan.ts")) return { planBlock: async (): Promise<null> => null };
       throw new Error(`Unexpected import ${p}`);
     },
   });
