@@ -73494,5 +73494,9 @@ const dizionario: Dizionario = {
   "Verifica le date di inizio e fine lavori.": "راجع تاريخ بدء الأعمال وانتهائها.",
   "Voci senza fase da completare": "أكمل البنود دون مرحلة",
   "costi e impegni": "التكاليف والالتزامات",
+  "Solo vendita · ignora la colonna Costo": "البيع فقط · تجاهل عمود التكلفة",
+  "Prezzo Listino": "سعر القائمة",
+  "Manca il prezzo di vendita. Controlla le colonne del file.": "سعر البيع مفقود. تحقق من أعمدة الملف.",
+  "Confermo i costi uguali ai prezzi di vendita": "أؤكد التكاليف المساوية لأسعار البيع",
 };
 export default dizionario;
