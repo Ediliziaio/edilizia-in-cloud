@@ -73886,5 +73886,12 @@ const dizionario: Dizionario = {
   "Coppie di assistenti": "Çifte asistentësh",
   "Limite mappa: 300 ricordi": "Kufiri i hartës: 300 kujtime",
   "Le linee indicano affinità di testo, non scambi tra assistenti.": "Vijat tregojnë ngjashmëri teksti, jo shkëmbime mes asistentëve.",
+  "Chiedi alla memoria": "Pyet kujtesën",
+  "Nessuna fonte pertinente nei ricordi caricati.": "Asnjë burim përkatës në kujtimet e ngarkuara.",
+  "Risposte da estratti dei ricordi. Le prove non modificano i dati.": "Përgjigje nga kujtimet. Provat nuk ndryshojnë të dhënat.",
+  "Da sessione": "Nga sesioni",
+  "Prova una correzione": "Provo një korrigjim",
+  "Revisioni dall’attivazione. Eliminando il ricordo si elimina anche la sua cronologia.": "Rishikime që nga aktivizimi. Fshirja e kujtimit fshin edhe historikun e tij.",
+  "Situazione iniziale": "Gjendja fillestare",
 };
 export default dizionario;

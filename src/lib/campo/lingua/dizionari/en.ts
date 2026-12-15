@@ -73597,5 +73597,12 @@ const dizionario: Dizionario = {
   "Coppie di assistenti": "Assistant pairs",
   "Limite mappa: 300 ricordi": "Map limit: 300 memories",
   "Le linee indicano affinità di testo, non scambi tra assistenti.": "Lines indicate text similarities, not exchanges between assistants.",
+  "Chiedi alla memoria": "Ask memory",
+  "Nessuna fonte pertinente nei ricordi caricati.": "No relevant source in loaded memories.",
+  "Risposte da estratti dei ricordi. Le prove non modificano i dati.": "Answers are memory excerpts. Trials leave data unchanged.",
+  "Da sessione": "From session",
+  "Prova una correzione": "Try a correction",
+  "Revisioni dall’attivazione. Eliminando il ricordo si elimina anche la sua cronologia.": "Revisions since activation. Deleting a memory also deletes its history.",
+  "Situazione iniziale": "Initial state",
 };
 export default dizionario;

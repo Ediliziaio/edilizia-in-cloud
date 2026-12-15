@@ -39,3 +39,26 @@ export function memoryTerms(query: string) {
   return [...new Set(query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])]
     .filter(word => word.length >= 3 && !ignored.has(word));
 }
+
+// Extractive answers use only current records. Never fall back to popular unrelated text.
+export function memoryAnswer<T extends PreviewRow>(rows:T[], company:string, user:string, persona:string, question:string, now:number) {
+  const clean = (s:string) => s.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
+  const tokens = (s:string) => new Set(clean(s).match(/[\p{L}\p{N}]+/gu) ?? []);
+  const q = clean(question);
+  const recent = /\b(recenti|recente|ultimamente|imparato|novita)\b/.test(q);
+  const prefs = /\b(preferenze|preferenza|preferisco)\b/.test(q);
+  const terms = memoryTerms(q).filter(w => !/^(quando|quanto|dove|recenti|recente|ultimamente|imparato|novita|preferenze|preferenza|preferisco|ricordi|ricordo|conosci|indicazioni|abbiamo|puoi|dirmi|sulla|sulle|dalle|ultime|questo|quali|degli|fai|hai|usare)$/.test(w));
+  const overview = /\b(cosa sai|cosa ricordi|cosa conosci)\b/.test(q);
+  if (!company || !user || !q.trim() || (!terms.length && !recent && !prefs && !overview)) return [];
+  return rows.flatMap(r => {
+    if (r.company_id !== company || (r.user_id !== null && r.user_id !== user) ||
+        !r.enabled || (r.confidence ?? 0)<0.5 || r.isDemoPreview || r.source?.startsWith("demo_") ||
+        (r.expires_at && !(Date.parse(r.expires_at)>now)) ||
+        (persona && r.persona_key !== persona && !(r.shared_with_assistants && r.memory_type==="preference" && r.source==="user_explicit")) ||
+        (prefs && r.memory_type !== "preference") || (recent && now-Date.parse(r.created_at)>30*86400000)) return [];
+    const words=tokens(r.content);
+    const matches=terms.filter(t=>words.has(t));
+    if (matches.length < terms.length) return [];
+    return [{row:r, matches}];
+  }).sort((a,b)=>b.matches.length-a.matches.length || Date.parse(b.row.created_at)-Date.parse(a.row.created_at)).slice(0,5);
+}
