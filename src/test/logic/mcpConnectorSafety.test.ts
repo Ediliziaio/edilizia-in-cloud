@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
-import { webcrypto } from "node:crypto";
+import { createHash, webcrypto } from "node:crypto";
 import { TextEncoder, TextDecoder } from "node:util";
 import { createRequire } from "node:module";
 import { argumentError, canonicalJson, domainError, validOAuthClaims, validRpcMessage } from "../../../supabase/functions/platform-mcp/protocol";
@@ -18,7 +18,7 @@ const COMPANY = "10000000-0000-4000-8000-000000000001";
 const ACTOR = "20000000-0000-4000-8000-000000000002";
 const ENTITY = "30000000-0000-4000-8000-000000000003";
 const REQUEST = "40000000-0000-4000-8000-000000000004";
-const source = ["protocol.ts", "permessiStrumenti.ts", "lib.ts", "silvioTools.ts", "aziendaTools.ts", "operazioniTools.ts", "pdfChat.ts", "modelliTools.ts", "platformTools.ts", "assistenzaTools.ts", "automazioniTools.ts", "crmAvanzatoTools.ts", "marketingVenditaTools.ts", "index.ts"].map(file =>
+const source = ["protocol.ts", "permessiStrumenti.ts", "lib.ts", "silvioTools.ts", "aziendaTools.ts", "operazioniTools.ts", "revisionePreventivo.ts", "originaleFirmato.ts", "lavori.ts", "pdfChat.ts", "modelliTools.ts", "platformTools.ts", "assistenzaTools.ts", "automazioniTools.ts", "crmAvanzatoTools.ts", "marketingVenditaTools.ts", "index.ts"].map(file =>
   readFileSync(resolve("supabase/functions/platform-mcp", file), "utf8")
     .replace(/^import\s[\s\S]*?from\s+["'][^"']+["'];\s*/gm, "")
     .replace(/\bexport\s+/g, "")
@@ -44,6 +44,7 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
   };
   const admin = {
     storage:{from:(bucket:string)=>({
+      download:async(path:string)=>{calls.push({name:"download",args:{bucket,path}});return {data:new Blob(["%PDF-firma"]),error:null};},
       upload:async(path:string)=>{calls.push({name:"upload",args:{bucket,path}});return {error:null};},
       createSignedUrl:async(path:string,seconds:number)=>({data:{signedUrl:"https://example.test/storage/v1/object/sign/"+bucket+"/"+path+"?token=test"+seconds}})
     })},
@@ -86,7 +87,8 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
       if (name === "mcp_e_admin_azienda") return {data:!options.staff || !!rows.adminAzienda?.length,error:null};
       if (name === "resolve_company_features") return {data:["preventivi_crm","crm_modulo","preventivi_analisi_costi","modulo_fotovoltaico_attivo",...(rows.senzaBagni?[]:["modulo_bagni_attivo"])].map(feature_key=>({feature_key,is_enabled:true})),error:null};
       if (name === "mcp_authorize_principal") return { data: options.authorized !== false, error: null };
-      if (name === "mcp_reserve_tool_call") {
+      if (name === "mcp_passi_lavoro") return {data:rows.passi,error:null};
+      if (name === "mcp_reserve_tool_call" || name === "mcp_prenota_passo") {
         if (options.reserveFailure) return { data: null, error: { message: "missing function" } };
         const prev = receipts.get(args.p_request_id);
         if (prev) return { data: prev.fingerprint !== args.p_fingerprint ? { ok: false, error: "request_id già usato" }
@@ -125,7 +127,7 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
     calcolaQuantita: () => ({}),
     // Gli import si tolgono: la funzione vera si passa qui (dal #290 la chiamano index, silvioTools e aziendaTools).
     assertCommercialServiceSurface,
-    fvSchedeFirma:async()=>[],btoa,
+    quoteStorageForActor:()=>admin,fvSchedeFirma:async()=>[],btoa,
     fotovoltaicoPdfOriginale:async()=>{
       if(rows.cambia)rows.fv_progetti[0].numero="altra revisione";
       return new TextEncoder().encode("%PDF-test");
@@ -217,6 +219,36 @@ describe("Assistenti personali e modelli", () => {
   const permessiEdili={can_view_preventivi:true,can_edit_preventivi:true,can_view_marketing_opportunities:true,can_edit_marketing_opportunities:true};
   const bagno={chiave:"bagni/vasca-doccia",cliente:"Test",indirizzo:"Via Test",iva:10,confirmed:true,request_id:ENTITY,
     voci:[{descrizione:"Box",quantita:1,unita:"pz",prezzo_unitario:100}]};
+  it("legge gli originali FV, classico e bagno, senza rigenerazione e senza sostituire un firmato mancante",async()=>{
+    for(const tipo of ["fv","quote","bagni"]){
+      const s=server({staff:permessiEdili});
+      s.rows.fv_progetti=[progettoPdf()];
+      s.rows.bgn_progetti=[{id:ENTITY,company_id:COMPANY,stato:"accettato",modello_snapshot:preparaIntervento(bagno.chiave,COMPANY,{}).snapshot}];
+      if(tipo==="bagni")s.rows.quotes[0].source="modulo:bagni:"+ENTITY;
+      const tool=tipo==="quote"?"pdf_preventivo":"pdf_preventivo_chat";
+      const args=tipo==="quote"?{preventivo:ENTITY}:{chiave:tipo==="fv"?"fotovoltaico/nuovo":bagno.chiave,progetto_id:ENTITY};
+      const leggi=async()=>(await s.call(tool,{...args,solo_firmato:true})).body.result;
+      expect((await leggi()).isError).toBe(true);
+      const path=COMPANY+"/firmati/"+REQUEST+(tipo==="fv"?"-completo":"")+".pdf";
+      const hash=createHash("sha256").update("%PDF-firma").digest("hex");
+      const firma={company_id:COMPANY,id:REQUEST,status:"signed",signed_at:"2026-12-15",tipo_documento:tipo==="fv"?"fv":"quote",
+        fv_progetto_id:ENTITY,quote_id:ENTITY,signed_pdf_path:path,signed_pdf_hash:hash,firmatari_richiesti:1};
+      s.rows.signature_requests=[firma];
+      const r=await leggi();
+      expect(JSON.parse(r.content[0].text)).toMatchObject({firmato:true,sha256:hash});
+      expect(r.content[2].uri).toContain(path);
+      firma.signed_pdf_hash="0".repeat(64);
+      expect((await leggi()).isError).toBe(true);
+      firma.signed_pdf_hash=hash;
+      firma.firmatari_richiesti=2;
+      expect((await leggi()).isError).toBe(true);
+      firma.firmatari_richiesti=1;
+      firma.signed_pdf_path=ACTOR+"/firmati/"+REQUEST+".pdf";
+      expect((await leggi()).isError).toBe(true);
+      expect(s.calls.filter(c=>c.name==="download")).toHaveLength(2);
+      expect(s.calls.some(c=>c.name==="upload")).toBe(false);
+    }
+  });
   it("incorpora anche il PDF classico usando il link firmato restituito dal generatore",async()=>{
     const s=server({staff:permessiEdili});
     const r=await s.call("pdf_preventivo",{preventivo:ENTITY,incorpora:true});
@@ -260,6 +292,51 @@ describe("Assistenti personali e modelli", () => {
     s.rows.staff_permissions[0].can_view_giornale_lavori=false;
     expect((await guida()).tool_disponibili).not.toContain("rapportini_commessa");
     expect((await leggi()).isError).toBe(true);
+  });
+  it("collega le scritture senza ripeterle e ricontrolla i permessi alla ripresa",async()=>{
+    const s=server({staff:permessiEdili});
+    const azione={...bagno,lavoro_id:ACTOR};
+    const crea=async(a=azione)=>(await s.call("crea_preventivo_intervento",a)).body.result;
+    const esito=await crea();
+    expect(esito._meta).toMatchObject({lavoro_id:ACTOR,request_id:ENTITY,eic_riferimenti:{progetto_id:REQUEST}});
+    expect(await crea()).toEqual(esito);
+    expect((await crea({...azione,lavoro_id:COMPANY})).isError).toBe(true);
+    expect(s.calls.filter(c=>c.name==="mcp_bozza_intervento")).toHaveLength(1);
+    const controlli=s.calls.find(c=>c.name==="mcp_prenota_passo")?.args.p_controlli;
+    expect(controlli).toEqual({chiave:bagno.chiave,voci:[]});
+    s.rows.passi=[{strumento:"crea_preventivo_intervento",lavoro_id:ACTOR,request_id:ENTITY,stato:"eseguita",controlli,
+      riferimenti:{progetto_id:REQUEST,link_pdf:"privato"},response:"privato"}];
+    const riprendi=async()=>JSON.parse((await s.call("stato_lavoro",{lavoro_id:ACTOR})).body.result.content[0].text);
+    expect((await riprendi()).passi[0].verifica).toEqual({strumento:"dettaglio_preventivo_intervento",parametri:{chiave:bagno.chiave,progetto_id:REQUEST}});
+    expect((await riprendi()).passi[0].riferimenti).toEqual({progetto_id:REQUEST});
+    expect(JSON.stringify(await riprendi())).not.toContain("privato");
+    s.rows.senzaBagni=[];
+    expect((await riprendi()).passi).toEqual([]);
+    delete s.rows.senzaBagni;
+    s.rows.staff_permissions[0].can_view_preventivi=false;
+    expect((await riprendi()).passi).toEqual([]);
+    expect(await elenco(server())).not.toContain("stato_lavoro");
+  });
+  it("rilegge solo valori di vendita e blocca anche una modifica sulla seconda pagina",async()=>{
+    const s=server({staff:permessiEdili});
+    s.rows.fv_progetti=[progettoPdf()];
+    s.rows.fv_componenti_progetto=Array.from({length:26},(_,id)=>({id,progetto_id:ENTITY,prezzo_unitario_vendita:110,prezzo_unitario_netto:80,margine_pct:44}));
+    const args={chiave:"fotovoltaico/nuovo",progetto_id:ENTITY};
+    const leggi=async(offset:number)=>JSON.parse((await s.call("dettaglio_preventivo_intervento",{...args,offset})).body.result.content[0].text);
+    const prima=await leggi(0);
+    expect(prima.numero_righe).toBe(26);
+    expect(prima.righe).toHaveLength(25);
+    expect(prima.righe[0]).not.toHaveProperty("prezzo_unitario_netto");
+    expect(prima.righe[0]).not.toHaveProperty("margine_pct");
+    expect((await leggi(prima.prossimo_offset)).revisione).toBe(prima.revisione);
+    s.rows.fv_componenti_progetto[25].prezzo_unitario_vendita=111;
+    expect((await s.call("pdf_preventivo_chat",{...args,revisione:prima.revisione})).body.result.isError).toBe(true);
+    expect(s.calls.some(c=>c.name==="upload")).toBe(false);
+    const nuova=await leggi(0);
+    expect(nuova.revisione).not.toBe(prima.revisione);
+    expect((await s.call("pdf_preventivo_chat",{...args,revisione:nuova.revisione})).body.result.content[2].mimeType).toBe("application/pdf");
+    s.rows.staff_permissions[0].can_view_order_amounts=false;
+    expect((await s.call("dettaglio_preventivo_intervento",args)).body.result.isError).toBe(true);
   });
   it("espone solo le edizioni dei moduli attivi e non sostituisce un modello mancante",async()=>{
     const s=server({staff:permessiEdili});
@@ -446,7 +523,7 @@ describe("MCP handler offline integration", () => {
     expect(avvio.status).toBe(401);
     expect(avvio.www).toContain('resource_metadata="https://example.test/functions/v1/platform-mcp/.well-known/oauth-protected-resource"');
     const listing = await s.post({ jsonrpc: "2.0", id: 2, method: "tools/list" }, false);
-    expect(listing.body.result.tools).toHaveLength(158); // +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
+    expect(listing.body.result.tools).toHaveLength(160); // +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
     for (const tool of listing.body.result.tools) expect(tool.securitySchemes).toEqual([{ type: "oauth2", scopes: [] }]);
     const unauth = await s.post({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "kpi_azienda" } }, false);
     expect(unauth.status).toBe(401);

@@ -140,6 +140,7 @@ export const REGOLE_STRUMENTI: Record<string, RegolaStrumento> = {
   voci_modello_computo: { permessi: ["can_view_preventivi","can_view_costs","can_view_margins","importi"], ampio:true },
   catalogo_modelli_vendita: { permessi: ["can_view_preventivi","can_view_marketing_opportunities"], ampio:true },
   crea_preventivo_intervento: { permessi: ["can_edit_preventivi","can_edit_marketing_opportunities","importi"], ampio:true },
+  dettaglio_preventivo_intervento: { permessi: ["can_view_preventivi","can_view_marketing_opportunities","importi"], ampio:true },
   pdf_preventivo_chat: { permessi: ["can_view_preventivi","can_view_marketing_opportunities","importi"], ampio:true },
   cerca_preventivi_intervento: { permessi: ["can_view_preventivi","can_view_marketing_opportunities","importi"], ampio:true },
   modelli_preventivo: { permessi: ["can_view_preventivi"] },
@@ -152,6 +153,7 @@ export const REGOLE_STRUMENTI: Record<string, RegolaStrumento> = {
   dettaglio_ordine_acquisto: { permessi: [["can_view_orders", "can_manage_purchasing"]], ampio: true },
   verifica_righe_ddt: { permessi: ["can_view_orders","can_view_warehouse"], ampio:true },
   registra_preavviso_ddt: { permessi: ["can_edit_orders","can_view_warehouse"], ampio: true },
+  stato_lavoro: { permessi: [] },
   stato_proposta: { permessi: [] },
   cerca_progetto_fotovoltaico: { permessi: ["can_view_preventivi","can_view_marketing_opportunities","importi"], ampio:true },
   fascicolo_gara: { permessi: [], ampio: true },
@@ -256,7 +258,7 @@ export function motivoNegato(attore: Attore | undefined, nome: string, scrive: b
     return "Lo strumento non filtra per il tuo magazzino.";
   }
   // Anche i dettagli per ID e le modifiche con service role possono uscire dalle assegnazioni.
-  const filtrato = ["guida_piattaforma", "commesse_generali", "commessa_generale", "scadenze_generali",
+  const filtrato = ["guida_piattaforma", "stato_lavoro", "commesse_generali", "commessa_generale", "scadenze_generali",
     "email_conversazioni", "leggi_email", "rispondi_email"].includes(nome);
   if ((regola.ampio || !filtrato) && (p.only_assigned === true || SOLO_LETTURA_PER_RUOLO.includes(attore.ruolo))) {
     return "Vedi solo ciò che ti è assegnato: questo strumento mostrerebbe dati di tutta l'azienda.";

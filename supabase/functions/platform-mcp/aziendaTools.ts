@@ -1,3 +1,4 @@
+import { codificaPdf, leggiFirma, scaricaOriginale } from "./originaleFirmato.ts";
 import { modelloSincronizzato } from "./modelliVendita.mjs";
 import { createFullFvTemplate } from "./modelloFv.mjs";
 import { modelloFotovoltaico } from "../_shared/modelloFotovoltaico.ts";
@@ -451,17 +452,31 @@ export const AZIENDA_TOOLS: ToolDef[] = [
   },
   {
     name: "pdf_preventivo",
-    description: "Genera il PDF classico con link valido 1 ora. Usa incorpora solo per client MCP con supporto ai file binari. Per i modelli specializzati usa pdf_preventivo_chat.",
+    description: "Genera il PDF classico. Per il documento firmato usa solo_firmato=true con il collegamento aziendale. Usa incorpora solo per client MCP con supporto ai file binari. Per i modelli specializzati usa pdf_preventivo_chat.",
     scope: "quotes:read",
     inputSchema: {
       type: "object",
-      properties: { incorpora: {type:"boolean"}, company: { type: "string" }, preventivo: { type: "string", description: "UUID o numero" } },
+      properties: { solo_firmato:{type:"boolean"}, incorpora: {type:"boolean"}, company: { type: "string" }, preventivo: { type: "string", description: "UUID o numero" } },
       required: ["preventivo"],
       additionalProperties: false,
     },
     handler: async (admin, ctx, args) => {
       const az = await resolveCompany(admin, ctx, args);
       const p = await preventivoDa(admin, az.id, args.preventivo);
+      if(ctx.kind==="oauth" && ctx.ambito==="azienda" && ctx.company_id===az.id){
+        const db=clienteUtente(ctx);
+        const q=await db.from("quotes").select("id,source,status").eq("company_id",az.id).eq("id",p.id).maybeSingle();
+        if(q.error||!q.data)throw new ToolError("Preventivo non disponibile.");
+        if(/^modulo:(sr|bagni|tetti|clm|rst|ele|idr|pav|pis|fv):/.test(q.data.source??""))throw new ToolError("Usa pdf_preventivo_chat con progetto e modello del modulo.");
+        const firma=await leggiFirma(db,az.id,"quote",p.id);
+        if(firma){
+          const originale=await scaricaOriginale(admin,db,ctx,firma);
+          return {preventivo:p.quote_number,firmato:true,sha256:originale.sha256,link_pdf:originale.link_pdf,
+            valido_per:originale.valido_per,blob:args.incorpora===true?codificaPdf(originale.bytes):undefined};
+        }
+        if(["signed","accepted","firmato","firmata","accettato","accettata"].includes(q.data.status))throw new ToolError("Consulta l’originale archiviato. PDF non rigenerato.");
+      }
+      if(args.solo_firmato===true)throw new ToolError("Originale firmato non disponibile per questo collegamento.");
       const esito = await funzioneInterna("generate-quote-pdf", { quote_id: p.id, per_utente: ctx.created_by });
       if(!esito.signed_url) throw new ToolError("Link del preventivo non disponibile.");
       return { preventivo: p.quote_number, cliente: p.client_name, link_pdf: esito.signed_url ?? null, valido_per: "1 ora" };

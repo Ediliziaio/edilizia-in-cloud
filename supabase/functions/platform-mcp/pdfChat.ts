@@ -1,3 +1,9 @@
+import { leggiProgetto, revisionePreventivo } from "./revisionePreventivo.ts";
+import {
+  codificaPdf,
+  leggiFirma,
+  scaricaOriginale,
+} from "./originaleFirmato.ts";
 import { type KeyCtx, ToolError } from "./lib.ts";
 import { clienteUtente, funzioneComeUtente } from "./aziendaTools.ts";
 import { caricaArchivioDelDocumento } from "../_shared/condizioniArchivio.ts";
@@ -15,30 +21,30 @@ export async function generaPdfChat(
   pref: string,
   id: string,
   incorpora: boolean,
+  soloFirmato: boolean,
+  revisione?: string,
 ) {
   const cid = ctx.company_id!;
   const db = clienteUtente(ctx);
   const fv = pref === "fv";
   const leggi = async () => {
-    const query = db.from(pref + "_progetti").select("*").eq("company_id", cid)
-      .eq("id", id);
-    const { data: p, error } =
-      await (fv ? query.eq("annullato", false) : query.is("deleted_at", null))
-        .maybeSingle();
-    const s = p?.modello_snapshot;
+    const p = await leggiProgetto(db, cid, pref, id, i);
+    const s = p.modello_snapshot;
     if (
-      error || p?.company_id !== cid || p.id !== id || s?.version !== 1 ||
-      s.companyId !== cid || s.modelId !== i.id ||
-      (!fv && s.modulo !== i.modulo) ||
-      s.template?.company_id !== cid ||
-      s.template.pdf_blocchi?.modulo_intervento !== i.id ||
-      !Number.isFinite(Date.parse(s.capturedAt))
+      revisione &&
+      (await revisionePreventivo(db, cid, pref, id, i, 0, p)).revisione !==
+        revisione
     ) {
       throw new ToolError(
-        "Progetto o modello salvato non disponibile. Controlla la chiave e la bozza.",
+        "Prezzi, righe o versione modificati. Rileggi dettaglio_preventivo_intervento prima del PDF.",
       );
     }
-    if (p.firmato_il || p.stato === "accettato") {
+    const firma = await leggiFirma(db, cid, pref, id);
+    if (firma) return { progetto: p, firma };
+    if (
+      soloFirmato || p.firmato_il ||
+      ["accettato", "firmato", "accettata", "firmata"].includes(p.stato)
+    ) {
       throw new ToolError(
         "Per documenti accettati consulta l’originale archiviato nel gestionale.",
       );
@@ -134,6 +140,24 @@ export async function generaPdfChat(
   const input = await leggi();
   const prima = JSON.stringify(input);
   const p = input.progetto;
+  if (input.firma) {
+    const { bytes, ...originale } = await scaricaOriginale(
+      admin,
+      db,
+      ctx,
+      input.firma,
+    );
+    if (prima !== JSON.stringify(await leggi())) {
+      throw new ToolError("Firma modificata, rileggi il documento.");
+    }
+    return {
+      ...originale,
+      chiave: i.chiave,
+      progetto_id: id,
+      modello: i.nome,
+      blob: incorpora ? codificaPdf(bytes) : undefined,
+    };
+  }
   let bytes: Uint8Array;
   if (fv) {
     if (
@@ -268,18 +292,6 @@ async function pulisciCopieChat(admin: DB) {
     const removed = await admin.storage.from(bucket).remove(paths);
     if (removed.error) throw removed.error;
   }
-}
-
-function codificaPdf(bytes: Uint8Array) {
-  if (
-    bytes.length > 2 * 1024 * 1024 ||
-    new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-"
-  ) return undefined;
-  let binary = "";
-  for (let n = 0; n < bytes.length; n += 8192) {
-    binary += String.fromCharCode(...bytes.subarray(n, n + 8192));
-  }
-  return btoa(binary);
 }
 
 // Si usa esclusivamente il link firmato prodotto dal generatore interno, senza privilegi aggiuntivi.

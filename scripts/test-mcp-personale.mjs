@@ -185,6 +185,43 @@ try {
   assert.equal(await proposta("Claude",actor,panel),null);
   assert.equal((await one("select has_function_privilege('authenticated','public.mcp_stato_proposta(uuid,uuid,uuid,uuid,text)','execute') as consentito")).consentito,false);
   console.log("OK · stato proposte isolato per collegamento, utente e azienda");
+  // Testa la prenotazione reale, inclusi dedup e limiti del collegamento.
+  const schemaRicevute=sql("20261008072044_mcp_connector_execution_safety");
+  await db.exec(schemaRicevute.slice(schemaRicevute.indexOf("create table public.mcp_tool_requests ("),schemaRicevute.indexOf("create index mcp_tool_requests_quota")));
+  await db.exec(`
+   alter table mcp_tool_requests add column tool_name text, add column destinatario text;
+   alter table private.agente_azioni_in_attesa add column request_id uuid;
+   alter table mcp_oauth_grants add column tetto_per_strumento jsonb default '{}', add column tetto_destinatario_giorno int,
+    add column rate_limit_per_minute int default 60, add column rate_limit_per_day int default 600, add column sensitive_actions_per_day int default 10;
+  `);
+  const limiti=sql("20290901662000_mcp_pausa_tetti_per_strumento");
+  await db.exec(limiti.slice(limiti.indexOf("CREATE FUNCTION public.mcp_reserve_tool_call(")));
+  await db.exec(sql("20291215194000_mcp_lavori"));
+  const collegamento=async client=>(await one("select id from mcp_oauth_grants where user_id=$1 and client_id=$2 and revoked_at is null",[actor,client])).id;
+  const claude=await collegamento("Claude"), gpt=await collegamento("ChatGPT");
+  const prenota=async(hash="a",utente=actor)=> (await one(`select mcp_prenota_passo('oauth',$1,$2,repeat($3,64),false,'quotes:write',$4,$5,'crea_preventivo',null,$6,'azienda','{}') r`,[claude,panel,hash,company,utente,inverter])).r;
+  const passi=async(id=claude,utente=actor,az=company,lavoro=inverter)=> (await one("select mcp_passi_lavoro($1,$2,$3,'azienda',$4,0) r",[id,utente,az,lavoro])).r;
+  await assert.rejects(prenota("a",panel),/Collegamento/);
+  await db.exec(`update mcp_oauth_grants set tetto_per_strumento='{"crea_preventivo":1}' where id='${claude}'`);
+  assert.equal((await prenota()).cached,false);
+  const secondo=await one(`select mcp_prenota_passo('oauth',$1,gen_random_uuid(),repeat('c',64),false,'quotes:write',$2,$3,'crea_preventivo',null,gen_random_uuid(),'azienda','{}') r`,[claude,company,actor]);
+  assert.match(secondo.r.error,/Limite giornaliero/);
+  assert.equal((await passi())[0].stato,"da_verificare");
+  assert.equal((await prenota()).ok,false);
+  assert.equal((await prenota("b")).ok,false);
+  for(const altri of [await passi(gpt),await passi(claude,panel),await passi(claude,actor,panel),await passi(claude,actor,company,panel)])assert.deepEqual(altri,[]);
+  await db.exec(`update mcp_tool_requests set completed_at=now(),response='{"content":"privato","_meta":{"eic_riferimenti":{"quote_id":"${inverter}"}}}'`);
+  assert.equal((await prenota()).cached,true);
+  assert.equal((await passi())[0].riferimenti.quote_id,inverter);
+  assert.equal(JSON.stringify(await passi()).includes("privato"),false);
+  await db.exec(`update private.agente_azioni_in_attesa set request_id='${panel}'`);
+  assert.equal((await passi())[0].stato,"approvata");
+  await db.exec("update private.agente_azioni_in_attesa set stato='in_attesa', scadenza=now()-interval '1 minute'");
+  assert.equal((await passi())[0].stato,"scaduta");
+  await db.exec(`update mcp_oauth_grants set revoked_at=now() where id='${claude}'`);
+  assert.deepEqual(await passi(),[]);
+  assert.equal((await one("select has_function_privilege('authenticated','public.mcp_passi_lavoro(uuid,uuid,uuid,text,uuid,integer)','execute') as consentito")).consentito,false);
+  console.log("OK · passi MCP, interruzione, deduplica, scadenza, revoca e isolamento tra client");
   // Esegue anche la RPC DDT nativa su tabelle ridotte ai campi utilizzati.
   await db.exec(`
 

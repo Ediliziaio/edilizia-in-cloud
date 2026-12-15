@@ -35,6 +35,7 @@ import {
 } from "./lib.ts";
 import { SILVIO_TOOLS } from "./silvioTools.ts";
 import { PLATFORM_TOOLS, ISTRUZIONI_PIATTAFORMA } from "./platformTools.ts";
+import { controlliPasso, riferimentiPasso, statoLavoro } from "./lavori.ts";
 import { rispostaPdf, incorporaClassico } from "./pdfChat.ts";
 import { COMPUTI_MCP, MODELLI_VENDITA_TOOLS, interventoNegato } from "./modelliTools.ts";
 import { OPERAZIONI_TOOLS } from "./operazioniTools.ts";
@@ -58,6 +59,7 @@ se la chiave API è limitata a una singola azienda il parametro viene ignorato e
 Usa prima "lista_aziende" (se disponibile) per scoprire le aziende, poi opera con gli altri tool.
 Valori: gli importi sono in euro (numero), le date in formato YYYY-MM-DD.
 Stati opportunità: open | won | lost. Stati attività: da_fare | in_corso | completata.
+Per lavori a più passaggi con OAuth genera un lavoro_id UUID, riusalo nelle scritture e comunicalo. Per riprendere consulta stato_lavoro e verifica i dati prima del prossimo passo.
 Per ogni scrittura genera un request_id UUID e riusa LO STESSO UUID e gli stessi argomenti nei retry.
 Non ripetere con un nuovo UUID un invio con esito incerto. Prima degli invii mostra destinatario e testo
 all'utente e richiedi conferma esplicita: confirmed=true. Email accodata non significa consegnata;
@@ -67,9 +69,10 @@ Distingui modello classico e intervento specialistico, chiedi quale se ambiguo. 
 Per ogni intervento usa chiave e strumento indicati, chiedi le misure e i prezzi mancanti, mostra il riepilogo prima di creare.
 Per i modelli delle lavorazioni consulta modelli_computo e voci_modello_computo. Chiedi le dimensioni effettive e conferma i prezzi, anche quando sono presenti nella versione salvata.
 Cerca i prodotti in lista_listino e conserva famiglia_id. Se l'utente vuole aggiungere un prodotto mancante usa carica_voce_listino solo con permesso e prezzo confermato.
-Per le bozze esistenti usa cerca_preventivi_intervento. Genera il PDF con pdf_preventivo_chat (chiave e progetto_id), mostra direttamente il link temporaneo e specifica che è una copia. Non sostituire il PDF con la scheda.
+Per le bozze esistenti usa cerca_preventivi_intervento. Rileggi le voci con dettaglio_preventivo_intervento dopo eventuali calcoli. Genera il PDF con pdf_preventivo_chat (chiave, progetto_id e revisione), mostra direttamente il link temporaneo e specifica che è una copia. Non sostituire il PDF con la scheda.
 Per il modello Fotovoltaico usa catalogo_fotovoltaico → crea_componente_fotovoltaico se richiesto →
 crea_preventivo_fotovoltaico → documento_fotovoltaico → pdf_preventivo_chat. Per riprendere una bozza usa cerca_progetto_fotovoltaico. Mai ripiegare sul generico. Chiedi i dati mancanti.
+Per un PDF firmato imposta solo_firmato=true. Non rigenerare un PDF in sostituzione di un originale.
 Per il classico scegli modello_id da modelli_preventivo e conserva famiglia_id per ogni voce del listino.
 Preventivi: proponi_voci_preventivo (prezzi dal listino dell'azienda) → mostra le voci → crea_preventivo → pdf_preventivo
 → invia_preventivo_in_firma solo con conferma. Per portare in Edilizia in Cloud una planimetria o un computo allegati in chat:
@@ -98,6 +101,7 @@ Per le differenze tra DDT e consegne usa verifica_righe_ddt.`;
 // ── Registry dei tool ────────────────────────────────────────────────────────
 
 const TOOLS_MANUALI: ToolDef[] = [
+  statoLavoro(nome=>TOOLS.find(t=>t.name===nome),visibile),
   {
     name:"stato_proposta",
     description:"Verifica una proposta del tuo collegamento per ID. Solo lo stato eseguita indica il completamento. Non ripetere la scrittura.",
@@ -736,7 +740,7 @@ function visibile(ctx: KeyCtx, t: ToolDef): boolean {
 /** Permessi dell'app di chi ha collegato (vedi permessiStrumenti.ts). */
 function negatoAllAttore(ctx: KeyCtx, t: ToolDef): string | null {
   if (t.name==="cerca_progetto_fotovoltaico" && !ctx.company_id) return "Serve un collegamento aziendale.";
-  if (t.name==="stato_proposta" && ctx.kind!=="oauth") return "Serve un collegamento personale.";
+  if (["stato_proposta","stato_lavoro"].includes(t.name) && ctx.kind!=="oauth") return "Serve un collegamento personale.";
   if ((OPERAZIONI_TOOLS.includes(t) || MODELLI_VENDITA_TOOLS.includes(t) || COMPUTI_MCP.includes(t)) && (ctx.kind !== "oauth" || ctx.ambito !== "azienda" || !ctx.company_id)) {
     return "Serve un collegamento personale aziendale.";
   }
@@ -816,13 +820,14 @@ function annotazioni(t: ToolDef) {
   };
 }
 
-function toolToMcp(t: ToolDef) {
+function toolToMcp(t: ToolDef, personale = true) {
   const write = !!t.scope && !t.scope.endsWith(":read");
   const sensitive = richiedeConferma(t);
   const inputSchema = {
     ...t.inputSchema,
     properties: {
       ...(t.inputSchema.properties as Record<string, unknown> ?? {}),
+      ...(write && personale ? { lavoro_id: { type:"string",format:"uuid",description:"Per più passaggi usa lo stesso UUID di lavoro e un request_id distinto per passaggio." } } : {}),
       ...(write ? { request_id: { type: "string", format: "uuid", description: "UUID univoco dell'operazione. Riusa lo stesso UUID con gli stessi dati nei retry." } } : {}),
       ...(sensitive ? { confirmed: { type: "boolean", enum: [true], description: "Solo dopo conferma esplicita dell'utente su cosa verrà fatto (destinatario e contenuto, o azienda e modifica)." } } : {}),
     },
@@ -1072,7 +1077,7 @@ Deno.serve(async (req) => {
     if (method === "ping") return new Response(JSON.stringify(rpcResult(id, {})), { headers: jsonHeaders });
     if (method.startsWith("notifications/") && id === undefined) return new Response(null, { status: 202, headers: cors });
     // Gli strumenti dell'area superadmin si vedono solo dopo il collegamento.
-    if (method === "tools/list") return new Response(JSON.stringify(rpcResult(id, { tools: TOOLS.filter((t) => !t.scope?.startsWith("platform:")).map(toolToMcp) })), { headers: jsonHeaders });
+    if (method === "tools/list") return new Response(JSON.stringify(rpcResult(id, { tools: TOOLS.filter((t) => !t.scope?.startsWith("platform:")).map(t=>toolToMcp(t)) })), { headers: jsonHeaders });
     if (method === "tools/call") return sfidaOAuth("Collega l'assistente prima di usare gli strumenti.", cors, id);
   }
 
@@ -1168,7 +1173,7 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify(rpcResult(id, {})), { headers: jsonHeaders });
     case "tools/list": {
       const visible = TOOLS.filter((t) => visibile(ctx, t));
-      return new Response(JSON.stringify(rpcResult(id, { tools: visible.map(toolToMcp) })), { headers: jsonHeaders });
+      return new Response(JSON.stringify(rpcResult(id, { tools: visible.map(t=>toolToMcp(t,ctx.kind==="oauth")) })), { headers: jsonHeaders });
     }
     case "tools/call": {
       const started = Date.now();
@@ -1217,14 +1222,16 @@ Deno.serve(async (req) => {
         if (error || data !== true) throw new ToolError("Operazione eseguita ma esito non registrato: verifica i dati, non ripetere con un nuovo request_id.");
       };
       try {
-        const invalid = argumentError(rawArgs, toolToMcp(tool).inputSchema);
+        const invalid = argumentError(rawArgs, toolToMcp(tool,ctx.kind==="oauth").inputSchema);
         if (invalid) throw new ToolError(invalid);
         // Covers hand-written tools as well as Silvio adapters, BEFORE any
         // cached response can be returned under changed resource permissions.
         if(ctx.company_id) await assertCommercialServiceSurface(admin,ctx.company_id,ctx.created_by);
         const requestId = typeof args.request_id === "string" ? args.request_id : crypto.randomUUID();
         const fingerprint = await sha256Hex(canonicalJson({ tool: tool.name, args }));
-        const { data: reservation, error: reserveError } = await admin.rpc("mcp_reserve_tool_call", {
+        const lavoro = ctx.kind === "oauth" && tool.scope && !tool.scope.endsWith(":read") && typeof args.lavoro_id==="string" ? args.lavoro_id : null;
+        const { data: reservation, error: reserveError } = await admin.rpc(lavoro ? "mcp_prenota_passo" : "mcp_reserve_tool_call", {
+          ...(lavoro ? {p_lavoro:lavoro,p_ambito:ctx.ambito,p_controlli:controlliPasso(tool.name,args)} : {}),
           p_kind: ctx.kind, p_id: ctx.id, p_request_id: requestId, p_fingerprint: fingerprint,
           p_sensitive: richiedeConferma(tool), p_scope: tool.scope,
           p_company_id: ctx.company_id, p_actor_id: ctx.created_by,
@@ -1236,6 +1243,7 @@ Deno.serve(async (req) => {
         if (reservation.cached === true) return new Response(JSON.stringify(rpcResult(id, reservation.response)), { headers: jsonHeaders });
         if (typeof reservation.receipt !== "string") throw new ToolError("Ricevuta della richiesta mancante");
         receipt = reservation.receipt;
+        if(lavoro) delete args.lavoro_id;
         delete args.request_id;
         delete args.confirmed;
         ctx.requestId = requestId;
@@ -1259,6 +1267,7 @@ Deno.serve(async (req) => {
           }
           const response: Json = { content: [{ type: "text", text:
             `Azione "${tool.name}" in attesa di approvazione di un amministratore (id: ${coda.id}). Verifica con stato_proposta usando questo ID. L’approvazione avvia l’esecuzione, che può anche fallire.` }] };
+          if(lavoro) response._meta = {lavoro_id:lavoro,request_id:requestId,proposta_id:coda.id};
           await complete(response);
           await log(202, ctx.company_id);
           return new Response(JSON.stringify(rpcResult(id, response)), { headers: jsonHeaders });
@@ -1267,8 +1276,9 @@ Deno.serve(async (req) => {
         const result = await tool.handler(admin, ctx, args);
         assertToolSucceeded(result);
         const response: Json = (tool.name === "pdf_preventivo_chat" || tool.name === "pdf_preventivo") && (result as Json)?.link_pdf
-          ? rispostaPdf(tool.name==="pdf_preventivo" && args.incorpora===true ? await incorporaClassico(result as Json) : result as Json)
+          ? rispostaPdf(tool.name==="pdf_preventivo" && args.incorpora===true && !(result as Json).firmato ? await incorporaClassico(result as Json) : result as Json)
           : { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+        if(lavoro) response._meta = {lavoro_id:lavoro,request_id:requestId,eic_riferimenti:riferimentiPasso(result)};
         await complete(response);
         await log(200, typeof (result as Json)?.company_id === "string" ? (result as Json).company_id as string : null);
         const { data: primoUso } = await admin.from(ctx.kind === "oauth" ? "mcp_oauth_grants" : "api_keys")

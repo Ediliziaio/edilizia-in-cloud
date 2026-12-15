@@ -1,3 +1,4 @@
+import { revisionePreventivo } from "./revisionePreventivo.ts";
 import { generaPdfChat } from "./pdfChat.ts";
 import { nomiComputi, righeComputo } from "./modelliVendita.mjs";
 import { type KeyCtx, num, str, type ToolDef, ToolError } from "./lib.ts";
@@ -38,6 +39,7 @@ function disponibile(ctx: KeyCtx, i: Intervento) {
 export function interventoNegato(ctx: KeyCtx, nome: string, chiave: unknown) {
   if (
     nome !== "crea_preventivo_intervento" &&
+    nome !== "dettaglio_preventivo_intervento" &&
     nome !== "pdf_preventivo_chat" && nome !== "cerca_preventivi_intervento"
   ) return null;
   const modello = edizioni.find((i) => i.chiave === chiave);
@@ -70,16 +72,53 @@ const idModello = { type: "string", format: "uuid" };
 
 export const MODELLI_VENDITA_TOOLS: ToolDef[] = [
   {
+    name: "dettaglio_preventivo_intervento",
+    scope: "quotes:read",
+    description:
+      "Rileggi righe di vendita, quantità, prezzi e totali salvati di un preventivo specializzato, anche FV. Segui prossimo_offset e controlla che la revisione resti uguale. Per il PDF usa la stessa revisione. Non sommare righe opzionali o sostituire i totali salvati.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        chiave: testoModello,
+        progetto_id: idModello,
+        offset: { type: "integer", minimum: 0 },
+      },
+      required: ["chiave", "progetto_id"],
+      additionalProperties: false,
+    },
+    handler: async (_, ctx, a) => {
+      const i = edizioni.find((m) => m.chiave === a.chiave);
+      if (!i || !disponibile(ctx, i)) {
+        throw new ToolError("Modello non disponibile.");
+      }
+      return revisionePreventivo(
+        clienteUtente(ctx),
+        ctx.company_id!,
+        prefissiModelli[i.modulo],
+        String(a.progetto_id),
+        i,
+        Number(a.offset ?? 0),
+      );
+    },
+  },
+  {
     name: "pdf_preventivo_chat",
     scope: "quotes:read",
     description:
-      "Genera in chat una copia PDF del modello salvato del progetto, senza emettere o inviare. Usa la chiave di catalogo_modelli_vendita e progetto_id. Per FV esegui prima documento_fotovoltaico se manca il calcolo. Mostra il link temporaneo. Usa incorpora solo per client MCP con supporto ai file binari.",
+      "Genera in chat una copia PDF del modello salvato del progetto, senza emettere o inviare. Usa la chiave di catalogo_modelli_vendita e progetto_id. Per FV esegui prima documento_fotovoltaico se manca il calcolo. Mostra il link temporaneo. Usa solo_firmato=true per richiedere esclusivamente l’originale firmato verificato. Usa incorpora solo per client MCP con supporto ai file binari.",
     inputSchema: {
       type: "object",
       properties: {
         chiave: testoModello,
         progetto_id: idModello,
         incorpora: { type: "boolean" },
+        solo_firmato: { type: "boolean" },
+        revisione: {
+          type: "string",
+          pattern: "^[a-f0-9]{64}$",
+          description:
+            "Impronta di dettaglio_preventivo_intervento per bloccare un PDF dopo modifiche.",
+        },
       },
       required: ["chiave", "progetto_id"],
       additionalProperties: false,
@@ -96,6 +135,8 @@ export const MODELLI_VENDITA_TOOLS: ToolDef[] = [
         prefissiModelli[i.modulo],
         String(a.progetto_id),
         a.incorpora === true,
+        a.solo_firmato === true,
+        str(a.revisione) ?? undefined,
       );
     },
   },
