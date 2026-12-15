@@ -7,7 +7,7 @@ import { TextEncoder, TextDecoder } from "node:util";
 import { createRequire } from "node:module";
 import { argumentError, canonicalJson, domainError, validOAuthClaims, validRpcMessage } from "../../../supabase/functions/platform-mcp/protocol";
 import { assistenteDelClient, statoCollegamentoAi } from "@/lib/aiConnector";
-import { REGOLE_STRUMENTI, SOLO_AMMINISTRATORI, motivoNegato } from "../../../supabase/functions/platform-mcp/permessiStrumenti";
+import { destinazioneNegata, REGOLE_STRUMENTI, SOLO_AMMINISTRATORI, motivoNegato } from "../../../supabase/functions/platform-mcp/permessiStrumenti";
 import { assertCommercialServiceSurface } from "../../../supabase/functions/_shared/commercialService";
 
 const COMPANY = "10000000-0000-4000-8000-000000000001";
@@ -22,7 +22,7 @@ const source = ["protocol.ts", "permessiStrumenti.ts", "lib.ts", "silvioTools.ts
 const ts = createRequire(import.meta.url)("typescript");
 const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
 
-function server(options: { companyId?: string | null; superAdmin?: boolean; emailAmmessa?: boolean; authorized?: boolean; scopes?: string[]; rpcFailure?: boolean; recipient?: string; documentEmail?: string; completeFailure?: boolean; reserveFailure?: boolean } = {}) {
+function server(options: { staff?: Record<string,boolean>; livello?: string; companyId?: string | null; superAdmin?: boolean; emailAmmessa?: boolean; authorized?: boolean; scopes?: string[]; rpcFailure?: boolean; recipient?: string; documentEmail?: string; completeFailure?: boolean; reserveFailure?: boolean } = {}) {
   const calls: { name: string; args: Record<string, any> }[] = [];
   const queries: { table: string; filters: Record<string, unknown> }[] = [];
   const logs: any[] = [];
@@ -33,7 +33,9 @@ function server(options: { companyId?: string | null; superAdmin?: boolean; emai
     companies: [{ id: COMPANY, name: "Demo fittizia" }],
     quotes: [{ id: ENTITY, company_id: COMPANY, ai_close_probability_pct: 60, client_email: options.documentEmail ?? "cliente@example.test", status: "sent" }],
     employees: [], orders: [],
-    user_roles: options.superAdmin ? [{ user_id: ACTOR, role: "super_admin" }] : [],
+    staff_permissions: [{ user_id:ACTOR,company_id:COMPANY,...options.staff }],
+    mcp_oauth_grants: [{ id:ENTITY,client_id:"Claude", user_id:ACTOR,company_id:COMPANY, ambito:"azienda", livello:options.livello ?? "operativo",invii:false }],
+    user_roles: options.staff ? [{user_id:ACTOR,role:"salesperson"}] : options.superAdmin ? [{ user_id: ACTOR, role: "super_admin" }] : [],
     silvio_outbound_messages: [{ id: ENTITY, company_id: COMPANY, status: "queued", canale: "email" }],
   };
   const admin = {
@@ -62,6 +64,8 @@ function server(options: { companyId?: string | null; superAdmin?: boolean; emai
     },
     async rpc(name: string, args: Record<string, any>): Promise<{ data: any; error: { message: string } | null }> {
       calls.push({ name, args });
+      if (name === "mcp_e_admin_azienda") return {data:!options.staff,error:null};
+      if (name === "resolve_company_features") return {data:["preventivi_crm","crm_modulo","modulo_fotovoltaico_attivo"].map(feature_key=>({feature_key,is_enabled:true})),error:null};
       if (name === "mcp_authorize_principal") return { data: options.authorized !== false, error: null };
       if (name === "mcp_reserve_tool_call") {
         if (options.reserveFailure) return { data: null, error: { message: "missing function" } };
@@ -105,15 +109,75 @@ function server(options: { companyId?: string | null; superAdmin?: boolean; emai
     crypto: webcrypto, TextEncoder, TextDecoder, Request, Response, Headers, URL, atob,
     console: { error() {} },
   });
+  const claims = {sub:ACTOR,iss:"https://example.test/auth/v1",aud:"offline-only",exp:Date.now()/1000+120,client_id:"Claude"};
+  const token = "eyJhbGciOiJIUzI1NiJ9."+Buffer.from(JSON.stringify(claims)).toString("base64url")+".test";
   const post = async (body: unknown, authenticated = true) => {
     const response = await handler!(new Request("https://example.test/functions/v1/platform-mcp", {
-      method: "POST", headers: { "content-type": "application/json", ...(authenticated ? { "x-api-key": "eic_live_offline" } : {}) }, body: JSON.stringify(body),
+      method: "POST", headers: { "content-type": "application/json", ...(authenticated ? (options.staff ? {authorization:"Bearer "+token} : { "x-api-key": "eic_live_offline" }) : {}) }, body: JSON.stringify(body),
     }));
     return { status: response.status, www: response.headers.get("www-authenticate"), body: await response.json() };
   };
   const call = (name: string, args: unknown = {}) => post({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } });
-  return { post, call, calls, queries, logs };
+  return { post, call, calls, queries, logs, rows };
 }
+
+describe("Assistenti personali e modelli", () => {
+  const elenco=async (s: ReturnType<typeof server>) => (await s.post({jsonrpc:"2.0",id:1,method:"tools/list"})).body.result.tools.map((t:{name:string})=>t.name);
+  const input={cliente_nome:"Demo",voci:[{nome:"Modulo",quantita:2,prezzo_unitario:100}],request_id:REQUEST};
+  it("ricontrolla la pagina prima della chiamata diretta e del replay",async()=>{
+    const s=server({staff:{can_edit_preventivi:true,can_view_preventivi:true}});
+    expect(await elenco(s)).toContain("crea_preventivo");
+    expect((await s.call("crea_preventivo",input)).body.result.isError).not.toBe(true);
+    s.rows.staff_permissions[0].can_view_preventivi=false;
+    expect(await elenco(s)).not.toContain("crea_preventivo");
+    expect((await s.call("crea_preventivo",input)).body.result.isError).toBe(true);
+    expect(s.calls.filter(c=>c.name==="mcp_bozza_con_modello")).toHaveLength(1);
+  });
+  it("distingue sola lettura, posta, listino e moduli esclusi",async()=>{
+    const s=server({staff:{can_view_preventivi:true,can_view_marketing_whatsapp:true}});
+    const nomi=await elenco(s);
+    expect(nomi).toContain("pdf_preventivo");
+    for(const n of ["crea_preventivo","leggi_email","lista_listino","leggi_whatsapp","crea_azienda","lista_aziende"]) expect(nomi).not.toContain(n);
+    expect((await s.call("leggi_email",{thread_id:"test"})).body.result.isError).toBe(true);
+    expect(s.queries.some(q=>q.table==="email_inbox")).toBe(false);
+  });
+  it("separa ufficio acquisti, DDT e abilitazione pilota Gare",async()=>{
+    const s=server({staff:{can_manage_purchasing:true}});
+    expect(await elenco(s)).toContain("ordini_acquisto");
+    expect(await elenco(s)).not.toContain("ddt_ricevuti");
+    expect(await elenco(s)).not.toContain("gare_in_archivio");
+    expect((await s.call("gare_in_archivio")).body.result.isError).toBe(true);
+    s.rows.staff_permissions[0].can_view_orders=true;
+    expect(await elenco(s)).toContain("ddt_ricevuti");
+    s.rows.staff_permissions[0].only_my_warehouse=true;
+    expect(await elenco(s)).not.toContain("ddt_ricevuti");
+  });
+  it("controlla l’area di destinazione degli strumenti condivisi",()=>{
+    const attore={admin:false,ruolo:"company_staff",permessi:{can_view_marketing_contacts:true,can_edit_marketing_contacts:true}};
+    expect(destinazioneNegata(attore,"assegna_responsabile",{tipo:"contatto"})).toBeNull();
+    expect(destinazioneNegata(attore,"assegna_responsabile",{tipo:"opportunita"})).toBeTruthy();
+    expect(destinazioneNegata(attore,"disegna_planimetria",{commessa:ENTITY})).toBeTruthy();
+    expect(motivoNegato({...attore,permessi:{only_my_warehouse:true,can_view_warehouse:true}},"magazzino",false)).toBeTruthy();
+    expect(motivoNegato({...attore,permessi:{only_assigned:true,can_view_preventivi:true}},"pdf_preventivo",false)).toBeTruthy();
+  });
+  it("non accoda operazioni che richiedono un token personale",async()=>{
+    const s=server({livello:"proponi",staff:{can_view_preventivi:true,can_edit_preventivi:true,can_view_marketing_opportunities:true,can_edit_marketing_opportunities:true}});
+    const nomi=await elenco(s);
+    expect(nomi).toContain("crea_preventivo");
+    expect(nomi).not.toContain("documento_fotovoltaico");
+    expect(nomi).not.toContain("modifica_voci_preventivo");
+  });
+  it("passa gli ID del modello e del listino nella stessa RPC", async()=>{
+    const s=server();
+    await s.call("crea_preventivo",{...input,modello_id:ENTITY,voci:[{...input.voci[0],famiglia_id:ACTOR}]});
+    expect(s.calls.find(c=>c.name==="mcp_bozza_con_modello")?.args).toMatchObject({p_modello:ENTITY,p_company_id:COMPANY,p_dati:{p_items:[{family_id:ACTOR}]}});
+  });
+  it("non crea un classico quando è richiesto il fotovoltaico",async()=>{
+    const s=server();
+    expect((await s.call("crea_preventivo",{...input,titolo:"Impianto fotovoltaico"})).body.result.isError).toBe(true);
+    expect(s.calls.some(c=>c.name==="mcp_bozza_con_modello")).toBe(false);
+  });
+});
 
 describe("MCP protocol and schemas", () => {
   it.each([null, [], 4, "ping", {}, { jsonrpc: "9.9", id: 1, method: "ping" },
@@ -155,7 +219,7 @@ describe("MCP handler offline integration", () => {
     expect(avvio.status).toBe(401);
     expect(avvio.www).toContain('resource_metadata="https://example.test/functions/v1/platform-mcp/.well-known/oauth-protected-resource"');
     const listing = await s.post({ jsonrpc: "2.0", id: 2, method: "tools/list" }, false);
-    expect(listing.body.result.tools).toHaveLength(132); // +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
+    expect(listing.body.result.tools).toHaveLength(140); // +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
     for (const tool of listing.body.result.tools) expect(tool.securitySchemes).toEqual([{ type: "oauth2", scopes: [] }]);
     const unauth = await s.post({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "kpi_azienda" } }, false);
     expect(unauth.status).toBe(401);

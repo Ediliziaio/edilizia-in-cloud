@@ -16,6 +16,7 @@ export interface OAuthGrant {
   id: string;
   client_id: string;
   user_id: string;
+  intestatario?: string;
   client_name: string | null;
   livello: "consulente" | "operativo" | string;
   invii: boolean;
@@ -38,7 +39,12 @@ export function useOAuthGrants(companyId: string | undefined) {
         .is("revoked_at", null)
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return (data ?? []) as OAuthGrant[];
+      const grants = (data ?? []) as OAuthGrant[];
+      if (!grants.length) return [];
+      const { data: persone } = await supabase.from("profiles").select("id, first_name, last_name")
+        .eq("company_id", companyId).in("id", [...new Set(grants.map(g => g.user_id))]);
+      const nomi = new Map(persone?.map(p => [p.id, [p.first_name, p.last_name].filter(Boolean).join(" ")]));
+      return grants.map(g => ({ ...g, intestatario: nomi.get(g.user_id) || g.user_id.slice(0, 8) }));
     },
     enabled: !!companyId,
     staleTime: 60 * 1000,
@@ -68,6 +74,9 @@ export function useRevokeOAuthGrant(companyId: string | undefined) {
       } catch { /* MCP is already closed; inform the user about reauthorization. */ }
       return { needsProviderRevocation: true };
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["oauth-grants", companyId] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["oauth-grants", companyId] });
+      qc.invalidateQueries({ queryKey: ["miei-collegamenti-ai"] });
+    },
   });
 }

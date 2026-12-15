@@ -28,7 +28,7 @@ type ClientLibero = {
     select: (c: string) => {
       eq: (k: string, v: string) => {
         maybeSingle: () => Promise<{ data: Record<string, unknown> | null; error: { message: string } | null }>;
-        is: (k: string, v: null) => Promise<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>;
+        eq: (k: string, v: string) => { is: (k: string, v: null) => Promise<{ data: Record<string, unknown>[] | null; error: { message: string } | null }> };
       };
     };
   };
@@ -100,45 +100,54 @@ export function InterruttoreDipendenti() {
   );
 }
 
-interface MioCollegamento { id: string; client_name: string | null; livello: string; last_used_at: string | null }
+interface MioCollegamento { id: string; client_id: string; client_name: string | null; livello: string; last_used_at: string | null }
 
 /** Nel profilo: il dipendente collega il suo Claude/ChatGPT e vede/revoca i suoi collegamenti. */
 export function AssistenteAiPersonale() {
   const { companyId, amministratore, dipendente, userId } = useAziendaCorrente();
   const qc = useQueryClient();
   const [copiato, setCopiato] = useState(false);
-  const { data: ammessi = false } = useDipendentiAmmessi(dipendente ? companyId : undefined);
+  const { data: abilitati = false } = useDipendentiAmmessi(dipendente ? companyId : undefined);
+  const ammessi = amministratore || abilitati;
   const { data: miei = [] } = useQuery({
     queryKey: ["miei-collegamenti-ai", userId, companyId],
-    enabled: !!userId && !!companyId && dipendente,
+    enabled: !!userId && !!companyId && (amministratore || dipendente),
     queryFn: async () => {
       const { data, error } = await db.from("mcp_oauth_grants")
-        .select("id, client_name, livello, last_used_at").eq("user_id", userId!).is("revoked_at", null);
+        .select("id, client_id, client_name, livello, last_used_at").eq("user_id", userId!).eq("company_id", companyId!).is("revoked_at", null);
       if (error) throw new Error(error.message);
       return (data ?? []) as unknown as MioCollegamento[];
     },
   });
   const revoca = useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await db.rpc("mcp_revoca_collegamento", { p_id: id });
+    mutationFn: async (g: MioCollegamento) => {
+      const { data, error } = await db.rpc("mcp_revoca_collegamento", { p_id: g.id });
       if (error) throw new Error(error.message);
+      if (data !== true) return false;
+      try {
+        const { error: e } = await supabase.auth.oauth.revokeGrant({ clientId: g.client_id });
+        return !e;
+      } catch {
+        return false;
+      }
     },
-    onSuccess: () => {
+    onSuccess: (completa) => {
+      qc.invalidateQueries({ queryKey: ["oauth-grants", companyId] });
+      if (!completa) toast.info("Accesso a EIC bloccato. Per ricollegarti potrebbe essere necessario rimuovere il consenso anche dal client.");
       qc.invalidateQueries({ queryKey: ["miei-collegamenti-ai"] });
       toast.success("Collegamento revocato");
     },
     onError: (e: Error) => toast.error("Revoca non riuscita", { description: e.message }),
   });
 
-  // Gli amministratori lo gestiscono da Integrazioni.
-  if (amministratore || !dipendente || !companyId) return null;
+  if ((!amministratore && !dipendente) || !companyId) return null;
 
   return (
     <Card>
       <CardContent className="space-y-3 p-4">
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-primary" />
-          <p className="text-sm font-semibold">Il tuo assistente AI (Claude o ChatGPT)</p>
+          <p className="text-sm font-semibold">I tuoi assistenti AI · Claude e ChatGPT</p>
         </div>
         {!ammessi ? (
           <p className="text-xs text-muted-foreground">
@@ -150,7 +159,7 @@ export function AssistenteAiPersonale() {
             <p className="text-xs text-muted-foreground">
               In Claude (Impostazioni → Connettori → «Aggiungi connettore personalizzato») o in ChatGPT (Modalità
               sviluppatore → Connettori) aggiungi questo indirizzo ed entra con il tuo account. L'assistente potrà fare
-              solo ciò che puoi fare tu qui dentro.
+              solo ciò che ti consente «Utenti e permessi». Puoi collegare entrambi con il tuo account e revocarli separatamente.
             </p>
             <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-2 py-1.5">
               <code className="min-w-0 flex-1 truncate font-mono text-xs">{MCP_ENDPOINT}</code>
@@ -173,13 +182,13 @@ export function AssistenteAiPersonale() {
               <li key={g.id} className="flex items-center gap-2 px-3 py-2 text-sm">
                 <span className="font-medium">{g.client_name ?? (assistenteDelClient(g.client_name) ?? "Assistente")}</span>
                 <span className="text-xs text-muted-foreground">
-                  {g.livello === "operativo" ? "Operativo" : "Consulente"} ·{" "}
+                  {g.livello === "operativo" ? "Operativo" : g.livello === "proponi" ? "Proponi" : "Consulente"} ·{" "}
                   {g.last_used_at ? `usato il ${new Date(g.last_used_at).toLocaleDateString("it-IT")}` : "mai usato"}
                 </span>
                 <Button
                   size="sm" variant="ghost" className="ml-auto h-7 gap-1 px-2 text-xs text-destructive hover:text-destructive"
                   disabled={revoca.isPending}
-                  onClick={() => revoca.mutate(g.id)}
+                  onClick={() => revoca.mutate(g)}
                 >
                   {revoca.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Unlink className="h-3.5 w-3.5" />} Revoca
                 </Button>

@@ -51,6 +51,7 @@ export default function OAuthConsent() {
   // l'assistente farà solo ciò che il dipendente può fare nell'app (server MCP).
   const [dipendentiAmmessi, setDipendentiAmmessi] = useState(false);
   useEffect(() => {
+    setDipendentiAmmessi(false);
     if (amministratore || !companyId || !role || !RUOLI_DIPENDENTI.includes(role)) return;
     let vivo = true;
     (supabase as unknown as LetturaAzienda).from("companies")
@@ -305,7 +306,7 @@ export default function OAuthConsent() {
 
           {!amministratore && puoAutorizzare && (
             <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-              L'assistente farà solo ciò che puoi fare tu nel gestionale, con i tuoi permessi. Gli invii reali restano
+              Ogni collegamento è personale. Claude e ChatGPT rispettano «Utenti e permessi» anche dopo una modifica dei tuoi accessi. Gli invii reali restano
               agli amministratori.
             </p>
           )}

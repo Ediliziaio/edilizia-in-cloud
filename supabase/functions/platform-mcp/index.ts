@@ -1,3 +1,4 @@
+import { moduloAttivo } from "../_shared/moduloAttivo.ts";
 import { assertCommercialServiceSurface } from "../_shared/commercialService.ts";
 // 17/11/2026: ripubblicata per shared/piano-cantiere (rese di partenza e rese dell'azienda per lavorazione).
 // ═══════════════════════════════════════════════════════════════════════════
@@ -34,12 +35,12 @@ import {
 } from "./lib.ts";
 import { SILVIO_TOOLS } from "./silvioTools.ts";
 import { PLATFORM_TOOLS, ISTRUZIONI_PIATTAFORMA } from "./platformTools.ts";
-import { AZIENDA_TOOLS, PONTE_SILVIO_TOOLS, ALTRI_TOOLS, COMPLETI_TOOLS } from "./aziendaTools.ts";
+import { clienteUtente, AZIENDA_TOOLS, PONTE_SILVIO_TOOLS, ALTRI_TOOLS, COMPLETI_TOOLS } from "./aziendaTools.ts";
 import { ASSISTENZA_PIATTAFORMA_TOOLS, ASSISTENZA_AZIENDA_TOOLS } from "./assistenzaTools.ts";
 import { AUTOMAZIONI_TOOLS } from "./automazioniTools.ts";
 import { CRM_AVANZATO_TOOLS } from "./crmAvanzatoTools.ts";
 import { MARKETING_VENDITA_TOOLS } from "./marketingVenditaTools.ts";
-import { type Attore, motivoNegato } from "./permessiStrumenti.ts";
+import { type Attore, motivoNegato, destinazioneNegata, moduloStrumento, richiedeSessionePersonale } from "./permessiStrumenti.ts";
 import { ruoloPrincipaleSilvio } from "../_shared/ruoloSilvio.ts";
 import { avvisaSuperAdmin } from "../_shared/avvisaSuperAdmin.ts";
 import { argumentError, canonicalJson, isRecord, validOAuthClaims, validRpcMessage } from "./protocol.ts";
@@ -57,13 +58,16 @@ Stati opportunità: open | won | lost. Stati attività: da_fare | in_corso | com
 Per ogni scrittura genera un request_id UUID e riusa LO STESSO UUID e gli stessi argomenti nei retry.
 Non ripetere con un nuovo UUID un invio con esito incerto. Prima degli invii mostra destinatario e testo
 all'utente e richiedi conferma esplicita: confirmed=true. Email accodata non significa consegnata;
-usa stato_invio. WhatsApp/SMS non sono disponibili qui.
+usa stato_invio. Usa WhatsApp solo se disponibile tra gli strumenti autorizzati.
+Per il modello Fotovoltaico usa catalogo_fotovoltaico → crea_componente_fotovoltaico se richiesto →
+crea_preventivo_fotovoltaico → documento_fotovoltaico. Mai ripiegare sul generico. Chiedi i dati mancanti.
+Per il classico scegli modello_id da modelli_preventivo e conserva famiglia_id per ogni voce del listino.
 Preventivi: proponi_voci_preventivo (prezzi dal listino dell'azienda) → mostra le voci → crea_preventivo → pdf_preventivo
 → invia_preventivo_in_firma solo con conferma. Per portare in Edilizia in Cloud una planimetria o un computo allegati in chat:
 su ChatGPT carica_file_dalla_chat; altrimenti link_caricamento e, se puoi eseguire codice, carica tu il file con il
 comando di «caricamento_diretto» (se no, dai all'utente il «link»). Poi leggi_file_caricato / importa_computo.
 Lavori con i permessi dell'utente che ti ha collegato: se uno strumento è negato, dillo e non cercare strade alternative.
-Se questo collegamento è a livello "proponi" (non lo vedi direttamente, ma lo scopri al primo tentativo), una scrittura
+Se questo collegamento è a livello "proponi", una scrittura
 non esegue subito: finisce in coda per l'approvazione di un amministratore e lo strumento te lo dice nella risposta —
 non ripetere la chiamata per "farla passare", aspetta e informa l'utente. Prima di uno spostamento o un'iscrizione di
 massa (automazioni, tag, liste, pipeline) usa prima dry_run=true, mostra l'esito previsto e solo dopo conferma esplicita
@@ -90,6 +94,7 @@ const TOOLS_MANUALI: ToolDef[] = [
       piattaforma: "Edilizia in Cloud — gestionale per imprese edili italiane",
       chiave: { nome: ctx.name, ambito: ctx.company_id ? "azienda singola" : "piattaforma (area superadmin, tutte le aziende)", scopes: ctx.scopes },
       convenzioni: istruzioniPer(ctx),
+      livello: ctx.livello,
       tool_disponibili: TOOLS.filter((t) => visibile(ctx, t)).map((t) => t.name),
     }),
   },
@@ -250,6 +255,11 @@ const TOOLS_MANUALI: ToolDef[] = [
       // L'annidata torna comunque come elenco: qui è una nota sola.
       const opportunita = (data ?? []).map((riga: Record<string, unknown>) => {
         const { note, ...resto } = riga;
+        if (!ctx.attore?.admin && ctx.attore?.permessi?.can_view_order_amounts === false) delete resto.value;
+        if (!ctx.attore?.admin && ctx.attore?.permessi?.can_view_marketing_contacts !== true) {
+          delete resto.contact;
+          return resto;
+        }
         const ultima = Array.isArray(note) ? note[0] : null;
         return { ...resto, ultima_nota: ultima?.content ?? null, ultima_nota_del: ultima?.created_at ?? null };
       });
@@ -365,7 +375,8 @@ const TOOLS_MANUALI: ToolDef[] = [
         .select("id, name, value, status").maybeSingle();
       if (error) throw error;
       if (!data) throw new ToolError("Opportunità non trovata per questa azienda");
-      return { aggiornata: true, opportunita: data };
+      const nascondi = !ctx.attore?.admin && ctx.attore?.permessi?.can_view_order_amounts === false;
+      return { aggiornata: true, opportunita: nascondi ? { ...data, value: undefined } : data };
     },
   },
   {
@@ -459,7 +470,8 @@ const TOOLS_MANUALI: ToolDef[] = [
       if (status) q = q.eq("status", status);
       const { data, error } = await q;
       if (error) throw error;
-      return { azienda: company.name, commesse: data ?? [] };
+      const nascondi = !ctx.attore?.admin && ctx.attore?.permessi?.can_view_order_amounts === false;
+      return { azienda: company.name, commesse: (data ?? []).map(r => nascondi ? { ...r, total_amount: undefined } : r) };
     },
   },
   {
@@ -674,11 +686,18 @@ const TOOLS: ToolDef[] = [...TOOLS_MANUALI, ...SILVIO_TOOLS, ...AZIENDA_TOOLS, .
  *  una chiave d'azienda con «*» non li vede (e il gestore li rifiuterebbe). */
 function visibile(ctx: KeyCtx, t: ToolDef): boolean {
   if (t.scope?.startsWith("platform:") && (ctx.ambito !== "piattaforma" || ctx.company_id)) return false;
+  if (t.name === "lista_aziende" && ctx.company_id) return false;
   return hasScope(ctx, t.scope) && !negatoAllAttore(ctx, t);
 }
 
 /** Permessi dell'app di chi ha collegato (vedi permessiStrumenti.ts). */
 function negatoAllAttore(ctx: KeyCtx, t: ToolDef): string | null {
+  if (richiedeSessionePersonale(t.name) && (ctx.livello !== "operativo" && ctx.kind === "oauth")) {
+    return "Questa azione richiede una sessione OAuth operativa personale.";
+  }
+  if (ctx.kind === "api_key" && (t.name.endsWith("_fotovoltaico") || ["modifica_azienda","ordini_acquisto","ddt_ricevuti"].includes(t.name))) {
+    return "Questo strumento richiede una sessione OAuth personale.";
+  }
   if (t.scope?.startsWith("platform:")) return null; // li controlla assicuraSuperadmin
   return motivoNegato(ctx.attore, t.name, !!t.scope && !t.scope.endsWith(":read"));
 }
@@ -688,14 +707,32 @@ function negatoAllAttore(ctx: KeyCtx, t: ToolDef): string | null {
 async function caricaAttore(admin: SupabaseClient, ctx: KeyCtx): Promise<Attore> {
   // Area superadmin e chiavi API: le crea solo un amministratore (mcp_authorize_principal).
   if (ctx.ambito === "piattaforma" || ctx.kind === "api_key") return { admin: true, ruolo: "company_admin", permessi: null };
-  const { data: eAdmin } = await admin.rpc("mcp_e_admin_azienda", { p_user: ctx.created_by, p_company: ctx.company_id });
-  if (eAdmin === true) return { admin: true, ruolo: "company_admin", permessi: null };
+  if (!ctx.company_id) throw new ToolError("Azienda non verificabile");
+  let moduli: Set<string> | undefined;
+  let gare = false;
+  if (ctx.tokenUtente) {
+    const { data, error } = await clienteUtente(ctx).rpc("resolve_company_features", { p_company_id: ctx.company_id });
+    if (error || !Array.isArray(data)) throw new ToolError("Piano aziendale non verificabile");
+    // Parità con useGarePilot: solo azienda primaria del pilota e ruolo attivo.
+    if (ctx.company_id === "d2000000-0000-4000-a000-000000000002") {
+      const utente = clienteUtente(ctx);
+      const {data: profilo} = await utente.from("profiles").select("company_id").eq("id",ctx.created_by).maybeSingle();
+      if (profilo?.company_id === ctx.company_id) {
+        const ruolo = await utente.rpc("gare_pilot_role",{cid:ctx.company_id});
+        gare = !ruolo.error && (ruolo.data === "admin" || ruolo.data === "editor");
+      }
+    }
+    moduli = new Set(data.filter(r => r.is_enabled === true).map(r => r.feature_key));
+  }
+  const { data: eAdmin, error: erroreAdmin } = await admin.rpc("mcp_e_admin_azienda", { p_user: ctx.created_by, p_company: ctx.company_id });
+  if (erroreAdmin) throw new ToolError("Ruolo non verificabile");
+  if (eAdmin === true) return { moduli, gare, admin: true, ruolo: "company_admin", permessi: null };
   const [{ data: ruoli }, { data: permessi }] = await Promise.all([
     admin.from("user_roles").select("role").eq("user_id", ctx.created_by),
     admin.from("staff_permissions").select("*").eq("user_id", ctx.created_by).eq("company_id", ctx.company_id).maybeSingle(),
   ]);
   return {
-    admin: false,
+    admin: false, moduli, gare,
     ruolo: ruoloPrincipaleSilvio(((ruoli ?? []) as { role: string }[]).map((r) => r.role)),
     permessi: (permessi as Record<string, unknown> | null) ?? null,
   };
@@ -835,6 +872,16 @@ async function eseguiAzioneInAttesa(
   try { await authorizePrincipal(admin, ctx); } catch { return fallita("Collegamento non più autorizzato"); }
   try { ctx.attore = await caricaAttore(admin, ctx); } catch { return fallita("Permessi non verificabili"); }
 
+  if (ctx.company_id) {
+    try {
+      await assertCommercialServiceSurface(admin, ctx.company_id, ctx.created_by);
+      const modulo = moduloStrumento(tool.name);
+      if (modulo && !await moduloAttivo(admin,ctx.company_id,modulo)) return fallita("Modulo non più disponibile");
+    }
+    catch { return fallita("Permessi sulle risorse aziendali cambiati"); }
+  }
+  const negata = destinazioneNegata(ctx.attore, tool.name, r.args);
+  if (negata) return fallita(negata);
   if (!visibile(ctx, tool)) return fallita(negatoAllAttore(ctx, tool) ?? `Scope '${tool.scope}' non più autorizzato`);
 
   try {
@@ -1102,9 +1149,10 @@ Deno.serve(async (req) => {
       };
 
       // Scope e permessi dell'utente che ha collegato
-      if (!visibile(ctx, tool)) {
+      const negata = destinazioneNegata(ctx.attore, tool.name, args);
+      if (!visibile(ctx, tool) || negata) {
         await log(403, null);
-        const motivo = negatoAllAttore(ctx, tool);
+        const motivo = negata ?? negatoAllAttore(ctx, tool);
         return new Response(JSON.stringify(rpcResult(id, {
           content: [{ type: "text", text: motivo ?? `Scope '${tool.scope}' non autorizzato per questo collegamento.` }],
           isError: true,
