@@ -143,6 +143,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
   private async reportError(error: Error, errorInfo: React.ErrorInfo) {
     try {
+      if (import.meta.env.DEV) return;
       // Il crash può avvenire proprio prima del login. Non inviare INSERT anon
       // destinate a fallire; il reporter Sentry indipendente è chiamato sopra.
       const { data } = await supabase.auth.getSession();

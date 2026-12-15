@@ -10,10 +10,6 @@ import { testoGrezzoErrore } from "@/lib/messaggioErrore";
 // client-side è ri-importare lo STESSO chunk con una query diversa.
 const RETRY_DELAYS_MS = [1200, 3500];
 
-// Non azzerare per import non correlati: il layout può caricarsi mentre la
-// pagina continua a fallire, altrimenti i tre reload diventano infiniti.
-const CHUNK_RELOAD_KEY = "_chunk_err_reload_v2";
-
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 // Chrome/Edge includono l'URL fallito nel messaggio ("Failed to fetch
@@ -55,11 +51,9 @@ export function lazyWithRetry<T extends ComponentType<any>>(
               default: T;
             })
           : await factory();
-        try {
-          if (attempt > 0) sessionStorage.removeItem(CHUNK_RELOAD_KEY);
-        } catch {
-          /* storage non disponibile: ignora */
-        }
+        // Il reimport diretto salta eventuali trasformazioni .then() della factory.
+        // Conserva l’errore di caricamento invece di consegnare undefined a React (#306).
+        if (bustUrl && mod?.default == null) throw lastError;
         return mod;
       } catch (e) {
         lastError = e;

@@ -44,11 +44,7 @@ const SopralluoghiList = lazy(() => import("@/pages/azienda/sopralluoghi/Soprall
 const RapportiniCommesse = lazy(() => import("@/pages/azienda/RapportiniCommesse"));
 // Chi va dove domani: persone, squadre e mezzi trascinati sugli interventi (26/11/2026).
 const ProgrammazioneGiornata = lazy(() => import("@/components/programmazione/ProgrammazioneGiornata"));
-const OrderCommissionsOverview = lazy(() =>
-  import("@/components/orders/OrderCommissionsOverview").then((module) => ({
-    default: module.OrderCommissionsOverview,
-  }))
-);
+const OrderCommissionsOverview = lazy(() => import("@/components/orders/OrderCommissionsOverview"));
 import { OrdersFilterSidebar, INITIAL_FILTER_STATE, countActiveFilters, type OrdersFilterState } from "@/components/orders/OrdersFilterSidebar";
 const PurchaseOrdersList = lazy(() => import("@/pages/azienda/PurchaseOrdersList"));
 const SupplierRfqsList = lazy(() => import("@/pages/azienda/SupplierRfqsList"));
@@ -61,7 +57,7 @@ import { OrdersMarginSummary } from "@/components/orders/OrdersMarginSummary";
 import { OrdersSummaryCard } from "@/components/orders/OrdersSummaryCard";
 import { directMarginSummary, groupedSummaryCards, margineCantieriAFine } from "@/lib/orders/summaryIndicators";
 import { useOrdersPayables } from "@/hooks/useOrdersPayables";
-const OrdersMonthlyChart = lazy(() => import("@/components/orders/OrdersMonthlyChart").then(module => ({default: module.OrdersMonthlyChart})));
+const OrdersMonthlyChart = lazy(() => import("@/components/orders/OrdersMonthlyChart"));
 
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";

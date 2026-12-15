@@ -1766,3 +1766,5 @@ export function OrderCommissionsOverview() {
     </div>
   );
 }
+
+export default OrderCommissionsOverview;
