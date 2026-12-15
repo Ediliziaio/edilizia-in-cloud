@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 const rpc = vi.fn();
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (f: string, a: object) => rpc(f, a) } }));
 import {
-  avvisoUnitaVoce, importoRiga, payloadSalva, puoCopiare, rendicontoCopia, salvaPrezzoPerCommittente, senzaPrezzo, unisciVoci,
+  avvisoUnitaVoce, campiDaPredefinita, importoRiga, payloadSalva, puoCopiare, rendicontoCopia, salvaPrezzoPerCommittente, senzaPrezzo, unisciVoci,
   type RigaRendiconto, type VoceListinoCommittente,
 } from "@/lib/rendiconti/rendicontiGiornalieri";
 
@@ -86,4 +86,11 @@ it("il netto manuale viaggia con la riga del rapportino e non sconta la maggiora
     prezzo_unitario:8.5, prezzo_a_mano:true, da_rapportino_id:"rp1", listino_voce_id:"l1",
   });
   expect(importoRiga(voce)).toBe(85);
+});
+it.each(["h", "H", "ore", " Ora "])("con unità %s mantiene le otto ore a 32 euro", unita => {
+  const campi = campiDaPredefinita({ unita, listino_voce_id: null, appalto_tariffa_id: "at", prezzo: 32, fonte: "committente" });
+  expect(campi).toMatchObject({ unita: "ora", quantita: 8, appalto_tariffa_id: "at" });
+  expect(importoRiga(riga(campi))).toBe(256);
+  expect(avvisoUnitaVoce("ora", unita)).toBe(false);
+  expect(avvisoUnitaVoce("giornata", unita)).toBe(true);
 });

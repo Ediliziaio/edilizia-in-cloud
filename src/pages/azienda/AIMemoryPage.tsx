@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { memoryTerms, previewMemory } from "@/components/ai/memoryPreview";
 import { ricordiDaConfrontare, chiaveRicordo } from "../../../supabase/functions/_shared/memorySelection";
 import { stileAzienda } from "../../../supabase/functions/_shared/socialEditorial";
 import { Textarea } from "@/components/ui/textarea";
@@ -132,14 +133,15 @@ function isNeverUsed(memory: MemoryRow) {
   return (memory.hits_count ?? 0) === 0;
 }
 
-function isRecent(memory: MemoryRow) {
-  const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-  return new Date(memory.created_at).getTime() >= sevenDaysAgo;
+function isRecent(memory: MemoryRow, now: number) {
+  const age = now - Date.parse(memory.created_at);
+  return age >= 0 && age <= 30 * 86400000 && memory.enabled &&
+    (!memory.expires_at || Date.parse(memory.expires_at) > now) && !isDemoMemory(memory);
 }
 
 function isStale(memory: MemoryRow) {
   const staleBefore = Date.now() - STALE_DAYS * 24 * 60 * 60 * 1000;
-  return new Date(memory.created_at).getTime() < staleBefore;
+  return new Date(memory.last_used_at ?? memory.created_at).getTime() < staleBefore;
 }
 
 function sourceLabel(memory: MemoryRow) {
@@ -160,7 +162,11 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
   const qc = useQueryClient();
   const { effectiveCompany, user, role } = useAuth();
   const condivisione = role === "super_admin" || role === "company_admin";
-  const [filterPersona, setFilterPersona] = useState<string>("all");
+  const [filterPersona, setFilterPersona] = useState<string>(() => new URLSearchParams(window.location.search).get("persona") || "all");
+  const [previewPersona, setPreviewPersona] = useState("");
+  const [question, setQuestion] = useState("");
+  const [simulate, setSimulate] = useState(false);
+  const prompt = useDebounce(question.trim(), 180);
   const [filterType, setFilterType] = useState<string>("all");
   const [qualityFilter, setQualityFilter] = useState<QualityFilter>("all");
   const [search, setSearch] = useState("");
@@ -323,6 +329,10 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
     return () => clearInterval(timer);
   }, []);
   const confronti = useMemo(() => ricordiDaConfrontare(memories, ora), [memories, ora]);
+  const preview = useMemo(() => {
+    if (!simulate || !condivisione || !prompt || showDemoExamples || !knownPersonaKeys.has(previewPersona)) return null;
+    return previewMemory(realMemories, effectiveCompany?.id ?? "", user?.id ?? "", previewPersona, prompt, ora);
+  }, [simulate, condivisione, prompt, showDemoExamples, knownPersonaKeys, previewPersona, realMemories, effectiveCompany?.id, user?.id, ora]);
   const doppione = form.content.trim() && normalizedRealMemories.find(m =>
     m.enabled && (!m.expires_at || Date.parse(m.expires_at) > ora) && m.id !== form.id && m.persona_key === form.persona_key &&
     m.user_id === (form.personale ? user?.id : null) && chiaveRicordo(m.content) === chiaveRicordo(form.content));
@@ -336,16 +346,18 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
     if (filterPersona !== "all") next = next.filter((memory) => memory.persona_key === filterPersona);
     if (filterType !== "all") next = next.filter((memory) => memory.memory_type === filterType);
     if (debouncedSearch) {
+      const words = memoryTerms(debouncedSearch);
       const personaNameByKey = new Map(personasForMemory.map((persona) => [persona.persona_key, persona.display_name.toLowerCase()]));
       next = next.filter((memory) => (
         memory.content.toLowerCase().includes(debouncedSearch)
+        || (words.length > 0 && words.every(w => memory.content.toLowerCase().includes(w)))
         || memory.persona_key.toLowerCase().includes(debouncedSearch)
         || (personaNameByKey.get(memory.persona_key) ?? "").includes(debouncedSearch)
         || (memory.source ?? "").toLowerCase().includes(debouncedSearch)
       ));
     }
     if (qualityFilter === "needs_attention") {
-      next = next.filter((memory) => isLowConfidence(memory) || isNeverUsed(memory) || isStale(memory));
+      next = next.filter((memory) => confronti.has(memory.id) || isLowConfidence(memory) || isNeverUsed(memory) || isStale(memory));
     } else if (qualityFilter === "never_used") {
       next = next.filter(isNeverUsed);
     } else if (qualityFilter === "low_confidence") {
@@ -353,10 +365,10 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
     } else if (qualityFilter === "demo") {
       next = next.filter(isDemoMemory);
     } else if (qualityFilter === "recent") {
-      next = next.filter(isRecent);
+      next = next.filter(m => isRecent(m, ora));
     }
     return next;
-  }, [confronti, user?.id, debouncedSearch, filterPersona, filterType, memories, personasForMemory, qualityFilter]);
+  }, [confronti, ora, user?.id, debouncedSearch, filterPersona, filterType, memories, personasForMemory, qualityFilter]);
 
   // ── Realtime subscription: aggiorna la lista quando memorie vengono
   // create/aggiornate/eliminate (sia da utente in un'altra tab che dal
@@ -384,6 +396,7 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
     };
   }, [effectiveCompany?.id, qc]);
 
+  const recentCount = useMemo(() => memories.filter(m => isRecent(m, ora)).length, [memories, ora]);
   const stats = useMemo(() => {
     const personasWithMemories = new Set<string>();
     let demo = 0;
@@ -391,8 +404,8 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
     let daVerificare = 0;
     for (const m of normalizedRealMemories) {
       if (isDemoMemory(m)) demo++;
-      if (isLowConfidence(m) || isNeverUsed(m) || isStale(m)) daVerificare++;
-      if (m.enabled && knownPersonaKeys.has(m.persona_key)) personasWithMemories.add(m.persona_key);
+      if (confronti.has(m.id) || isLowConfidence(m) || isNeverUsed(m) || isStale(m)) daVerificare++;
+      if (m.enabled && (!m.expires_at || Date.parse(m.expires_at) > ora) && knownPersonaKeys.has(m.persona_key)) personasWithMemories.add(m.persona_key);
       hits += m.hits_count ?? 0;
     }
     return {
@@ -403,12 +416,12 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
       personasWithMemories: personasWithMemories.size,
       personasWithoutMemories: personasForMemory.length - personasWithMemories.size,
     };
-  }, [knownPersonaKeys, normalizedRealMemories, personasForMemory]);
+  }, [confronti, knownPersonaKeys, normalizedRealMemories, personasForMemory, ora]);
 
   const personaHealth = useMemo(
     () => personasForMemory.map((persona) => {
-      const personaMemories = memories.filter((memory) => memory.enabled && memory.persona_key === persona.persona_key);
-      const weakCount = personaMemories.filter((memory) => isLowConfidence(memory) || isNeverUsed(memory) || isStale(memory)).length;
+      const personaMemories = memories.filter((memory) => memory.enabled && (!memory.expires_at || Date.parse(memory.expires_at) > ora) && memory.persona_key === persona.persona_key);
+      const weakCount = personaMemories.filter((memory) => confronti.has(memory.id) || isLowConfidence(memory) || isNeverUsed(memory) || isStale(memory)).length;
       return {
         persona,
         count: personaMemories.length,
@@ -418,7 +431,7 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
           : 0,
       };
     }),
-    [memories, personasForMemory],
+    [confronti, memories, personasForMemory, ora],
   );
 
   // Mutations
@@ -613,10 +626,13 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
           <p className="text-xs text-muted-foreground">{tr("Assistenti con memoria")}</p>
           <p className="mt-1 text-xl font-semibold tabular-nums">{isLoading || memoriesError ? "—" : stats.personasWithMemories + "/" + personasForMemory.length}</p>
         </div>
-        <div className="rounded-xl border bg-card p-3">
-          <p className="text-xs text-muted-foreground">{tr("Richiami registrati")}</p>
-          <p className="mt-1 text-xl font-semibold tabular-nums">{isLoading || memoriesError ? "—" : stats.hits}</p>
-        </div>
+        <button type="button" disabled={isLoading || memoriesError || showDemoExamples}
+          aria-pressed={qualityFilter === "recent"}
+          className="rounded-xl border bg-card p-3 text-left hover:bg-muted/40 aria-pressed:border-sky-500"
+          onClick={() => setQualityFilter(qualityFilter === "recent" ? "all" : "recent")}>
+          <span className="text-xs text-muted-foreground">{tr("Recenti")} · 30 {tr("giorni")}</span>
+          <span className="mt-1 block text-xl font-semibold tabular-nums">{isLoading || memoriesError || showDemoExamples ? "—" : recentCount}</span>
+        </button>
         <button type="button" aria-pressed={qualityFilter === "needs_attention"}
           disabled={isLoading || !!memoriesError}
           onClick={() => setQualityFilter(qualityFilter === "needs_attention" ? "all" : "needs_attention")}
@@ -632,6 +648,7 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
       <details className="rounded-lg border bg-muted/20 p-3 text-sm">
         <summary className="cursor-pointer font-medium">{tr("Come imparano gli assistenti?")}</summary>
         <div className="mt-2 space-y-2 text-muted-foreground">
+          <p>{tr("Richiami registrati")} · {stats.hits}</p>
           <p>{tr("Qui trovi le indicazioni per ciascun assistente. Silvio conserva separatamente le sintesi e i fatti estratti dalle conversazioni.")}</p>
           <p>{tr("Nelle chat degli amministratori vengono selezionati fino a cinque ricordi per assistente. Un richiamo indica che un ricordo è stato caricato o registrato di nuovo, senza garantire che abbia influito sulla risposta.")}</p>
           <a className="inline-block underline" href="?tab=sessioni">{tr("Apri una sessione e scegli cosa ricordare")}</a>
@@ -667,7 +684,7 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
                     "h-full rounded-full",
                     count === 0 ? "bg-rose-400" : healthPct >= 80 ? "bg-emerald-500" : "bg-amber-500",
                   )}
-                  style={{ width: `${Math.max(count === 0 ? 8 : healthPct, 8)}%` }}
+                  style={{ width: `${healthPct}%` }}
                 />
               </div>
               <p className="mt-1 text-[10px] text-muted-foreground">
@@ -677,6 +694,37 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
           ))}
         </div>
       </details>
+
+      {condivisione && !showDemoExamples && !memoriesError && !isLoading && (
+        <details className="rounded-xl border bg-card text-sm" onToggle={event => {
+          setSimulate(event.currentTarget.open);
+          if (!event.currentTarget.open) setQuestion("");
+          else if (filterPersona !== "all") setPreviewPersona(filterPersona);
+        }}>
+          <summary className="cursor-pointer p-3 font-semibold">{tr("Simula il richiamo")}</summary>
+          <div className="space-y-3 px-3 pb-3">
+            <p className="text-xs text-muted-foreground">{tr("Solo dati caricati. Nessun invio o salvataggio.")}</p>
+            <div className="grid gap-2 sm:grid-cols-[minmax(12rem,1fr)_2fr]">
+              <select aria-label={tr("Assistente")} className="min-w-0 rounded-md border bg-background px-2 py-2" value={previewPersona} onChange={e => setPreviewPersona(e.target.value)}>
+                <option value="">{tr("Seleziona un assistente")}</option>
+                {personasForMemory.map(p => <option key={p.persona_key} value={p.persona_key}>{p.display_name}</option>)}
+              </select>
+              <Input disabled={!knownPersonaKeys.has(previewPersona)} maxLength={1000} value={question} onChange={e => setQuestion(e.target.value)}
+                aria-label={tr("Domanda")} placeholder={tr("Domanda")} />
+            </div>
+            {preview && prompt === question.trim() && <div aria-live="polite">
+              <p className="mb-2 text-xs text-muted-foreground">{tr("Idonei")} · {preview.eligible} · {tr("Esclusi")} · {preview.excluded} · {tr("Selezionati")} · {preview.selected.length}</p>
+              <p className="mb-3 text-xs">{tr("Fino a 5 dei 20 più recenti. Anche senza parole in comune.")}</p>
+              {preview.selected.map(m => <div key={m.id} className="flex items-center justify-between gap-3 border-t py-2">
+                <div className="min-w-0 break-words"><p>{m.content}</p>
+                  <span className="text-xs text-muted-foreground">{personasForMemory.find(p => p.persona_key === m.persona_key)?.display_name ?? m.persona_key} · {tr(sourceLabel({...m, source:m.source ?? null}))} · {m.user_id ? tr("Solo io") : tr("Azienda")} · {new Date(m.created_at).toLocaleDateString(intlCampo())}</span>
+                </div>
+                <Button type="button" variant="outline" size="sm" onClick={() => openEdit({...m,source:m.source ?? null})}>{tr("Modifica")}</Button>
+              </div>)}
+            </div>}
+          </div>
+        </details>
+      )}
 
       {/* Filters */}
       {/* Da computer su una riga (25/11/2026): comandi da 32px, la ricerca si

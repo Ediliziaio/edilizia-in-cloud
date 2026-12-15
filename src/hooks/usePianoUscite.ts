@@ -10,10 +10,10 @@ export function usePianoUscite(companyId: string, enabled: boolean) {
     queryFn: async () => {
       const azienda = await supabase.from("companies").select("contabilita_generale_attiva").eq("id", companyId).single();
       if (azienda.error) throw azienda.error;
-      if (!azienda.data.contabilita_generale_attiva) return null;
-      return tutteLePagine<ContoUscita>((from, to) => supabase.from("contabilita_conti")
+      const conti = await tutteLePagine<ContoUscita>((from, to) => supabase.from("contabilita_conti")
         .select("id,codice,descrizione,codice_standard").eq("company_id", companyId)
         .eq("attivo", true).eq("movimentabile", true).eq("natura", "costo").order("codice").range(from, to));
+      return { attiva: azienda.data.contabilita_generale_attiva, conti };
     },
   });
 }

@@ -82,9 +82,9 @@ export function righeElencoRicevute(righe: RigaRicevuta[], protocollo?: (r: Riga
 }
 
 /** L'elenco delle fatture ricevute in Excel (una riga per fattura). */
-export async function esportaElencoRicevute(righe: RigaRicevuta[], etichetta: string, protocollo?: (r: RigaRicevuta) => string | null): Promise<void> {
+export async function esportaElencoRicevute(righe: RigaRicevuta[], etichetta: string, protocollo?: (r: RigaRicevuta) => string | null, campi?: ReadonlySet<string>): Promise<void> {
   const { colonne, dati } = righeElencoRicevute(righe, protocollo);
-  await exportToXLSX(dati, colonne, `fatture_ricevute_${etichetta}.xlsx`, "Fatture ricevute");
+  await exportToXLSX(dati, campi ? colonne.filter(c => campi.has(c.key)) : colonne, `fatture_ricevute_${etichetta}.xlsx`, "Fatture ricevute");
 }
 
 export interface EsitoZip {
