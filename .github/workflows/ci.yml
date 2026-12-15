@@ -650,7 +650,7 @@ jobs:
           name: frontend-${{ github.sha }}
           path: dist
           include-hidden-files: true
-          retention-days: 3
+          retention-days: 7
 
   # ─────────────────────────────────────────────────────────────────────────
   # 1. TypeScript check (frontend)
@@ -1749,28 +1749,46 @@ jobs:
           test -f dist/_routes.json
           node scripts/prerender-verify.mjs
       - name: Test asset retention
-        run: node --test scripts/tests/conserva-moduli.test.mjs
+        run: node --test scripts/tests/conserva-moduli.test.mjs scripts/tests/pubblica-moduli.test.mjs
       - name: Find previous successful main build
         id: previous
-        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/conserva-moduli.mjs trova >> "$GITHUB_OUTPUT"
       - name: Fetch previous frontend for open tabs
-        if: steps.previous.outputs.run != ''
         id: oldassets
-        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
           run-id: ${{ steps.previous.outputs.run }}
           name: frontend-${{ steps.previous.outputs.sha }}
           path: ${{ runner.temp }}/eic-previous
-      - name: Keep one generation of hashed modules without overwriting current assets
-        if: steps.oldassets.outcome == 'success'
-        run: node scripts/conserva-moduli.mjs "$RUNNER_TEMP/eic-previous"
+      - name: Verify live version and prepare both asset sets
+        run: node scripts/pubblica-moduli.mjs prepare "$RUNNER_TEMP/eic-previous" dist
+      - name: Check out the exact Pages Functions for the previous HTML
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.previous.outputs.sha }}
+          path: eic-previous-source
+          persist-credentials: false
+          sparse-checkout: |
+            functions
+            shared
       - name: Install pinned upload CLI
         run: npm install --global wrangler@4.170.0
+      - name: Publish new assets alongside the current site
+        working-directory: eic-previous-source
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+          PREVIOUS_SHA: ${{ steps.previous.outputs.sha }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          wrangler pages deploy "$RUNNER_TEMP/eic-previous" --project-name edilizia-in-cloud --branch main --commit-hash "$PREVIOUS_SHA"
+      - name: Require stable production modules before switching HTML
+        run: node scripts/pubblica-moduli.mjs bridge "$RUNNER_TEMP/eic-previous" dist
       - name: Publish prebuilt assets and same-commit Pages Functions
         # Checkout retains functions/ and shared/ for Wrangler's Pages Functions
         # bundling. It does not rerun Vite, install app deps or change bindings.
@@ -1782,6 +1800,8 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           wrangler pages deploy dist --project-name edilizia-in-cloud --branch main --commit-hash "$GITHUB_SHA"
+      - name: Verify both generations and new HTML in production
+        run: node scripts/pubblica-moduli.mjs live "$RUNNER_TEMP/eic-previous" dist
 
   deploy-functions:
     name: Deploy edge functions
