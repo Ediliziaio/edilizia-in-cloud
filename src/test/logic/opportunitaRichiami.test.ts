@@ -43,6 +43,9 @@ insert into profiles values(auth.uid(),auth.uid(),'Test','Unico');
 insert into marketing_opportunities values(gen_random_uuid(),auth.uid(),gen_random_uuid(),null,'Richiamare (tel) · 11:20 · Test Unico',current_date+3,'Storico');
 ${followup}
 do $$begin
+assert recupera_richiami_crm(gen_random_uuid())=0;
+assert recupera_richiami_crm(auth.uid())=1;
+assert recupera_richiami_crm(auth.uid())=0;
 assert (select count(*)=1 from tasks where callback_label like '%Test Unico');
 end $$;
 delete from tasks;

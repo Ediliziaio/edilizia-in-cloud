@@ -1,25 +1,34 @@
 set local lock_timeout='3s';
 set local statement_timeout='30s';
 -- Recupera solo scadenze future con incaricato univoco nella stessa azienda.
+create or replace function public.recupera_richiami_crm(p_company uuid) returns integer
+language plpgsql security invoker set search_path='' as $$
+declare n integer;
+begin
 with legacy as (
  select o.*,m.parts, (o.next_action_date + m.parts[1]::time) at time zone 'Europe/Rome' as istante
  from public.marketing_opportunities o
  cross join lateral regexp_matches(o.next_action,'^Richiamare \(tel\) · ((?:[01][0-9]|2[0-3]):[0-5][0-9]) · (.+)$') m(parts)
- where o.deleted_at is null and o.status='open' and o.contact_id is not null
+ where o.company_id=p_company and o.deleted_at is null and o.status='open' and o.contact_id is not null
  and o.next_action_date >= (now() at time zone 'Europe/Rome')::date
 )
 insert into public.tasks(id,company_id,opportunity_id,contact_id,title,assigned_to,due_date,callback_at,callback_label,created_by)
 select gen_random_uuid(),l.company_id,l.id,l.contact_id,'Richiamare alle '||l.parts[1]||' · '||coalesce(l.name,'Contatto'),
- p.id,l.next_action_date,l.istante,l.next_action,l.created_by
+ p.id,l.next_action_date,l.istante,l.next_action,auth.uid()
 from legacy l join public.profiles p on p.company_id=l.company_id
  and trim(concat_ws(' ',p.first_name,p.last_name))=l.parts[2]
 where l.istante>now() and to_char(l.istante at time zone 'Europe/Rome','HH24:MI')=l.parts[1]
- and l.created_by is not null
+ and p.id=auth.uid()
  and not exists(select 1 from public.profiles q where q.company_id=p.company_id and q.id<>p.id
  and trim(concat_ws(' ',q.first_name,q.last_name))=l.parts[2])
  and not exists(select 1 from public.tasks t where t.opportunity_id=l.id and t.company_id=l.company_id
  and t.status not in ('annullata','completata') and (t.callback_at is not null or t.due_date=l.next_action_date))
 on conflict do nothing;
+get diagnostics n = row_count;
+return n;
+end $$;
+revoke all on function public.recupera_richiami_crm(uuid) from public,anon;
+grant execute on function public.recupera_richiami_crm(uuid) to authenticated;
 
 create or replace function public.rinvia_richiamo(p_company uuid,p_avviso uuid) returns void
 language plpgsql security invoker set search_path='' as $$

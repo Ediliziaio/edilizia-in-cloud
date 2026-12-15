@@ -157664,6 +157664,7 @@ export type Database = {
       }
     }
     Functions: {
+      recupera_richiami_crm: { Args: { p_company: string }; Returns: number }
       tempi_risposta_crm: {
         Args: { p_company: string }
         Returns: { totale: number; tentati: number; risposte: number; primo: number | null; media: number | null; mediana: number | null; entro_ora: number }[]

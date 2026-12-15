@@ -99,6 +99,18 @@ export function AgendaRichiami(
       return { data, count };
     },
   });
+  const recover = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.rpc("recupera_richiami_crm", { p_company: company! });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: async n => {
+      toast.success(n ? `Richiami recuperati · ${n}` : "Nessun altro richiamo futuro da recuperare");
+      await query.refetch();
+    },
+    onError: () => toast.error("Recupero non riuscito. Verifica i permessi sulle attività."),
+  });
   const stats = useQuery({
     queryKey: ["opportunities", "prima-risposta", company, user?.id],
     enabled: allowed && open && !!apri,
@@ -241,6 +253,10 @@ export function AgendaRichiami(
                 </div>
               </>
             )}
+          {apri && <button type="button" className="mt-2 text-xs text-blue-700 underline"
+            disabled={recover.isPending} onClick={() => recover.mutate()}>
+            {recover.isPending ? "Recupero in corso…" : "Recupera i miei richiami futuri senza attività"}
+          </button>}
           {apri && <section className="mt-4 border-t pt-3">
             <h3 className="font-semibold">Prima risposta telefonica · Ultimi 30 giorni</h3>
             <p className="text-xs text-muted-foreground">Dalla creazione delle trattative assegnate a te. Il primo tentativo include le chiamate senza risposta. Per la risposta conta solo l’esito “Risposto”.</p>
