@@ -5,7 +5,7 @@ import { AdminSupportChatSheet } from "@/components/admin/support/AdminSupportCh
 import { SupportChatSheet } from "@/components/layouts/SupportChatSheet";
 
 const db = vi.hoisted(() => ({
-  insert: vi.fn(), subscribe: vi.fn(), where: vi.fn(),
+  invoke: vi.fn(), owner: null as string | null, insert: vi.fn(), subscribe: vi.fn(), where: vi.fn(),
   rows: [{ id: "1", company_id: "demo", sender_id: "team", sender_role: "super_admin", message: "Prima risposta", created_at: "2026-12-15T10:00:00Z" }],
 }));
 vi.mock("@/components/admin/support/CannedResponsesPicker", () => ({ CannedResponsesPicker: (): null => null }));
@@ -14,8 +14,9 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "utente
 vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (key:string) => key, dateFnsCampo: (): undefined => undefined }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    functions: { invoke: db.invoke },
     from: () => {
-      const q = { maybeSingle: async () => ({ data: { status: "open", priority: "normal" } }), select: () => q, eq: db.where.mockReturnThis(), order: () => q, limit: () => q,
+      const q = { maybeSingle: async () => ({ data: { assigned_to: db.owner, status: "open", priority: "normal" } }), select: () => q, eq: db.where.mockReturnThis(), order: () => q, limit: () => q,
         abortSignal: () => Promise.resolve({ data: [...db.rows], error: null }), insert: db.insert };
       return q;
     },
@@ -73,4 +74,26 @@ it("nella SuperAdmin prepara la videochiamata senza inviarla e attende la confer
     await waitFor(() => expect(screen.getByLabelText("Risposta")).toHaveValue(""));
     expect(db.insert).toHaveBeenCalledWith(expect.objectContaining({ company_id: "demo", sender_role: "super_admin", message: row.message }));
   } finally { view.unmount(); client.clear(); }
+});
+
+it("Silvio riceve solo il testo rivisto e il suggerimento resta una bozza", async () => {
+  db.insert.mockReset();
+  db.invoke.mockResolvedValueOnce({ data: { reply: "Chiedi il formato" } });
+  db.rows.unshift({ ...db.rows[0], id: "cliente", sender_role: "company", message: "Domanda iniziale", created_at: "2026-12-15T12:00:00Z" });
+  const client = new QueryClient();
+  const view = render(<QueryClientProvider client={client}><AdminSupportChatSheet companyId="demo" companyName="Prova" open onOpenChange={vi.fn()} /></QueryClientProvider>);
+  try {
+    fireEvent.click(await screen.findByText("Suggerisci risposta"));
+    expect(db.invoke).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Testo per Silvio"), { target: { value: "Importazione" } });
+    fireEvent.click(screen.getByText("Genera"));
+    fireEvent.click(await screen.findByText("Aggiungi alla bozza"));
+    expect(db.invoke).toHaveBeenCalledWith("support-ai-chat", { body: { action: "admin_draft", company_id: "demo", question: "Importazione" } });
+    expect(screen.getByLabelText("Risposta")).toHaveValue("Chiedi il formato");
+    expect(db.insert).not.toHaveBeenCalled();
+    db.owner = "collega";
+    fireEvent.click(screen.getByRole("button", { name: "Invia risposta" }));
+    await waitFor(() => expect(screen.getByLabelText("Risposta")).toHaveAttribute("placeholder", "In carico a un collega"));
+    expect(db.insert).not.toHaveBeenCalled();
+  } finally { db.owner = null; db.rows.shift(); view.unmount(); client.clear(); }
 });
