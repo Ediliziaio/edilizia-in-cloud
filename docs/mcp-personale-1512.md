@@ -21,7 +21,7 @@ La simulazione usa solo i valori forniti. Prima di applicare un prezzo verificar
 
 Le scritture richiedono OAuth aziendale operativo e i permessi di modifica. La bozza richiede modifica commesse, gestione acquisti e visibilità dei costi. Il carico richiede modifica di commesse e magazzino. Gli utenti limitati alle assegnazioni possono usare solo la lettura dei materiali validati se abilitati agli acquisti. Per i profili limitati a un singolo magazzino usare il gestionale.
 
-Il carico da DDT in chat copre una riga per volta, per articolo già censito, ordinario, con unità coincidenti e unico magazzino attivo. Per carichi da DDT con matricole, garanzie, ripartizioni, resi su bolle diverse, danni, eccedenze, nuovi articoli, misure speciali e consegne dirette in cantiere usare la scheda DDT.
+Il carico ordinario da DDT in chat copre una riga per volta, per articolo già censito, ordinario, con unità coincidenti e unico magazzino attivo. Per garanzie speciali, ripartizioni, resi su bolle diverse, danni, eccedenze, nuovi articoli, misure speciali e consegne dirette in cantiere usare la scheda DDT.
 
 ## Resi, matricole e fatture fornitore
 
@@ -37,9 +37,29 @@ Per ogni scrittura usare la sessione operativa personale, mostrare l’effetto e
 | «Abbina la fattura alle consegne ricevute senza bolla» | In `righe_fattura_fornitore` cercare il numero esatto e scegliere il documento per fornitore e data. In `ricezioni_per_fattura` confrontare numero linea, articolo, prezzo e residui. Confermare che l’articolo coincide e usare `collega_fattura_ricezione`. La quota incide sul costo. Non registra pagamenti o nuovi carichi. |
 | «Correggi l’abbinamento della fattura» | Leggere le quote di `ricezioni_per_fattura`. Per errore materiale scegliere `errore` con la revisione della ricezione. Per una nota già ricevuta, scegliere la riga da `note_credito_per_ricezione` e usare la sua revisione con `nota_credito`. Specificare quantità e motivo in `rettifica_quota_ricezione`. Ricontrollare il residuo. |
 
+## Carico con matricole e gestione dei lotti
+
+Per «Sono arrivati due inverter sulla bolla 42, matricole P1 e P2», partire da `verifica_righe_ddt`. Usare `anteprima_ricevi_matricole_ddt` con bolla, riga, data effettiva e numeri letti sulle unità. Controllare articolo, ordine, magazzino e quantità residue. Dopo conferma usare `ricevi_matricole_ddt` con la stessa revisione. Il sistema registra il carico, collega la bolla e salva il riferimento su ogni matricola in una transazione unica. Se la merce risulta già caricata senza documento, verificare `ddt_per_ricezioni_oda` prima di procedere.
+
+- `cerca_matricola` restituisce anche l’identificativo del lotto. Per ricostruire i documenti usare `traccia_matricola` con l’identificativo della singola unità. Richiede anche accesso alle commesse. I documenti mancanti o non visibili restano vuoti.
+- Per consultare scadenze e associazioni usare `lotti_magazzino` e `matricole_lotto`. Distinguere la quantità dichiarata dal numero delle matricole associate e dalla disponibilità fisica.
+- Per creare un lotto usare `anteprima_crea_lotto_matricole` e `crea_lotto_matricole`. Fornire articolo, codice, numeri reali ed eventuale scadenza. La quantità iniziale corrisponde al numero di matricole.
+- Per un lotto già censito usare `anteprima_assegna_matricole_lotto` e `assegna_matricole_lotto`. Servono matricole libere dello stesso articolo e deposito. Il sistema rifiuta il superamento della quantità dichiarata. Non sposta matricole da un altro lotto.
+
+Limite di 100 matricole per chiamata. Il carico richiede accesso a ordini, acquisti e modifica del magazzino. Creazione e assegnazione dei lotti richiedono modifica del magazzino. I lotti di merce sfusa sono consultabili. Per modificarli usare la scheda del gestionale.
+
 ## Calendario dei cantieri
 
 Per «che lavori ho questa settimana?» usare `calendario_cantieri_personale`. Usare `calendario_cantieri_squadra` solo per chi dispone della vista di squadra e può vedere tutte le commesse. Consultare fino a 31 giorni alla volta e ridurre il periodo oltre 200 interventi. Segnalare le bozze e le giornate modificate dopo la pubblicazione. Le due viste mostrano gli orari, gli interventi e il numero di persone. Non pubblicano il programma né inviano avvisi.
+
+### Preparare un turno e pubblicare la giornata
+
+1. Per «Prepara la squadra di domani dalle 8 alle 12 sulla commessa C15» leggere `calendario_cantieri_squadra` e `addetti_programmazione`. Risolvere eventuali omonimi prima di selezionare le persone.
+2. Usare `anteprima_turno_cantiere` con data, orari, commessa e profili da aggiungere. Per una modifica specificare l’intervento esistente, le eventuali aggiunte e rimozioni e il responsabile. La squadra esistente è conservata se non si chiedono variazioni.
+3. Controllare il confronto prima e dopo. Risolvere anche gli avvisi sulle assenze parziali. Con conferma e revisione usare `salva_turno_cantiere`. La giornata resta in bozza.
+4. Per pubblicare, mostrare `anteprima_pubblicazione_cantieri` con tutti gli interventi e i destinatari. Spiegare che possono essere abilitati accessi ai cantieri e inviati avvisi sui canali configurati. Chiedere conferma esplicita separata per l’intera giornata. Soltanto allora usare `pubblica_programma_cantieri` con invii abilitati e `autorizza_avvisi=true`. Riportare gli avvisi registrati e gli addetti senza app. La consegna sul dispositivo va verificata separatamente.
+
+Servono calendario di squadra, modifica commesse e visibilità degli operai. La prima pubblicazione richiede la programmazione operativa attiva. Le modifiche coprono turni nella stessa giornata da oggi in avanti, su bozze complete con soli interventi di commessa, fino a 100 interventi e 200 profili. Per giornate miste, già pubblicate, turni notturni e modifiche di mezzi o squadre esterne usare la programmazione nel gestionale.
 
 ## Dal contratto alla commessa
 

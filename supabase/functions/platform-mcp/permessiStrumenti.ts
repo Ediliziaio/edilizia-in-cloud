@@ -153,9 +153,23 @@ export const REGOLE_STRUMENTI: Record<string, RegolaStrumento> = {
   pdf_preventivo: { permessi: ["can_view_preventivi"] },
   invia_preventivo_in_firma: { permessi: ["can_edit_preventivi"] },
   dettaglio_ordine_acquisto: { permessi: [["can_view_orders", "can_manage_purchasing"]], ampio: true },
+  addetti_programmazione: {permessi:["can_view_calendar","can_view_all_team_calendar","can_edit_orders","can_view_operai"],ampio:true},
+  anteprima_turno_cantiere: {permessi:["can_view_calendar","can_view_all_team_calendar","can_edit_orders","can_view_operai"],ampio:true},
+  salva_turno_cantiere: {permessi:["can_view_calendar","can_view_all_team_calendar","can_edit_orders","can_view_operai"],ampio:true},
+  anteprima_pubblicazione_cantieri: {permessi:["can_view_calendar","can_view_all_team_calendar","can_edit_orders","can_view_operai"],ampio:true},
+  pubblica_programma_cantieri: {permessi:["can_view_calendar","can_view_all_team_calendar","can_edit_orders","can_view_operai"],ampio:true},
   calendario_cantieri_personale: {permessi:["can_view_orders","can_view_calendar"]},
   calendario_cantieri_squadra: {permessi:["can_view_orders","can_view_calendar","can_view_all_team_calendar"],ampio:true},
   righe_fattura_fornitore: {permessi:["can_view_orders","can_view_billing","can_manage_purchasing","can_view_costs","can_view_warehouse","importi"],ampio:true},
+  traccia_matricola: {permessi:["can_view_orders","can_view_warehouse"],ampio:true},
+  lotti_magazzino: {permessi:["can_view_warehouse"],ampio:true},
+  matricole_lotto: {permessi:["can_view_warehouse"],ampio:true},
+  anteprima_ricevi_matricole_ddt: {permessi:["can_view_orders","can_edit_orders","can_edit_warehouse","can_manage_purchasing"],ampio:true},
+  ricevi_matricole_ddt: {permessi:["can_view_orders","can_edit_orders","can_edit_warehouse","can_manage_purchasing"],ampio:true},
+  anteprima_crea_lotto_matricole: {permessi:["can_edit_warehouse"],ampio:true},
+  crea_lotto_matricole: {permessi:["can_edit_warehouse"],ampio:true},
+  anteprima_assegna_matricole_lotto: {permessi:["can_edit_warehouse"],ampio:true},
+  assegna_matricole_lotto: {permessi:["can_edit_warehouse"],ampio:true},
   cerca_matricola: {permessi:["can_view_warehouse"],ampio:true},
   materiali_restituibili_commessa: {permessi:["can_view_orders","can_view_warehouse"],ampio:true},
   registra_rientro_commessa: {permessi:["can_edit_orders","can_edit_warehouse"],ampio:true},
@@ -284,7 +298,9 @@ export function motivoNegato(attore: Attore | undefined, nome: string, scrive: b
   if (scrive && (p.sola_lettura === true || SOLO_LETTURA_PER_RUOLO.includes(attore.ruolo))) {
     return "Il tuo accesso è in sola lettura: l'assistente non può modificare niente.";
   }
-  if (p.only_my_warehouse === true && ["collega_ddt_ricezione","ddt_per_ricezioni_oda","rettifica_quota_ricezione","note_credito_per_ricezione","righe_fattura_fornitore","anteprima_reso_fornitore","conferma_reso_fornitore","cerca_matricola","materiali_restituibili_commessa","registra_rientro_commessa","ricezioni_per_fattura","collega_fattura_ricezione","anteprima_matricole_oda","ricevi_matricole_oda","materiali_validati_acquisti","fabbisogno_acquisti_commessa","crea_bozza_ordine_materiali","anteprima_ingresso_ddt","conferma_ingresso_ddt","magazzino", "stockout_imminenti", "proposta_ordine_fornitore", "ordini_acquisto", "ddt_ricevuti", "dettaglio_ordine_acquisto", "registra_preavviso_ddt", "verifica_righe_ddt"].includes(nome)) {
+  if (p.only_my_warehouse === true && [
+    "traccia_matricola","lotti_magazzino","matricole_lotto","anteprima_ricevi_matricole_ddt","ricevi_matricole_ddt","anteprima_crea_lotto_matricole","crea_lotto_matricole","anteprima_assegna_matricole_lotto","assegna_matricole_lotto",
+    "collega_ddt_ricezione","ddt_per_ricezioni_oda","rettifica_quota_ricezione","note_credito_per_ricezione","righe_fattura_fornitore","anteprima_reso_fornitore","conferma_reso_fornitore","cerca_matricola","materiali_restituibili_commessa","registra_rientro_commessa","ricezioni_per_fattura","collega_fattura_ricezione","anteprima_matricole_oda","ricevi_matricole_oda","materiali_validati_acquisti","fabbisogno_acquisti_commessa","crea_bozza_ordine_materiali","anteprima_ingresso_ddt","conferma_ingresso_ddt","magazzino", "stockout_imminenti", "proposta_ordine_fornitore", "ordini_acquisto", "ddt_ricevuti", "dettaglio_ordine_acquisto", "registra_preavviso_ddt", "verifica_righe_ddt"].includes(nome)) {
     return "Lo strumento non filtra per il tuo magazzino.";
   }
   // Anche i dettagli per ID e le modifiche con service role possono uscire dalle assegnazioni.
@@ -306,6 +322,8 @@ export function motivoNegato(attore: Attore | undefined, nome: string, scrive: b
 export function richiedeSessionePersonale(nome: string): boolean {
   // Un consenso differito non può impersonare una sessione personale.
   return [
+    "salva_turno_cantiere","pubblica_programma_cantieri",
+    "ricevi_matricole_ddt","crea_lotto_matricole","assegna_matricole_lotto",
     "collega_ddt_ricezione","rettifica_quota_ricezione","ricevi_matricole_oda","collega_fattura_ricezione","registra_rientro_commessa","conferma_reso_fornitore",
     "crea_bozza_ordine_materiali","conferma_ingresso_ddt","crea_preventivo_intervento","registra_preavviso_ddt","apri_pratica_gara","richiedi_revisione_post","programma_post_social","annulla_programmazione_post",
     "modifica_azienda", "importa_computo", "crea_preventivo_fotovoltaico", "crea_componente_fotovoltaico", "documento_fotovoltaico",

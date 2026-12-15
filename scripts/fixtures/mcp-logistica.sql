@@ -113,4 +113,141 @@ begin
  end loop;
  if (select quantity from warehouse_stock where id=x.stock_id) is distinct from 1 or (select quantity_received from purchase_order_items where id=x.poi_id) is distinct from 1 then raise exception 'Reso errato'; end if;
 end $$;
+-- Lo stesso ordine riparte privo di carichi e con articolo serializzato.
+rollback to prima;
+reset role;
+INSERT INTO public.ddt_ricezione(id,company_id,purchase_order_id,warehouse_id,numero_ddt,supplier_id) SELECT ddt_id,'d2000000-0000-4000-a000-000000000002',po_id,warehouse_id,'DDT-QA',supplier_id FROM qa_ids;
+INSERT INTO public.ddt_righe(id,company_id,ddt_ricezione_id,descrizione,unita_misura,quantita,purchase_order_item_id) SELECT ddt_riga_id,'d2000000-0000-4000-a000-000000000002',ddt_id,'Posizione QA','pz',2,poi_id FROM qa_ids;
+set local role authenticated;
+savepoint parziale;
+do $$
+declare cid uuid:='d2000000-0000-4000-a000-000000000002';
+ x record; dati jsonb; ante jsonb;
+begin
+ select * into x from qa_ids;
+ for j in 1..2 loop
+  dati:=jsonb_build_object('ddt_id',x.ddt_id,'riga_id',x.ddt_riga_id,'matricole',jsonb_build_array('P'||j),'data_ricezione',current_date);
+  ante:=public.magazzino_matricole_documento(cid,'ricevi_ddt',dati,null,null);
+  if (ante->>'residuo_ddt_dopo')::numeric is distinct from 2-j then raise exception 'Residuo errato'; end if;
+  perform public.magazzino_matricole_documento(cid,'ricevi_ddt',dati,gen_random_uuid(),ante->>'versione');
+ end loop;
+ if (select count(*) from stock_units where stock_item_id=x.stock_id and purchase_ddt_ricezione_id=x.ddt_id)<>2 then raise exception 'Secondo arrivo mancante'; end if;
+end $$;
+rollback to parziale;
+reset role;
+create function pg_temp.blocca_collegamento() returns trigger language plpgsql as $$
+begin raise exception 'Simulazione bolla non collegabile' using errcode='PT408'; end $$;
+create trigger prova_roll_back before insert on public.ricezione_autonoma_ddt_quote for each row execute function pg_temp.blocca_collegamento();
+set local role authenticated;
+do $$
+declare cid uuid:='d2000000-0000-4000-a000-000000000002';
+ x record; dati jsonb; ante jsonb;
+begin
+ select * into x from qa_ids;
+ dati:=jsonb_build_object('ddt_id',x.ddt_id,'riga_id',x.ddt_riga_id,'matricole','["P1"]'::jsonb,'data_ricezione',current_date);
+ ante:=public.magazzino_matricole_documento(cid,'ricevi_ddt',dati,null,null);
+ begin
+  perform public.magazzino_matricole_documento(cid,'ricevi_ddt',dati,gen_random_uuid(),ante->>'versione');
+  raise exception 'Errore non rilevato';
+ exception when sqlstate 'PT408' then null;
+ end;
+ if exists(select from stock_units where stock_item_id=x.stock_id) or
+  (select quantity from warehouse_stock where id=x.stock_id) is distinct from 0 or
+  (select quantity_received from purchase_order_items where id=x.poi_id) is distinct from 0 then raise exception 'Carico rimasto senza bolla'; end if;
+end $$;
+rollback to parziale;
+do $$
+declare
+ cid uuid:='d2000000-0000-4000-a000-000000000002';
+ x record;
+ dati jsonb;
+ ante jsonb;
+ res jsonb;
+ chiave uuid:=gen_random_uuid();
+ lotto uuid;
+begin
+ select * into x from qa_ids;
+ dati:=jsonb_build_object('ddt_id',x.ddt_id,'riga_id',x.ddt_riga_id,'matricole','["P1","P2"]'::jsonb,'data_ricezione',current_date);
+ ante:=public.magazzino_matricole_documento(cid,'ricevi_ddt',dati,null,null);
+ if (ante->>'residuo_ddt_dopo')::numeric is distinct from 0 then raise exception 'Residuo anteprima inatteso'; end if;
+ begin
+  perform public.magazzino_matricole_documento(cid,'ricevi_ddt',dati,chiave,'obsoleta');
+  raise exception 'Revisione non valida accettata';
+ exception when sqlstate 'PT409' then null;
+ end;
+ if exists(select from stock_units where stock_item_id=x.stock_id) then raise exception 'Scrittura prima della conferma'; end if;
+ for j in 1..2 loop
+  res:=public.magazzino_matricole_documento(cid,'ricevi_ddt',dati,chiave,ante->>'versione');
+  if res->>'collegamento_id' is null or res->>'ricezione_id' is null then raise exception 'Bolla non collegata'; end if;
+ end loop;
+ if (select quantita from public.ddt_ricezioni_documentali_riepilogo(x.ddt_id) where riga_id=x.ddt_riga_id) is distinct from 2 then raise exception 'Quantità bolla errata'; end if;
+ dati:=jsonb_build_object('articolo_id',x.stock_id,'codice_lotto','P-2026','matricole','["P1"]'::jsonb,'scadenza',current_date+60);
+ ante:=public.magazzino_matricole_documento(cid,'crea_lotto',dati,null,null);
+ chiave:=gen_random_uuid();
+ for j in 1..2 loop
+  res:=public.magazzino_matricole_documento(cid,'crea_lotto',dati,chiave,ante->>'versione');
+ end loop;
+ lotto:=(res->>'lotto_id')::uuid;
+ if (select lotto_id from stock_units where stock_item_id=x.stock_id and serial_number='P1') is distinct from lotto or lotto is null then raise exception 'Lotto mancante'; end if;
+ dati:=jsonb_build_object('articolo_id',x.stock_id,'lotto_id',lotto,'matricole','["P2"]'::jsonb);
+ begin
+  perform public.magazzino_matricole_documento(cid,'assegna_lotto',dati,null,null);
+  raise exception 'Lotto oltre capacità';
+ exception when sqlstate 'PT409' then null;
+ end;
+ insert into stock_lotti(company_id,warehouse_id,stock_item_id,codice_lotto,descrizione,quantita) values(cid,x.warehouse_id,x.stock_id,'P-ALT','Prova',2) returning id into lotto;
+ dati:=dati||jsonb_build_object('lotto_id',lotto);
+ begin
+  perform public.magazzino_matricole_documento(cid,'assegna_lotto',dati||'{"matricole":["P1","P2"]}'::jsonb,null,null);
+  raise exception 'Consentito spostare matricole già assegnate';
+ exception when sqlstate 'PT409' then null;
+ end;
+ ante:=public.magazzino_matricole_documento(cid,'assegna_lotto',dati,null,null);
+ perform public.magazzino_matricole_documento(cid,'assegna_lotto',dati,gen_random_uuid(),ante->>'versione');
+ if (select count(distinct lotto_id) from stock_units where stock_item_id=x.stock_id and status='available')<>2 or
+  (select quantity from warehouse_stock where id=x.stock_id) is distinct from 2 or
+  (select quantity_received from purchase_order_items where id=x.poi_id) is distinct from 2 then raise exception 'Verificare giacenza e lotti'; end if;
+ begin
+  perform public.magazzino_matricole_documento(gen_random_uuid(),'assegna_lotto',dati,null,null);
+  raise exception 'Operazione tra aziende consentita';
+ exception when insufficient_privilege then null;
+ end;
+end $$;
+rollback to prima;
+reset role;
+insert into private.programmazione_opzioni(company_id,disponibile,attiva,origine,vista)
+ values('d2000000-0000-4000-a000-000000000002',true,true,'manuale','lavagna');
+insert into public.hr_profili(id,company_id,nome,cognome,attivo,user_id)
+ values('00000000-0000-4000-a000-000000000031','d2000000-0000-4000-a000-000000000002','Utente','Prova',true,'80000000-0000-4000-a000-000000000001');
+set local role authenticated;
+do $$
+declare cid uuid:='d2000000-0000-4000-a000-000000000002';
+ x record; giorno date:=current_date+3; turni jsonb; verifica jsonb; stato jsonb; esito jsonb;
+begin
+ select * into x from qa_ids;
+ turni:=jsonb_build_array(jsonb_build_object('giorno',giorno,'parziale',false,'interventi',
+  jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'tipo','commessa','orderId',x.order_id,'titolo','Lavori',
+   'persone','["00000000-0000-4000-a000-000000000031"]'::jsonb,'mezzi','[]'::jsonb,'esterni','[]'::jsonb,
+   'inizio','08:00','fine','12:00','richiede','[]'::jsonb))));
+ stato:=public.programmazione_leggi(cid,giorno);
+ if stato->>'completa' is distinct from 'true' or stato->>'stato' is distinct from 'bozza' or stato->>'versione' is distinct from '0' then raise exception 'Anteprima prima giornata non disponibile'; end if;
+ verifica:=public.programmazione_verifica_giorni(cid,turni);
+ if verifica->'problemi' is distinct from '[]'::jsonb then raise exception 'Programma non valido %',verifica; end if;
+ esito:=public.programmazione_salva_giorni(cid,turni,verifica->'versioni',gen_random_uuid());
+ stato:=public.programmazione_lettura_operativa(cid,giorno);
+ if stato->>'versione' is distinct from '1' or stato->>'stato' is distinct from 'bozza' then raise exception 'Bozza non salvata'; end if;
+ turni:=jsonb_set(turni,'{0,interventi}',stato->'interventi');
+ turni:=jsonb_set(turni,'{0,interventi,0,inizio}','"09:00"');
+ verifica:=public.programmazione_verifica_giorni(cid,turni);
+ esito:=public.programmazione_salva_giorni(cid,turni,verifica->'versioni',gen_random_uuid());
+ begin
+  perform public.programmazione_pubblica_operativa(cid,giorno,1);
+  raise exception 'Pubblicata versione superata';
+ exception when sqlstate 'PT409' then null;
+ end;
+ esito:=public.programmazione_pubblica_operativa(cid,giorno,2);
+ stato:=public.programmazione_lettura_operativa(cid,giorno);
+ if stato->>'stato' is distinct from 'pubblicata' or stato#>>'{interventi,0,inizio}' is distinct from '09:00' then raise exception 'Pubblicazione errata'; end if;
+ if (esito->>'avvisati')::int is distinct from 1 then raise exception 'Avviso di prova mancante'; end if;
+end $$;
 rollback;

@@ -11,8 +11,8 @@ import {
 } from "./acquisti.ts";
 
 const serialeLog = { type: "string", minLength: 1, maxLength: 160 };
-const matricoleLog = { type: "array", items: serialeLog, maxItems: 100 };
-function validaSerialiLog(input: unknown) {
+export const matricoleLog = { type: "array", items: serialeLog, maxItems: 100 };
+export function validaSerialiLog(input: unknown) {
   const numeri = input as string[];
   if (
     new Set(numeri.map((n) => n.trim().toUpperCase())).size !== numeri.length ||
@@ -142,7 +142,7 @@ export const LOGISTICA_MCP: ToolDef[] = [
     handler: async (_, ctx, a) => {
       const { data, error } = await clienteUtente(ctx).from("stock_units")
         .select(
-          "id,stock_item_id,serial_number,status,warehouse_id,warranty_expires_at",
+          "id,stock_item_id,serial_number,status,warehouse_id,warranty_expires_at,lotto_id",
         ).eq("company_id", ctx.company_id!).eq("serial_number", a.matricola)
         .limit(101);
       if (error || !data) throw new ToolError("Matricola non verificabile.");
@@ -154,6 +154,7 @@ export const LOGISTICA_MCP: ToolDef[] = [
             serial_number,
             status,
             warehouse_id,
+            lotto_id,
             warranty_expires_at,
           },
         ) => ({
@@ -162,6 +163,7 @@ export const LOGISTICA_MCP: ToolDef[] = [
           serial_number,
           status,
           warehouse_id,
+          lotto_id,
           warranty_expires_at,
         })),
         troncato: data.length > 100,

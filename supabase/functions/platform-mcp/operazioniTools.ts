@@ -1,3 +1,5 @@
+import { TURNI_MCP } from "./turni.ts";
+import { MATRICOLE_MCP } from "./matricole.ts";
 import { LOGISTICA_MCP } from "./logistica.ts";
 import { ACQUISTI_MCP, quoteDocumentoAcq, residuoDocumentoAcq } from "./acquisti.ts";
 import { clienteUtente } from "./aziendaTools.ts";
@@ -48,6 +50,8 @@ async function leggiGara(ctx: KeyCtx, id: unknown) {
 
 export const OPERAZIONI_TOOLS: ToolDef[] = [
   ...LOGISTICA_MCP,
+  ...MATRICOLE_MCP,
+  ...TURNI_MCP,
   ...ACQUISTI_MCP,
   {
     name: "pianifica_ricontatto_opportunita",

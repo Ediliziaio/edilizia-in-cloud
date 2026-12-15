@@ -20,7 +20,7 @@ const COMPANY = "10000000-0000-4000-8000-000000000001";
 const ACTOR = "20000000-0000-4000-8000-000000000002";
 const ENTITY = "30000000-0000-4000-8000-000000000003";
 const REQUEST = "40000000-0000-4000-8000-000000000004";
-const source = ["protocol.ts", "permessiStrumenti.ts", "lib.ts", "silvioTools.ts", "aziendaTools.ts", "acquisti.ts", "logistica.ts", "operazioniTools.ts", "revisionePreventivo.ts", "originaleFirmato.ts", "lavori.ts", "pdfChat.ts", "emailPreventivo.ts", "commessaIntervento.ts", "modelliTools.ts", "platformTools.ts", "assistenzaTools.ts", "automazioniTools.ts", "crmAvanzatoTools.ts", "marketingVenditaTools.ts", "index.ts"].map(file =>
+const source = ["protocol.ts", "permessiStrumenti.ts", "lib.ts", "silvioTools.ts", "aziendaTools.ts", "acquisti.ts", "logistica.ts", "matricole.ts", "turni.ts", "operazioniTools.ts", "revisionePreventivo.ts", "originaleFirmato.ts", "lavori.ts", "pdfChat.ts", "emailPreventivo.ts", "commessaIntervento.ts", "modelliTools.ts", "platformTools.ts", "assistenzaTools.ts", "automazioniTools.ts", "crmAvanzatoTools.ts", "marketingVenditaTools.ts", "index.ts"].map(file =>
   readFileSync(resolve("supabase/functions/platform-mcp", file), "utf8")
     .replace(/^import\s[\s\S]*?from\s+["'][^"']+["'];\s*/gm, "")
     .replace(/\bexport\s+/g, "")
@@ -75,7 +75,7 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
       return query;
     },
     rpc(name:string,args:Record<string,any>) {
-      if(name==="programmazione_calendario")return {setHeader:(k:string,v:string)=>admin.risultatoRpc(name,{...args,[k]:v})};
+      if(name.startsWith("programmazione_"))return {setHeader:(k:string,v:string)=>admin.risultatoRpc(name,{...args,[k]:v})};
       if(name==="acquisti_materiali_da_ordinare") return admin.from("validati").eq("company_id",args.p_company);
       if(name==="resolve_company_feature") return {maybeSingle:async()=>({data:{access_level:"enabled"},error:null})};
       return admin.risultatoRpc(name,args);
@@ -83,12 +83,21 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
     async risultatoRpc(name: string, args: Record<string, any>): Promise<{ data: any; error: { message: string } | null }> {
       calls.push({ name, args });
       if (name === "puo_approvare_post_social") return {data:!!rows.approvatori?.length,error:null};
+      if(["programmazione_leggi","programmazione_lettura_operativa"].includes(name))return {data:rows.turni[0],error:null};
+      if(name==="programmazione_verifica_giorni")return {data:{versioni:{[args.p_giornate[0].giorno]:rows.turni[0].versione},problemi:rows.problemi??[]},error:null};
+      if(name==="programmazione_salva_giorni")return {data:{versioni:{[args.p_giornate[0].giorno]:rows.turni[0].versione+1}},error:null};
+      if(name==="programmazione_pubblica_operativa")return {data:{accessi:1,avvisati:1,senza_app:0},error:null};
       if(name==="programmazione_calendario")return {data:rows.programmazione??[],error:null};
       if(name==="fattura_ddt_riepilogo")return {data:{manuale:true,costo:{privato:true}},error:null};
       if(name==="fattura_ricezione_note_candidati")return {data:{unita_da_verificare:false,candidati:rows.note},error:null};
       if(name==="fattura_rettifica_ricezione_autonoma")return {data:{rettifica_id:REQUEST,quota_id:args.p_quota,ricezione_id:ACTOR,quantita:args.p_quantita},error:null};
       if(name==="ricezione_autonoma_candidati_ddt")return {data:{candidati:rows.tardivi},error:null};
       if(name==="ricezione_autonoma_collega_ddt")return {data:{collegamento_id:REQUEST,quantita:args.p_quantita},error:null};
+      if(name==="magazzino_matricole_documento"){
+        const base={...args.p_dati,quantita:args.p_dati.matricole.length};
+        const ok=args.p_azione==="ricevi_ddt"?{ricezione_id:ENTITY,collegamento_id:ACTOR}:{lotto_id:ENTITY};
+        return {data:args.p_request?{...base,...ok}:{...base,versione:rows.versioni?.[0]??"v1"},error:null};
+      }
       if(name==="warehouse_return_candidates_v2")return {data:rows.rientri??[],error:null};
       if(name==="warehouse_return_material_v2")return {data:{quantita:args.p_quantity,avanzano:1,valore_stornato:200},error:null};
       if(name==="fattura_ricezioni_autonome_candidati")return {data:rows.pagine?.[0],error:null};
@@ -589,7 +598,7 @@ describe("Assistenti personali e modelli", () => {
   it("oscura la logistica limitata e le azioni senza sessione operativa",async()=>{
     for(const extra of [{only_my_warehouse:true},{only_assigned:true},{can_view_warehouse:false}]){
       const tools=await elenco(server({staff:{...logStaff,...extra}}));
-      for(const name of ["ddt_per_ricezioni_oda","collega_ddt_ricezione","note_credito_per_ricezione","rettifica_quota_ricezione","righe_fattura_fornitore","anteprima_reso_fornitore","conferma_reso_fornitore","cerca_matricola","materiali_restituibili_commessa","registra_rientro_commessa","ricezioni_per_fattura","collega_fattura_ricezione","anteprima_matricole_oda","ricevi_matricole_oda"]) expect(tools).not.toContain(name);
+      for(const name of ["lotti_magazzino","matricole_lotto","anteprima_ricevi_matricole_ddt","ricevi_matricole_ddt","anteprima_crea_lotto_matricole","crea_lotto_matricole","anteprima_assegna_matricole_lotto","assegna_matricole_lotto","ddt_per_ricezioni_oda","collega_ddt_ricezione","note_credito_per_ricezione","rettifica_quota_ricezione","righe_fattura_fornitore","anteprima_reso_fornitore","conferma_reso_fornitore","cerca_matricola","materiali_restituibili_commessa","registra_rientro_commessa","ricezioni_per_fattura","collega_fattura_ricezione","anteprima_matricole_oda","ricevi_matricole_oda"]) expect(tools).not.toContain(name);
     }
     for(const extra of [{can_view_costs:false},{can_view_billing:false},{can_view_order_amounts:false}]){
       const tools=await elenco(server({staff:{...logStaff,...extra}}));
@@ -597,7 +606,7 @@ describe("Assistenti personali e modelli", () => {
       expect(tools).not.toContain("collega_fattura_ricezione");
     }
     const p=await elenco(server({staff:logStaff,livello:"proponi"}));
-    for(const name of ["collega_ddt_ricezione","rettifica_quota_ricezione","conferma_reso_fornitore","ricevi_matricole_oda","registra_rientro_commessa","collega_fattura_ricezione"])expect(p).not.toContain(name);
+    for(const name of ["ricevi_matricole_ddt","crea_lotto_matricole","assegna_matricole_lotto","collega_ddt_ricezione","rettifica_quota_ricezione","conferma_reso_fornitore","ricevi_matricole_oda","registra_rientro_commessa","collega_fattura_ricezione"])expect(p).not.toContain(name);
   });
   it("cerca la matricola esatta della sola azienda senza costi né note",async()=>{
     const s=server({staff:{can_view_warehouse:true}});
@@ -807,6 +816,115 @@ describe("Assistenti personali e modelli", () => {
     expect(await run(args)).toEqual(ok);
     expect(s.calls.filter(c=>c.name==="ricezione_autonoma_collega_ddt").map(c=>c.args)).toMatchObject([{p_quantita:2,p_residuo_ddt:2,p_residuo_ricezione:3}]);
     expect(s.calls.some(c=>c.name==="ddt_conferma_consegna")).toBe(false);
+  });
+  it("ricostruisce i soli riferimenti aziendali consentiti della matricola",async()=>{
+    const s=server({staff:accessoAcquisti});
+    s.rows.stock_units=[{company_id:COMPANY,id:ACTOR,serial_number:"P1",purchase_ddt_ricezione_id:ENTITY,lotto_id:REQUEST,reserved_order_id:ENTITY,delivered_to_order_id:REQUEST,purchase_price:123}];
+    s.rows.ddt_ricezione=[{company_id:COMPANY,id:ENTITY,numero_ddt:"B1",note:"privato"}];
+    s.rows.stock_lotti=[{company_id:COMPANY,id:REQUEST,codice_lotto:"L1"}];
+    s.rows.orders=[{company_id:COMPANY,id:ENTITY,order_code:"O1"},{company_id:ACTOR,id:REQUEST,order_code:"privato"}];
+    const info=JSON.parse((await s.call("traccia_matricola",{unita_id:ACTOR})).body.result.content[0].text);
+    expect(info).toMatchObject({matricola:"P1",ddt:{numero:"B1"},lotto:{codice:"L1"},prenotata:{codice:"O1"},consegnata:null});
+    expect(JSON.stringify(info)).not.toContain("privato");
+    expect(info).not.toHaveProperty("purchase_price");
+    s.rows.staff_permissions[0].can_view_orders=false;
+    expect(await elenco(s)).not.toContain("traccia_matricola");
+    expect(await elenco(s)).toContain("cerca_matricola");
+  });
+  it("filtra lotti e matricole per impresa, senza esporre costi o note",async()=>{
+    const s=server({staff:{can_view_warehouse:true}});
+    const a={company_id:COMPANY,id:ACTOR,codice_lotto:"L01",quantita:5,note:"privato"};
+    s.rows.stock_lotti=[a,{...a,id:REQUEST,company_id:ENTITY}];
+    const u={company_id:COMPANY,id:ENTITY,lotto_id:ACTOR,serial_number:"P1",status:"available",purchase_price:222};
+    s.rows.stock_units=[u,{...u,id:REQUEST,company_id:ACTOR}];
+    const list=JSON.parse((await s.call("lotti_magazzino",{codice_lotto:"L01"})).body.result.content[0].text);
+    expect(list.lotti).toEqual([{codice_lotto:"L01",lotto_id:ACTOR,quantita_dichiarata:5}]);
+    const info=JSON.parse((await s.call("matricole_lotto",{lotto_id:ACTOR})).body.result.content[0].text);
+    expect(info.matricole).toEqual([{id:ENTITY,serial_number:"P1",status:"available"}]);
+    expect((await s.call("matricole_lotto",{lotto_id:REQUEST})).body.result.isError).toBe(true);
+    expect(await elenco(s)).not.toContain("crea_lotto_matricole");
+  });
+  it.each([
+    ["ricevi_matricole_ddt","ricevi_ddt",{ddt_id:ACTOR,riga_id:ENTITY,data_ricezione:"2026-01-02"}],
+    ["crea_lotto_matricole","crea_lotto",{articolo_id:ACTOR,codice_lotto:"L01"}],
+    ["assegna_matricole_lotto","assegna_lotto",{articolo_id:ACTOR,lotto_id:ENTITY}]
+  ] as const)("verifica revisione, permessi e replay per %s",async(nome,azione,campi)=>{
+    const s=server({staff:accessoAcquisti});
+    const base={...campi,matricole:["P1","P2"]};
+    const ante=JSON.parse((await s.call("anteprima_"+nome,base)).body.result.content[0].text);
+    expect(ante.quantita).toBe(2);
+    const args={...base,...scrittura,revisione:ante.revisione};
+    const run=async(a:object)=>(await s.call(nome,a)).body.result;
+    for(const matricole of [["P1","P1"],["P1","P3"]]){
+      expect((await run({...args,matricole,request_id:webcrypto.randomUUID()})).isError).toBe(true);
+    }
+    s.rows.versioni=["v2"];
+    expect((await run({...args,request_id:webcrypto.randomUUID()})).isError).toBe(true);
+    s.rows.versioni=["v1"];
+    const ok=await run(args);
+    expect(JSON.parse(ok.content[0].text).quantita).toBe(2);
+    expect(await run(args)).toEqual(ok);
+    const writes=s.calls.filter(c=>c.name==="magazzino_matricole_documento"&&c.args.p_request);
+    expect(writes.map(c=>c.args)).toEqual([{p_company:COMPANY,p_azione:azione,p_dati:base,p_request:REQUEST,p_versione:"v1"}]);
+    s.rows.staff_permissions[0].can_edit_warehouse=false;
+    expect((await run(args)).isError).toBe(true);
+  });
+  const permessiTurni={can_view_calendar:true,can_view_all_team_calendar:true,can_view_operai:true,can_view_orders:true,can_edit_orders:true};
+  function turniServer(){
+    const s=server({staff:permessiTurni});
+    s.rows.orders=[{company_id:COMPANY,id:ENTITY,order_code:"O1"}];
+    s.rows.hr_profili=[{company_id:COMPANY,id:ACTOR,nome:"Ada",cognome:"Prova",attivo:true,email:"privato"}];
+    s.rows.turni=[{esiste:true,stato:"bozza",letturaVerificata:true,versione:1,completa:true,interventi:[{id:REQUEST,orderId:ENTITY,tipo:"commessa",titolo:"Posa",inizio:"09:00",fine:"10:00",persone:[ACTOR],note:"privato",mezzi:[],esterni:[]}]}];
+    return s;
+  }
+  it("crea una bozza con gli addetti selezionati senza pubblicazione automatica",async()=>{
+    const s=turniServer();
+    s.rows.turni=[{esiste:false,stato:"bozza",versione:0,completa:true,interventi:[]}];
+    const base={giorno:"2098-01-03",inizio:"08:00",fine:"12:00",commessa_id:ENTITY,aggiungi:[ACTOR],capo_id:ACTOR};
+    const ante=JSON.parse((await s.call("anteprima_turno_cantiere",base)).body.result.content[0].text);
+    expect(ante.dopo.addetti).toEqual([{profilo_id:ACTOR,nome:"Ada Prova",responsabile:true}]);
+    const args={...base,...scrittura,revisione:ante.revisione};
+    const ok=(await s.call("salva_turno_cantiere",args)).body.result;
+    expect(JSON.parse(ok.content[0].text)).toMatchObject({pubblicata:false,versione:1,intervento_id:ante.dopo.intervento_id});
+    expect((await s.call("salva_turno_cantiere",args)).body.result).toEqual(ok);
+    expect(s.calls.filter(c=>c.name==="programmazione_salva_giorni")).toHaveLength(1);
+    expect(s.calls.some(c=>c.name==="programmazione_pubblica_operativa")).toBe(false);
+  });
+  it("preserva la giornata e blocca modifiche concorrenti, assenze e sovrapposizioni",async()=>{
+    const s=turniServer();
+    const base={giorno:"2098-01-04",inizio:"08:00",fine:"12:00",commessa_id:ENTITY,intervento_id:REQUEST};
+    const altra={...s.rows.turni[0].interventi[0],id:ACTOR,orderId:COMPANY,inizio:"13:00",fine:"14:00"};
+    s.rows.turni[0].interventi.push(altra);
+    const ante=JSON.parse((await s.call("anteprima_turno_cantiere",base)).body.result.content[0].text);
+    expect(JSON.stringify(ante)).not.toContain("privato");
+    const run=async()=>(await s.call("salva_turno_cantiere",{...base,...scrittura,revisione:ante.revisione,request_id:webcrypto.randomUUID()})).body.result;
+    s.rows.turni[0].versione++;
+    expect((await run()).isError).toBe(true);
+    s.rows.turni[0].versione--;
+    s.rows.problemi=[{tipo:"sovrapposizione",bloccante:true},{tipo:"assenza",bloccante:true}];
+    expect((await run()).isError).toBe(true);
+    s.rows.problemi=[];
+    expect(JSON.parse((await run()).content[0].text).versione).toBe(2);
+    expect(s.calls.filter(c=>c.name==="programmazione_salva_giorni").map(c=>c.args.p_giornate[0].interventi)).toEqual([[{...s.rows.turni[0].interventi[0],inizio:"08:00",fine:"12:00",momento:null,capoId:null},altra]]);
+  });
+  it("pubblica solo con invii, avvisi espliciti e versione verificata",async()=>{
+    const s=turniServer(),nome="pubblica_programma_cantieri";
+    expect(await elenco(s)).not.toContain(nome);
+    s.rows.mcp_oauth_grants[0].invii=true;
+    const giorno="2098-01-05";
+    const ante=JSON.parse((await s.call("anteprima_pubblicazione_cantieri",{giorno})).body.result.content[0].text);
+    expect(JSON.stringify(ante)).not.toContain("privato");
+    const args={giorno,revisione:ante.revisione,autorizza_avvisi:true,...scrittura};
+    expect((await s.call(nome,{...args,autorizza_avvisi:false,request_id:webcrypto.randomUUID()})).body.result.isError).toBe(true);
+    const ok=(await s.call(nome,args)).body.result;
+    expect(JSON.parse(ok.content[0].text)).toMatchObject({pubblicata:true,avvisati:1});
+    expect((await s.call(nome,args)).body.result).toEqual(ok);
+    expect(s.calls.filter(c=>c.name==="programmazione_pubblica_operativa")).toHaveLength(1);
+    for(const k of ["can_view_calendar","can_edit_orders","can_view_all_team_calendar","can_view_operai","can_view_orders"]){
+      s.rows.staff_permissions[0][k]=false;
+      expect((await s.call(nome,args)).body.result.isError).toBe(true);
+      s.rows.staff_permissions[0][k]=true;
+    }
   });
   it("sottrae le coperture e salva una sola bozza per il fornitore verificato",async()=>{
     const s=server({staff:accessoAcquisti});
@@ -1031,7 +1149,7 @@ describe("MCP handler offline integration", () => {
     expect(avvio.status).toBe(401);
     expect(avvio.www).toContain('resource_metadata="https://example.test/functions/v1/platform-mcp/.well-known/oauth-protected-resource"');
     const listing = await s.post({ jsonrpc: "2.0", id: 2, method: "tools/list" }, false);
-    expect(listing.body.result.tools).toHaveLength(188); // +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
+    expect(listing.body.result.tools).toHaveLength(202); // +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
     for (const tool of listing.body.result.tools) expect(tool.securitySchemes).toEqual([{ type: "oauth2", scopes: [] }]);
     const unauth = await s.post({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "kpi_azienda" } }, false);
     expect(unauth.status).toBe(401);
