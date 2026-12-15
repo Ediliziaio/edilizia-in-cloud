@@ -24,6 +24,9 @@ vi.mock("@/hooks/useGeneraleContrattoSal", () => ({
   documentoSal: vi.fn(),
 }));
 // Fatture dei SAL (sessione cg-fatture): nessuna fattura ancora, l'utente può fatturare.
+vi.mock("@/hooks/useGeneraleSubappalti", () => ({
+  useSubappaltiGenerale: () => ({ data: undefined as undefined, isError: false }),
+}));
 vi.mock("@/hooks/useGeneraleFatture", () => ({
   useFattureGenerale: () => ({ data: { fatture: [] as unknown[], puoFatturare: true } }),
   useDatiFatturaGenerale: () => ({ data: undefined as undefined, isLoading: true, error: null as null }),
@@ -166,6 +169,38 @@ describe("la scheda del contratto", () => {
 });
 
 describe("il riquadro in Panoramica", () => {
+  it("separa il netto del SAL senza documento dai crediti fatturati e riconcilia le misure", () => {
+    const dati = conContratto();
+    const sal = dati.sal[0];
+    Object.assign(sal, { cumulativo: 919.09, lordo: 919.09, netto: 914.49, ritenuta: 4.60, recupero: 0,
+      voci: [310.04,426.87,182.18].map((importo,i) => ({...sal.voci[0],id:String(i),figliaId:"f"+(i+1),importo})) });
+    m.dati = dati;
+    disegna(<RiquadroContratto riepilogo={riepilogo} totali={{...totali,eseguito:919.09,daIncassare:0}} puoModificare />);
+    expect(screen.getByRole("link",{name:/SAL senza fattura collegata/})).toHaveTextContent(eur(914.49));
+    expect(screen.getByRole("link",{name:/Crediti su fatture/})).toHaveTextContent(eur(0));
+    expect(screen.getByText("Eseguito e SAL coincidono")).toBeVisible();
+    expect(screen.queryByText(/Verifica il dettaglio/)).toBeNull();
+  });
+
+  it("distingue il periodo dal cumulato, raggruppa le voci e ignora la bozza successiva", () => {
+    const dati = conContratto();
+    const primo = dati.sal[0];
+    const voce = primo.voci[0];
+    dati.sal.push({ ...primo, id: "s2", numero: 2, cumulativo: 45815.09, precedente: 44896,
+      lordo: 919.09, netto: 914.49, ritenuta: 4.60, recupero: 0, recuperoPct: 0,
+      voci: [{ ...voce, importo: 44896 }, { ...voce, id: "v2", importo: 900 }, { ...voce, id: "v3", figliaId: null, importo: 19.09 }] },
+      { ...primo, id: "s3", numero: 3, stato: "bozza" });
+    m.dati = dati;
+    disegna(<RiquadroContratto riepilogo={riepilogo} totali={totali} puoModificare />, "/azienda/ordini/g");
+    fireEvent.click(screen.getByText(/SAL n. 2 · Dal lordo/));
+    expect(screen.getByText("Lavori del periodo").nextSibling).toHaveTextContent(eur(919.09));
+    expect(screen.getByText("Netto del periodo").nextSibling).toHaveTextContent(eur(914.49));
+    expect(screen.getByRole("link", { name: /Scuola Rodari/ })).toHaveAttribute("href", "/azienda/ordini/f1");
+    expect(screen.getByText("Totale voci").nextSibling).toHaveTextContent(eur(45815.09));
+    expect(screen.getByText("Voci generali").nextSibling).toHaveTextContent(eur(19.09));
+    expect(screen.queryByText(/Verifica il dettaglio/)).toBeNull();
+  });
+
   it("ritenute, anticipazione, ultimo SAL e scadenze, con il link alla scheda", () => {
     disegna(<RiquadroContratto riepilogo={riepilogo} totali={totali} puoModificare />, "/azienda/ordini/g");
     expect(screen.getByRole("heading", { name: "Contratto e SAL" })).toBeVisible();

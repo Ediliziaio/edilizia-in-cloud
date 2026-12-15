@@ -468,7 +468,11 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
   const piano = pianoPerNumeri(n.piano);
   // Il SAL è del contratto: senza il valore del contratto non c'è né la riga né il residuo.
   const contratto = useDatiContratto(r.generale.id, appalto && dettagliAperti && r.permessi.importi);
-  const aSal = contratto.data && valoreContratto(contratto.data.contratto, contratto.data.atti) ? totaliSal(contratto.data.sal).aSal : null;
+  const valoreAppalto = appalto && r.permessi.importi && contratto.data?.permessi.importi && !contratto.isError
+    ? valoreContratto(contratto.data.contratto, contratto.data.atti)?.aggiornato : null;
+  const aSal = contratto.data && valoreAppalto != null ? totaliSal(contratto.data.sal).aSal : null;
+  const quotaSal = aSal !== null && valoreAppalto && valoreAppalto > 0
+    ? (100 * aSal / valoreAppalto).toLocaleString("it-IT", { maximumFractionDigits: 2 }) + "%" : null;
   const numeri = numeriChiave(r.generale.modello, t, piano, { costiComuni: quote?.totale ?? 0, aSal });
   const di = (id: NumeroChiave["id"]) => numeri.find((x) => x.id === id)?.valore ?? null;
   // Senza un costo registrato il margine sarebbe tutto il ricavo: un numero verde che non dice niente.
@@ -585,7 +589,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
         {r.permessi.importi
           ? mostraValore && <Numero etichetta={nomeValore} valore={euro(r.generale.valore ?? t.assegnato)} nota={notaValore} href={linkUnita} />
           : <Numero etichetta={tr(def.figlia.tante)} valore={String(t.figlie)} />}
-        {mostraAvanzamento && <Numero tipo="avanzamento" etichetta={tr("Avanzamento")} valore={avanzamento === null ? "—" : percento(avanzamento)} nota={avanzamento === null ? tr("Dalle fasi di cantiere") : undefined} />}
+        {mostraAvanzamento && <Numero tipo="avanzamento" etichetta={appalto ? tr("Avanzamento lavori") : tr("Avanzamento")} href={quotaSal ? base + "?scheda=contratto&sezione=sal" : undefined} valore={avanzamento === null ? "—" : percento(avanzamento)} nota={quotaSal ? tr("A SAL") + " · " + quotaSal : avanzamento === null ? tr("Dalle fasi di cantiere") : undefined} />}
         {costruzione ? (
           <>
             {r.permessi.costi && mostraSpeso && <Numero tipo="capitale" etichetta={tr("Speso finora")} valore={euro(speso)} href={linkCosti}
@@ -651,6 +655,23 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
             </div>
           )}
 
+          {appalto && linkPiano && r.permessi.costi && r.permessi.importi && !n.isError && !n.isLoading && n.piano && (
+            <details className="rounded-lg border border-current/20 p-3 text-sm tabular-nums">
+              <summary className="cursor-pointer font-medium">Costi e rischio sul margine · {budgetInBozza || !budgetCompleto ? "Stima provvisoria" : "Stima finale"}</summary>
+              <div className="my-3 grid gap-2 sm:grid-cols-3">
+                <div>Registrati <strong className="block">{euroPreciso(n.piano.confronto.totali.costi.reale)}</strong></div>
+                <div>Da sostenere <strong className="block">{euroPreciso(n.piano.confronto.totali.costi.aFinire)}</strong></div>
+                <div>Stima finale <strong className="block">{euroPreciso(n.piano.confronto.totali.costi.stima)}</strong></div>
+              </div>
+              <p className="text-xs">Margine se aumentano solo i costi residui, a ricavi invariati · IVA esclusa</p>
+              <div className="my-2 flex flex-wrap gap-2">{[0,5,10,20].map(pct => {
+                const tot = n.piano!.confronto.totali;
+                const margine = (Math.round(tot.margine.stima*100)-Math.round(tot.costi.aFinire*pct))/100;
+                return <span key={pct} className="rounded-md bg-white/10 px-2 py-1">{pct ? "+"+pct+"%" : "Base"} · <strong>{euroPreciso(margine)}</strong>{margine < 0 ? " · Perdita" : ""}</span>;
+              })}</div>
+              <Link className="underline" to={base+"?scheda=piano&vista-piano=cassa"}>Simula ritardi negli incassi e fabbisogno di cassa →</Link>
+            </details>
+          )}
           {!appalto && !n.isError && !n.isLoading && linkPiano && r.permessi.costi && r.permessi.importi && n.piano && (
             <Link to={linkPiano} className="block rounded-md border border-current/20 p-3 text-sm hover:underline">
               <strong>Margine a fine operazione · {budgetInBozza ? "Bozza" : "Piano"}</strong>

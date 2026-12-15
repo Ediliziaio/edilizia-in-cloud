@@ -2,6 +2,7 @@
 // Il riquadro del contratto in Panoramica: scadenze vicine, ritenute trattenute e da svincolare,
 // anticipazione da recuperare, ultimo SAL. Silenzioso se la lettura non riesce: la Panoramica
 // non si ferma per un modulo.
+import { ControlloAppalto } from "./ControlloAppalto";
 import { Link, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowRight, FileCheck2, Info } from "lucide-react";
 import { Ciambella } from "@/components/orders/generali/design/Ciambella";
@@ -10,12 +11,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { PropsScheda } from "@/components/orders/generali/tipiScheda";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useDatiContratto } from "@/hooks/useGeneraleContratto";
-import { anticipazione, oggiIso, ritenute, scadenzeContratto, totaliSal, valoreContratto, type DatiContrattoDaiDocumenti } from "@/lib/orders/generali/contratto";
+import { salEmesso, anticipazione, oggiIso, ritenute, scadenzeContratto, totaliSal, valoreContratto, type DatiContrattoDaiDocumenti } from "@/lib/orders/generali/contratto";
 import { cn } from "@/lib/utils";
 import { dataIt, euro } from "./formato";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
-export function RiquadroContratto({ riepilogo }: PropsScheda) {
+export function RiquadroContratto({ riepilogo, totali }: PropsScheda) {
   const tr = useT();
   const { data: dati, isLoading, isError } = useDatiContratto(riepilogo.generale.id, riepilogo.permessi.importi);
   const [parametri, setParametri] = useSearchParams();
@@ -48,7 +49,13 @@ export function RiquadroContratto({ riepilogo }: PropsScheda) {
   const r = ritenute(dati.sal);
   const ant = anticipazione(dati.contratto, dati.sal);
   const scadenze = scadenzeContratto(dati, oggiIso()).slice(0, 3);
-  const ultimo = [...dati.sal].filter((s) => s.stato !== "bozza").sort((a, b) => b.numero - a.numero)[0];
+  const ultimo = [...dati.sal].filter((s) => s.diContratto && salEmesso(s)).sort((a, b) => b.numero - a.numero)[0];
+  const quote = new Map<string | null, number>();
+  for (const voce of ultimo?.voci ?? []) {
+    const id = voce.figliaId ?? null;
+    quote.set(id, (quote.get(id) ?? 0) + Math.round(voce.importo * 100));
+  }
+  const sommaVoci = [...quote.values()].reduce((a, b) => a + b, 0);
   const etichettaSal = ultimo ? (ultimo.al ? tr("Ultimo SAL n. {numero} al {data}", { numero: ultimo.numero, data: dataIt(ultimo.al) }) : tr("Ultimo SAL n. {numero}", { numero: ultimo.numero })) : tr("Nessun SAL emesso");
   const grafico = composizioneSal(valore.aggiornato, t.aSal);
   const apriGrafico = (id: string) => { const p = new URLSearchParams(parametri); p.set("scheda", "contratto"); if (id === "sal") { p.set("sezione", "sal"); p.set("stato-sal", "emessi"); } else { p.delete("sezione"); p.delete("stato-sal"); } setParametri(p); };
@@ -93,6 +100,34 @@ export function RiquadroContratto({ riepilogo }: PropsScheda) {
         </div>
       </dl>
       </div>
+      {!telefono && <ControlloAppalto riepilogo={riepilogo} totali={totali} sal={dati.sal} valore={valore.aggiornato} aSal={t.aSal} />}
+      {ultimo && <details className="mx-4 mb-3 rounded-lg border bg-muted/20 text-sm">
+        <summary className="cursor-pointer px-3 py-2 font-medium">
+          SAL n. {ultimo.numero} · Dal lordo al netto · {euro(ultimo.netto)}
+        </summary>
+        <div className="space-y-3 border-t p-3">
+          <dl className="grid grid-cols-2 gap-3 tabular-nums lg:grid-cols-4">
+            <div><dt className="text-xs text-muted-foreground">Lavori del periodo</dt><dd>{euro(ultimo.lordo)}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Ritenuta</dt><dd>{euro(-ultimo.ritenuta)}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Recupero anticipo</dt><dd>{euro(-ultimo.recupero)}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Netto del periodo</dt><dd className="font-semibold">{euro(ultimo.netto)}</dd></div>
+          </dl>
+          {quote.size > 0 && <table className="w-full text-xs tabular-nums">
+            <caption className="pb-2 text-left font-medium">Lavori cumulati fino al SAL n. {ultimo.numero}</caption>
+            <thead><tr><th className="text-left">Lavoro</th><th className="text-right">Importo</th></tr></thead>
+            <tbody>{Array.from(quote, ([id, cent]) => {
+              const f = riepilogo.figlie.find(x => x.id === id);
+              return <tr className="border-t" key={id ?? "generale"}>
+                <td className="py-2">{f ? <Link className="text-primary hover:underline" to={`/azienda/ordini/${f.id}`}>{f.codice} · {f.nome}</Link> : id ? "Lavoro non disponibile" : "Voci generali"}</td>
+                <td className="text-right">{euro(cent / 100)}</td></tr>;
+            })}</tbody>
+            <tfoot><tr className="border-t font-semibold"><td>Totale voci</td><td className="text-right">{euro(sommaVoci / 100)}</td></tr></tfoot>
+          </table>}
+          {quote.size > 0 && sommaVoci !== Math.round(ultimo.cumulativo * 100) &&
+            <p role="status" className="text-amber-700">Verifica il dettaglio. Il cumulato del SAL è {euro(ultimo.cumulativo)}.</p>}
+          {!telefono && <Link className="inline-flex items-center gap-1 text-primary" to={link("sal")}>Verifica SAL e fatturazione <ArrowRight className="size-4" /></Link>}
+        </div>
+      </details>}
       {grafico?.oltre && <p role="status" className="px-5 pb-3 text-sm text-destructive">{tr("Il valore a SAL supera il contratto: verifica gli atti aggiuntivi.")}</p>}
       {!telefono && <div className="generale-panel-footer"><button type="button" onClick={() => apriGrafico("sal")}>{tr("Apri SAL emessi")} <ArrowRight aria-hidden="true" /></button><button type="button" onClick={() => apriGrafico("residuo")}>{tr("Valore e residuo del contratto")} <ArrowRight aria-hidden="true" /></button></div>}
       {(dati.contratto?.cig || dati.contratto?.cup || dati.contratto?.splitPayment) && <footer className="generale-panel-footer">
