@@ -90,8 +90,8 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
     queryKey: ["pagamenti-segnati-da-sistemare", companyId],
     enabled: !!companyId,
     staleTime: 60_000,
-    queryFn: async () =>
-      ((await chiamata("pagamenti_segnati_da_sistemare", { p_company: companyId })) ??
+    queryFn: async ({ signal }) =>
+      ((await chiamata("pagamenti_segnati_da_sistemare", { p_company: companyId }, signal)) ??
         []) as RigaDaSistemare[],
   });
   // I movimenti candidati sono un di più: se la chiamata fallisce, l'elenco funziona lo stesso.
@@ -100,8 +100,8 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
     enabled: !!companyId && (elenco.data?.length ?? 0) > 0,
     staleTime: 60_000,
     retry: false,
-    queryFn: async () =>
-      ((await chiamata("pagamenti_segnati_movimenti_candidati", { p_company: companyId })) ??
+    queryFn: async ({ signal }) =>
+      ((await chiamata("pagamenti_segnati_movimenti_candidati", { p_company: companyId }, signal)) ??
         []) as MovimentoCandidato[],
   });
 
@@ -110,8 +110,8 @@ export function PagamentiSegnatiDaSistemare({ companyId }: { companyId?: string 
     enabled: !!companyId && (elenco.data?.length ?? 0) > 0,
     staleTime: 60_000,
     retry: false,
-    queryFn: async () =>
-      ((await chiamata("pagamenti_segnati_dettagli", { p_company: companyId })) ?? []) as DettaglioFattura[],
+    queryFn: async ({ signal }) =>
+      ((await chiamata("pagamenti_segnati_dettagli", { p_company: companyId }, signal)) ?? []) as DettaglioFattura[],
   });
 
   const righe = useMemo(

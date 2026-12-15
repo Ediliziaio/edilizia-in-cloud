@@ -39,8 +39,8 @@ export function useImposte(anno: number, attivo = true) {
   return useQuery({
     queryKey: ["cg", "imposte", anno, "reconciled-v1", companyId] as const,
     enabled: !!companyId && attivo,
-    queryFn: async (): Promise<ImposteResult> => {
-            const { data, error } = await cgRpc("cg_get_imposte_dettaglio_safe", { p_anno: anno });
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<ImposteResult> => {
+            const { data, error } = await cgRpc("cg_get_imposte_dettaglio_safe", { p_anno: anno }, signal);
       if (error) throw error;
       return data as unknown as ImposteResult;
     },

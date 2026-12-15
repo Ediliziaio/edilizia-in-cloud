@@ -415,8 +415,8 @@ export function useOpportunityTags(pipelineId: string | null, enabled: boolean) 
 
   return useQuery({
     queryKey: queryKeys.opportunities.etichette(companyId, pipelineId),
-    queryFn: async () => {
-      const { data, error } = await (supabase as any).rpc("opportunita_etichette", { p_pipeline: pipelineId });
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.rpc("opportunita_etichette" as never, { p_pipeline: pipelineId } as never).abortSignal(signal);
       if (error) throw error;
       return Array.isArray(data) ? (data as string[]) : [];
     },

@@ -1,3 +1,4 @@
+import { Prestazioni } from "@/components/admin/platform-health/Prestazioni";
 import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -8,7 +9,7 @@ import { AdminHeroHeader } from "@/components/admin/AdminHeroHeader";
 import { AdminHubTabs } from "@/components/admin/AdminHubTabs";
 import { RenderAiChiavi } from "@/components/admin/RenderAiChiavi";
 import { ErroriRecenti, FunzioniMisurate, JobPianificati } from "@/components/admin/platform-health/HealthLists";
-import { dataSalute, formattaPercentuale, latenzaSalute, segnalazioniKey, statoJob, type Salute } from "@/components/admin/platform-health/data";
+import { dataSalute, formattaPercentuale, latenzaSalute, prestazioniKey, segnalazioniKey, statoJob, type Salute } from "@/components/admin/platform-health/data";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,6 +23,7 @@ const sezioni = [
   { id: "segnalazioni", label: "Segnalazioni", icon: AlertTriangle },
   { id: "job", label: "Job", icon: Clock },
   { id: "funzioni", label: "Funzioni", icon: Gauge },
+  { id: "prestazioni", label: "Prestazioni", icon: Gauge },
   { id: "diagnostica", label: "Diagnostica AI", icon: KeyRound },
 ] as const;
 type Sezione = typeof sezioni[number]["id"];
@@ -198,7 +200,8 @@ export default function PlatformHealthPage() {
     refetchInterval: 120_000,
   });
   const fetchingSegnalazioni = useIsFetching({ queryKey: segnalazioniKey });
-  const isUpdating = isFetching || fetchingSegnalazioni > 0;
+  const fetchingPrestazioni = useIsFetching({ queryKey: prestazioniKey });
+  const isUpdating = fetchingPrestazioni > 0 || isFetching || fetchingSegnalazioni > 0;
   const tab = sezioni.find((section) => section.id === params.get("tab"))?.id ?? "panoramica";
 
   function vai(sezione: Sezione, filtro?: string) {
@@ -214,6 +217,7 @@ export default function PlatformHealthPage() {
 
   function aggiorna() {
     void refetch();
+    void queryClient.invalidateQueries({ queryKey: prestazioniKey });
     void queryClient.invalidateQueries({ queryKey: segnalazioniKey });
   }
 
@@ -241,9 +245,10 @@ export default function PlatformHealthPage() {
       )}
 
       <section role="tabpanel" id={"hub-panel-" + tab} aria-labelledby={"hub-tab-" + tab}>
-        {tab !== "segnalazioni" && tab !== "diagnostica" && isLoading && (
+        {tab !== "segnalazioni" && tab !== "diagnostica" && tab !== "prestazioni" && isLoading && (
           <div role="status" aria-label="Caricamento della salute della piattaforma" className="space-y-3"><Skeleton className="h-36 w-full" /><Skeleton className="h-24 w-full" /></div>
         )}
+        {tab === "prestazioni" && <Prestazioni />}
         {tab === "panoramica" && data && <Panoramica salute={data} vai={vai} />}
         {tab === "segnalazioni" && <ErroriRecenti />}
         {tab === "job" && data && <JobPianificati key={params.get("filtro")} job={data.job} jobFalliti={data.job_falliti}

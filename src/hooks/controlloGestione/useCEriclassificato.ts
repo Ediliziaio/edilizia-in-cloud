@@ -76,10 +76,10 @@ function opzioniAnno(companyId: ReturnType<typeof useEffectiveCompanyId>, anno: 
   return {
     queryKey: [...queryKeys.controlloGestione.ce(anno, meseDa, meseA), "reconciled-v1", companyId],
     enabled: !!companyId,
-    queryFn: async (): Promise<CEriclassificato> => {
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<CEriclassificato> => {
       const { data, error } = await cgRpc<CEriclassificato>(
         "cg_get_ce_safe",
-        { p_anno: anno, p_mese_da: meseDa, p_mese_a: meseA },
+        { p_anno: anno, p_mese_da: meseDa, p_mese_a: meseA }, signal
       );
       if (error) throw error;
       if (!Array.isArray(data?.voci)) throw new Error("Conto economico non disponibile.");
@@ -129,10 +129,10 @@ export function useRicaviProvenienza(anno: number, meseDa = 1, meseA = 12, attiv
   return useQuery({
     queryKey: ["cg", "ricavi-provenienza", anno, meseDa, meseA, companyId],
     enabled: !!companyId && attivo,
-    queryFn: async (): Promise<RicaviProvenienza | null> => {
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<RicaviProvenienza | null> => {
       const { data, error } = await cgRpc<RicaviProvenienza>("cg_ricavi_provenienza", {
         p_anno: anno, p_mese_da: meseDa, p_mese_a: meseA,
-      });
+      }, signal);
       // Non è un dato che vale un errore in pagina: è una nota a margine.
       if (error) return null;
       return data ?? null;
@@ -146,8 +146,8 @@ export function useBEP(anno: number, attivo = true) {
   return useQuery({
     queryKey: [...queryKeys.controlloGestione.bep(anno), "reconciled-v1", companyId],
     enabled: !!companyId && attivo,
-    queryFn: async (): Promise<BEPResult> => {
-      const { data, error } = await cgRpc<BEPResult>("cg_get_bep_safe", { p_anno: anno });
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<BEPResult> => {
+      const { data, error } = await cgRpc<BEPResult>("cg_get_bep_safe", { p_anno: anno }, signal);
       if (error) throw error;
       if (!data || Number(data.anno) !== anno) throw new Error("Pareggio non disponibile.");
       return data;
@@ -162,8 +162,8 @@ export function useCEMensile(anno: number, attivo = true) {
   return useQuery({
     queryKey: [...queryKeys.controlloGestione.mens(anno), "reconciled-v1", companyId],
     enabled: !!companyId && attivo,
-    queryFn: async (): Promise<CEMensileRow[]> => {
-      const { data, error } = await cgRpc<CEMensileRow[]>("cg_get_ce_mensile", { p_anno: anno });
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<CEMensileRow[]> => {
+      const { data, error } = await cgRpc<CEMensileRow[]>("cg_get_ce_mensile", { p_anno: anno }, signal);
       if (error) throw error;
       return data ?? [];
     },
@@ -189,10 +189,10 @@ export function useCEMensileDettaglio(anno: number) {
   return useQuery({
     queryKey: ["cg", "ce-mensile-dettaglio", anno, "reconciled-v1", companyId],
     enabled: !!companyId,
-    queryFn: async (): Promise<CEMensileDettaglioResult> => {
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<CEMensileDettaglioResult> => {
       const { data, error } = await cgRpc<CEMensileDettaglioResult>(
         "cg_get_ce_mensile_dettaglio",
-        { p_anno: anno },
+        { p_anno: anno }, signal
       );
       if (error) throw error;
       return data as CEMensileDettaglioResult;

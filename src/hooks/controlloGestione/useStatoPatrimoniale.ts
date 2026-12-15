@@ -68,8 +68,8 @@ function opzioniAnno(companyId: ReturnType<typeof useEffectiveCompanyId>, anno: 
   return {
     queryKey: [...queryKeys.controlloGestione.sp(anno), "reconciled-v1", companyId],
     enabled: !!companyId,
-    queryFn: async (): Promise<SPResult> => {
-      const { data, error } = await cgRpc<SPResult>("cg_get_sp_safe", { p_anno: anno });
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<SPResult> => {
+      const { data, error } = await cgRpc<SPResult>("cg_get_sp_safe", { p_anno: anno }, signal);
       if (error) throw error;
       if (!data?.attivo || !data.passivo || !data.quadratura) throw new Error("Stato patrimoniale non disponibile.");
       if (data.meta?.company_id && data.meta.company_id !== companyId)
@@ -121,8 +121,8 @@ export function useRating(anno: number, attivo = true) {
   return useQuery({
     queryKey: [...queryKeys.controlloGestione.rating(anno), "reconciled-v1", companyId],
     enabled: attivo && !!companyId,
-    queryFn: async (): Promise<RatingResult> => {
-      const { data, error } = await cgRpc<RatingResult>("cg_get_rating_safe", { p_anno: anno });
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<RatingResult> => {
+      const { data, error } = await cgRpc<RatingResult>("cg_get_rating_safe", { p_anno: anno }, signal);
       if (error) throw error;
       if (!data) throw new Error("Rating non disponibile.");
       return data;

@@ -1493,8 +1493,8 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     enabled: !!effectiveCompany?.id && leggiFissi,
     staleTime: 5 * 60_000,
     meta: { silent: true },
-    queryFn: async () => {
-      const { data, error } = await cgRpc<BEPResult>("cg_get_bep_safe", { p_anno: currentYear });
+    queryFn: async ({ signal }) => {
+      const { data, error } = await cgRpc<BEPResult>("cg_get_bep_safe", { p_anno: currentYear }, signal);
       if (error) throw error;
       return data as BEPResult;
     },
