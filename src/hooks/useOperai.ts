@@ -494,6 +494,8 @@ export interface CostoPersona {
   costo_orario: number | null;
   costo_orario_scritto: number | null;
   stipendio_lordo: number | null;
+  /** Netto in busta di un mese, solo informativo: non entra nel costo. Null = non indicato. */
+  stipendio_netto?: number | null;
   ore_mese: number | null;
   /** INPS scritto sulla persona; null = vale quello del tipo. */
   contributi_percento: number | null;
@@ -530,6 +532,35 @@ export function useCostoPersona(profiloId: string | undefined) {
   return { ...query, data: canRead ? query.data : undefined };
 }
 
+export interface PersonaSenzaCosto {
+  profilo_id: string;
+  nome: string | null;
+  cognome: string | null;
+  mansione: string | null;
+  stipendio_lordo: number | null;
+  ore_mese: number | null;
+}
+
+export const chiavePersoneSenzaCosto = (companyId: string | null) => ["personale", "senza-costo", companyId] as const;
+
+/** Le persone attive senza costo orario: la definizione e i permessi li tiene il database. */
+export function usePersoneSenzaCosto() {
+  const companyId = useEffectiveCompanyId();
+  const permissions = usePermissions();
+  const canRead = permissions.canViewPersone && permissions.canViewCosts && !permissions.isLoading;
+  const query = useQuery({
+    queryKey: chiavePersoneSenzaCosto(companyId),
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("personale_senza_costo", { p_company_id: companyId! });
+      if (error) throw error;
+      return (data ?? []) as PersonaSenzaCosto[];
+    },
+    enabled: !!companyId && canRead,
+    staleTime: 30_000,
+  });
+  return { ...query, data: canRead ? query.data : undefined };
+}
+
 export function useSalvaCostoPersona(profiloId: string) {
   const qc = useQueryClient();
   const companyId = useEffectiveCompanyId();
@@ -552,7 +583,7 @@ export function useSalvaCostoPersona(profiloId: string) {
       if (readError) throw new Error("Salvataggio inviato, ma la conferma non è disponibile. Ricarica il costo prima di riprovare.");
       const saved = response as unknown as CostoPersona | null;
       if (!saved?.ha_scheda_costo) throw new Error("Costo non confermato: ricarica la scheda.");
-      const fields = { costo_orario: "costo_orario_scritto", stipendio_lordo: "stipendio_lordo", ore_mese: "ore_mese", contributi_percento: "contributi_percento" } as const;
+      const fields = { costo_orario: "costo_orario_scritto", stipendio_lordo: "stipendio_lordo", ore_mese: "ore_mese", contributi_percento: "contributi_percento", netto_mese: "stipendio_netto" } as const;
       for (const key of Object.keys(dati) as (keyof HrCostSaveDraft)[]) {
         if (key === "decorrenza") continue;
         const expected = dati[key] ? parseHrCostAmount(dati[key]!) : null;
@@ -560,13 +591,15 @@ export function useSalvaCostoPersona(profiloId: string) {
         if (!Object.prototype.hasOwnProperty.call(saved, fields[key])) throw new Error("Conferma incompleta: ricarica il costo prima di riprovare.");
         // Costo orario a zero o vuoto, e INPS vuoto (vale quello del tipo): si rilegge vuoto.
         const clearedRate = (key === "costo_orario" && (expected == null || expected === 0))
-          || (key === "contributi_percento" && expected == null);
+          || (key === "contributi_percento" && expected == null)
+          || (key === "netto_mese" && !expected);
         if (clearedRate ? actual != null : Number(actual) !== expected || actual == null) throw new Error("Il costo riletto non corrisponde ai dati inviati: verifica la scheda prima di riprovare.");
       }
       return { saved, companyId, profiloId };
     },
     onSuccess: ({ saved, companyId: savedCompany, profiloId: savedProfile }) => {
       qc.setQueryData(["personale", "costo", savedProfile, savedCompany], saved);
+      qc.invalidateQueries({ queryKey: chiavePersoneSenzaCosto(savedCompany) });
       qc.invalidateQueries({ predicate: ({ queryKey: k }) =>
         (k[0] === "employees_active" && k[1] === savedCompany) ||
         (k[0] === "assignment-hourly-cost" && k[1] === savedCompany) ||

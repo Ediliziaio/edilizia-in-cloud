@@ -92,3 +92,18 @@ describe("Tariffa HR: permessi, conferma e cache delle commesse", () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 });
+
+describe("Tariffa HR: netto mensile", () => {
+  const risposta = () => mocks.rpc.mockImplementation((name: string) => Promise.resolve({ data: name === "personale_costo" ? { ...stored, stipendio_netto: 1600 } : null, error: null }));
+  it("salva il netto e lo conferma rileggendolo", async () => {
+    risposta();
+    const { result } = saveMount();
+    await act(() => result.current.mutateAsync({ netto_mese: "1.600" }));
+    expect(mocks.rpc).toHaveBeenNthCalledWith(1, "personale_salva_costo", { p_profilo_id: "h", p_dati: { netto_mese: "1600" } });
+  });
+  it("se il netto riletto è diverso non conferma", async () => {
+    risposta();
+    const { result } = saveMount();
+    await expect(result.current.mutateAsync({ netto_mese: "1700" })).rejects.toThrow("non corrisponde");
+  });
+});

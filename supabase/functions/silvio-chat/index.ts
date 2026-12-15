@@ -501,7 +501,7 @@ serve(async (req: Request) => {
       // erogava chiamate AI a pagamento senza alcun controllo sul metodo di
       // pagamento — i cap di budget intervenivano solo a costi già sostenuti.
       // Demo company e aziende comped restano esenti (logica nel gate).
-      gateAiPayment(supabaseAdmin, companyId, corsHeaders),
+      gateAiPayment(supabaseAdmin, companyId, corsHeaders, "silvio"),
       verificaCreditoSilvio(supabaseAdmin, companyId),
       supabaseAdmin
         .from("internal_chat_members")

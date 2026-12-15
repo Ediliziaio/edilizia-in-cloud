@@ -97,7 +97,7 @@ export function WalletCard({
           {wallet.blocked && (
             <Badge variant="destructive" className="gap-0.5 text-[10px]">
               <AlertTriangle className="h-2.5 w-2.5" />
-              {t("Bloccato")}
+              {wallet.welcomeAI && freeBalance > 0 ? t("Verifica saldo e limiti dei servizi") : t("Bloccato")}
             </Badge>
           )}
           {!wallet.blocked && lowBalance && (
@@ -129,11 +129,11 @@ export function WalletCard({
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1 text-muted-foreground">
                 <Zap className="h-3 w-3 text-violet-600" />
-                {t("Inclusi nel piano")}
+                {wallet.welcomeAI ? t("Benvenuto AI") : t("Inclusi nel piano")}
               </span>
               <span className="tabular-nums font-medium">{t("{freeBalance} di {freeGranted}", { freeBalance: formatEur(freeBalance), freeGranted: formatEur(freeGranted) })}</span>
             </div>
-            <p className="text-[11px] text-muted-foreground">{t("Si usano per primi e il 1° del mese tornano alla quota del piano: quelli avanzati non si accumulano.")}</p>
+            <p className="text-[11px] text-muted-foreground">{wallet.welcomeAI ? t("Solo per l’AI. Il residuo resta disponibile nel piano Free e non si rinnova.") : t("Si usano per primi e il 1° del mese tornano alla quota del piano: quelli avanzati non si accumulano.")}</p>
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-1 text-muted-foreground">
                 <ArrowUpRight className="h-3 w-3 text-emerald-600" />

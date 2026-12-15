@@ -83,7 +83,7 @@ import type { GalleryLavoroItem } from "@/types/gallery";
 import { useBeforeUnload } from "@/hooks/useBeforeUnload";
 import { FinanziamentoPromoField } from "@/components/preventivi/FinanziamentoPromoField";
 import { buildTettiTemplatePreview, type TettiTemplateModuleId } from "@/lib/moduli-vendita/tettiTemplateModules";
-import { readLocalTemplateImage } from "@/lib/moduli-vendita/localTemplateImage";
+import { fotoPresentazione, readLocalTemplateImage } from "@/lib/moduli-vendita/localTemplateImage";
 import { createFullTettiTemplate } from "@/lib/moduli-vendita/fullTettiModules";
 import { tettiCopyChoices } from "@/lib/moduli-vendita/tettiInterventionCopy";
 import { InterventionTextPicker } from "@/components/preventivi/modules/InterventionTextPicker";
@@ -1329,7 +1329,7 @@ function ImageUploadField({ label, hint, value, companyId, onChange, aspect = "a
       const path = `${companyId}/tetti/template/${crypto.randomUUID()}.${ext}`;
       const { error: upErr } = await supabase.storage
         .from(BUCKET)
-        .upload(path, file, { contentType: file.type, upsert: false });
+        .upload(path, await fotoPresentazione(file), { contentType: file.type, upsert: false });
       if (upErr) {
         toast.error(t("Upload fallito"), { description: upErr.message });
         return;

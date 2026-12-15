@@ -1,3 +1,4 @@
+import { planBlock } from "../_shared/freePlan.ts";
 import { riscontroInvioXml } from "../_shared/riscontroInvioXml.ts";
 import { erroriFatturaRiferimento } from "../_shared/fatturaRiferimento.ts";
 import { validateCodiceFiscale } from "../_shared/italianFiscalValidation.ts";
@@ -103,6 +104,8 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: "Per inviare allo SDI serve il permesso «Fatturazione»." }), { status: 403, headers: getCorsHeaders(req) });
     }
 
+    const blocked = await planBlock(supabase, doc.company_id, "sdi_live");
+    if (blocked) return Response.json(blocked, {status:403, headers:getCorsHeaders(req)});
     // Gate "carta obbligatoria": l'invio della fattura elettronica a SDI ha un costo per documento.
     // In sandbox (collaudo super_admin) l'invio è gratuito → gate saltato.
     if (!isSandbox) {

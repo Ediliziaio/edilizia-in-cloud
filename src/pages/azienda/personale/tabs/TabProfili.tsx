@@ -22,6 +22,7 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { accessoPiattaforma, ETICHETTA_ACCESSO, type EsitoAccesso, type StatoAccesso, type UtenteDiAzienda } from "@/lib/hr/accessoPiattaforma";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { ImportaContrattiDialog } from "./ImportaContrattiDialog";
+import { PersoneSenzaCosto } from "@/components/hr/PersoneSenzaCosto";
 
 type ScadCount = { scaduti: number; inScadenza: number };
 const HrAnagraficheControllo = lazy(() => import("@/components/personale/HrAnagraficheControllo").then(module => ({ default: module.HrAnagraficheControllo })));
@@ -119,6 +120,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
       <LinkWhatsAppPersonale hr />
       {companyId && permissions.isAdmin && canEdit && <VerificaWhatsApp key={companyId} azienda={companyId} profili={profili} apri={handleEdit} />}
       {errorScadenze && <HrQueryError label={t("Badge scadenze non disponibili")} onRetry={retryScadenze} />}
+      {companyId && <PersoneSenzaCosto key={companyId} />}
       {!permissions.isLoading && permissions.canViewPersone && <div className="flex justify-end">
         <Button variant="outline" className="min-h-11 gap-2" onClick={() => setControlloOpen(true)}><Users className="size-4" aria-hidden="true" />{t("Controlla anagrafiche")}</Button>
       </div>}

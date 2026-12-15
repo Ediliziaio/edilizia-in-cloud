@@ -50,7 +50,7 @@ export function calculateFullLaborCost(draft: HrCostDraft) {
 }
 
 export interface HrCostSaveDraft {
-  costo_orario?: string; stipendio_lordo?: string; ore_mese?: string; contributi_percento?: string;
+  costo_orario?: string; stipendio_lordo?: string; ore_mese?: string; contributi_percento?: string; netto_mese?: string;
   /** Da quando vale il costo nuovo (AAAA-MM-GG). Assente = da oggi. Non è un dato del costo: da sola non si salva. */
   decorrenza?: string;
 }
@@ -59,12 +59,12 @@ export function normalizeHrCostSave(draft: HrCostSaveDraft): HrCostSaveDraft {
   const normalized: HrCostSaveDraft = {};
   for (const key of Object.keys(draft) as (keyof HrCostSaveDraft)[]) {
     if (key === "decorrenza") continue;
-    if (!["costo_orario", "stipendio_lordo", "ore_mese", "contributi_percento"].includes(key)) throw new Error("Campo costo non supportato.");
+    if (!["costo_orario", "stipendio_lordo", "ore_mese", "contributi_percento", "netto_mese"].includes(key)) throw new Error("Campo costo non supportato.");
     const value = draft[key];
     if (value == null) continue;
     if (!value.trim()) {
-      // Costo orario vuoto = si calcola; INPS vuoto = vale quello del tipo di dipendente.
-      if (key === "costo_orario" || key === "contributi_percento") normalized[key] = "";
+      // Costo orario vuoto = si calcola; INPS vuoto = vale quello del tipo di dipendente; netto vuoto = non indicato.
+      if (key === "costo_orario" || key === "contributi_percento" || key === "netto_mese") normalized[key] = "";
       else throw new Error("Lordo e ore non possono essere vuoti. Modifica solo i dati compilati.");
       continue;
     }
@@ -81,4 +81,9 @@ export function normalizeHrCostSave(draft: HrCostSaveDraft): HrCostSaveDraft {
     normalized.decorrenza = draft.decorrenza;
   }
   return normalized;
+}
+
+/** Paga di un'ora su una mensilità: indicativa (senza tredicesima, quattordicesima e oneri). Null se manca un dato. */
+export function pagaOraria(mensile: number | null, ore: number | null): number | null {
+  return mensile != null && ore != null && mensile > 0 && ore > 0 ? Math.round((mensile / ore) * 100) / 100 : null;
 }

@@ -332,7 +332,6 @@ export function useMisureDellaCommessa(figliaId: string, enabled: boolean) {
 }
 
 export interface MappaGenerali {
-  nomiGenerali?: Map<string, string>;
   /** Per ogni generale: quante commesse contiene. */
   figliePerGenerale: Map<string, number>;
   /** Per ogni commessa dentro una generale: il codice (o il nome) della generale. */
@@ -391,9 +390,7 @@ export function useMappaGenerali(): MappaGenerali {
           generaleDellaFiglia.set(r.id, { id: r.commessa_generale_id, etichetta: generali.get(r.commessa_generale_id)! });
         }
         const { incassi: incassiUnita, permute: permuteUnita, statoVendita: statoVenditaUnita } = await leggiMovimentiUnita(companyId!);
-        const nomiGenerali = new Map(lista.filter(r => generali.has(r.id)).map(r =>
-          [r.id, [r.description, r.order_code].filter(Boolean).join(" · ") || "Commessa generale"]));
-        return { nomiGenerali, figliePerGenerale, generaleDellaFiglia, incassiUnita, permuteUnita, statoVenditaUnita };
+        return { figliePerGenerale, generaleDellaFiglia, incassiUnita, permuteUnita, statoVenditaUnita };
       } catch {
         return MAPPA_VUOTA;
       }

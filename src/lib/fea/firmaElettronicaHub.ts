@@ -5,6 +5,8 @@ type QueryFetchStatus = "fetching" | "paused" | "idle";
 
 const LEGACY_QUOTE_STATUS_BY_ARCHIVE_STATUS: Record<string, string[]> = {
   tutti: ["inviata", "accettata", "rifiutata"],
+  aperte: ["inviata"],
+  scadenza: ["inviata"],
   pending: ["inviata"],
   expired: ["inviata"],
   signed: ["accettata"],
@@ -118,4 +120,39 @@ export function getFirmaRequestErrorMessage(error: unknown): string {
 export function getLegacyQuoteStatusFilter(statusFilter: unknown): string[] {
   if (typeof statusFilter !== "string") return [];
   return LEGACY_QUOTE_STATUS_BY_ARCHIVE_STATUS[statusFilter] ?? [];
+}
+
+export function moduliPerFirma<T extends { nome: string; stato: string; pdf_url?: string | null }>(
+  sessioni: T[], ricerca: string,
+): T[] {
+  const filtro = normalizeFirmaText(ricerca);
+  return sessioni.filter(s => s.pdf_url && (s.stato === "generato" || s.stato === "bozza")
+    && normalizeFirmaText(s.nome).includes(filtro));
+}
+
+// Stessi tipi accettati da fea-richiedi-firma, condivisi dai filtri telefono e desktop.
+export const TIPO_DOC_LABEL: Record<string, string> = {
+  sessione: "Documento custom",
+  quote: "Preventivo",
+  order: "Ordine",
+  odv: "Variante",
+  subappalto: "Subappalto",
+  sal: "SAL",
+  rendiconto: "Rendiconto",
+  fv: "Fotovoltaico",
+};
+
+export function unisciPagineFirma<T extends { id: string; created_at: string; expires_at: string | null }>(
+  pagine: ReadonlyArray<{ righe: T[] }>, perScadenza: boolean,
+): T[] {
+  const uniche = new Map<string, T>();
+  for (const pagina of pagine) {
+    for (const riga of pagina.righe) if (!uniche.has(riga.id)) uniche.set(riga.id, riga);
+  }
+  const ordinate = sortSignatureRequestsByCreatedAt([...uniche.values()]);
+  if (perScadenza) {
+    ordinate.sort((a, b) => (toValidFirmaDate(a.expires_at)?.getTime() ?? Infinity)
+      - (toValidFirmaDate(b.expires_at)?.getTime() ?? Infinity));
+  }
+  return ordinate;
 }
