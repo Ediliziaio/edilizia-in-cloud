@@ -76,45 +76,48 @@ export default function ImpiantoDetail() {
   });
 
   const { data: impianto, isLoading, isError: impiantoError } = useQuery({
-    queryKey: ["impianto", id],
+    queryKey: ["impianto", id, effectiveCompany?.id],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("impianti_cliente")
         .select("*, customer:profiles!impianti_cliente_customer_id_fkey(id, first_name, last_name, email, phone)")
+        .eq("company_id", effectiveCompany!.id)
         .eq("id", id!)
         .single();
       if (error) throw error;
       return data;
     },
-    enabled: !!id,
+    enabled: !!id && !!effectiveCompany?.id,
   });
 
   const { data: contratto } = useQuery({
-    queryKey: ["contratto-impianto", id],
+    queryKey: ["contratto-impianto", id, effectiveCompany?.id],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("contratti_manutenzione")
         .select("*")
+        .eq("company_id", effectiveCompany!.id)
         .eq("impianto_id", id!)
         .maybeSingle();
       if (error) throw error;
       return data;
     },
-    enabled: !!id,
+    enabled: !!id && !!effectiveCompany?.id,
   });
 
   const { data: piani = [], isPending: caricamentoPiani, isError: errorePiani, refetch: ricaricaPiani } = useQuery({
-    queryKey: ["piani-impianto", id],
+    queryKey: ["piani-impianto", id, effectiveCompany?.id],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("piani_manutenzione")
         .select("*, tecnico:profiles!piani_manutenzione_tecnico_preferito_fkey(first_name, last_name)")
+        .eq("company_id", effectiveCompany!.id)
         .eq("impianto_id", id!)
         .order("prossima_scadenza", { ascending: true });
       if (error) throw error;
       return data ?? [];
     },
-    enabled: !!id,
+    enabled: !!id && !!effectiveCompany?.id,
   });
 
   const { data: interventiImpianto = [], isLoading: caricaInterventi, isError: erroreInterventi, refetch: ricaricaInterventi } = useQuery({
@@ -412,7 +415,7 @@ export default function ImpiantoDetail() {
   const schedaRichiesta = searchParams.get("scheda");
   const scheda = schedaRichiesta === "soldi" ? "economia" : ["panoramica", "lavoro", "materiali", "costi", "economia"].includes(schedaRichiesta ?? "") ? schedaRichiesta! : "panoramica";
   const vistaRichiesta = searchParams.get("vista_lavoro");
-  const vistaLavoro = ["lavorazioni", "interventi", "visite", "rapportini", "attivita"].includes(vistaRichiesta ?? "") ? vistaRichiesta! : "interventi";
+  const vistaLavoro = ["lavorazioni", "interventi", "visite", "rapportini", "attivita", "intervento","documenti"].includes(vistaRichiesta ?? "") ? vistaRichiesta! : "interventi";
   const vistaMaterialiRichiesta = searchParams.get("vista_materiali");
   const visteMateriali = MATERIALI_VIEWS.filter((v) => (v.value !== "offerte" && v.value !== "acquisti") || !!permissions.canManagePurchasing).map((v) => ({ ...v, description: "" }));
   const vistaMateriali = visteMateriali.find((v) => v.value === vistaMaterialiRichiesta)?.value ?? "articoli";
@@ -461,7 +464,7 @@ export default function ImpiantoDetail() {
       next.delete("ritorno_vista_materiali");
       next.set("scheda", ["panoramica", "lavoro", "materiali", "costi", "economia"].includes(ritorno ?? "") ? ritorno! : "lavoro");
       for (const chiave of ["vista_lavoro", "vista_materiali", "vista_costi", "vista_economia", "sezione_diario"]) next.delete(chiave);
-      if (ritorno === "lavoro" && ["lavorazioni", "visite", "rapportini", "attivita"].includes(ritornoVista ?? "")) next.set("vista_lavoro", ritornoVista!);
+      if (ritorno === "lavoro" && ["lavorazioni", "visite", "rapportini", "attivita", "intervento","documenti"].includes(ritornoVista ?? "")) next.set("vista_lavoro", ritornoVista!);
       if (ritorno === "materiali" && visteMateriali.some((v) => v.value === ritornoMateriali)) next.set("vista_materiali", ritornoMateriali!);
       return next;
     });
@@ -474,7 +477,7 @@ export default function ImpiantoDetail() {
   const selettoreOperativo = (sezione: "lavoro" | "materiali" | "costi" | "economia", vista?: string) => <div className="rounded-lg border bg-white p-4 space-y-3">
     <h3 className="font-semibold">{sezione === "materiali" ? t("Materiali e acquisti dell'intervento") : sezione === "costi" ? t("Costi dell'intervento") : sezione === "economia" ? t("Fatture ed economia dell'intervento") : t("Gestisci un intervento")}</h3>
     <p className="text-sm text-muted-foreground">{t("Seleziona l'intervento: lavorazioni, materiali, documenti e costi restano collegati al lavoro scelto.")}</p>
-    {caricaInterventi ? <Skeleton className="h-12" /> : erroreInterventi ? <p role="alert">{t("Non riesco a caricare gli interventi.")} <Button variant="link" onClick={() => void ricaricaInterventi()}>{t("Riprova")}</Button></p> : interventiImpianto.length ? <div className="flex flex-wrap gap-2">{interventiImpianto.map((iv: any) => <Button key={iv.id} variant="outline" onClick={() => apriIntervento(iv.id, sezione, vista)}>{iv.subject}</Button>)}</div> : <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground"><span>{t("Nessun intervento registrato.")}</span><Button size="sm" disabled={permissions.solaLettura} onClick={() => setNuovoInterventoOpen(true)}>{t("Nuovo intervento")}</Button></div>}
+    {caricaInterventi ? <Skeleton className="h-12" /> : erroreInterventi ? <p role="alert">{t("Non riesco a caricare gli interventi.")} <Button variant="link" onClick={() => void ricaricaInterventi()}>{t("Riprova")}</Button></p> : interventiImpianto.length ? <div className="flex flex-wrap gap-2">{interventiImpianto.map((iv: any) => <Button key={iv.id} variant="outline" onClick={() => apriIntervento(iv.id, sezione, vista)}>{iv.subject}</Button>)}</div> : <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground"><span>{t("Nessun intervento registrato.")}</span><Button size="sm" disabled={permissions.solaLettura || permissions.canEditTickets === false} onClick={() => setNuovoInterventoOpen(true)}>{t("Nuovo intervento")}</Button></div>}
   </div>;
 
   return (
@@ -548,7 +551,7 @@ export default function ImpiantoDetail() {
       )}
 
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm" aria-label={t("Azioni rapide")}>
-        <Button size="sm" className="gap-2" disabled={permissions.solaLettura} onClick={() => setNuovoInterventoOpen(true)}>
+        <Button size="sm" className="gap-2" disabled={permissions.solaLettura || permissions.canEditTickets === false} onClick={() => setNuovoInterventoOpen(true)}>
           <Plus className="h-4 w-4" /> {t("Nuovo intervento")}
         </Button>
         {(impianto.customer as { phone?: string | null } | null)?.phone && <Button size="sm" variant="outline" className="gap-2 text-emerald-700" onClick={() => setContattoCanale("whatsapp")}><MessageCircle className="h-4 w-4" /> {t("WhatsApp")}</Button>}
@@ -760,12 +763,14 @@ export default function ImpiantoDetail() {
                 { id: "lavorazioni", label: t("Lavorazioni") },
                 { id: "interventi", label: t("Interventi") },
                 { id: "visite", label: t("Visite") },
+                { id: "intervento", label: t("Note e richiami") },
+                { id: "documenti", label: t("Documenti e foto") },
                 { id: "rapportini", label: t("Rapportini") },
                 { id: "attivita", label: t("Attività") },
               ].map((voce) => <button key={voce.id} type="button" aria-pressed={vistaLavoro === voce.id} onClick={() => vaiAVistaLavoro(voce.id)}
                 className={cn(vistaOperativa, vistaLavoro === voce.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900")}>{voce.label}</button>)}
             </nav>
-            {vistaLavoro === "lavorazioni" && effectiveCompany?.id && id && <div className="space-y-3">{(errorePersonaleFasi || erroreSquadreFasi) && <p role="alert" className="text-sm text-amber-700">{t("Alcuni assegnatari non sono disponibili. Ricarica prima di modificare le assegnazioni.")}</p>}<Suspense fallback={<Skeleton className="h-24" />}><LavorazioniManutenzione key={id} impiantoId={id} companyId={effectiveCompany.id} canEdit={!!permissions.canEditTickets && !permissions.solaLettura && !errorePersonaleFasi && !erroreSquadreFasi && !caricaPersonaleFasi && !caricaSquadreFasi} staff={personaleFasi} squadre={squadreFasi} puoVedereProgrammazione={!!permissions.canViewOrders} /></Suspense></div>}
+            {vistaLavoro === "lavorazioni" && effectiveCompany?.id && id && <div className="space-y-3">{(errorePersonaleFasi || erroreSquadreFasi) && <p role="alert" className="text-sm text-amber-700">{t("Alcuni assegnatari non sono disponibili. Ricarica prima di modificare le assegnazioni.")}</p>}<Suspense fallback={<Skeleton className="h-24" />}><LavorazioniManutenzione onReports={()=>vaiAVistaLavoro("rapportini")} key={id} impiantoId={id} companyId={effectiveCompany.id} canEdit={!!permissions.canEditTickets && !permissions.solaLettura && !errorePersonaleFasi && !erroreSquadreFasi && !caricaPersonaleFasi && !caricaSquadreFasi} staff={personaleFasi} squadre={squadreFasi} puoVedereProgrammazione={!!permissions.canViewOrders} /></Suspense></div>}
             <div hidden={vistaLavoro !== "interventi"}>
             {/* Interventi sull'impianto */}
             <Card>
@@ -805,7 +810,7 @@ export default function ImpiantoDetail() {
             </Card>
             </div>
             <div hidden={vistaLavoro !== "visite"}>
-            <Card className="mb-4"><CardContent className="space-y-3 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{t("Visite programmate")}</h3><p className="text-sm text-muted-foreground">{t("Date pianificate negli interventi collegati alla manutenzione.")}</p></div><Button size="sm" disabled={permissions.solaLettura} onClick={() => setNuovoInterventoOpen(true)}><Plus className="mr-1 h-4 w-4" />{t("Nuovo intervento")}</Button></div>{caricaInterventi ? <Skeleton className="h-12" /> : erroreInterventi ? <p role="alert" className="text-sm">{t("Non riesco a caricare gli interventi.")} <Button variant="link" onClick={() => void ricaricaInterventi()}>{t("Riprova")}</Button></p> : interventiImpianto.filter((iv) => iv.data_intervento_prevista && !["risolto", "chiuso", "annullato"].includes(iv.status ?? "")).length === 0 ? <p className="rounded-lg bg-slate-50 p-3 text-sm text-muted-foreground">{t("Nessuna visita programmata negli interventi aperti.")}</p> : interventiImpianto.filter((iv) => iv.data_intervento_prevista && !["risolto", "chiuso", "annullato"].includes(iv.status ?? "")).map((iv) => <button key={iv.id} type="button" onClick={() => apriIntervento(iv.id, "lavoro", "intervento")} className="flex w-full flex-wrap justify-between gap-2 rounded-lg border p-3 text-left text-sm hover:bg-slate-50"><strong>{iv.subject}</strong><span>{format(new Date(iv.data_intervento_prevista!), "dd MMM yyyy, HH:mm", { locale: dateFnsCampo() })}</span></button>)}</CardContent></Card>
+            <Card className="mb-4"><CardContent className="space-y-3 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{t("Visite programmate")}</h3><p className="text-sm text-muted-foreground">{t("Date pianificate negli interventi collegati alla manutenzione.")}</p></div><Button size="sm" disabled={permissions.solaLettura || permissions.canEditTickets === false} onClick={() => setNuovoInterventoOpen(true)}><Plus className="mr-1 h-4 w-4" />{t("Nuovo intervento")}</Button></div>{caricaInterventi ? <Skeleton className="h-12" /> : erroreInterventi ? <p role="alert" className="text-sm">{t("Non riesco a caricare gli interventi.")} <Button variant="link" onClick={() => void ricaricaInterventi()}>{t("Riprova")}</Button></p> : interventiImpianto.filter((iv) => iv.data_intervento_prevista && !["risolto", "chiuso", "annullato"].includes(iv.status ?? "")).length === 0 ? <p className="rounded-lg bg-slate-50 p-3 text-sm text-muted-foreground">{t("Nessuna visita programmata negli interventi aperti.")}</p> : interventiImpianto.filter((iv) => iv.data_intervento_prevista && !["risolto", "chiuso", "annullato"].includes(iv.status ?? "")).map((iv) => <button key={iv.id} type="button" onClick={() => apriIntervento(iv.id, "lavoro", "intervento")} className="flex w-full flex-wrap justify-between gap-2 rounded-lg border p-3 text-left text-sm hover:bg-slate-50"><strong>{iv.subject}</strong><span>{format(new Date(iv.data_intervento_prevista!), "dd MMM yyyy, HH:mm", { locale: dateFnsCampo() })}</span></button>)}</CardContent></Card>
             <Card>
               <CardContent className="space-y-2 p-4">
                 <h3 className="flex items-center gap-2 text-sm font-semibold">
@@ -838,7 +843,8 @@ export default function ImpiantoDetail() {
               </CardContent>
             </Card>
             </div>
-            <div hidden={vistaLavoro !== "rapportini"}><RapportiniIntervento impiantoId={id} /></div>
+            {(vistaLavoro==="intervento" || vistaLavoro==="documenti") && selettoreOperativo("lavoro",vistaLavoro)}
+            <div hidden={vistaLavoro !== "rapportini"}>{permissions.canEditTickets && !permissions.solaLettura && <details className="mb-3"><summary className="cursor-pointer text-sm font-medium text-primary">{t("Compila rapportino per intervento")}</summary>{selettoreOperativo("lavoro","rapportini")}</details>}<RapportiniIntervento impiantoId={id} /></div>
             <div hidden={vistaLavoro !== "attivita"}>
               <Card><CardContent className="space-y-3 p-4">
                 <h3 className="font-semibold">{t("Attività degli interventi")}</h3>
@@ -1106,7 +1112,7 @@ export default function ImpiantoDetail() {
 
       {/* Dialog nuovo intervento */}
       <NuovoInterventoDialog
-        open={nuovoInterventoOpen && !permissions.solaLettura}
+        open={nuovoInterventoOpen && !permissions.solaLettura && permissions.canEditTickets !== false}
         onClose={() => setNuovoInterventoOpen(false)}
         defaultCustomerId={(impianto?.customer as any)?.id}
         defaultCustomerLabel={[(impianto?.customer as any)?.first_name, (impianto?.customer as any)?.last_name].filter(Boolean).join(" ") || undefined}

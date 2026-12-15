@@ -1,3 +1,5 @@
+import { oraRomaHM } from "@/lib/oraLocaleCalendario";
+import { AnteprimaAssistenza } from "@/components/tickets/AgendaAssistenza";
 import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
@@ -177,7 +179,7 @@ function formatScadenza(iso: string | null | undefined): string {
   // v8.6.75 (SCADENZA-BADGE-FIX-v2) — Formato numerico compatto dd/mm/yy
   // (es. "22/04/26") invece di "22 apr 26" che con tab stretta wrappava in
   // 3 righe. dd/mm/yy = 8 caratteri totali, sicuramente single-line nel pill.
-  return d.toLocaleDateString(intlCampo(), { day: "2-digit", month: "2-digit", year: "2-digit" });
+  return d.toLocaleDateString(intlCampo(), { timeZone:"Europe/Rome", day: "2-digit", month: "2-digit", year: "2-digit" });
 }
 
 function compareSortValues(a: string | number, b: string | number): number {
@@ -192,6 +194,8 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
   const tr = useT();
   const { effectiveCompany, user } = useAuth();
   const permissions = usePermissions();
+  const modifica = !!permissions.canEditTickets && !permissions.solaLettura;
+  const [anteprima, apri] = useState("");
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [tabella, setTabella] = useState<HTMLDivElement | null>(null);
@@ -246,26 +250,24 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
   const { unreadByTicket, totalUnread } = useUnreadTicketCounts();
 
   const { data: queryResult, isLoading, isFetching, isError, refetch } = useQuery({
-    queryKey: [...queryKeys.companyTickets.list(effectiveCompany?.id), tipoFilter, statusFilter, priorityFilter, permissions.onlyAssignedWork, user?.id, fetchLimit],
+    queryKey: [...queryKeys.companyTickets.list(effectiveCompany?.id), tipoFilter, statusFilter, priorityFilter, permissions.onlyAssignedWork, user?.id, fetchLimit, !!permissions.canViewCosts],
     queryFn: async () => {
       const controller = new AbortController();
       const timeoutId = window.setTimeout(() => controller.abort(), TICKETS_QUERY_TIMEOUT_MS);
       let query = supabase
         .from("tickets")
         .select(`
-          id, subject, status, priority, fonte, tipo, created_at, updated_at, last_message_at,
+          id, subject, descrizione, durata_ore, impianto_id, note_tecnico, status, priority, fonte, tipo, created_at, updated_at, last_message_at,
           order_id, assigned_to, category,
           a_pagamento, merce_stato, merce_mancante, richiami_count, ultimo_richiamo_at, serve_entro,
+          ${permissions.canViewCosts ? "documento_fiscale_id, motivo_gratuito, importo_preventivato, importo_finale, pagato," : ""}
           data_intervento_prevista, data_intervento_effettiva, indirizzo_intervento,
-          customer:profiles!tickets_customer_id_fkey(first_name, last_name, email),
+          customer:profiles!tickets_customer_id_fkey(first_name, last_name, email, phone),
           order:orders(description),
           assignee:profiles!tickets_assigned_to_fkey(first_name, last_name)
         `, { count: "exact" })
         .eq("company_id", effectiveCompany?.id ?? "")
-        .order("last_message_at", { ascending: false, nullsFirst: false });
-
-      // NOTE: nessun filtro server-side su tipo — unificazione Assistenza.
-      // Il filtro client-side permette di ri-raggruppare dinamicamente.
+        .order("last_message_at", { ascending: false, nullsFirst: false }).order("id");
       if (tipoFilter !== "all") {
         query = query.eq("tipo", tipoFilter);
       }
@@ -281,11 +283,17 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
       }
 
       try {
-        const { data, error, count } = await query
-          .abortSignal(controller.signal)
-          .range(0, fetchLimit - 1);
-        if (error) throw error;
-        return { tickets: data as unknown as TicketListItem[], totalCount: count ?? 0 };
+        const tickets: TicketListItem[] = [];
+        let totalCount = 0;
+        do {
+          const {data,error,count} = await query.abortSignal(controller.signal)
+            .range(tickets.length, Math.min(fetchLimit,tickets.length+TICKETS_FETCH_LIMIT)-1);
+          if(error) throw error;
+          totalCount = count ?? tickets.length + (data?.length ?? 0);
+          if(!data?.length) break;
+          tickets.push(...(data as unknown as TicketListItem[]));
+        } while(tickets.length < Math.min(totalCount,fetchLimit));
+        return { tickets, totalCount };
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") {
           throw new Error("Il caricamento dei ticket sta impiegando troppo tempo. Riprova o restringi i filtri.", { cause: error });
@@ -324,7 +332,6 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
   const [vista, setVista] = useState<"tabella" | "pipeline">("tabella");
   const cambiaVista = (v: "tabella" | "pipeline") => {
     setVista(v);
-
   };
 
   // Filtri client-side: fonte, scadenza, assegnato, ricerca testuale
@@ -435,18 +442,25 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
   const selectedHasOrder = selectedTickets.filter((ticket) => ticket.order_id).length;
   const selectedOpen = selectedTickets.filter((ticket) => !TICKET_STATI_CHIUSI.includes(ticket.status as never)).length;
 
-  const invalidateTickets = () =>
-    queryClient.invalidateQueries({ queryKey: queryKeys.companyTickets.all });
+  const invalidateTickets = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.companyTickets.all }),
+    ...["storico-rapportini-impianto","visite-pianificate","interventi-impianto","admin-ticket","programmazione"]
+      .map(key=>queryClient.invalidateQueries({queryKey:[key]})),
+  ]);
 
   const updateTicketsMutation = useMutation({
     mutationFn: async ({ ids, updates }: { ids: string[]; updates: Record<string, unknown> }) => {
-      if (!effectiveCompany?.id || ids.length === 0) return;
-      const { error } = await supabase
+      if (!modifica || !effectiveCompany?.id || !ids.length) throw new Error(tr("Modifica non consentita"));
+      const { data, error } = await supabase
         .from("tickets")
         .update({ ...updates, updated_at: new Date().toISOString() })
         .eq("company_id", effectiveCompany.id)
-        .in("id", ids);
+        .in("id", ids).select("id");
       if (error) throw error;
+      if(data?.length !== ids.length) {
+        await invalidateTickets();
+        throw new Error(tr("Alcune richieste non sono state aggiornate. Controlla l’elenco."));
+      }
     },
     onSuccess: async (_data, variables) => {
       await invalidateTickets();
@@ -484,7 +498,7 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
 
   const updateTicketStatus = (ticketId: string, status: string) => {
     const updates: Record<string, unknown> = { status };
-    if (TICKET_STATI_CHIUSI.includes(status as never)) {
+    if (status==="risolto" || status==="da_fatturare") {
       updates.data_intervento_effettiva = new Date().toISOString();
     }
     updateTicketsMutation.mutate({ ids: [ticketId], updates });
@@ -502,7 +516,7 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
     const updates: Record<string, unknown> = {};
     if (bulkStatus !== KEEP_VALUE) {
       updates.status = bulkStatus;
-      if (TICKET_STATI_CHIUSI.includes(bulkStatus as never)) {
+      if (bulkStatus==="risolto" || bulkStatus==="da_fatturare") {
         updates.data_intervento_effettiva = new Date().toISOString();
       }
     }
@@ -560,15 +574,7 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
       const f = calcolaFermo(t as never);
       return f !== null && f.livello !== "ok";
     }).length;
-    // Soldi fermi: interventi a pagamento eseguiti e non ancora incassati.
-    const daIncassare = tickets
-      .filter(t => (t as never as { a_pagamento?: boolean; pagato?: boolean }).a_pagamento
-                && !(t as never as { pagato?: boolean }).pagato)
-      .reduce((sum, t) => {
-        const x = t as never as { importo_finale?: number; importo_preventivato?: number };
-        return sum + Number(x.importo_finale ?? x.importo_preventivato ?? 0);
-      }, 0);
-    return { totale: tickets.length, aperti, urgenti, inScadenza, nonAssegnati, risolti, ferme, daIncassare };
+    return { totale: tickets.length, aperti, urgenti, inScadenza, nonAssegnati, risolti, ferme };
   }, [tickets]);
 
   // Conteggio per OGNI stato: il filtro ne elencava tre su quindici, quindi gli
@@ -629,7 +635,7 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
   // (portal nello slot), da soli hanno la loro testata.
   const azioni = (
     <>
-      {selectedTicketIds.size > 0 && (
+      {modifica && selectedTicketIds.size > 0 && (
         <Button variant="outline" size="sm" onClick={() => setBulkOpen(true)} className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")}>
           <CheckSquare />
           {selectedTicketIds.size} {tr("selezionati")}
@@ -668,7 +674,7 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
       </div>
       <Button
         size="sm"
-        onClick={() => setNuovoOpen(true)}
+        disabled={!modifica} onClick={() => setNuovoOpen(true)}
         className={cn(BOTTONE_NUOVO, "max-sm:h-9 max-sm:w-9 max-sm:rounded-full max-sm:p-0")}
         aria-label={tr("Nuovo Ticket")}
       >
@@ -703,9 +709,11 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
         </div>
       )}
 
+      <AnteprimaAssistenza key={anteprima+"-"+tickets.find(r=>r.id===anteprima)?.updated_at} economia={!!permissions.canViewCosts} elenco={tickets} staff={staffList} ticket={tickets.find(r=>r.id===anteprima)} chiudi={()=>apri("")}
+        modifica={modifica} salva={(id,updates)=>updateTicketsMutation.mutate({ids:[id],updates})} busy={updateTicketsMutation.isPending} />
       {/* Apertura assistenza in finestra, come «Nuovo Impianto». */}
       <NuovoTicketDialog
-        open={nuovoOpen}
+        open={nuovoOpen && modifica}
         onOpenChange={setNuovoOpen}
         initial={tipoFilter !== "all" ? { tipo: tipoFilter } : undefined}
         onCreated={(id) => navigate(`/azienda/assistenza/${id}`)}
@@ -782,7 +790,7 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
         ))}
       </OperationalSummary>
 
-      {selectedTicketIds.size > 0 && (
+      {modifica && selectedTicketIds.size > 0 && (
         <div className="flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50/80 p-3 text-sm text-blue-950 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             <Badge className="bg-blue-600">{tr("{size} selezionati", { size: String(selectedTicketIds.size ?? "") })}</Badge>
@@ -937,7 +945,6 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
               </label>
             </PopoverContent>
           </Popover>
-          {/* Tabella o pipeline — solo desktop, come in Commesse */}
           <ToggleGroup
             type="single"
             value={vista}
@@ -1004,7 +1011,7 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
               e l'oggetto restava tagliato (collaudo tablet 23/11/2026). */}
           <div className="lg:hidden divide-y">
             {sortedTickets.map((ticket) => (
-              <MobileTicketRow
+              <MobileTicketRow apri={apri}
                 key={ticket.id}
                 ticket={ticket}
                 unreadCount={unreadByTicket[ticket.id]}
@@ -1041,7 +1048,7 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
               </TableHeader>
               <TableBody>
                 {sortedTickets.map((ticket) => (
-                  <DesktopTicketRow
+                  <DesktopTicketRow apri={apri}
                     key={ticket.id}
                     ticket={ticket}
                     unreadCount={unreadByTicket[ticket.id]}
@@ -1050,7 +1057,7 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
                     onStatusChange={updateTicketStatus}
                     onAssigneeChange={updateTicketAssignee}
                     staffList={staffList}
-                    isUpdating={updateTicketsMutation.isPending}
+                    isUpdating={!modifica || updateTicketsMutation.isPending}
                     colonne={chiaviTicket}
                   />
                 ))}
@@ -1156,7 +1163,7 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
       </Sheet>
 
       <TicketBulkActionsSheet
-        open={bulkOpen}
+        open={bulkOpen && modifica}
         onOpenChange={setBulkOpen}
         selectedTickets={selectedTickets}
         staffList={staffList}
@@ -1320,9 +1327,11 @@ function BadgeMerceRichiami({ ticket }: { ticket: Record<string, unknown> }) {
  * casella di selezione, tipo, due badge impilati e tre righe di testo.
  */
 function MobileTicketRow({
+  apri,
   ticket,
   unreadCount,
 }: {
+  apri: (id:string)=>void;
   ticket: TicketListItem;
   unreadCount: number | undefined;
 }) {
@@ -1335,6 +1344,7 @@ function MobileTicketRow({
   const cliente = `${ticket.customer?.first_name ?? ""} ${ticket.customer?.last_name ?? ""}`.trim();
   return (
     <Link
+      onClick={e=>{if(!e.metaKey && !e.ctrlKey && !e.shiftKey){e.preventDefault();apri(ticket.id);}}}
       to={`/azienda/assistenza/${ticket.id}`}
       className="tap-compact flex items-center gap-2.5 px-3 py-2 hover:bg-muted/50 active:bg-muted transition-colors"
     >
@@ -1373,6 +1383,7 @@ function MobileTicketRow({
 }
 
 function DesktopTicketRow({
+  apri,
   ticket,
   unreadCount,
   selected,
@@ -1383,6 +1394,7 @@ function DesktopTicketRow({
   isUpdating,
   colonne,
 }: {
+  apri: (id:string)=>void;
   ticket: TicketListItem;
   unreadCount: number | undefined;
   selected: boolean;
@@ -1398,11 +1410,11 @@ function DesktopTicketRow({
   const priorityColor = getTicketPriorityColor(ticket.priority);
   const scadenza = ticket.data_intervento_prevista;
   const isUrgent = ticket.priority === "urgente";
-  const navigate = useNavigate();
+
   const bucketS = bucketScadenza(scadenza);
   const isOverdue = (bucketS === "scaduto" || bucketS === "oggi") && !TICKET_STATI_CHIUSI.includes(ticket.status as never);
   return (
-    <TableRow onClick={() => navigate(`/azienda/assistenza/${ticket.id}`)} className={cn("cursor-pointer", isUrgent && "bg-red-50/50 dark:bg-red-950/10", isOverdue && !isUrgent && "bg-orange-50/50 dark:bg-orange-950/10")}>
+    <TableRow tabIndex={0} onKeyDown={e=>{if(e.target===e.currentTarget && e.key==="Enter") apri(ticket.id)}} onClick={() => apri(ticket.id)} className={cn("cursor-pointer", isUrgent && "bg-red-50/50 dark:bg-red-950/10", isOverdue && !isUrgent && "bg-orange-50/50 dark:bg-orange-950/10")}>
       <TableCell onClick={(event) => event.stopPropagation()}>
         <Checkbox checked={selected} onCheckedChange={onToggleSelected} aria-label={t("Seleziona {subject}", { subject: String(ticket.subject ?? "") })} />
       </TableCell>
@@ -1437,7 +1449,10 @@ function DesktopTicketRow({
       </TableCell>
         ),
         scadenza: (
-      <TableCell><ScadenzaCell iso={scadenza} chiuso={TICKET_STATI_CHIUSI.includes(ticket.status as never)} /></TableCell>
+      <TableCell>
+        <ScadenzaCell iso={scadenza} chiuso={TICKET_STATI_CHIUSI.includes(ticket.status as never)} />
+        {scadenza && scadenza.includes("T") && <time dateTime={scadenza} className="mt-0.5 block text-xs tabular-nums text-muted-foreground">{oraRomaHM(scadenza)}</time>}
+      </TableCell>
         ),
         stato: (
       <TableCell onClick={(event) => event.stopPropagation()}>
@@ -1634,7 +1649,7 @@ function TicketBulkActionsSheet({
 
           <div className="rounded-lg border bg-muted/40 p-3 text-sm">
             <div className="font-medium">{t("Riepilogo impatto")}</div>
-            <p className="mt-1 text-muted-foreground">{t("{selectedResolved} gia risolti/chiusi, {linkedOrders} con commessa collegata. La chiusura imposta anche la data effettiva intervento.", { selectedResolved: String(selectedResolved ?? ""), linkedOrders: String(linkedOrders ?? "") })}</p>
+            <p className="mt-1 text-muted-foreground">{t("{selectedResolved} gia risolti/chiusi, {linkedOrders} con commessa collegata. La data effettiva viene impostata solo per Risolto e Da fatturare.", { selectedResolved: String(selectedResolved ?? ""), linkedOrders: String(linkedOrders ?? "") })}</p>
           </div>
         </div>
 

@@ -139208,6 +139208,7 @@ export type Database = {
       }
       tickets: {
         Row: {
+          piano_visita_id: string | null
           a_pagamento: boolean
           assigned_to: string | null
           category: string | null
@@ -139262,6 +139263,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          piano_visita_id?: string | null
           a_pagamento?: boolean
           assigned_to?: string | null
           category?: string | null
@@ -139316,6 +139318,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          piano_visita_id?: string | null
           a_pagamento?: boolean
           assigned_to?: string | null
           category?: string | null
@@ -157665,6 +157668,14 @@ export type Database = {
     }
     Functions: {
       recupera_richiami_crm: { Args: { p_company: string }; Returns: number }
+      pianifica_visita: {
+        Args: { p_azienda:string; p_piano:string; p_data:string; p_tecnico:string|null; p_scadenza:string|null }
+        Returns: string
+      }
+      firma_visita: {
+        Args: { p_azienda:string; p_ticket:string; p_rapporto:string; p_completo:boolean; p_piano:string|null; p_dati: Json }
+        Returns: string
+      }
       tempi_risposta_crm: {
         Args: { p_company: string }
         Returns: { totale: number; tentati: number; risposte: number; primo: number | null; media: number | null; mediana: number | null; entro_ora: number }[]

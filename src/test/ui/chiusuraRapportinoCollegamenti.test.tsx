@@ -31,12 +31,12 @@ it("crea un nuovo rapportino per l'impianto senza sovrascrivere quello firmato e
   fireEvent.click(screen.getByRole("button", { name: "Avanti — Firma" }));
   fireEvent.click(screen.getByRole("button", { name: "Firma test" }));
   fireEvent.click(screen.getByRole("button", { name: "Conferma e salva" }));
-  await waitFor(() => expect(state.updates.some((u) => u.table === "tickets")).toBe(true));
+  await waitFor(() => expect(state.rpcCalls.length === 1).toBe(true));
   expect(state.inserts).toHaveLength(1);
   expect(state.inserts[0]).toMatchObject({ ticket_id: "t1", impianto_id: "impianto", numero: 2 });
-  expect(state.updates.find((u) => u.table === "rapportini_intervento")?.values).toMatchObject({ materiali_usati: [{ nome: "Guarnizione", quantita: 3, unita: "pz" }] });
-  expect(state.updates.find((u) => u.table === "tickets")?.values).toMatchObject({ status: "risolto" });
-  expect(state.rpcCalls).toHaveLength(0);
+  expect(state.rpcCalls[0].p_dati).toMatchObject({ materiali_usati: [{ nome: "Guarnizione", quantita: 3, unita: "pz" }] });
+  expect(state.rpcCalls[0]).toMatchObject({ p_completo:true, p_ticket:"t1", p_rapporto:"nuovo" });
+  expect(state.rpcCalls[0].p_piano).toBeNull();
 });
 
 it("registra la visita periodica solo quando l'operatore sceglie il piano", async () => {
@@ -47,7 +47,7 @@ it("registra la visita periodica solo quando l'operatore sceglie il piano", asyn
   fireEvent.click(screen.getByRole("button", { name: "Firma test" }));
   fireEvent.click(screen.getByRole("button", { name: "Conferma e salva" }));
   await waitFor(() => expect(state.rpcCalls).toHaveLength(1));
-  expect(state.rpcCalls[0]).toMatchObject({ p_piano_id: "piano1", p_impianto_id: "impianto", p_operazione: "nuovo", p_esito: "ok" });
+  expect(state.rpcCalls[0]).toMatchObject({ p_piano:"piano1", p_rapporto:"nuovo", p_completo:true });
 });
 
 it("ritenta la visita con lo stesso identificativo senza duplicare il rapportino", async () => {
@@ -67,16 +67,16 @@ it("ritenta la visita con lo stesso identificativo senza duplicare il rapportino
 });
 
 it("riprende la chiusura senza riscrivere firma e rapportino dopo un errore sul ticket", async () => {
-  state.ticketFailures = 1;
+  state.rpcFailures = 1;
   render(<MemoryRouter initialEntries={["/azienda/assistenza/t1/chiudi"]}><Routes><Route path="/azienda/assistenza/:id/chiudi" element={<ChiusuraIntervento />} /></Routes></MemoryRouter>);
   fireEvent.click(screen.getByRole("button", { name: "Avanti" }));
   fireEvent.click(screen.getByRole("button", { name: "Avanti — Firma" }));
   fireEvent.click(screen.getByRole("button", { name: "Firma test" }));
   fireEvent.click(screen.getByRole("button", { name: "Conferma e salva" }));
-  await waitFor(() => expect(state.updates.filter((u) => u.table === "tickets")).toHaveLength(1));
+  await waitFor(() => expect(state.rpcCalls).toHaveLength(1));
   fireEvent.click(screen.getByRole("button", { name: "Conferma e salva" }));
-  await waitFor(() => expect(state.updates.filter((u) => u.table === "tickets")).toHaveLength(2));
+  await waitFor(() => expect(state.rpcCalls).toHaveLength(2));
   expect(state.inserts).toHaveLength(1);
   expect(state.uploads).toBe(1);
-  expect(state.updates.filter((u) => u.table === "rapportini_intervento")).toHaveLength(1);
+  expect(state.updates).toHaveLength(0);
 });
