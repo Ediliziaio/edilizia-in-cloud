@@ -1,3 +1,6 @@
+import { supportTicketDetails } from "@/components/admin/support/supportInbox";
+import { SupportMessageBody } from "@/components/SupportMeeting";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,7 +11,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Send } from "lucide-react";
 import { format } from "date-fns";
-import { playNotificationSound } from "@/lib/notificationSound";
+
 import { toast } from "sonner";
 import { logger } from "@/utils/logger";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -23,81 +26,67 @@ interface SupportMessage {
 }
 
 interface SupportChatSheetProps {
+  onRequested?: () => void;
+  onRead?: (date: string) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export function SupportChatSheet({ open, onOpenChange }: SupportChatSheetProps) {
+export function SupportChatSheet({ open, onOpenChange, onRead, onRequested }: SupportChatSheetProps) {
   const t = useT();
   const { user, effectiveCompany } = useAuth();
-  const [messages, setMessages] = useState<SupportMessage[]>([]);
-  const [loading, setLoading] = useState(true);
+  const inFlight = useRef(false);
   const [newMessage, setNewMessage] = useState("");
   const [sending, setSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const companyId = effectiveCompany?.id;
 
-  // Load messages
+  const chat = useInfiniteQuery({
+    queryKey: ["company-support-chat", companyId, user?.id],
+    enabled: open && !!companyId && !!user,
+    initialPageParam: null as Pick<SupportMessage, "created_at" | "id"> | null,
+    queryFn: async ({ pageParam, signal }) => {
+      let q = supabase.from("support_messages")
+        .select("id,company_id,sender_id,sender_role,message,created_at")
+        .eq("company_id", companyId!)
+        .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(50);
+      if (pageParam) q = q.or(`created_at.lt.${pageParam.created_at},and(created_at.eq.${pageParam.created_at},id.lt.${pageParam.id})`);
+      const { data, error } = await q.abortSignal(signal);
+      if (error) throw error;
+      return (data ?? []) as SupportMessage[];
+    },
+    getNextPageParam: page => page.length === 50 ? page.at(-1) : undefined,
+  });
+  const messages = chat.data?.pages.flat().reverse() ?? [];
+  const latest = messages.at(-1);
+  const { refetch } = chat;
   useEffect(() => {
     if (!open || !companyId) return;
-
-    const fetchMessages = async () => {
-      setLoading(true);
-      const { data } = await supabase
-        .from("support_messages")
-        .select("*")
-        .eq("company_id", companyId)
-        .order("created_at", { ascending: true });
-      setMessages((data as SupportMessage[]) || []);
-      setLoading(false);
-    };
-
-    fetchMessages();
-  }, [open, companyId]);
-
-  // Realtime subscription
+    const channel = supabase.channel("support-messages-" + companyId)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "support_messages",
+        filter: `company_id=eq.${companyId}` }, ({ new: row }) => {
+        if (row.company_id === companyId && row.sender_id !== user?.id) void refetch();
+      }).subscribe(status => { if (status === "SUBSCRIBED") void refetch(); });
+    return () => { void supabase.removeChannel(channel); };
+  }, [open, companyId, user?.id, refetch]);
   useEffect(() => {
-    if (!open || !companyId) return;
-
-    const channel = supabase
-      .channel("support-messages-" + companyId)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "support_messages",
-          filter: `company_id=eq.${companyId}`,
-        },
-        (payload) => {
-          const newMsg = payload.new as SupportMessage;
-          setMessages((prev) => {
-            if (prev.some((m) => m.id === newMsg.id)) return prev;
-            return [...prev, newMsg];
-          });
-          if (newMsg.sender_role === "super_admin") {
-            playNotificationSound();
-            toast(t("Nuovo messaggio dal supporto"), {
-              description: newMsg.message.slice(0, 80),
-            });
-          }
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
+    if (!open || !latest || !bottomRef.current) return;
+    const target = bottomRef.current;
+    target.scrollIntoView({ block: "nearest" });
+    let visible = false;
+    const read = () => {
+      if (visible && document.visibilityState === "visible") onRead?.(latest.created_at);
     };
-  }, [open, companyId]);
-
-  // Auto-scroll
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; read(); });
+    observer.observe(target);
+    document.addEventListener("visibilitychange", read);
+    return () => { observer.disconnect(); document.removeEventListener("visibilitychange", read); };
+  }, [open, latest, onRead]);
 
   const handleSend = async () => {
-    if (!newMessage.trim() || !user || !companyId) return;
+    if (inFlight.current || !newMessage.trim() || !user || !companyId) return;
 
+    inFlight.current = true;
     setSending(true);
     try {
       const { error } = await supabase.from("support_messages").insert({
@@ -111,17 +100,20 @@ export function SupportChatSheet({ open, onOpenChange }: SupportChatSheetProps) 
         toast.error(t("Errore nell'invio del messaggio"));
         return;
       }
-      setNewMessage("");
+      onRequested?.();
+      setNewMessage(current => current === newMessage ? "" : current);
+      void refetch();
     } catch (err) {
       logger.error("Error sending message:", err);
       toast.error(t("Errore nell'invio del messaggio"));
     } finally {
+      inFlight.current = false;
       setSending(false);
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !e.shiftKey) {
+    if (e.key === "Enter" && !e.nativeEvent.isComposing && !e.shiftKey) {
       e.preventDefault();
       handleSend();
     }
@@ -135,22 +127,25 @@ export function SupportChatSheet({ open, onOpenChange }: SupportChatSheetProps) 
           <SheetDescription>{t("Chat con il supporto")}</SheetDescription>
         </SheetHeader>
 
-        {loading ? (
+        {chat.isLoading ? (
           <div className="flex-1 p-6 space-y-4">
             <Skeleton className="h-12 w-3/4" />
             <Skeleton className="h-12 w-1/2 ml-auto" />
             <Skeleton className="h-12 w-2/3" />
           </div>
         ) : (
-          <ScrollArea className="flex-1">
+          <ScrollArea className="min-h-0 flex-1">
             <div className="p-4 space-y-3">
-              {messages.length === 0 ? (
+              {chat.isError ? <Button variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button>
+                : chat.hasNextPage && <Button variant="outline" disabled={chat.isFetching} onClick={() => void chat.fetchNextPage()}>{t("Mostra altre")}</Button>}
+              {messages.length === 0 && !chat.isError ? (
                 <p className="text-center text-muted-foreground text-sm py-8">
                   {t("Scrivi un messaggio per iniziare la conversazione")}
                 </p>
               ) : (
                 messages.map((msg) => {
                   const isCompany = msg.sender_role === "company";
+                  const ticket = isCompany ? supportTicketDetails(msg.message) : null;
                   return (
                     <div
                       key={msg.id}
@@ -163,20 +158,24 @@ export function SupportChatSheet({ open, onOpenChange }: SupportChatSheetProps) 
                             : "bg-muted text-foreground"
                         }`}
                       >
-                        <p className="whitespace-pre-wrap break-words">{msg.message}</p>
+                        {ticket ? <>
+                          <strong>{ticket.code} · {ticket.title}</strong>
+                          <SupportMessageBody text={ticket.description} />
+                          {ticket.transcript && <details className="mt-2 text-xs"><summary className="cursor-pointer">Silvio AI</summary><p className="whitespace-pre-wrap">{ticket.transcript}</p></details>}
+                        </> : <SupportMessageBody text={msg.message} />}
                         <p
                           className={`text-xs mt-1 ${
                             isCompany ? "text-primary-foreground/70" : "text-muted-foreground"
                           }`}
                         >
-                          {format(new Date(msg.created_at), "HH:mm", { locale: dateFnsCampo() })}
+                          {format(new Date(msg.created_at), "dd MMM · HH:mm", { locale: dateFnsCampo() })}
                         </p>
                       </div>
                     </div>
                   );
                 })
               )}
-              <div ref={bottomRef} />
+              <div className="h-px" ref={bottomRef} />
             </div>
           </ScrollArea>
         )}
@@ -191,7 +190,7 @@ export function SupportChatSheet({ open, onOpenChange }: SupportChatSheetProps) 
             rows={1}
           />
           <Button
-            size="icon"
+            aria-label={t("Invia")} size="icon"
             onClick={handleSend}
             disabled={!newMessage.trim() || sending}
           >

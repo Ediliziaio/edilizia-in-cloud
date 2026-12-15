@@ -949,6 +949,7 @@ export default function PlaybooksPage() {
                     </div>
                     <div>
                       <p className="font-medium">Nessuna automazione configurata</p>
+                      <Button variant="outline" className="mt-3" onClick={() => setDialogAperto(true)}>Esplora i modelli disponibili</Button>
                     </div>
                   </CardContent>
                 </Card>
@@ -1052,7 +1053,7 @@ export default function PlaybooksPage() {
                 size="sm"
                 className="gap-2"
                 disabled={runningNow || playbooks.every((p) => !p.is_active)}
-                onClick={() => runNow()}
+                onClick={() => { if (window.confirm("Eseguire le regole attive? Le azioni possono inviare comunicazioni reali ai clienti.")) runNow(); }}
                 title="Valuta ed esegue le regole attive, al massimo una volta per azienda e regola"
               >
                 {runningNow ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}

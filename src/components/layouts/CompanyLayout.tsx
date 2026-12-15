@@ -1,3 +1,4 @@
+import { toast as supportToast } from "sonner";
 import {RelatedTasks} from "@/components/attivita/TaskDocuments";
 import { CommercialAccessBoundary } from "@/components/commercial/CommercialAccessBoundary";
 import { useLoadingTimeout } from "@/hooks/useLoadingTimeout";
@@ -1624,7 +1625,30 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
   const [commandOpen, setCommandOpen] = useState<boolean | null>(null);
   const [deferredRealtimeReady, setDeferredRealtimeReady] = useState(false);
   const attivaServiziSecondari = useCallback(() => setDeferredRealtimeReady(true), []);
-  const { unreadCount, markAsRead } = useUnreadSupportCount({ enabled: deferredRealtimeReady && !isMobile && showSupport });
+  const supportScope = user?.id + "/" + effectiveCompany?.id;
+  const waitingForSupport = useRef({ scope: "", until: 0 });
+  const waitForReply = () => { waitingForSupport.current = { scope: supportScope, until: Date.now() + 15 * 60_000 }; };
+  const { unreadCount, markAsRead } = useUnreadSupportCount({
+    enabled: deferredRealtimeReady && showSupport,
+    onReply: () => {
+      const waiting = waitingForSupport.current;
+      waitingForSupport.current = { scope: "", until: 0 };
+      if (!supportOpen && waiting.scope === supportScope && waiting.until > Date.now()
+          && document.hasFocus() && document.visibilityState === "visible"
+          && !document.querySelector('[role="dialog"], [role="alertdialog"], input:focus, textarea:focus, [contenteditable]:focus, select:focus')) {
+        setSupportOpen(true);
+        return;
+      }
+      if (!supportOpen) supportToast(t("Nuovo messaggio dal supporto"), {
+        id: supportScope,
+        action: { label: t("Apri chat supporto"), onClick: () => {
+          setChannelDialogOpen(false);
+          setSupportOpen(true);
+        } },
+      });
+    },
+  });
+  useEffect(() => () => { supportToast.dismiss(supportScope); }, [supportScope, showSupport]);
   const { area, areaIcon: AreaIcon, page, pageUrl } = useBreadcrumb();
   const location = useLocation();
   const {isCommercialistaMode,commercialistaCompanyId,commercialistaCompanyName,commercialistaReturnTo,verificareDelega}=tenant;
@@ -1696,7 +1720,6 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
       : "p-3 md:p-4 xl:p-6 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-4 xl:pb-6";
 
   const handleOpenChat = () => {
-    markAsRead();
     setSupportOpen(true);
   };
   const contenutoAzienda = effectiveCompany?.management_mode === "accounting" && !isCompanyPathAvailable("accounting", location.pathname)
@@ -1836,7 +1859,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
             {/* Da 768px: tra 640 e 767 la testata è quella del telefono, dove
                 il bottone verde da 150px spingeva fuori le icone. */}
             {showSupport && (
-              <Button variant="outline" size="sm" className="relative hidden md:flex bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-500 hover:border-emerald-600 shadow-md hover:shadow-lg transition-shadow" onClick={() => setChannelDialogOpen(true)}>
+              <Button variant="outline" size="sm" aria-label={t("Assistenza")} className="relative flex max-md:px-2 bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-500 hover:border-emerald-600 shadow-md hover:shadow-lg transition-shadow" onClick={() => unreadCount ? handleOpenChat() : setChannelDialogOpen(true)}>
                 <HeadphonesIcon className="h-4 w-4 sm:mr-2" />
                 <span className="hidden sm:inline">{t("Assistenza")}</span>
                 {unreadCount > 0 && (
@@ -1902,13 +1925,13 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
         <ErrorBoundary title={t("Errore nell’apertura dell’assistenza")}>
           <Suspense fallback={<AperturaPannello />}>
             {channelDialogOpen !== null && (
-              <SupportChannelDialog
+              <SupportChannelDialog key={supportScope} onRequested={waitForReply}
                 open={channelDialogOpen}
                 onOpenChange={setChannelDialogOpen}
                 onOpenChat={handleOpenChat}
               />
             )}
-            {supportOpen !== null && <SupportChatSheet open={supportOpen} onOpenChange={setSupportOpen} />}
+            {supportOpen !== null && <SupportChatSheet key={supportScope} onRequested={waitForReply} onRead={markAsRead} open={supportOpen} onOpenChange={setSupportOpen} />}
           </Suspense>
         </ErrorBoundary>
       )}
