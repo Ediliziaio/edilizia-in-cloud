@@ -415,3 +415,5 @@ function KPI({ label, value, sub, valueClass, title, alert = false, icon }: {
     </Card>
   );
 }
+
+export default TabProdotti;

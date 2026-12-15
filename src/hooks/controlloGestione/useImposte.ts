@@ -34,11 +34,11 @@ export interface ImposteResult {
   };
 }
 
-export function useImposte(anno: number) {
+export function useImposte(anno: number, attivo = true) {
   const companyId=useEffectiveCompanyId();
   return useQuery({
     queryKey: ["cg", "imposte", anno, "reconciled-v1", companyId] as const,
-    enabled: !!companyId,
+    enabled: !!companyId && attivo,
     queryFn: async (): Promise<ImposteResult> => {
             const { data, error } = await cgRpc("cg_get_imposte_dettaglio_safe", { p_anno: anno });
       if (error) throw error;

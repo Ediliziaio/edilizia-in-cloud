@@ -1007,3 +1007,5 @@ function DettaglioSheet({ r, selezione, onClose, onClassifica }: { r: Rendiconto
     </Sheet>
   );
 }
+
+export default TabCashFlow;

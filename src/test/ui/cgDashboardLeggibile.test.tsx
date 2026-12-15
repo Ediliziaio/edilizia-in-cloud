@@ -1,9 +1,10 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { TabDashboard } from "@/components/controllo-gestione/tabs/TabDashboard";
 
-const q = <T,>(data: T) => ({ data, isLoading: false, isError: false, refetch: vi.fn() });
+const varianti = vi.hoisted(() => ({ erroreCassa: false, riprova: vi.fn(), altre: vi.fn(), grafico: vi.fn() }));
+const q = <T,>(data: T) => ({ data, isLoading: false, isError: false, refetch: varianti.altre });
 const voce = (codice: string, valore: number) => ({ codice, label: codice, tipo: "voce", valore });
 
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
@@ -12,14 +13,14 @@ vi.mock("@/hooks/controlloGestione/useCEriclassificato", () => ({
     ? q({ meta: {}, voci: [voce("01", 4000000), voce("E", 400000), voce("L", 200000)] })
     : q({ meta: {}, voci: [voce("01", 4655616.76), voce("A", 4655616.76), voce("E", 530795.43), voce("F", 460255.63), voce("L", 287444.44)] }),
   useBEP: () => q({ gia_raggiunto: true, bep_data: "2026-09-03", giorni_residui: -48, ricavi_consuntivi: 4200000, bep_fatturato_minimo: 3500000 }),
-  useCEMensile: () => q([]),
+  useCEMensile: (_anno:number, attivo:boolean) => { varianti.grafico(attivo); return q([]); },
 }));
 vi.mock("@/hooks/controlloGestione/useStatoPatrimoniale", () => ({
   useStatoPatrimoniale: () => q({ quadratura: { quadrato: false, differenza: 1346331.55 } }),
   useRating: () => q({ anno: 2026, classe: "AAA", score: 95, attendibile: false, motivi: ["Stato patrimoniale non riconciliato: differenza 1346331.55 €"], indicatori: [] }),
 }));
 vi.mock("@/hooks/controlloGestione/useCashFlow", () => ({
-  useCashFlow: () => q({ meta: { saldo_apertura: 250111.8, saldo_chiusura: 120000 }, mesi: [{ mese: 11, saldo_fine: 180000, sotto_zero: false }, { mese: 12, saldo_fine: 120000, sotto_zero: false }] }),
+  useCashFlow: () => varianti.erroreCassa ? { ...q(undefined), isError: true, refetch: varianti.riprova } : q({ meta: { saldo_apertura: 250111.8, saldo_chiusura: 120000 }, mesi: [{ mese: 11, saldo_fine: 180000, sotto_zero: false }, { mese: 12, saldo_fine: 120000, sotto_zero: false }] }),
 }));
 vi.mock("@/hooks/controlloGestione/usePFN", () => ({ usePFN: () => q({ pfn: -6611.8 }) }));
 vi.mock("@/hooks/controlloGestione/useIndiciAvanzati", () => ({ useIndiciAvanzati: () => q({ altman: { classe: "safe" }, dscr: { valore: null, classe: "na" } }) }));
@@ -33,7 +34,11 @@ vi.mock("recharts", () => ({
   CartesianGrid: (): null => null, ReferenceLine: (): null => null,
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  varianti.erroreCassa = false;
+  vi.clearAllMocks();
+});
 
 describe("Dashboard del controllo di gestione", () => {
   it("i riquadri mostrano importi interi e leggibili, con il valore pieno nel tooltip", () => {
@@ -75,4 +80,19 @@ describe("Dashboard del controllo di gestione", () => {
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
     expect(screen.getByText(/Pareggio raggiunto il 3 settembre 2026/)).toBeInTheDocument();
   });
+});
+
+it("un errore di cassa non equivale a una cassa vuota e riprova solo la fonte fallita", () => {
+  varianti.erroreCassa = true;
+  render(<MemoryRouter><TabDashboard anno={new Date().getFullYear()} /></MemoryRouter>);
+  expect(screen.queryByText("Nessuna criticità rilevata. Tutti gli indicatori in range.")).toBeNull();
+  expect(screen.queryByText("Assistente CFO")).toBeNull();
+  fireEvent.click(screen.getByText("Riprova indicatori"));
+  expect(varianti.riprova).toHaveBeenCalledTimes(1);
+  expect(varianti.altre).not.toHaveBeenCalled();
+});
+
+it("rinvia la serie mensile quando i grafici sono chiusi", () => {
+  render(<MemoryRouter><TabDashboard anno={2026} /></MemoryRouter>);
+  expect(varianti.grafico).toHaveBeenCalledWith(false);
 });

@@ -721,3 +721,5 @@ function SimulaCosti({ righe }: { righe: CommessaRiga[] }) {
     </details>
   );
 }
+
+export default TabCommesse;

@@ -104,7 +104,7 @@ export function useFeatureFlags(companyIdOverride?: string) {
 
   // Catalog: needed for display metadata (icon, category, name, description)
   // in consumers that introspect the flag list. No longer used for resolution.
-  const { data: flags = [], isLoading: flagsLoading } = useQuery({
+  const { data: flags = [], isLoading: flagsLoading, isError: flagsFailed, refetch: flagsRetry } = useQuery({
     queryKey: queryKeys.featureFlags.platform,
     queryFn: async () => {
       const timeout = createTimeoutSignal(FEATURE_FLAGS_TIMEOUT_MS);
@@ -130,7 +130,7 @@ export function useFeatureFlags(companyIdOverride?: string) {
   // v8.6.83 — Fallback CLIENT-SIDE per access_level finché il resolver SQL
   // non viene aggiornato a v3. Carichiamo plan_feature_defaults e overrides
   // separatamente e merging in JS, così non dipendiamo dal RETURN della RPC.
-  const { data: resolved = [], isLoading: resolvedLoading } = useQuery({
+  const { data: resolved = [], isLoading: resolvedLoading, isError: resolvedFailed, refetch: resolvedRetry } = useQuery({
     queryKey: queryKeys.featureFlags.companyResolved(companyId),
     queryFn: async () => {
       if (!companyId) return [] as ResolvedRow[];
@@ -280,6 +280,11 @@ export function useFeatureFlags(companyIdOverride?: string) {
     isFeaturePreview,
     isFeatureVisible,
     getFeatureAccessLevel,
+    featureLoadFailed: !bypass && (flagsFailed || resolvedFailed),
+    retryFeatures: () => {
+      if (flagsFailed) void flagsRetry();
+      if (resolvedFailed) void resolvedRetry();
+    },
     isLoading: !bypass && (flagsLoading || resolvedLoading),
   };
 }

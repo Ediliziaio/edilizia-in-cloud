@@ -15,11 +15,11 @@ export interface ScenarioRow {
   orizzonte_anni: number;
 }
 
-export function useScenari() {
+export function useScenari(attivo = true) {
   const companyId = useEffectiveCompanyId();
   return useQuery({
     queryKey: [...queryKeys.controlloGestione.classificazione("scenari"), companyId],
-    enabled: !!companyId,
+    enabled: !!companyId && attivo,
     queryFn: async (): Promise<ScenarioRow[]> => {
       const { data, error } = await supabase
         .from("piano_industriale_assumptions")

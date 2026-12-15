@@ -61,9 +61,8 @@ export function useBudgetConfronto(anno: number): {
 } {
   const n = mesiChiusi(anno);
   const righe = useBudgetRows(anno);
-  // Con zero mesi chiusi (gennaio, o anno futuro) il CE non serve: lo si chiede
-  // comunque su gennaio (gli hook non possono essere condizionali) e lo si ignora.
-  const ce = useCEriclassificato(anno, 1, Math.max(n, 1));
+  // Senza mesi chiusi il confronto non usa il consuntivo.
+  const ce = useCEriclassificato(anno, 1, Math.max(n, 1), n > 0);
   const righeData = righe.data;
   const ceData = ce.data;
   const data = useMemo(() => {
@@ -83,8 +82,8 @@ export function useBudgetConfronto(anno: number): {
     isLoading: righe.isLoading || (n > 0 && ce.isLoading),
     isError: righe.isError || (n > 0 && ce.isError),
     refetch: () => {
-      void righe.refetch();
-      void ce.refetch();
+      if (!ce.isError || righe.isError) void righe.refetch();
+      if (n > 0 && (!righe.isError || ce.isError)) void ce.refetch();
     },
   };
 }

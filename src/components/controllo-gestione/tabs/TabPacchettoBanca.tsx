@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCGExports, getCGExportSignedUrl } from "@/hooks/controlloGestione/useCGExports";
 import { useRating } from "@/hooks/controlloGestione/useStatoPatrimoniale";
+import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -121,6 +122,8 @@ export function TabPacchettoBanca({ anno }: TabPacchettoBancaProps) {
             ))}
           </ul>
           <div className="flex flex-col gap-3">
+            {rating.isLoading && <p role="status" className="text-sm text-muted-foreground">{t("Caricamento…")}</p>}
+            {rating.isError && <ErrorBlock onRetry={() => void rating.refetch()} />}
             {provvisorio && (
               <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
                 <p className="flex items-center gap-1.5 font-semibold">
@@ -134,7 +137,7 @@ export function TabPacchettoBanca({ anno }: TabPacchettoBancaProps) {
                 </Link>
               </div>
             )}
-            <Button className="w-full gap-2" disabled={generating || annoFuturo} onClick={handleGenera}>
+            <Button className="w-full gap-2" disabled={generating || annoFuturo || !rating.data || rating.isError} onClick={handleGenera}>
               {generating ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -208,3 +211,5 @@ export function TabPacchettoBanca({ anno }: TabPacchettoBancaProps) {
     </div>
   );
 }
+
+export default TabPacchettoBanca;
