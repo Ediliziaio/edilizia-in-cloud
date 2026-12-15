@@ -7,6 +7,7 @@ import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import type { AppRole } from "@/types/auth";
 
 const testAuth = vi.hoisted(() => ({
+  rolesOffline: false,
   role: "company_staff" as AppRole | null,
   listener: null as null | ((event: AuthChangeEvent, session: Session | null) => void),
   getSession: vi.fn(),
@@ -16,9 +17,11 @@ const testAuth = vi.hoisted(() => ({
   invalidateQueries: vi.fn(),
 }));
 
-vi.mock("@tanstack/react-query", () => ({
-  useQueryClient: () => ({ invalidateQueries: testAuth.invalidateQueries, clear: vi.fn() }),
-}));
+vi.mock("@tanstack/react-query", () => {
+  // Come QueryClientProvider, mantieni la stessa istanza fra i render.
+  const client = { invalidateQueries: testAuth.invalidateQueries, clear: vi.fn() };
+  return { useQueryClient: () => client };
+});
 vi.mock("@/utils/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
@@ -41,11 +44,11 @@ vi.mock("@/integrations/supabase/client", () => ({
     functions: { invoke: vi.fn(async () => ({ data: {}, error: null })) },
     rpc: vi.fn(async () => ({ data: null, error: null })),
     from: (table: string) => {
-      const result: { data: unknown; error: null } = {
-        data: table === "profiles"
+      const result: { data: unknown; error: null | Error } = {
+        data: table === "user_roles" && testAuth.rolesOffline ? null : table === "profiles"
           ? { id: "user", company_id: "company", company: { id: "company", name: "Azienda" } }
           : table === "user_roles" && testAuth.role ? [{ role: testAuth.role }] : [],
-        error: null,
+        error: table === "user_roles" && testAuth.rolesOffline ? new Error("offline") : null,
       };
       const query: Record<string, unknown> = {};
       for (const method of ["select", "eq", "neq", "in", "is", "or", "order", "limit", "abortSignal"])
@@ -141,6 +144,7 @@ describe("Ripristino dell'accesso con rete lenta", () => {
     sessionStorage.clear();
     window.history.replaceState(null, "", "/");
     testAuth.listener = null;
+    testAuth.rolesOffline = false;
     testAuth.role = "company_staff";
     testAuth.getSession.mockImplementation(() => new Promise(() => {}));
     testAuth.setSession.mockImplementation(() => new Promise(() => {}));
@@ -151,6 +155,45 @@ describe("Ripristino dell'accesso con rete lenta", () => {
     cleanup();
     vi.useRealTimers();
     window.history.replaceState(null, "", "/");
+  });
+
+  it("riprende senza ricaricare se i ruoli tornano dopo tutti i tentativi iniziali", async () => {
+    testAuth.rolesOffline = true;
+    testAuth.getSession.mockResolvedValue({ data: { session }, error: null });
+    openApp();
+    await emit("INITIAL_SESSION", session);
+    await advance(7_100);
+    expectPending();
+    testAuth.rolesOffline = false;
+    await advance(5_000);
+    expect(screen.getByText("Gestionale aperto")).toBeInTheDocument();
+    expect(testAuth.signOut).not.toHaveBeenCalled();
+  });
+
+  it("al ritorno online recupera i ruoli dopo TOKEN_REFRESHED una sola volta", async () => {
+    testAuth.rolesOffline = true;
+    testAuth.getSession.mockResolvedValue({ data: { session }, error: null });
+    openApp();
+    await emit("TOKEN_REFRESHED", session);
+    expectPending();
+    testAuth.rolesOffline = false;
+    testAuth.getSession.mockClear();
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    await advance(6_000);
+    expect(testAuth.getSession).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Gestionale aperto")).toBeInTheDocument();
+  });
+
+  it("annulla il recupero dei ruoli quando arriva il logout", async () => {
+    testAuth.rolesOffline = true;
+    openApp();
+    await emit("INITIAL_SESSION", session);
+    await advance(7_100);
+    await emit("SIGNED_OUT", null);
+    testAuth.getSession.mockClear();
+    await advance(30_000);
+    expect(testAuth.getSession).not.toHaveBeenCalled();
+    expect(screen.getByText("Inserisci email e password")).toBeInTheDocument();
   });
 
   it("il rinnovo oltre 8 secondi non manda al login e un esito tardivo apre il gestionale", async () => {
