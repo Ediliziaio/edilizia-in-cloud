@@ -81,7 +81,7 @@ export function EsitoOpportunita(p: Props) {
     setSaving(true);
     setErrore("");
     try {
-      // Migrazione 20291213210000, in attesa della rigenerazione dei tipi locali.
+
       const rpc = supabase.rpc.bind(supabase) as unknown as (
         fn: "esito_opportunita",
         args: Record<string, string | null>,
@@ -101,6 +101,10 @@ export function EsitoOpportunita(p: Props) {
       });
       if (result.error) throw new Error(result.error.message);
       for (const key of [
+        "tasks",
+        "marketing-contacts",
+        "reg-notes",
+        "reg-activities",
         "reg-calls",
         "unified_call_logs",
         "marketing-opportunities",
@@ -254,16 +258,19 @@ export function EsitoOpportunita(p: Props) {
               {t("Il richiamo in programma sarà chiuso.")} {p.azione}
             </p>
           )}
-          {p.modo === "log" && (
-            <label className="block text-sm">
-              {t("Appunto")}
-              <Textarea
-                className="mt-1"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </label>
-          )}
+          <label className="block text-sm font-medium">
+            {t("Appunto")}
+            <Textarea
+              className="mt-1 min-h-24 font-normal"
+              value={note}
+              placeholder={t("Cosa avete concordato?")}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
+          <div className="rounded-lg bg-muted/50 p-3 text-xs leading-relaxed text-muted-foreground">
+            <p>{t("Se scrivi un appunto, lo ritrovi in Appunti di questa opportunità e nella scheda del contatto.")}</p>
+            {pianifica && <p>{t("Il richiamo aggiorna la prossima azione e l’attività assegnata. Orario di Roma. Promemoria in app secondo le preferenze.")}</p>}
+          </div>
         </fieldset>
         {errore && (
           <p role="alert" className="text-destructive text-sm">

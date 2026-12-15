@@ -334,8 +334,9 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
       return data;
     }
   });
-  const [ultimaAzione,setUltimaAzione]=useState<{next_action:string;next_action_date:string} | null>(null);
-  const corrente=ultimaAzione ?? promemoria.data ?? opportunity;
+  const [ultimaAzione,setUltimaAzione]=useState<{next_action:string;next_action_date:string; confermata:number} | null>(null);
+  const corrente=ultimaAzione && !(promemoria.dataUpdatedAt > ultimaAzione.confermata)
+    ? ultimaAzione : promemoria.data ?? opportunity;
   const [testoBozza,setAzione]=useState<string>();
   const [dataBozza,setDataAzione]=useState<string>();
   const azione:string=testoBozza ?? corrente.next_action ?? "";
@@ -1915,7 +1916,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
     {dialogo && canEditOpportunity && contattoStabile && companyId && <EsitoOpportunita modo={dialogo.modo} azienda={companyId} opportunita={opportunity.id} contatto={opportunity.contact_id}
       nome={fullName} telefono={contactPhone} azione={dialogo.azione} data={dialogo.data} preferenza={preferenza} incaricati={nomiStaff}
       proposto={callCenterId || assignedTo || user?.id || ""} chiudi={()=>setDialogo(null)}
-      conferma={(next_action,next_action_date)=>{baseSalvataggio.current={...baseSalvataggio.current,next_action,next_action_date};setUltimaAzione({next_action,next_action_date});setDialogo(null)}}/>}
+      conferma={(next_action,next_action_date)=>{baseSalvataggio.current={...baseSalvataggio.current,next_action,next_action_date};setUltimaAzione({next_action,next_action_date,confermata:Date.now()});setDialogo(null)}}/>}
     {isPlatformCrm && (
       <ConvertiClienteServizioDialog
         opportunity={{ ...opportunity, product_line_id: productLineId, package_id: packageId }}

@@ -17,22 +17,29 @@ it("i richiami seguono la mezzanotte italiana anche in ora legale",()=>{
  expect(oraRoma(Date.parse("2026-12-13T23:15:00Z"))).toEqual(["2026-12-14","00:15"]);
 });
 it("transazione del popup, conflitto, azienda errata, spostamento e chiusura",async()=>{
- const migration=readFileSync("supabase/migrations/20261213170845_esito_opportunita.sql","utf8");
+ const migration=readFileSync("supabase/migrations/20291215104500_richiami_attivita_appunti.sql","utf8");
  const db=new PGlite();
  try{
  await db.exec(`create role anon;
 create role authenticated;
 create schema auth;
+create schema cron;
+create function cron.schedule(text,text,text) returns int language sql as $$select 1$$;
+create table marketing_contacts(id uuid);
+create table tasks(id uuid primary key,company_id uuid,opportunity_id uuid,contact_id uuid,title text,assigned_to uuid,due_date date,created_by uuid,status text default 'da_fare',completed_at timestamptz);
+create table marketing_contact_notes(id uuid primary key,company_id uuid,contact_id uuid,opportunity_id uuid,content text,created_by uuid,automatica boolean);
+create table user_notification_preferences(user_id uuid,task_due_soon_in_app boolean);
+create table notifications(company_id uuid,user_id uuid,type text,title text,body text,entity_type text,entity_id uuid,action_url text);
 create function auth.uid() returns uuid language sql as $$select '00000000-0000-0000-0000-000000000001'::uuid$$;
 create table public.profiles(id uuid,company_id uuid,first_name text,last_name text);
-create table public.marketing_opportunities(id uuid,company_id uuid,contact_id uuid,deleted_at timestamptz,next_action text,next_action_date date);
+create table public.marketing_opportunities(id uuid,company_id uuid,contact_id uuid,deleted_at timestamptz,next_action text,next_action_date date,name text);
 create table public.call_logs(id uuid primary key,company_id uuid,contact_id uuid,user_id uuid,outcome text,notes text,started_at timestamptz,duration_sec int);
 ${migration}
 do $$
 declare c uuid:=gen_random_uuid(); o uuid:=gen_random_uuid(); r uuid:=gen_random_uuid(); id1 uuid:=gen_random_uuid(); a text;
 begin
 insert into profiles values(auth.uid(),c,'Elisa','Villa');
-insert into marketing_opportunities values(o,c,r,null,'Preventivo',null);
+insert into marketing_opportunities values(o,c,r,null,'Preventivo',null,'Lavori');
 a:=esito_opportunita(c,o,r,id1,'Preventivo',null,'callback','Appunto',current_date+1,'10:00',auth.uid());
 assert a='Richiamare (tel) · 10:00 · Elisa Villa',a;
 begin
@@ -50,11 +57,30 @@ assert false;
 exception when raise_exception then null;end;
 a:=esito_opportunita(c,o,r,gen_random_uuid(),a,current_date+1,'schedule','',current_date+2,'10:30',auth.uid());
 assert (select next_action_date from marketing_opportunities)=current_date+2;
+assert (select count(*) from tasks)=1;
+assert (select title='Richiamare alle 10:30 · Lavori' and due_date=current_date+2 and assigned_to=auth.uid() and callback_label=a from tasks);
+assert (select content like '%Appunto' and opportunity_id=o and contact_id=r and created_by=auth.uid() and not automatica from marketing_contact_notes);
+assert (select count(*) from marketing_contact_notes)=1;
 perform esito_opportunita(c,o,r,gen_random_uuid(),a,current_date+2,'complete','',null,null,null);
 assert (select next_action from marketing_opportunities) is null;
 assert (select count(*) from call_logs)=1;
+assert (select status='completata' from tasks);
+a:=esito_opportunita(c,o,r,gen_random_uuid(),null,null,'schedule','Richiamo nuovo',current_date+1,'12:00',auth.uid());
+update tasks set due_date=current_date+3 where status='da_fare';
+assert (select next_action_date=current_date+3 from marketing_opportunities);
+update tasks set callback_at=now()+interval '8 minutes',due_date=((now()+interval '8 minutes') at time zone 'Europe/Rome')::date where status='da_fare';
+perform avvisa_richiami_crm();
+perform avvisa_richiami_crm();
+assert (select count(*) from notifications)=1;
+update tasks set status='completata' where status='da_fare';
+assert (select next_action is null and next_action_date is null from marketing_opportunities);
+assert (select count(*) from marketing_contact_notes)=2;
+perform esito_opportunita(c,o,r,gen_random_uuid(),null,null,'answered','Confermato sopralluogo',null,null,null);
+assert (select count(*) from marketing_contact_notes where opportunity_id=o and content like '%Confermato sopralluogo')=1;
+assert (select count(*) from tasks)=2;
+assert (select count(*) from call_logs)=2;
 end $$;`);
  const {rows}=await db.query("select notes from call_logs");
- expect(rows).toHaveLength(1);
+ expect(rows).toHaveLength(2);
  }finally{await db.close()}
 },30000);

@@ -98,6 +98,8 @@ export function altriAppuntamenti(totale: number, mostrati: number): string {
  * del solo contatto contano su tutte le sue opportunità.
  */
 export function aggiornaAgendaSchede(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({queryKey:["opp-promemoria"]});
+  void queryClient.invalidateQueries({queryKey:["callcenter-coda"]});
   queryClient.invalidateQueries({ queryKey: [...queryKeys.opportunities.all, "fase"] });
   queryClient.invalidateQueries({ queryKey: [...queryKeys.opportunities.all, "lista"] });
   queryClient.invalidateQueries({ queryKey: [...queryKeys.marketingContacts.all, "appuntamenti-preview"] });
