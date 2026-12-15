@@ -1,3 +1,4 @@
+import { righeInPerdita } from "@/lib/rendiconti/controlliRighe";
 /**
  * RendicontoAppalto — quello che hai fatto, tradotto in quello che devi fatturare.
  * ────────────────────────────────────────────────────────────────────────────
@@ -137,14 +138,14 @@ export function RendicontoAppalto({
   const [eccezioniAperte, setEccezioniAperte] = useState(false);
   const [verificaAperta, setVerificaAperta] = useState(false);
 
-  const chiaveRighe = ["appalto-rendiconto", orderId];
+  const chiaveRighe = ["appalto-rendiconto", orderId, vedeCosti, vedeMargini];
 
   const righe = useQuery({
     queryKey: chiaveRighe,
     enabled: vedeImporti,
     queryFn: async (): Promise<Riga[]> => {
       const { data, error } = await (supabase as any)
-        .from("appalto_rendiconto_righe")
+        .from("appalto_rendiconto_righe_visibili")
         .select("*")
         .eq("order_id", orderId)
         .order("data", { ascending: false })
@@ -382,6 +383,7 @@ export function RendicontoAppalto({
   }
 
   const aMisura = valorizzazione === "a_misura";
+  const perdite = righeInPerdita(righe.data ?? [], vedeMargini);
   const contiCompleti = totaliCommessaAppalto(righe.data ?? []);
   const totaleRendicontato = contiCompleti.rendicontato + contiCompleti.inBozza;
   const oltreIlTetto = typeof tettoImporto === "number" && tettoImporto > 0 && totaleRendicontato > tettoImporto;
@@ -455,7 +457,16 @@ export function RendicontoAppalto({
           />
         </div>
 
-        {contiCompleti.righeSenzaCosto > 0 && contiCompleti.margine !== null && (
+        {perdite.length > 0 && (
+          <details className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+            <summary className="cursor-pointer font-medium">{tr("Margine negativo")} ({perdite.length})</summary>
+            {perdite.map(r => <div key={r.id} className="flex justify-between gap-3 py-1 text-xs">
+              <span>{r.descrizione} · {r.stato === "bozza" ? tr("Bozza") : r.data}</span>
+              <span className="whitespace-nowrap tabular-nums">{euro(Number(r.margine), true)}</span>
+            </div>)}
+          </details>
+        )}
+        {vedeMargini && contiCompleti.righeSenzaCosto > 0 && contiCompleti.margine !== null && (
           <p className="mt-2 text-xs text-muted-foreground">
             {tr("Il margine copre solo le righe di cui si conosce il costo:")}{" "}
             {tr(contiCompleti.righeSenzaCosto === 1 ? "{n} riga non lo ha." : "{n} righe non lo hanno.", { n: contiCompleti.righeSenzaCosto })}

@@ -85,15 +85,20 @@ export function percentualeListino(valore: string): number | null {
   return n <= 100 ? n : null;
 }
 
+export function prezzoScontato(prezzo: number, pct: number) {
+  if (!Number.isFinite(prezzo) || prezzo < 0 || !Number.isFinite(pct) || pct < 0 || pct > 100) throw new RangeError("Prezzo o sconto non valido");
+  const punti = BigInt(10000 - Math.round(pct * 100));
+  const base = BigInt(Math.round(prezzo * 10000));
+  return Number((base * punti + 5000n) / 10000n) / 10000;
+}
+
 // Il listino del committente conserva quattro decimali. Il netto parte sempre
 // dal prezzo del file, anche quando si cambia la percentuale in anteprima.
 export function nettoCommittente(r: RigaListino, generale: number): RigaListino {
   const pct = r.scontoPct ?? generale;
   if (!pct || r.problema) return r;
   const prezzo = r.prezzo_unitario;
-  const punti = BigInt(10000 - Math.round(pct * 100));
-  const base = BigInt(Math.round(prezzo * 10000));
-  const netto = Number((base * punti + 5000n) / 10000n) / 10000;
+  const netto = prezzoScontato(prezzo, pct);
   const traccia = 'Listino ' + String(prezzo).replace(".", ",") + ' € · −' + String(pct).replace(".", ",") + '%';
   return { ...r, prezzo_unitario: netto, note: [r.note, traccia].filter(Boolean).join(" · ") };
 }

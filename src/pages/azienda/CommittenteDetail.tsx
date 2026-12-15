@@ -1143,6 +1143,8 @@ export default function CommittenteDetail() {
 
       {caricaListino && companyId && id && (
         <CaricaListinoDialog
+          key={companyId + ":" + id}
+          contactId={marketingContactId}
           aperto={caricaListino}
           onChiudi={() => setCaricaListino(false)}
           contratto={contrattoAttivo ? { id: contrattoAttivo.id, nome: contrattoAttivo.nome } : null}

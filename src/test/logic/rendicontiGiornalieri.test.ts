@@ -1,3 +1,4 @@
+import { prezzoScontato } from "@/lib/appalto/listinoExcel";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const rpc = vi.fn();
@@ -76,4 +77,13 @@ it("propone solo prezzi di computo riproducibili nella stessa unità", async () 
   expect(prezzoDaComputo({...voce,quantita:0},"m²")).toBeNull();
   expect(prezzoDaComputo({...voce,quantita:3},"m²")).toBeNull();
   expect(prezzoDaComputo({...voce,importo:null},"m²")).toBeNull();
+});
+
+it("il netto manuale viaggia con la riga del rapportino e non sconta la maggiorazione due volte", () => {
+  const voce = riga({prezzo_a_mano:true, prezzo_unitario:prezzoScontato(10,15), quantita:8,
+    maggiorazione_pct:25, da_rapportino_id:"rp1", listino_voce_id:"l1"});
+  expect(payloadSalva(bozza([voce])).righe[0]).toMatchObject({
+    prezzo_unitario:8.5, prezzo_a_mano:true, da_rapportino_id:"rp1", listino_voce_id:"l1",
+  });
+  expect(importoRiga(voce)).toBe(85);
 });

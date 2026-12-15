@@ -1,3 +1,5 @@
+import { possibiliDuplicati } from "@/lib/rendiconti/controlliRighe";
+import { ScontoRigaRendiconto } from "./ScontoRigaRendiconto";
 /**
  * Editor del rendiconto giornaliero (27/11/2026): data, lavori del giorno, righe per categoria coi prezzi.
  * Stessa veste del rapportino dell'ufficio (RapportiniUfficio): stessa finestra, stessi blocchi titolati,
@@ -241,6 +243,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   const totale = useMemo(() => righe.reduce((s, r) => s + importoRiga(r), 0), [righe]);
   // Quello che il committente legge: somma delle righe, poi la scelta dell'IVA della commessa.
   const conIva = useMemo(() => totaleConIva(totale, iva), [totale, iva]);
+  const duplicati = useMemo(() => possibiliDuplicati(righe), [righe]);
   const senza = righe.filter(senzaPrezzo).length;
 
   const aggiorna = (chiave: string, patch: Partial<RigaRendiconto>) =>
@@ -463,7 +466,8 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   // Rapportini scritti dopo: si salva quello che c'è, poi il database aggiunge le loro voci e si rilegge.
   const prendiNuovi = useMutation({
     mutationFn: async () => {
-      const idSalvato = await salvaRendiconto(bozza());
+      const idSalvato = await salvaBozza();
+      setId(idSalvato);
       const r = await rendicontoDelGiorno(orderId, data, idSalvato);
       return { idSalvato, r };
     },
@@ -586,6 +590,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                                 : <Input aria-label={tr("Descrizione")} className="h-7 text-sm" value={r.descrizione} disabled={!modificabile}
                                     onChange={(e) => aggiorna(r.chiave, { descrizione: e.target.value })} />}
                               <span className="block text-[11px]">{fonteRiga(r)}</span>
+                              {duplicati.has(r.chiave) && <span className="text-xs font-medium text-amber-700">{tr("Possibile duplicato")}</span>}
                               {r.categoria === "materiale" && companyId && (
                                 <PrelievoRendiconto riga={r} azienda={companyId} confermato={stato === "confermato"}
                                   abilitato={permessi.canEditWarehouse && modificabile && !occupato}
@@ -614,6 +619,10 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                             <Numero etichetta={tr("Prezzo")} className="h-7 w-20 text-right" disabled={!modificabile} valore={r.prezzo_unitario}
                               onCambia={(n) => aggiorna(r.chiave, { prezzo_unitario: n, prezzo_a_mano: true, prezzo_fonte: "manuale" })} />
                             <span className="w-20 text-right text-sm font-medium tabular-nums">{r.prezzo_unitario == null ? "—" : formatCurrency(importoRiga(r))}</span>
+                            {modificabile && !occupato && r.prezzo_unitario != null && r.prezzo_unitario > 0 && (
+                              <ScontoRigaRendiconto key={r.prezzo_unitario} prezzo={r.prezzo_unitario}
+                                applica={n => aggiorna(r.chiave, { prezzo_unitario: n, prezzo_a_mano: true, prezzo_fonte: "manuale" })} />
+                            )}
                             {modificabile && c.valore === "manodopera" && !mostraStraord && (
                               <button type="button" className="text-[11px] text-muted-foreground underline-offset-2 hover:underline"
                                 onClick={() => setConStraord((x) => new Set(x).add(r.chiave))}>{tr("+% straord.")}</button>
@@ -857,7 +866,18 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                   {salva.isPending && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}{tr("Salva")}
                 </Button>
                 {stato === "bozza" && (
-                  <Button type="button" disabled={occupato || righe.length === 0} onClick={() => conferma.mutate()}>
+                  <Button type="button" disabled={occupato || righe.length === 0} onClick={async () => {
+                    const avvisi = [
+                      duplicati.size ? tr("Possibile duplicato") + " (" + duplicati.size + ")" : "",
+                      rapportiniNuovi > 0 ? tr("Aggiungi le voci dei rapportini nuovi") + " (" + rapportiniNuovi + ")" : "",
+                    ].filter(Boolean);
+                    if (avvisi.length && !await chiediConferma({
+                      title: tr("Verifica i dati prima di salvare."),
+                      description: avvisi.join(" · "),
+                      confirmLabel: tr("Conferma"),
+                    })) return;
+                    conferma.mutate();
+                  }}>
                     {conferma.isPending && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}{tr("Conferma")}
                   </Button>
                 )}
