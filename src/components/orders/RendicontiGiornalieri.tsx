@@ -59,7 +59,11 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
   const companyId = useAuth().effectiveCompany?.id;
   const { canViewOrderAmounts, canEditOrders } = usePermissions();
   const [aperto, setAperto] = useState<{ id: string | null; trasporti?: boolean } | null>(null);
-  const [prova, setProva] = useState<EsitoDaRapportini | null>(null);
+  const [esito, setProva] = useState<(EsitoDaRapportini & {ordine:string; dal:string; al:string}) | null>(null);
+  const [periodo, setPeriodo] = useState({dal:"", al:""});
+  const prova = esito?.ordine === orderId ? esito : null;
+  const aggiornato = prova && periodo.dal === prova.dal && periodo.al === prova.al;
+  const invertito = !!periodo.dal && !!periodo.al && periodo.al < periodo.dal;
   // «Nuovo rendiconto» chiede prima il giorno: ogni apertura crea un documento distinto, anche nello stesso giorno.
   const [scegliGiorno, setScegliGiorno] = useState<{ data: string; trasporti: boolean; richiestaId: string } | null>(null);
   const [filtri, setFiltri] = useState<FiltriRendiconti>(FILTRI_RENDICONTI_VUOTI);
@@ -81,8 +85,13 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
   const righe = useMemo(() => elenco.data ?? [], [elenco.data]);
 
   const calcola = useMutation({
-    mutationFn: () => rendicontiDaRapportini(orderId, true),
-    onSuccess: setProva,
+    mutationFn: async (date: typeof periodo) => ({
+      ...await rendicontiDaRapportini(orderId, true, date.dal || null, date.al || null), ...date, ordine:orderId,
+    }),
+    onSuccess: risultato => {
+      setPeriodo({dal:risultato.dal, al:risultato.al});
+      setProva(risultato);
+    },
     onError: (e) => toast.error(messaggioErrore(e, tr("Controllo non riuscito"))),
   });
   const apriGiorno = useMutation({
@@ -96,10 +105,14 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
     onError: (e) => toast.error(messaggioErrore(e, tr("Rendiconto non aperto"))),
   });
   const crea = useMutation({
-    mutationFn: () => rendicontiDaRapportini(orderId, false),
+    mutationFn: () => {
+      if (!prova || !aggiornato || invertito || !canEditOrders || !canViewOrderAmounts) throw new Error(tr("Controllo non riuscito"));
+      return rendicontiDaRapportini(orderId, false, prova.dal || null, prova.al || null);
+    },
     onSuccess: (r) => {
       setProva(null);
-      toast.success(r.creati.length === 1 ? tr("1 rendiconto creato in bozza") : tr("{n} rendiconti creati in bozza", { n: r.creati.length }));
+      if (r.creati.length) toast.success(r.creati.length === 1 ? tr("1 rendiconto creato in bozza") : tr("{n} rendiconti creati in bozza", { n: r.creati.length }));
+      else if (!r.errori?.length) toast.info(tr("Già fatti: {n}", { n: r.gia_fatti }));
       // Un rapportino difettoso non ferma gli altri: chi non è passato va detto, col motivo.
       if (r.errori?.length) toast.error(tr("{n} giorni non trasformati: {motivo}", { n: r.errori.length, motivo: r.errori[0].errore }));
       refreshRendicontoQueries(qc, orderId, companyId);
@@ -187,7 +200,10 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
               <Button size="sm" variant="outline" className="h-9" onClick={() => setScegliGiorno({ richiestaId: crypto.randomUUID(), data: oggi(), trasporti: true })}>
                 <Truck className="mr-1.5 h-4 w-4" />{tr("Rendiconto trasporti")}
               </Button>
-              <Button type="button" variant="outline" size="sm" className="h-9 gap-1.5" disabled={calcola.isPending} onClick={() => calcola.mutate()}>
+              <Button type="button" variant="outline" size="sm" className="h-9 gap-1.5" disabled={calcola.isPending} onClick={() => {
+                const mese = filtri.mese;
+                calcola.mutate(mese ? {dal:mese+"-01", al:new Date(Date.UTC(Number(mese.slice(0,4)), Number(mese.slice(5)), 0)).toISOString().slice(0,10)} : {dal:"", al:""});
+              }}>
                 {calcola.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}{tr("Crea dai rapportini")}
               </Button>
             </>
@@ -415,12 +431,12 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!prova} onOpenChange={(o) => { if (!o) setProva(null); }}>
+      <Dialog open={!!prova} onOpenChange={(o) => { if (!o && !crea.isPending && !calcola.isPending) setProva(null); }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>{tr("Crea dai rapportini")}</DialogTitle>
             <DialogDescription>
-              {prova && (prova.da_creare > 0 || prova.da_aggiornare > 0)
+              {!aggiornato ? tr("Ricalcola") : prova && (prova.da_creare > 0 || prova.da_aggiornare > 0)
                 ? [
                     prova.da_creare === 1 ? tr("Creo 1 rendiconto") : tr("Creo {n} rendiconti, uno per giorno", { n: prova.da_creare }),
                     prova.da_aggiornare === 1 ? tr("aggiorno 1 bozza.") : tr("aggiorno {m} bozze.", { m: prova.da_aggiornare }),
@@ -428,7 +444,15 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
                 : tr("Non c'è niente da creare.")}
             </DialogDescription>
           </DialogHeader>
-          {prova && (
+          <div className="grid grid-cols-2 gap-3">
+            {(["dal","al"] as const).map(k => <label key={k} className="min-w-0 text-sm">
+              {k === "dal" ? tr("Dal") : tr("Al")}
+              <Input type="date" disabled={calcola.isPending || crea.isPending} value={periodo[k]} aria-invalid={invertito}
+                onChange={e => setPeriodo({...periodo,[k]:e.target.value})} />
+            </label>)}
+          </div>
+          {invertito && <p role="alert" className="text-sm text-destructive">{tr("Verifica i dati prima di salvare.")}</p>}
+          {prova && aggiornato && (
             <ul className="space-y-0.5 text-sm text-muted-foreground">
               <li>{tr("Giorni con rapportini: {n}", { n: prova.giorni })}</li>
               <li>{tr("Da creare: {n}", { n: prova.da_creare })}</li>
@@ -437,10 +461,11 @@ export function RendicontiGiornalieri({ orderId, apriId, onApriConsumato }: {
             </ul>
           )}
           <DialogFooter>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setProva(null)}>{tr("Chiudi")}</Button>
+            <Button type="button" variant="ghost" size="sm" disabled={calcola.isPending || crea.isPending} onClick={() => setProva(null)}>{tr("Chiudi")}</Button>
+            {!aggiornato ? <Button type="button" size="sm" disabled={calcola.isPending || invertito} onClick={() => calcola.mutate(periodo)}>{tr("Ricalcola")}</Button> :
             <Button type="button" size="sm" disabled={!prova || (prova.da_creare === 0 && prova.da_aggiornare === 0) || crea.isPending} onClick={() => crea.mutate()}>
               {crea.isPending && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}{tr("Crea")}
-            </Button>
+            </Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>

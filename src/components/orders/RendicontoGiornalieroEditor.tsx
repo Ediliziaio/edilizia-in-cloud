@@ -1,3 +1,4 @@
+import { notaSconto, senzaNotaSconto } from "@/lib/rendiconti/notaSconto";
 import { possibiliDuplicati } from "@/lib/rendiconti/controlliRighe";
 import { ScontoRigaRendiconto } from "./ScontoRigaRendiconto";
 /**
@@ -247,7 +248,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   const senza = righe.filter(senzaPrezzo).length;
 
   const aggiorna = (chiave: string, patch: Partial<RigaRendiconto>) =>
-    setRighe((rs) => rs.map((r) => (r.chiave === chiave ? { ...r, ...patch } : r)));
+    setRighe((rs) => rs.map((r) => (r.chiave === chiave ? { ...r, ...("prezzo_unitario" in patch ? {note: senzaNotaSconto(r.note)} : {}), ...patch } : r)));
   const aggiungi = (r: Partial<RigaRendiconto> & { categoria: CategoriaRiga }) => {
     const cat = CATEGORIE.find((c) => c.valore === r.categoria)!;
     setRighe((rs) => [...rs, {
@@ -621,7 +622,10 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                             <span className="w-20 text-right text-sm font-medium tabular-nums">{r.prezzo_unitario == null ? "—" : formatCurrency(importoRiga(r))}</span>
                             {modificabile && !occupato && r.prezzo_unitario != null && r.prezzo_unitario > 0 && (
                               <ScontoRigaRendiconto key={r.prezzo_unitario} prezzo={r.prezzo_unitario}
-                                applica={n => aggiorna(r.chiave, { prezzo_unitario: n, prezzo_a_mano: true, prezzo_fonte: "manuale" })} />
+                                applica={(n, pct) => aggiorna(r.chiave, {
+                                  prezzo_unitario: n, prezzo_a_mano: true, prezzo_fonte: "manuale",
+                                  ...(pct && r.prezzo_unitario ? {note: notaSconto(r.note, r.prezzo_unitario, pct, n)} : {}),
+                                })} />
                             )}
                             {modificabile && c.valore === "manodopera" && !mostraStraord && (
                               <button type="button" className="text-[11px] text-muted-foreground underline-offset-2 hover:underline"

@@ -445,3 +445,18 @@ it("dopo un salvataggio riuscito riprova solo la lettura del documento", async (
   expect(await screen.findByLabelText("Lavori del giorno")).toBeVisible();
   expect(m.rpc.mock.calls.filter(([name]) => name === "rendiconto_giornaliero_salva")).toHaveLength(1);
 });
+
+it("ricontrolla il periodo e crea solo per le date verificate", async () => {
+  m.rpc.mockImplementation(async (_f:string, a:{p_prova:boolean}) => ({
+    data:{prova:a.p_prova,giorni:1,da_creare:1,da_aggiornare:0,gia_fatti:0,creati:a.p_prova?[]:["nuovo"]},error:null
+  }));
+  draw();
+  fireEvent.click(await screen.findByRole("button",{name:/Crea dai rapportini/}));
+  fireEvent.change(await screen.findByLabelText("Dal"),{target:{value:"2026-02-01"}});
+  fireEvent.change(screen.getByLabelText("Al"),{target:{value:"2026-01-31"}});
+  expect(screen.getByRole("button",{name:"Ricalcola"})).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Al"),{target:{value:"2026-02-28"}});
+  fireEvent.click(screen.getByRole("button",{name:"Ricalcola"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Crea"}));
+  for (const p_prova of [true,false]) await waitFor(()=>expect(m.rpc).toHaveBeenCalledWith("rendiconti_giornalieri_da_rapportini",{p_order_id:"o",p_dal:"2026-02-01",p_al:"2026-02-28",p_prova}));
+});
