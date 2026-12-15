@@ -147,7 +147,7 @@ export function useScadenzario(page: number = 1, pageSize: number = 50, filters:
   const scadenzeQuery = useQuery({
     queryKey: [...queryKeys.scadenzario.list(companyId), page, pageSize, direction, status, dateFrom, dateTo, search, soloScadute ?? false, escludiIds?.join(",") ?? null, tipo ?? null, soloAperte ?? false, metodo ?? null, includiSenzaData ?? false, soloSenzaData ?? false, supplierId ?? null, filters.cartella ?? null, orderId ?? null, orderCostIds?.join(",") ?? null, importoMin ?? null, importoMax ?? null, soloConNote ?? false, soloConDocumento ?? false],
     queryFn: async ({ signal }) => {
-      const query = filtraScadenzario(queryFontiScadenzario(companyId!, {cartella: filters.cartella, search})
+      const query = filtraScadenzario(queryFontiScadenzario(companyId!, {periodo: filters, cartella: filters.cartella, search})
         .select(`*, suppliers(name), invoices(invoice_number, client_company_name, issue_date),
           orders(order_code, description, indirizzo_lavori, client_name, client_company), company_costs(name, order_id, allocations, notes),
           marketing_contacts(first_name, last_name, company_name)`), filters)

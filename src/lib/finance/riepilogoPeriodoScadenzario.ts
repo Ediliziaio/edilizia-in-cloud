@@ -104,7 +104,7 @@ export function filtriPeriodo(f: ScadenzarioFilters): ScadenzarioFilters {
 export async function leggi(companyId: string, filtri: ScadenzarioFilters): Promise<{ righe: RigaRiepilogo[]; troncato: boolean }> {
   // Prima verifica la seconda pagina. Poi al massimo due richieste insieme.
   const pagina = async (from: number) => {
-    const { data, error } = await filtraScadenzario(queryFontiScadenzario(companyId, { conteggio: false, cartella: filtri.cartella, search: filtri.search }).select(COLONNE), filtri)
+    const { data, error } = await filtraScadenzario(queryFontiScadenzario(companyId, { periodo: filtri, conteggio: false, cartella: filtri.cartella, search: filtri.search }).select(COLONNE), filtri)
       .order("id").range(from, from + PAGINA - 1);
     if (error) throw error;
     return (data ?? []) as unknown as RigaRiepilogo[];

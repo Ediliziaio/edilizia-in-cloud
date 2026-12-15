@@ -20,7 +20,7 @@ export function linkFonteScadenza(s: Pick<Scadenza, "auto_source" | "cost_id" | 
 }
 
 /** `conteggio: false` salta il count esatto: chi legge solo le righe non lo usa e ogni conteggio costa una lettura in più. */
-export function queryFontiScadenzario(companyId: string, opzioni: { search?: string | null; conteggio?: boolean; cartella?: string | null } = {}) {
+export function queryFontiScadenzario(companyId: string, opzioni: { periodo?: Pick<ScadenzarioFilters, "dateFrom" | "dateTo" | "soloSenzaData" | "includiSenzaData">; search?: string | null; conteggio?: boolean; cartella?: string | null } = {}) {
   const cerca = opzioni.search?.trim();
   if (cerca) return supabase.rpc("scadenzario_ricerca_documenti", {
     p_company_id: companyId, p_cerca: cerca, ...(opzioni.cartella ? {p_cartella: opzioni.cartella} : {}),
@@ -28,6 +28,12 @@ export function queryFontiScadenzario(companyId: string, opzioni: { search?: str
   if (opzioni.cartella) return supabase.rpc("scadenzario_fonti_cartella",
     { p_company_id: companyId, p_cartella: opzioni.cartella },
     opzioni.conteggio === false ? undefined : { count: "exact" });
+  const periodo = opzioni.periodo;
+  if (periodo?.dateFrom && periodo.dateTo && !periodo.soloSenzaData && !periodo.includiSenzaData) {
+    return supabase.rpc("scadenzario_periodo",
+      { p_company_id: companyId, p_dal: periodo.dateFrom, p_al: periodo.dateTo },
+      opzioni.conteggio === false ? undefined : { count: "exact" });
+  }
   return supabase.rpc("scadenzario_fonti", { p_company_id: companyId }, opzioni.conteggio === false ? undefined : { count: "exact" });
 }
 

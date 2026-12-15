@@ -172414,6 +172414,11 @@ export type Database = {
         Args: { p_dati: Json; p_id: string; p_versione: string }
         Returns: Json
       }
+      scadenzario_periodo: {
+        Args: { p_company_id: string; p_dal: string; p_al: string }
+        Returns: Database["public"]["Functions"]["scadenzario_fonti"]["Returns"]
+        SetofOptions: Database["public"]["Functions"]["scadenzario_fonti"]["SetofOptions"]
+      }
       scadenzario_ricerca_documenti: {
         Args: { p_company_id: string; p_cerca: string; p_cartella?: string }
         Returns: Database["public"]["Functions"]["scadenzario_fonti"]["Returns"]

@@ -49,15 +49,35 @@ function avvisaSchede(event: 'commit' | 'purchasing') {
   channel.postMessage({ event }); // Solo un segnale: nessun documento o dato personale.
   channel.close();
 }
+// Tra schede il riepilogo non deve contendersi la connessione con la lista.
+// Un secondo commit aggiorna nuovamente la lista e assorbe i riepiloghi in attesa.
+const pending = new WeakMap<QueryClient, symbol>();
+function refreshReaders(client: QueryClient, matches: typeof isPurchasingQuery, remote: boolean) {
+  const list = ['scadenzario', 'list'];
+  if (!remote || !client.getQueryCache?.().find({ queryKey: list, exact: false, type: 'active' })) {
+    void client.invalidateQueries({ predicate: q => matches(q.queryKey) });
+    return;
+  }
+  const token = Symbol();
+  pending.set(client, token);
+  const secondary = (key: readonly unknown[]) => key[0] === 'scadenzario' && key[1] !== 'list';
+  void client.invalidateQueries({ predicate: q => secondary(q.queryKey), refetchType: 'none' });
+  void client.invalidateQueries({ predicate: q => matches(q.queryKey) && q.queryKey[0] !== 'scadenzario' });
+  void client.invalidateQueries({ queryKey: list }).then(() => {
+    if (pending.get(client) !== token) return;
+    pending.delete(client);
+    return client.refetchQueries({ type: 'active', predicate: q => secondary(q.queryKey) }, { cancelRefetch: true });
+  });
+}
 export function refreshPurchasingQueries(client: QueryClient, broadcast = true) {
-  void client.invalidateQueries({ predicate: q => isPurchasingQuery(q.queryKey) });
+  refreshReaders(client, isPurchasingQuery, !broadcast);
   if (broadcast) avvisaSchede('purchasing');
 }
 export function isFinancialQuery(key: readonly unknown[]) {
   return (typeof key[0] === 'string' && prefixes.has(key[0])) || isPurchasingQuery(key);
 }
 export function refreshFinancialQueries(client: QueryClient, broadcast = true) {
-  void client.invalidateQueries({ predicate: q => isFinancialQuery(q.queryKey) });
+  refreshReaders(client, isFinancialQuery, !broadcast);
   if (typeof window !== "undefined") window.dispatchEvent(new Event("eic-financial-refresh"));
   if (broadcast) avvisaSchede('commit');
 }

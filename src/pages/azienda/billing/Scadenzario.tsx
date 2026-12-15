@@ -433,7 +433,7 @@ function ScadenzarioContenuto() {
   // non solo la pagina visibile. Righe, colonne e file li costruisce esportaScadenzario.ts.
   const caricaPerEsportazione = async (): Promise<Scadenza[]> => {
     if (!companyId) return [];
-    const data = await readAllPages(async (from, to) => filtraScadenzario(queryFontiScadenzario(companyId, {cartella: serverFilters.cartella, search: serverFilters.search, conteggio: false})
+    const data = await readAllPages(async (from, to) => filtraScadenzario(queryFontiScadenzario(companyId, {periodo: serverFilters, cartella: serverFilters.cartella, search: serverFilters.search, conteggio: false})
       .select(`*, suppliers(name), invoices(invoice_number, client_company_name, issue_date),
         orders(order_code, description, indirizzo_lavori, client_name, client_company),
         company_costs(name, order_id, allocations, notes, documento_riferimento),
