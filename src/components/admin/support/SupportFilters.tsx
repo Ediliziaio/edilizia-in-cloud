@@ -58,6 +58,7 @@ export function SupportFilters({
         <Select value={sortBy} onValueChange={onSortChange}>
           <SelectTrigger id="support-filter-sort"><SelectValue /></SelectTrigger>
           <SelectContent>
+            <SelectItem value="triage">Risposta, priorità e attesa</SelectItem>
             <SelectItem value="recent">Più recenti</SelectItem>
             <SelectItem value="oldest">Più vecchi</SelectItem>
             <SelectItem value="priority">Priorità</SelectItem>
@@ -67,7 +68,7 @@ export function SupportFilters({
 
       <div className="flex items-start gap-2">
         <Checkbox id="support-filter-overdue" checked={overdueOnly} onCheckedChange={(value) => onOverdueChange(value === true)} />
-        <Label htmlFor="support-filter-overdue" className="leading-snug">Oltre 24 ore senza risposta</Label>
+        <Label htmlFor="support-filter-overdue" className="leading-snug">Oltre 4 ore senza risposta</Label>
       </div>
     </div>
   );

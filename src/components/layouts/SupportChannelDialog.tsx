@@ -63,6 +63,7 @@ interface SupportChannelDialogProps {
   onOpenChange: (open: boolean) => void;
   /** Apre la chat con il team di supporto (SupportChatSheet) */
   onOpenChat: () => void;
+  onRequested?: () => void;
 }
 
 type DialogMode = "channels" | "ai_chat" | "escalate_form" | "callback" | "ticket_success";
@@ -81,8 +82,8 @@ const PRIORITY_LABELS: Record<Priority, { label: string; emoji: string; descript
   urgente: { label: "Urgente", emoji: "🔴", description: "Sistema bloccato, perdita dati" },
 };
 
-export function SupportChannelDialog({ open, onOpenChange, onOpenChat }: SupportChannelDialogProps) {
-  const { user, effectiveCompany } = useAuth();
+export function SupportChannelDialog({ open, onOpenChange, onOpenChat, onRequested }: SupportChannelDialogProps) {
+  const { user, effectiveCompany, profile } = useAuth();
   const t = useT();
   const [mode, setMode] = useState<DialogMode>("channels");
 
@@ -204,6 +205,13 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat }: Support
   };
 
   const submitEscalation = async () => {
+    // L'endpoint di escalation risolve l'azienda dal profilo principale.
+    if (!effectiveCompany?.id || profile?.company_id !== effectiveCompany.id || profile.id !== user?.id) {
+      toast.error(t("Controlla l’azienda selezionata e i permessi, poi riprova."), {
+        action: { label: t("Apri chat supporto"), onClick: handleChatTeam },
+      });
+      return;
+    }
     if (!ticketTitolo.trim() || !ticketDescrizione.trim()) {
       toast.error(t("Titolo e descrizione sono obbligatori"));
       return;
@@ -220,7 +228,9 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat }: Support
         },
       });
       if (error) throw error;
-      setCreatedTicketId(data?.ticket_id ?? null);
+      if (!data?.ticket_id) throw new Error("Missing ticket ID");
+      setCreatedTicketId(data.ticket_id);
+      onRequested?.();
       setMode("ticket_success");
       toast.success(t("Ticket #{id} aperto al supporto", { id: data?.ticket_id ?? "" }));
     } catch (err) {
@@ -242,12 +252,17 @@ export function SupportChannelDialog({ open, onOpenChange, onOpenChat }: Support
     if (!phone.trim() || !user || !effectiveCompany) return;
     setCallbackSending(true);
     const message = `[RICHIAMATA] Telefono: ${phone.trim()}${preferredTime ? ` | Orario preferito: ${preferredTime}` : ""}`;
-    await supabase.from("support_messages").insert({
+    const { error } = await supabase.from("support_messages").insert({
       company_id: effectiveCompany.id,
       sender_id: user.id,
       sender_role: "company",
       message,
     });
+    if (error) {
+      setCallbackSending(false);
+      toast.error(t("Errore nell'invio del messaggio"));
+      return;
+    }
     toast.success(t("Richiesta di richiamata inviata!"));
     setCallbackSending(false);
     handleOpenChange(false);
