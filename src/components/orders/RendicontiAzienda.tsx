@@ -235,7 +235,7 @@ export default function RendicontiAzienda() {
               {filtriAttivi && <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => setFiltri(FILTRI_AZIENDA_VUOTI)}><X className="mr-1 h-3.5 w-3.5" />{tr("Togli i filtri")}</Button>}
               <SceltaColonne colonne={tab.scelta} compatto />
               </div>}
-              {vista === "elenco" && <PdfMultiplo key={companyId + JSON.stringify([filtri, intervallo])} tipo="rendiconti" righe={tab.ordina(filtrati).filter(r => r.stato !== "annullato").map(r => ({
+              {vista === "elenco" && <PdfMultiplo key={companyId + JSON.stringify([filtri, intervallo])} tipo="rendiconti" righe={tab.ordina(filtrati).filter(r => r.stato !== "annullato" && r.righe > 0).map(r => ({
                 id: r.id, label: [fmtSafeDate(r.data, "dd/MM/yyyy"), "N. " + r.numero, r.commessa_nome, r.committente_nome, r.stato].join(" · "),
               }))} />}
               <div role="group" aria-label={tr("Dividi i rendiconti")} className="ml-auto flex max-w-full gap-1 overflow-x-auto rounded-lg p-0.5 [scrollbar-width:none] max-sm:ml-0">

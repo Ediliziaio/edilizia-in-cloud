@@ -30,15 +30,29 @@ try {
     insert into order_work_subphases(id,phase_id) values(gen_random_uuid(),'${y}');`);
   const remove = (company=a) => db.query("select elimina_fasi_selezionate($1,$2,$3) as n",[company,o,[x,y]]);
   await assert.rejects(remove(crypto.randomUUID()),/Nessuna fase/);
+  await db.exec(`grant select, delete on order_work_phases to authenticated;
+    alter table order_work_phases enable row level security;
+    create policy visibili on order_work_phases for select using (true);
+    create policy modificabili on order_work_phases for delete using (name='A');
+    set role anon;`);
+  await assert.rejects(remove(),/permission denied/);
+  await db.exec("reset role; set role authenticated;");
+  await assert.rejects(remove(),/Nessuna fase/);
+  await db.exec("reset role; alter policy modificabili on order_work_phases using (true);");
+  assert.equal((await db.query("select * from order_work_phases")).rows.length,2);
   for (const [table,values] of [
     ["company_costs",`'${y}'`],["sal_voci",`'${y}'`],["campo_rapportini",`'${o}','[{"id":"${y}"}]',null`]
   ]) {
     await db.exec(`insert into ${table} values (${values})`);
+    await db.exec("set role authenticated");
     await assert.rejects(remove(),/Nessuna fase/);
+    await db.exec("reset role");
     assert.equal((await db.query("select * from order_work_phases")).rows.length,2);
     await db.exec(`delete from ${table}`);
   }
+  await db.exec("set role authenticated");
   assert.equal((await remove()).rows[0].n,2);
+  await db.exec("reset role");
   assert.equal((await db.query("select * from order_work_subphases")).rows.length,0);
   console.log("OK");
 } finally { await db.close(); }
