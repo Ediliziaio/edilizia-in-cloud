@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Il backup delle aziende grandi (20/09/2026).
  *
@@ -119,4 +120,14 @@ describe("dove si vede", () => {
     expect(migrazione).toMatch(/REVOKE ALL ON FUNCTION public\.ops_backup_mancanti\(integer\) FROM PUBLIC, anon, authenticated/);
     expect(migrazione).toContain("o.bucket_id = 'company-exports' AND o.name LIKE c.id::text || '/%'");
   });
+});
+
+it("misura in byte UTF-8 i blocchi grandi e conserva le righe indivisibili", async () => {
+  const { riduciBloccoGrande } = await import("../../../supabase/functions/_shared/backupBlocchi");
+  const limite = 15 * 1024 * 1024;
+  const testo = "è".repeat(limite);
+  expect(riduciBloccoGrande(50, testo)).toBeNull();
+  expect(riduciBloccoGrande(50, testo + "a")).toBe(44);
+  expect(riduciBloccoGrande(2, testo + "a")).toBe(1);
+  expect(riduciBloccoGrande(1, testo + "a")).toBeNull();
 });

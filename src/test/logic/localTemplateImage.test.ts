@@ -8,7 +8,7 @@ vi.mock("@/lib/campo/compressImage", () => ({
     return riduzione.esito;
   },
 }));
-import { readLocalTemplateImage } from "@/lib/moduli-vendita/localTemplateImage";
+import { fotoPresentazione, readLocalTemplateImage } from "@/lib/moduli-vendita/localTemplateImage";
 
 const foto = (byte: number, type = "image/jpeg") => new File([new Uint8Array(byte)], "foto", { type });
 afterEach(() => { riduzione.esito = null; riduzione.chiamate = []; });
@@ -35,4 +35,18 @@ describe("immagini dei modelli", () => {
     await expect(readLocalTemplateImage(foto(1000, "image/gif"))).rejects.toThrow("PNG, JPG o WEBP");
     await expect(readLocalTemplateImage(foto(16 * 1024 * 1024))).rejects.toThrow("15 MB");
   });
+});
+
+it("riduce solo copie JPEG valide e conserva il file originale se il browser fallisce", async () => {
+  const origine = foto(2_000_000);
+  const png = foto(2_000_000, "image/png");
+  expect(await fotoPresentazione(png)).toBe(png);
+  expect(riduzione.chiamate).toHaveLength(0);
+  riduzione.esito = new Blob(["jpeg"], {type:"image/jpeg"});
+  expect((await fotoPresentazione(origine)).size).toBe(4);
+  expect(origine.size).toBe(2_000_000);
+  riduzione.esito = new Error("timeout");
+  expect(await fotoPresentazione(origine)).toBe(origine);
+  riduzione.esito = new Blob([], {type:"image/jpeg"});
+  expect(await fotoPresentazione(origine)).toBe(origine);
 });
