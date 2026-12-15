@@ -146,6 +146,9 @@ const Login = forwardRef<HTMLDivElement>(function Login(_props, _ref) {
     }
   }
 
+  if (import.meta.env.VITE_FREE_SIGNUP === "true") {
+    return <><LoginForm /><a href="/registrati" className="fixed bottom-4 right-4 rounded-lg border bg-background px-4 py-2 text-sm shadow">Crea la tua azienda gratis</a></>;
+  }
   return <LoginForm />;
 });
 

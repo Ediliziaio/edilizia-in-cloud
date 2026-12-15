@@ -13,6 +13,7 @@ import { TemplateDocumentUse } from './TemplateDocumentUse';
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 interface DocumentiListProps {
+  canManage?: boolean;
   layout?: "cards" | "table";
   onSelect?: (template: DocumentoTemplate) => void;
 }
@@ -30,7 +31,7 @@ const tipoBadgeColor: Record<DocumentoTipo, string> = {
   pos: 'bg-slate-100 text-slate-700',
 };
 
-export function DocumentiList({ onSelect, layout = "cards" }: DocumentiListProps) {
+export function DocumentiList({ onSelect, canManage = true, layout = "cards" }: DocumentiListProps) {
   const t = useT();
   const { templates, isLoading, error, refetch, deleteTemplate } = useDocumentoTemplates();
   const modelliGenerici = templates.filter(template => template.tipo_doc !== 'pos');
@@ -59,7 +60,7 @@ export function DocumentiList({ onSelect, layout = "cards" }: DocumentiListProps
 
   return (
     <>{layout === "table" ? <Card className="overflow-hidden rounded-xl border-slate-200"><Table aria-label={t("Template moduli")} className="min-w-[1000px] text-xs [&_td]:px-3 [&_td]:py-2 [&_td]:border-r [&_td]:border-slate-100 [&_th]:px-3"><TableHeader className="bg-slate-50"><TableRow><TableHead>{t("Template")}</TableHead><TableHead>{t("Descrizione")}</TableHead><TableHead>{t("Tipo")}</TableHead><TableHead>{t("Formato")}</TableHead><TableHead>{t("Campi")}</TableHead><TableHead>{t("Creato il")}</TableHead><TableHead className="text-right">{t("Azioni")}</TableHead></TableRow></TableHeader><TableBody>{modelliGenerici.map(template => <TableRow key={template.id}><TableCell className="max-w-[240px] truncate font-medium" title={template.nome}>{template.nome}</TableCell><TableCell className="max-w-[260px] truncate text-muted-foreground" title={template.descrizione || undefined}>{template.descrizione || "—"}</TableCell><TableCell><Badge className={`text-xs ${tipoBadgeColor[template.tipo_doc]}`}>{template.tipo_doc}</Badge></TableCell><TableCell className="uppercase">{template.file_type}</TableCell><TableCell>{template.campi?.length ?? 0}</TableCell><TableCell className="whitespace-nowrap">{format(new Date(template.created_at), 'dd MMM yyyy', {locale:dateFnsCampo()})}</TableCell><TableCell>            <div className="flex justify-end gap-1">
-              <Button
+              {canManage && <Button
                 variant="outline"
                 size="sm"
                 className="gap-1.5"
@@ -67,7 +68,7 @@ export function DocumentiList({ onSelect, layout = "cards" }: DocumentiListProps
               >
                 <Eye className="h-3.5 w-3.5" />
                 {t("Configura campi")}
-              </Button>
+              </Button>}
               <Button
                 variant="outline"
                 size="sm"
@@ -77,7 +78,7 @@ export function DocumentiList({ onSelect, layout = "cards" }: DocumentiListProps
                 <FilePlus className="h-3.5 w-3.5" />
                 {t("Compila")}
               </Button>
-              <Button
+              {canManage && <Button
                 variant="ghost"
                 size="sm"
                 className="text-red-400 hover:text-red-600 hover:bg-red-50"
@@ -97,7 +98,7 @@ export function DocumentiList({ onSelect, layout = "cards" }: DocumentiListProps
                 disabled={deleteTemplate.isPending}
               >
                 <Trash2 className="h-3.5 w-3.5" />
-              </Button>
+              </Button>}
             </div>
 </TableCell></TableRow>)}</TableBody></Table></Card> : <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       {modelliGenerici.map((template) => (
@@ -132,7 +133,7 @@ export function DocumentiList({ onSelect, layout = "cards" }: DocumentiListProps
             </div>
 
             <div className="flex gap-2 pt-1">
-              <Button
+              {canManage && <Button
                 variant="outline"
                 size="sm"
                 className="flex-1 gap-1.5"
@@ -140,7 +141,7 @@ export function DocumentiList({ onSelect, layout = "cards" }: DocumentiListProps
               >
                 <Eye className="h-3.5 w-3.5" />
                 {t("Configura campi")}
-              </Button>
+              </Button>}
               <Button
                 variant="outline"
                 size="sm"
@@ -150,7 +151,7 @@ export function DocumentiList({ onSelect, layout = "cards" }: DocumentiListProps
                 <FilePlus className="h-3.5 w-3.5" />
                 {t("Compila")}
               </Button>
-              <Button
+              {canManage && <Button
                 variant="ghost"
                 size="sm"
                 className="text-red-400 hover:text-red-600 hover:bg-red-50"
@@ -170,7 +171,7 @@ export function DocumentiList({ onSelect, layout = "cards" }: DocumentiListProps
                 disabled={deleteTemplate.isPending}
               >
                 <Trash2 className="h-3.5 w-3.5" />
-              </Button>
+              </Button>}
             </div>
           </CardContent>
         </Card>

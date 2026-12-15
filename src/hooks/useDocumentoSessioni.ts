@@ -8,7 +8,7 @@ export function useDocumentoSessioni(templateId?: string) {
   const { effectiveCompany } = useAuth();
   const queryClient = useQueryClient();
 
-  const { data: sessioni = [], isLoading } = useQuery({
+  const { data: sessioni = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['documento-sessioni', effectiveCompany?.id, templateId],
     queryFn: async () => {
       let q = supabase
@@ -60,5 +60,5 @@ export function useDocumentoSessioni(templateId?: string) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['documento-sessioni'] }),
   });
 
-  return { sessioni, isLoading, creaSessione, aggiornaStato };
+  return { sessioni, isLoading, isError, refetch, creaSessione, aggiornaStato };
 }

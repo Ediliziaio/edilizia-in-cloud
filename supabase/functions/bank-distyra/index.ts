@@ -1,3 +1,4 @@
+import { planBlock } from "../_shared/freePlan.ts";
 /**
  * bank-distyra — collega il conto corrente del cliente e porta i movimenti in Tesoreria.
  *
@@ -187,6 +188,7 @@ serveConMetricheRapida("bank-distyra", async (req) => {
     let userId = "";
     if (scheduled) {
       if (!cronSecretValido(req)) return errorResponse("Accesso interno negato", 401, corsH);
+      if (await planBlock(admin, companyId, "bank_psd2")) return errorResponse("Piano non abilitato", 403, corsH);
       const { data: run, error } = await admin.from("bank_sync_runs").update({status:"running",started_at:new Date().toISOString()})
         .eq("id",String(corpo.run_id ?? "")).eq("company_id",companyId).eq("connection_id",String(corpo.connection_id ?? "")).eq("status","queued").select("id").maybeSingle();
       if(error) throw new Error("Impossibile prendere in carico la sincronizzazione");
@@ -199,6 +201,7 @@ serveConMetricheRapida("bank-distyra", async (req) => {
     userId = auth.userId;
     const supabaseAdmin = auth.supabaseAdmin;
     await requireCompanyAccess(supabaseAdmin, userId, companyId, corsH);
+    if (!["disconnect", "status"].includes(azione) && await planBlock(admin, companyId, "bank_psd2")) return errorResponse("Piano non abilitato", 403, corsH);
     await verificaPermessoAzienda(supabaseAdmin, userId, companyId, ["can_view_tesoreria"], "consultare i movimenti bancari");
     if (azione !== "sync") {
       await verificaPermessoAzienda(supabaseAdmin, userId, companyId, ["can_edit_settings_integrations"], "modificare i collegamenti bancari");
