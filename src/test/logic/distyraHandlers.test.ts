@@ -16,8 +16,7 @@ let denied = false;
 const fetcher = vi.fn<typeof fetch>();
 beforeAll(async () => {
   await db.setup();
-  await db.pg.exec(`alter table companies add column subscription_plan_id uuid;
-   alter table bank_connections add column auth_state text, add column if not exists created_at timestamptz default now(), add column if not exists requisition_link text;
+  await db.pg.exec(`alter table bank_connections add column auth_state text, add column if not exists created_at timestamptz default now(), add column if not exists requisition_link text;
    create table bank_account_choices(company_id uuid,account_id uuid);
    create table bank_sync_settings(company_id uuid primary key,automatic_sync boolean);
    create table bank_sync_runs(id uuid primary key,company_id uuid,connection_id uuid,status text,started_at timestamptz,finished_at timestamptz,movements integer,error_message text);
