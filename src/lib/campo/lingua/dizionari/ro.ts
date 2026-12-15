@@ -73895,5 +73895,16 @@ const dizionario: Dizionario = {
   "Periodo selezionato, prima degli altri filtri": "Perioada selectată înainte de celelalte filtre",
   "Note da collegare": "Note de asociat",
   "Bozze rendiconto senza prezzi": "Ciorne de decont fără prețuri",
+  "Simula il richiamo": "Simulează reamintirea",
+  "Solo dati caricati. Nessun invio o salvataggio.": "Doar date încărcate. Nu se trimite sau salvează nimic.",
+  "Idonei": "Eligibile",
+  "Esclusi": "Excluse",
+  "Fino a 5 dei 20 più recenti. Anche senza parole in comune.": "Cel mult 5 din ultimele 20, chiar și fără cuvinte comune.",
+  "Seleziona un assistente": "Alege un asistent",
+  "Reparti": "Departamente",
+  "Affinità testuali": "Asemănări textuale",
+  "Coppie di assistenti": "Perechi de asistenți",
+  "Limite mappa: 300 ricordi": "Limita hărții: 300 de amintiri",
+  "Le linee indicano affinità di testo, non scambi tra assistenti.": "Liniile indică asemănări textuale, nu schimburi între asistenți.",
 };
 export default dizionario;

@@ -73586,5 +73586,16 @@ const dizionario: Dizionario = {
   "Periodo selezionato, prima degli altri filtri": "Periodo seleccionado antes de los demás filtros",
   "Note da collegare": "Notas por vincular",
   "Bozze rendiconto senza prezzi": "Borradores de informes sin precios",
+  "Simula il richiamo": "Simular recuperación",
+  "Solo dati caricati. Nessun invio o salvataggio.": "Solo datos cargados. No se envía ni guarda nada.",
+  "Idonei": "Aptos",
+  "Esclusi": "Excluidos",
+  "Fino a 5 dei 20 più recenti. Anche senza parole in comune.": "Hasta 5 de los 20 más recientes, incluso sin palabras comunes.",
+  "Seleziona un assistente": "Selecciona un asistente",
+  "Reparti": "Departamentos",
+  "Affinità testuali": "Similitudes de texto",
+  "Coppie di assistenti": "Pares de asistentes",
+  "Limite mappa: 300 ricordi": "Límite del mapa: 300 recuerdos",
+  "Le linee indicano affinità di testo, non scambi tra assistenti.": "Las líneas indican similitudes de texto, no intercambios entre asistentes.",
 };
 export default dizionario;

@@ -257,11 +257,11 @@ export default function AIPersonasSessionsTab() {
   const qc = useQueryClient();
   const { effectiveCompany, user, role } = useAuth();
   const puoCondividere = role === "company_admin" || role === "super_admin";
-  const [, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   // ── Filter state ──────────────────────────────────────────────────────────
   const [avvio] = useState(Date.now);
-  const [filterPersona, setFilterPersona] = useState<string>("all");
+  const [filterPersona, setFilterPersona] = useState<string>(() => searchParams.get("persona") || "all");
   const [filterPeriod, setFilterPeriod] = useState<PeriodKey>("30d");
   const [showArchived, setShowArchived] = useState(false);
   const [searchInput, setSearchInput] = useState("");

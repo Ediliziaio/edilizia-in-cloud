@@ -222,3 +222,14 @@ describe("Memoria dell'Assistente AI: gli errori dicono il motivo", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });
+
+it("simula il richiamo senza inviare la domanda o alterare il filtro della lista", async () => {
+  apri();
+  await attendi();
+  fireEvent.click(screen.getByText("Simula il richiamo"));
+  fireEvent.change(screen.getByLabelText("Assistente"), {target:{value:"cfo"}});
+  fireEvent.change(screen.getByLabelText("Domanda"), {target:{value:"Bianchi"}});
+  expect(await screen.findByText(/Idonei · 1 · Esclusi · 0 · Selezionati · 1/)).toBeInTheDocument();
+  expect(screen.getByText("Tutti gli assistenti")).toBeInTheDocument();
+  expect(stato.chiamateRpc).toHaveLength(0);
+});

@@ -40,11 +40,11 @@ import {
 } from "./brainGraphDemoMemories";
 import { scriviMemorieDemo } from "./brainGraphDemoSeed";
 import { BrainStarfield } from "./BrainStarfield";
-import { BrainInsightFeed } from "./BrainInsightFeed";
+
 import { BrainSemanticSearch } from "./BrainSemanticSearch";
 import { BrainPersonaStats } from "./BrainPersonaStats";
 import { BrainOnboardingTour } from "./BrainOnboardingTour";
-import { BrainMascot } from "./BrainMascot";
+
 import { BrainPersonaSheet } from "./BrainPersonaSheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -70,6 +70,7 @@ interface MemoryRow {
   content: string;
   confidence: number | null;
   hits_count: number | null;
+  last_used_at?: string | null;
   enabled: boolean;
   source: string | null;
   created_at: string;
@@ -381,7 +382,7 @@ function buildGraphData(
 
   const graphPersonas = (filterPersona
     ? personas.filter((p) => p.persona_key === filterPersona)
-    : personas
+    : [...personas]
   ).sort((a, b) => {
     if (a.category !== b.category) return a.category.localeCompare(b.category);
     return a.display_name.localeCompare(b.display_name);
@@ -900,7 +901,7 @@ function computeMemoryQualityReport(memories: MemoryRow[], personas: PersonaLite
 
   for (const memory of enabled) {
     const confidence = memory.confidence ?? 1;
-    const isStale = new Date(memory.created_at).getTime() < staleBeforeMs;
+    const isStale = new Date(memory.last_used_at ?? memory.created_at).getTime() < staleBeforeMs;
     const isLowConfidence = confidence < MEMORY_LOW_CONFIDENCE_THRESHOLD;
     const isUnused = (memory.hits_count ?? 0) === 0;
     const isDemo = isDemoMemorySource(memory.source);
@@ -1140,6 +1141,7 @@ const BrainGraphCanvas = forwardRef<BrainGraphCanvasHandle, BrainGraphCanvasProp
     camera: GraphCamera;
   } | null>(null);
   const didPanRef = useRef(false);
+  const [hoverNode, setHoverNode] = useState<string | null>(null);
   const selectedSet = useMemo(() => new Set(selections), [selections]);
   const hasSelection = selectedSet.size > 0;
   const [viewBox, setViewBox] = useState(DEFAULT_GRAPH_VIEW_BOX);
@@ -1229,7 +1231,7 @@ const BrainGraphCanvas = forwardRef<BrainGraphCanvasHandle, BrainGraphCanvasProp
   );
 
   useEffect(() => {
-    if (viewDim !== "core") return undefined;
+    if (viewDim !== "core" || hoverNode || hasSelection || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return undefined;
 
     let frameId = 0;
     let last = performance.now();
@@ -1244,7 +1246,7 @@ const BrainGraphCanvas = forwardRef<BrainGraphCanvasHandle, BrainGraphCanvasProp
 
     frameId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(frameId);
-  }, [viewDim]);
+  }, [viewDim, hasSelection, hoverNode]);
 
   const updateZoom = useCallback((scale: number, anchor?: { x: number; y: number }) => {
     setViewBox((current) => {
@@ -1519,16 +1521,14 @@ const BrainGraphCanvas = forwardRef<BrainGraphCanvasHandle, BrainGraphCanvasProp
           const source = positions.get(edge.source);
           const target = positions.get(edge.target);
           if (!source || !target) return null;
-          const selected = selectedSet.has(edge.source) || selectedSet.has(edge.target) || selectedSet.has(edge.id);
+          const focus = hoverNode ?? selections[0];
+          const selected = edge.source === focus || edge.target === focus || selectedSet.has(edge.id);
           const isCross = edge.id.startsWith("e_cross_") || edge.id.startsWith("e_xp_");
           const isSilvioEdge = edge.id.startsWith("e_silvio_");
           const depthOpacity = isGlobeView ? Math.min(source.opacity, target.opacity) : 1;
-          const opacity = (hasSelection && !selected
-            ? 0.12
-            : isSilvioEdge
-              ? (edge.size ?? 1) < 1 ? 0.24 : 0.54
-              : isCross ? 0.66 : 0.34) * depthOpacity;
-          const width = Math.max(0.8, Math.min(5, edge.size ?? 1)) * (isGlobeView ? Math.max(0.62, (source.scale + target.scale) / 2) : 1);
+          if (isCross && !selected && !hasSelection && !hoverNode && edge.id.startsWith("e_cross_")) return null;
+          const opacity = (selected ? 0.9 : hasSelection || hoverNode ? 0.045 : isSilvioEdge ? 0.4 : isCross ? 0.105 : 0.3) * depthOpacity;
+          const width = selected ? 0.8 : isSilvioEdge ? 1 : 0.7;
           const midX = (source.x + target.x) / 2;
           const midY = (source.y + target.y) / 2;
           const curve = isSilvioEdge ? 0 : isCross ? 24 : 8;
@@ -1554,7 +1554,7 @@ const BrainGraphCanvas = forwardRef<BrainGraphCanvasHandle, BrainGraphCanvasProp
           const pos = positions.get(node.id);
           if (!pos) return null;
           const type = node.data?.type;
-          const selected = selectedSet.has(node.id);
+          const selected = selectedSet.has(node.id) || hoverNode === node.id;
           const faded = hasSelection && !selected;
           const isPersona = type === "persona";
           const isSilvio = type === "silvio";
@@ -1575,6 +1575,19 @@ const BrainGraphCanvas = forwardRef<BrainGraphCanvasHandle, BrainGraphCanvasProp
             <g
               key={node.id}
               data-brain-node="true"
+              role="button"
+              aria-label={node.label}
+              tabIndex={isPersona || isSilvio ? 0 : -1}
+              onMouseEnter={() => setHoverNode(node.id)}
+              onMouseLeave={() => setHoverNode(null)}
+              onFocus={() => setHoverNode(node.id)}
+              onBlur={() => setHoverNode(null)}
+              onKeyDown={event => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  onNodeClick(node);
+                }
+              }}
               transform={`translate(${pos.x} ${pos.y}) scale(${pos.scale})`}
               opacity={(faded ? 0.28 : 1) * (isSilvio ? 1 : isGlobeView ? pos.opacity : 1)}
               className="cursor-pointer transition-opacity"
@@ -1635,7 +1648,7 @@ const BrainGraphCanvas = forwardRef<BrainGraphCanvasHandle, BrainGraphCanvasProp
                   {t("guida tutte le personas")}
                 </text>
               )}
-              {(isPersona || isSilvio || selected) && label && (
+              {(isSilvio || hoverNode === node.id || selections[0] === node.id || (isPersona && !faded && (!isGlobeView || pos.opacity > 0.66))) && label && (
                 <text
                   y={radius + (isSilvio ? 18 : 16)}
                   textAnchor="middle"
@@ -1679,7 +1692,11 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
   const isAdmin = scope === "admin";
   // Per i cross-link verso gli altri tab dell'hub (?tab=chat / ?tab=memoria);
   // in scope admin i bottoni che lo usano sono nascosti.
-  const [, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [pendingId, setPendingId] = useState(() => {
+    const id = searchParams.get("memory");
+    return id ? "m_" + id : null;
+  });
   const graphRef = useRef<BrainGraphCanvasHandle | null>(null);
   // Vista: 2D piatto | 3D libero | Nucleo rotante (3D + camera orbit auto)
   const [viewDim, setViewDim] = useState<"2d" | "3d" | "core">("2d");
@@ -1788,8 +1805,9 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
       const { data, error } = await withTimeout(
         brainSupabase
           .from("ai_persona_memory")
-          .select("id, persona_key, memory_type, content, confidence, hits_count, enabled, source, created_at")
+          .select("id, persona_key, memory_type, content, confidence, hits_count, enabled, source, created_at, last_used_at")
           .eq("company_id", effectiveCompany!.id)
+          .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
           .or(`user_id.is.null,user_id.eq.${user!.id}`)
           .eq("enabled", true)
           .order("hits_count", { ascending: false })
@@ -1871,7 +1889,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
   );
 
   const demoCoverageMemories = useMemo<MemoryRow[]>(() => {
-    if (!isDemoCompany || personas.length === 0) return [];
+    if (!isDemoCompany || !useDemoFallback || remoteMemories.length > 0 || personas.length === 0) return [];
 
     const counts = new Map<string, number>();
     const existingByPersona = new Map<string, Set<string>>();
@@ -1923,7 +1941,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
     }
 
     return additions;
-  }, [avvio, isDemoCompany, knownPersonaKeys, normalizedBaseMemories, personas]);
+  }, [avvio, isDemoCompany, knownPersonaKeys, normalizedBaseMemories, personas, useDemoFallback, remoteMemories.length]);
 
   const memories = useMemo(
     () => [...normalizedBaseMemories, ...demoCoverageMemories],
@@ -1968,6 +1986,25 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
   );
 
   const { nodes, edges, edgeKeywords, connectionsMap, crossPersonaLinks } = graphData;
+
+  useEffect(() => {
+    if (!pendingId || isMemoriesLoading || isPersonasLoading) return;
+    // Wait for SVG layout; cancel if the query, tenant or graph changes.
+    const frame = window.requestAnimationFrame(() => {
+      const memory = memories.find(m => "m_" + m.id === pendingId);
+      if (memory && viewMode === "galaxy" && !expandedPersonas.has(memory.persona_key)) {
+        setExpandedPersonas(prev => new Set([...prev, memory.persona_key]));
+        return;
+      }
+      const node = nodes.find(n => n.id === pendingId);
+      if (node) {
+        graphRef.current?.fitNodesInView([pendingId], { fitOnlyIfNodesNotInView: false });
+        setSelectedNode(node as unknown as InternalGraphNode);
+      } else toast.info(tr("Nessuna memoria per questo filtro."));
+      setPendingId(null);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [pendingId, isMemoriesLoading, isPersonasLoading, memories, viewMode, expandedPersonas, nodes, tr]);
 
   const isInitialGraphLoading = !demoFallbackReady && (isPersonasLoading || isMemoriesLoading);
   const isGraphLoading = isInitialGraphLoading;
@@ -2016,7 +2053,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
       const nameB = personas.find((p) => p.persona_key === topPair!.pB)?.display_name ?? topPair.pB;
       return {
         title: tr("Asse di conoscenza più forte"),
-        text: tr("{nameA} ↔ {nameB} condividono {count} memorie. Le due personas pensano \"alla stessa cosa\".", { nameA: String(nameA ?? ""), nameB: String(nameB ?? ""), count: String(topPair.count ?? "") }),
+        text: nameA + " ↔ " + nameB + " · " + topPair.count + " " + tr("Affinità testuali"),
       };
     }
 
@@ -2736,17 +2773,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
               </div>
             </div>
 
-            {/* Insight feed rotante */}
-            <div className="md:max-w-sm w-full md:w-auto">
-              <BrainInsightFeed
-                memories={memories}
-                personas={personas}
-                crossPersonaLinks={crossPersonaLinks}
-                totalCrossPersonaLinks={totalCrossPersonaLinks}
-                healthPct={insights.healthPct}
-                recentEventsCount={recentEventsCount}
-              />
-            </div>
+            <p className="max-w-sm text-xs text-muted-foreground">{tr("Le linee indicano affinità di testo, non scambi tra assistenti.")}</p>
           </div>
         </div>
       )}
@@ -2756,7 +2783,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
         ref={containerRef}
         className={cn(
           "relative rounded-xl overflow-hidden border border-slate-800 bg-black",
-          fullscreen ? "fixed inset-0 z-[120] h-screen w-screen rounded-none border-0" : "h-[600px]",
+          fullscreen ? "fixed inset-0 z-[120] h-screen w-screen rounded-none border-0" : "h-[480px] md:h-[clamp(460px,58vh,620px)]",
         )}
         style={gridBgStyle}
       >
@@ -2778,27 +2805,6 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
         crossPersonaLinks={crossPersonaLinks}
         typeColors={MEMORY_TYPE_COLORS}
         typeLabels={MEMORY_TYPE_LABELS}
-      />
-
-      {/* Brain mascot (chiacchiera in basso a destra) */}
-      <BrainMascot
-        memories={memories}
-        personas={personas}
-        crossPersonaLinks={crossPersonaLinks}
-        className={selectedNode ? "hidden md:block md:right-[19.5rem]" : undefined}
-        onNodeClick={(nodeId) => {
-          if (nodeId.startsWith("m_") && viewMode === "galaxy") {
-            const mem = memories.find((m) => `m_${m.id}` === nodeId);
-            if (mem && !expandedPersonas.has(mem.persona_key)) {
-              setExpandedPersonas((prev) => new Set([...prev, mem.persona_key]));
-            }
-          }
-          setTimeout(() => {
-            graphRef.current?.fitNodesInView([nodeId], { fitOnlyIfNodesNotInView: false });
-            const node = nodes.find((n) => n.id === nodeId);
-            if (node) setSelectedNode(node as unknown as InternalGraphNode);
-          }, 100);
-        }}
       />
 
       {/* LIVE heartbeat indicator */}
@@ -2832,7 +2838,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
         <div className="flex max-w-full flex-wrap items-center gap-1.5 pointer-events-auto sm:gap-2">
           <Badge className="bg-slate-900/95 text-slate-200 border-slate-600 backdrop-blur-sm shadow-lg text-[10px] gap-1.5">
             <Brain className="h-3 w-3 text-orange-400" />
-            {tr("{personaCount} personas · {personasInMemory} in rete", { personaCount: stats.personaCount, personasInMemory })}
+            {stats.personaCount} {tr("Assistenti")}
           </Badge>
             <Badge className="bg-slate-900/95 text-slate-200 border-slate-600 backdrop-blur-sm shadow-lg text-[10px] gap-1.5">
               <Sparkles className="h-3 w-3 text-violet-400" />
@@ -2840,15 +2846,15 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
             </Badge>
             <Badge className="bg-slate-900/95 text-slate-200 border-slate-600 backdrop-blur-sm shadow-lg text-[10px] gap-1.5">
               <Network className="h-3 w-3 text-emerald-400" />
-              {totalCrossPersonaLinks} {tr("connessioni")}
+              {totalCrossPersonaLinks} {tr("Affinità testuali")}
             </Badge>
-          {stats.xpEdges > 0 && (
+          {stats.xpEdges > 0 && fullscreen && (
             <Badge className="bg-orange-100 text-orange-700 border-orange-300 backdrop-blur-sm text-[10px] gap-1.5">
               <Link2 className="h-3 w-3" />
-              {stats.xpEdges} cross-persona
+              {stats.xpEdges} {tr("Coppie di assistenti")}
             </Badge>
           )}
-          <Badge
+          {!graphIntegrity.ok && <Badge
             className={cn(
               "backdrop-blur-sm text-[10px] gap-1.5 shadow-lg",
               graphIntegrity.ok
@@ -2862,8 +2868,9 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
             }
           >
             <Zap className="h-3 w-3" />
-            {graphIntegrity.ok ? tr("QA rete OK") : tr("QA rete")}
-          </Badge>
+            {tr("Da verificare")}
+          </Badge>}
+          {remoteMemories.length >= 300 && <Badge>{tr("Limite mappa: 300 ricordi")}</Badge>}
           {useDemoFallback && (
             <Badge className="bg-amber-100 text-amber-800 border-amber-300 backdrop-blur-sm text-[10px] gap-1.5">
               {tr("Anteprima demo")}
@@ -2881,20 +2888,10 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
             typeLabels={MEMORY_TYPE_LABELS}
             typeColors={MEMORY_TYPE_COLORS}
             onSelect={(nodeId) => {
-              // Se è una memoria di una persona NON espansa in galaxy mode,
-              // espandiamo automaticamente quel cluster
-              if (nodeId.startsWith("m_") && viewMode === "galaxy") {
-                const mem = memories.find((m) => `m_${m.id}` === nodeId);
-                if (mem && !expandedPersonas.has(mem.persona_key)) {
-                  setExpandedPersonas((prev) => new Set([...prev, mem.persona_key]));
-                }
-              }
-              // Zoom + centra
-              setTimeout(() => {
-                graphRef.current?.fitNodesInView([nodeId], { fitOnlyIfNodesNotInView: false });
-                const node = nodes.find((n) => n.id === nodeId);
-                if (node) setSelectedNode(node as unknown as InternalGraphNode);
-              }, 100); // delay per dare tempo al layout di includere il nuovo nodo
+              setFilterPersona(null);
+              setFilterType(null);
+              setTimeFilter("all");
+              setPendingId(nodeId);
             }}
           />
 
@@ -2908,13 +2905,19 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
                 ? "bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white border-orange-400 hover:opacity-90"
                 : "bg-slate-900/95 text-slate-200 border-slate-600 hover:bg-slate-800 hover:text-white",
             )}
+            aria-pressed={viewDim === "core"}
             onClick={() => setViewDim(viewDim === "core" ? "2d" : "core")}
             title={viewDim === "core" ? tr("Esci dal Globo 3D") : tr("Globo 3D — ruota la conoscenza da ogni angolazione")}
           >
             <Brain className="h-3 w-3" />
             {tr("Globo 3D")}
           </Button>
-          {/* Quick actions: Galassia ↔ Dettaglio toggle (singolo pulsante) */}
+          <Button size="sm" variant="ghost" className="h-7 border border-slate-600 bg-slate-900 px-2 text-xs text-white"
+            aria-pressed={viewDim === "2d" && viewMode === "galaxy"}
+            onClick={() => {
+              setViewDim("2d"); setViewMode("galaxy"); setExpandedPersonas(new Set());
+              setFilterPersona(null); setFilterType(null); setSelectedNode(null);
+            }}>{tr("Reparti")}</Button>
           <Button
             size="sm"
             variant="ghost"
@@ -3196,7 +3199,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
                   style={{ width: `${insights.healthPct}%` }}
                 />
               </div>
-              <p className="text-[9px] text-slate-300 mt-0.5">{tr("{healthPct}% delle memorie usate almeno 1 volta", { healthPct: String(insights.healthPct ?? "") })}</p>
+              <p className="text-[9px] text-slate-300 mt-0.5">{tr("{healthPct}% delle memorie usate almeno 1 volta", { healthPct: String(insights.healthBreakdown.activity) })}</p>
             </div>
 
             {/* Memory quality */}
@@ -3361,7 +3364,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
             {insights.totalCrossLinks > 0 && (
               <div className="pt-1 border-t border-slate-600">
                 <p className="text-[9px] text-slate-300">
-                  <span className="text-orange-400 font-semibold">{insights.totalCrossLinks}</span> connessioni cross-persona trovate
+                  <span className="text-orange-400 font-semibold">{insights.totalCrossLinks}</span> {tr("Affinità testuali")}
                   {" — "}{tr("il cervello pensa trasversalmente")}
                 </p>
               </div>
@@ -3426,7 +3429,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
           {/* Cross-persona edge legend */}
           <div className="flex items-center gap-1.5 mt-1.5 pt-1.5 border-t border-slate-600">
             <span className="h-[2px] w-4 bg-orange-400/60" />
-            <span className="text-[9px] text-slate-300">{tr("Connessione cross-persona")}</span>
+            <span className="text-[9px] text-slate-300">{tr("Affinità testuali")}</span>
           </div>
         </div>
       </div>
@@ -3540,6 +3543,13 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
                       typeLabels={MEMORY_TYPE_LABELS}
                     />
                   </div>
+                  {!isAdmin && (
+                    <div className="flex flex-wrap gap-3 border-t border-slate-700 pt-2 text-xs text-orange-200 underline">
+                      <a href={`?tab=memoria&persona=${encodeURIComponent(selectedNode.data.persona.persona_key)}`}>{tr("Ricordi per assistente")}</a>
+                      <a href={`?tab=sessioni&persona=${encodeURIComponent(selectedNode.data.persona.persona_key)}`}>{tr("Conversazioni")}</a>
+                      <a href={`?tab=chat&persona=${encodeURIComponent(selectedNode.data.persona.persona_key)}`}>{tr("Vai alla Chat AI")}</a>
+                    </div>
+                  )}
                   {/* Cross-persona connections for this persona */}
                   {(() => {
                     const pk = selectedNode.data.persona.persona_key;

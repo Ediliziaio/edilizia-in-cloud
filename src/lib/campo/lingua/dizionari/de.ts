@@ -73586,5 +73586,16 @@ const dizionario: Dizionario = {
   "Periodo selezionato, prima degli altri filtri": "Gewählter Zeitraum vor weiteren Filtern",
   "Note da collegare": "Zu verknüpfende Notizen",
   "Bozze rendiconto senza prezzi": "Abrechnungsentwürfe ohne Preise",
+  "Simula il richiamo": "Abruf simulieren",
+  "Solo dati caricati. Nessun invio o salvataggio.": "Nur geladene Daten. Kein Versand oder Speichern.",
+  "Idonei": "Geeignet",
+  "Esclusi": "Ausgeschlossen",
+  "Fino a 5 dei 20 più recenti. Anche senza parole in comune.": "Bis zu 5 der letzten 20, auch ohne gemeinsame Wörter.",
+  "Seleziona un assistente": "Assistent auswählen",
+  "Reparti": "Abteilungen",
+  "Affinità testuali": "Textähnlichkeiten",
+  "Coppie di assistenti": "Assistentenpaare",
+  "Limite mappa: 300 ricordi": "Kartenlimit: 300 Erinnerungen",
+  "Le linee indicano affinità di testo, non scambi tra assistenti.": "Linien zeigen Textähnlichkeiten, keinen Austausch zwischen Assistenten.",
 };
 export default dizionario;

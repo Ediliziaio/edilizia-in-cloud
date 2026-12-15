@@ -73586,5 +73586,16 @@ const dizionario: Dizionario = {
   "Periodo selezionato, prima degli altri filtri": "Selected period before other filters",
   "Note da collegare": "Notes to link",
   "Bozze rendiconto senza prezzi": "Draft statements without prices",
+  "Simula il richiamo": "Preview recall",
+  "Solo dati caricati. Nessun invio o salvataggio.": "Loaded data only. Nothing is sent or saved.",
+  "Idonei": "Eligible",
+  "Esclusi": "Excluded",
+  "Fino a 5 dei 20 più recenti. Anche senza parole in comune.": "Up to 5 of the latest 20, even without matching words.",
+  "Seleziona un assistente": "Select an assistant",
+  "Reparti": "Departments",
+  "Affinità testuali": "Text similarities",
+  "Coppie di assistenti": "Assistant pairs",
+  "Limite mappa: 300 ricordi": "Map limit: 300 memories",
+  "Le linee indicano affinità di testo, non scambi tra assistenti.": "Lines indicate text similarities, not exchanges between assistants.",
 };
 export default dizionario;

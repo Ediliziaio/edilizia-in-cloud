@@ -73875,5 +73875,16 @@ const dizionario: Dizionario = {
   "Periodo selezionato, prima degli altri filtri": "Periudha e zgjedhur para filtrave të tjerë",
   "Note da collegare": "Shënime për lidhje",
   "Bozze rendiconto senza prezzi": "Drafte raportesh pa çmime",
+  "Simula il richiamo": "Simulo rikujtimin",
+  "Solo dati caricati. Nessun invio o salvataggio.": "Vetëm të dhënat e ngarkuara. Asgjë nuk dërgohet ose ruhet.",
+  "Idonei": "Të vlefshme",
+  "Esclusi": "Të përjashtuara",
+  "Fino a 5 dei 20 più recenti. Anche senza parole in comune.": "Deri në 5 nga 20 më të fundit, edhe pa fjalë të përbashkëta.",
+  "Seleziona un assistente": "Zgjidh një asistent",
+  "Reparti": "Departamentet",
+  "Affinità testuali": "Ngjashmëri teksti",
+  "Coppie di assistenti": "Çifte asistentësh",
+  "Limite mappa: 300 ricordi": "Kufiri i hartës: 300 kujtime",
+  "Le linee indicano affinità di testo, non scambi tra assistenti.": "Vijat tregojnë ngjashmëri teksti, jo shkëmbime mes asistentëve.",
 };
 export default dizionario;
