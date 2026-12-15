@@ -233,3 +233,16 @@ it("simula il richiamo senza inviare la domanda o alterare il filtro della lista
   expect(screen.getByText("Tutti gli assistenti")).toBeInTheDocument();
   expect(stato.chiamateRpc).toHaveLength(0);
 });
+it("prova una correzione senza cambiare la fonte",async()=>{
+    apri();
+    await attendi();
+    fireEvent.click(screen.getByText("Chiedi alla memoria"));
+    fireEvent.change(screen.getByLabelText("Chiedi alla memoria"),{target:{value:"Quando paga Bianchi?"}});
+    fireEvent.click(screen.getByRole("button",{name:"Chiedi"}));
+    fireEvent.click(await screen.findByText("Prova una correzione"));
+    fireEvent.change(screen.getByLabelText("Bozza"),{target:{value:"Bianchi paga a 30 giorni"}});
+    expect(screen.getAllByText("Bianchi paga a 30 giorni").length).toBeGreaterThan(1);
+    fireEvent.click(screen.getByText("Annulla"));
+    expect(screen.queryByText("Bianchi paga a 30 giorni")).toBeNull();
+    expect(screen.getAllByText("Bianchi paga sempre a 45 giorni").length).toBeGreaterThan(1);
+  });

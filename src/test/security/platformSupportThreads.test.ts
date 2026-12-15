@@ -30,6 +30,7 @@ insert into auth.users select ('00000000-0000-0000-0000-00000000000'||i)::uuid f
 insert into public.companies select id from auth.users;
 `);
   await pg.exec(readFileSync("supabase/migrations/20291215120000_platform_support_threads.sql","utf8"));
+  await pg.exec(readFileSync("supabase/migrations/20291215130000_support_queue_performance.sql","utf8"));
   await pg.exec(`set role authenticated;
 set mock.actor='00000000-0000-0000-0000-000000000001';
 do $test$

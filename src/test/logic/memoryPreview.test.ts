@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { previewMemory, type PreviewRow } from "@/components/ai/memoryPreview";
+import { memoryAnswer, previewMemory, type PreviewRow } from "@/components/ai/memoryPreview";
 const base: PreviewRow = {
   id:"1", company_id:"a", user_id:null, persona_key:"sales", content:"Cemento",
   memory_type:"fact", enabled:true, source:null, confidence:0.9, created_at:"2026-01-01",
@@ -30,4 +30,11 @@ it("propone una preferenza ripetuta anche con punteggiatura diversa", async () =
   const { preferenzaRipetuta } = await import("../../../supabase/functions/_shared/memorySelection");
   const user = {role:"user",content:"Non usare emoji"};
   expect(preferenzaRipetuta([user,{...user,content:"Non usare emoji."}])).toBe("Non usare emoji.");
+});
+it("limita le fonti per azienda, persona, validità e pertinenza",()=>{
+  const rows=[base,...[{company_id:"b"},{user_id:"other"},{enabled:false},{confidence:0.1},{persona_key:"hr"},{source:"demo_test"},{expires_at:"2025-01-01"}].map(p=>({...base,...p}))];
+  const ask=(q:string)=>memoryAnswer(rows,"a","me","sales",q,Date.UTC(2026,1,1));
+  expect(ask("Cemento")).toHaveLength(1);
+  expect(ask("Cemento recenti")).toHaveLength(0);
+  expect(ask("Cemento Bianchi")).toHaveLength(0);
 });

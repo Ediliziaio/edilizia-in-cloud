@@ -73597,5 +73597,12 @@ const dizionario: Dizionario = {
   "Coppie di assistenti": "Assistentenpaare",
   "Limite mappa: 300 ricordi": "Kartenlimit: 300 Erinnerungen",
   "Le linee indicano affinità di testo, non scambi tra assistenti.": "Linien zeigen Textähnlichkeiten, keinen Austausch zwischen Assistenten.",
+  "Chiedi alla memoria": "Speicher fragen",
+  "Nessuna fonte pertinente nei ricordi caricati.": "Keine passende Quelle in den geladenen Erinnerungen.",
+  "Risposte da estratti dei ricordi. Le prove non modificano i dati.": "Antworten aus Erinnerungen. Tests ändern keine Daten.",
+  "Da sessione": "Aus Sitzung",
+  "Prova una correzione": "Korrektur testen",
+  "Revisioni dall’attivazione. Eliminando il ricordo si elimina anche la sua cronologia.": "Versionen seit Aktivierung. Beim Löschen einer Erinnerung wird auch ihr Verlauf gelöscht.",
+  "Situazione iniziale": "Ausgangszustand",
 };
 export default dizionario;

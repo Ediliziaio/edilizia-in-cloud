@@ -95,6 +95,20 @@ describe("togliere un pagamento dal pannello della fattura", () => {
     expect(screen.getByTitle("Viene dalla tesoreria: scollegalo dal movimento di banca.")).toBeTruthy();
   });
 
+  it("distingue due importi uguali e offre la rimozione soltanto per la prima nota", async () => {
+    const motivo = "Viene dalla tesoreria: scollegalo dal movimento di banca.";
+    fake.movimenti = [
+      pagamento({ importo: 503.25, data: "2026-09-10" }),
+      pagamento({ id: "b2", importo: 503.25, data: "2026-09-30", banca: "tx1", fonte: "banca", versione: null, non_annullabile: motivo }),
+    ];
+    monta();
+    expect(await screen.findByText(motivo)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Togli" }));
+    expect(screen.getByText("Togliere il pagamento di 503,25 €?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Togli il pagamento" }));
+    await waitFor(() => expect(fake.rpc).toHaveBeenCalledWith("pagamento_costo_annulla", expect.objectContaining({p_movimento:"pn1"})));
+  });
+
   it("in sola lettura non si tocca niente", async () => {
     fake.readonly = true;
     monta();
