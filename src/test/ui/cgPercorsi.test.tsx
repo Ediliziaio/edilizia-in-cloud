@@ -1,5 +1,6 @@
 import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import ControlloGestione from "@/pages/azienda/ControlloGestione";
 
@@ -29,7 +30,8 @@ afterEach(() => {
   Object.assign(stato, { loading: false, failed: false, bank: true, mobile: false });
 });
 function apri(path: string) {
-  render(<MemoryRouter initialEntries={["/azienda/controllo-gestione/" + path]}><ControlloGestione /></MemoryRouter>);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/azienda/controllo-gestione/" + path]}><ControlloGestione /></MemoryRouter></QueryClientProvider>);
 }
 it.each([
   ["dashboard", "TabDashboard"], ["ce", "TabCERiclassificato"], ["sp", "TabStatoPatrimoniale"],

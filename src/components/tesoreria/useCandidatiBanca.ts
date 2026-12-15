@@ -17,7 +17,7 @@ export function useCandidatiBanca(
     enabled,
     retry: false,
     initialPageParam: null as Cursore | null,
-    queryFn: ({ pageParam }) =>
+    queryFn: ({ pageParam, signal }) =>
       bankRpc<Voce[]>(
         pageParam ? "bank_candidati_pagina" : "bank_candidati_movimento",
         {
@@ -27,6 +27,7 @@ export function useCandidatiBanca(
           p_existing: existing,
           ...(pageParam ? { p_dopo: pageParam } : {}),
         },
+        signal,
       ),
     getNextPageParam: (page) =>
       page.length === 100 ? page[99].cursore : undefined,

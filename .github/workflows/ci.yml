@@ -1723,6 +1723,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      actions: read
     # Require every validation job, including critical-tests/document-search
     # through their strict "test" aggregate. No PR/tag or failed/skipped gate
     # can publish; the artifact is downloaded from this run and exact commit.
@@ -1747,6 +1748,27 @@ jobs:
           test -f dist/index.html
           test -f dist/_routes.json
           node scripts/prerender-verify.mjs
+      - name: Test asset retention
+        run: node --test scripts/tests/conserva-moduli.test.mjs
+      - name: Find previous successful main build
+        id: previous
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/conserva-moduli.mjs trova >> "$GITHUB_OUTPUT"
+      - name: Fetch previous frontend for open tabs
+        if: steps.previous.outputs.run != ''
+        id: oldassets
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.previous.outputs.run }}
+          name: frontend-${{ steps.previous.outputs.sha }}
+          path: ${{ runner.temp }}/eic-previous
+      - name: Keep one generation of hashed modules without overwriting current assets
+        if: steps.oldassets.outcome == 'success'
+        run: node scripts/conserva-moduli.mjs "$RUNNER_TEMP/eic-previous"
       - name: Install pinned upload CLI
         run: npm install --global wrangler@4.170.0
       - name: Publish prebuilt assets and same-commit Pages Functions

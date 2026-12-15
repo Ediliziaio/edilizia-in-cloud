@@ -217,7 +217,7 @@ function ScopedFeed({
       refreshKey,
       bankVisibilityKey(perms),
     ],
-    queryFn: () => loadBankPage(companyId, filters, page),
+    queryFn: ({ signal }) => loadBankPage(companyId, filters, page, signal),
     enabled: !!companyId && !validation,
     retry: false,
   });

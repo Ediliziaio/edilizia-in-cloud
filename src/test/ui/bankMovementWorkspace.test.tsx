@@ -538,6 +538,7 @@ describe("popup e registro dei movimenti", () => {
       "company",
       expect.objectContaining({ state: "work" }),
       0,
+      expect.any(AbortSignal),
     );
     // Leggere le categorie e le controparti della pagina è lecito; scrivere o riconciliare no.
     expect(mock.rpc.mock.calls.filter((c) => !["cassa_voci_movimenti", "tesoreria_controparti", "tesoreria_esiti_pagina", "tesoreria_conti"].includes(c[0]))).toHaveLength(0);
