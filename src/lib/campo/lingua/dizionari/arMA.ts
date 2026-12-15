@@ -73498,5 +73498,18 @@ const dizionario: Dizionario = {
   "Prezzo Listino": "سعر القائمة",
   "Manca il prezzo di vendita. Controlla le colonne del file.": "سعر البيع مفقود. تحقق من أعمدة الملف.",
   "Confermo i costi uguali ai prezzi di vendita": "أؤكد التكاليف المساوية لأسعار البيع",
+  "1 persona senza costo orario": "شخص واحد بلا تكلفة الساعة",
+  "{n} persone senza costo orario": "{n} ديال الأشخاص بلا تكلفة الساعة",
+  "Persone senza costo orario": "أشخاص بلا تكلفة الساعة",
+  "Scrivi lordo e ore, oppure il costo orario. Invio salva la riga.": "كتب الإجمالي والساعات، ولا تكلفة الساعة. Enter كيسجل السطر.",
+  "Con una data passata prendono il costo anche le ore già registrate da quel giorno.": "إلا درتي تاريخ فايت، حتى الساعات المسجلة من داك النهار غادي تاخد التكلفة.",
+  "Tutte le persone attive hanno un costo orario.": "كاع الأشخاص النشيطين عندهم تكلفة الساعة.",
+  "Scrivi lordo e ore, oppure il costo orario.": "كتب الإجمالي والساعات، ولا تكلفة الساعة.",
+  "Non sono riuscito a salvare il costo. Riprova tra qualche secondo.": "ما قدرتش نسجل التكلفة. عاود من بعد شي ثواني.",
+  "Costo salvato per {nome}": "تسجلات التكلفة ديال {nome}",
+  "Salva il costo di {nome}": "سجل التكلفة ديال {nome}",
+  "Lordo e ore non possono essere vuoti. Modifica solo i dati compilati.": "الإجمالي والساعات ما يمكنش يكونو خاويين. بدّل غير المعطيات المعمرة.",
+  "Inserisci valori numerici validi e non negativi.": "دخل أرقام صحيحة وماشي سالبة.",
+  "Le ore mensili devono essere intere, tra 1 e 744 (come il campo del database).": "ساعات الشهر خاصها تكون عدد صحيح من 1 حتى 744 (بحال الخانة ديال قاعدة البيانات).",
 };
 export default dizionario;

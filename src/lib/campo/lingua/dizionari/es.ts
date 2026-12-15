@@ -73498,5 +73498,18 @@ const dizionario: Dizionario = {
   "Prezzo Listino": "Precio de lista",
   "Manca il prezzo di vendita. Controlla le colonne del file.": "Falta el precio de venta. Revisa las columnas del archivo.",
   "Confermo i costi uguali ai prezzi di vendita": "Confirmo los costes iguales a los precios de venta",
+  "1 persona senza costo orario": "1 persona sin coste por hora",
+  "{n} persone senza costo orario": "{n} personas sin coste por hora",
+  "Persone senza costo orario": "Personas sin coste por hora",
+  "Scrivi lordo e ore, oppure il costo orario. Invio salva la riga.": "Escribe bruto y horas, o el coste por hora. Intro guarda la fila.",
+  "Con una data passata prendono il costo anche le ore già registrate da quel giorno.": "Con una fecha pasada, las horas ya registradas desde ese día también reciben el coste.",
+  "Tutte le persone attive hanno un costo orario.": "Todas las personas activas tienen un coste por hora.",
+  "Scrivi lordo e ore, oppure il costo orario.": "Escribe bruto y horas, o el coste por hora.",
+  "Non sono riuscito a salvare il costo. Riprova tra qualche secondo.": "No he podido guardar el coste. Vuelve a intentarlo en unos segundos.",
+  "Costo salvato per {nome}": "Coste guardado para {nome}",
+  "Salva il costo di {nome}": "Guardar el coste de {nome}",
+  "Lordo e ore non possono essere vuoti. Modifica solo i dati compilati.": "El bruto y las horas no pueden estar vacíos. Cambia solo los datos rellenados.",
+  "Inserisci valori numerici validi e non negativi.": "Escribe valores numéricos válidos y no negativos.",
+  "Le ore mensili devono essere intere, tra 1 e 744 (come il campo del database).": "Las horas mensuales deben ser enteras, entre 1 y 744 (como el campo de la base de datos).",
 };
 export default dizionario;

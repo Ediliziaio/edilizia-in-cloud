@@ -170430,6 +170430,17 @@ export type Database = {
         Args: { p_dati: Json; p_profilo_id: string }
         Returns: undefined
       }
+      personale_senza_costo: {
+        Args: { p_company_id: string }
+        Returns: {
+          cognome: string
+          mansione: string
+          nome: string
+          ore_mese: number
+          profilo_id: string
+          stipendio_lordo: number
+        }[]
+      }
       piano_cantiere_avanzamenti: {
         Args: { p_company_id: string }
         Returns: Json

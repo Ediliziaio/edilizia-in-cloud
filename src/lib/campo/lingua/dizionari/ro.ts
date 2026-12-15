@@ -73807,5 +73807,18 @@ const dizionario: Dizionario = {
   "Prezzo Listino": "Preț de listă",
   "Manca il prezzo di vendita. Controlla le colonne del file.": "Lipsește prețul de vânzare. Verifică coloanele fișierului.",
   "Confermo i costi uguali ai prezzi di vendita": "Confirm costurile egale cu prețurile de vânzare",
+  "1 persona senza costo orario": "1 persoană fără cost orar",
+  "{n} persone senza costo orario": "{n} persoane fără cost orar",
+  "Persone senza costo orario": "Persoane fără cost orar",
+  "Scrivi lordo e ore, oppure il costo orario. Invio salva la riga.": "Scrie brutul și orele, sau costul orar. Enter salvează rândul.",
+  "Con una data passata prendono il costo anche le ore già registrate da quel giorno.": "Cu o dată trecută, primesc costul și orele deja înregistrate din acea zi.",
+  "Tutte le persone attive hanno un costo orario.": "Toate persoanele active au un cost orar.",
+  "Scrivi lordo e ore, oppure il costo orario.": "Scrie brutul și orele, sau costul orar.",
+  "Non sono riuscito a salvare il costo. Riprova tra qualche secondo.": "Nu am reușit să salvez costul. Încearcă din nou în câteva secunde.",
+  "Costo salvato per {nome}": "Cost salvat pentru {nome}",
+  "Salva il costo di {nome}": "Salvează costul pentru {nome}",
+  "Lordo e ore non possono essere vuoti. Modifica solo i dati compilati.": "Brutul și orele nu pot fi goale. Modifică doar datele completate.",
+  "Inserisci valori numerici validi e non negativi.": "Introdu valori numerice valide și nenegative.",
+  "Le ore mensili devono essere intere, tra 1 e 744 (come il campo del database).": "Orele lunare trebuie să fie întregi, între 1 și 744 (ca în câmpul din baza de date).",
 };
 export default dizionario;
