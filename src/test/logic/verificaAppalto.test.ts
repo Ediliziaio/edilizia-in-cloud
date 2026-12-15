@@ -1,3 +1,4 @@
+import type { VoceSal } from "@/lib/orders/generali/contratto";
 import { expect, it } from "vitest";
 import { dossier0033 } from "@/test/fixtures/generaleRendiconto";
 import { agendaAppalto, confrontoSal, marginiLavori, simulaRitardo } from "@/lib/orders/generali/verificaAppalto";
@@ -34,7 +35,7 @@ it("DEMO2-0033 · ritenute, garanzie e anticipazioni",()=>{
 it("DEMO2-0033 · ritardi da zero a dodici mesi",()=>{
  const serie=dossier0033().piano!.cassa.stima;
  const picchi=[0,1,2,3,6,9,12].map(m=>simulaRitardo(serie,"2026-12",m).scenario.importo);
- console.log("Picchi DEMO2-0033",picchi);
+
  expect(picchi[0]).toBe(4991.69);
  expect(picchi[3]).toBe(16366.76);
  expect(picchi).toEqual([...picchi].sort((a,b)=>a-b));
@@ -46,7 +47,7 @@ it("DEMO2-0033 · riparto ipotetico sull'ultimo SAL senza doppio conteggio",asyn
  const d=dossier0033(), sal=d.contratto!.sal;
  const righe=marginiLavori(d.piano!.confronto,d.riepilogo.figlie);
  expect(ipotesiRiparto(righe,sal)).toBeNull();
- sal[0].voci=d.riepilogo.figlie.map(f=>({id:f.id,descrizione:f.nome,figliaId:f.id,importo:f.eseguito!,importoContrattuale:0,percentuale:100,tipo:null,voceId:null,quantita:null,prezzo:null,unita:null}));
+ sal[0].voci=d.riepilogo.figlie.map((f):VoceSal=>({id:f.id,descrizione:f.nome,figliaId:f.id,importo:f.eseguito!,importoContrattuale:0,percentuale:100,tipo:null,voceId:null,quantita:null,prezzo:null,unita:null}));
  const ipotesi=ipotesiRiparto(righe,sal)!;
  expect(ipotesi.reduce((n,x)=>n+Math.round(x.margine!*100),0)).toBe(850000);
  expect(righe[3].costo).toBe(48500);
