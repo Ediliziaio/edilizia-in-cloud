@@ -1,3 +1,4 @@
+import { ThreadDesk } from "@/components/admin/support/ThreadDesk";
 import { supportTicketDetails } from "@/components/admin/support/supportInbox";
 import { SupportMessageBody } from "@/components/SupportMeeting";
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -26,15 +27,17 @@ interface SupportMessage {
 }
 
 interface SupportChatSheetProps {
+  initialId?: string;
   onRequested?: () => void;
   onRead?: (date: string) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export function SupportChatSheet({ open, onOpenChange, onRead, onRequested }: SupportChatSheetProps) {
+export function SupportChatSheet({ initialId, open, onOpenChange, onRead, onRequested }: SupportChatSheetProps) {
   const t = useT();
   const { user, effectiveCompany } = useAuth();
+  const [threads, setThreads] = useState(!!initialId);
   const inFlight = useRef(false);
   const [newMessage, setNewMessage] = useState("");
   const [sending, setSending] = useState(false);
@@ -43,7 +46,7 @@ export function SupportChatSheet({ open, onOpenChange, onRead, onRequested }: Su
 
   const chat = useInfiniteQuery({
     queryKey: ["company-support-chat", companyId, user?.id],
-    enabled: open && !!companyId && !!user,
+    enabled: open && !threads && !!companyId && !!user,
     initialPageParam: null as Pick<SupportMessage, "created_at" | "id"> | null,
     queryFn: async ({ pageParam, signal }) => {
       let q = supabase.from("support_messages")
@@ -61,14 +64,14 @@ export function SupportChatSheet({ open, onOpenChange, onRead, onRequested }: Su
   const latest = messages.at(-1);
   const { refetch } = chat;
   useEffect(() => {
-    if (!open || !companyId) return;
+    if (!open || threads || !companyId) return;
     const channel = supabase.channel("support-messages-" + companyId)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "support_messages",
         filter: `company_id=eq.${companyId}` }, ({ new: row }) => {
         if (row.company_id === companyId && row.sender_id !== user?.id) void refetch();
       }).subscribe(status => { if (status === "SUBSCRIBED") void refetch(); });
     return () => { void supabase.removeChannel(channel); };
-  }, [open, companyId, user?.id, refetch]);
+  }, [open, threads, companyId, user?.id, refetch]);
   useEffect(() => {
     if (!open || !latest || !bottomRef.current) return;
     const target = bottomRef.current;
@@ -81,7 +84,7 @@ export function SupportChatSheet({ open, onOpenChange, onRead, onRequested }: Su
     observer.observe(target);
     document.addEventListener("visibilitychange", read);
     return () => { observer.disconnect(); document.removeEventListener("visibilitychange", read); };
-  }, [open, latest, onRead]);
+  }, [open, latest, onRead, threads]);
 
   const handleSend = async () => {
     if (inFlight.current || !newMessage.trim() || !user || !companyId) return;
@@ -127,6 +130,11 @@ export function SupportChatSheet({ open, onOpenChange, onRead, onRequested }: Su
           <SheetDescription>{t("Chat con il supporto")}</SheetDescription>
         </SheetHeader>
 
+        <div className="flex flex-wrap gap-1 px-3" role="group" aria-label="Conversazioni">
+          <Button size="sm" variant={!threads ? "default" : "outline"} aria-pressed={!threads} onClick={() => setThreads(false)}>Chat generale</Button>
+          <Button size="sm" variant={threads ? "default" : "outline"} aria-pressed={threads} onClick={() => setThreads(true)}>Richieste</Button>
+        </div>
+        {threads && companyId ? <ThreadDesk initialId={initialId} companyId={companyId} key={companyId + user?.id} onRequested={onRequested} /> : <>
         {chat.isLoading ? (
           <div className="flex-1 p-6 space-y-4">
             <Skeleton className="h-12 w-3/4" />
@@ -197,6 +205,7 @@ export function SupportChatSheet({ open, onOpenChange, onRead, onRequested }: Su
             <Send className="h-4 w-4" />
           </Button>
         </div>
+        </>}
       </SheetContent>
     </Sheet>
   );

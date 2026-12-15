@@ -18,6 +18,7 @@ const fixture = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "operatore" } }) }));
 vi.mock("@/hooks/useSuperAdminPermissions", () => ({
   useSuperAdminPermissions: () => ({
     permissions: { can_manage_companies: true, impersonation: true, super_admin: fixture.superAdmin, can_manage_tickets: fixture.canManageTickets },
@@ -135,6 +136,20 @@ describe("Assistenza Clienti", () => {
     fireEvent.click(screen.getByRole("button", { name: "Statistiche" }));
     expect(screen.getByText("Attesa media")).toBeVisible();
   }, 8_000);
+
+  it("cambia densità e chiude la chat selezionata passando alle demo", async () => {
+    openInbox("/admin/cs");
+    const alfa = await screen.findByRole("button", { name: /Apri ticket di Impresa Alfa/ });
+    fireEvent.click(screen.getByRole("button", { name: "1 riga" }));
+    expect(alfa).toHaveClass("h-11");
+    fireEvent.click(screen.getByRole("button", { name: "2 righe" }));
+    expect(alfa).toHaveClass("h-16");
+    fireEvent.click(alfa);
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Impresa Alfa");
+    fireEvent.click(screen.getByRole("button", { name: "Demo" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByText("Impresa Alfa")).not.toBeInTheDocument();
+  });
 
   it("permette di ritrovare chiusi e risolti, cercare per codice e aprire il dettaglio originale", async () => {
     fixture.replied = true;

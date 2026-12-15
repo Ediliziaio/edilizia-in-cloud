@@ -101,6 +101,8 @@ export function useAdminSidebarBadges() {
           .select("id", { count: "exact", head: true })
           .eq("direction", "inbound")
           .is("read_at", null),
+        supabase.from("platform_support_threads").select("id", { count: "exact", head: true })
+          .neq("status", "resolved").not("company_id", "in", "(" + [...DEMO_COMPANY_IDS].join(",") + ")"),
       ]);
 
       type SettledResult<T> = { data: T | null; error: unknown; count: number | null };
@@ -129,7 +131,7 @@ export function useAdminSidebarBadges() {
       ).length;
 
       return {
-        openTickets: ticketsRes.count || 0,
+        openTickets: (ticketsRes.count || 0) + (pick<unknown>(9).count || 0),
         trialsExpiring: trialsRes.count || 0,
         maintenanceActive: maintenanceRes.data?.value === "true",
         draftAnnouncements: announcementsRes.count || 0,

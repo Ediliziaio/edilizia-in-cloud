@@ -1628,14 +1628,16 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
   const supportScope = user?.id + "/" + effectiveCompany?.id;
   const waitingForSupport = useRef({ scope: "", until: 0 });
   const waitForReply = () => { waitingForSupport.current = { scope: supportScope, until: Date.now() + 15 * 60_000 }; };
-  const { unreadCount, markAsRead } = useUnreadSupportCount({
+  const [replyThread,setReplyThread] = useState<string>();
+  const { unreadCount, markAsRead, firstThread } = useUnreadSupportCount({
     enabled: deferredRealtimeReady && showSupport,
-    onReply: () => {
+    onReply: (threadId) => {
       const waiting = waitingForSupport.current;
       waitingForSupport.current = { scope: "", until: 0 };
       if (!supportOpen && waiting.scope === supportScope && waiting.until > Date.now()
           && document.hasFocus() && document.visibilityState === "visible"
           && !document.querySelector('[role="dialog"], [role="alertdialog"], input:focus, textarea:focus, [contenteditable]:focus, select:focus')) {
+        setReplyThread(threadId);
         setSupportOpen(true);
         return;
       }
@@ -1643,6 +1645,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
         id: supportScope,
         action: { label: t("Apri chat supporto"), onClick: () => {
           setChannelDialogOpen(false);
+          setReplyThread(threadId);
           setSupportOpen(true);
         } },
       });
@@ -1720,6 +1723,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
       : "p-3 md:p-4 xl:p-6 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-4 xl:pb-6";
 
   const handleOpenChat = () => {
+    setReplyThread(firstThread);
     setSupportOpen(true);
   };
   const contenutoAzienda = effectiveCompany?.management_mode === "accounting" && !isCompanyPathAvailable("accounting", location.pathname)
@@ -1931,7 +1935,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
                 onOpenChat={handleOpenChat}
               />
             )}
-            {supportOpen !== null && <SupportChatSheet key={supportScope} onRequested={waitForReply} onRead={markAsRead} open={supportOpen} onOpenChange={setSupportOpen} />}
+            {supportOpen !== null && <SupportChatSheet initialId={replyThread} key={supportScope + (replyThread ?? "")} onRequested={waitForReply} onRead={markAsRead} open={supportOpen} onOpenChange={setSupportOpen} />}
           </Suspense>
         </ErrorBoundary>
       )}
