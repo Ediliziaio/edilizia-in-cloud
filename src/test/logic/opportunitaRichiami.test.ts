@@ -28,8 +28,8 @@ create function cron.schedule(text,text,text) returns int language sql as $$sele
 create table marketing_contacts(id uuid);
 create table tasks(id uuid primary key,company_id uuid,opportunity_id uuid,contact_id uuid,title text,assigned_to uuid,due_date date,created_by uuid,status text default 'da_fare',completed_at timestamptz);
 create table marketing_contact_notes(id uuid primary key,company_id uuid,contact_id uuid,opportunity_id uuid,content text,created_by uuid,automatica boolean);
-create table user_notification_preferences(user_id uuid,task_due_soon_in_app boolean);
-create table notifications(company_id uuid,user_id uuid,type text,title text,body text,entity_type text,entity_id uuid,action_url text);
+create table user_notification_preferences(user_id uuid,task_due_soon_in_app boolean,task_overdue_in_app boolean);
+create table notifications(created_at timestamptz default now(),company_id uuid,user_id uuid,type text,title text,body text,entity_type text,entity_id uuid,action_url text);
 create function auth.uid() returns uuid language sql as $$select '00000000-0000-0000-0000-000000000001'::uuid$$;
 create table public.profiles(id uuid,company_id uuid,first_name text,last_name text);
 create table public.marketing_opportunities(id uuid,company_id uuid,contact_id uuid,deleted_at timestamptz,next_action text,next_action_date date,name text);
@@ -72,6 +72,10 @@ update tasks set callback_at=now()+interval '8 minutes',due_date=((now()+interva
 perform avvisa_richiami_crm();
 perform avvisa_richiami_crm();
 assert (select count(*) from notifications)=1;
+update tasks set callback_at=now()-interval '12 minutes',due_date=((now()-interval '12 minutes') at time zone 'Europe/Rome')::date where status='da_fare';
+perform avvisa_richiami_crm();
+perform avvisa_richiami_crm();
+assert (select count(*) from notifications where type='task_overdue')=1;
 update tasks set status='completata' where status='da_fare';
 assert (select next_action is null and next_action_date is null from marketing_opportunities);
 assert (select count(*) from marketing_contact_notes)=2;
@@ -79,8 +83,14 @@ perform esito_opportunita(c,o,r,gen_random_uuid(),null,null,'answered','Conferma
 assert (select count(*) from marketing_contact_notes where opportunity_id=o and content like '%Confermato sopralluogo')=1;
 assert (select count(*) from tasks)=2;
 assert (select count(*) from call_logs)=2;
+perform esito_opportunita(c,o,r,gen_random_uuid(),null,null,'no_answer','Riprovo',current_date+3,'15:00',auth.uid(),30);
+assert (select count(*) from call_logs where outcome='no_answer')=1;
+assert (select count(*) from marketing_contact_notes where callback_source='chiamata' and content like '%Riprovo')=1;
+assert (select callback_minutes=30 from tasks where status='da_fare');
+assert (select max(callback_moves)>=1 from tasks);
+
 end $$;`);
  const {rows}=await db.query("select notes from call_logs");
- expect(rows).toHaveLength(2);
+ expect(rows).toHaveLength(3);
  }finally{await db.close()}
 },30000);

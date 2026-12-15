@@ -283,3 +283,16 @@ it("in sola lettura non permette l'inserimento dalla barra o dalla scheda",()=>{
  expect(screen.getByText("Appunti in sola lettura")).toBeVisible();
  expect(screen.queryByLabelText("Nuovo appunto")).toBeNull();
 });
+
+it("mantiene l’esito reale quando si programma un altro tentativo",async()=>{
+ render(popup());
+ fireEvent.click(screen.getByRole("button",{name:"Registra esito"}));
+ fireEvent.click(screen.getByRole("button",{name:"Non risponde"}));
+ fireEvent.click(screen.getByLabelText("Pianifica anche un richiamo"));
+ fireEvent.click(screen.getByRole("button",{name:"+3 giorni"}));
+ fireEvent.change(screen.getByLabelText("Preavviso incaricato"),{target:{value:"30"}});
+ x.rpc.mockResolvedValueOnce({data:"Richiamare (tel) · 10:00 · Elisa Villa"});
+ fireEvent.click(screen.getByRole("button",{name:"Salva chiamata e richiamo"}));
+ await waitFor(()=>expect(x.rpc).toHaveBeenCalledOnce());
+ expect(x.rpc.mock.calls[0][1]).toMatchObject({p_outcome:"no_answer",p_time:"10:00",p_owner:"u",p_minutes:30});
+});

@@ -3,7 +3,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { gruppoPreventivo } from "@/lib/quotes/riepilogoPreventivi";
 import { regioneDaProvincia } from "@/lib/geo/provinceRegioni";
 import { commercialValueVisible } from '@/lib/commercial/access';
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -162,9 +162,13 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
     enabled:!!companyId && !!opportunity.contact_id && !!(permissions.canViewMarketingContacts || permissions.isAdmin),
     queryFn:async()=>{
       const leggi=()=>supabase.from("call_logs").select("started_at",{count:"exact"}).eq("company_id",companyId!).eq("contact_id",opportunity.contact_id).order("started_at",{ascending:false}).limit(1);
-      const [tutte,risposte]=await Promise.all([leggi(),leggi().eq("outcome","answered")]);
+      const [tutte,risposte,ultime,senzaRisposta]=await Promise.all([
+        leggi(),leggi().eq("outcome","answered"),
+        supabase.from("call_logs").select("id,started_at,outcome,user_id").eq("company_id",companyId!).eq("contact_id",opportunity.contact_id).order("started_at",{ascending:false}).limit(10),
+        leggi().eq("outcome","no_answer")
+      ]);
       if(tutte.error || risposte.error) throw tutte.error || risposte.error;
-      return {totale:tutte.count,ultima:tutte.data?.[0]?.started_at,risposte:risposte.count,risposta:risposte.data?.[0]?.started_at};
+      return {storico:ultime.data,senzaRisposta:senzaRisposta.count,totale:tutte.count,ultima:tutte.data?.[0]?.started_at,risposte:risposte.count,risposta:risposte.data?.[0]?.started_at};
     },
   });
   const updateOpp = useUpdateOpportunity();
@@ -538,6 +542,13 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
   // render per il badge "ferma da Xgg". Va prima dell'early return (regole Hook).
   const [nowMs] = useState(() => Date.now());
 
+  const [origineNota, filtraOrigine]=useState("");
+  const pinKey=["appunti-preferiti",companyId,user?.id,viewAsUserId,opportunity?.id].join(":");
+  const [pins,setPins]=useState<Record<string,string[]>>({});
+  const preferiti=useMemo<string[]>(()=>{
+    if(pins[pinKey])return pins[pinKey];
+    try{const parsed=JSON.parse(localStorage.getItem(pinKey)||"[]");return Array.isArray(parsed)?parsed:[];}catch{return [];}
+  },[pinKey,pins]);
   if (!opportunity) return null;
 
   const contact = iniziale.marketing_contacts;
@@ -885,9 +896,17 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
   const pertinenti=notes.filter(n=>!n.opportunity_id || n.opportunity_id===opportunity.id);
   const storico = tuttoStorico ? notes : pertinenti;
   const filtroNote = ricercaNote.trim().toLocaleLowerCase("it");
-  const elencate = filtroNote ? storico.filter(n =>
+  const evidenzia=(id:string)=>{
+    const next=preferiti.includes(id)?preferiti.filter(x=>x!==id):[...preferiti,id];
+    setPins({...pins,[pinKey]:next});
+    try{localStorage.setItem(pinKey,JSON.stringify(next));}catch{/* In memoria se lo spazio locale è disabilitato. */}
+  };
+  const fonteNota=(n:unknown)=> (n as {callback_source?:string}).callback_source;
+  const cercate = filtroNote ? storico.filter(n =>
     [n.content, firmaNota(n.created_at, n.profiles)].join(" ").toLocaleLowerCase("it").includes(filtroNote)
   ) : storico;
+  const elencate=cercate.filter(n=>!origineNota || (origineNota==="preferiti"?preferiti.includes(n.id):fonteNota(n)===origineNota))
+    .sort((a,b)=>Number(preferiti.includes(b.id))-Number(preferiti.includes(a.id)));
   const ultimaNotaRegistro=pertinenti[0] ?? null;
 
   // La scheda in formato A4 (si stampa con il bottone «Stampa» o con Ctrl/Cmd+P).
@@ -1721,6 +1740,10 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                   </div>
                   {editorNota(false)}
                   <div className="flex flex-wrap gap-2 items-center">
+                    <select className="rounded-md border bg-background h-9 px-2 text-sm" aria-label="Filtra appunti" value={origineNota} onChange={e=>filtraOrigine(e.target.value)}>
+                      <option value="">Tutti gli appunti</option><option value="preferiti">In evidenza</option>
+                      <option value="chiamata">Chiamate</option><option value="richiamo">Richiami</option>
+                    </select>
                     {(storico.length > 1 || ricercaNote) && <Input type="search" className="flex-1 min-w-40 h-9"
                       aria-label={tr("Cerca negli appunti")} placeholder={tr("Cerca testo, autore o data")}
                       value={ricercaNote} onChange={e=>setRicercaNote(e.target.value)} />}
@@ -1731,7 +1754,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                   </div>
                   {erroreNote && <div role="alert">{tr("Appunti non disponibili")} <Button variant="outline" size="sm" onClick={()=>void rileggiNote()}>{tr("Riprova")}</Button></div>}
                   {caricaNote ? <p role="status">{tr("Caricamento appunti…")}</p> : erroreNote && !elencate.length ? null : elencate.length === 0 ? (
-                    <p className="text-sm text-muted-foreground text-center py-6 max-sm:py-3 max-sm:text-[13px]">{filtroNote ? tr("Nessun appunto trovato") : tr("Nessun appunto")}</p>
+                    <p className="text-sm text-muted-foreground text-center py-6 max-sm:py-3 max-sm:text-[13px]">{filtroNote || origineNota ? tr("Nessun appunto trovato") : tr("Nessun appunto")}</p>
                   ) : (
                     <div className="space-y-3">
                       {elencate.map((note: any) => (
@@ -1742,6 +1765,8 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                           puoModificare={canEditContact && puoModificareNota(note, chiModificaNote)}
                           intestazione={
                             <div className="flex items-center gap-2 mb-1">
+                            <button type="button" className="text-sm text-amber-700" title="Evidenza personale su questo dispositivo" aria-pressed={preferiti.includes(note.id)} aria-label="Appunto in evidenza" onClick={()=>evidenzia(note.id)}>{preferiti.includes(note.id)?"★":"☆"}</button>
+                            {fonteNota(note) && <Badge variant="outline">{fonteNota(note)==="chiamata"?"Chiamata":"Richiamo"}</Badge>}
                             {note.opportunity_id === opportunity.id ? (
                               <Badge variant="secondary" className="text-[9px] h-4 px-1.5">{tr("Opportunità")}</Badge>
                             ) : note.opportunity_id ? (
@@ -1835,7 +1860,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
               {contattoStabile && <button className="text-xs font-semibold text-primary" onClick={()=>lascia(`${routePrefix}/contatti/${opportunity.contact_id}`)}>{tr("Apri scheda contatto")} ↗</button>}
             </div>
             {tab !== "notes" && <section className="rounded-xl border bg-background p-3 space-y-3">
-              <button type="button" className="block w-full text-left space-y-1.5" onClick={()=>{setRicercaNote("");setTab("notes")}}>
+              <button type="button" className="block w-full text-left space-y-1.5" onClick={()=>{setRicercaNote("");filtraOrigine("");setTab("notes")}}>
                 <span className="flex items-center justify-between gap-2">
                   <strong className="text-sm">{tr("Ultimo appunto")}</strong>
                   <span className="text-xs text-primary">{tr("Vedi tutti")} →</span>
@@ -1851,6 +1876,19 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
             {telefonate && <div className="rounded-xl border bg-background p-4 text-xs space-y-2">
               <h3 className="font-semibold text-sm">{tr("Chiamate del contatto")}</h3>
               <p>{telefonate.totale} {tr("tentativi")} · {telefonate.risposte} {tr("risposte")}</p>
+              {!!telefonate.senzaRisposta && <p>{telefonate.senzaRisposta} senza risposta</p>}
+              {!!telefonate.storico?.length && <details>
+                <summary className="cursor-pointer font-medium">Ultime chiamate del contatto</summary>
+                {telefonate.storico.map(c=>{
+                  const nota=pertinenti.find(n=>n.id===c.id);
+                  const esiti:Record<string,string>={answered:"Risposto",busy:"Occupato",no_answer:"Non risponde",wrong_number:"Numero errato",callback:"Da richiamare"};
+                  return <div key={c.id} className="mt-2 border-t pt-2">
+                    <strong>{esiti[c.outcome||""]||"Chiamata"}</strong>
+                    <p>{c.started_at && format(new Date(c.started_at),"dd/MM HH:mm")} · {nomiStaff.get(c.user_id||"")||"Operatore non disponibile"}</p>
+                    {nota && <p className="whitespace-pre-wrap break-words">{nota.content}</p>}
+                  </div>
+                })}
+              </details>}
               {telefonate.ultima && <p>{tr("Ultima chiamata")} · {format(new Date(telefonate.ultima),"dd/MM HH:mm")}</p>}
               {telefonate.risposta && <p>{tr("Ultima risposta")} · {format(new Date(telefonate.risposta),"dd/MM HH:mm")}</p>}
             </div>}
@@ -1913,7 +1951,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
       <AlertDialogFooter><AlertDialogCancel>{tr("Continua a modificare")}</AlertDialogCancel><AlertDialogAction onClick={()=>{eliminaBozza();onOpenChange(false);if(uscita)navigate(uscita)}}>{tr("Esci senza salvare")}</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
     </AlertDialog>}
     {modello && puoGestire && companyId && <ModelloOpportunita azienda={companyId} campi={definizioniAzienda} pipeline={pipelineId} fasi={fasiDisponibili} chiudi={()=>setModello(false)}/>}
-    {dialogo && canEditOpportunity && contattoStabile && companyId && <EsitoOpportunita modo={dialogo.modo} azienda={companyId} opportunita={opportunity.id} contatto={opportunity.contact_id}
+    {dialogo && canEditOpportunity && contattoStabile && companyId && <EsitoOpportunita operatore={user?.id} vedeAgenda={vedeAgenda} modo={dialogo.modo} azienda={companyId} opportunita={opportunity.id} contatto={opportunity.contact_id}
       nome={fullName} telefono={contactPhone} azione={dialogo.azione} data={dialogo.data} preferenza={preferenza} incaricati={nomiStaff}
       proposto={callCenterId || assignedTo || user?.id || ""} chiudi={()=>setDialogo(null)}
       conferma={(next_action,next_action_date)=>{baseSalvataggio.current={...baseSalvataggio.current,next_action,next_action_date};setUltimaAzione({next_action,next_action_date,confermata:Date.now()});setDialogo(null)}}/>}
