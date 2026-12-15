@@ -1,3 +1,4 @@
+import { planBlock } from "../_shared/freePlan.ts";
 // 07/12/2026: le righe delle fatture ricevute portano il loro tipo (_shared/tipoRigaFattura.ts; falsi positivi corretti in serata).
 import { preferredBillingProvider } from "../_shared/billingProviderPreference.ts";
 import { ITALA_PLATFORM_REFERENCE, italaPlatformReady, platformItalaClient } from "../_shared/italaSecrets.ts";
@@ -69,6 +70,10 @@ serveConMetriche("billing-connect", async (req) => {
   }
   if (!companyId) return json({ error: "Nessuna azienda associata all'utente" }, 404);
 
+  if (action !== "disconnect" && action !== "itala_platform_status") {
+    const blocked = await planBlock(supabase, companyId, "sdi_live");
+    if (blocked) return json(blocked, 403);
+  }
   const preferDirect = async (provider: string) => {
     const { data, error } = await supabase.from("billing_integrations").select("provider,is_primary,is_active").eq("company_id", companyId);
     if (error) throw new Error("Impossibile verificare il provider principale.");

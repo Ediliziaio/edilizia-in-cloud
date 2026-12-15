@@ -1,3 +1,4 @@
+import { isNativeFree } from "../../../shared/freemium";
 /**
  * useWallets — il portafoglio dell'azienda.
  *
@@ -42,6 +43,7 @@ export interface Wallet {
    * il credito ricaricato, che resta finche' non lo spendi.
    */
   freeBalance?: number;
+  welcomeAI?: boolean;
   /** Quota omaggio del mese, per mostrare "3,20 di 5,00". */
   freeGranted?: number;
 }
@@ -149,6 +151,7 @@ export function useWallets(): WalletsResult {
       currency: "eur",
       rechargeable: true,
       freeBalance: aiFree.data?.free_balance_eur ?? 0,
+      welcomeAI: isNativeFree(effectiveCompany),
       freeGranted: aiFree.data?.free_granted_eur ?? 0,
     },
     {

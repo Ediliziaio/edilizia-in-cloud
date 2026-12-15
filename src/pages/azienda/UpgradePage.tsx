@@ -1,3 +1,6 @@
+import { useAuth } from "@/contexts/AuthContext";
+import { FreePlans } from "@/components/billing/FreePlans";
+import { isNativeFree } from "../../../shared/freemium";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Lock, Mail, ArrowRight, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -31,6 +34,8 @@ export default function UpgradePage() {
   const addonWhatsApp = deniedFeature === "whatsapp" || searchParams.get("addon") === "whatsapp";
   const pagamento = searchParams.get("pagamento");
 
+  const { effectiveCompany } = useAuth();
+  if (!addonWhatsApp && isNativeFree(effectiveCompany) && import.meta.env.VITE_FREE_SANDBOX === "true") return <FreePlans />;
   if (addonWhatsApp) {
     return (
       <div className="max-w-xl mx-auto py-8">

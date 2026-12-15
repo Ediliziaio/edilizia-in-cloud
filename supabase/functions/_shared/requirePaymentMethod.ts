@@ -1,3 +1,4 @@
+import { isNativeFree } from "../../../shared/freemium.ts";
 // Gate "carta obbligatoria" lato server (enforcement non aggirabile).
 // Allineato al client (src/hooks/usePaymentMethodGate.ts) e a getEffectivePaymentStatus:
 // payment_method "none"/null = bloccato; "comped" = esente; altrimenti consentito.
@@ -73,9 +74,21 @@ export async function gateAiPayment(
   client: SupabaseLikeClient,
   companyId: string,
   corsHeaders: Record<string, string>,
+  metered?: "silvio" | "detta",
 ): Promise<Response | null> {
   const check = await checkPaymentMethod(client, companyId);
   if (check.allowed) return null;
+  // Only for paths with their own cost precheck and charge. Never grants
+  // permission to FEA, messaging, renders or other card-gated operations.
+  if (metered && companyId) {
+    const {data: company,error} = await client.from("companies").select("subscription_plan_id,status").eq("id",companyId).maybeSingle();
+    if (!error && company?.status === "free" && isNativeFree(company)) {
+      const result = await client.from("ai_credits").select("free_balance_eur,balance_eur,calls_blocked").eq("company_id",companyId).maybeSingle();
+      const wallet = result.data;
+      if (!result.error && wallet && !wallet.calls_blocked && Number(wallet.free_balance_eur)+Number(wallet.balance_eur)>0) return null;
+      return Response.json({code:"ai_credit_unavailable",error:"Credito AI non disponibile. Controlla il saldo aziendale."},{status:402,headers:corsHeaders});
+    }
+  }
   return new Response(
     JSON.stringify({ error: check.message ?? PAYMENT_METHOD_REQUIRED_MESSAGE, code: "payment_method_required" }),
     { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } },
