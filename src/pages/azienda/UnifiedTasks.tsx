@@ -1,3 +1,5 @@
+import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
+import { platformTaskPage, type PlatformIndex } from "@/lib/attivita/platformTaskPage";
 import { Fragment, type ReactNode, useState, useMemo, useCallback, useEffect, useRef, lazy, Suspense } from "react";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
@@ -93,6 +95,7 @@ const FONTE_OPTIONS = [
 
 
 type UnifiedTasksProps = {
+  platformIndex?: PlatformIndex;
   embedded?: boolean;
   initialTab?: "myday" | "all";
 };
@@ -114,7 +117,7 @@ const isViewMode = (v: string | null): v is ViewMode => !!v && VIEW_MODES.some((
 const VISTE_MOBILE: ViewMode[] = ["list", "agenda"];
 const FILTRI_DEFAULT = { stato: "active", priorita: "all", categoria: "all", fonte: "all", assegnatario: "all" };
 
-export default function UnifiedTasks({ embedded = false, initialTab = "myday" }: UnifiedTasksProps = {}) {
+export default function UnifiedTasks({ platformIndex, embedded = false, initialTab = "myday" }: UnifiedTasksProps = {}) {
   const tr = useT();
   const { effectiveCompany, user, isImpersonating, role } = useAuth() as any;
   const { isAdmin, canViewTeamTasks, solaLettura, canEditSettingsCustomization, isLoading: permissionsLoading } = usePermissions();
@@ -185,6 +188,7 @@ export default function UnifiedTasks({ embedded = false, initialTab = "myday" }:
     filterCategory !== FILTRI_DEFAULT.categoria, filterFonte !== FILTRI_DEFAULT.fonte,
     filterAssignee !== FILTRI_DEFAULT.assegnatario,
   ].filter(Boolean).length;
+  const [crmFilters,setCrmFilters] = useState(false);
   const [filtriAperti, setFiltriAperti] = useState(false);
   const azzeraFiltri = () => {
     setFilterStatus(FILTRI_DEFAULT.stato); setFilterPriority(FILTRI_DEFAULT.priorita); setFilterCategory(FILTRI_DEFAULT.categoria);
@@ -241,14 +245,18 @@ export default function UnifiedTasks({ embedded = false, initialTab = "myday" }:
   const pageIndex = listPage.scope === pageScope ? listPage.index : 0;
   const todayKey = format(new Date(), "yyyy-MM-dd");
   const browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const crmIndex = companyId===PLATFORM_ADMIN_COMPANY_ID && role==="super_admin" && seesTeamTasks ? platformIndex : undefined;
   const { data: page, isPending: pagePending, isFetching: pageFetching, isError, refetch } = useQuery({
-    queryKey: [...queryKeys.tasks.all, "unified-page", pageScope, pageIndex, todayKey, browserTimezone],
-    queryFn: () => fetchTaskPage(companyId!, seesTeamTasks, {
+    queryKey: [...queryKeys.tasks.all, "unified-page", pageScope, pageIndex, todayKey, browserTimezone, crmIndex?.version, crmIndex?.statuses],
+    queryFn: () => { const filters = {
       status: filterStatus, priority: filterPriority, category: filterCategory,
       source: filterFonte, assignee: filterAssignee, search: debouncedSearch.trim(),
       timezone: browserTimezone,
       sort: sort?.col ?? "", direction: sort?.dir ?? "asc",
-    }, pageIndex * pageSize, todayKey),
+    };
+      return crmIndex ? platformTaskPage(crmIndex,filters,pageIndex*pageSize,todayKey)
+        : fetchTaskPage(companyId!,seesTeamTasks,filters,pageIndex*pageSize,todayKey);
+    },
     enabled: activeTab === "all" && !!companyId && !!user?.id && !permissionsLoading,
     refetchInterval: activeTab === "all" ? 30_000 : false,
     refetchIntervalInBackground: false,
@@ -632,7 +640,18 @@ export default function UnifiedTasks({ embedded = false, initialTab = "myday" }:
           </TabsList>
           {/* Il cambio vista sta accanto alle linguette: nella riga dei filtri,
               con cinque nomi, mandava tutto a capo. */}
-          {activeTab === "all" && (
+          {crmIndex && activeTab==="all" && <>
+            {!isMobile && <>
+              <Input ref={ricercaRef} aria-label="Cerca attività" className="h-9 min-w-40 flex-1" placeholder="Cerca attività…" value={searchText} onChange={e=>setSearchText(e.target.value)}/>
+              <Button variant="outline" size="sm" aria-expanded={crmFilters} onClick={()=>setCrmFilters(v=>!v)}>Filtri{nFiltri ? " · "+nFiltri : ""}</Button>
+              <VistiSalvate companyId={companyId} userId={user?.id} filtriCorrenti={filtriCorrenti} onApplica={applicaVista}/>
+            </>}
+            <Select value={vista} onValueChange={v=>{if(isViewMode(v))setViewMode(v)}}>
+              <SelectTrigger aria-label="Vista CRM" className="h-9 w-36"><SelectValue/></SelectTrigger>
+              <SelectContent>{VIEW_MODES.filter(m=>!isMobile||VISTE_MOBILE.includes(m.value)).map(m=><SelectItem key={m.value} value={m.value}>{tr(m.label)}</SelectItem>)}</SelectContent>
+            </Select>
+          </>}
+          {!crmIndex && activeTab === "all" && (
             <TooltipProvider delayDuration={200}>
               <div className="flex rounded-md border overflow-hidden ml-auto" role="group" aria-label={tr("Vista")}>
                 {VIEW_MODES.filter((m) => !isMobile || VISTE_MOBILE.includes(m.value)).map((m) => (
@@ -722,7 +741,7 @@ export default function UnifiedTasks({ embedded = false, initialTab = "myday" }:
                 a tre piani di prima; l'aggiunta rapida sta in cima alla lista. */}
             <div className="sm:space-y-2">
               <div className="flex items-center gap-2 sm:flex-wrap">
-              <div className="relative min-w-0 flex-1 sm:min-w-[170px] sm:max-w-[240px]">
+              {(!crmIndex || isMobile) && <div className="relative min-w-0 flex-1 sm:min-w-[170px] sm:max-w-[240px]">
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
                   ref={ricercaRef}
@@ -731,7 +750,7 @@ export default function UnifiedTasks({ embedded = false, initialTab = "myday" }:
                   onChange={(e) => setSearchText(e.target.value)}
                   className="pl-9 h-9"
                 />
-              </div>
+              </div>}
               <Button
                 variant="outline"
                 size="sm"
@@ -744,7 +763,7 @@ export default function UnifiedTasks({ embedded = false, initialTab = "myday" }:
                   <span className="rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground">{nFiltri}</span>
                 )}
               </Button>
-              <div className="hidden sm:contents">
+              <div className={crmIndex && !crmFilters ? "hidden":"hidden sm:contents"}>
               <Select value={filterFonte} onValueChange={setFilterFonte}>
                 <SelectTrigger className="w-full sm:w-auto h-9 gap-1" aria-label={tr("Filtro fonte")}><span className="text-muted-foreground">{tr("Fonte:")}</span> <SelectValue placeholder={tr("Tutte")} /></SelectTrigger>
                 <SelectContent>
@@ -805,17 +824,17 @@ export default function UnifiedTasks({ embedded = false, initialTab = "myday" }:
                     {tr("Azzera filtri")}
                   </Button>
                 )}
-                <VistiSalvate
+                {!crmIndex && <VistiSalvate
                   companyId={companyId}
                   userId={user?.id}
                   filtriCorrenti={filtriCorrenti}
                   onApplica={applicaVista}
-                />
+                />}
               </div>
               </div>
               </div>
               <div className="hidden sm:block">
-                {!isLoading && !isError && <TaskStatCards
+                {!isLoading && !isError && <TaskStatCards compact={!!crmIndex}
                   {...stats}
                   activeFilter={filterStatus}
                   onFilterClick={handleStatFilterClick}
@@ -915,7 +934,7 @@ export default function UnifiedTasks({ embedded = false, initialTab = "myday" }:
                         restava fuori. */}
                     <div className="flex justify-end px-3 pt-2"><SceltaColonne colonne={colonneAttivita} compatto /></div>
                     <div className="overflow-x-auto">
-                      <Table className="min-w-[680px] xl:min-w-[860px] [&_td]:px-2 [&_th]:px-2 xl:[&_td]:px-4 xl:[&_th]:px-4">
+                      <Table className={crmIndex ? "min-w-[800px] text-xs [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:h-9" : "min-w-[680px] xl:min-w-[860px] [&_td]:px-2 [&_th]:px-2 xl:[&_td]:px-4 xl:[&_th]:px-4"}>
                         <TableHeader>
                           <TableRow>
                             <TableHead className="hidden w-6 px-1 xl:table-cell" />
@@ -925,7 +944,7 @@ export default function UnifiedTasks({ embedded = false, initialTab = "myday" }:
                             {chiaviAttivita.map((k) => <Fragment key={k}>{({
                               titolo: <TableHead>{intestazione("title", tr("Titolo"))}</TableHead>,
                               assegnatario: <TableHead>{intestazione("assignee", tr("Assegnatario"))}</TableHead>,
-                              collegamento: <TableHead className="hidden xl:table-cell">{tr("Collegamento")}</TableHead>,
+                              collegamento: <TableHead className={crmIndex?undefined:"hidden xl:table-cell"}>{crmIndex?"Contatto e storico":tr("Collegamento")}</TableHead>,
                               categoria: <TableHead className="hidden xl:table-cell">{tr("Categoria")}</TableHead>,
                               priorita: <TableHead>{intestazione("priority", tr("Priorità"))}</TableHead>,
                               scadenza: <TableHead>{intestazione("due_date", tr("Scadenza"))}</TableHead>,
@@ -937,7 +956,7 @@ export default function UnifiedTasks({ embedded = false, initialTab = "myday" }:
                         <TableBody>
                           <SortableContext items={pageTasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
                             {pageTasks.map((task) => (
-                              <SortableTaskRow
+                              <SortableTaskRow compact={!!crmIndex}
                                 key={task.id}
                                 task={task}
                                 isSelected={selectedIds.has(task.id)}

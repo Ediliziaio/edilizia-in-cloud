@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface TaskStatCardsProps {
+  compact?: boolean;
   active: number;
   activeFilter?: string;
   inReview?: number;
@@ -14,7 +15,7 @@ interface TaskStatCardsProps {
 }
 
 /** Cinque indicatori compatti, navigabili e coerenti con gli stati aziendali. */
-export function TaskStatCards({ activeFilter, active, inReview = 0, expiring, overdue, completedThisWeek, onFilterClick }: TaskStatCardsProps) {
+export function TaskStatCards({ compact, activeFilter, active, inReview = 0, expiring, overdue, completedThisWeek, onFilterClick }: TaskStatCardsProps) {
   const t = useT();
   // Etichette brevi sui display stretti; il periodo completo resta nel titolo.
   const stats: Array<{
@@ -29,6 +30,13 @@ export function TaskStatCards({ activeFilter, active, inReview = 0, expiring, ov
     { label: "Completate settimana", value: completedThisWeek, icon: CheckCircle2, color: "text-success", filter: TASK_COMPLETED_WEEK_FILTER, breve: "Completate", resto: " settimana" },
   ];
 
+  if(compact) return <div className="flex items-center gap-1 overflow-x-auto rounded-lg border bg-card p-1">
+    {stats.map(stat=><button type="button" key={stat.filter} disabled={!onFilterClick} aria-pressed={stat.filter===activeFilter}
+      onClick={()=>onFilterClick?.(stat.filter)}
+      className={cn("flex flex-1 items-center justify-between gap-3 whitespace-nowrap rounded-md px-3 py-2 text-xs hover:bg-muted",stat.filter===activeFilter && "bg-primary/10 text-primary ring-1 ring-inset ring-primary/20")}>
+      {t(stat.label)}<strong className={cn("tabular-nums",stat.color)}>{stat.value}</strong>
+    </button>)}
+  </div>;
   return (
     <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5" aria-label={t("Riepilogo attività")}>
       {stats.map((stat) => {

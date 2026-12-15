@@ -39,12 +39,22 @@ describe("Utilizzo: accessi distinti dai documenti", () => {
     expect(rows.map(row => row.id)).toEqual(["c2", "c1", "c3"]);
     expect(selectUsageCompanies(rows, "all", "IMPRESA 02", "name", now)).toHaveLength(1);
   });
-  it("impagina sei aziende, riparte dalla prima su ricerca e recupera una pagina svuotata", () => {
+  it("mostra tutte le aziende e riparte dalla prima cambiando dimensione", () => {
+    show(Array.from({length:60}, (_,i)=>company(i)));
+    fireEvent.click(screen.getByRole("button",{name:"Successive"}));
+    fireEvent.change(screen.getByLabelText("Aziende per pagina"),{target:{value:"0"}});
+    expect(within(usageTable()).getAllByRole("row")).toHaveLength(61);
+    expect(screen.queryByRole("button",{name:"Successive"})).toBeNull();
+    fireEvent.change(screen.getByLabelText("Aziende per pagina"),{target:{value:"10"}});
+    expect(within(usageTable()).getAllByRole("row")).toHaveLength(11);
+    expect(screen.getByText("Impresa 00")).toBeVisible();
+  });
+  it("impagina venti aziende, riparte dalla prima su ricerca e recupera una pagina svuotata", () => {
     const rows = Array.from({ length: 23 }, (_, i) => company(i));
     const view = show(rows);
-    expect(within(usageTable()).getAllByRole("row")).toHaveLength(7);
+    expect(within(usageTable()).getAllByRole("row")).toHaveLength(21);
     fireEvent.click(screen.getByRole("button", { name: "Successive" }));
-    expect(screen.getByRole("link", { name: "Impresa 06" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Impresa 20" })).toBeVisible();
     fireEvent.change(screen.getByRole("textbox", { name: "Cerca nell’utilizzo aziende" }), { target: { value: "Impresa 02" } });
     expect(within(usageTable()).getAllByRole("row")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "Successive" })).not.toBeInTheDocument();
@@ -52,6 +62,23 @@ describe("Utilizzo: accessi distinti dai documenti", () => {
     fireEvent.click(screen.getByRole("button", { name: "Successive" }));
     view.rerender(<MemoryRouter><ProductUsage rows={[company(0)]} canCreate={false} /></MemoryRouter>);
     expect(screen.getByRole("link", { name: "Impresa 00" })).toBeVisible();
+  });
+  it.each([["Aziende","In prova"],["Utilizzo","Con ordini · 30g"],["Economia","Con insoluti"]])("filtri rapidi in %s", (mode,label)=>{
+    render(<MemoryRouter><ProductUsage mode={mode} canCreate rows={[company(1),company(2,{stato:"trial",ordini_30g:1,insoluto:true})]}/></MemoryRouter>);
+    const button=screen.getByRole("button",{name:new RegExp("^"+label+" 1$")});
+    fireEvent.click(button);
+    expect(screen.queryByText("Impresa 01")).toBeNull();
+    expect(screen.getByText("Impresa 02")).toBeVisible();
+    fireEvent.click(button);
+    expect(screen.getByText("Impresa 01")).toBeVisible();
+  });
+  it("filtra per stato e ripristina le aziende", () => {
+    show([company(1), company(2, { stato: "trial" })]);
+    fireEvent.change(screen.getByLabelText("Stato azienda"), { target: { value: "trial" } });
+    expect(screen.queryByText("Impresa 01")).toBeNull();
+    expect(screen.getByText("Impresa 02")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Azzera filtri utilizzo" }));
+    expect(screen.getByText("Impresa 01")).toBeVisible();
   });
   it("filtri, ricerca e ordinamento restano locali e mantengono i link alle aziende", () => {
     show([company(1), company(2, { utenti_attivi_7g: 3 }), company(3, { ordini_30g: 2 })]);
@@ -63,7 +90,7 @@ describe("Utilizzo: accessi distinti dai documenti", () => {
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "assente" } });
     expect(screen.getByText("Nessuna azienda corrisponde ai filtri di utilizzo.")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Azzera filtri utilizzo" }));
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "users" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Ordina utilizzo aziende" }), { target: { value: "users" } });
     expect(within(usageTable()).getAllByRole("row")[1]).toHaveTextContent("Impresa 02");
   });
   it("non chiama Mai una data invalida o contraddetta da accessi e non inventa un punteggio salute", () => {

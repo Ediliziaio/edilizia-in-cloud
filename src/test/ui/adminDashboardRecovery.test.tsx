@@ -36,19 +36,19 @@ describe("Dashboard: letture indipendenti e recuperabili", () => {
     qa.errors.add("admin_home_soldi"); show();
     await screen.findByRole("alert", { name: "Riepilogo economico non disponibile" });
     expect(await screen.findAllByText("Impresa di prova")).not.toHaveLength(0);
-    expect(screen.queryByText("Incassato al mese")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ricavi ricorrenti mensili")).not.toBeInTheDocument();
     const otherReads = qa.calls.filter(name => name !== "admin_home_soldi").length;
     qa.errors.delete("admin_home_soldi"); fireEvent.click(screen.getByRole("button", { name: "Riprova riepilogo economico" }));
-    await screen.findByText("Incassato al mese");
+    await screen.findByText("Ricavi ricorrenti mensili");
     expect(qa.calls.filter(name => name !== "admin_home_soldi")).toHaveLength(otherReads);
   });
   it.each([null, {}, { ...money, aziende_paganti: -1 }])("un payload incompleto non diventa un totale zero: %j", async value => {
     qa.values.admin_home_soldi = value; show();
     await screen.findByRole("alert", { name: "Riepilogo economico non disponibile" });
-    expect(screen.queryByText("Incassato al mese")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ricavi ricorrenti mensili")).not.toBeInTheDocument();
   });
   it("le date non valide non bloccano dashboard o aziende", async () => {
-    show(); await screen.findByText("Incassato al mese");
+    show(); await screen.findByText("Ricavi ricorrenti mensili");
     expect(screen.queryByText(/Aggiornato alle/)).not.toBeInTheDocument();
     expect(screen.getAllByText("Data non disponibile").length).toBeGreaterThan(0);
   });
@@ -58,11 +58,11 @@ describe("Dashboard: letture indipendenti e recuperabili", () => {
     expect(screen.queryByRole("link", { name: /Nuova azienda|Crea la prima/i })).not.toBeInTheDocument();
   });
   it("un aggiornamento fallito conserva i dati precedenti e li segnala", async () => {
-    const { client } = show(); await screen.findByText("Incassato al mese");
+    const { client } = show(); await screen.findByText("Ricavi ricorrenti mensili");
     qa.errors.add("admin_home_soldi");
     await act(async () => { await client.refetchQueries({ queryKey: ["admin-home-soldi"] }); });
     await screen.findByText("Sono mostrati gli ultimi dati disponibili.");
-    expect(screen.getByText("Incassato al mese")).toBeInTheDocument();
+    expect(screen.getByText("Ricavi ricorrenti mensili")).toBeInTheDocument();
   });
   it("un errore di aggiornamento aziende conserva ricerca e dati e riprova soltanto quel pannello", async () => {
     const { client } = show();

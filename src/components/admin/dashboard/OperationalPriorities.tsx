@@ -26,15 +26,15 @@ export function OperationalPriorities({ items }: { items: OperationalPriority[] 
       </p>
     </div>
     <ul className="divide-y">
-      {visible.map(({ item, index }) => <li key={`${item.tipo}-${index}`} className="flex items-start gap-3 px-4 py-3">
-        <span className="hidden w-20 shrink-0 pt-0.5 text-xs text-muted-foreground md:block">{CATEGORIES[item.tipo] ?? "Operatività"}</span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      {visible.map(({ item, index }) => <li key={`${item.tipo}-${index}`} className="flex items-start gap-3 px-4 py-3 hover:bg-muted/30">
+        <span className="hidden w-24 shrink-0 rounded-md bg-muted px-2 py-1 text-center text-xs font-medium text-muted-foreground md:block">{CATEGORIES[item.tipo] ?? "Operatività"}</span>
+        <div className="min-w-0 flex-1 flex flex-wrap items-baseline gap-2">
+          <div className="flex flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
             <Link to={item.dove} className="text-sm font-medium leading-5 hover:underline underline-offset-2">{item.titolo}</Link>
-            <span className={`text-[11px] ${item.urgenza <= 1 ? "font-medium text-destructive" : "text-muted-foreground"}`}>{item.urgenza <= 1 ? "Urgente" : item.urgenza === 2 ? "Da seguire" : "Monitoraggio"}</span>
+            <span className={`text-[11px] ${item.urgenza <= 1 ? "rounded-full bg-destructive/10 px-2 py-0.5 font-medium text-destructive" : "text-muted-foreground"}`}>{item.urgenza <= 1 ? "Urgente" : item.urgenza === 2 ? "Da seguire" : "Monitoraggio"}</span>
           </div>
-          {item.dettaglio && <details className="mt-1 text-xs text-muted-foreground">
-            <summary aria-label={`Dettagli: ${item.titolo}`} className="w-fit cursor-pointer hover:text-foreground">Dettagli</summary>
+          {item.dettaglio && <details className="text-xs text-muted-foreground open:w-full">
+            <summary aria-label={`Dettagli: ${item.titolo}`} className="w-fit cursor-pointer text-primary hover:underline">Dettagli</summary>
             <p className="mt-2 whitespace-pre-wrap break-words leading-5">{item.dettaglio}</p>
           </details>}
         </div>
