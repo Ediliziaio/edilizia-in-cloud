@@ -142,6 +142,7 @@ it("avverte se si chiude una bozza e consente di riprendere",()=>{
 it("un errore non cancella la telefonata e il nuovo richiamo resta dopo Aggiorna",async()=>{
  render(popup());
  fireEvent.click(screen.getByRole("button",{name:"Registra esito"}));
+ fireEvent.change(screen.getByLabelText("Appunto"),{target:{value:"Rivedere misure"}});
  fireEvent.click(screen.getByRole("button",{name:"Da richiamare"}));
  fireEvent.click(screen.getByRole("button",{name:"+60 min"}));
  x.rpc.mockResolvedValueOnce({error:{message:"offline"}}).mockResolvedValueOnce({data:"Richiamare (tel) · 11:30 · Elisa Villa"});
@@ -150,7 +151,7 @@ it("un errore non cancella la telefonata e il nuovo richiamo resta dopo Aggiorna
  fireEvent.click(screen.getByRole("button",{name:"Salva chiamata"}));
  await waitFor(()=>expect(screen.getByRole("button",{name:"Sposta"})).toBeEnabled());
  expect(x.rpc.mock.calls[0][1].p_request).toEqual(x.rpc.mock.calls[1][1].p_request);
- expect(x.rpc.mock.calls[0][1]).toMatchObject({p_owner:"u",p_outcome:"callback",p_contact:"c",p_opp:"o",p_company:"a"});
+ expect(x.rpc.mock.calls[0][1]).toMatchObject({p_notes:"Rivedere misure",p_owner:"u",p_outcome:"callback",p_contact:"c",p_opp:"o",p_company:"a"});
  fireEvent.change(screen.getByDisplayValue("Tetto"),{target:{value:"Modificato"}});
  salva();
  await waitFor(()=>expect(x.close).toHaveBeenCalledOnce());
@@ -281,4 +282,17 @@ it("in sola lettura non permette l'inserimento dalla barra o dalla scheda",()=>{
  fireEvent.click(screen.getByRole("button",{name:"Appunti"}));
  expect(screen.getByText("Appunti in sola lettura")).toBeVisible();
  expect(screen.queryByLabelText("Nuovo appunto")).toBeNull();
+});
+
+it("mantiene l’esito reale quando si programma un altro tentativo",async()=>{
+ render(popup());
+ fireEvent.click(screen.getByRole("button",{name:"Registra esito"}));
+ fireEvent.click(screen.getByRole("button",{name:"Non risponde"}));
+ fireEvent.click(screen.getByLabelText("Pianifica anche un richiamo"));
+ fireEvent.click(screen.getByRole("button",{name:"+3 giorni"}));
+ fireEvent.change(screen.getByLabelText("Preavviso incaricato"),{target:{value:"30"}});
+ x.rpc.mockResolvedValueOnce({data:"Richiamare (tel) · 10:00 · Elisa Villa"});
+ fireEvent.click(screen.getByRole("button",{name:"Salva chiamata e richiamo"}));
+ await waitFor(()=>expect(x.rpc).toHaveBeenCalledOnce());
+ expect(x.rpc.mock.calls[0][1]).toMatchObject({p_outcome:"no_answer",p_time:"10:00",p_owner:"u",p_minutes:30});
 });

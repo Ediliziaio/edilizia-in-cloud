@@ -1,3 +1,4 @@
+import { AgendaRichiami } from "@/components/opportunities/AgendaRichiami";
 import { calendarSummary } from "@/lib/marketing/calendarSummary";
 import type { PropostaAppuntamentoMappa, TipoCandidato } from "@/components/calendar/mappa/servizio";
 import type { TablesUpdate } from "@/integrations/supabase/types";
@@ -1373,6 +1374,7 @@ export default function MarketingCalendar() {
 
       {/* Striscia di stato del filtro KPI: rende evidente perché la griglia è
           "vuota" quando il filtro nasconde tutto, con uscita a un click. */}
+      {!isAdminContext && <AgendaRichiami giorno={format(currentDate,"yyyy-MM-dd")}/>}
       {kpiFilter !== "all" && (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
           <span>

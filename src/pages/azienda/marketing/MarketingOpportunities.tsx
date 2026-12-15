@@ -1,3 +1,4 @@
+import { AgendaRichiami } from "@/components/opportunities/AgendaRichiami";
 import { STATUS_OPTIONS } from "@/types/opportunities";
 import { enrichCommercialOpportunities } from "@/lib/commercial/api";
 import { useCommercialCapabilities } from '@/hooks/useCommercialAccess';
@@ -1201,6 +1202,7 @@ function MarketingOpportunitiesContent() {
         </div>
       </div>
 
+      <AgendaRichiami apri={setApriOppId}/>
       {apriOppId && (erroreLink || (linkLetto && !oppDaAprire)) && <div role="alert" className="p-3 text-sm">
         {erroreLink ? t("Impossibile aprire l’opportunità.") : t("Opportunità non trovata o non accessibile.")}
         <Button variant="outline" onClick={() => void riprovaLink()}>{t("Riprova")}</Button>
