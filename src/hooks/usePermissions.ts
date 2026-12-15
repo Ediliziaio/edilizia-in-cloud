@@ -89,6 +89,8 @@ export interface Permissions {
   canViewScadenzario: boolean;
   canViewPrimaNota: boolean;
   canViewCosts: boolean;
+  /** La RPC dei debiti di commessa richiede entrambi i permessi espliciti. */
+  canViewOrderPayables?: boolean;
   /** Visibilità MARGINI (margine €/%, provvigioni). Distinto da canViewCosts:
    *  un commerciale può vedere costi senza margini o viceversa. */
   canViewMargins: boolean;
@@ -322,7 +324,7 @@ const ALL_PERMISSIONS: Permissions = {
   canViewMarketing: true, canEditMarketing: true,
   canViewCruscotto: true,
   canViewBilling: true, canViewScadenzario: true,
-  canViewPrimaNota: true, canViewCosts: true, canViewMargins: true,
+  canViewPrimaNota: true, canViewCosts: true, canViewOrderPayables: true, canViewMargins: true,
   canViewPrevisionale: true, canViewTesoreria: true, canViewBankBalances: true, canReconcileBankTransactions: true,
   canViewPersone: true, canEditPersone: true,
   canViewFormazione: true, canManagePortal: true, canCreateCourses: true,
@@ -378,7 +380,7 @@ const NO_PERMISSIONS: Permissions = {
   canViewMarketing: false, canEditMarketing: false,
   canViewCruscotto: false,
   canViewBilling: false, canViewScadenzario: false,
-  canViewPrimaNota: false, canViewCosts: false, canViewMargins: false,
+  canViewPrimaNota: false, canViewCosts: false, canViewOrderPayables: false, canViewMargins: false,
   canViewPrevisionale: false, canViewTesoreria: false, canViewBankBalances: false, canReconcileBankTransactions: false,
   canViewPersone: false, canEditPersone: false,
   canViewFormazione: false, canManagePortal: false, canCreateCourses: false,
@@ -445,6 +447,7 @@ const COMMERCIALISTA_PERMISSIONS: Permissions = {
   canViewScadenzario: true,
   canViewPrimaNota: true,
   canViewCosts: true,
+  canViewOrderPayables: false,
   canViewMargins: true,
   canViewPrevisionale: true,
   canViewTesoreria: true, canViewBankBalances: true, canReconcileBankTransactions: false,
@@ -585,6 +588,7 @@ export function mapDbRowToPermissions(row: Record<string, unknown> | null | unde
     canViewScadenzario: g("can_view_scadenzario"),
     canViewPrimaNota:   g("can_view_prima_nota"),
     // Chi fa gli ordini vede i costi: senza non potrebbe comprare.
+    canViewOrderPayables: g("can_view_orders") && g("can_view_costs"),
     canViewCosts:       g("can_view_costs") || g("can_manage_purchasing"),
     canViewMargins:     g("can_view_margins"),
     canViewPrevisionale: g("can_view_forecast") && g("can_view_bank_balances"),

@@ -89,3 +89,12 @@ it("condivide il canale dei permessi finché resta un lettore della stessa azien
   expect(fixture.chiuso).toHaveBeenCalledTimes(1);
   client.clear();
 });
+
+it("gestire acquisti non autorizza il riepilogo dei debiti della commessa", async () => {
+  const { mapDbRowToPermissions } = await import("@/hooks/usePermissions");
+  const acquisti = mapDbRowToPermissions({can_manage_purchasing:true, can_view_orders:true, can_view_costs:false});
+  expect(acquisti.canViewCosts).toBe(true);
+  expect(acquisti.canViewOrderPayables).toBe(false);
+  expect(mapDbRowToPermissions({can_view_costs:true}).canViewOrderPayables).toBe(false);
+  expect(mapDbRowToPermissions({can_view_orders:true,can_view_costs:true}).canViewOrderPayables).toBe(true);
+});

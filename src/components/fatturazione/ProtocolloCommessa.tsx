@@ -70,21 +70,21 @@ export function useProtocolliCommessa(companyId: string | null | undefined) {
         .or("protocollo_commessa_id.not.is.null,protocollo_spese_generali.is.true")
         .order("protocollo_commessa_numero").range(da, a) as never),
   });
-  // La sigla della cartella spese generali (default «SG»), una per azienda.
-  const siglaSpese = useQuery({
-    queryKey: ["protocollo-spese-generali-sigla", companyId], enabled: !!companyId,
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("company_sigla_spese_generali_leggi" as never, { p_company: companyId } as never);
-      if (error) throw error;
-      return (typeof data === "string" && data) || SIGLA_SPESE_GENERALI_DEFAULT;
-    },
-  });
   const lettura = useQuery({
     queryKey: ["iva-permesso-lettura", companyId], enabled: !!companyId,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("contabilita_puo_leggere" as never, { p_company: companyId } as never);
       if (error) throw error;
       return data === true;
+    },
+  });
+  // La sigla della cartella spese generali (default «SG»), una per azienda.
+  const siglaSpese = useQuery({
+    queryKey: ["protocollo-spese-generali-sigla", companyId], enabled: !!companyId && lettura.data === true && !lettura.isError,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("company_sigla_spese_generali_leggi" as never, { p_company: companyId } as never);
+      if (error) throw error;
+      return (typeof data === "string" && data) || SIGLA_SPESE_GENERALI_DEFAULT;
     },
   });
   const scrittura = useQuery({
@@ -121,7 +121,7 @@ export function useProtocolliCommessa(companyId: string | null | undefined) {
     qc.invalidateQueries({ queryKey: ["protocollo-cantieri", companyId] }),
     qc.invalidateQueries({ queryKey: ["protocollo-cantieri-numeri", companyId] }),
   ]); }, [qc, companyId]);
-  const sgSigla = siglaSpese.data ?? SIGLA_SPESE_GENERALI_DEFAULT;
+  const sgSigla = lettura.data === true && !lettura.isError ? siglaSpese.data ?? SIGLA_SPESE_GENERALI_DEFAULT : SIGLA_SPESE_GENERALI_DEFAULT;
   return useMemo(() => ({
     cantieri: elenco,
     /** La sigla della cartella spese generali (default «SG»). */

@@ -1502,7 +1502,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const fissiSulFatturato = leggiFissi && pareggio && pareggio.ricavi_consuntivi > 0 && pareggio.costi_fissi > 0
     ? (pareggio.costi_fissi / pareggio.ricavi_consuntivi) * 100 : null;
   const costiDaPagare = useOrdersPayables(effectiveCompany?.id, riepilogoPeriodo?.ids ?? [],
-    riepilogoVisibile && riquadriRiepilogo.includes("costi") && orderPerms.canViewCosts && !!riepilogoPeriodo && !hasStatsError);
+    riepilogoVisibile && riquadriRiepilogo.includes("costi") && orderPerms.canViewOrderPayables === true && !!riepilogoPeriodo && !hasStatsError);
   // I numeri delle generali li dà il server, già filtrati per permesso: si chiedono solo se un riquadro li usa.
   const { data: numeriGenerali, isPending: numeriGeneraliPending } = useCruscottoGenerali(elencoInizializzato && usaGenerali(riquadriRiepilogo));
   const nettoIncassato = riepilogoPeriodo?.vat.collected;
@@ -1945,8 +1945,10 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                   {id === "incassato" && <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-blue-100"><span>{t("Da incassare")}</span><strong className="font-semibold tabular-nums text-white">{isEconomicStatsLoading ? "…" : valoriRiepilogo.da_incassare.valore}</strong></div>}
                   {id === "costi" && <>
                     {fissiSulFatturato != null && <div className="mb-0.5 flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-blue-100" title={t("Dal Controllo di Gestione: costi fissi dell'anno (affitti, personale d'ufficio, ammortamenti…) divisi per il fatturato senza IVA.")}><span>{t("Costi fissi")}</span><strong className="font-semibold tabular-nums text-white">{t("il {n}% del fatturato", { n: String(Math.round(fissiSulFatturato)) })}</strong></div>}
+                    {orderPerms.canViewOrderPayables && <>
                     <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-blue-100"><span>{t("Da pagare")}</span><strong className="font-semibold tabular-nums text-white">{costiDaPagare.isError ? "—" : costiDaPagare.isPending ? "…" : (costiDaPagare.data ?? 0).toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 })}</strong></div>
                     {costiDaPagare.isError && <button type="button" onClick={() => void costiDaPagare.refetch()} className="mt-1 text-xs text-amber-200 underline">{t("Costi da pagare non disponibili · Riprova")}</button>}
+                    </>}
                   </>}
                 </OrdersSummaryCard>;
               })}
