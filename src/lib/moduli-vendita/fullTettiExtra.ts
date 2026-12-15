@@ -7,8 +7,8 @@
 import type { TetEditorialContent } from "./fullTettiFactory";
 
 export const amiantoContent: TetEditorialContent = {
-  title: "L'amianto via.\nIn sicurezza, con le carte.",
-  subtitle: "Rimozione o incapsulamento di coperture in cemento-amianto: ditta abilitata, piano di lavoro e smaltimento tracciato.",
+  title: "Interventi su coperture\nin cemento-amianto",
+  subtitle: "La proposta specifica il tipo di intervento e le superfici interessate.",
   eyebrow: "BONIFICA AMIANTO",
   cover: "/pdf-stock/tetti/protezione.jpg",
   closingPhoto: "/pdf-stock/comune/giro-consegna.jpg",
@@ -60,7 +60,7 @@ export const amiantoContent: TetEditorialContent = {
     ["Le foto mostrano il mio tetto?", "No, sono illustrative. Soluzione, opere e documenti reali sono quelli del computo e delle procedure seguite."],
   ],
   blocks: {
-    comeFunziona: { title: "Prima le carte. *Poi la bonifica*.", intro: "L'amianto si tratta con una procedura: ditta abilitata, piano di lavoro e smaltimento tracciato. La proposta lo dice.", photo: "/pdf-stock/tetti/protezione.jpg", items: [
+    comeFunziona: { title: "Prima le carte. *Poi la bonifica*.", intro: "Il confronto parte dalle superfici individuate e dal tipo di intervento proposto. Distingui le attività sulla copertura esistente dalle eventuali opere per realizzare quella nuova.", photo: "/pdf-stock/tetti/protezione.jpg", items: [
       ["Valutazione", "Stato del materiale e soluzione adatta."],
       ["Piano di lavoro", "Trasmesso all'ASL prima di iniziare."],
       ["Bonifica", "Rimozione o incapsulamento in sicurezza."],
@@ -102,7 +102,7 @@ export const amiantoContent: TetEditorialContent = {
 };
 
 export const lineaVitaContent: TetEditorialContent = {
-  title: "Salire in sicurezza.\nOgni volta.",
+  title: "Linea vita e punti\ndi ancoraggio",
   subtitle: "Sistemi anticaduta (linea vita) per la copertura: ancoraggi, percorsi e certificazione secondo la normativa.",
   eyebrow: "LINEA VITA",
   cover: "/pdf-stock/tetti/squadra.jpg",
@@ -155,7 +155,7 @@ export const lineaVitaContent: TetEditorialContent = {
     ["Le foto mostrano il mio impianto?", "No, sono illustrative. Percorsi, ancoraggi e documenti reali sono quelli dell'elaborato e del computo."],
   ],
   blocks: {
-    comeFunziona: { title: "Ancoraggi giusti. *Percorsi sicuri*.", intro: "Una linea vita si progetta: dove ancorarsi, come muoversi, su quale struttura fissare. La proposta lo dice.", photo: "/pdf-stock/tetti/squadra.jpg", items: [
+    comeFunziona: { title: "Ancoraggi giusti. *Percorsi sicuri*.", intro: "Per leggere la proposta, confronta le zone indicate nel progetto con le voci di fornitura e posa. Progettazione ed eventuali interventi sul supporto possono avere costi separati.", photo: "/pdf-stock/tetti/squadra.jpg", items: [
       ["Progetto", "Elaborato tecnico di ancoraggi e percorsi."],
       ["Ancoraggi", "Componenti certificati nei punti previsti."],
       ["Struttura", "Fissaggio su elementi portanti verificati."],
@@ -197,7 +197,7 @@ export const lineaVitaContent: TetEditorialContent = {
 };
 
 export const lucernariContent: TetEditorialContent = {
-  title: "Luce dall'alto.\nSenza infiltrazioni.",
+  title: "Lucernari e finestre\nda tetto",
   subtitle: "Lucernari e finestre da tetto: apertura nel manto, raccordi impermeabili e oscuranti, tenuta prima di tutto.",
   eyebrow: "LUCERNARI E FINESTRE DA TETTO",
   cover: "/pdf-stock/tetti/installazione.jpg",
@@ -208,7 +208,7 @@ export const lucernariContent: TetEditorialContent = {
   ],
   needs: [
     ["Portare luce dove manca", "Un sottotetto o una mansarda buia guadagna luce e aria con una finestra da tetto, dove una a parete non arriva."],
-    ["Aprire il manto senza infiltrazioni", "L'apertura interrompe il tetto: i raccordi impermeabili (scossaline) sono ciò che tiene fuori l'acqua."],
+    ["Raccordare il lucernario al manto di copertura", "L'apertura interrompe il tetto: i raccordi impermeabili (scossaline) sono ciò che tiene fuori l'acqua."],
     ["Scegliere apertura e oscuramento", "Manuale o motorizzata, con sensore pioggia, tende oscuranti o filtranti: si sceglie sull'uso della stanza."],
   ],
   solution: [
@@ -250,7 +250,7 @@ export const lucernariContent: TetEditorialContent = {
     ["Le foto mostrano la mia finestra?", "No, sono illustrative. Finestre, raccordi e finiture reali sono quelli del computo confermato."],
   ],
   blocks: {
-    comeFunziona: { title: "Aprire il tetto. *Tenere l'acqua fuori*.", intro: "Una finestra da tetto vale per la luce che porta e per i raccordi che la tengono a tenuta. La proposta lo dice.", photo: "/pdf-stock/tetti/installazione.jpg", items: [
+    comeFunziona: { title: "Aprire il tetto. *Tenere l'acqua fuori*.", intro: "Una finestra da tetto interessa sia la copertura sia il locale sottostante. Controlla se il prezzo comprende anche i raccordi esterni e le finiture attorno all’apertura interna.", photo: "/pdf-stock/tetti/installazione.jpg", items: [
       ["Posizione", "Dimensione e punto sui rapporti aria-luce."],
       ["Apertura", "Taglio del manto e posa della finestra."],
       ["Raccordi", "Scossaline impermeabili adatte al manto."],

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { AdminHeroHeader } from "@/components/admin/AdminHeroHeader";
 import { Button } from "@/components/ui/button";
+import { MonitorSpazio } from "@/components/admin/MonitorSpazio";
 import { Input } from "@/components/ui/input";
 
 const schema = z.object({ dal: z.string(), al: z.string(), righe: z.array(z.object({
@@ -16,12 +17,13 @@ const numero = (value: number | null, digits = 0) => value === null ? "—" : va
 type Ordine = "operazioni" | "errori" | "costo_eur" | "durata_media_ms";
 
 export default function ConsumiAziendePage() {
+  const [spazio, setSpazio] = useState(false);
   const [giorni, setGiorni] = useState(1);
   const [fonte, setFonte] = useState("AI");
   const [ricerca, setRicerca] = useState("");
   const [ordine, setOrdine] = useState<Ordine>("operazioni");
   const query = useQuery({
-    queryKey: ["admin-consumi-aziende", giorni], staleTime: 300_000,
+    enabled: !spazio, queryKey: ["admin-consumi-aziende", giorni], staleTime: 300_000,
     refetchOnWindowFocus: false, retry: 1,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("admin_consumi_aziende" as never, { p_giorni: giorni } as never).abortSignal(AbortSignal.timeout(15_000));
@@ -34,7 +36,12 @@ export default function ConsumiAziendePage() {
     .sort((a,b) => (b[ordine] ?? -1) - (a[ordine] ?? -1)), [query.data, fonte, ricerca, ordine]);
   return <div className="mx-auto max-w-[1500px] space-y-4 p-3 pb-20 sm:p-5">
     <AdminHeroHeader icon={Activity} title="Consumi per azienda" subtitle="Confronta l’attività registrata e individua errori e operazioni lente."
-      actions={<Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />Aggiorna</Button>} />
+      actions={spazio ? undefined : <Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />Aggiorna</Button>} />
+    <div className="flex gap-2">
+      <Button aria-pressed={!spazio} variant={spazio?"outline":"default"} onClick={()=>setSpazio(false)}>Attività</Button>
+      <Button aria-pressed={spazio} variant={spazio?"default":"outline"} onClick={()=>setSpazio(true)}>Spazio e backup</Button>
+    </div>
+    {spazio ? <MonitorSpazio/> : <>
     <div className="rounded-lg border bg-card p-4 text-sm space-y-2">
       <p><strong>Cosa misura:</strong> chiamate AI, richieste delle integrazioni API e passaggi delle automazioni. Seleziona una categoria per confrontare le aziende.</p>
       <p className="text-muted-foreground">La copertura è parziale: le normali richieste del gestionale al database, i backup, lo spazio dei file e la RAM per azienda non sono inclusi. I tempi comprendono le attese e non misurano la CPU. Le categorie possono riferirsi alla stessa attività: non vanno sommate. I costi AI sono quelli registrati dal sistema, anche stimati, e non gli addebiti ai clienti.</p>
@@ -58,6 +65,7 @@ export default function ConsumiAziendePage() {
           </tr>)}</tbody>
         </table>
       </div>}
+    </>}
     </>}
   </div>;
 }

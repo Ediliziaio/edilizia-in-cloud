@@ -7,7 +7,7 @@
 import type { TetEditorialContent } from "./fullTettiFactory";
 
 export const pergolaBioclimaticaContent: TetEditorialContent = {
-  title: "Ombra quando vuoi.\nCielo quando serve.",
+  title: "Pergola bioclimatica\na lamelle",
   subtitle: "Pergola con lamelle orientabili: struttura, motori e scarico dell'acqua definiti sul tuo spazio esterno.",
   eyebrow: "PERGOLA BIOCLIMATICA",
   cover: "/pdf-stock/pergole/tecnica-lamelle.jpg",
@@ -60,7 +60,7 @@ export const pergolaBioclimaticaContent: TetEditorialContent = {
     ["Le foto mostrano la mia pergola?", "No, sono illustrative. Struttura, colore e accessori reali sono quelli confermati nel computo."],
   ],
   blocks: {
-    comeFunziona: { title: "Lamelle che *orientano il cielo*.", intro: "Una bioclimatica dosa sole, aria e pioggia con le lamelle. La proposta dice struttura, comandi e scarico.", photo: "/pdf-stock/pergole/tecnica-lamelle.jpg", items: [
+    comeFunziona: { title: "Lamelle che *orientano il cielo*.", intro: "Pensa a come userai lo spazio nelle diverse ore del giorno. L’orientamento delle lamelle, la posizione dei montanti e gli eventuali schermi laterali cambiano la luce e i passaggi.", photo: "/pdf-stock/pergole/tecnica-lamelle.jpg", items: [
       ["Struttura", "Montanti, traversi e ancoraggi sulla superficie reale."],
       ["Copertura", "Lamelle orientabili, colore e finitura concordati."],
       ["Comandi", "Motori, sensori di pioggia e vento, luci dove previsti."],
@@ -102,7 +102,7 @@ export const pergolaBioclimaticaContent: TetEditorialContent = {
 };
 
 export const pergolaTeloContent: TetEditorialContent = {
-  title: "Una tenda grande.\nSopra tutto lo spazio.",
+  title: "Pergola con telo",
   subtitle: "Pergola con telo avvolgibile o a pacchetto: struttura leggera, telo tecnico e tensione definiti prima.",
   eyebrow: "PERGOLA CON TELO",
   cover: "/pdf-stock/pergole/installazione.jpg",
@@ -155,7 +155,7 @@ export const pergolaTeloContent: TetEditorialContent = {
     ["Le foto mostrano la mia pergola?", "No, sono illustrative. Struttura, telo e colore reali sono quelli confermati nel computo."],
   ],
   blocks: {
-    comeFunziona: { title: "Telo teso, *acqua che scivola*.", intro: "Una pergola a telo è leggera: conta la tensione del tessuto e le guide. La proposta lo dice.", photo: "/pdf-stock/pergole/installazione.jpg", items: [
+    comeFunziona: { title: "Telo teso, *acqua che scivola*.", intro: "Quando il telo è raccolto, una parte della struttura resta visibile. Valuta dove si raccoglie il tessuto rispetto alle finestre e quanto spazio libero rimane sotto la pergola.", photo: "/pdf-stock/pergole/installazione.jpg", items: [
       ["Struttura", "Profili leggeri e appoggi dimensionati."],
       ["Telo", "Tecnico impermeabile o filtrante, colore concordato."],
       ["Guide", "Tensione del telo per evitare sacche d'acqua."],
@@ -197,7 +197,7 @@ export const pergolaTeloContent: TetEditorialContent = {
 };
 
 export const tendeSoleContent: TetEditorialContent = {
-  title: "Ombra alla finestra.\nUn gesto.",
+  title: "Tende da sole\nper la tua casa",
   subtitle: "Tende da sole a bracci, a cassonetto o verticali: misure, tessuto e comandi definiti finestra per finestra.",
   eyebrow: "TENDE DA SOLE",
   cover: "/pdf-stock/pergole/storia-prima-dopo.jpg",
@@ -250,7 +250,7 @@ export const tendeSoleContent: TetEditorialContent = {
     ["Le foto mostrano le mie tende?", "No, sono illustrative. Tipo, tessuto e colore reali sono quelli confermati nel computo."],
   ],
   blocks: {
-    comeFunziona: { title: "La tenda giusta *per ogni finestra*.", intro: "Non tutte le aperture vogliono la stessa tenda. La proposta sceglie tipo e fissaggio uno per uno.", photo: "/pdf-stock/pergole/storia-prima-dopo.jpg", items: [
+    comeFunziona: { title: "La tenda giusta *per ogni finestra*.", intro: "La larghezza della tenda e la sua sporgenza descrivono due misure diverse. Per scegliere, individua la zona che vuoi ombreggiare e l’ora in cui usi di più il balcone.", photo: "/pdf-stock/pergole/storia-prima-dopo.jpg", items: [
       ["Tipo", "A bracci, a cappottina o verticale, secondo l'apertura."],
       ["Tessuto", "Tecnico, colore e trasparenza concordati."],
       ["Fissaggio", "Staffe e tasselli adatti al supporto, cappotto compreso."],
@@ -292,7 +292,7 @@ export const tendeSoleContent: TetEditorialContent = {
 };
 
 export const vetrateChiusureContent: TetEditorialContent = {
-  title: "Il balcone, tutto l'anno.\nVetro che scompare.",
+  title: "Vetrate per\ngli spazi esterni",
   subtitle: "Vetrate panoramiche e chiusure di balconi e logge: profili sottili, ante impacchettabili e requisiti da verificare.",
   eyebrow: "VETRATE E CHIUSURE",
   cover: "/pdf-stock/pergole/tecnica-acqua.jpg",
@@ -307,7 +307,7 @@ export const vetrateChiusureContent: TetEditorialContent = {
     ["Scegliere il sistema giusto", "Vetrate a tutto vetro senza montanti, o vetrocamera con profili: cambia l'isolamento e l'uso invernale."],
   ],
   solution: [
-    ["Perimetro chiaro", "Si indica quali lati si chiudono, il tipo di apertura e come le ante si raccolgono."],
+    ["Lavori inclusi", "Si indica quali lati si chiudono, il tipo di apertura e come le ante si raccolgono."],
     ["Requisiti verificati", "Si distingue una schermatura leggera da una chiusura che modifica i volumi, con le pratiche che ne derivano."],
     ["Sistema sull'uso", "Tutto vetro per riparare da vento e polvere, vetrocamera dove serve calore: si sceglie sull'uso reale."],
   ],
@@ -345,7 +345,7 @@ export const vetrateChiusureContent: TetEditorialContent = {
     ["Le foto mostrano la mia vetrata?", "No, sono illustrative. Sistema, profili e vetri reali sono quelli confermati nel computo."],
   ],
   blocks: {
-    comeFunziona: { title: "Vetro che *apre e chiude la stagione*.", intro: "Una chiusura vale per come si apre e per cosa ripara. La proposta dice sistema, perimetro e requisiti.", photo: "/pdf-stock/pergole/tecnica-acqua.jpg", items: [
+    comeFunziona: { title: "Vetro che *apre e chiude la stagione*.", intro: "Per confrontare le soluzioni considera quanta parte del vano vuoi aprire. Il numero dei pannelli e il punto in cui si raccolgono cambiano lo spazio di passaggio.", photo: "/pdf-stock/pergole/tecnica-acqua.jpg", items: [
       ["Perimetro", "Quali lati si chiudono e come le ante si aprono."],
       ["Sistema", "Tutto vetro o vetrocamera, secondo l'uso."],
       ["Requisiti", "Cosa incide su volumi e pratiche, dichiarato."],
@@ -387,7 +387,7 @@ export const vetrateChiusureContent: TetEditorialContent = {
 };
 
 export const carportContent: TetEditorialContent = {
-  title: "L'auto al riparo.\nSenza costruire un garage.",
+  title: "Copertura per\nil posto auto",
   subtitle: "Carport e tettoie per auto, legna o ingressi: struttura, copertura e ancoraggi definiti sul tuo spazio.",
   eyebrow: "CARPORT E TETTOIE",
   cover: "/pdf-stock/edizioni/carport.jpg",
@@ -440,7 +440,7 @@ export const carportContent: TetEditorialContent = {
     ["Le foto mostrano la mia tettoia?", "No, sono illustrative. Struttura, copertura e dimensioni reali sono quelle confermate nel computo."],
   ],
   blocks: {
-    comeFunziona: { title: "Riparo su misura. *Acqua incanalata*.", intro: "Una tettoia vale per come è fondata e per dove porta l'acqua. La proposta lo dice.", photo: "/module-art/pavimenti-esterni-controllo-pendenza-v1.jpg", items: [
+    comeFunziona: { title: "Riparo su misura. *Acqua incanalata*.", intro: "Oltre alle dimensioni dell’auto, conta lo spazio per le manovre e per aprire le portiere. Confronta la posizione dei montanti con il cancello e il percorso di ingresso.", photo: "/module-art/pavimenti-esterni-controllo-pendenza-v1.jpg", items: [
       ["Struttura", "Luce e altezza sull'uso e sullo spazio reali."],
       ["Copertura", "Opaca o traslucida, con la pendenza giusta."],
       ["Fondazioni", "Plinti o fissaggi dimensionati per vento e neve."],

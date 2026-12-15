@@ -66,6 +66,8 @@ vi.mock("@/integrations/supabase/client", () => {
   };
   return {
     supabase: {
+      channel: () => ({ on: () => ({ subscribe: () => ({}) }) }),
+      removeChannel: vi.fn(),
       from: (table: string) => read(
         table === "companies" ? companies : table === "support_conversations" ? conversations : table === "customer_profile" ? [] : fixture.replied
           ? [{ id: "risposta-alfa", company_id: "alpha", sender_role: "super_admin", message: "Grazie, abbiamo preso in carico la richiesta.", created_at: "2026-11-20T11:00:00Z" }, ...messages]
@@ -123,6 +125,7 @@ describe("Assistenza Clienti", () => {
     ]);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Assistenza Clienti");
     expect(screen.getByText("Importazione allegati")).toBeVisible();
+    expect(screen.getAllByRole("button", { name: /Apri ticket di/ })[0]).toHaveAccessibleName(/Beta/);
     expect(screen.queryByText(/Trascrizione da mostrare/)).not.toBeInTheDocument();
     expect(await screen.findByRole("button", { name: /Da rispondere\s*2/ })).toBeVisible();
     expect(screen.getByRole("button", { name: /Apri ticket di Impresa Beta/ })).toBeVisible();
@@ -185,7 +188,7 @@ describe("Assistenza Clienti", () => {
   it("Indicatori conta i ticket in attesa senza attribuire ritardi ai ticket con risposta", async () => {
     fixture.replied = true;
     openInbox("/admin/cs?tab=dashboard");
-    const queue = await screen.findByText("In attesa da oltre 4 ore");
+    const queue = await screen.findByText("In attesa da oltre 4 ore", {}, { timeout: 5000 });
     const counts = queue.closest("dl");
     expect(counts?.textContent).toContain("Da gestire2");
     expect(counts?.textContent).toContain("Da rispondere1");

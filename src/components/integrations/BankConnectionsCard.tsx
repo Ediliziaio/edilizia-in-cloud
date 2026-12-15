@@ -1,3 +1,6 @@
+import { FreeUpgrade } from "@/components/billing/FreeUpgrade";
+import { isNativeFree } from "../../../shared/freemium";
+import { useAuth as useCompanyAuth } from "@/contexts/AuthContext";
 import { BankConsentScreen } from "./BankConsentScreen";
 import { isNative } from "@/lib/mobile/platform";
 /** Collegamento, recupero e sincronizzazione dei conti tramite Distyra. */
@@ -115,6 +118,8 @@ function nomeConto(a: BankAccount): string {
 
 export default function BankConnectionsCard(props: BankConnectionsCardProps = {}) {
   const companyId = useEffectiveCompanyId();
+  const { effectiveCompany } = useCompanyAuth();
+  if (isNativeFree(effectiveCompany)) return <FreeUpgrade feature="bank_psd2" />;
   return <CompanyBankConnections key={companyId} {...props} />;
 }
 

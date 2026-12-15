@@ -49,6 +49,7 @@ import {
   limiteDopoErrore,
   MASSIMO_CHIAMATE,
   prossimoLimite,
+  riduciBloccoGrande,
   TETTO_TESTO_PER_CHIAMATA,
   TOKEN_RIPRESA_BACKUP,
 } from "../_shared/backupBlocchi.ts";
@@ -234,6 +235,13 @@ async function backupABlocchi(admin: Admin, azienda: Record<string, unknown>, ri
           continue;
         }
         if (b.n > 0) {
+          const ridotto = riduciBloccoGrande(b.n, b.testo);
+          if (ridotto !== null && ridotto < limite) {
+            // Stesso cursore e stesso numero di file, prima di ogni scrittura.
+            limite = ridotto;
+            n--;
+            continue;
+          }
           // Il file è il blocco intero: { n, righe: [...], finito, ultimo }.
           const nome = `${base}/${voce.tabella}/${String(n).padStart(3, "0")}-${invocazione}.json`;
           await caricaTesto(nome, b.testo);

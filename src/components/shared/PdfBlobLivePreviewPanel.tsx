@@ -1,3 +1,4 @@
+import { useSectionRequest } from "@/components/shared/livePreview/sectionRequest";
 import { VerificaPagine } from "./VerificaPagine";
 import { useDocumentoAffiancato } from "./contestoConfrontoDocumenti";
 /**
@@ -152,7 +153,7 @@ export function PdfBlobLivePreviewPanel({
   activeSection,
   activeDestination,
   destinationLabel = "Voce selezionata",
-  destinationRequest = 0,
+  destinationRequest: explicitRequest = 0,
   renderBlobUrl,
   depsKey,
   enabled = true,
@@ -167,6 +168,8 @@ export function PdfBlobLivePreviewPanel({
   fitWholePage = false,
 }: Props) {
   const t = useT();
+  const sectionRequest = useSectionRequest();
+  const destinationRequest = activeDestination ? explicitRequest : sectionRequest;
   // Debounce, timeout, corsa tra generazioni e revoca dei blob: tutto nell'hook
   // condiviso, così ogni pannello (compreso il Fotovoltaico) eredita
   // le stesse protezioni invece di riscriverle — o dimenticarle.
@@ -388,7 +391,7 @@ export function PdfBlobLivePreviewPanel({
       }
       const { page } = destination;
       const previous = lastNavigationRef.current;
-      if (!previous || previous.section !== identity || (activeDestination && (previous.document !== layout.document || previous.request !== destinationRequest))) {
+      if (!previous || previous.section !== identity || previous.request !== destinationRequest || (activeDestination && previous.document !== layout.document)) {
         const canvas = container.querySelector<HTMLCanvasElement>(`canvas[data-page="${page}"]`);
         // Scroll this panel only, never the editor/browser window. PDF.js gets
         // the page from the native destination; no text search or fixed index.

@@ -32,3 +32,28 @@ it("un errore non viene presentato come assenza di consumi", async () => {
   expect(await screen.findByRole("alert", {}, {timeout:4000})).toHaveTextContent("Impossibile aggiornare");
   expect(screen.queryByText(/Nessuna attività registrata/)).not.toBeInTheDocument();
 });
+
+it("separa la quota dai backup e segnala soglie e copie mancanti", async () => {
+  open({dal:"2026-12-10",al:"2026-12-11",righe:[]});
+  await screen.findByText(/Nessuna attività/);
+  rpc.mockReturnValue({abortSignal:()=>Promise.resolve({data:{
+    rilevato:new Date().toISOString(),serie:[{giorno:"2026-12-10",db:100,file:1090}],
+    aziende:[{id:"a",azienda:"Demo",quota:100,spazio:90,backup:1000,simili:0,moduli:[{nome:"Foto",byte:90,numero:1,simili:0}]}],
+    tabelle:[],mancanti:[{azienda:"Senza copia"}],lente:null,senza_peso:0,json_grandi:0,
+  }})});
+  fireEvent.click(screen.getByText("Spazio e backup"));
+  expect(await screen.findByText("90% · Allerta")).toBeInTheDocument();
+  expect(screen.getByText("Senza copia")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Modulo"),{target:{value:"Foto"}});
+  expect(screen.getByText(/Foto · 1 file/)).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Cerca azienda"),{target:{value:"altro"}});
+  expect(screen.getByText(/Nessuna azienda/)).toBeInTheDocument();
+});
+
+it("non inventa crescita o previsioni con giorni mancanti", async () => {
+  const {andamento}=await import("@/components/admin/andamentoSpazio");
+  const serie=Array.from({length:8},(_,i)=>({giorno:"2026-12-0"+(i+1),file:100+i,db:100-i}));
+  expect(andamento(serie.slice(0,1),"db")).toEqual([null,null,null,null]);
+  expect(andamento(serie,"file")).toEqual([1,null,290,472]);
+  expect(andamento(serie,"db")).toEqual([-1,null,0,0]);
+});

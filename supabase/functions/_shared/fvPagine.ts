@@ -98,12 +98,11 @@ export const FV_PDF_PAGES_META: FvPdfPageMeta[] = [
   // come tendenza, e toni da urgenza. L'azienda che la vuole la riaccende dall'ordine pagine.
   { id: "bollette_240", label: "Perché farlo ora", descrizione: "Aumento delle bollette 2012-2022 e urgenza: dati di quel periodo, da rileggere prima di accenderla.", obbligatoria: false, diSerie: false },
   // — Durante e dopo i lavori: rispondono ai dubbi proprio quando il cliente decide.
-  // Promettono qualcosa: accese di serie (22/09/2026), l'azienda le rilegge e le
-  // spegne se non lo fa. In testa, con la fiducia, erano sei pagine prima dell'impianto.
+  // Documenti e diario richiedono una scelta esplicita nel modello.
   { id: "protezione", label: "Sicurezza sul tetto", descrizione: "Come lavorate sul tetto e proteggete la casa.", obbligatoria: false },
   { id: "controlli", label: "Controlli di qualità", descrizione: "Cosa verificate prima di mettere in servizio l'impianto.", obbligatoria: false },
-  { id: "documenti", label: "Documenti consegnati", descrizione: "Conformità, pratiche, garanzie e monitoraggio consegnati al cliente.", obbligatoria: false },
-  { id: "diario", label: "Diario fotografico", descrizione: "Le foto dell'installazione, anche di quello che poi resta sotto i pannelli.", obbligatoria: false },
+  { id: "documenti", label: "Documenti consegnati", descrizione: "Conformità, pratiche, garanzie e monitoraggio consegnati al cliente.", obbligatoria: false, diSerie: false },
+  { id: "diario", label: "Diario fotografico", descrizione: "Le foto dell'installazione, anche di quello che poi resta sotto i pannelli.", obbligatoria: false, diSerie: false },
   // Il voto su Google o Trustpilot (Profilo azienda), le parole dei clienti e le foto
   // degli impianti fatti (dal 22/09/2026): prima erano due riquadri nella pagina delle
   // garanzie, in testa al documento. Qui stanno con le domande, dove il cliente decide.

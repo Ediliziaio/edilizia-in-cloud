@@ -60,3 +60,13 @@ export function limiteDopoErrore(limite: number): number | null {
   if (limite <= BLOCCO_MINIMO) return null;
   return entro(limite / 4);
 }
+
+// admin_backup_da_comprimere ammette blocchi fino a 30 MiB.
+// Un record indivisibile deve comunque essere salvato per intero.
+export function riduciBloccoGrande(righe: number, testo: string): number | null {
+  const max = 30 * 1024 * 1024;
+  if (righe <= 1 || testo.length * 3 <= max) return null;
+  const bytes = new Blob([testo]).size;
+  if (bytes <= max) return null;
+  return Math.max(1, Math.floor(righe * max / bytes * 0.9));
+}

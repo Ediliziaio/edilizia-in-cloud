@@ -1,7 +1,7 @@
 import type { TetEditorialContent } from "./fullTettiFactory";
 
 export const ristrutturazioneSpaziContent: TetEditorialContent = {
-  title: "Nuovi spazi.\nLa stessa casa, ripensata.",
+  title: "Nuova disposizione\ndegli ambienti",
   subtitle: "Una nuova disposizione degli ambienti, con pareti, passaggi, impianti interessati e ripristini descritti nel progetto.",
   eyebrow: "REDISTRIBUZIONE DEGLI SPAZI",
   cover: "/module-art/ristrutturazioni-spazi-cover.jpg",
@@ -33,7 +33,7 @@ export const ristrutturazioneSpaziContent: TetEditorialContent = {
   ],
   guarantees: [
     ["Layout condiviso", "Le lavorazioni fanno riferimento alla disposizione e alle scelte confermate."],
-    ["Ambito riconoscibile", "Pareti, aperture e impianti interessati vengono distinti dalle parti conservate."],
+    ["Zone interessate", "Pareti, aperture e impianti interessati vengono distinti dalle parti conservate."],
     ["Varianti concordate", "Nuove esigenze o condizioni emerse si valutano con prezzo e tempi prima della conferma."],
     ["Consegna documentata", "Riscontri e documenti riguardano le opere eseguite e gli incarichi effettivamente previsti."],
   ],
@@ -54,7 +54,7 @@ export const ristrutturazioneSpaziContent: TetEditorialContent = {
     ["Che cosa succede se cambio il layout dopo la conferma?", "La variante viene valutata rispetto alle opere già eseguite e alle forniture ordinate. Nuovo perimetro, costi e calendario devono essere confermati prima di procedere."],
   ],
   blocks: {
-    comeFunziona: { title: "Una nuova disposizione. *Ogni opera al suo posto*.", intro: "Gli elaborati distinguono stato attuale e proposta. Il computo collega le scelte alle opere necessarie, senza attribuire alle immagini un valore di progetto.", photo: "/pdf-stock/ristrutturazione/cantiere-ordinato.jpg", items: [
+    comeFunziona: { title: "Una nuova disposizione. *Ogni opera al suo posto*.", intro: "Spostare una parete può cambiare anche la posizione di porte, prese e punti luce. Confronta la nuova pianta con l’arredo che vuoi mantenere e con i passaggi tra le stanze.", photo: "/pdf-stock/ristrutturazione/cantiere-ordinato.jpg", items: [
       ["Pareti e aperture", "Elementi da mantenere, modificare o realizzare, identificati nel progetto."],
       ["Impianti interessati", "Spostamenti e predisposizioni previsti per la nuova configurazione."],
       ["Raccordi", "Punti di incontro con pavimenti, soffitti e parti conservate."],

@@ -40,23 +40,23 @@ const INTRO_RECENSIONI = "Cambia con quello che c'è: il voto, le parole dei cli
 const DI_SERIE: Record<MotoreTestate, Partial<Record<PaginaConTestata, TestataDiSerie>>> = {
   edili: {
     recensioni: { occhiello: "Dicono di noi", titolo: "La parola ai *nostri clienti*.", intro: null, segnaposto: { intro: INTRO_RECENSIONI } },
-    domande: { occhiello: "Domande e risposte", titolo: "Le domande che ci fanno *più spesso*.", intro: null },
-    garanzie: { occhiello: "Le nostre garanzie", titolo: "Più *certezze*, meno dubbi.", intro: null },
-    lavori: { occhiello: "I nostri lavori", titolo: "Lavori *finiti*, non promesse.", intro: "Alcuni interventi che abbiamo già consegnato." },
+    domande: { occhiello: "Domande e risposte", titolo: "Prima di *confermare*", intro: null },
+    garanzie: { occhiello: "Le nostre garanzie", titolo: "Condizioni e *assistenza*", intro: null },
+    lavori: { occhiello: "I nostri lavori", titolo: "Interventi *realizzati*", intro: "Alcuni interventi che abbiamo già consegnato." },
   },
   serramenti: {
     recensioni: { occhiello: "Dicono di noi", titolo: "La parola ai nostri clienti.", intro: null, segnaposto: { intro: INTRO_RECENSIONI } },
     domande: { occhiello: "Domande frequenti", titolo: "Le risposte\nprima della conferma.", intro: "I dubbi più comuni spiegati in modo semplice, prima di decidere." },
-    garanzie: { occhiello: "Le nostre garanzie", titolo: "Più controllo.\nMeno dubbi.", intro: "Le garanzie che rendono il progetto più chiaro prima della conferma." },
-    lavori: { occhiello: "I nostri lavori", titolo: "Lavori finiti, non promesse.", intro: "Alcuni interventi che abbiamo già consegnato." },
+    garanzie: { occhiello: "Le nostre garanzie", titolo: "Prodotti, posa\ne assistenza", intro: "Controlla quali condizioni riguardano il prodotto e quali la posa." },
+    lavori: { occhiello: "I nostri lavori", titolo: "Interventi realizzati", intro: "Alcuni interventi che abbiamo già consegnato." },
   },
   fotovoltaico: {
     recensioni: { occhiello: "Dicono di noi", titolo: "La parola ai\nnostri clienti.", intro: null, segnaposto: { intro: INTRO_RECENSIONI } },
-    domande: { occhiello: "Domande frequenti", titolo: "Le domande\nche fanno tutti.", intro: null },
+    domande: { occhiello: "Domande frequenti", titolo: "Prima di scegliere", intro: null },
     garanzie: {
       occhiello: "Garanzie e assistenza", titolo: null,
-      intro: "Le garanzie reali sui componenti, sulla manodopera e sulla nostra azienda.",
-      segnaposto: { titolo: "Di serie: «25 anni di tranquillità», con gli anni di garanzia dei pannelli scelti." },
+      intro: "Le coperture possono variare tra pannelli, inverter e altri componenti. Verifica le condizioni di ciascun prodotto.",
+      segnaposto: { titolo: "La durata si riferisce ai pannelli indicati nella proposta." },
     },
   },
 };

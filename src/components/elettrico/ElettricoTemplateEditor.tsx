@@ -747,7 +747,7 @@ export function ElettricoTemplateEditor({ embedded = false, localModule }: Props
         </div>
       </div>
 
-      <TemplateEditorWorkspace moduleId={localModule?.id} azioni={localModule && form && companyId ? (
+      <TemplateEditorWorkspace modello={form} moduleId={localModule?.id} azioni={localModule && form && companyId ? (
         <BozzaStudio key={companyId + localModule.id} id={companyId + ":elettrico:" + localModule.id} value={form} dirty={dirty}
           restore={v => { setForm(v); setDirty(true); }} />
       ) : undefined}>

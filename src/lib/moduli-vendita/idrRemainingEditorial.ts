@@ -14,7 +14,7 @@ interface IdrEditorial {
 /** One editorial brief per intervention, not a renamed whole-house installation. */
 export const IDR_REMAINING_EDITORIAL = {
   caldaia: {
-    hero: "Un nuovo generatore.\nUn intervento chiaro.",
+    hero: "Sostituzione\ndella caldaia",
     subtitle: "La caldaia giusta per l'impianto esistente, con collegamenti, rimozioni e avviamento definiti prima dei lavori.",
     cover: "/module-art/termoidraulica-caldaia.jpg", detail: "/module-art/termoidraulica-caldaia.jpg", context: "/pdf-stock/comune/consegna-documenti.jpg",
     scope: "La proposta riguarda la sostituzione della caldaia e le attività elencate. Canna fumaria, rete gas, scarichi, alimentazione, distribuzione e terminali non vengono rinnovati automaticamente. Adeguamenti e ripristini devono essere indicati separatamente.",
@@ -24,7 +24,7 @@ export const IDR_REMAINING_EDITORIAL = {
     rows: [["Generatore", "Caldaia e dotazioni della configurazione dimostrativa", 1800], ["Sostituzione", "Smontaggio previsto e installazione sui collegamenti indicati", 620], ["Avviamento", "Verifiche previste e istruzioni della configurazione installata", 180]],
   },
   "pompa-calore": {
-    hero: "Il comfort cambia.\nLa scelta parte dalla casa.",
+    hero: "Riscaldamento con\npompa di calore",
     subtitle: "Pompa di calore, terminali e regolazione: un progetto commisurato all'edificio e alle tue abitudini.",
     cover: "/module-art/termoidraulica-pompa-calore-cover.jpg", detail: "/module-art/termoidraulica.jpg", context: "/pdf-stock/comune/consegna-documenti.jpg",
     scope: "Sono compresi il generatore e le opere elencate. Accumuli, produzione sanitaria, raffrescamento, rete elettrica, terminali e opere murarie richiedono voci esplicite. Non si presume la completa elettrificazione dell'edificio né un risultato energetico garantito.",
@@ -34,7 +34,7 @@ export const IDR_REMAINING_EDITORIAL = {
     rows: [["Sistema", "Pompa di calore e componenti della configurazione dimostrativa", 6200], ["Installazione", "Posizionamento e collegamenti previsti nell'esempio", 1700], ["Consegna", "Regolazione e verifica delle funzioni indicate", 380]],
   },
   radiante: {
-    hero: "Il comfort,\nsotto ogni passo.",
+    hero: "Impianto radiante\na pavimento",
     subtitle: "Circuiti, quote e regolazione pensati insieme: il riscaldamento a pavimento incontra il progetto degli ambienti.",
     cover: "/module-art/termoidraulica-radiante-cover.jpg", detail: "/pdf-stock/termoidraulico/collaudo.jpg", context: "/pdf-stock/comune/consegna-documenti.jpg",
     scope: "L'offerta riguarda il sistema radiante e le opere descritte. Demolizioni, sottofondi, massetti, pavimenti, porte e generatore sono lavorazioni distinte. Quote disponibili, supporti e tempi delle fasi devono essere confermati prima della posa.",
@@ -44,7 +44,7 @@ export const IDR_REMAINING_EDITORIAL = {
     rows: [["Sistema radiante", "Pannelli e circuiti delle aree dimostrative indicate", 3600], ["Distribuzione", "Collettore e regolazione delle zone descritte", 850], ["Verifiche", "Riscontri previsti prima della copertura e consegna delle informazioni", 320]],
   },
   terminali: {
-    hero: "Il calore,\nnel posto giusto.",
+    hero: "Radiatori e terminali\ndi riscaldamento",
     subtitle: "Radiatori e terminali selezionati per ambiente: dimensioni, resa, collegamenti e finiture messi in chiaro.",
     cover: "/module-art/termoidraulica-terminali-cover.jpg", detail: "/module-art/termoidraulica-terminali-detail.jpg", context: "/pdf-stock/comune/consegna-documenti.jpg",
     scope: "L'intervento riguarda i corpi scaldanti e i collegamenti elencati. Non comporta il rinnovo del generatore o dell'intera distribuzione. Spostamenti, nuove tracce, alimentazioni elettriche e ripristini richiedono voci dedicate.",
@@ -54,45 +54,45 @@ export const IDR_REMAINING_EDITORIAL = {
     rows: [["Terminali", "Corpi scaldanti delle posizioni dimostrative indicate", 1250], ["Accessori", "Valvole e accessori dei soli terminali elencati", 220], ["Installazione", "Rimozioni previste, montaggio e verifica dei collegamenti interessati", 580]],
   },
   idrico: {
-    hero: "Ogni punto acqua.\nUn percorso definito.",
+    hero: "Rete idrica e punti acqua",
     subtitle: "Adduzione, distribuzione e scarichi descritti per ambiente, con le opere accessorie chiaramente separate.",
     cover: "/module-art/termoidraulica-idrico-cover.jpg", detail: "/module-art/termoidraulica-idrico-detail.jpg", context: "/module-art/termoidraulica-acqua-calda-comfort.jpg",
     scope: "Sono comprese le reti, i punti e le lavorazioni elencati. Sanitari, rubinetteria, produzione di acqua calda, colonne comuni, demolizioni e finiture non sono implicitamente inclusi. Il confine tra rete nuova e parti conservate deve essere indicato.",
     specs: [["Punti serviti", "Elencare utenze e ambienti, distinguendo acqua fredda, calda ed eventuali predisposizioni."], ["Percorsi e distribuzione", "Definire origine delle reti, materiali, collettori, intercettazioni e tratti conservati."], ["Scarichi", "Identificare tratti e raccordi interessati, quote e collegamenti alle parti esistenti."], ["Opere e verifiche", "Concordare accessi, tracce, ripristini e riscontri sulle sole parti oggetto dell'intervento."]],
-    stages: [["Mappa delle utenze", "Raccogliamo posizioni, utilizzi e informazioni sulle reti accessibili."], ["Percorsi e perimetro", "Definiamo reti nuove, collegamenti e confini delle opere."], ["Posa coordinata", "Realizziamo i tratti descritti coordinandoli con le altre lavorazioni."], ["Riscontri e documenti", "Eseguiamo le verifiche previste e consegniamo le informazioni pertinenti alle opere realizzate."]],
+    stages: [["Mappa delle utenze", "Raccogliamo posizioni, utilizzi e informazioni sulle reti accessibili."], ["Percorsi e perimetro", "Definiamo reti nuove, collegamenti e confini delle opere."], ["Posa coordinata", "Realizziamo i tratti descritti coordinandoli con le altre lavorazioni."], ["Riscontri e documenti", "Le verifiche riguardano le parti dell’impianto interessate dai lavori."]],
     faq: [["Sono compresi sanitari e rubinetti?", "Solo se elencati separatamente. La rete idrica non equivale alla fornitura completa del bagno."], ["Viene sostituito tutto l'impianto?", "Solo il perimetro descritto; tratti conservati e collegamenti devono essere riconoscibili."], ["Sono comprese le colonne condominiali?", "Non automaticamente. Responsabilità, accessi e perimetro vanno definiti prima dei lavori."], ["Chi chiude le tracce?", "Demolizioni, chiusure, impermeabilizzazioni e finiture devono risultare nelle voci incluse o escluse."], ["Posso mantenere i punti esistenti?", "La compatibilità dei collegamenti e lo stato delle parti accessibili devono essere verificati."], ["Sono previste interruzioni dell'acqua?", "Sì, se necessarie alle attività concordate; durata e coordinamento si definiscono prima dell'intervento."], ["Riceverò una mappa dei percorsi?", "Elaborati e documentazione fotografica devono essere previsti e riferiti alle opere effettive."], ["L'offerta comprende l'acqua calda?", "La rete di acqua calda e il suo generatore sono elementi distinti: la produzione non è inclusa senza voce specifica."]],
     rows: [["Adduzione", "Distribuzione e punti acqua delle aree dimostrative indicate", 2100], ["Scarichi", "Tratti di scarico e raccordi descritti nell'esempio", 900], ["Verifiche", "Riscontri sulle parti realizzate e documenti pertinenti", 300]],
   },
   manutenzione: {
-    hero: "Capire il problema.\nDefinire l'intervento.",
+    hero: "Manutenzione\ndell’impianto termico",
     subtitle: "Diagnosi, attività e ricambi separati: una proposta leggibile per la cura dell'impianto esistente.",
     cover: "/pdf-stock/termoidraulico/collaudo.jpg", detail: "/module-art/termoidraulica.jpg", context: "/module-art/termoidraulica-caldaia.jpg",
     scope: "Il servizio copre solo apparecchi, attività e limiti descritti. Un'uscita diagnostica non garantisce la risoluzione di ogni guasto. Ricambi, attività ulteriori e parti non accessibili richiedono una proposta e un'autorizzazione specifiche.",
     specs: [["Richiesta e apparecchio", "Identificare sintomo o servizio, componente interessato e dati disponibili del prodotto."], ["Attività incluse", "Distinguere uscita, diagnosi, pulizia, regolazione e riparazione effettivamente previste."], ["Tempi e ricambi", "Specificare ore o limiti del servizio; modello, disponibilità e costo dei ricambi non sono presunti."], ["Esito e limiti", "Registrare attività svolte, riscontri, parti non verificate e proposte residue."]],
-    stages: [["Raccolta delle informazioni", "Raccogliamo sintomi, dati dell'apparecchio e condizioni di accesso."], ["Verifica sul posto", "Svolgiamo le sole attività diagnostiche o manutentive concordate."], ["Proposta di intervento", "Se servono ulteriori opere o ricambi, li descriviamo e richiediamo conferma prima di procedere."], ["Riepilogo del servizio", "Consegniamo esito, limiti e indicazioni riferite alle attività effettivamente svolte."]],
+    stages: [["Raccolta delle informazioni", "Raccogliamo sintomi, dati dell'apparecchio e condizioni di accesso."], ["Verifica sul posto", "Svolgiamo le sole attività diagnostiche o manutentive concordate."], ["Proposta di intervento", "Se servono ulteriori opere o ricambi, li descriviamo e richiediamo conferma prima di procedere."], ["Riepilogo del servizio", "L’esito riguarda le parti esaminate e indica gli eventuali interventi ancora da valutare."]],
     faq: [["L'uscita garantisce la riparazione?", "No. Una diagnosi può richiedere attività o ricambi ulteriori, da approvare separatamente."], ["I ricambi sono compresi?", "Solo quelli identificati nel computo. Nessun ricambio generico è incluso automaticamente."], ["Il prezzo copre tutte le ore?", "Il servizio deve specificare attività, tempo incluso e modalità per eventuali estensioni."], ["Posso richiedere un servizio periodico?", "Periodicità, attività e durata vanno definite in una proposta dedicata; non sono implicite."], ["Viene verificato l'intero impianto?", "Solo il perimetro concordato e accessibile. Le parti non controllate devono essere indicate."], ["Cosa succede se il guasto non è riproducibile?", "Si registrano condizioni osservate e limiti della diagnosi, concordando gli eventuali passi successivi."], ["La foto mostra il lavoro che verrà eseguito?", "È un'illustrazione. L'attività effettiva è quella descritta nella proposta."], ["È prevista reperibilità urgente?", "Solo se espressamente concordata con condizioni e disponibilità; non viene promessa dal modello."]],
     rows: [["Uscita", "Accesso programmato sull'apparecchio dimostrativo indicato", 60], ["Servizio", "Attività diagnostiche o manutentive descritte, senza ricambi", 120], ["Riepilogo", "Registrazione dei riscontri e delle attività residue", 20]],
   },
   // Il Conto Termico 3.0 (regole in src/lib/contoTermico): il PDF è
   // ContoTermicoPDF, che legge da qui copertina, domande e passaggi.
   "conto-termico": {
-    hero: "Il calore di casa.\nCon l'aiuto dello Stato.",
+    hero: "Impianto termico\ne valutazione degli incentivi",
     subtitle: "Pompa di calore o generatore rinnovabile al posto del vecchio impianto, con il contributo del GSE e il conto di quanto resta a te.",
     cover: "/pdf-stock/termoidraulico/pompa-di-calore.jpg", detail: "/module-art/termoidraulica.jpg", context: "/pdf-stock/comune/consegna-documenti.jpg",
     scope: "La proposta riguarda il generatore, i collegamenti e le attività elencate. Il contributo del Conto Termico è stimato: l'importo definitivo lo stabilisce il GSE. Distribuzione, terminali, opere murarie e adeguamenti elettrici non sono compresi se non elencati.",
-    specs: [["Impianto da sostituire", "Il Conto Termico chiede un impianto di riscaldamento funzionante che viene sostituito: si identifica prima dei lavori."], ["Generatore proposto", "Potenza ed efficienza stagionale (SCOP) risultano dalla scheda tecnica del modello: sono i dati con cui il GSE calcola il contributo."], ["Contributo e modalità", "Si concorda se il contributo arriva dal GSE al cliente o se l'impresa lo sconta in fattura con il mandato all'incasso."], ["Documenti per il GSE", "Foto prima e dopo, fatture, bonifici, schede e certificato di smaltimento si raccolgono durante i lavori."]],
-    stages: [["Sopralluogo e requisiti", "Verifichiamo l'impianto da sostituire, la casa e i requisiti del nuovo generatore."], ["Firma e installazione", "Confermi la proposta; smontiamo e smaltiamo il vecchio generatore e installiamo il nuovo."], ["Domanda al GSE", "Entro 90 giorni dalla fine dei lavori, con foto, fatture e documenti tecnici."], ["Il contributo", "Accettata la domanda, il GSE paga il contributo, oppure lo sconta l'impresa in fattura se hai scelto così."]],
+    specs: [["Impianto da sostituire", "Il Conto Termico chiede un impianto di riscaldamento funzionante che viene sostituito: si identifica prima dei lavori."], ["Generatore proposto", "Potenza ed efficienza stagionale (SCOP) risultano dalla scheda tecnica del modello: sono i dati con cui il GSE calcola il contributo."], ["Contributo e modalità", "Si concorda se il contributo arriva dal GSE al cliente o se l'impresa lo sconta in fattura con il mandato all'incasso."], ["Documenti per il GSE", "Prima di iniziare, verifica quali documenti servono per la pratica e chi li raccoglie."]],
+    stages: [["Sopralluogo e requisiti", "Verifichiamo l'impianto da sostituire, la casa e i requisiti del nuovo generatore."], ["Firma e installazione", "Verifica quali voci coprono lo smontaggio, lo smaltimento e la posa del nuovo generatore."], ["Domanda al GSE", "Prima dell’intervento concorda chi segue la pratica e verifica le scadenze."], ["Il contributo", "Accettata la domanda, il GSE paga il contributo, oppure lo sconta l'impresa in fattura se hai scelto così."]],
     // Le stesse domande del documento: una sola fonte, src/lib/contoTermico/testi.ts.
     faq: FAQ_CONTO_TERMICO.map(({ domanda, risposta }) => [domanda, risposta] as TetEditorialPair),
     rows: [["Sistema", "Pompa di calore aria-acqua con modulo idronico e bollitore della configurazione dimostrativa", 9800], ["Installazione", "Smontaggio e smaltimento del vecchio generatore, collegamenti e messa in funzione", 2300], ["Pratica GSE", "Raccolta dei documenti e invio della domanda al GSE", 400]],
     // Composti da specs e stages, qui uscivano frasi fuori posto («Compatibilità
     // prima dell'ordine» spiegata col modo di ricevere il contributo).
-    usp: [["Il contributo, messo in chiaro", "Nel preventivo trovi il contributo stimato, quanto resta a te e quando arriva: i numeri sono gli stessi in ogni pagina."], ["Un generatore scelto sui requisiti", "Potenza ed efficienza stagionale (SCOP) sono i dati con cui il GSE calcola il contributo: li verifichiamo sulla scheda tecnica prima dell'ordine."], ["I documenti, raccolti durante i lavori", "Foto prima e dopo, fatture, schede e certificato di smaltimento: quello che serve alla domanda al GSE non si ricostruisce dopo."]],
-    garanzie: [["Garanzia del produttore", "Sul generatore vale la garanzia del produttore, alle condizioni della sua documentazione."], ["Impianto a regola d'arte", "A fine lavori rilasciamo la dichiarazione di conformità prevista per le opere eseguite."], ["Documenti per il GSE", "Foto, fatture, schede tecniche e certificato di smaltimento restano a te, pronti per la domanda e per eventuali controlli."], ["Assistenza definita", "Contatti e documenti restano a te; manutenzione e servizi aggiuntivi sono quelli concordati."]],
+    usp: [["Il contributo, messo in chiaro", "Nel preventivo trovi il contributo stimato, quanto resta a te e quando arriva: i numeri sono gli stessi in ogni pagina."], ["Un generatore scelto sui requisiti", "Potenza ed efficienza stagionale (SCOP) sono i dati con cui il GSE calcola il contributo: li verifichiamo sulla scheda tecnica prima dell'ordine."], ["Documenti per la domanda", "Prima dei lavori chiarisci chi raccoglie le foto e gli altri documenti necessari per la domanda."]],
+    garanzie: [["Garanzia del produttore", "Sul generatore vale la garanzia del produttore, alle condizioni della sua documentazione."], ["Impianto a regola d'arte", "A fine lavori rilasciamo la dichiarazione di conformità prevista per le opere eseguite."], ["Documenti per il GSE", "Concorda con chi segue la pratica quando e come ricevere i documenti da conservare."], ["Assistenza definita", "Contatti e documenti restano a te; manutenzione e servizi aggiuntivi sono quelli concordati."]],
   },
   "full-electric": {
-    hero: "La casa senza gas.\nTutta elettrica, dal tuo tetto.",
-    subtitle: "Pompa di calore, induzione, fotovoltaico e batteria: un solo progetto e una sola bolletta.",
+    hero: "Impianti elettrici per\nriscaldamento e acqua calda",
+    subtitle: "Come cambiano i consumi di casa con il passaggio agli impianti elettrici?",
     cover: "/pdf-stock/edizioni/full.jpg", detail: "/pdf-stock/fotovoltaico/tecnica-percorso-energia.jpg", context: "/pdf-stock/fotovoltaico/sopralluogo.jpg",
     scope: "La proposta riguarda i componenti, i collegamenti e le attività elencate. Produzione, consumi e risparmi sono stime; gli incentivi dipendono dai requisiti e dalle regole in vigore. Opere murarie, adeguamenti della rete e aumenti di potenza non sono compresi se non elencati.",
     specs: [["Consumi e bollette di oggi", "Gas e luce di un anno: da qui si misura quanto cambia con la casa tutta elettrica."], ["Il sistema proposto", "Potenza del fotovoltaico, capacità della batteria e pompa di calore risultano dalle schede dei modelli proposti."], ["Energia e bollette di domani", "Produzione, quota consumata in casa e bolletta rimasta sono stime scritte nel preventivo."], ["Incentivi e rientro", "Detrazione e Conto Termico valgono su componenti diversi; il rientro tiene conto di entrambi."]],
@@ -104,7 +104,7 @@ export const IDR_REMAINING_EDITORIAL = {
     garanzie: [["Garanzia del produttore", "Su moduli, inverter, batteria e pompa di calore valgono le garanzie dei produttori, alle condizioni della loro documentazione."], ["Impianto a regola d'arte", "A fine lavori rilasciamo le dichiarazioni di conformità previste per le opere eseguite."], ["Pratiche seguite", "Connessione alla rete e pratiche per gli incentivi compresi nella proposta: le seguiamo noi, con i tuoi documenti."], ["Assistenza definita", "Contatti e documenti restano a te; manutenzione e servizi aggiuntivi sono quelli concordati."]],
   },
   pellet: {
-    hero: "Il calore della fiamma.\nLa comodità di oggi.",
+    hero: "Riscaldamento\na pellet",
     subtitle: "Stufa o caldaia a pellet dimensionata sulla casa reale, con scarico dei fumi, alimentazione e avviamento definiti prima dei lavori.",
     cover: "/module-art/termoidraulica-caldaia-wide-v3.jpg", detail: "/pdf-stock/termoidraulico/collaudo.jpg", context: "/pdf-stock/comune/consegna-documenti.jpg",
     scope: "La proposta riguarda l'apparecchio a pellet e le attività elencate. Canna fumaria, presa d'aria, distribuzione dell'aria o dell'acqua, terminali, alimentazione elettrica e opere murarie non sono rinnovati automaticamente. Lo scarico dei fumi va realizzato secondo le regole in vigore: adeguamenti e ripristini vanno indicati separatamente.",
@@ -114,7 +114,7 @@ export const IDR_REMAINING_EDITORIAL = {
     rows: [["Apparecchio", "Stufa o caldaia a pellet e dotazioni della configurazione dimostrativa", 2600], ["Scarico fumi e posa", "Canna fumaria, presa d'aria e collegamenti sui percorsi indicati", 980], ["Avviamento", "Verifiche previste e istruzioni d'uso e pulizia", 220]],
   },
   "solare-termico": {
-    hero: "Il sole.\nNell'acqua calda di casa.",
+    hero: "Solare termico per\nl’acqua calda",
     subtitle: "Collettori, accumulo e integrazione con il generatore, dimensionati sui consumi e sullo spazio del tetto reale.",
     cover: "/pdf-stock/fotovoltaico/villa-tetto-piano.jpg", detail: "/module-art/termoidraulica-acqua-calda-comfort.jpg", context: "/pdf-stock/comune/consegna-documenti.jpg",
     scope: "L'offerta comprende collettori, accumulo, circuito solare e collegamenti elencati. Copertura, staffaggi, integrazione con il generatore esistente, opere sul tetto e pratiche non sono impliciti. La resa dipende da esposizione, stagione e consumi: nessuna percentuale di risparmio è garantita dal solo impianto.",
@@ -124,7 +124,7 @@ export const IDR_REMAINING_EDITORIAL = {
     rows: [["Collettori", "Collettori solari e staffaggi della configurazione dimostrativa", 2400], ["Accumulo e circuito", "Bollitore solare, circuito e sicurezze sui collegamenti indicati", 1600], ["Avviamento", "Integrazione, verifiche previste e istruzioni d'uso", 300]],
   },
   "trattamento-acqua": {
-    hero: "Acqua più dolce.\nImpianto più sereno.",
+    hero: "Trattamento dell’acqua",
     subtitle: "Addolcitore, filtri e trattamenti scelti sull'acqua reale di casa, con i collegamenti e gli scarichi definiti prima dei lavori.",
     cover: "/pdf-stock/termoidraulico/risultato.jpg", detail: "/module-art/termoidraulica-idrico-detail.jpg", context: "/module-art/termoidraulica-acqua-calda-comfort.jpg",
     scope: "La proposta comprende gli apparecchi di trattamento, i collegamenti e le opere elencati. Analisi dell'acqua, scarico, alimentazione elettrica, by-pass e opere murarie richiedono voci proprie. Il trattamento migliora aspetti specifici dell'acqua: non equivale a renderla potabile né a risolvere ogni problema senza una verifica.",

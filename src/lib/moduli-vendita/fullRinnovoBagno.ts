@@ -1,7 +1,7 @@
 import type { TetEditorialContent } from "./fullTettiFactory";
 
 export const rinnovoBagnoContent: TetEditorialContent = {
-  title: "Il tuo bagno, un nuovo tono.\nSenza cambiare tutto.",
+  title: "Nuove finiture\nper il bagno",
   subtitle: "Colori, finiture e dettagli coordinati per rinnovare l'aspetto del bagno. Superfici, prodotti e parti da conservare in una proposta chiara.",
   eyebrow: "RINNOVO ESTETICO DEL BAGNO", cover: "/module-art/bagni-rinnovo-cover.jpg", closingPhoto: null,
   images: [
@@ -52,7 +52,7 @@ export const rinnovoBagnoContent: TetEditorialContent = {
     ["Quando posso usare e pulire le superfici?", "Tempi di asciugatura, messa in uso, pulizia e manutenzione dipendono dal sistema effettivamente applicato e dalle condizioni del luogo. Le indicazioni pertinenti vengono chiarite alla consegna."],
   ],
   blocks: {
-    comeFunziona: { title: "Una nuova atmosfera. *Scelte coordinate*.", intro: "Si definiscono colori e dettagli partendo dal bagno esistente. Campioni, prodotti e preparazioni rendono concreta la direzione estetica, senza trasformarla implicitamente in un rifacimento completo.", photo: "/module-art/bagni-rubinetteria-banner.jpg", items: [
+    comeFunziona: { title: "Una nuova atmosfera. *Scelte coordinate*.", intro: "Individua prima ciò che desideri mantenere. Se restano pavimento o rivestimenti, i raccordi con i nuovi elementi aiutano a capire dove possono servire piccoli ripristini.", photo: "/module-art/bagni-rubinetteria-banner.jpg", items: [
       ["Stato esistente", "Riconoscere le superfici da rinnovare e quelle da conservare."],
       ["Abbinamenti", "Condividere palette, materiali e accessori della proposta."],
       ["Preparazioni", "Definire i trattamenti compatibili con i supporti verificati."],

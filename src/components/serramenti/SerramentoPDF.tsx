@@ -2368,8 +2368,8 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
 	    : [
 	        "Chiarisci eventuali dubbi tecnici o commerciali",
 	        "Conferma misure, finiture e condizioni definitive",
-	        "Firma il preventivo e versa l'acconto concordato",
-	        "Avviamo ordine, produzione e pianificazione della posa",
+	        "Controlla il totale e le modalità di pagamento",
+	        "Segui le indicazioni dell’offerta per confermare l’ordine",
 	      ];
 
   // "Chi siamo" — pagina opzionale subito dopo la cover

@@ -1,3 +1,4 @@
+import { DEMO_COMPANY_IDS } from "@/lib/constants/demoCompany";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -51,7 +52,8 @@ export function useAdminSidebarBadges() {
         supabase
           .from("support_conversations")
           .select("id", { count: "exact", head: true })
-          .in("status", ["open", "pending", "waiting"] as never),
+           .in("status", ["open", "pending", "in_progress", "waiting"])
+          .not("company_id", "in", "(" + [...DEMO_COMPANY_IDS].join(",") + ")"),
         supabase
           .from("companies")
           .select("id", { count: "exact", head: true })

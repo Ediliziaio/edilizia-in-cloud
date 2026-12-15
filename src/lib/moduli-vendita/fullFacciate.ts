@@ -12,7 +12,7 @@
 import type { TetEditorialContent } from "./fullTettiFactory";
 
 export const facciataCappottoContent: TetEditorialContent = {
-  title: "Il comfort parte\ndall'involucro.",
+  title: "Isolamento a cappotto",
   subtitle: "Cappotto esterno: supporto, sistema isolante e raccordi definiti prima della posa.",
   eyebrow: "CAPPOTTO TERMICO",
   cover: "/module-art/facciate-cappotto-dettaglio.jpg",
@@ -65,7 +65,7 @@ export const facciataCappottoContent: TetEditorialContent = {
     ["Finitura e riscontro", "Tempi di maturazione, verifiche e consegna delle informazioni."],
   ],
   blocks: {
-    comeFunziona: { title: "Un sistema. *Non solo un pannello*.", intro: "Il cappotto è un ciclo coordinato: supporto, isolante, fissaggi, rasatura armata e finitura. La foto è illustrativa.", photo: "/module-art/facciate.jpg", items: [
+    comeFunziona: { title: "Un sistema. *Non solo un pannello*.", intro: "Oltre ai metri quadrati di parete, osserva i bordi delle finestre, i davanzali e l’attacco a terra. Questi punti richiedono raccordi che possono incidere sul prezzo.", photo: "/module-art/facciate.jpg", items: [
       ["Supporto e preparazione", "Verificare consistenza e adesione del fondo; quantificare pulizie e ripristini prima della posa."],
       ["Isolante e fissaggio", "Indicare materiale, spessore e sistema di posa. Tipologia e quantità dei fissaggi dipendono da supporto e progetto."],
       ["Rasatura armata", "Definire rasante, rete, sovrapposizioni e rinforzi ai bordi delle aperture secondo il sistema scelto."],
@@ -104,7 +104,7 @@ export const facciataCappottoContent: TetEditorialContent = {
 };
 
 export const facciataRifacimentoContent: TetEditorialContent = {
-  title: "Una nuova superficie.\nLa facciata ritrova ordine.",
+  title: "Rifacimento\ndella facciata",
   subtitle: "Ripristino di intonaci e finiture esterne, senza sistema a cappotto.",
   eyebrow: "RIFACIMENTO FACCIATA",
   cover: "/module-art/facciate.jpg",
@@ -157,7 +157,7 @@ export const facciataRifacimentoContent: TetEditorialContent = {
     ["Finiture e consegna", "Regolarizzazione, colore approvato e riscontro dei prospetti."],
   ],
   blocks: {
-    comeFunziona: { title: "Rimuovere il degrado. *Ricostruire il fondo*.", intro: "Il rifacimento lavora sugli intonaci ammalorati e sulla finitura, non sull'isolamento. La foto è illustrativa.", photo: "/module-art/facciate-cappotto-dettaglio.jpg", items: [
+    comeFunziona: { title: "Rimuovere il degrado. *Ricostruire il fondo*.", intro: "Una facciata può avere zone da ripristinare e altre che richiedono solo una nuova finitura. Confronta le superfici attribuite alle due lavorazioni e i mezzi di accesso previsti.", photo: "/module-art/facciate-cappotto-dettaglio.jpg", items: [
       ["Indagine delle superfici", "Mappare le zone accessibili e precisare quali indagini ulteriori restano da eseguire."],
       ["Rimozione e ricostruzione", "Indicare spessore di rimozione, malta compatibile e criterio di misurazione dei rappezzi."],
       ["Regolarizzazione", "Descrivere la rasatura prevista e gli eventuali rinforzi locali, senza presumere un trattamento strutturale."],
@@ -196,7 +196,7 @@ export const facciataRifacimentoContent: TetEditorialContent = {
 };
 
 export const facciataBalconiContent: TetEditorialContent = {
-  title: "Balconi e frontalini.\nOgni dettaglio ha un perimetro.",
+  title: "Ripristino di balconi\ne frontalini",
   subtitle: "Ripristini localizzati di elementi esterni, con accessi e verifiche da definire.",
   eyebrow: "BALCONI E FRONTALINI",
   cover: "/module-art/facciate-balconi-dettaglio.jpg",
@@ -249,7 +249,7 @@ export const facciataBalconiContent: TetEditorialContent = {
     ["Finitura e consegna", "Riscontro delle porzioni eseguite e chiusura delle riserve."],
   ],
   blocks: {
-    comeFunziona: { title: "Elemento per elemento. *Con un perimetro*.", intro: "Frontalini, intradossi e bordi si ripristinano su un elenco numerato, non a forfait. La foto è illustrativa.", photo: "/module-art/facciate-balconi-dettaglio.jpg", items: [
+    comeFunziona: { title: "Elemento per elemento. *Con un perimetro*.", intro: "Per ogni balcone distingui il bordo frontale, la parte inferiore e il piano di calpestio. L’intervento su una di queste parti può lasciare invariate le altre.", photo: "/module-art/facciate-balconi-dettaglio.jpg", items: [
       ["Porzioni e profondità", "Identificare frontalini e intradossi, misure e limiti delle rimozioni previste."],
       ["Ferri eventualmente scoperti", "Trattamenti solo previa valutazione delle condizioni e specifica del tecnico; non equivalgono a un consolidamento."],
       ["Ricostruzioni", "Definire malta, spessori, preparazione e tempi applicativi compatibili con il supporto."],
@@ -288,7 +288,7 @@ export const facciataBalconiContent: TetEditorialContent = {
 };
 
 export const facciataTinteggiaturaContent: TetEditorialContent = {
-  title: "Il colore dell'edificio.\nUna scelta da condividere.",
+  title: "Tinteggiatura\ndella facciata",
   subtitle: "Preparazione e tinteggiatura delle superfici esterne su supporti idonei.",
   eyebrow: "TINTEGGIATURA FACCIATE",
   cover: "/module-art/facciate-tinteggiatura-dettaglio.jpg",
@@ -321,7 +321,7 @@ export const facciataTinteggiaturaContent: TetEditorialContent = {
   guarantees: [
     ["Colore documentato", "Campione approvato e codice del prodotto restano a te."],
     ["Ciclo dichiarato", "Mani, fondo e pittura sono indicati prima della conferma."],
-    ["Perimetro chiaro", "Superfici comprese e opere escluse distinte nel computo."],
+    ["Lavori inclusi", "Superfici comprese e opere escluse distinte nel computo."],
     ["Nessuna uniformità eterna", "Esposizione e invecchiamento incidono: non si promette una facciata sempre uniforme."],
   ],
   faq: [
@@ -341,7 +341,7 @@ export const facciataTinteggiaturaContent: TetEditorialContent = {
     ["Riscontro e consegna", "Controllo delle superfici e pulizia finale prevista."],
   ],
   blocks: {
-    comeFunziona: { title: "Il fondo prima. *Poi il colore*.", intro: "Una buona tinteggiatura parte dal supporto e da un campione approvato. La foto è illustrativa.", photo: "/module-art/facciate.jpg", items: [
+    comeFunziona: { title: "Il fondo prima. *Poi il colore*.", intro: "Il colore è una delle scelte da fare. Prima di confrontare i prezzi, considera lo stato dell’intonaco e quali superfici richiedono pulizia o riprese prima della pittura.", photo: "/module-art/facciate.jpg", items: [
       ["Pulizia del supporto", "Definire modalità e limiti della pulizia dopo la lettura del fondo; non presumere trattamenti risananti."],
       ["Piccole riprese", "Quantificare stuccature e ripristini superficiali separatamente dalla pittura."],
       ["Fondo e pittura", "Indicare prodotti, mani e modalità applicative secondo il ciclo selezionato."],
@@ -380,7 +380,7 @@ export const facciataTinteggiaturaContent: TetEditorialContent = {
 };
 
 export const facciataInternoContent: TetEditorialContent = {
-  title: "Il comfort,\ndal lato interno.",
+  title: "Isolamento delle pareti\ndall’interno",
   subtitle: "Isolamento delle pareti interne: spessori, umidità e raccordi da valutare insieme.",
   eyebrow: "ISOLAMENTO INTERNO",
   cover: "/module-art/facciate-interno-dettaglio.jpg",
@@ -433,7 +433,7 @@ export const facciataInternoContent: TetEditorialContent = {
     ["Finitura e uso", "Riprese incluse, riscontro e indicazioni di gestione dell'ambiente."],
   ],
   blocks: {
-    comeFunziona: { title: "Prima le verifiche. *Poi il sistema*.", intro: "L'isolamento dall'interno si progetta su umidità, ingombri e nodi. La foto è illustrativa.", photo: "/module-art/facciate.jpg", items: [
+    comeFunziona: { title: "Prima le verifiche. *Poi il sistema*.", intro: "L’isolamento interno modifica lo spazio disponibile lungo la parete. Valuta dove si trovano prese, radiatori e mobili su misura e quali spostamenti rientrano nella proposta.", photo: "/module-art/facciate.jpg", items: [
       ["Verifiche preliminari", "Valutare condizioni termoigrometriche e compatibilità del sistema prima della scelta; incarichi tecnici da definire."],
       ["Stratigrafia", "Indicare isolante, spessori, posa e finitura. Un eventuale controllo del vapore va progettato, non aggiunto automaticamente."],
       ["Nodi interni", "Descrivere imbotti, attacchi a pavimento e soffitto, divisori e attraversamenti impiantistici."],
@@ -472,7 +472,7 @@ export const facciataInternoContent: TetEditorialContent = {
 };
 
 export const facciataRiparazioniContent: TetEditorialContent = {
-  title: "Intervenire dove serve.\nCon limiti chiari.",
+  title: "Riparazioni localizzate\nin facciata",
   subtitle: "Riparazioni puntuali di facciata: zone identificate, difetti e riprese descritti.",
   eyebrow: "RIPARAZIONI DI FACCIATA",
   cover: "/pdf-stock/edizioni/riparazioni.jpg",
@@ -525,7 +525,7 @@ export const facciataRiparazioniContent: TetEditorialContent = {
     ["Chiusura", "Riscontro delle riprese, limiti e indicazioni di osservazione."],
   ],
   blocks: {
-    comeFunziona: { title: "Solo dove serve. *Con un perimetro*.", intro: "Le riparazioni si riferiscono a zone numerate: la ripresa non è un rifacimento. La foto è illustrativa.", photo: "/module-art/facciate-cappotto-dettaglio.jpg", items: [
+    comeFunziona: { title: "Solo dove serve. *Con un perimetro*.", intro: "Individua le zone danneggiate sul prospetto. La superficie da riparare può essere più piccola di quella su cui si estende la finitura per uniformare l’aspetto della parete.", photo: "/module-art/facciate-cappotto-dettaglio.jpg", items: [
       ["Localizzazione", "Identificare prospetto, quota e dimensioni di ogni riparazione; documentare solo le zone effettivamente osservate."],
       ["Natura del difetto", "Descrivere distacco, fessura o giunto; valutare se servano indagini prima di scegliere il trattamento."],
       ["Ciclo locale", "Indicare rimozioni, preparazioni e materiali compatibili con la parte esistente."],
@@ -564,7 +564,7 @@ export const facciataRiparazioniContent: TetEditorialContent = {
 };
 
 export const facciataVentilataContent: TetEditorialContent = {
-  title: "La facciata che respira.\nProtegge e isola.",
+  title: "Facciata ventilata",
   subtitle: "Facciata ventilata: sottostruttura, isolante e rivestimento con la camera d'aria che fa la differenza.",
   eyebrow: "FACCIATA VENTILATA",
   cover: "/pdf-stock/edizioni/ventilata.jpg",
@@ -617,7 +617,7 @@ export const facciataVentilataContent: TetEditorialContent = {
     ["Finitura e riscontro", "Nodi, coronamenti e verifiche."],
   ],
   blocks: {
-    comeFunziona: { title: "La camera d'aria *fa il sistema*.", intro: "La facciata ventilata è sottostruttura, isolante, camera d'aria e rivestimento a secco. La foto è illustrativa.", photo: "/module-art/facciate.jpg", items: [
+    comeFunziona: { title: "La camera d'aria *fa il sistema*.", intro: "Il rivestimento a vista si collega alla parete tramite una struttura di supporto. Per confrontare le proposte considera anche giunti, spigoli e raccordi attorno alle finestre.", photo: "/module-art/facciate.jpg", items: [
       ["Supporto e ancoraggi", "Verificare muratura, stato e planarità; staffe e montanti si dimensionano sul supporto reale."],
       ["Isolante", "Materiale e spessore scelti sul progetto, applicati sul supporto dietro la camera d'aria."],
       ["Camera d'aria", "La ventilazione tra isolante e rivestimento va progettata: è il cuore del sistema."],
@@ -656,7 +656,7 @@ export const facciataVentilataContent: TetEditorialContent = {
 };
 
 export const facciataPietraContent: TetEditorialContent = {
-  title: "La pietra sulla facciata.\nCarattere che dura.",
+  title: "Rivestimento esterno\nin pietra",
   subtitle: "Rivestimenti in pietra e listelli: supporto, ancoraggio e posa definiti sul prospetto reale.",
   eyebrow: "RIVESTIMENTI IN PIETRA",
   cover: "/pdf-stock/edizioni/pietra.jpg",
@@ -709,7 +709,7 @@ export const facciataPietraContent: TetEditorialContent = {
     ["Finitura e riscontro", "Nodi, protezione e verifiche."],
   ],
   blocks: {
-    comeFunziona: { title: "Il supporto prima. *Poi la pietra*.", intro: "Un rivestimento in pietra vive sull'ancoraggio e sul supporto, non solo sull'estetica. La foto è illustrativa.", photo: "/module-art/facciate-cappotto-dettaglio.jpg", items: [
+    comeFunziona: { title: "Il supporto prima. *Poi la pietra*.", intro: "Formato e disposizione degli elementi cambiano l’aspetto del rivestimento. Sugli angoli e attorno alle aperture possono servire tagli o pezzi speciali da conteggiare a parte.", photo: "/module-art/facciate-cappotto-dettaglio.jpg", items: [
       ["Supporto e portata", "Verificare consistenza, planarità e capacità di reggere il peso del rivestimento."],
       ["Materiale e formato", "Pietra naturale, ricostruita o listelli: peso, formato e campione definiti in scheda."],
       ["Posa e ancoraggio", "Incollaggio o ancoraggio scelti sul peso e sul supporto reali."],
@@ -748,7 +748,7 @@ export const facciataPietraContent: TetEditorialContent = {
 };
 
 export const facciataPuliziaContent: TetEditorialContent = {
-  title: "La facciata pulita.\nProtetta nel tempo.",
+  title: "Pulizia della facciata",
   subtitle: "Pulizia e protezione delle facciate: rimozione di sporco e depositi, poi un trattamento protettivo.",
   eyebrow: "PULIZIA E PROTEZIONE",
   cover: "/pdf-stock/edizioni/pulizia.jpg",
@@ -765,7 +765,7 @@ export const facciataPuliziaContent: TetEditorialContent = {
   solution: [
     ["Metodo compatibile", "Pulizia scelta sul tipo di sporco e sul materiale, con una prova su una zona campione."],
     ["Trattamento protettivo", "Prodotto e modalità definiti in funzione della superficie e dell'esposizione."],
-    ["Perimetro chiaro", "Superfici, metodo e limiti descritti; ripristini e finiture restano voci separate."],
+    ["Lavori inclusi", "Superfici, metodo e limiti descritti; ripristini e finiture restano voci separate."],
   ],
   usp: [
     ["Metodo sul materiale", "La pulizia si sceglie su sporco e superficie reali, con prova su zona campione."],
@@ -801,7 +801,7 @@ export const facciataPuliziaContent: TetEditorialContent = {
     ["Protezione e consegna", "Trattamento protettivo, riscontro e pulizia finale."],
   ],
   blocks: {
-    comeFunziona: { title: "Prima lo sporco. *Poi la protezione*.", intro: "Pulizia e protezione si scelgono su sporco e materiale reali, con una prova. La foto è illustrativa.", photo: "/module-art/facciate-tinteggiatura-dettaglio.jpg", items: [
+    comeFunziona: { title: "Prima lo sporco. *Poi la protezione*.", intro: "La stessa facciata può comprendere pietra, intonaco e parti metalliche. Indica dove si concentrano le macchie e quali materiali sono presenti nelle zone da trattare.", photo: "/module-art/facciate-tinteggiatura-dettaglio.jpg", items: [
       ["Tipo di sporco", "Identificare smog, alghe, muschi o efflorescenze prima di scegliere il metodo."],
       ["Materiale della facciata", "Intonaco, pietra o cotto reagiscono diversamente: il metodo si sceglie sul materiale."],
       ["Prova su campione", "Verificare il metodo su una zona prima di estenderlo a tutta la superficie."],

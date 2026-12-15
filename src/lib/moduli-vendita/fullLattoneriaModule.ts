@@ -2,7 +2,7 @@ import type { TetEditorialContent } from "./fullTettiFactory";
 const cover = "/module-art/tetti-lattoneria-cover.jpg";
 const detail = "/module-art/tetti-riparazioni-cover.jpg";
 export const lattoneriaContent: TetEditorialContent = {
-  title: "Ogni tratto conta.\nOgni raccordo, anche.",
+  title: "Grondaie, pluviali\ne raccordi",
   subtitle: "Canali, pluviali e scossaline: materiali, sviluppi e lavorazioni in una proposta ordinata.",
   eyebrow: "GRONDAIE E LATTONERIA", cover,
   journeyPhoto: "/pdf-stock/comune/domande.jpg", closingPhoto: cover,
@@ -51,7 +51,7 @@ export const lattoneriaContent: TetEditorialContent = {
     ["La nuova gronda risolve ogni infiltrazione?", "La valutazione riguarda l'ambito verificato. Fenomeni originati da altre parti del tetto, della facciata o della rete possono richiedere ulteriori indagini."],
   ],
   blocks: {
-    comeFunziona: { title: "Raccogliere, raccordare, *convogliare*.", intro: "Ogni elemento ha una funzione e un ambito da definire. L'immagine del raccordo è illustrativa, non un dettaglio esecutivo valido per qualsiasi copertura.", photo: detail, items: [
+    comeFunziona: { title: "Raccogliere, raccordare, *convogliare*.", intro: "Oltre ai metri di grondaia, contano i cambi di direzione e i punti in cui l’acqua scende. Curve, imbocchi e raccordi possono comparire come elementi separati.", photo: detail, items: [
       ["Canali", "Tratti di raccolta delle acque identificati per posizione e sviluppo."],
       ["Pluviali", "Discese e collegamenti specificati nella configurazione confermata."],
       ["Scossaline", "Raccordi metallici previsti tra superfici e punti di discontinuità."],

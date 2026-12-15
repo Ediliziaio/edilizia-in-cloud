@@ -1,5 +1,5 @@
-import { useId } from "react";
-import { EyeOff } from "lucide-react";
+import { useId, useState } from "react";
+import { EyeOff, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { orderTemplateNavigationItems } from "./templateNavigationState";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -20,8 +20,29 @@ export function TemplateSectionNavigation<Id extends string>({ groups, activeSec
 }) {
   const t = useT();
   const uid = useId();
+  const [query, setQuery] = useState("");
+  const normalize = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  const term = normalize(query.trim());
+  const visible = groups.map(group => ({
+    ...group,
+    items: group.items.filter(item => !term || normalize(t(item.label)).includes(term)),
+  })).filter(group => group.items.length > 0);
   return <div data-template-section-navigation>
-    {groups.filter(group => group.items.length > 0).map((group, index) => <div key={group.label} className={index ? "mt-3 border-t pt-2" : ""}>
+    <label className="sticky -top-2 z-10 mb-1 flex items-center bg-card py-2">
+      <Search aria-hidden="true" className="absolute left-2.5 h-4 w-4 text-muted-foreground" />
+      <input type="search" aria-label={t("Cerca")} placeholder={t("Cerca")} value={query}
+        onChange={event => setQuery(event.target.value)}
+        onKeyDown={event => {
+          if (event.key === "Enter") event.preventDefault();
+          if (event.key === "Escape" && query) {
+            event.preventDefault();
+            setQuery("");
+          }
+        }}
+        className="h-9 w-full min-w-0 rounded-lg border bg-muted/40 pl-8 pr-2 text-sm focus-visible:outline-teal-600" />
+    </label>
+    {!visible.length && <p role="status" className="p-2 text-xs text-muted-foreground">{t("Nessun risultato")}</p>}
+    {visible.map((group, index) => <div key={group.label} className={index ? "mt-3 border-t pt-2" : ""}>
       <p className="mb-0.5 px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{t(group.label)}</p>
       <div className="space-y-0.5">
         {orderTemplateNavigationItems(group.items).map(item => {

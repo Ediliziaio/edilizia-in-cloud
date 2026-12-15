@@ -1,3 +1,5 @@
+import { meetingUrl } from "@/lib/supportMeeting";
+import { SupportMessageBody } from "@/components/SupportMeeting";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -214,6 +216,7 @@ export function AdminSupportChatSheet({ open, onOpenChange, companyId, companyNa
     }
   }
 
+  const [meeting, setMeeting] = useState<string | null>(null);
   async function handleSend() {
     const draft = newMessage;
     const message = draft.trim();
@@ -323,7 +326,7 @@ export function AdminSupportChatSheet({ open, onOpenChange, companyId, companyNa
                           ) : (
                             <div className={cn("flex", isAdmin && "justify-end")}>
                               <div className={cn("min-w-0 max-w-[85%] rounded-xl border px-3 py-2 text-sm", isAdmin ? "border-blue-200 bg-blue-50 dark:border-blue-900 dark:bg-blue-950" : "bg-card")}>
-                                <p className="whitespace-pre-wrap break-words">{message.message}</p>
+                                <SupportMessageBody text={message.message} />
                                 <time className="mt-1 block text-right text-xs text-muted-foreground" dateTime={message.created_at}>{format(date, "HH:mm")}</time>
                               </div>
                             </div>
@@ -335,7 +338,25 @@ export function AdminSupportChatSheet({ open, onOpenChange, companyId, companyNa
               )}
             </div>
 
-            <div className="flex shrink-0 items-end gap-2 border-t bg-card p-3 sm:p-4">
+            <div className="shrink-0 border-t px-3 pt-2 text-xs">
+              {meeting === null ? <button type="button" className="font-medium text-primary hover:underline" onClick={() => setMeeting("")}>+ Videochiamata</button> : (
+                <div className="space-y-2">
+                  <div className="flex justify-between"><a className="underline" href="https://meet.google.com/new" rel="noopener noreferrer" target="_blank">Crea su Google Meet ↗</a>
+                    <button type="button" onClick={() => setMeeting(null)}>Annulla</button></div>
+                  <label className="block">Incolla il link Meet, Teams o Zoom. Sarà visibile nella chat aziendale.
+                    <input type="url" className="mt-1 h-9 w-full rounded-md border bg-background px-2" value={meeting} onChange={event => setMeeting(event.target.value)} />
+                  </label>
+                  {meeting && !meetingUrl(meeting) && <p role="alert">Verifica il link della riunione.</p>}
+                  <Button size="sm" type="button" disabled={!meetingUrl(meeting)} onClick={() => {
+                    const url = meetingUrl(meeting);
+                    if (!url) return;
+                    setNewMessage(old => [old.trim(), "Entra in videochiamata", url].filter(Boolean).join("\n"));
+                    setMeeting(null);
+                  }}>Inserisci nella bozza</Button>
+                </div>
+              )}
+            </div>
+            <div className="flex shrink-0 items-end gap-2 bg-card p-3 sm:p-4">
               <CannedResponsesPicker onSelect={(content) => setNewMessage((draft) => draft.trim() ? draft + "\n\n" + content : content)} />
               <Textarea
                 value={newMessage}

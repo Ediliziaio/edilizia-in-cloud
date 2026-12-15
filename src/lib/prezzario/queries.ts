@@ -126,6 +126,9 @@ export function usePrezzarioCapitoli(fonteId: string | null | undefined) {
   });
 }
 
+// Il tsvector "search" serve al filtro sul server, mai al computo.
+const CAMPI_VOCE = "id,fonte_id,capitolo_id,codice,descrizione,unita_misura,prezzo,incidenza_manodopera_pct,incidenza_sicurezza_pct,note,ordine";
+
 export const PREZZARIO_PAGE_SIZE = 100;
 export interface PaginaPrezzario { voci: PrezzarioVoce[]; totale: number }
 export interface FiltroPaginaPrezzario {
@@ -140,7 +143,7 @@ export function usePrezzarioVociPagina({ fonteId, search = "", capitoliIds, pagi
     enabled: Boolean(fonteId),
     staleTime: 5 * 60 * 1000,
     queryFn: async ({ signal }) => {
-      let q = sb().from("prezzario_voce").select("*", { count: "exact" }).eq("fonte_id", fonteId);
+      let q = sb().from("prezzario_voce").select(CAMPI_VOCE, { count: "exact" }).eq("fonte_id", fonteId);
       if (prefissoCodice) q = q.like("codice", prefissoCodice + "%");
       if (capitoliIds?.length) q = q.in("capitolo_id", capitoliIds);
       if (term) q = q.or(`codice.ilike.%${term}%,descrizione.ilike.%${term}%`);
@@ -182,7 +185,7 @@ export function usePrezzarioVociGlobalSearch(search: string) {
       const base = () =>
         sb()
           .from("prezzario_voce")
-          .select("*, fonte:prezzario_fonte!inner(regione,anno,nome,stato)")
+          .select(`${CAMPI_VOCE},fonte:prezzario_fonte!inner(regione,anno,nome,stato)`)
           .eq("fonte.stato", "pubblicato");
 
       const decorate = (rows: unknown[]): PrezzarioVoceConFonte[] =>

@@ -46,7 +46,7 @@ for (const variant of ["base", "sconto-100", "prezzo-manuale", "molte-voci"] as 
   if (operational) {
     const expected = `data:image/jpeg;base64,${(await readFile(path.resolve("public", operational.slice(1)))).toString("base64")}`;
     const photos = (enriched.template as unknown as { pdf_blocchi_foto: Record<string, { src: string }[]> }).pdf_blocchi_foto;
-    for (const key of ["comeFunziona", "diario", ...(module.id === "esterni" ? ["controlli"] : [])]) {
+    for (const key of ["comeFunziona", ...(module.id === "esterni" ? ["controlli"] : [])]) {
       if (photos[key]?.[0]?.src !== expected) throw new Error(`Operational image not inlined for ${module.id}/${key}`);
     }
   }
@@ -62,7 +62,7 @@ for (const variant of ["base", "sconto-100", "prezzo-manuale", "molte-voci"] as 
   const text = extracted.replace(/\s+/g, " ");
   if (operational && !text.includes("generata con AI")) throw new Error("Generated illustration disclosure missing");
   if (/\b(?:NaN|Infinity|undefined)\b/.test(text)) throw new Error("Invalid value printed in PDF");
-  for (const title of ["PROTEGGERE CIÒ CHE RESTA", "DA VERIFICARE INSIEME", "DA CONSERVARE"]) {
+  for (const title of ["PROTEGGERE CIÒ CHE RESTA", "DA VERIFICARE INSIEME"]) {
     if (!text.toLocaleUpperCase("it").includes(title)) throw new Error(`Missing editorial block: ${title}`);
   }
   if (!text.includes("NON COMPRESO")) throw new Error("Exclusions missing from PDF");

@@ -1468,7 +1468,12 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
   const fotoApertura = haProgetto ? dati.fotoProgetto[0] ?? null : null;
   const fotoCapitolo = fotoApertura ? dati.fotoProgetto.slice(1) : dati.fotoProgetto;
   const haFoto = fotoCapitolo.length > 0;
-  const haTempi = modello.mostraCronoprogramma && modello.cronoprogramma.length > 0;
+  // Se le fasi sono già nel percorso, ripeterle senza una durata non aggiunge informazioni.
+  const tempiRipetuti = modello.mostraPercorso && visibile("percorso")
+    && modello.cronoprogramma.length === modello.percorso.length
+    && modello.cronoprogramma.every((f, i) => f.durata === "Da concordare"
+      && f.fase === modello.percorso[i].titolo && f.descrizione === modello.percorso[i].descrizione);
+  const haTempi = modello.mostraCronoprogramma && modello.cronoprogramma.length > 0 && !tempiRipetuti;
   // Garanzie e domande sono due capitoli dal 22/09/2026: le domande stanno in fondo,
   // subito prima dei prossimi passi. L'interruttore del modello vale per entrambi.
   const haGaranzie = modello.mostraGaranzie && modello.garanzie.length > 0;
@@ -1585,15 +1590,15 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
     { titolo: "Verifica della bozza", descrizione: "Confermare misure, lavorazioni, prezzi, imposte e fattibilità prima di preparare un’offerta definitiva." },
     { titolo: "Nessun invio eseguito", descrizione: "Documento generato soltanto in locale. Non contiene accettazione o firma e non certifica i dati tecnici." },
   ] : dati.passiChiusura?.length ? dati.passiChiusura : [
-    { titolo: "Conferma", descrizione: "Firma questo documento, o rispondici anche solo con un messaggio." },
-    { titolo: "Partenza lavori", descrizione: "Concordiamo insieme la data di inizio e il calendario definitivo." },
+    { titolo: "Conferma", descrizione: "Controlla le voci e il totale. Per accettare, segui le modalità indicate nella proposta." },
+    { titolo: "Programmazione", descrizione: "Segnalaci eventuali vincoli di orario o di accesso prima di fissare la data." },
   ];
   // `inCoda`: dopo l'ultimo capitolo, sulla stessa pagina. Lo stacco sta sopra i passi e
   // non sotto il capitolo: react-pdf conta il margine di sotto nella presenza di un
   // capitolo, e un capitolo che ci stava a filo, col margine, saltava intero alla pagina dopo.
   const chiusura = (altezzaFoto: number | null, inCoda = false) => (
     <View wrap={false} style={inCoda ? { marginTop: STACCO } : undefined}>
-      <Capitolo sectionKey="chiusura" tema={tema} numero={numeroPassi} occhiello="I prossimi passi" titolo={dati.bozzaLocale ? 'Da *verificare* insieme.' : dati.titoloChiusura || 'Pronti a *partire*?'} sommario={sommarioChiusura} />
+      <Capitolo sectionKey="chiusura" tema={tema} numero={numeroPassi} occhiello="I prossimi passi" titolo={dati.bozzaLocale ? 'Da *verificare* insieme.' : dati.titoloChiusura || 'Come *procedere*'} sommario={sommarioChiusura} />
       {!dati.bozzaLocale && dati.firmaOnlineUrl ? <Link src={dati.firmaOnlineUrl} style={{ fontSize: 10, color: tema.inchiostroMarca, marginBottom: 12 }}>Apri la proposta e firma online</Link> : null}
       {fotoChiusura && altezzaFoto ? (
         <Image src={fotoChiusura.src} style={{ width: UTILE, height: altezzaFoto, objectFit: "cover", marginBottom: 18 }} />
@@ -1724,7 +1729,7 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
           ? Math.max(stimaTestoRicco(tema, modello.chiSiamoHtml, UTILE - (conFoto ? 210 + 18 : 60), 10, 1.55), conFoto ? 236 : 0) + 22
           : 0;
         const usp = haUsp ? STIMA_TITOLINO + stimaSchede(tema, modello.usp, colonneUsp) + 12 : 0;
-        h = stimaTesta(tema, "Chi c'è dietro questo progetto.") + testo + usp;
+        h = stimaTesta(tema, "La nostra impresa") + testo + usp;
         break;
       }
       case "progetto": {
@@ -1738,7 +1743,7 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
           + Math.max(colonna(modello.esigenze), colonna(modello.soluzione)) + 26;
         break;
       }
-      case "percorso": h = stimaTesta(tema, "Dal primo incontro alla consegna.") + stimaPassi(tema, modello.percorso); break;
+      case "percorso": h = stimaTesta(tema, "Le fasi previste") + stimaPassi(tema, modello.percorso); break;
       case "lavori": h = stimaTesta(tema, tLavori.titolo, tLavori.intro) + stimaGalleria(modello.galleriaLavori); break;
       case "recensioni":
         h = stimaTesta(tema, tRecensioni.titolo, sommarioRecensioni)
@@ -1746,7 +1751,7 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
         break;
       case "foto": h = stimaTesta(tema, "Il tuo progetto, da vedere.", "Lo stato di oggi e come diventerà.") + stimaGalleria(fotoCapitolo); break;
       case "garanzie": h = stimaTesta(tema, tGaranzie.titolo, tGaranzie.intro) + stimaSchedeGaranzie(tema, modello.garanzie, colonneGaranzie, UTILE); break;
-      case "tempi": h = modello.cronoprogramma.length > 8 ? null : stimaTesta(tema, "Quanto dura il cantiere.") + stimaTempi(tema, modello.cronoprogramma) + 30; break;
+      case "tempi": h = modello.cronoprogramma.length > 8 ? null : stimaTesta(tema, "Fasi e tempistiche") + stimaTempi(tema, modello.cronoprogramma) + 30; break;
       case "investimento": {
         const tabella = oc.livello !== "corpo" && capitoli.length > 1 && !prezzoManuale
           ? 12 + 7.5 * 1.2 + capitoli.length * ((capitoli.length > 6 ? 10 : 16) + 10 * 1.2) + 14
@@ -2058,7 +2063,7 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
     if (blocco) return <CapitoloBlocco dati={dati} tema={tema} numero={numero} chiave={blocco.chiave} blocco={modello.blocchi[blocco.chiave]} riempi={riempi} altezzaFoto={altezzaFoto} />;
     switch (chiave) {
       case "chiSiamo": return (<>
-          <Capitolo sectionKey={chiave} tema={tema} numero={numero} occhiello="Chi siamo" titolo={`Chi c'è *dietro* questo progetto.`} />
+          <Capitolo sectionKey={chiave} tema={tema} numero={numero} occhiello="Chi siamo" titolo={`La nostra *impresa*`} />
           {haChiSiamo ? (
             <View style={{ flexDirection: "row", marginBottom: 22 }}>
               <View style={{ flex: 1, paddingRight: modello.chiSiamoFotoUrl ? 18 : 60 }}>
@@ -2100,7 +2105,7 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
               </View>
             </View>);
       case "percorso": return (            <View>
-              <Capitolo sectionKey={chiave} tema={tema} numero={numero} occhiello="Come lavoriamo" titolo="Dal primo incontro alla *consegna*." />
+              <Capitolo sectionKey={chiave} tema={tema} numero={numero} occhiello="Come lavoriamo" titolo="Le fasi *previste*" />
               <Passi tema={tema} voci={modello.percorso} verticale={percorsoIsolato} vista={sobrio?undefined:dati.vistaStudio?.vista} />
             </View>);
       case "lavori": return (<>
@@ -2314,7 +2319,7 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
       case "tempi": return (
           // Un cronoprogramma spezzato fra due pagine non si legge: fino a otto fasi resta intero.
           <View wrap={modello.cronoprogramma.length > 8} style={{ marginBottom: 30 }}>
-            <Capitolo sectionKey={chiave} tema={tema} numero={numero} occhiello="I tempi" titolo="Quanto *dura* il cantiere." />
+            <Capitolo sectionKey={chiave} tema={tema} numero={numero} occhiello="I tempi" titolo="Fasi e *tempistiche*" />
             <Tempi tema={tema} cantiere={!sobrio&&dati.vistaStudio?.vista==="cantiere"} fasi={modello.cronoprogramma} />
           </View>
       );
@@ -2440,11 +2445,13 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
         <Page size="A4" style={pagina}>
           {cornice}
         <Text id={edileSectionDestination("apertura")} style={{ fontFamily: tema.caratteri.forte, fontSize: 8, color: tema.inchiostroMarca, letterSpacing: 1.6, marginBottom: 8 }}>LA TUA PROPOSTA</Text>
-        <TitoloAccento tema={tema} testo={dati.clienteNome ? `Per *${dati.clienteNome}*,` : "Gentile *cliente*,"} corpo={34} colore={tema.inchiostro} coloreAccento={tema.inchiostroMarca} />
+        <TitoloAccento tema={tema} testo={dati.clienteNome ? `Per *${dati.clienteNome}*` : "Il tuo *preventivo*"} corpo={34} colore={tema.inchiostro} coloreAccento={tema.inchiostroMarca} />
         <Text style={[corpoTesto, { fontSize: 11, marginTop: 14, maxWidth: 420, color: tema.grigio }]}>
-          {dati.settoreIntervento ? dati.azienda.nome + " presenta la proposta per “" + dati.settoreIntervento + "”. Nelle pagine seguenti trovi le attività previste, i tempi e il dettaglio dei costi." : dati.impiantoSportivo
-            ? `${dati.azienda.nome} presenta il piano dei lavori per l’impianto sportivo${dati.cantiere ? " di " + dati.cantiere : ""}. Qui trovi le lavorazioni proposte, le fasi e il dettaglio dei costi.`
-            : `in queste pagine trovi il piano dei lavori che ${dati.azienda.nome} ha preparato per ${dati.cantiere ? `l'immobile di ${dati.cantiere}` : "il tuo immobile"}: che cosa faremo, in che ordine, e con quale investimento.`}
+          {dati.settoreIntervento
+            ? `La proposta riguarda “${dati.settoreIntervento}”. Controlla le attività incluse e il totale. Se vuoi cambiare qualcosa, indicaci la voce interessata.`
+            : dati.impiantoSportivo
+              ? "Qui trovi gli interventi previsti per l’impianto sportivo. Controlla le aree interessate, le lavorazioni e il costo complessivo."
+              : "Qui trovi le lavorazioni previste e il costo complessivo. Prima di confermare, verifica le quantità e le forniture incluse."}
         </Text>
 
         {dati.scheda.length > 0 ? (

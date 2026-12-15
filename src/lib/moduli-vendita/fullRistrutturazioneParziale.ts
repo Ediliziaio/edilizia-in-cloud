@@ -1,7 +1,7 @@
 import type { TetEditorialContent } from "./fullTettiFactory";
 
 export const ristrutturazioneParzialeContent: TetEditorialContent = {
-  title: "Cambia ciò che serve.\nConserva ciò che ami.",
+  title: "Ristrutturazione\ndegli ambienti scelti",
   subtitle: "Un intervento mirato, con ambienti, lavorazioni e parti da conservare definiti prima di iniziare.",
   eyebrow: "RISTRUTTURAZIONE PARZIALE",
   cover: "/module-art/ristrutturazioni-parziale-cover.jpg",
@@ -54,7 +54,7 @@ export const ristrutturazioneParzialeContent: TetEditorialContent = {
     ["Le immagini mostrano quello che riceverò?", "Sono riferimenti illustrativi. Arredi, accessori e soluzioni fotografate non fanno parte della fornitura se non sono descritti nelle voci dell'offerta."],
   ],
   blocks: {
-    comeFunziona: { title: "Un intervento mirato. *Confini chiari*.", intro: "La proposta identifica cosa cambia e cosa rimane. Il lavoro si legge per zone, senza confondere un rinnovo parziale con un rifacimento completo.", photo: "/pdf-stock/pavimenti/installazione.jpg", items: [
+    comeFunziona: { title: "Un intervento mirato. *Confini chiari*.", intro: "Quando si rinnova solo una parte della casa, i punti di incontro con l’esistente fanno la differenza. Pensa alle soglie tra stanze e alle pareti che proseguono oltre l’area dei lavori.", photo: "/pdf-stock/pavimenti/installazione.jpg", items: [
       ["Zona interessata", "Stanze, superfici e componenti indicati nel computo."],
       ["Parti conservate", "Elementi esistenti che non vengono sostituiti o rinnovati."],
       ["Raccordi", "Punti di incontro tra nuovo ed esistente da definire prima dell'opera."],

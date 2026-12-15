@@ -1593,7 +1593,7 @@ export function FotovoltaicoTemplateEditor({ embedded: _embedded = false, localM
 
       <FvTemplateQualityPanel items={qualityItems} local={!!localModule} />
 
-      <TemplateEditorWorkspace moduleId={localModule?.id} azioni={localModule && form && companyId ? (
+      <TemplateEditorWorkspace modello={form} moduleId={localModule?.id} azioni={localModule && form && companyId ? (
         <BozzaStudio key={companyId + localModule.id} id={companyId + ":fotovoltaico:" + localModule.id} value={form} dirty={dirty}
           restore={v => { setForm(v); setDirty(true); }} />
       ) : undefined}>

@@ -1,3 +1,4 @@
+import { useSectionRequest } from "@/components/shared/livePreview/sectionRequest";
 import type {CampioneEditorFv} from "./FvPersonalizzazionePagine";
 import { useGoogleMapsDocumentoFv } from "@/hooks/useGoogleMapsDocumentoFv";
 /**
@@ -125,6 +126,7 @@ export function FvLivePreviewPanel({ form: formSalvato, companyName, logoUrl: lo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formKey]);
 
+  const sectionRequest = useSectionRequest();
   const syncSection = () => {
     const doc = iframeRef.current?.contentDocument;
     const win = iframeRef.current?.contentWindow;
@@ -157,7 +159,7 @@ export function FvLivePreviewPanel({ form: formSalvato, companyName, logoUrl: lo
     observer.observe(iframe);
     return () => observer.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeSection]);
+  }, [activeSection, sectionRequest]);
 
   useEffect(() => {
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };

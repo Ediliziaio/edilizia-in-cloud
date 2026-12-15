@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { SerramentiLivePreviewPanel } from "@/components/serramenti/SerramentiLivePreviewPanel";
+import { TemplateEditorWorkspace } from "@/components/preventivi/TemplateEditorLayout";
 import { FvLivePreviewPanel } from "@/components/fotovoltaico/FvLivePreviewPanel";
 
 const state = vi.hoisted(() => ({ doc: null as any, scroll: vi.fn(), htmlScroll: vi.fn(), generated: vi.fn() }));
@@ -24,6 +25,7 @@ beforeEach(() => {
   width = 420;
   observers.clear();
   state.doc = {
+    loadingTask: { destroy: vi.fn().mockResolvedValue(undefined) },
     numPages: 6, getOutline: vi.fn(async () => outline()), getDestination: vi.fn(),
     getPageIndex: vi.fn(async (ref: { num: number }) => ref.num - 70),
     getPage: vi.fn(async () => ({ getViewport: () => ({ width: 400, height: 600 }), render: () => ({ promise: Promise.resolve() }) })),
@@ -35,7 +37,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => width);
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:semantic");
   vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as any);
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: vi.fn() } as any);
   vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function () { return Number((this as HTMLElement).dataset.pageWrap ?? 0) * 600; });
   Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value: state.scroll });
   Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: state.htmlScroll });
@@ -43,6 +45,36 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
 describe("Sr native preview uses outline identities", () => {
+  it("prioritizes the selected sheet, supports repeat clicks and follows draft edits", async () => {
+    const panel = (title: string) => <TemplateEditorWorkspace>
+      <button data-studio-section="page_diario" aria-current="page">Diario</button>
+      <aside data-template-preview>
+        <SerramentiLivePreviewPanel template={{ pdf_cover_hero: title }} activeSection="page_diario" />
+      </aside>
+    </TemplateEditorWorkspace>;
+    const { rerender } = render(panel("Prima"));
+    await waitFor(() => expect(state.doc.getPage).toHaveBeenCalledWith(6));
+    expect(state.doc.getPage.mock.calls[0][0]).toBe(6);
+    state.scroll.mockClear();
+    fireEvent.click(screen.getByText("Diario"));
+    await waitFor(() => expect(state.scroll).toHaveBeenCalledWith({ top: 3592, behavior: "smooth" }));
+    expect(state.generated).toHaveBeenCalledOnce();
+    state.doc.getOutline.mockResolvedValue([{ title: "sr-section:diario", dest: [2], items: [] }]);
+    rerender(panel("Seconda"));
+    rerender(panel("Terza"));
+    await waitFor(() => expect(state.scroll).toHaveBeenLastCalledWith({ top: 1792, behavior: "smooth" }), { timeout: 3000 });
+    expect(state.generated).toHaveBeenCalledTimes(2);
+    expect(state.doc.loadingTask.destroy).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+  it("shows why an excluded page cannot be reached and follows it when enabled", async () => {
+    const { rerender } = render(<SerramentiLivePreviewPanel template={{}} activeSection="page_diario" sectionExcluded />);
+    expect(screen.getByRole("status")).toHaveTextContent("Esclusa dal PDF");
+    await waitFor(() => expect(state.doc.getPage).toHaveBeenCalledWith(6));
+    expect(state.scroll).not.toHaveBeenCalled();
+    rerender(<SerramentiLivePreviewPanel template={{}} activeSection="page_diario" />);
+    await waitFor(() => expect(state.scroll).toHaveBeenCalledWith({ top: 3592, behavior: "smooth" }));
+  });
   it("waits for reveal and navigates to the latest selection without regeneration", async () => {
     width = 0;
     const { rerender } = render(<SerramentiLivePreviewPanel template={{}} activeSection="page_controlli" />);
