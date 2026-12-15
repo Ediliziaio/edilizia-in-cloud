@@ -267,6 +267,7 @@ export function riepilogoQueryKey(fatturaId: string | null, companyId?: string |
 interface PropsRiepilogo {
   fatturaId: string | null;
   companyId: string | null | undefined;
+  navigazione?: { indice: number; totale: number; vai: (passo: number) => void };
   onClose: () => void;
   azioni?: AzioniRiepilogo;
   onApriFattura?: (id: string) => void;
@@ -282,6 +283,7 @@ function NavigazioneRiepilogo(props: PropsRiepilogo) {
   const [fatturaAttiva, setFatturaAttiva] = useState(props.fatturaId);
   const [mostraFornitore, setMostraFornitore] = useState(false);
   return <ContenutoRiepilogo key={`${props.companyId}-${fatturaAttiva}`} {...props} fatturaId={fatturaAttiva}
+    navigazione={fatturaAttiva === props.fatturaId ? props.navigazione : undefined}
     azioni={fatturaAttiva === props.fatturaId ? props.azioni : undefined}
     apriConfronto={fatturaAttiva === props.fatturaId ? props.apriConfronto : false}
     analisiDaAprire={fatturaAttiva === props.fatturaId ? props.analisiDaAprire : undefined}
@@ -291,7 +293,7 @@ function NavigazioneRiepilogo(props: PropsRiepilogo) {
 function ContenutoRiepilogo({
   fatturaId,
   companyId,
-  onClose,
+  onClose, navigazione,
   azioni = {},
   apriConfronto = false,
   analisiDaAprire,
@@ -538,6 +540,12 @@ function ContenutoRiepilogo({
         className={`commessa-modal-layout ricevuta-riepilogo ${isMobile ? "max-h-[94dvh] rounded-t-2xl px-4 pb-4" : "max-h-[92dvh]"} [&_dl_a]:min-h-0 [&_dl_a]:min-w-0`}
       >
         <SheetHeader data-ui="dialog-header" className="ricevuta-testata text-left space-y-2">
+          {navigazione && <div className="flex items-center gap-2 text-xs">
+            {[-1, 1].map(passo => <button key={passo} type="button" className="rounded border px-2 py-1 disabled:opacity-40"
+              disabled={contiRighe.salvando || contiRighe.modificati || !!pagamenti || navigazione.indice + passo < 0 || navigazione.indice + passo >= navigazione.totale}
+              onClick={() => navigazione.vai(passo)}>{passo < 0 ? t("Fattura precedente") : t("Fattura successiva")}</button>)}
+            {navigazione.indice + 1} / {navigazione.totale}
+          </div>}
           <div className="ricevuta-testata-riga">
             <div className="ricevuta-identita">
               <SheetTitle className="ricevuta-fornitore text-lg leading-tight">{String(f?.cedente_ragione_sociale || "Fattura ricevuta")}</SheetTitle>
@@ -753,7 +761,7 @@ function ContenutoRiepilogo({
               {!nota && companyId && !saldata &&
                 <VerificaPrimaDelPagamento companyId={companyId} fatturaId={String(f.id)} />}
               {!nota && permessi.canViewCosts && f.fornitore_id &&
-                <PrezziListinoFattura fornitoreId={String(f.fornitore_id)} righe={f.righe} xmlRaw={typeof f.xml_raw === "string" ? f.xml_raw : null} indiceCorpo={f.indice_corpo == null ? null : Number(f.indice_corpo)} puoModificare={!permessi.solaLettura} />}
+                <PrezziListinoFattura dataFattura={String(f.data_fattura ?? "").slice(0, 10)} fornitoreId={String(f.fornitore_id)} righe={f.righe} xmlRaw={typeof f.xml_raw === "string" ? f.xml_raw : null} indiceCorpo={f.indice_corpo == null ? null : Number(f.indice_corpo)} puoModificare={!permessi.solaLettura} />}
               {azioni.extraCollegamenti?.(d)}
             </section>
 

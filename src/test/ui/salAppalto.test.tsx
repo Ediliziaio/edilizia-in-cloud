@@ -30,7 +30,7 @@ vi.mock("@tanstack/react-query", () => ({
   // Due query distinte: i rendiconti e i documenti collegabili. Un mock unico
   // faceva disegnare i rendiconti come se fossero fatture.
   useQuery: ({queryKey}: {queryKey: unknown[]}) => ({
-    data: queryKey[0] === "appalto-sal" ? m.sal : m.documenti,
+    data: queryKey[1] === "anteprima" ? {confermate:1,bozze:2,importo:85,categorie:[] as {categoria:string;importo:number}[]} : queryKey[0] === "appalto-sal" ? m.sal : m.documenti,
     isLoading: false,
   }),
 }));
@@ -102,14 +102,14 @@ it("senza il permesso sugli importi il blocco non compare affatto", () => {
 
 it("chi non può modificare non vede né Componi né le azioni, ma stampa sì", () => {
   draw({puoModificare: false});
-  expect(screen.queryByRole("button", {name: "Componi"})).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", {name: "Prepara rendiconto"})).not.toBeInTheDocument();
   expect(screen.queryByRole("button", {name: /Mandato al committente/})).not.toBeInTheDocument();
   expect(screen.getByRole("button", {name: /Stampa/})).toBeVisible();
 });
 
 it("componendo propone il mese appena chiuso, non quello in corso", () => {
   draw();
-  fireEvent.click(screen.getByRole("button", {name: "Componi"}));
+  fireEvent.click(screen.getByRole("button", {name: "Prepara rendiconto"}));
   const oggi = new Date();
   const anno = oggi.getMonth() === 0 ? oggi.getFullYear() - 1 : oggi.getFullYear();
   const mese = String(oggi.getMonth() === 0 ? 12 : oggi.getMonth()).padStart(2, "0");
@@ -193,4 +193,13 @@ it("con fatturazione esterna spiega il requisito e non apre un editor irraggiung
   m.sal = [doc({stato: "approvato"})]; m.external = true; draw();
   expect(screen.getByRole("button", {name: "Prepara la fattura"})).toBeDisabled();
   expect(screen.getByRole("link", {name: "fatturazione nativa"})).toHaveAttribute("href", "/azienda/impostazioni/fatturazione");
+});
+
+it("distingue bozze e confermate e impedisce periodi invertiti",()=>{
+  draw();
+  fireEvent.click(screen.getByRole("button",{name:"Prepara rendiconto"}));
+  expect(screen.getByText(/Anteprima · Confermate 1/)).toBeVisible();
+  expect(screen.getByText("In bozza · 2")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Dal"),{target:{value:"2100-12-31"}});
+  expect(screen.getByRole("button",{name:"Componi"})).toBeDisabled();
 });

@@ -236,7 +236,7 @@ async function backupABlocchi(admin: Admin, azienda: Record<string, unknown>, ri
         }
         if (b.n > 0) {
           const ridotto = riduciBloccoGrande(b.n, b.testo);
-          if (ridotto !== null) {
+          if (ridotto !== null && ridotto < limite) {
             // Stesso cursore e stesso numero di file, prima di ogni scrittura.
             limite = ridotto;
             n--;

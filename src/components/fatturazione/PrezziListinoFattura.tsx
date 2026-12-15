@@ -22,8 +22,9 @@ const db = supabase as unknown as {
   rpc(nome: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { message: string } | null }>;
 };
 
-export function PrezziListinoFattura({ fornitoreId, righe, xmlRaw, indiceCorpo, puoModificare = false }: {
+export function PrezziListinoFattura({ dataFattura, fornitoreId, righe, xmlRaw, indiceCorpo, puoModificare = false }: {
   fornitoreId: string | null | undefined;
+  dataFattura?: string;
   righe: unknown;
   xmlRaw: string | null;
   indiceCorpo: number | null;
@@ -31,14 +32,14 @@ export function PrezziListinoFattura({ fornitoreId, righe, xmlRaw, indiceCorpo, 
 }) {
   const t = useT();
   const qc = useQueryClient();
-  const { voci } = useVociListinoFornitore(fornitoreId);
+  const { voci, error, refetch } = useVociListinoFornitore(dataFattura === "" ? null : fornitoreId, dataFattura);
   const equivalenze = useQuery({
     queryKey: ["listino-equivalenze", fornitoreId],
     enabled: !!fornitoreId && voci.length > 0,
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await db.rpc("listino_equivalenze_fornitore", { p_supplier: fornitoreId });
-      if (error) return new Map<string, string>();
+      if (error) throw new Error(error.message);
       return new Map(((data ?? []) as Array<{ chiave: string; voce_id: string }>).map((e) => [e.chiave, e.voce_id]));
     },
   });
@@ -71,6 +72,13 @@ export function PrezziListinoFattura({ fornitoreId, righe, xmlRaw, indiceCorpo, 
     },
     onError: (e: Error) => toast.error(t("Abbinamento non salvato"), { description: e.message }),
   });
+  if (fornitoreId && (error || equivalenze.isError)) {
+    return <p role="alert" className="text-sm text-amber-700">
+      {t("Listino")} · {t("non disponibile, riprova")}{" "}
+      <button type="button" className="underline" onClick={() => void (error ? refetch() : equivalenze.refetch())}>{t("Riprova")}</button>
+    </p>;
+  }
+  if (equivalenze.isFetching) return null;
   if (!fornitoreId || (esiti.length === 0 && sconosciute.length === 0)) return null;
   const care = esiti.filter((e) => e.esito === "piu_caro");
   const gruppi = [...care.reduce((m, e) => {

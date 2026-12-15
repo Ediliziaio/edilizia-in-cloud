@@ -788,7 +788,7 @@ export default function CommittenteDetail() {
     </div>
   );
 
-  const nC = numeriCommittente.data;
+  const nC = numeriCommittente.isError ? undefined : numeriCommittente.data;
   const inAttesa = numeriCommittente.isLoading ? "…" : "—";
   const quanto = (v: number | null | undefined) => (v == null ? inAttesa : euro(Number(v)));
   // Finché i numeri non ci sono, la riga sotto non deve dire niente: «rendiconti chiusi» accanto a «—» sembrerebbe zero.
@@ -804,7 +804,7 @@ export default function CommittenteDetail() {
   const commesseTesto = elencoLavori.length === 1 ? tr("1 commessa") : tr("{n} commesse", { n: elencoLavori.length });
   const numeri: Array<NumeroScheda & { icon: typeof Euro; iconColor: string }> = vedeImporti ? [
     numeroContratto,
-    { label: tr("Rendicontato"), icon: ClipboardList, iconColor: "text-blue-500", value: quanto(nC?.rendicontato), sub: lavori.isLoading ? undefined : commesseTesto, onClick: () => apriSezione("commesse") },
+    { label: tr("Rendicontato"), icon: ClipboardList, iconColor: "text-blue-500", value: quanto(nC?.rendicontato), sub: nC?.sal_fatturati != null ? `SAL · ${tr("Già fatturato")} ${quanto(nC.sal_fatturati)}` : lavori.isLoading ? undefined : commesseTesto, onClick: () => apriSezione("commesse") },
     {
       label: tr("Da fatturare"), icon: Receipt, iconColor: "text-indigo-500", value: quanto(nC?.da_fatturare),
       sub: sotto(Number(nC?.da_rendicontare ?? 0) > 0 ? tr("+ {importo} da rendicontare", { importo: euro(Number(nC?.da_rendicontare)) }) : tr("rendiconti chiusi")),
@@ -812,7 +812,10 @@ export default function CommittenteDetail() {
     },
     {
       label: tr("Da incassare"), icon: CreditCard, iconColor: Number(nC?.scaduto ?? 0) > 0 ? "text-red-500" : "text-emerald-500", value: quanto(nC?.da_incassare),
-      sub: nC && nC.da_incassare == null ? tr("serve il permesso sulla fatturazione") : sotto(Number(nC?.scaduto ?? 0) > 0 ? tr("di cui {importo} scaduti", { importo: euro(Number(nC?.scaduto)) }) : tr("fatture emesse")),
+      sub: nC && nC.da_incassare == null ? tr("serve il permesso sulla fatturazione") : sotto([
+        Number(nC?.scaduto ?? 0) > 0 && tr("di cui {importo} scaduti", { importo: euro(Number(nC?.scaduto)) }),
+        nC?.incassato != null && `${tr("Incassato")} ${quanto(nC.incassato)}`,
+      ].filter(Boolean).join(" · ") || tr("fatture emesse")),
       tono: Number(nC?.scaduto ?? 0) > 0 ? "rosso" : undefined,
       onClick: () => apriSezione("documenti"),
     },
@@ -1143,6 +1146,8 @@ export default function CommittenteDetail() {
 
       {caricaListino && companyId && id && (
         <CaricaListinoDialog
+          key={companyId + ":" + id}
+          contactId={marketingContactId}
           aperto={caricaListino}
           onChiudi={() => setCaricaListino(false)}
           contratto={contrattoAttivo ? { id: contrattoAttivo.id, nome: contrattoAttivo.nome } : null}

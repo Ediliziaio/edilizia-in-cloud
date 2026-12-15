@@ -1,3 +1,4 @@
+import { useListinoCliente } from "@/hooks/useListinoCliente";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Caricare il listino di un contratto: da un foglio o da un altro contratto.
@@ -34,8 +35,9 @@ const euroListino = new Intl.NumberFormat("it-IT", {style:"currency", currency:"
 const UNITA_ETICHETTA: Record<string, string> = { uomo_giorno: "uomo/giorno", mq: "m²", ml: "m", mc: "m³", corpo: "a corpo" };
 
 export function CaricaListinoDialog({
-  aperto, onChiudi, contratto, companyId, committenteId, altriContratti, esistenti, onContrattoCreato,
+  aperto, onChiudi, contratto, contactId, companyId, committenteId, altriContratti, esistenti, onContrattoCreato,
 }: {
+  contactId?: string | null;
   aperto: boolean;
   onChiudi: () => void;
   /** Null se il committente non ha ancora un contratto: lo creiamo al salvataggio. */
@@ -96,6 +98,8 @@ export function CaricaListinoDialog({
   const buone = useMemo(() => (righe ?? []).filter((r) => !r.problema && !gia.has(r.riga)), [righe, gia]);
 
   const applicabile = buone.some(r => r.scontoPct == null);
+  const { listino } = useListinoCliente(aperto && applicabile ? contactId : null, companyId);
+  const suggerito = listino?.attivo ? percentualeListino(String(listino.sconto_globale_pct)) : null;
   const pct = applicabile && mostraSconto ? percentualeListino(sconto) : 0;
   const conSconti = buone.some(r => (r.scontoPct ?? pct ?? 0) > 0);
 
@@ -235,8 +239,8 @@ export function CaricaListinoDialog({
               {gia.size > 0 && ` · ${t("{size} già in listino", { size: gia.size })}`}
               {applicabile && !mostraSconto && (
                 <button type="button" className="ml-2 text-xs font-medium text-primary hover:underline"
-                  disabled={carica.isPending} onClick={() => setMostraSconto(true)}>
-                  + {t("Sconto")}
+                  disabled={carica.isPending} onClick={() => { setSconto(suggerito ? String(suggerito).replace(".", ",") : ""); setMostraSconto(true); }}>
+                  {suggerito ? t("Applica sconto") + " " + String(suggerito).replace(".", ",") + "%" : "+ " + t("Sconto")}
                 </button>
               )}
             </p>

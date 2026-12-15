@@ -16,6 +16,7 @@
  *
  * Fase 5 del Modulo Appaltatori (28/10/2026) — vedi docs/piano-commessa-appalto.md.
  */
+import { anteprimaPeriodo, type RigaPeriodo } from "@/lib/rendiconti/anteprimaPeriodo";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -130,6 +131,31 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
   );
 
   const [form, setForm] = useState<{ dal: string; al: string; soloQuesta: boolean; note: string } | null>(null);
+  const ordineAnteprima = form?.soloQuesta ? orderId : null;
+  const periodoValido = !!form?.dal && !!form.al && form.dal <= form.al;
+  const anteprima = useQuery({
+    queryKey: ["appalto-rendiconto", "anteprima", committenteId, ordineAnteprima, form?.dal, form?.al],
+    enabled: periodoValido && vedeImporti && puoModificare && !!committenteId,
+    queryFn: async ({signal}) => {
+      if (!form) throw new Error("Periodo mancante");
+      const righe: RigaPeriodo[] = [];
+      for (let da = 0; ; ) {
+        let q = supabase.from("appalto_rendiconto_righe_visibili")
+          .select("id,stato,sal_id,importo,categoria,orders!inner(customer_id,deleted_at)")
+          .eq("orders.customer_id", committenteId).is("orders.deleted_at", null)
+          .in("stato", ["bozza", "confermata"]).is("sal_id", null)
+          .gte("data", form.dal).lte("data", form.al).order("id");
+        if (ordineAnteprima) q = q.eq("order_id", ordineAnteprima);
+        const {data,error} = await q.range(da,da+499).abortSignal(signal);
+        if (error) throw error;
+        if (!data?.length) break;
+        righe.push(...data as unknown as RigaPeriodo[]);
+        if (data.length < 500) break;
+        da += data.length;
+      }
+      return anteprimaPeriodo(righe);
+    },
+  });
   const [daAnnullare, setDaAnnullare] = useState<Sal | null>(null);
   const [daMandare, setDaMandare] = useState<Sal | null>(null);
   const [daAccettare, setDaAccettare] = useState<Sal | null>(null);
@@ -432,7 +458,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
       action={puoModificare ? (
         <Button size="sm" variant="outline"
           onClick={() => setForm({ dal: proposto.dal, al: proposto.al, soloQuesta: !cumulativo && !!orderId, note: "" })}>
-          <Plus className="mr-1.5 h-3.5 w-3.5" /> {t("Componi")}
+          <Plus className="mr-1.5 h-3.5 w-3.5" /> {t("Prepara")} {t("Rendiconto").toLocaleLowerCase()}
         </Button>
       ) : undefined}
     >
@@ -648,6 +674,21 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                   <Switch checked={form.soloQuesta} onCheckedChange={(v) => setForm({ ...form, soloQuesta: v })} />
                 </div>
               )}
+              <div role="status" className="space-y-1 rounded-lg bg-muted/50 p-3 text-sm">
+                {!periodoValido ? t("Verifica i dati prima di salvare.") :
+                  anteprima.isFetching ? t("Caricamento…") :
+                  anteprima.isError ? <button type="button" className="underline" onClick={() => void anteprima.refetch()}>{t("Controllo non riuscito")} · {t("Riprova")}</button> :
+                  anteprima.data && <>
+                    <div className="flex justify-between font-semibold">
+                      <span>{t("Anteprima")} · {t("Confermate")} {anteprima.data.confermate}</span>
+                      <span>{euro(anteprima.data.importo, true)}</span>
+                    </div>
+                    {anteprima.data.categorie.map(c => <div key={c.categoria} className="flex justify-between text-xs text-muted-foreground">
+                      <span className="capitalize">{c.categoria}</span><span>{euro(c.importo, true)}</span>
+                    </div>)}
+                    {anteprima.data.bozze > 0 && <p className="text-amber-700">{t("In bozza")} · {anteprima.data.bozze}</p>}
+                  </>}
+              </div>
               <div>
                 <Label htmlFor="s-note">{t("Note per il committente")}</Label>
                 <Textarea id="s-note" rows={2} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
@@ -656,7 +697,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setForm(null)}>{t("Annulla")}</Button>
-            <Button disabled={!form?.dal || !form?.al || componi.isPending} onClick={() => form && componi.mutate(form)}>
+            <Button disabled={!periodoValido || anteprima.isFetching || anteprima.isError || !anteprima.data?.confermate || componi.isPending} onClick={() => form && componi.mutate(form)}>
               {componi.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
               {t("Componi")}
             </Button>

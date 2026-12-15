@@ -135,6 +135,7 @@ export interface VoceListinoCommittente {
   fonte: FonteRiga | string;
   tipo?: string | null;
   collegata: boolean;
+  maggiorazione_straordinario_pct?: number;
 }
 
 export interface DettaglioRendiconto {
@@ -415,8 +416,15 @@ export function unisciVoci<G extends { tariffa_id?: string }>(committente: VoceL
 export const puoCopiare = (stato: StatoRendiconto, nRighe: number) => stato === "bozza" && nRighe === 0;
 
 /** Unità scritta nella riga ≠ unità della voce scelta (ora ≠ giornata, mq ≠ pz): la quantità va riscritta. */
+// Stesse equivalenze di private.unita_normale per le ore del rendiconto.
+const unitaLavoro = (s: string) => {
+  const u = s.trim().toLowerCase();
+  if (u === "h" || u === "ore") return "ora";
+  return u === "uomo_giorno" ? "giornata" : u;
+};
+
 export const avvisoUnitaVoce = (unitaRiga: string, unitaVoce: string | null | undefined) =>
-  !!unitaVoce && unitaRiga.trim().toLowerCase() !== unitaVoce.trim().toLowerCase();
+  !!unitaVoce && unitaLavoro(unitaRiga) !== unitaLavoro(unitaVoce);
 
 export const ETICHETTA_FONTE: Record<FonteRiga, string> = {
   cantiere: "prezzo di cantiere",
@@ -455,21 +463,50 @@ export interface VociPredefinite {
 export const vociPredefinite = (orderId: string, data: string) =>
   chiama<VociPredefinite | null>("rendiconto_voci_predefinite", { p_order_id: orderId, p_data: data });
 
-const numeroIt = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
+/** Per le commesse appena create può mancare la voce ore. Usa solo il prezzo
+ * di vendita per il giorno scelto, mai il costo interno del dipendente. */
+export async function tariffaOreIniziale(orderId: string, data: string): Promise<VocePredefinita | null> {
+  const contratto = await chiama<VoceListinoCommittente[]>("rendiconto_listino_committente",
+    { p_order_id: orderId, p_data: data, p_testo: "", p_limite: 100 });
+  if (!Array.isArray(contratto) || contratto.length >= 100) return null;
+  const perOperai = (v: { descrizione?: string }) => !/sub[ -]?appalt|ditta esterna|conto terzi|squadra esterna/i.test(v.descrizione ?? "");
+  const ore = contratto.filter(v => v.tipo === "manodopera" && perOperai(v));
+  if (ore.length) {
+    // Più nominativi possono condividere la stessa voce. Non associare mai
+    // il nome del primo operaio alle ore di tutti gli altri.
+    const comuni = ore.filter(v => /^(ore (in )?economia operai|manodopera|ore operai)$/i.test(v.descrizione?.trim() ?? ""));
+    const v = ore.length === 1 ? ore[0] : comuni.length === 1 ? comuni[0] : null;
+    if (!v || (ore.length > 1 && (!v.tariffa_id || !ore.every(x =>
+      x.tariffa_id === v.tariffa_id && x.prezzo === v.prezzo && x.fonte === v.fonte &&
+      x.maggiorazione_straordinario_pct === v.maggiorazione_straordinario_pct &&
+      x.unita?.trim() && !avvisoUnitaVoce("ora", x.unita))))) return null;
+    if (!v.appalto_tariffa_id || !v.unita?.trim() || avvisoUnitaVoce("ora", v.unita) || v.prezzo == null || v.prezzo <= 0) return null;
+    return { listino_voce_id: v.tariffa_id ?? null, appalto_tariffa_id: v.appalto_tariffa_id,
+      unita: v.unita, prezzo: v.prezzo, fonte: v.fonte === "cantiere" ? "cantiere" : "committente" };
+  }
+  const generale = await chiama<Array<{ categoria: string; descrizione?: string; tariffa_id: string; unita: string; prezzo: number | null; fonte: FonteRiga; abbinamento_ambiguo?: boolean; unita_diverse?: boolean }>>(
+    "commessa_listino_cerca", { p_order_id: orderId, p_data: data, p_testo: "manodopera", p_limite: 100 });
+  if (!Array.isArray(generale) || generale.length >= 100) return null;
+  const voci = generale.filter(v => v.categoria === "manodopera" && v.tariffa_id && perOperai(v));
+  const v = voci[0];
+  return voci.length === 1 && !v.abbinamento_ambiguo && !v.unita_diverse && v.unita?.trim() && !avvisoUnitaVoce("ora", v.unita) && v.prezzo != null && v.prezzo > 0
+    ? { listino_voce_id: v.tariffa_id, unita: v.unita, prezzo: v.prezzo, fonte: v.fonte } : null;
+}
 
-// Le stesse grafie di `private.unita_a_tempo`: un listino scrive «h», «ore», «gg».
-const UNITA_ORE = new Set(["ora", "ore", "h", "hh", "nore", "nr ore", "ora/e", "oreuomo", "ore uomo", "h uomo"]);
-const UNITA_GIORNATE = new Set(["giornata", "giornate", "giorno", "giorni", "gg", "g", "uomo_giorno", "uomo/giorno", "uomogiorno", "ug"]);
+const numeroIt = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
 
 /**
  * Le ore digitate nella quantità dell'unità della voce, come fa il database (`private.quantita_per_unita`):
  * giornata e uomo_giorno 0,5 fino a 4 h, 1 oltre; ora = le ore; altre unità 1 da controllare.
  */
+const UNITA_ORE = new Set(["ora", "ore", "h", "hh", "nore", "nr ore", "ora/e", "oreuomo", "ore uomo", "h uomo"]);
+const UNITA_GIORNATE = new Set(["giornata", "giornate", "giorno", "giorni", "gg", "g", "uomo_giorno", "uomo/giorno", "uomogiorno", "ug"]);
+
 export function oreInUnitaVoce(ore: number, unita: string | null | undefined): { unita: string; quantita: number; avviso: string | null } {
   const u = (unita || "ora").trim();
   const chiave = u.toLowerCase().replace(/\./g, "").trim();
-  if (UNITA_ORE.has(chiave)) return { unita: u, quantita: ore, avviso: null };
-  if (UNITA_GIORNATE.has(chiave)) {
+  if (UNITA_ORE.has(chiave) || unitaLavoro(u) === "ora") return { unita: "ora", quantita: ore, avviso: null };
+  if (UNITA_GIORNATE.has(chiave) || unitaLavoro(u) === "giornata") {
     const quantita = ore <= 4 ? 0.5 : 1;
     return { unita: u, quantita, avviso: `Nel listino è a ${u}: ${numeroIt(ore)} h = ${numeroIt(quantita)}` };
   }
@@ -477,12 +514,13 @@ export function oreInUnitaVoce(ore: number, unita: string | null | undefined): {
 }
 
 /** I campi di una riga nuova (persona, ditta o mezzo) presi dalla voce predefinita; senza voce resta «ora». */
-export function campiDaPredefinita(v: VocePredefinita | null | undefined, ore = 8): Pick<RigaRendiconto, "unita" | "quantita" | "listino_voce_id" | "prezzo_unitario" | "prezzo_fonte" | "avviso_unita"> {
-  if (!v?.listino_voce_id) return { unita: "ora", quantita: ore, listino_voce_id: null, prezzo_unitario: null, prezzo_fonte: "mancante", avviso_unita: null };
+export function campiDaPredefinita(v: VocePredefinita | null | undefined, ore = 8): Pick<RigaRendiconto, "unita" | "quantita" | "listino_voce_id" | "prezzo_unitario" | "prezzo_fonte" | "avviso_unita"> & { appalto_tariffa_id?: string } {
+  if (!v?.listino_voce_id && !v?.appalto_tariffa_id) return { unita: "ora", quantita: ore, listino_voce_id: null, prezzo_unitario: null, prezzo_fonte: "mancante", avviso_unita: null };
   const c = oreInUnitaVoce(ore, v.unita);
   const diverse = v.unita_diverse && v.unita_generale && v.unita
     ? `Il committente la prezza a ${v.unita}, il listino generale a ${v.unita_generale}: scrivi la quantità in ${v.unita}.` : null;
   return {
+    ...(v.appalto_tariffa_id ? { appalto_tariffa_id: v.appalto_tariffa_id } : {}),
     unita: c.unita, quantita: c.quantita, listino_voce_id: v.listino_voce_id, prezzo_unitario: v.prezzo ?? null,
     prezzo_fonte: v.prezzo == null ? "mancante" : (v.fonte ?? null), avviso_unita: [c.avviso, diverse].filter(Boolean).join(" · ") || null,
   };

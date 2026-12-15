@@ -46,6 +46,7 @@
  *   { error: "rbac_denied", reason: "...", message: "..." } 403
  */
 
+import { selezionaRicordi } from "../_shared/memorySelection.ts";
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
@@ -401,11 +402,11 @@ serve(async (req: Request) => {
         p_company_id: companyId,
         p_persona_key: personaKey,
         p_user_id: userId,
-        p_limit: 5,
+        p_limit: 20,
       });
-      const memoryRows = (pmem ?? []) as Array<{
+      const memoryRows = selezionaRicordi((pmem ?? []) as Array<{
         id: string; memory_type: string; content: string; hits_count: number; source: string;
-      }>;
+      }>, userMessage);
       personaMemoryCount = memoryRows.length;
 
       if (memoryRows.length > 0) {

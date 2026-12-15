@@ -445,3 +445,69 @@ it("dopo un salvataggio riuscito riprova solo la lettura del documento", async (
   expect(await screen.findByLabelText("Lavori del giorno")).toBeVisible();
   expect(m.rpc.mock.calls.filter(([name]) => name === "rendiconto_giornaliero_salva")).toHaveLength(1);
 });
+
+it("ricontrolla il periodo e crea solo per le date verificate", async () => {
+  m.rpc.mockImplementation(async (_f:string, a:{p_prova:boolean}) => ({
+    data:{prova:a.p_prova,giorni:1,da_creare:1,da_aggiornare:0,gia_fatti:0,creati:a.p_prova?[]:["nuovo"]},error:null
+  }));
+  draw();
+  fireEvent.click(await screen.findByRole("button",{name:/Crea dai rapportini/}));
+  fireEvent.change(await screen.findByLabelText("Dal"),{target:{value:"2026-02-01"}});
+  fireEvent.change(screen.getByLabelText("Al"),{target:{value:"2026-01-31"}});
+  expect(screen.getByRole("button",{name:"Ricalcola"})).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Al"),{target:{value:"2026-02-28"}});
+  fireEvent.click(screen.getByRole("button",{name:"Ricalcola"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Crea"}));
+  for (const p_prova of [true,false]) await waitFor(()=>expect(m.rpc).toHaveBeenCalledWith("rendiconti_giornalieri_da_rapportini",{p_order_id:"o",p_dal:"2026-02-01",p_al:"2026-02-28",p_prova}));
+});
+
+it("commessa appena creata con tariffa solo del committente, conserva il riferimento al salvataggio", async () => {
+  m.rpc.mockImplementation(async (f: string) => ({
+    data: f === "rendiconto_voci_predefinite" ? { manodopera: null }
+      : f === "rendiconto_listino_committente" ? [{ tipo: "manodopera", appalto_tariffa_id: "at1", tariffa_id: null, prezzo: 32, unita: "ora", fonte: "committente" }]
+      : f === "rendiconto_giornaliero_del_giorno" ? { id: "g1", numero: 3, stato: "bozza", aggiunti: 0, rapportini: 0, nuovi: 0 } : "g1", error: null,
+  }));
+  draw();
+  fireEvent.click(await screen.findByRole("button", { name: /Rendiconto lavori/ }));
+  fireEvent.change(await screen.findByLabelText("Giorno"), { target: { value: "2026-11-20" } });
+  fireEvent.click(screen.getByRole("button", { name: "Apri" }));
+  const persona = await screen.findByRole("combobox", { name: "Aggiungi persona" });
+  await waitFor(() => expect(persona).toBeEnabled());
+  fireEvent.keyDown(persona, { key: "ArrowDown" });
+  fireEvent.click(await screen.findByRole("option", { name: "Mario Rossi" }));
+  expect(screen.getByLabelText("Prezzo")).toHaveValue("32");
+  fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+  await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("rendiconto_giornaliero_salva", {
+    p: expect.objectContaining({ righe: [expect.objectContaining({ appalto_tariffa_id: "at1", employee_id: "e1", quantita: 8 })] }),
+  }));
+});
+
+it("non indovina la tariffa tra più prezzi di manodopera", async () => {
+  const { tariffaOreIniziale } = await import("@/lib/rendiconti/rendicontiGiornalieri");
+  m.rpc.mockResolvedValueOnce({ data: [25, 32].map(prezzo => ({ tipo: "manodopera", prezzo, appalto_tariffa_id: String(prezzo) })) });
+  expect(await tariffaOreIniziale("o", "2026-12-01")).toBeNull();
+  expect(m.rpc).toHaveBeenCalledTimes(1);
+});
+
+it.each([32, 35])("distingue la tariffa degli operai a %i dalle cinque tariffe di ditte esterne", async prezzo => {
+  const { tariffaOreIniziale } = await import("@/lib/rendiconti/rendicontiGiornalieri");
+  const voci = [35, 0, 35, 35, 35].map((p, i) => ({ descrizione: "Ore in economia subappaltatore - " + i,
+    categoria: "manodopera", unita: "h", prezzo: p, tariffa_id: String(i) }));
+  const operaio = { ...voci[0], descrizione: "Ore in economia operai", tariffa_id: "operaio", prezzo, fonte: prezzo === 32 ? "committente" : "generale" };
+  m.rpc.mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({ data: [...voci, operaio] });
+  expect(await tariffaOreIniziale("o", "2026-12-01")).toMatchObject({ listino_voce_id: "operaio", prezzo, fonte: operaio.fonte });
+  for (const extra of [{ abbinamento_ambiguo: true }, { unita: "giornata" }, { prezzo: 0 }]) {
+    m.rpc.mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({ data: [{ ...operaio, ...extra }] });
+    expect(await tariffaOreIniziale("o", "2026-12-01")).toBeNull();
+  }
+});
+
+it("quattordici nominativi e una tariffa comune, si ferma se un prezzo diverge", async () => {
+  const { tariffaOreIniziale } = await import("@/lib/rendiconti/rendicontiGiornalieri");
+  const voci = Array.from({ length: 15 }, (_, i) => ({ tipo: "manodopera", unita: "ora", tariffa_id: "ore",
+    appalto_tariffa_id: String(i), descrizione: i === 14 ? "Ore economia operai" : "Persona " + i, prezzo: 32, fonte: "committente" }));
+  m.rpc.mockResolvedValueOnce({ data: voci });
+  expect(await tariffaOreIniziale("o", "2026-12-01")).toMatchObject({ appalto_tariffa_id: "14", prezzo: 32 });
+  m.rpc.mockResolvedValueOnce({ data: [{ ...voci[0], prezzo: 33 }, ...voci.slice(1)] });
+  expect(await tariffaOreIniziale("o", "2026-12-01")).toBeNull();
+});

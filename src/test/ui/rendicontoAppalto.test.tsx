@@ -163,3 +163,15 @@ it("un costo non numerico resta visibile e blocca il salvataggio, mentre lo zero
   expect(costo).toHaveValue("0,00");
   expect(screen.queryByText(/Il costo deve essere un numero/)).not.toBeInTheDocument();
 });
+
+it("avvisa se una singola lavorazione è in perdita anche quando il totale è positivo", () => {
+  m.righe = [riga({costo_interno: 350, margine: -30}), riga({id:"altra", costo_interno: 100, margine: 220})];
+  draw();
+  expect(screen.getByText("Margine negativo (1)")).toBeVisible();
+});
+it("senza permesso margini non rivela la perdita", () => {
+  m.margini = false;
+  m.righe = [riga({costo_interno: 350, margine: -30})];
+  draw();
+  expect(screen.queryByText(/Margine negativo/)).toBeNull();
+});

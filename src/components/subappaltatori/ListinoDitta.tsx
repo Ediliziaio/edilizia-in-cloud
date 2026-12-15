@@ -27,7 +27,7 @@ import { costoTariffa, unitaTariffa } from "@/lib/listino/costoTariffa";
 import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 import { parseAssignmentAmount } from "@/lib/orders/assignmentAmounts";
 import { vociListinoPerDitta } from "@/lib/orders/costoDitta";
-import { conPrezzoAtteso, prezziPerVoce, righeDaSalvare, scartoDalCosto, type PrezzoDitta } from "@/lib/subappaltatori/listinoDitta";
+import { variazioniListino, conPrezzoAtteso, prezziPerVoce, righeDaSalvare, scartoDalCosto, type PrezzoDitta } from "@/lib/subappaltatori/listinoDitta";
 import { oggiInItalia } from "../../../shared/silvio-commessa/date.ts";
 import { ImportaListinoDittaDialog } from "./ImportaListinoDittaDialog";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -94,6 +94,9 @@ function EditorDitta({ companyId, anagraficaId, nomeDitta, consultazione }: Para
     },
   });
 
+  const [variazione, setVariazione] = useState("");
+  const [tipoVariazione, setTipoVariazione] = useState("");
+  const [daCosto, setDaCosto] = useState(false);
   const [base, setBase] = useState<PrezzoDitta[] | null>(null);
   const [modifiche, setModifiche] = useState<Record<string, string>>({});
   const [validoDal, setValidoDal] = useState(oggi);
@@ -119,6 +122,9 @@ function EditorDitta({ companyId, anagraficaId, nomeDitta, consultazione }: Para
         || Number(!!perVoce.get(b.id)?.principale) - Number(!!perVoce.get(a.id)?.principale)
         || a.nome.localeCompare(b.nome, "it"));
   }, [dati.data, cerca, soloConPrezzo, perVoce, modifiche]);
+
+  const proposta = useMemo(() => variazioniListino(visibili, perVoce, tipoVariazione, variazione, daCosto),
+    [visibili, perVoce, tipoVariazione, variazione, daCosto]);
 
   const salva = useMutation({
     mutationFn: async () => {
@@ -176,11 +182,44 @@ function EditorDitta({ companyId, anagraficaId, nomeDitta, consultazione }: Para
         )}
       </div>
 
+      {puoScrivere && conPrezzo > 0 && !Object.keys(modifiche).length && (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-primary">{tr("Aggiorna i prezzi")}</summary>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <select className="rounded border bg-background p-2" aria-label={tr("Categoria")} value={tipoVariazione} onChange={e => setTipoVariazione(e.target.value)}>
+              <option value="">{tr("Tutte le categorie")}</option>
+              {Array.from(new Set(voci.map(v=>v.tipo))).filter(Boolean).map(tipo=><option key={tipo} value={tipo}>{tipo}</option>)}
+            </select>
+            <label className="flex items-center gap-1">
+              {daCosto ? tr("Ricarico %") : tr("Variazione") + " %"}
+              <Input value={variazione} className="w-24" placeholder={daCosto ? "10" : "+5 / -10"} onChange={e => setVariazione(e.target.value)} />
+            </label>
+            <label className="flex items-center gap-1"><input type="checkbox" checked={daCosto} onChange={e => setDaCosto(e.target.checked)} />{tr("Costo aziendale")}</label>
+            <Button type="button" size="sm" disabled={!proposta.length || salva.isPending} onClick={()=>{
+              setBase(dati.data?.prezzi ?? []);
+              setModifiche(Object.fromEntries(proposta.map(r=>[r.id,prezzoInCasella(r.nuovo)])));
+              setVariazione(""); setTipoVariazione(""); setDaCosto(false);
+            }}>{tr("Applica")} ({proposta.length})</Button>
+          </div>
+          {proposta.length > 0 && <ul className="mt-2 max-h-44 overflow-y-auto rounded border p-2 text-xs">
+            {proposta.map(r => <li className="flex justify-between gap-2 py-1" key={r.id}>
+              <span>{r.nome}</span><span className="whitespace-nowrap tabular-nums">{prezzoInCasella(r.attuale)} → {prezzoInCasella(r.nuovo)} €</span>
+            </li>)}
+          </ul>}
+        </details>
+      )}
+
       {storiaAperta && storia.length > 0 && (
         <ul className="space-y-1 rounded-md border bg-muted/30 p-2 text-xs">
           {storia.map(({ voce, p }) => (
             <li key={p.id} className="flex flex-wrap justify-between gap-2">
               <span className="min-w-0 truncate">{voce.nome}{p.nome && !p.nome.startsWith(nomeDitta) ? ` · ${p.nome}` : ""}</span>
+              {puoScrivere && !salva.isPending && p.valid_to && p.valid_to < validoDal && modifiche[voce.id] == null && (
+                <button type="button" className="text-primary underline" onClick={()=>{
+                  setBase(base ?? dati.data?.prezzi ?? []);
+                  setModifiche(m=>({...m,[voce.id]:prezzoInCasella(p.costo)}));
+                }}>{tr("Ripristina")}</button>
+              )}
               <span className="tabular-nums text-muted-foreground">{formatCurrency(p.costo)}/{unitaBreve(voce.unita)} {p.valid_to ? tr("· dal {valid_from} al {valid_to}", { valid_from: String(data(p.valid_from) ?? ""), valid_to: String(data(p.valid_to) ?? "") }) : tr("· dal {valid_from}", { valid_from: String(data(p.valid_from) ?? "") })}</span>
             </li>
           ))}

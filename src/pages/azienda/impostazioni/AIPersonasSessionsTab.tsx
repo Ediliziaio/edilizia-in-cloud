@@ -21,10 +21,11 @@
  *   6. Continua chat → autoresume sessione via ?tab=chat&sessionId=
  *   7. Esporta Markdown
  */
-import { useMemo, useState, useEffect, useRef, useCallback } from "react";
+import { createElement, useMemo, useState, useEffect, useRef, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { preferenzaRipetuta } from "../../../../supabase/functions/_shared/memorySelection";
 import { useAuth } from "@/contexts/AuthContext";
 import { useDebounce } from "@/hooks/useDebounce";
 import { isDemoCompanyId } from "@/lib/constants/demoCompany";
@@ -230,6 +231,7 @@ interface PersonaLite {
 }
 
 interface StatsRow {
+  parziale?: boolean;
   sessions_count: number;
   messages_count: number;
   total_cost_eur: number;
@@ -253,10 +255,12 @@ const TYPE_LABEL: Record<MemoryType, string> = {
 export default function AIPersonasSessionsTab() {
   const t = useT();
   const qc = useQueryClient();
-  const { effectiveCompany, user } = useAuth();
+  const { effectiveCompany, user, role } = useAuth();
+  const puoCondividere = role === "company_admin" || role === "super_admin";
   const [, setSearchParams] = useSearchParams();
 
   // ── Filter state ──────────────────────────────────────────────────────────
+  const [avvio] = useState(Date.now);
   const [filterPersona, setFilterPersona] = useState<string>("all");
   const [filterPeriod, setFilterPeriod] = useState<PeriodKey>("30d");
   const [showArchived, setShowArchived] = useState(false);
@@ -272,6 +276,7 @@ export default function AIPersonasSessionsTab() {
 
   // ── Promote state (memoria) ───────────────────────────────────────────────
   const [promoteState, setPromoteState] = useState<{
+    condividi?: boolean;
     sessionId: string;
     personaKey: string;
     sourceMessageId: string | null;
@@ -328,14 +333,15 @@ export default function AIPersonasSessionsTab() {
   // PERF: staleTime 30s -> evita refetch costosi su tab switch / window focus.
   // Le stats vengono comunque invalidate da archiveMut/bulkArchiveMut.onSuccess.
   const { data: stats, isLoading: statsLoading, error: statsError } = useQuery({
-    queryKey: ["ai-persona-sessions-stats", user?.id, filterPersona, filterPeriod, showArchived],
-    enabled: !!user?.id,
+    queryKey: ["ai-persona-sessions-stats", user?.id, effectiveCompany?.id, filterPersona, filterPeriod, showArchived],
+    enabled: !!user?.id && !!effectiveCompany?.id,
     retry: false, // se RPC mancante, no retry inutili
     staleTime: 30_000,
     queryFn: async (): Promise<StatsRow> => {
       // Tentativo RPC (path ottimale)
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const rpcResult = await (supabase as any).rpc("ai_persona_sessions_stats", {
+        p_company_id: effectiveCompany?.id,
         p_persona_key: filterPersona === "all" ? null : filterPersona,
         p_period_days: periodToDays(filterPeriod),
         p_include_archived: showArchived,
@@ -360,6 +366,7 @@ export default function AIPersonasSessionsTab() {
         .select("persona_key, message_count, total_cost_billed_eur")
         // Solo QUESTA azienda (il super admin le vedeva tutte).
         .eq("company_id" as never, effectiveCompany?.id as never)
+        .eq("user_id" as never, user?.id as never)
         .limit(500);
       if (filterPersona !== "all") q = q.eq("persona_key", filterPersona);
       if (!showArchived) q = q.eq("archived", false);
@@ -383,6 +390,7 @@ export default function AIPersonasSessionsTab() {
       let topCount = 0;
       byPersona.forEach((c, k) => { if (c > topCount) { topCount = c; topKey = k; } });
       return {
+        parziale: list.length === 500,
         sessions_count: list.length,
         messages_count: messages,
         total_cost_eur: cost,
@@ -394,8 +402,8 @@ export default function AIPersonasSessionsTab() {
 
   // ── Paginated sessions (infinite scroll) ──────────────────────────────────
   const sessionsQ = useInfiniteQuery({
-    queryKey: ["ai-persona-sessions-paginated", user?.id, filterPersona, filterPeriod, showArchived, debouncedSearch],
-    enabled: !!user?.id,
+    queryKey: ["ai-persona-sessions-paginated", user?.id, effectiveCompany?.id, filterPersona, filterPeriod, showArchived, debouncedSearch],
+    enabled: !!user?.id && !!effectiveCompany?.id,
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
       const from = (pageParam as number) * PAGE_SIZE;
@@ -406,6 +414,7 @@ export default function AIPersonasSessionsTab() {
         .select("id, persona_key, title, message_count, total_cost_billed_eur, total_tokens_in, total_tokens_out, last_message_at, archived, created_at")
         // Solo QUESTA azienda (il super admin le vedeva tutte).
         .eq("company_id" as never, effectiveCompany?.id as never)
+        .eq("user_id" as never, user?.id as never)
         .order("last_message_at", { ascending: false })
         .range(from, to);
 
@@ -463,7 +472,7 @@ export default function AIPersonasSessionsTab() {
     return personasForSessions
       .map((persona, index) => {
         const personaMemories = memoriesByPersona.get(persona.persona_key) ?? [];
-        const createdAt = new Date(Date.now() - (index + 1) * 23 * 60 * 60 * 1000).toISOString();
+        const createdAt = new Date(avvio - (index + 1) * 23 * 60 * 60 * 1000).toISOString();
         const session: SessionRow = {
           id: `demo-session-${persona.persona_key}`,
           persona_key: persona.persona_key,
@@ -492,6 +501,7 @@ export default function AIPersonasSessionsTab() {
       });
   }, [
     allSessions.length,
+    avvio,
     debouncedSearch,
     filterPeriod,
     filterPersona,
@@ -533,18 +543,21 @@ export default function AIPersonasSessionsTab() {
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   // ── Reset selezione quando filtri cambiano ────────────────────────────────
-  useEffect(() => {
+  const contesto = JSON.stringify([filterPersona, filterPeriod, showArchived, debouncedSearch, sessionQualityFilter]);
+  const [ultimoContesto, cambiaContesto] = useState(contesto);
+  if (ultimoContesto !== contesto) {
+    cambiaContesto(contesto);
     setSelectedIds(new Set());
-  }, [filterPersona, filterPeriod, showArchived, debouncedSearch, sessionQualityFilter]);
+  }
 
   // ── Open session messages (lazy on drawer open) ───────────────────────────
   // PERF: i messaggi sono IMMUTABILI dopo creazione -> staleTime Infinity.
   // Riaprire il drawer non rifa fetch. Memoria sotto controllo perche gcTime
   // default (5min) ripulisce le sessioni non aperte da tempo.
   const { data: openMessages = [], isLoading: messagesLoading } = useQuery({
-    queryKey: ["ai-persona-session-messages", openSessionId],
+    queryKey: ["ai-persona-session-messages", effectiveCompany?.id, user?.id, openSessionId],
     enabled: !!openSessionId && !openSessionId.startsWith("demo-session-"),
-    staleTime: Infinity,
+    staleTime: 30000,
     queryFn: async (): Promise<MessageRow[]> => {
       const { data, error } = await supabase
         .from("ai_persona_messages")
@@ -619,18 +632,27 @@ export default function AIPersonasSessionsTab() {
   }, [knownPersonaKeys, openSession, personaByKey]);
 
   const messagesForOpenSession = isDemoSession(openSession) ? demoOpenMessages : openMessages;
+  const suggerimento = useMemo(() => preferenzaRipetuta(messagesForOpenSession), [messagesForOpenSession]);
+  const [ignorata, ignora] = useState<string | null>(null);
   const messagesAreLoading = isDemoSession(openSession) ? false : messagesLoading;
 
   // ── Mutations ─────────────────────────────────────────────────────────────
 
+  const aggiornaArchivio = async (ids: string[], archived: boolean) => {
+    if (!user?.id || !effectiveCompany?.id || !ids.length) throw new Error(t("Sessione non disponibile"));
+    const { data, error } = await supabase.from("ai_persona_sessions")
+      .update({ archived, updated_at: new Date().toISOString() })
+      .eq("company_id", effectiveCompany.id)
+      .eq("user_id", user.id)
+      .in("id", ids)
+      .select("id");
+    if (error) throw error;
+    if (!data?.length) throw new Error(t("Nessuna sessione aggiornata"));
+    return data.length;
+  };
+
   const archiveMut = useMutation({
-    mutationFn: async ({ id, archived }: { id: string; archived: boolean }) => {
-      const { error } = await supabase
-        .from("ai_persona_sessions")
-        .update({ archived })
-        .eq("id", id);
-      if (error) throw error;
-    },
+    mutationFn: ({ id, archived }: { id: string; archived: boolean }) => aggiornaArchivio([id], archived),
     onSuccess: (_d, vars) => {
       toast.success(vars.archived ? t("Sessione archiviata") : t("Sessione riattivata"));
       void qc.invalidateQueries({ queryKey: ["ai-persona-sessions-paginated"] });
@@ -641,24 +663,7 @@ export default function AIPersonasSessionsTab() {
   });
 
   const bulkArchiveMut = useMutation({
-    mutationFn: async ({ ids, archived }: { ids: string[]; archived: boolean }) => {
-      // Path 1: RPC bulk (1 UPDATE, ottimale)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const rpcResult = await (supabase as any).rpc("ai_persona_sessions_bulk_archive", {
-        p_session_ids: ids,
-        p_archived: archived,
-      });
-      if (!rpcResult.error) return Number(rpcResult.data ?? ids.length);
-
-      // Path 2: fallback su UPDATE diretto con .in("id", ids) — la RLS owner
-      // garantisce comunque che si tocchino solo le proprie sessioni.
-      const { error } = await supabase
-        .from("ai_persona_sessions")
-        .update({ archived })
-        .in("id", ids);
-      if (error) throw error;
-      return ids.length;
-    },
+    mutationFn: ({ ids, archived }: { ids: string[]; archived: boolean }) => aggiornaArchivio(ids, archived),
     onSuccess: (count, vars) => {
       toast.success(
         vars.archived
@@ -675,16 +680,19 @@ export default function AIPersonasSessionsTab() {
 
   const promoteMut = useMutation({
     mutationFn: async (input: {
+      condividi?: boolean;
       personaKey: string;
       memoryType: MemoryType;
       content: string;
       sessionId: string;
     }) => {
       if (!effectiveCompany?.id) throw new Error("no_company");
+      if (!user?.id || !openSession || openSession.id !== input.sessionId || isDemoSession(openSession) ||
+        (input.condividi && !puoCondividere)) throw new Error("Sessione non disponibile");
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any).rpc("record_persona_memory", {
         p_company_id: effectiveCompany.id,
-        p_user_id: user?.id ?? null,
+        p_user_id: input.condividi ? null : user.id,
         p_persona_key: input.personaKey,
         p_memory_type: input.memoryType,
         p_content: input.content.trim(),
@@ -696,8 +704,9 @@ export default function AIPersonasSessionsTab() {
     },
     onSuccess: () => {
       toast.success(t("Promosso a memoria persistente"), {
-        description: t("La persona AI lo ricorderà nelle prossime conversazioni."),
+        description: t("L’assistente potrà richiamarlo quando pertinente."),
       });
+      if (openSession) ignora(openSession.id);
       setPromoteState(null);
       setSelectionPopover(null);
       void qc.invalidateQueries({ queryKey: ["ai-persona-memory"] });
@@ -738,7 +747,7 @@ export default function AIPersonasSessionsTab() {
       toast.info(t("Sessione demo"), { description: t("Apro la persona in chat reale: la demo non viene salvata.") });
     }
     setOpenSessionId(null);
-  }, [setSearchParams]);
+  }, [setSearchParams, t]);
 
   const handleExport = useCallback((s: SessionRow) => {
     const messages = isDemoSession(s) ? demoOpenMessages : openMessages;
@@ -748,7 +757,7 @@ export default function AIPersonasSessionsTab() {
     }
     const persona = personaByKey.get(s.persona_key) ?? null;
     downloadMarkdown(s, messages, persona);
-  }, [demoOpenMessages, openMessages, personaByKey]);
+  }, [demoOpenMessages, openMessages, personaByKey, t]);
 
   const handlePromoteFull = useCallback((msg: MessageRow, session: SessionRow) => {
     setPromoteState({
@@ -778,10 +787,7 @@ export default function AIPersonasSessionsTab() {
   // (Shift+Arrow) aggiungiamo 'keyup'. Early bail-out: se non c'e selezione o
   // < 12 char, niente DOM walk costoso (getBoundingClientRect + parentNode loop).
   useEffect(() => {
-    if (!openSessionId) {
-      setSelectionPopover(null);
-      return;
-    }
+    if (!openSessionId || openSessionId.startsWith("demo-session-")) return;
     const handler = () => {
       const sel = window.getSelection();
       if (!sel || sel.isCollapsed) {
@@ -823,6 +829,7 @@ export default function AIPersonasSessionsTab() {
     document.addEventListener("mouseup", handler);
     document.addEventListener("keyup", handler);
     return () => {
+      setSelectionPopover(null);
       document.removeEventListener("mouseup", handler);
       document.removeEventListener("keyup", handler);
     };
@@ -876,7 +883,7 @@ export default function AIPersonasSessionsTab() {
 
   const displayStats = useMemo<StatsRow>(() => {
     const sourceSessions = allSessions.length > 0 ? allSessions : demoPreviewSessions;
-    if (sourceSessions.length > 0) {
+    if (sourceSessions.length > 0 && (!stats || debouncedSearch || (allSessions.length === 0 && !stats.sessions_count))) {
       const top = [...sessionCoverage.sessionsByPersona.entries()].sort((a, b) => b[1] - a[1])[0];
       return {
         sessions_count: sourceSessions.length,
@@ -893,7 +900,7 @@ export default function AIPersonasSessionsTab() {
       top_persona_key: stats?.top_persona_key && !isOrchestratorPersonaKey(stats.top_persona_key) ? stats.top_persona_key : null,
       top_persona_count: stats?.top_persona_key && !isOrchestratorPersonaKey(stats.top_persona_key) ? stats.top_persona_count : 0,
     };
-  }, [allSessions, demoPreviewSessions, sessionCoverage.sessionsByPersona, stats]);
+  }, [allSessions, demoPreviewSessions, sessionCoverage.sessionsByPersona, stats, debouncedSearch]);
 
   // ─── RENDER ──────────────────────────────────────────────────────────────
 
@@ -986,16 +993,16 @@ export default function AIPersonasSessionsTab() {
               label={t("Persona top")}
               value={displayStats.top_persona_key ? personaByKey.get(displayStats.top_persona_key)?.display_name ?? displayStats.top_persona_key : "—"}
               icon={<Sparkles className="h-3.5 w-3.5" />}
-              subtitle={displayStats.top_persona_count > 0 ? t("{top_persona_count} sessioni", { top_persona_count: String(displayStats.top_persona_count ?? "") }) : "—"}
+              subtitle={displayStats.top_persona_count === 1 ? t("1 sessione") : displayStats.top_persona_count > 0 ? t("{top_persona_count} sessioni", { top_persona_count: String(displayStats.top_persona_count ?? "") }) : "—"}
               accent="violet"
             />
           </>
         )}
       </div>
 
-      {statsError && (
+      {(statsError || stats?.parziale) && (
         <p className="text-[11px] text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded px-2 py-1">
-          {t("Statistiche non disponibili (RPC non deployata). I numeri possono essere parziali.")}
+          {t("Statistiche incomplete. Il conteggio alternativo considera al massimo 500 sessioni.")}
         </p>
       )}
 
@@ -1138,7 +1145,7 @@ export default function AIPersonasSessionsTab() {
           {showArchived ? t("Nascondi archiviate") : t("Mostra archiviate")}
         </Button>
 
-        <Badge variant="outline" className="ml-auto text-xs">{t("{n} sessioni", { n: sessionsForView.length })}</Badge>
+        <Badge variant="outline" className="ml-auto text-xs">{sessionsForView.length === 1 ? t("1 sessione") : t("{n} sessioni", { n: sessionsForView.length })}</Badge>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -1340,6 +1347,14 @@ export default function AIPersonasSessionsTab() {
             </Button>
           </div>
 
+          {openSession && !isDemoSession(openSession) && ignorata !== openSession.id && suggerimento &&
+            <div className="border-b bg-muted/40 p-3 text-sm">
+              <strong>{t("Preferenza ripetuta nella conversazione")}</strong>
+              <p>{suggerimento}</p>
+              <Button size="sm" onClick={() => setPromoteState({sessionId:openSession.id, personaKey:openSession.persona_key,
+                sourceMessageId:null, memoryType:"preference",content:suggerimento})}>{t("Rivedi e salva")}</Button>
+              <Button size="sm" variant="ghost" onClick={() => ignora(openSession.id)}>{t("Ignora")}</Button>
+            </div>}
           <p className="text-[10px] text-muted-foreground bg-violet-50/50 dark:bg-violet-950/20 px-4 py-1.5 border-b">
             <strong>{t("Tip:")}</strong> {t("seleziona del testo nella risposta AI per promuovere solo quella frase a memoria.")}
           </p>
@@ -1362,7 +1377,7 @@ export default function AIPersonasSessionsTab() {
                       key={m.id}
                       message={m}
                       persona={openSession ? personaByKey.get(openSession.persona_key) ?? null : null}
-                      onPromote={() => openSession && handlePromoteFull(m, openSession)}
+                      onPromote={openSession && !isDemoSession(openSession) ? () => handlePromoteFull(m, openSession) : undefined}
                     />
                   ))
               )}
@@ -1400,13 +1415,15 @@ export default function AIPersonasSessionsTab() {
               {t("Promuovi a memoria persistente")}
             </DialogTitle>
             <DialogDescription>
-              {t("Il testo qui sotto verrà salvato come memoria della persona {persona}. Sarà iniettato nelle prossime conversazioni come contesto.", { persona: promoteState ? personaByKey.get(promoteState.personaKey)?.display_name ?? promoteState.personaKey : "" })}
+              {t("Controlla il testo prima di salvarlo per {persona}. Il ricordo è personale salvo condivisione esplicita.", { persona: promoteState ? personaByKey.get(promoteState.personaKey)?.display_name ?? promoteState.personaKey : "" })}
             </DialogDescription>
           </DialogHeader>
 
           {promoteState && (
             <div className="space-y-3">
               <div>
+                {puoCondividere && <label className="mb-3 block text-sm"><input type="checkbox" checked={!!promoteState.condividi}
+                  onChange={e => setPromoteState({...promoteState, condividi:e.target.checked})} /> {t("Condividi con l’azienda solo informazioni non riservate")}</label>}
                 <Label className="text-xs">{t("Tipo di memoria")}</Label>
                 <Select
                   value={promoteState.memoryType}
@@ -1449,6 +1466,7 @@ export default function AIPersonasSessionsTab() {
             <Button
               onClick={() =>
                 promoteState && promoteMut.mutate({
+                  condividi: promoteState.condividi,
                   personaKey: promoteState.personaKey,
                   memoryType: promoteState.memoryType,
                   content: promoteState.content,
@@ -1549,7 +1567,7 @@ function SessionCard({
             const colorCls = getPersonaColorRing(persona?.color);
             return (
               <div className={cn("shrink-0 h-9 w-9 rounded-lg ring-1 flex items-center justify-center", colorCls)}>
-                <PIcon className="h-4 w-4" />
+                {createElement(PIcon,{className:"h-4 w-4"})}
               </div>
             );
           })()}
@@ -1639,7 +1657,7 @@ function SessionMessageBubble({
 }: {
   message: MessageRow;
   persona: PersonaLite | null;
-  onPromote: () => void;
+  onPromote?: () => void;
 }) {
   const t = useT();
   const isUser = message.role === "user";
@@ -1653,7 +1671,7 @@ function SessionMessageBubble({
           ? "bg-slate-700 text-white ring-slate-600"
           : personaColorCls,
       )}>
-        {isUser ? <UserIcon className="h-3.5 w-3.5" /> : <PIcon className="h-3.5 w-3.5" />}
+        {isUser ? <UserIcon className="h-3.5 w-3.5" /> : createElement(PIcon,{className:"h-3.5 w-3.5"})}
       </div>
       <div
         data-bubble-role={isUser ? "user" : "assistant"}
@@ -1680,15 +1698,15 @@ function SessionMessageBubble({
               {fmtEur(message.cost_billed_eur, 5)}
               {message.model_used && <> · <span className="font-mono">{message.model_used}</span></>}
             </span>
-            <button
+            {onPromote && <button
               type="button"
               onClick={onPromote}
               className="inline-flex items-center gap-1 hover:bg-foreground/10 rounded px-1.5 py-0.5 transition-colors"
-              title={t("Salva l'intero messaggio come memoria persistente")}
+              title={t("Rivedi i primi 500 caratteri prima di salvare")}
             >
               <Brain className="h-3 w-3" />
-              {t("Promuovi tutto")}
-            </button>
+              {t("Rivedi e salva")}
+            </button>}
           </div>
         )}
       </div>
