@@ -22,14 +22,14 @@
         /* crawler: no-op */
       } else
       (function () {
-        function nukeAndReload(reason) {
+        function nukeAndReload(reason, asset) {
           try {
             sessionStorage.setItem('_sw_rec_reason', reason || 'unknown');
           } catch (e) {}
           // Evita che il gestore iniziale ricarichi una pagina già interattiva.
           // Il recupero dei moduli dopo l'avvio è gestito da React.
           if (!document.getElementById('eic-boot-guard')) return;
-          if (window.__EIC_RECOVER_BOOT__) window.__EIC_RECOVER_BOOT__(reason);
+          if (window.__EIC_RECOVER_BOOT__) window.__EIC_RECOVER_BOOT__(reason, asset);
         }
 
         // Bump DEPLOY_KEY on forced SW reset (v13: 2026-05-19)
@@ -81,7 +81,7 @@
           if (isChunkError) {
             _recovered = '1';
             try { sessionStorage.setItem('_sw_rec', '1'); } catch (e) {}
-            nukeAndReload('asset-load-error');
+            nukeAndReload('asset-load-error', targetUrl);
           }
         }
         window.addEventListener('error', function (e) {
@@ -861,7 +861,7 @@
 
         var recovering = false;
         window.__EIC_RECOVER_BOOT__ = recoverBootstrap;
-        function recoverBootstrap(reason) {
+        function recoverBootstrap(reason, asset) {
           if (recovering || !document.getElementById('eic-boot-guard')) return;
           recovering = true;
           var url = new URL(location.href);
@@ -876,11 +876,40 @@
           // Un solo tentativo. Conserva percorso, filtri e passaggio di sessione.
           // La cancellazione della cache offline resta un comando esplicito.
           url.searchParams.set('__recovery', Date.now().toString());
-          window.setTimeout(function () {
-            if (document.getElementById('eic-boot-guard') && document.getElementById('eic-initial-spinner')) {
-              location.replace(url.toString());
+          // Il fallback SPA può rispondere HTML 200 al posto del modulo.
+          // Aggiorna la cache HTTP senza eseguire il modulo due volte.
+          var delays = [1200, 1800, 3000, 4500];
+          var entry;
+          try {
+            var file = new URL(asset, location.href);
+            if (file.origin === location.origin && /^\/assets-(?:v|cb)\d+\/index-[\w-]+\.js$/.test(file.pathname)) {
+              entry = file.pathname;
             }
-          }, 1200);
+          } catch (e) {}
+          function pending() {
+            return document.getElementById('eic-boot-guard') && document.getElementById('eic-initial-spinner');
+          }
+          function reloadOnce() {
+            if (pending() && navigator.onLine !== false) location.replace(url.toString());
+          }
+          function checkEntry() {
+            if (!pending() || navigator.onLine === false) return;
+            if (!entry || !window.fetch || !window.AbortController) return reloadOnce();
+            var controller = new window.AbortController();
+            var timer = window.setTimeout(function () { controller.abort(); }, 1800);
+            window.fetch(entry, { cache: 'reload', mode: 'same-origin', signal: controller.signal })
+              .then(function (res) {
+                if (!res.ok || !/^(application|text)\/javascript(;|$)/i.test(res.headers.get('content-type') || '')) return false;
+                return res.text().then(function (body) { return !!body.trim() && !/^\s*</.test(body); });
+              })
+              .catch(function () { return false; })
+              .then(function (ready) {
+                window.clearTimeout(timer);
+                if (ready || !delays.length) reloadOnce();
+                else if (pending()) window.setTimeout(checkEntry, delays.shift());
+              });
+          }
+          window.setTimeout(checkEntry, delays.shift());
         }
 
         function recoverBlankScreen() {

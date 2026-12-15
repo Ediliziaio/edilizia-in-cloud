@@ -47,3 +47,27 @@ it("un avvio tardivo annulla il recupero senza toccare la pagina aperta", async 
   expect(replace).not.toHaveBeenCalled();
   expect(document.getElementById("eic-boot-guard")).toBeNull();
 });
+
+it.each([true, false])("verifica il modulo prima dell'unica ricarica, ripristino %s", async ripristino => {
+  const win = avvia("/admin") as ReturnType<typeof avvia> & {
+    __EIC_RECOVER_BOOT__: (reason: string, asset: string) => void;
+  };
+  const fetchEntry = vi.fn(async () => {
+    const ok = ripristino && Date.now() - start >= 5000;
+    return {
+      ok: true,
+      headers: { get: () => ok ? "application/javascript; charset=utf-8" : "text/html" },
+      text: async () => ok ? "export {}" : "<html>",
+    };
+  });
+  const start = Date.now();
+  Object.assign(win, { fetch: fetchEntry, AbortController, clearTimeout });
+  win.__EIC_RECOVER_BOOT__("asset-load-error", "https://app.ediliziaincloud.com/assets-cb3/index-abc.js");
+  expect(document.getElementById("eic-boot-retry")).toBeTruthy();
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(fetchEntry).toHaveBeenCalledTimes(2);
+  expect(replace).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(20000);
+  expect(fetchEntry).toHaveBeenCalledTimes(ripristino ? 3 : 4);
+  expect(replace).toHaveBeenCalledTimes(1);
+});
