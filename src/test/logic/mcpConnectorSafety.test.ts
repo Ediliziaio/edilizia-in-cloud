@@ -14,7 +14,7 @@ const COMPANY = "10000000-0000-4000-8000-000000000001";
 const ACTOR = "20000000-0000-4000-8000-000000000002";
 const ENTITY = "30000000-0000-4000-8000-000000000003";
 const REQUEST = "40000000-0000-4000-8000-000000000004";
-const source = ["protocol.ts", "permessiStrumenti.ts", "lib.ts", "silvioTools.ts", "aziendaTools.ts", "platformTools.ts", "assistenzaTools.ts", "automazioniTools.ts", "crmAvanzatoTools.ts", "marketingVenditaTools.ts", "index.ts"].map(file =>
+const source = ["protocol.ts", "permessiStrumenti.ts", "lib.ts", "silvioTools.ts", "aziendaTools.ts", "operazioniTools.ts", "platformTools.ts", "assistenzaTools.ts", "automazioniTools.ts", "crmAvanzatoTools.ts", "marketingVenditaTools.ts", "index.ts"].map(file =>
   readFileSync(resolve("supabase/functions/platform-mcp", file), "utf8")
     .replace(/^import\s[\s\S]*?from\s+["'][^"']+["'];\s*/gm, "")
     .replace(/\bexport\s+/g, "")
@@ -46,25 +46,35 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
     from(table: string) {
       const filters: Record<string, unknown> = {};
       queries.push({ table, filters });
-      let inserted: any = null;
+      let inserted: any = null, patch: any = null;
       const query: any = {
         eq(k: string, v: unknown) { filters[k] = v; return query; },
         is() { return query; }, ilike() { return query; }, gte() { return query; }, lt() { return query; },
-        in() { return query; }, order() { return query; }, limit() { return query; },
-        select() { return query; }, update() { return query; },
+        range() { return query; }, in() { return query; }, order() { return query; }, limit() { return query; },
+        select() { return query; }, gt() { return query; }, update(v:any) { if(table==="social_posts") patch=v; return query; },
         insert(v: any) { inserted = v; if (table === "api_usage_log") logs.push(v); return query; },
         async maybeSingle() { return result(true); }, async single() { return result(true); },
         then(res: any, rej: any) { return Promise.resolve(result(false)).then(res, rej); },
       };
       function result(single: boolean): { data: any; error: null; count: number } {
         const selected = (rows[table] ?? []).filter(row => Object.entries(filters).every(([k, v]) => k === "key_hash" || row[k] === v));
+        if(patch) for(const row of selected) Object.assign(row,patch);
         return { data: inserted ?? (single ? selected[0] ?? null : selected), error: null, count: selected.length };
       }
       return query;
     },
-    async rpc(name: string, args: Record<string, any>): Promise<{ data: any; error: { message: string } | null }> {
+    rpc(name:string,args:Record<string,any>) {
+      if(name==="resolve_company_feature") return {maybeSingle:async()=>({data:{access_level:"enabled"},error:null})};
+      return admin.risultatoRpc(name,args);
+    },
+    async risultatoRpc(name: string, args: Record<string, any>): Promise<{ data: any; error: { message: string } | null }> {
       calls.push({ name, args });
-      if (name === "mcp_e_admin_azienda") return {data:!options.staff,error:null};
+      if (name === "puo_approvare_post_social") return {data:!!rows.approvatori?.length,error:null};
+      if (name === "mcp_stato_proposta") return {data:rows.proposte[0],error:null};
+      if (name === "gare_pilot_role") return {data:"editor",error:null};
+      if (name === "gare_blockers") return {data:["Firma"],error:null};
+      if (["mcp_preavviso_ddt","gare_start_participation"].includes(name)) return {data:ENTITY,error:null};
+      if (name === "mcp_e_admin_azienda") return {data:!options.staff || !!rows.adminAzienda?.length,error:null};
       if (name === "resolve_company_features") return {data:["preventivi_crm","crm_modulo","modulo_fotovoltaico_attivo"].map(feature_key=>({feature_key,is_enabled:true})),error:null};
       if (name === "mcp_authorize_principal") return { data: options.authorized !== false, error: null };
       if (name === "mcp_reserve_tool_call") {
@@ -152,6 +162,112 @@ describe("Assistenti personali e modelli", () => {
     s.rows.staff_permissions[0].only_my_warehouse=true;
     expect(await elenco(s)).not.toContain("ddt_ricevuti");
   });
+  it("distingue gli ingressi della bolla dai residui globali e non somma unità diverse",async()=>{
+    const s=server({staff:{can_view_orders:true,can_view_warehouse:true}});
+    s.rows.ddt_ricezione=[{id:ENTITY,company_id:COMPANY}];
+    s.rows.ddt_righe=[{id:REQUEST,company_id:COMPANY,ddt_ricezione_id:ENTITY,quantita:5,unita_misura:"pz",purchase_order_item_id:ACTOR}];
+    s.rows.ddt_consegne=[{company_id:COMPANY,ddt_id:ENTITY,riga_id:REQUEST,tipo:"ingresso",quantita:3,unita_misura:"pz"}];
+    s.rows.purchase_order_items=[{id:ACTOR,company_id:COMPANY,quantity:10,quantity_received:6,unit_of_measure:"pz"}];
+    const verifica=async()=>JSON.parse((await s.call("verifica_righe_ddt",{ddt_id:ENTITY})).body.result.content[0].text).righe[0];
+    expect(await verifica()).toMatchObject({quantita_bolla_meno_ingressi:2,residuo_ordine:4,verifica:"scostamento"});
+    s.rows.ddt_consegne[0].unita_misura="kg";
+    expect(await verifica()).toMatchObject({quantita_bolla_meno_ingressi:null,movimenti:null});
+  });
+  it("lo stato della proposta non restituisce argomenti ed esiti e verifica il permesso originale",async()=>{
+    const s=server({staff:{can_view_preventivi:true,can_edit_preventivi:true},livello:"proponi"});
+    s.rows.proposte=[{strumento:"crea_preventivo",stato:"approvata",destinazione:{},esito:"privato"}];
+    const stato=async()=> (await s.call("stato_proposta",{proposta_id:ENTITY})).body.result;
+    const esito=await stato();
+    expect(esito.content[0].text).not.toContain("privato");
+    expect(JSON.parse(esito.content[0].text)).toMatchObject({stato:"approvata",eseguita:false});
+    s.rows.staff_permissions[0].can_view_preventivi=false;
+    expect((await stato()).isError).toBe(true);
+  });
+  it("ritrova il progetto FV con link interno senza esporre lo storage",async()=>{
+    const s=server({staff:{can_view_preventivi:true,can_view_marketing_opportunities:true}});
+    s.rows.fv_progetti=[{id:ENTITY,company_id:COMPANY,annullato:false,numero:"FV1",pdf_vendita_url:"privato"}];
+    const res=(await s.call("cerca_progetto_fotovoltaico",{numero:"FV1"})).body.result;
+    expect(res.content[0].text).not.toContain("privato");
+    expect(JSON.parse(res.content[0].text).progetti[0]).toMatchObject({numero:"FV1",documento_disponibile:true,apri:expect.stringContaining(ENTITY)});
+    s.rows.staff_permissions[0].can_view_order_amounts=false;
+    expect(await elenco(s)).not.toContain("cerca_progetto_fotovoltaico");
+  });
+  const versione="2026-12-15T10:00:00Z";
+  const scrittura={request_id:REQUEST,confirmed:true};
+  it("verifica residui, versioni e duplicati prima della registrazione",async()=>{
+    const staff={can_view_orders:true,can_edit_orders:true,can_view_warehouse:true};
+    const s=server({staff});
+    s.rows.purchase_orders=[{id:ENTITY,company_id:COMPANY}];
+    s.rows.purchase_order_items=[{id:ACTOR,purchase_order_id:ENTITY,company_id:COMPANY,quantity:8,quantity_received:3},
+      {id:REQUEST,purchase_order_id:ENTITY,company_id:ACTOR,quantity:100,quantity_received:0}];
+    const res=await s.call("dettaglio_ordine_acquisto",{ordine_id:ENTITY});
+    expect(JSON.parse(res.body.result.content[0].text).righe).toMatchObject([{residuo:5}]);
+    const r={riga_id:ACTOR,versione,quantita:3};
+    const dati={ordine_id:ENTITY,versione,numero:"D1",data_prevista:"2026-12-16",righe:[r],...scrittura};
+    expect((await s.call("registra_preavviso_ddt",{...dati,righe:[r,r]})).body.result.isError).toBe(true);
+    expect((await s.call("registra_preavviso_ddt",{...dati,request_id:ACTOR})).body.result.isError).not.toBe(true);
+    expect(s.calls.filter(c=>c.name==="mcp_preavviso_ddt")).toHaveLength(1);
+    expect(await elenco(server({staff,livello:"proponi"}))).not.toContain("registra_preavviso_ddt");
+    expect(await elenco(server({staff:{...staff,only_my_warehouse:true}}))).not.toContain("dettaglio_ordine_acquisto");
+    expect(await elenco(server({staff:{...staff,can_view_orders:false}}))).not.toContain("registra_preavviso_ddt");
+    expect(await elenco(server())).not.toContain("registra_preavviso_ddt");
+  });
+  it("limita l'apertura della pratica ai lotti della gara pilota",async()=>{
+    const s=server({staff:{}});
+    expect(await elenco(s)).not.toContain("fascicolo_gara");
+    const cid="d2000000-0000-4000-a000-000000000002";
+    s.rows.mcp_oauth_grants[0].company_id=cid;
+    s.rows.staff_permissions[0].company_id=cid;
+    s.rows.profiles=[{id:ACTOR,company_id:cid}];
+    s.rows.gare_tenders=[{id:ENTITY,company_id:cid,kind:"gara_aperta"}];
+    s.rows.gare_lots=[{id:ACTOR,tender_id:ENTITY,company_id:cid}];
+    expect(await elenco(s)).toContain("fascicolo_gara");
+    const dati={gara_id:ENTITY,lotti:[ACTOR],responsabile:"Demo",motivo:"Analisi",...scrittura};
+    expect((await s.call("apri_pratica_gara",{...dati,lotti:[REQUEST]})).body.result.isError).toBe(true);
+    expect((await s.call("apri_pratica_gara",{...dati,request_id:ACTOR})).body.result.isError).not.toBe(true);
+    expect(s.calls.filter(c=>c.name==="gare_start_participation")).toHaveLength(1);
+    s.rows.gare_participations=[{id:REQUEST,company_id:cid,tender_id:ENTITY}];
+    const res=await s.call("fascicolo_gara",{gara_id:ENTITY});
+    expect(JSON.parse(res.body.result.content[0].text).blocchi).toEqual(["Firma"]);
+  });
+  const social=()=>{
+    const s=server({staff:{can_view_marketing:true,can_view_marketing_dashboard:true,can_edit_marketing:true}});
+    s.rows.adminAzienda=[{id:ACTOR}];
+    s.rows.social_posts=[{company_id:COMPANY,id:ENTITY,text:"Demo",platforms:["facebook"],updated_at:versione,status:"review",publish_attempts:0,content_type:"post"}];
+    s.rows.social_accounts=[{company_id:COMPANY,platform_id:"facebook",page_id:"123",is_active:true}];
+    return s;
+  };
+  const programma={post_id:ENTITY,versione,pagina_id:"123",quando:"2099-12-31T12:00:00+01:00",...scrittura};
+  it("richiede invii abilitati, conferma e approvazione social",async()=>{
+    const s=social();
+    expect(await elenco(s)).not.toContain("programma_post_social");
+    s.rows.mcp_oauth_grants[0].invii=true;
+    s.rows.adminAzienda=[];
+    expect(await elenco(s)).not.toContain("programma_post_social");
+    s.rows.adminAzienda=[{id:ACTOR}];
+    expect(await elenco(s)).toContain("programma_post_social");
+    expect((await s.call("programma_post_social",{...programma,confirmed:false})).body.result.isError).toBe(true);
+    expect((await s.call("programma_post_social",programma)).body.result.isError).toBe(true);
+    expect(s.rows.social_posts[0].status).toBe("review");
+    expect(s.calls.some(c=>c.name==="puo_approvare_post_social")).toBe(true);
+  });
+  it("programma solo il testo confermato sulla pagina attiva e permette di annullare",async()=>{
+    for(const cambio of [{pagina_id:"999"},{versione:"2026-12-14T10:00:00Z"},{quando:"2099-12-31T12:00:00"},{}]){
+      const s=social();
+      s.rows.mcp_oauth_grants[0].invii=true;
+      s.rows.approvatori=[{ok:true}];
+      const res=await s.call("programma_post_social",{...programma,...cambio});
+      if(Object.keys(cambio).length){
+        expect(res.body.result.isError).toBe(true);
+        expect(s.rows.social_posts[0].status).toBe("review");
+      }else{
+        expect(res.body.result.isError).not.toBe(true);
+        expect(s.rows.social_posts[0]).toMatchObject({status:"scheduled",target_page_ids:{facebook:"123"},scheduled_at:"2099-12-31T11:00:00.000Z"});
+        await s.call("annulla_programmazione_post",{post_id:ENTITY,versione,confirmed:true,request_id:ACTOR});
+        expect(s.rows.social_posts[0].status).toBe("draft");
+      }
+    }
+  });
   it("controlla l’area di destinazione degli strumenti condivisi",()=>{
     const attore={admin:false,ruolo:"company_staff",permessi:{can_view_marketing_contacts:true,can_edit_marketing_contacts:true}};
     expect(destinazioneNegata(attore,"assegna_responsabile",{tipo:"contatto"})).toBeNull();
@@ -219,7 +335,7 @@ describe("MCP handler offline integration", () => {
     expect(avvio.status).toBe(401);
     expect(avvio.www).toContain('resource_metadata="https://example.test/functions/v1/platform-mcp/.well-known/oauth-protected-resource"');
     const listing = await s.post({ jsonrpc: "2.0", id: 2, method: "tools/list" }, false);
-    expect(listing.body.result.tools).toHaveLength(140); // +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
+    expect(listing.body.result.tools).toHaveLength(151); // +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
     for (const tool of listing.body.result.tools) expect(tool.securitySchemes).toEqual([{ type: "oauth2", scopes: [] }]);
     const unauth = await s.post({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "kpi_azienda" } }, false);
     expect(unauth.status).toBe(401);

@@ -10,7 +10,7 @@ Consulente legge. Proponi accoda le modifiche compatibili con l’esecuzione dif
 
 ## Procedura di rilascio
 
-1. Verificare in staging le definizioni delle RPC rispetto alle migrazioni del repository. Applicare prima i due file 20291215151000 e 20291215151100. Il secondo aggiorna i consensi per accettare Proponi senza riattivare consensi revocati.
+1. Verificare in staging le definizioni delle RPC rispetto alle migrazioni del repository. Applicare prima i due file 20291215151000 e 20291215151100. Il secondo aggiorna i consensi per accettare Proponi senza riattivare consensi revocati. Applicare poi 20291215160000 e 20291215160100 per preavvisi DDT e stato delle proposte.
 2. Se cambiano i modelli del wizard, rigenerare il modulo condiviso con `node scripts/build-mcp-fv.mjs` e verificare la parità con il test mcpModelliFv.
 3. Pubblicare platform-mcp con modelloFv.mjs, poi il frontend. Non attivare in blocco aziende esistenti. Verificare la disponibilità degli strumenti dopo una nuova sessione OAuth.
 4. Su due imprese di test eseguire accesso con due utenti e due client. Revocare un client personale e verificare che gli altri funzionino. Togliere una pagina durante la sessione e verificare sia elenco sia chiamata diretta. Ripetere dopo approvazione differita e con un ruolo ristretto.
@@ -25,10 +25,18 @@ Consulente legge. Proponi accoda le modifiche compatibili con l’esecuzione dif
 - Super admin. Rileggere la scheda prima di modifica_azienda. Provare un conflitto di versione, un ruolo non autorizzato e una modifica valida. Verificare audit e casella della piattaforma.
 - Altri moduli. Provare ordini_acquisto, ddt_ricevuti e gare_in_archivio. Le gare restano limitate al pilota autorizzato. Queste tre operazioni sono di consultazione.
 
+## Ripresa del lavoro e nuove operazioni
+
+- **Proponi**. Interrogare `stato_proposta` sullo stesso collegamento OAuth. Provare due client dello stesso utente. Solo il primo vede la propria proposta. Lo stato approvata indica che si attende l’esecuzione. Verificare che un cambio dei permessi nasconda anche lo stato.
+- **Fotovoltaico**. In una nuova chat usare `cerca_progetto_fotovoltaico` per numero, parte del nome o stato. Aprire il link interno per controllare modello e documento. Se il documento manca, usare `documento_fotovoltaico` sulla stessa bozza.
+- **Acquisti e DDT**. Da `dettaglio_ordine_acquisto` prendere le versioni dell’ordine e delle righe, verificare i DDT attesi e confermare con l’utente prima di `registra_preavviso_ddt`. Solo consegna a magazzino unico, fino a 100 righe senza ripartizioni. Il preavviso non impegna il residuo. Al ricevimento confermare la consegna nel gestionale. Usare `verifica_righe_ddt` per distinguere ingressi della singola bolla e residuo dell’intero ordine. Resi, servizi e unità incompatibili richiedono verifica.
+- **Gare**. Per l’azienda pilota e i ruoli abilitati, usare `fascicolo_gara` per controllare fonte, termine e lotti. Dopo conferma aprire la pratica interna con `apri_pratica_gara`. Rileggere il fascicolo per blocchi, documenti, requisiti e attività. Gli elenchi parziali sono segnalati. Nessun deposito presso l’ente.
+- **Social**. Usare `anteprima_post_social` e `richiedi_revisione_post` sulla bozza. La revisione può generare avvisi interni. Rileggere la versione aggiornata. Solo un amministratore autorizzato alle approvazioni, con invii attivi, può usare `programma_post_social` per un testo Facebook in revisione. Confermare testo, varianti, hashtag, primo commento, pagina attiva e data con fuso almeno cinque minuti nel futuro. Il calendario effettua l’invio successivo. Prima della scadenza, per post senza tentativi di pubblicazione, l’amministratore può usare `annulla_programmazione_post`. In staging isolare il calendario dai canali reali.
+
 ## Verifiche locali
 
 `node scripts/test-mcp-personale.mjs` usa PGlite isolato. Esegue le migrazioni, le RPC applicative di salvataggio e le prove di isolamento con identità, autorizzazioni e parte dello schema simulati. I test Vitest coprono protocollo, profilo, permessi, anteprime e controlli di approvazione. Non sostituiscono il collaudo con token di provider, RLS completa, dati di staging e servizi esterni.
 
 ## Lavoro residuo
 
-La copertura integrale del piano richiede ancora il coordinamento persistente fra moduli, una revisione delle azioni disponibili per ogni ruolo e piano, la gestione completa delle varianti FV, la produzione di allegati direttamente in chat, la riconciliazione acquisti e DDT, gli avanzamenti e la contabilità, la pubblicazione social controllata, il fascicolo gare e le automazioni ricorrenti. La creazione di un articolo e quella della bozza sono operazioni separate. Un articolo salvato resta disponibile anche se la creazione della bozza si interrompe.
+La copertura integrale del piano richiede ancora il coordinamento persistente fra moduli, una revisione delle azioni disponibili per ogni ruolo e piano, la gestione completa delle varianti FV, la produzione di allegati direttamente in chat, le consegne ripartite e i resi, gli avanzamenti e la contabilità, gli altri canali e formati social, le fasi successive del fascicolo gare e le automazioni ricorrenti. La creazione di un articolo e quella della bozza sono operazioni separate. Un articolo salvato resta disponibile anche se la creazione della bozza si interrompe.

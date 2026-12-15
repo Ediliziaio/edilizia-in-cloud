@@ -108,4 +108,59 @@ try {
   assert.equal((await one("select count(*)::int as n from fv_progetti")).n,2);
   assert.equal((await one("select count(*)::int as n from fv_componenti_progetto")).n,4);
   console.log("OK · consensi distinti, modifica admin, modelli FV e componenti");
+  await db.exec(`
+    create schema if not exists private;
+    create table private.agente_azioni_in_attesa(id uuid,kind text,principal_id uuid,actor_id uuid,company_id uuid,ambito text,
+      tool_name text,stato text,scadenza timestamptz,decisa_il timestamptz,completata_il timestamptz,args jsonb);
+    insert into private.agente_azioni_in_attesa
+      select '${panel}','oauth',id,user_id,company_id,ambito,'crea_preventivo','approvata',now(),now(),null,'{"note":"riservato"}'
+      from mcp_oauth_grants where user_id='${actor}' and client_id='Claude' and revoked_at is null;
+  `);
+  await db.exec(sql("20291215160100_mcp_stato_proposta"));
+  const proposta=async(client,utente,azienda=company)=>(await one("select mcp_stato_proposta($1,id,$2,$3,'azienda') as stato from mcp_oauth_grants where user_id=$2 and client_id=$4 and revoked_at is null",[panel,utente,azienda,client])).stato;
+  assert.equal((await proposta("Claude",actor)).stato,"approvata");
+  assert.equal(JSON.stringify(await proposta("Claude",actor)).includes("riservato"),false);
+  assert.equal(await proposta("ChatGPT",actor),null);
+  assert.equal(await proposta("Claude",panel),null);
+  assert.equal(await proposta("Claude",actor,panel),null);
+  assert.equal((await one("select has_function_privilege('authenticated','public.mcp_stato_proposta(uuid,uuid,uuid,uuid,text)','execute') as consentito")).consentito,false);
+  console.log("OK · stato proposte isolato per collegamento, utente e azienda");
+  // Esegue anche la RPC DDT nativa su tabelle ridotte ai campi utilizzati.
+  await db.exec(`
+    create function utente_sola_lettura(uuid) returns boolean language sql as $$select false$$;
+    create table warehouses(id uuid,company_id uuid,is_active boolean);
+    create table purchase_orders(id uuid,company_id uuid,updated_at timestamptz,status text,supplier_id uuid,order_id uuid,delivery_warehouse_id uuid);
+    create table purchase_order_items(id uuid,company_id uuid,purchase_order_id uuid,updated_at timestamptz,warehouse_id uuid,ripartito boolean,
+      destinazioni_previste jsonb,quantity numeric,quantity_received numeric,sku text,description text,unit_of_measure text);
+    create table ddt_ricezione(id uuid default gen_random_uuid(),company_id uuid,purchase_order_id uuid,order_id uuid,supplier_id uuid,destinazione text,
+      ricezione_esplicita boolean,trasporto_a_cura_di text,porto text,warehouse_id uuid,numero_ddt text,data_ricezione date,quantita_ricevuta numeric,
+      stato text,note text,created_by uuid,corriere text,targa_mezzo text,autista_nome text,autista_telefono text,ora_arrivo time,ora_partenza time,
+      ricevuto_da_nome text,non_conformita text,has_damages boolean,ai_lettura jsonb,ai_confidenza numeric,ai_avvisi jsonb);
+    create table ddt_ordini_acquisto(ddt_id uuid,purchase_order_id uuid,company_id uuid);
+    create table ddt_righe(company_id uuid,ddt_ricezione_id uuid,posizione int,codice_articolo text,descrizione text,unita_misura text,quantita numeric,
+      prezzo_unitario numeric,importo numeric,iva_percentuale numeric,order_item_id uuid,purchase_order_item_id uuid,abbinamento text,origine text,
+      ai_originale jsonb,testo_grezzo text,note text);
+    insert into warehouses values('${company}','${company}',true);
+    insert into purchase_orders values('${panel}','${company}','2026-12-15T10:00Z','inviato','${actor}',null,'${company}');
+    insert into purchase_order_items values('${inverter}','${company}','${panel}','2026-12-15T10:00Z',null,false,'[]',10,3,'A1','Modulo','pz');
+  `);
+  await db.exec(sql("20290504092700_ddt_ordini_e_residui_destinazioni").split("-- Un reso")[0]);
+  await db.exec(sql("20291215160000_mcp_preavviso_ddt"));
+  const r={riga_id:inverter,quantita:7,versione:"2026-12-15T10:00Z"};
+  const registra=(righe,numero="B01",cid=company)=>one("select mcp_preavviso_ddt($1,$2,'2026-12-15T10:00Z',$3,'2026-12-16',$4) id",[cid,panel,numero,JSON.stringify(righe)]);
+  await assert.rejects(registra([r],"B01",actor),/negato/);
+  await db.exec(`insert into staff_permissions(company_id,user_id,only_my_warehouse) values('${company}','${actor}',true)`);
+  await assert.rejects(registra([r]),/negato/);
+  await db.exec(`update staff_permissions set only_my_warehouse=false where user_id='${actor}'`);
+  await assert.rejects(registra([r,r]),/ripetute/);
+  for(const cambio of [{quantita:8},{quantita:0.00001},{quantita:0},{riga_id:actor},{versione:"2026-12-14T10:00Z"}]){
+    await assert.rejects(registra([{...r,...cambio}]),/residuo/);
+  }
+  const bolla=await registra([r]);
+  assert.deepEqual(await one("select id,stato,created_by,quantita_ricevuta from ddt_ricezione"),{id:bolla.id,stato:"atteso",created_by:actor,quantita_ricevuta:"0"});
+  assert.deepEqual(await one("select descrizione,quantita,purchase_order_item_id from ddt_righe"),{descrizione:"Modulo",quantita:"7",purchase_order_item_id:inverter});
+  await assert.rejects(registra([r]," b01 "),/già presente/);
+  assert.equal((await one("select count(*)::int n from ddt_ricezione")).n,1);
+  assert.equal((await one("select quantity_received from purchase_order_items")).quantity_received,"3");
+  console.log("OK · preavviso DDT, residui, versioni, isolamento e duplicati");
 } catch(e) {console.error(e.message,e.where);process.exitCode=1;} finally {await db.close();}

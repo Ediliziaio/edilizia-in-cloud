@@ -142,6 +142,15 @@ export const REGOLE_STRUMENTI: Record<string, RegolaStrumento> = {
   documento_fotovoltaico: { permessi: ["can_edit_preventivi", "can_edit_marketing_opportunities", "importi"], ampio: true },
   pdf_preventivo: { permessi: ["can_view_preventivi"] },
   invia_preventivo_in_firma: { permessi: ["can_edit_preventivi"] },
+  dettaglio_ordine_acquisto: { permessi: [["can_view_orders", "can_manage_purchasing"]], ampio: true },
+  verifica_righe_ddt: { permessi: ["can_view_orders","can_view_warehouse"], ampio:true },
+  registra_preavviso_ddt: { permessi: ["can_edit_orders","can_view_warehouse"], ampio: true },
+  stato_proposta: { permessi: [] },
+  cerca_progetto_fotovoltaico: { permessi: ["can_view_preventivi","can_view_marketing_opportunities","importi"], ampio:true },
+  fascicolo_gara: { permessi: [], ampio: true },
+  apri_pratica_gara: { permessi: [], ampio: true },
+  anteprima_post_social: { permessi: ["can_view_marketing_dashboard"], ampio: true },
+  richiedi_revisione_post: { permessi: ["can_view_marketing_dashboard","can_edit_marketing"], ampio: true },
   gare_in_archivio: { permessi: [], ampio: true }, // Richiede anche gare_pilot_role.
   ordini_acquisto: { permessi: [["can_view_orders", "can_manage_purchasing"]], ampio: true },
   ddt_ricevuti: { permessi: ["can_view_orders"], ampio: true },
@@ -205,6 +214,7 @@ export const REGOLE_STRUMENTI: Record<string, RegolaStrumento> = {
 
 /** Strumenti che restano agli amministratori (come in Silvio): di proposito fuori dalla tabella. */
 export const SOLO_AMMINISTRATORI = [
+  "programma_post_social", "annulla_programmazione_post",
   "lista_aziende", "quadro_commessa", "report_commessa", "approva_rapportini", "registra_incasso_commessa", "ore_assenze_dipendente",
   // Fatture: nell'app le gestisce chi amministra i documenti fiscali; per ora solo gli amministratori.
   "crea_bozza_fattura", "emetti_fattura",
@@ -221,7 +231,7 @@ function vero(permessi: Record<string, unknown>, chiave: string): boolean {
 
 /** Perché lo strumento è negato a questo utente, o null se può usarlo. */
 export function motivoNegato(attore: Attore | undefined, nome: string, scrive: boolean): string | null {
-  if (nome === "gare_in_archivio" && !attore?.gare) return "Area Gare e appalti non abilitata.";
+  if (["gare_in_archivio","fascicolo_gara","apri_pratica_gara"].includes(nome) && !attore?.gare) return "Area Gare e appalti non abilitata.";
   const modulo = moduloStrumento(nome);
   if (modulo && attore?.moduli && !attore.moduli.has(modulo)) return "Modulo non abilitato per questa azienda.";
   if (attore?.admin) return null;
@@ -234,7 +244,7 @@ export function motivoNegato(attore: Attore | undefined, nome: string, scrive: b
   if (scrive && (p.sola_lettura === true || SOLO_LETTURA_PER_RUOLO.includes(attore.ruolo))) {
     return "Il tuo accesso è in sola lettura: l'assistente non può modificare niente.";
   }
-  if (p.only_my_warehouse === true && ["magazzino", "stockout_imminenti", "proposta_ordine_fornitore", "ordini_acquisto", "ddt_ricevuti"].includes(nome)) {
+  if (p.only_my_warehouse === true && ["magazzino", "stockout_imminenti", "proposta_ordine_fornitore", "ordini_acquisto", "ddt_ricevuti", "dettaglio_ordine_acquisto", "registra_preavviso_ddt", "verifica_righe_ddt"].includes(nome)) {
     return "Lo strumento non filtra per il tuo magazzino.";
   }
   // Anche i dettagli per ID e le modifiche con service role possono uscire dalle assegnazioni.
@@ -256,6 +266,7 @@ export function motivoNegato(attore: Attore | undefined, nome: string, scrive: b
 export function richiedeSessionePersonale(nome: string): boolean {
   // Un consenso differito non può impersonare una sessione personale.
   return [
+    "registra_preavviso_ddt","apri_pratica_gara","richiedi_revisione_post","programma_post_social","annulla_programmazione_post",
     "modifica_azienda", "importa_computo", "crea_preventivo_fotovoltaico", "crea_componente_fotovoltaico", "documento_fotovoltaico",
     "rispondi_email", "invia_preventivo_in_firma", "modifica_voci_preventivo",
     "trasforma_preventivo_in_commessa", "disegna_planimetria", "crea_bozza_fattura",

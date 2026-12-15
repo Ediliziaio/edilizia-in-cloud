@@ -312,6 +312,32 @@ export const AZIENDA_TOOLS: ToolDef[] = [
     },
   },
   {
+    name:"cerca_progetto_fotovoltaico",
+    scope:"quotes:read",
+    description:"Ritrova preventivi FV attivi per numero, cliente o stato. Mostra il modello salvato, il totale e il link alla scheda. Prima di ricreare una bozza verifica qui.",
+    inputSchema:{type:"object",additionalProperties:false,properties:{
+      numero:{type:"string"},cliente:{type:"string",maxLength:100},stato:{type:"string"},offset:{type:"integer",minimum:0},
+    }},
+    handler:async(admin,ctx,args)=>{
+      if(!ctx.company_id) throw new ToolError("Usa il collegamento aziendale.");
+      const {db,az}=await moduloFv(admin,ctx,args);
+      let q=db.from("fv_progetti").select("id,numero,cliente_nome,cliente_cognome,cliente_ragione_sociale,stato,potenza_kwp,prezzo_vendita_iva_inclusa,intervento:modello_snapshot->>modelId,pdf_vendita_url,updated_at")
+        .eq("company_id",az.id).eq("annullato",false);
+      if(str(args.numero)) q=q.eq("numero",str(args.numero));
+      if(str(args.stato)) q=q.eq("stato",str(args.stato));
+      const cliente=str(args.cliente);
+      if(cliente){
+        if(!/^[\p{L}\p{M}0-9 '&-]+$/u.test(cliente)) throw new ToolError("Cerca con una parte semplice del nome o per numero.");
+        q=q.or(`cliente_nome.ilike.*${cliente}*,cliente_cognome.ilike.*${cliente}*,cliente_ragione_sociale.ilike.*${cliente}*`);
+      }
+      const da=num(args.offset)??0;
+      const {data,error}=await q.order("updated_at",{ascending:false}).order("id").range(da,da+25);
+      if(error) throw new ToolError("Ricerca fotovoltaico non disponibile.");
+      return {progetti:data.slice(0,25).map(({pdf_vendita_url,...r})=>({...r,documento_disponibile:!!pdf_vendita_url,
+        apri:`${URL_APP}/azienda/marketing/fotovoltaico/${r.id}`})),prossimo_offset:data.length>25?da+25:null};
+    },
+  },
+  {
     name:"documento_fotovoltaico",
     description:"Calcola la bozza FV e prepara il documento commerciale con il modello Fotovoltaico dell'azienda. Ritorna la scheda da cui stampare in PDF, senza emettere o inviare.",
     scope:"quotes:write",

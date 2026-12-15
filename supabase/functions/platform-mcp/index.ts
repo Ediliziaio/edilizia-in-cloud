@@ -35,6 +35,7 @@ import {
 } from "./lib.ts";
 import { SILVIO_TOOLS } from "./silvioTools.ts";
 import { PLATFORM_TOOLS, ISTRUZIONI_PIATTAFORMA } from "./platformTools.ts";
+import { OPERAZIONI_TOOLS } from "./operazioniTools.ts";
 import { clienteUtente, AZIENDA_TOOLS, PONTE_SILVIO_TOOLS, ALTRI_TOOLS, COMPLETI_TOOLS } from "./aziendaTools.ts";
 import { ASSISTENZA_PIATTAFORMA_TOOLS, ASSISTENZA_AZIENDA_TOOLS } from "./assistenzaTools.ts";
 import { AUTOMAZIONI_TOOLS } from "./automazioniTools.ts";
@@ -60,7 +61,7 @@ Non ripetere con un nuovo UUID un invio con esito incerto. Prima degli invii mos
 all'utente e richiedi conferma esplicita: confirmed=true. Email accodata non significa consegnata;
 usa stato_invio. Usa WhatsApp solo se disponibile tra gli strumenti autorizzati.
 Per il modello Fotovoltaico usa catalogo_fotovoltaico → crea_componente_fotovoltaico se richiesto →
-crea_preventivo_fotovoltaico → documento_fotovoltaico. Mai ripiegare sul generico. Chiedi i dati mancanti.
+crea_preventivo_fotovoltaico → documento_fotovoltaico. Per riprendere una bozza usa cerca_progetto_fotovoltaico. Mai ripiegare sul generico. Chiedi i dati mancanti.
 Per il classico scegli modello_id da modelli_preventivo e conserva famiglia_id per ogni voce del listino.
 Preventivi: proponi_voci_preventivo (prezzi dal listino dell'azienda) → mostra le voci → crea_preventivo → pdf_preventivo
 → invia_preventivo_in_firma solo con conferma. Per portare in Edilizia in Cloud una planimetria o un computo allegati in chat:
@@ -69,7 +70,7 @@ comando di «caricamento_diretto» (se no, dai all'utente il «link»). Poi legg
 Lavori con i permessi dell'utente che ti ha collegato: se uno strumento è negato, dillo e non cercare strade alternative.
 Se questo collegamento è a livello "proponi", una scrittura
 non esegue subito: finisce in coda per l'approvazione di un amministratore e lo strumento te lo dice nella risposta —
-non ripetere la chiamata per "farla passare", aspetta e informa l'utente. Prima di uno spostamento o un'iscrizione di
+verifica con stato_proposta senza ripetere la chiamata. Prima di uno spostamento o un'iscrizione di
 massa (automazioni, tag, liste, pipeline) usa prima dry_run=true, mostra l'esito previsto e solo dopo conferma esplicita
 ripeti senza dry_run. Assistenza clienti: assistenza_leggi/assistenza_rispondi/assistenza_chiudi (piattaforma),
 lista_ticket_assistenza/ticket_assistenza (azienda). Automazioni: crea_automazione nasce sempre in bozza, non attiva;
@@ -77,7 +78,11 @@ attiva_automazione e iscrivi_contatto sono azioni sensibili (confirmed=true, con
 a crea/modifica_contatto e le opportunità, hai lista_pipeline, sposta_opportunita, segna_vinta/segna_persa,
 cronologia_contatto per la linea del tempo completa di un contatto. Marketing e vendita: prossime_azioni è il punto di
 partenza per "cosa devo fare oggi" (lead da richiamare, follow-up scaduti, preventivi in scadenza, in un solo elenco
-ordinato con motivo); nessuno di questi strumenti invia qualcosa a una lista di persone da solo.`;
+ordinato con motivo). Prima di registra_preavviso_ddt leggi dettaglio_ordine_acquisto e verifica i DDT già attesi.
+Per le gare consulta fascicolo_gara prima di apri_pratica_gara. La pratica è solo interna.
+Per i social usa anteprima_post_social prima di ogni modifica e chiedi conferma della versione corrente.
+Una programmazione attiva la pubblicazione futura. Non presentarla come contenuto già pubblicato.
+Per le differenze tra DDT e consegne usa verifica_righe_ddt.`;
 
 // Tipi e helper (KeyCtx, ToolDef, ToolError, resolveCompany, str/num/…) sono in
 // ./lib.ts, condivisi con silvioTools.ts.
@@ -85,6 +90,24 @@ ordinato con motivo); nessuno di questi strumenti invia qualcosa a una lista di 
 // ── Registry dei tool ────────────────────────────────────────────────────────
 
 const TOOLS_MANUALI: ToolDef[] = [
+  {
+    name:"stato_proposta",
+    description:"Verifica una proposta del tuo collegamento per ID. Solo lo stato eseguita indica il completamento. Non ripetere la scrittura.",
+    scope:"tasks:read",
+    inputSchema:{type:"object",properties:{proposta_id:{type:"string",format:"uuid"}},required:["proposta_id"],additionalProperties:false},
+    handler:async(admin,ctx,args)=>{
+      const {data,error}=await admin.rpc("mcp_stato_proposta",{
+        p_id:args.proposta_id,p_grant:ctx.id,p_actor:ctx.created_by,p_company:ctx.company_id,p_ambito:ctx.ambito,
+      });
+      const origine=TOOLS.find(t=>t.name===data?.strumento);
+      if(error || !origine?.scope || origine.scope.endsWith(":read") || !visibile(ctx,origine)
+        || !isRecord(data.destinazione) || destinazioneNegata(ctx.attore,origine.name,data.destinazione)){
+        throw new ToolError("Proposta non disponibile per questo collegamento.");
+      }
+      return {proposta_id:args.proposta_id,strumento:origine.name,stato:data.stato,scadenza:data.scadenza,
+        decisa_il:data.decisa_il,completata_il:data.completata_il,eseguita:data.stato==="eseguita"};
+    },
+  },
   {
     name: "guida_piattaforma",
     description: "Spiega come usare questa API: convenzioni, ambiti, elenco capacità. Chiamala se hai dubbi.",
@@ -662,7 +685,7 @@ const TOOLS_MANUALI: ToolDef[] = [
 
 // Tool scritti a mano + ponte verso il catalogo silvio_tool_* (silvioTools.ts)
 // + area superadmin (platformTools.ts, solo per i collegamenti di piattaforma).
-const TOOLS: ToolDef[] = [...TOOLS_MANUALI, ...SILVIO_TOOLS, ...AZIENDA_TOOLS, ...PONTE_SILVIO_TOOLS, ...ALTRI_TOOLS, ...COMPLETI_TOOLS, ...PLATFORM_TOOLS, ...ASSISTENZA_PIATTAFORMA_TOOLS, ...ASSISTENZA_AZIENDA_TOOLS, ...AUTOMAZIONI_TOOLS, ...CRM_AVANZATO_TOOLS, ...MARKETING_VENDITA_TOOLS, {
+const TOOLS: ToolDef[] = [...TOOLS_MANUALI, ...SILVIO_TOOLS, ...AZIENDA_TOOLS, ...OPERAZIONI_TOOLS, ...PONTE_SILVIO_TOOLS, ...ALTRI_TOOLS, ...COMPLETI_TOOLS, ...PLATFORM_TOOLS, ...ASSISTENZA_PIATTAFORMA_TOOLS, ...ASSISTENZA_AZIENDA_TOOLS, ...AUTOMAZIONI_TOOLS, ...CRM_AVANZATO_TOOLS, ...MARKETING_VENDITA_TOOLS, {
   name: "stato_invio",
   description: "Verifica un'email accodata tramite outbound_id. queued = in attesa, failed = errore, sent = accettata dal provider (non prova di lettura o consegna).",
   scope: "email:read",
@@ -692,6 +715,11 @@ function visibile(ctx: KeyCtx, t: ToolDef): boolean {
 
 /** Permessi dell'app di chi ha collegato (vedi permessiStrumenti.ts). */
 function negatoAllAttore(ctx: KeyCtx, t: ToolDef): string | null {
+  if (t.name==="cerca_progetto_fotovoltaico" && !ctx.company_id) return "Serve un collegamento aziendale.";
+  if (t.name==="stato_proposta" && ctx.kind!=="oauth") return "Serve un collegamento personale.";
+  if (OPERAZIONI_TOOLS.includes(t) && (ctx.kind !== "oauth" || ctx.ambito !== "azienda" || !ctx.company_id)) {
+    return "Serve un collegamento personale aziendale.";
+  }
   if (richiedeSessionePersonale(t.name) && (ctx.livello !== "operativo" && ctx.kind === "oauth")) {
     return "Questa azione richiede una sessione OAuth operativa personale.";
   }
@@ -1210,7 +1238,7 @@ Deno.serve(async (req) => {
             throw new ToolError(isRecord(coda) && typeof coda.error === "string" ? coda.error : "Accodamento non riuscito");
           }
           const response: Json = { content: [{ type: "text", text:
-            `Azione "${tool.name}" in attesa di approvazione di un amministratore (id: ${coda.id}). Non è stata eseguita: eseguirà automaticamente, una sola volta, quando verrà approvata nella pagina «Da approvare».` }] };
+            `Azione "${tool.name}" in attesa di approvazione di un amministratore (id: ${coda.id}). Verifica con stato_proposta usando questo ID. L’approvazione avvia l’esecuzione, che può anche fallire.` }] };
           await complete(response);
           await log(202, ctx.company_id);
           return new Response(JSON.stringify(rpcResult(id, response)), { headers: jsonHeaders });
