@@ -15,7 +15,7 @@ import { normalizzaMetadatiMessaggio } from "@/lib/chat/normalizzaMetadatiMessag
  *   - Render messaggi con allegati (anteprima immagine inline, link PDF,
  *     player audio).
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSilvioPageContext } from "@/hooks/useSilvioPageContext";
 import { useSilvioContextLabel } from "@/hooks/useSilvioContextLabel";
@@ -330,9 +330,9 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
   // v8.6.74 — Hold-to-talk pattern (WhatsApp-style):
   //   tap rapido sul mic     → modalità classica: registra → preview → conferma
   //   premi e tieni (>250ms) → modalità rapida: registra → rilascia per inviare
-  // autoSendAfterStop dice all'effetto che monitora pendingAudio se al prossimo
-  // blob deve auto-confermare (saltare preview e trascrivere subito).
-  const [autoSendAfterStop, setAutoSendAfterStop] = useState(false);
+  const [holdRecording, setHoldRecording] = useState(false);
+  const ignoreClick = useRef(false);
+  const micRequest = useRef(0);
   const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const holdActiveRef = useRef<boolean>(false);
 
@@ -439,11 +439,36 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hasMoreOlder, setHasMoreOlder] = useState(true);
 
-  // Reset paginazione quando cambia canale o si chiude la sheet.
-  useEffect(() => {
+  // Una nuova apertura invalida anche le richieste dello stesso canale.
+  const scope = JSON.stringify([companyId, userId, channelId, open]);
+  const [historyScope, setHistoryScope] = useState(scope);
+  const generation = useRef(0);
+  const fetching = useRef(false);
+  if (historyScope !== scope) {
+    setHistoryScope(scope);
+    setTranscribing(false);
     setOlderMessages([]);
     setHasMoreOlder(true);
-  }, [channelId, open]);
+    setLoadingOlder(false);
+    setRecording(false);
+    setRecordingMs(0);
+  }
+  useLayoutEffect(() => () => {
+    generation.current++;
+    fetching.current = false;
+    micRequest.current++;
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+    holdActiveRef.current = false;
+    const recorder = mediaRecorderRef.current;
+    if (recorder) {
+      recorder.onstop = null;
+      recorder.onerror = null;
+      recorder.ondataavailable = null;
+      recorder.stream.getTracks().forEach(track => track.stop());
+      mediaRecorderRef.current = null;
+    }
+    if (recordTimerRef.current) clearInterval(recordTimerRef.current);
+  }, [scope]);
 
   // Combina: messaggi storici (paginati) + live (cache condivisa con realtime).
   // Dedup safety: se realtime invalidate carica un messaggio che era in
@@ -457,6 +482,9 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
     if (!channelId || loadingOlder || !hasMoreOlder) return;
     const oldestLoaded = messages[0];
     if (!oldestLoaded) return;
+    if (fetching.current) return;
+    fetching.current = true;
+    const run = generation.current;
     setLoadingOlder(true);
     // Preserva la scroll position: dopo il prepend, il browser sposterebbe
     // il viewport. Manteniamo l'utente sulla stessa "ancora" visiva.
@@ -464,13 +492,15 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
     const beforeAnchorTop = scrollEl?.scrollTop ?? 0;
     const beforeAnchorHeight = scrollEl?.scrollHeight ?? 0;
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("internal_chat_messages")
         .select("*")
         .eq("channel_id", channelId)
         .lt("created_at", oldestLoaded.created_at)
         .order("created_at", { ascending: false })
         .limit(MESSAGES_PAGE_SIZE);
+      if (run !== generation.current) return;
+      if (error) throw error;
       const fetched = ((data ?? []).map(normalizzaMetadatiMessaggio)).slice().reverse();
       if (fetched.length === 0) {
         setHasMoreOlder(false);
@@ -480,18 +510,22 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
         // Restore scroll: dopo il rendering del prepend, riposiziona così
         // l'utente resta sull'elemento che stava guardando.
         requestAnimationFrame(() => {
-          if (!scrollEl) return;
+          if (run !== generation.current || !scrollEl) return;
           const delta = scrollEl.scrollHeight - beforeAnchorHeight;
           scrollEl.scrollTop = beforeAnchorTop + delta;
         });
       }
     } catch (err) {
+      if (run !== generation.current) return;
       toast.error(tr("Errore nel caricare messaggi più vecchi"));
       console.error("[silvio] loadOlder error", err);
     } finally {
-      setLoadingOlder(false);
+      if (run === generation.current) {
+        fetching.current = false;
+        setLoadingOlder(false);
+      }
     }
-  }, [channelId, loadingOlder, hasMoreOlder, messages, scrollRef]);
+  }, [channelId, loadingOlder, hasMoreOlder, messages, scrollRef, tr]);
 
   // ── 2.b Realtime subscription per nuovi messaggi (Sprint AI Uploads #4)
   // PERF FIX: prima ogni INSERT/UPDATE triggerava invalidateQueries → refetch
@@ -554,7 +588,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [channelId, open, qc]);
+  }, [channelId, open, qc, modeCfg.realtimePrefix]);
 
 
   // ── 4. Upload attachment to storage ────────────────────────────────────
@@ -653,7 +687,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
     return "audio";
   };
 
-  const startRecording = async () => {
+  const startRecording = async (hold = false) => {
     if (recording || transcribing) return;
     if (typeof MediaRecorder === "undefined") {
       toast.error(tr("Il tuo browser non supporta la registrazione audio. Aggiorna il browser o usa Chrome/Safari recente."));
@@ -663,8 +697,16 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
       toast.error(tr("Microfono non disponibile (richiede HTTPS o browser moderno)."));
       return;
     }
+    const request = ++micRequest.current;
+    let acquired: MediaStream | undefined;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      acquired = stream;
+      if (request !== micRequest.current || (hold && !holdActiveRef.current)) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      setHoldRecording(hold);
       const mimeType = pickBestAudioMime();
       let recorder: MediaRecorder;
       try {
@@ -685,6 +727,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
       };
       recorder.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
+        setRecording(false);
         const elapsedSec = Math.floor(recordingMsRef.current / 1000);
         if (recordTimerRef.current) clearInterval(recordTimerRef.current);
         setRecordingMs(0);
@@ -693,6 +736,10 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
         const audioBlob = new Blob(audioChunksRef.current, { type: blobMime });
         if (audioBlob.size === 0) {
           toast.warning(tr("Nessun audio registrato — controlla il microfono e riprova."));
+          return;
+        }
+        if (hold) {
+          void transcribeAudio(audioBlob);
           return;
         }
         const url = URL.createObjectURL(audioBlob);
@@ -724,6 +771,8 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
         });
       }, 100);
     } catch (err) {
+      acquired?.getTracks().forEach(track => track.stop());
+      if (request !== micRequest.current) return;
       const msg = testoGrezzoErrore(err);
       // Errori noti: NotAllowedError (permesso negato), NotFoundError (no mic), NotReadableError (mic occupato)
       if (msg.includes("NotAllowedError") || msg.includes("Permission")) {
@@ -747,6 +796,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
   };
 
   const transcribeAudio = async (blob: Blob) => {
+    const run = generation.current;
     setTranscribing(true);
     try {
       const form = new FormData();
@@ -757,6 +807,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
         "silvio-transcribe-audio",
         { body: form },
       );
+      if (run !== generation.current) return;
       if (error) throw new Error(error.message);
       const text = (data as { text?: string } | null)?.text ?? "";
       if (!text.trim()) {
@@ -767,10 +818,11 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
       setDraft((prev) => (prev ? `${prev} ${text}` : text));
       toast.success(tr("Audio trascritto. Controlla e invia."));
     } catch (err) {
+      if (run !== generation.current) return;
       const msg = messaggioErrore(err);
       toast.error(tr("Trascrizione fallita: {errore}", { errore: String(msg ?? "") }));
     } finally {
-      setTranscribing(false);
+      if (run === generation.current) setTranscribing(false);
     }
   };
 
@@ -783,55 +835,36 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
     await transcribeAudio(blob);
   };
 
-  // v8.6.74 — Hold-to-talk: quando l'utente rilascia il mic dopo press-and-hold,
-  // stopRecording() salva il blob in pendingAudio. Se la modalità "auto-send"
-  // era attiva (= hold detected), saltiamo la preview e trascriviamo subito.
-  useEffect(() => {
-    if (!pendingAudio || !autoSendAfterStop) return;
-    setAutoSendAfterStop(false);
-    void confirmTranscribe();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingAudio, autoSendAfterStop]);
-
-  // Hold-to-talk handlers — innescano lo startRecording dopo 250ms di tenuta.
-  // Su rilascio: se hold attivo → stop + auto-confirm; se tap rapido → cancel.
-  const handleMicHoldStart = useCallback(() => {
+  const handleMicHoldStart = () => {
+    ignoreClick.current = false;
     if (recording || sending || loadingChannel || transcribing) return;
-    holdActiveRef.current = false;
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
     holdTimerRef.current = setTimeout(() => {
-      holdActiveRef.current = true;
-      setAutoSendAfterStop(true);
-      // Vibrazione di feedback se supportata
-      if ("vibrate" in navigator) {
-        try { navigator.vibrate(15); } catch { /* ignora */ }
-      }
-      void startRecording();
-    }, 250);
-  }, [recording, sending, loadingChannel, transcribing]);
-
-  const handleMicHoldEnd = useCallback(() => {
-    if (holdTimerRef.current) {
-      clearTimeout(holdTimerRef.current);
       holdTimerRef.current = null;
-    }
-    if (holdActiveRef.current) {
-      holdActiveRef.current = false;
-      stopRecording();
-      // autoSendAfterStop è già true, l'effetto sopra confermerà la trascrizione.
-    }
-  }, []);
+      holdActiveRef.current = true;
+      ignoreClick.current = true;
+      if ("vibrate" in navigator) {
+        try { navigator.vibrate(15); } catch { /* dispositivo senza vibrazione */ }
+      }
+      void startRecording(true);
+    }, 250);
+  };
 
-  const handleMicClick = useCallback(() => {
-    // Se hold ha appena gestito → ignora il click (evita doppio toggle)
-    if (holdActiveRef.current) {
-      holdActiveRef.current = false;
-      return;
-    }
-    // Tap rapido = comportamento classico: toggle recording con preview
-    setAutoSendAfterStop(false);
+  const handleMicHoldEnd = () => {
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+    holdTimerRef.current = null;
+    if (!holdActiveRef.current) return;
+    holdActiveRef.current = false;
+    micRequest.current++;
+    stopRecording();
+  };
+
+  const handleMicClick = (event: React.MouseEvent) => {
+    if (ignoreClick.current && event.detail !== 0) return;
     if (recording) stopRecording();
     else void startRecording();
-  }, [recording]);
+  };
+
 
   const discardPendingAudio = () => {
     if (!pendingAudio) return;
@@ -1395,7 +1428,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
         {/* Hold-to-talk overlay — appare quando l'utente sta tenendo premuto
             il mic in modalità rapida. Pattern WhatsApp: indicatore rosso con
             timer + suggerimento "rilascia per inviare". */}
-        {recording && autoSendAfterStop && (
+        {recording && holdRecording && (
           <div className="border-t bg-red-50/90 backdrop-blur px-4 py-2 flex items-center gap-3 text-sm shrink-0">
             <span className="flex items-center justify-center h-7 w-7 rounded-full bg-red-500 shrink-0 animate-pulse">
               <Mic className="h-4 w-4 text-white" />
