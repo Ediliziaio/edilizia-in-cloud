@@ -461,3 +461,17 @@ it("distingue gli importi ancora da stimare dalle date mancanti in cassa", () =>
   expect(screen.getByText(/conferma esplicitamente zero/)).toBeVisible();
   expect(screen.queryByText(/Completa il mese/)).toBeNull();
 });
+
+it("consente prove provvisorie e segnala le vendite non collegate senza cambiare il piano", () => {
+  const scenario = { prezzoPct: 5, costiPct: 0, ritardoMesi: 0 };
+  const piano = calcolaPianoEconomico({oggi:"2026-10-30",generaleId:"G",righe:[],incassi:[],figlie:[],scenario,
+    voci:[voce({id:"m",nota:"[EIC:DA_STIMARE]"}),voce({id:"r",tipo:"ricavo",categoria:"vendite",mese:"2027-01",importo:365000,figliaId:null})]});
+  const cambia = vi.fn();
+  render(<CassaIndicatori piano={piano} scenario={scenario} onScenario={cambia} conUnita />);
+  expect(screen.getByText(/Simulazione provvisoria/)).toBeVisible();
+  expect(screen.getByText(/Vendite senza unità collegata/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"Azzera"}));
+  expect(cambia).toHaveBeenCalledWith({prezzoPct:0,costiPct:0,ritardoMesi:0});
+  expect(piano.indicatori.stima.ricavi).toBe(365000);
+  expect(piano.indicatori.scenario?.ricavi).toBe(346750);
+});

@@ -128,6 +128,29 @@ export function CassaIndicatori({
   const colonneMesi = useColonneTabella("piano_cassa_mese", formaMesi);
   const [ordineMesi, setOrdineMesi] = useState<Ordinamento | null>(null);
   const ordinaMesi = (k: string) => setOrdineMesi((o) => prossimoOrdinamento(o, k));
+  const scollegate = conUnita ? piano.confronto.ricavi.filter(r => r.voce && r.categoria === "vendite" && !r.voce.figliaId && r.aFinire > 0) : [];
+  const prove = <>
+    {scollegate.length > 0 && <details className="my-2 rounded border border-amber-300 p-2 text-sm">
+      <summary className="cursor-pointer">Vendite senza unità collegata ({scollegate.length})</summary>
+      <p>In Voci collega ogni vendita alla sua unità. Altrimenti la simulazione può scontare anche i prezzi già concordati e ignorare il mese del rogito.</p>
+      <ul>{scollegate.map(r => <li key={r.chiave}>{r.etichetta} · {euro(r.aFinire)}</li>)}</ul>
+    </details>}
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
+          <span className="text-xs text-muted-foreground">{t("Prove rapide senza modificare il piano")}</span>
+          {[
+            { prezzoPct: 5, costiPct: 0, ritardoMesi: 0, nome: "Prezzi −5%" },
+            { prezzoPct: 0, costiPct: 10, ritardoMesi: 0, nome: "Costi residui +10%" },
+            { prezzoPct: 0, costiPct: 0, ritardoMesi: 3, nome: "Incassi +3 mesi" },
+            { prezzoPct: 5, costiPct: 10, ritardoMesi: 3, nome: "Tutte e tre le ipotesi" },
+          ].map(({nome, ...prova}) => (
+            <Button key={nome} type="button" size="sm" variant="outline"
+              aria-pressed={scenario.prezzoPct === prova.prezzoPct && scenario.costiPct === prova.costiPct && scenario.ritardoMesi === prova.ritardoMesi}
+              className="aria-pressed:bg-secondary" onClick={() => onScenario(prova)}>{t(nome)}</Button>
+          ))}
+        </div>
+  </>;
+  const senzaDate = [...piano.confronto.costi, ...piano.confronto.ricavi].some(r => r.voce && r.voce.importo > 0 && !r.voce.mese);
+  const ipotesi = piano.indicatori.scenario;
   if (piano.calendarioCompleto === false)
     return (
       <div
@@ -135,9 +158,21 @@ export function CassaIndicatori({
         className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/20 dark:text-amber-100"
       >
         {piano.budgetCompleto === false && <p>{t("In Voci apri le righe senza importo contrassegnate come «Da stimare». Inserisci il previsto oppure conferma esplicitamente zero.")}</p>}
-        {[...piano.confronto.costi, ...piano.confronto.ricavi].some(r => r.voce && r.voce.importo > 0 && !r.voce.mese) &&
+        {senzaDate &&
           <p>{t("Completa il mese delle voci con importo nella scheda Voci.")}</p>}
-        <p>{t("Fabbisogno di capitale e rendimenti nel tempo saranno disponibili quando stime e calendario saranno completi.")}</p>
+        {conUnita && !senzaDate && !piano.chiusa && piano.indicatori.stima.ricavi > 0 ? <div className="mt-2 text-sm">
+          <strong>Simulazione provvisoria · IVA esclusa</strong>
+          <p>Le cifre cambieranno quando completi il budget. Le prove non salvano modifiche.</p>
+          {prove}
+          <div className="mt-3 overflow-x-auto"><table className="w-full text-right tabular-nums">
+            <thead><tr><th className="text-left">Indicatore</th><th>Stima</th>{ipotesi && <th>Scenario</th>}</tr></thead>
+            <tbody>{([["Ricavi","ricavi"],["Costi","costi"],["Margine","margine"],["Picco di cassa","capitaleMassimo"]] as const).map(([nome,k]) =>
+              <tr key={k}><th className="text-left">{nome}</th><td>{euro(piano.indicatori.stima[k])}</td>{ipotesi && <td>{euro(ipotesi[k])}</td>}</tr>)}
+              <tr><th className="text-left">Mese del picco</th><td>{piano.indicatori.stima.meseCapitaleMassimo ? nomeMese(piano.indicatori.stima.meseCapitaleMassimo) : "—"}</td>
+                {ipotesi && <td>{ipotesi.meseCapitaleMassimo ? nomeMese(ipotesi.meseCapitaleMassimo) : "—"}</td>}</tr>
+            </tbody></table></div>
+          {ipotesi && <Button type="button" variant="outline" size="sm" onClick={() => onScenario({ prezzoPct: 0, ritardoMesi: 0, costiPct: 0 })}>{t("Azzera")}</Button>}
+        </div> : <p>{t("Fabbisogno di capitale e rendimenti nel tempo saranno disponibili quando stime e calendario saranno completi.")}</p>}
       </div>
     );
   const ind = piano.indicatori;
@@ -315,19 +350,7 @@ export function CassaIndicatori({
             )}
           </div>
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
-          <span className="text-xs text-muted-foreground">{t("Prove rapide senza modificare il piano")}</span>
-          {[
-            { prezzoPct: 5, costiPct: 0, ritardoMesi: 0, nome: "Prezzi −5%" },
-            { prezzoPct: 0, costiPct: 10, ritardoMesi: 0, nome: "Costi residui +10%" },
-            { prezzoPct: 0, costiPct: 0, ritardoMesi: 3, nome: "Incassi +3 mesi" },
-            { prezzoPct: 5, costiPct: 10, ritardoMesi: 3, nome: "Tutte e tre le ipotesi" },
-          ].map(({nome, ...prova}) => (
-            <Button key={nome} type="button" size="sm" variant="outline"
-              aria-pressed={scenario.prezzoPct === prova.prezzoPct && scenario.costiPct === prova.costiPct && scenario.ritardoMesi === prova.ritardoMesi}
-              className="aria-pressed:bg-secondary" onClick={() => onScenario(prova)}>{t(nome)}</Button>
-          ))}
-        </div>
+        {prove}
       </section>
 
       <section
