@@ -25,6 +25,7 @@ import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 interface Props {
   appointments: MarketingAppointment[];
   readOnly?: boolean;
+  showAllInitially?: boolean;
   onRefresh: () => void;
   onClickAppointment: (apt: MarketingAppointment) => void;
 }
@@ -32,13 +33,20 @@ interface Props {
 const ROWS_OPTIONS = [10, 25, 50];
 const FOLLOW_UP_STATUS_SET = new Set<string>(MARKETING_APPOINTMENT_FOLLOW_UP_STATUSES);
 
-export default function MarketingAppointmentsList({ appointments, onRefresh, onClickAppointment, readOnly = false }: Props) {
+export default function MarketingAppointmentsList({ appointments, onRefresh, onClickAppointment, showAllInitially = false, readOnly = false }: Props) {
   const tr = useT();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const googleSync = useGoogleCalendarSync();
   const appleSync = useAppleCalendarSync();
-  const [subTab, setSubTab] = useState<"prossimo" | "followup" | "annullato" | "tutti">("prossimo");
+  const [subTab, setSubTab] = useState<"esito" | "prossimo" | "followup" | "annullato" | "tutti">(showAllInitially ? "tutti" : "prossimo");
+  const [sort, setSort] = useState<{key:"title"|"appointment_date"|"assigned_name"|"calendar_name"|"status"|"contact_name"; desc:boolean}>({key:"appointment_date",desc:false});
+  const sortable = (key:typeof sort.key, label:string) => (
+    <button className="whitespace-nowrap hover:text-primary" type="button" onClick={()=>{
+      setSort({key,desc:sort.key === key && !sort.desc}); setPage(0);
+    }}>{label} {sort.key === key ? sort.desc ? "↓" : "↑" : "↕"}</button>
+  );
+  const [unlinked, setUnlinked] = useState(false);
   const [search, setSearch] = useState("");
   const [requestedPage, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -47,6 +55,9 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
   const byOrigin = useMemo(() => origin==="all" ? appointments : appointments.filter(a=>a.calendarOrigin===origin), [appointments, origin]);
   const originLabel = (a:MarketingAppointment) => a.calendarOrigin==="google" ? tr("Google Calendar") : a.calendarOrigin==="crm" ? tr("Gestionale") : "—";
 
+  const oggi = format(new Date(), "yyyy-MM-dd");
+  const senzaEsito = useCallback((a: MarketingAppointment) =>
+    a.appointment_date < oggi && !a.is_blocked_slot && !a.is_completed && a.status === "confermato", [oggi]);
   const filtered = useMemo(() => {
     let list = [...byOrigin];
 
@@ -56,25 +67,31 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
       list = list.filter(
         (a) => a.status !== "annullato" && parseISO(a.appointment_date).getTime() >= todayStart.getTime()
       );
+    } else if (subTab === "esito") {
+      list = list.filter(senzaEsito);
     } else if (subTab === "followup") {
       list = list.filter((a) => FOLLOW_UP_STATUS_SET.has(a.status));
     } else if (subTab === "annullato") {
       list = list.filter((a) => a.status === "annullato");
     }
 
+    if (unlinked) list = list.filter(a => !a.contact_id && !a.is_blocked_slot);
     if (search.trim()) {
       const q = search.trim().toLowerCase();
       list = list.filter(
         (a) =>
           a.title.toLowerCase().includes(q) ||
-          [a.contact_name, a.assigned_name, a.calendar_name].some(name => name?.toLowerCase().includes(q))
+          [a.contact_name, a.assigned_name, a.calendar_name, a.formatted_address].some(name => name?.toLowerCase().includes(q))
       );
     }
 
-    return list.sort(
-      (a, b) => a.appointment_date.localeCompare(b.appointment_date) || (a.appointment_time ?? "24:00").localeCompare(b.appointment_time ?? "24:00")
-    );
-  }, [byOrigin, subTab, search]);
+    return list.sort((a,b) => {
+      const primary = (a[sort.key] || "").localeCompare(b[sort.key] || "", "it", {numeric:true});
+      const time = a.appointment_date.localeCompare(b.appointment_date) ||
+        (a.appointment_time ?? "24:00").localeCompare(b.appointment_time ?? "24:00");
+      return (primary || time) * (sort.desc ? -1 : 1);
+    });
+  }, [byOrigin, subTab, search, unlinked, sort, senzaEsito]);
 
   const totalPages = Math.ceil(filtered.length / rowsPerPage);
   const page = Math.min(requestedPage, Math.max(0, totalPages - 1));
@@ -148,6 +165,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
 
   const subTabs = [
     { key: "prossimo" as const, label: tr("Prossimi"), count: counts.prossimo },
+    { key: "esito" as const, label: tr("Senza esito"), count: byOrigin.filter(senzaEsito).length },
     { key: "followup" as const, label: tr("Da seguire"), count: counts.followup },
     { key: "annullato" as const, label: tr("Annullati"), count: counts.annullato },
     { key: "tutti" as const, label: tr("Tutti"), count: counts.tutti },
@@ -155,8 +173,8 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
 
   return (
     <div className="space-y-4 max-sm:space-y-3">
-      {/* Sub-tabs con count badge — telefono: quattro in riga, più strette. */}
-      <div className="flex items-center gap-1 border-b max-sm:gap-0">
+      {/* Sub-tabs con count badge — telefono: scorrimento orizzontale, più strette. */}
+      <div className="flex items-center gap-1 overflow-x-auto border-b max-sm:gap-0">
         {subTabs.map((t) => {
           const active = subTab === t.key;
           return (
@@ -200,10 +218,13 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
           </button>
         ))}
       </div>
+      <Button type="button" variant={unlinked ? "secondary" : "outline"} aria-pressed={unlinked}
+        onClick={() => { setUnlinked(!unlinked); setPage(0); }}>{tr("Senza cliente")}</Button>
+      <span className="text-xs text-muted-foreground" aria-live="polite">{tr("Risultati")} · {filtered.length}</span>
       <div className="relative w-full max-w-sm">
         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
         <Input
-          placeholder={tr("Cerca per titolo o contatto...")}
+          placeholder={tr("Titolo, cliente, venditore o indirizzo…")}
           value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(0); }}
           className="pl-9"
@@ -252,21 +273,21 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
           <TableHeader>
             <TableRow>
               <TableHead className="w-10">#</TableHead>
-              <TableHead>{tr("Titolo")}</TableHead>
+              <TableHead>{sortable("title",tr("Titolo"))}</TableHead>
               <TableHead>{tr("Origine")}</TableHead>
               <TableHead>
                 <span className="inline-flex items-center gap-1">
                   <User className="h-3 w-3 text-muted-foreground" />
-                  {tr("Cliente")}
+                  {sortable("contact_name",tr("Cliente"))}
                 </span>
               </TableHead>
-              <TableHead>{tr("Stato")}</TableHead>
-              <TableHead>{tr("Data / Ora")}</TableHead>
-              <TableHead>{tr("Calendario")}</TableHead>
+              <TableHead>{sortable("status",tr("Stato"))}</TableHead>
+              <TableHead>{sortable("appointment_date",tr("Data / Ora"))}</TableHead>
+              <TableHead>{sortable("calendar_name",tr("Calendario"))}</TableHead>
               <TableHead>
                 <span className="inline-flex items-center gap-1">
                   <UserCircle2 className="h-3 w-3 text-primary" />
-                  {tr("Venditore assegnato")}
+                  {sortable("assigned_name",tr("Venditore assegnato"))}
                 </span>
               </TableHead>
             </TableRow>
@@ -326,7 +347,10 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
                         {apt.contact_name}
                       </span>
                     ) : (
-                      <span className="text-muted-foreground/60">—</span>
+                      !readOnly && !apt.contact_id && !apt.is_blocked_slot ?
+                        <button type="button" className="text-xs text-primary hover:underline"
+                          onClick={e => { e.stopPropagation(); onClickAppointment(apt); }}>{tr("Associa cliente")}</button>
+                        : <span className="text-muted-foreground/60">—</span>
                     )}
                   </TableCell>
                   <TableCell onClick={(e) => e.stopPropagation()}>
@@ -353,7 +377,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
                     {format(parseISO(apt.appointment_date), "dd/MM/yyyy", { locale: dateFnsCampo() })}
                     {apt.appointment_time && (
                       <span className="text-muted-foreground ml-1">
-                        {apt.appointment_time.slice(0, 5)}
+                        {apt.appointment_time.slice(0, 5)}{apt.appointment_end_time && "–" + apt.appointment_end_time.slice(0, 5)}
                       </span>
                     )}
                   </TableCell>

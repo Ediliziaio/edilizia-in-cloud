@@ -24,3 +24,9 @@ describe("Riepilogo calendario commerciale", () => {
     expect(calendarSummary([],visible,visible,30,new Date(2027,0,1)).todayCount).toBeNull();
   });
 });
+
+it("distingue gli appuntamenti in conflitto terminati da quelli futuri", () => {
+  const rows = [apt("a","10:50","11:20"), apt("b","10:50","11:20")];
+  expect(calendarSummary(rows, visible, full, 30, today)).toMatchObject({conflicts:2, pastConflicts:2});
+  expect(calendarSummary(rows, visible, full, 30, new Date(2026,11,13,10))).toMatchObject({conflicts:2, pastConflicts:0});
+});

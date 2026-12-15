@@ -256,3 +256,13 @@ describe("Mappa operativa", () => {
     expect(JSON.parse(chiamate[1].slice(chiamate[1].indexOf(" ") + 1)).departureTime).toBe("any");
   });
 });
+
+it("suggerisce la via senza creare una posizione o usare il link di una riunione", () => {
+  const link = "https://meet.google.com/example";
+  const rows = appuntamentiMappa([
+    a("visita", { title:"Presentazione via Roma 42 Milano", formatted_address:null, lat:null, lng:null }),
+    a("online", { title:"Call via Roma 42", formatted_address:link, meeting_url:link }),
+  ], giorno, []);
+  expect(rows.find(x => x.id === "visita")).toMatchObject({indirizzoSuggerito:"via Roma 42 Milano", indirizzo:"", punto:null});
+  expect(rows.find(x => x.id === "online")).toMatchObject({indirizzo:"", escluso:true, indirizzoSuggerito:undefined});
+});

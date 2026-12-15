@@ -51,3 +51,29 @@ it("combina provenienza e ricerca senza attribuire al gestionale una provenienza
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "" } });
   expect(table.queryByText("Incerto")).toBeNull();
 });
+
+it("mostra anche i conflitti passati e apre la scheda senza collegare clienti automaticamente", () => {
+  const open = vi.fn();
+  const base = {title:"Visita", id:"a", status:"confermato", appointment_date:"2020-12-10", appointment_time:"10:50", appointment_end_time:"11:20", formatted_address:"Milano"} as MarketingAppointment;
+  const {container} = render(<MarketingAppointmentsList showAllInitially appointments={[base, {...base, id:"b", contact_id:"c", contact_name:"Cliente demo"}]} onClickAppointment={open} onRefresh={vi.fn()} />);
+  const scope = within(container);
+  fireEvent.click(scope.getByRole("button", {name:"Senza cliente"}));
+  fireEvent.change(scope.getByRole("textbox"), {target:{value:"Milano"}});
+  expect(scope.queryByText("Cliente demo")).toBeNull();
+  expect(scope.getByText("10:50–11:20")).toBeTruthy();
+  fireEvent.click(scope.getByRole("button", {name:"Associa cliente"}));
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(open).toHaveBeenCalledWith(base);
+});
+
+it("separa gli esiti mancanti dai blocchi e ordina i titoli", () => {
+  const base = {title:"Visita B", id:"a", status:"confermato", appointment_date:"2020-12-10", appointment_time:"10:50"} as MarketingAppointment;
+  const {container} = render(<MarketingAppointmentsList appointments={[base,{...base,id:"b",title:"Visita A"},{...base,id:"c",title:"Blocco",is_blocked_slot:true}]} onClickAppointment={vi.fn()} onRefresh={vi.fn()}/>);
+  const scope=within(container);
+  fireEvent.click(scope.getByRole("button",{name:/Senza esito/}));
+  expect(scope.queryByText("Blocco")).toBeNull();
+  fireEvent.click(scope.getByRole("button",{name:/Titolo/}));
+  expect(scope.getAllByRole("row")[1].textContent).toContain("Visita A");
+  fireEvent.click(scope.getByRole("button",{name:/Titolo/}));
+  expect(scope.getAllByRole("row")[1].textContent).toContain("Visita B");
+});

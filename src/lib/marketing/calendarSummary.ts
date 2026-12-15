@@ -10,6 +10,7 @@ export function calendarSummary(rows: Entry[], visible: Period, loaded: Period, 
   const monday = format(startOfWeek(today, {weekStartsOn: 1}), "yyyy-MM-dd");
   const sunday = format(endOfWeek(today, {weekStartsOn: 1}), "yyyy-MM-dd");
   const conflictIds = new Set<string>();
+  const pastConflictIds = new Set<string>();
   const groups = new Map<string, {id: string; start: number; end: number}[]>();
   let todayCount = 0, weekCount = 0, unassigned = 0, count = 0;
   for (const row of rows) {
@@ -29,7 +30,7 @@ export function calendarSummary(rows: Entry[], visible: Period, loaded: Period, 
     slots.push({id: row.id, start, end});
     groups.set(key, slots);
   }
-  for (const slots of groups.values()) {
+  for (const [key, slots] of groups) {
     // Conserva l'intervallo più lungo anche se contiene più appuntamenti brevi.
     slots.sort((a,b) => a.start - b.start);
     let latest = slots[0];
@@ -40,8 +41,16 @@ export function calendarSummary(rows: Entry[], visible: Period, loaded: Period, 
       }
       if (slot.end > latest.end) latest = slot;
     }
+    const date = key.slice(-10);
+    for (const slot of slots) {
+      if (conflictIds.has(slot.id) && (date < day ||
+          (date === day && slot.end <= today.getHours() * 60 + today.getMinutes()))) {
+        pastConflictIds.add(slot.id);
+      }
+    }
   }
   return {
+    pastConflicts: pastConflictIds.size,
     todayCount: loaded.start <= day && loaded.end >= day ? todayCount : null,
     weekCount: loaded.start <= monday && loaded.end >= sunday ? weekCount : null,
     visible: count, unassigned, conflicts: conflictIds.size, conflictIds,

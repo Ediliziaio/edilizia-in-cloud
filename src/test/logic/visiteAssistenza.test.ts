@@ -22,8 +22,8 @@ it("visita unica, annullamento atomico e firma ripetibile",async()=>{
  const originale=readFileSync("supabase/migrations/20290502081800_piano_manutenzione_impianto.sql","utf8");
  const start=originale.indexOf("CREATE OR REPLACE FUNCTION public.manutenzione_registra_esecuzione(");
  await db.exec(originale.slice(start,originale.indexOf("$$;",start)+3));
- await db.exec(readFileSync("supabase/migrations/20291215170000_visite_assistenza.sql","utf8"));
- await db.exec(readFileSync("supabase/migrations/20291215171000_cadenza_manutenzioni.sql","utf8"));
+ await db.exec(readFileSync("supabase/migrations/20291215230101_visite_assistenza.sql","utf8"));
+ await db.exec(readFileSync("supabase/migrations/20291215230102_cadenza_manutenzioni.sql","utf8"));
  const plan=`select pianifica_visita(${az},${p},now()+interval '1 day',null,current_date) as id`;
  const res=await db.query<{id:string}>(plan);
  expect((await db.query(plan)).rows).toEqual(res.rows);
