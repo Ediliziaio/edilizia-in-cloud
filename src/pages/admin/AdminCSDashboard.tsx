@@ -1,3 +1,6 @@
+import { decodeCompanyAccess } from "@/lib/admin/companySecondaryReads";
+import { isDemoCompanyId } from "@/lib/constants/demoCompany";
+import { assessment } from "@/lib/customer-os/csQuality";
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -12,13 +15,16 @@ import { CustomerSuccessSectionHeader } from '@/components/admin/support/Custome
 import { queryKeys } from '@/lib/queryKeys';
 
 interface CSData {
+  portfolio: { id: string; name: string; status: string }[];
+  missing: number;
+  measured: number;
   activeCompanies: number;
   trialCompanies: number;
   atRisk: number;
   healthRate: number | null;
   lastCalculatedAt: string | null;
   healthAgeHours: number | null;
-  atRiskList: Array<{ company_id: string; name: string; score: number; health: string }>;
+  atRiskList: Array<{ company_id: string; name: string; score: number | null; reason: string | null }>;
 }
 
 export default function AdminCSDashboard() {
@@ -27,61 +33,36 @@ export default function AdminCSDashboard() {
   const { data, isLoading, isError, refetch } = useQuery<CSData>({
     queryKey: ['admin-cs-dashboard'],
     queryFn: async () => {
-      // UNA SOLA FONTE per «a rischio»: la vista customer_profile (is_at_risk),
-      // la stessa del Cockpit. È quella che guida gli avvisi: l'agente
-      // elena-cs-health-daily scrive ogni giorno customer_health_history e manda
-      // la notifica cs_at_risk quando l'etichetta passa ad at_risk/churned; la
-      // vista legge proprio quell'etichetta (più pagamenti in sospeso e messaggi
-      // arrabbiati). Prima qui si contava company_health_scores (cron
-      // compute-health-scores, altro modello di punteggio): 13 contro i 29 del
-      // Cockpit per gli stessi clienti.
-      // Lo stato reale dei ticket è `open` (inglese), NON 'aperto'.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const sp = supabase as any;
       const [companiesRes, profilesRes] = await Promise.all([
         supabase
           .from('companies')
           .select('id,name,status')
           .eq('is_platform_admin_company', false),
-        sp
+        supabase
           .from('customer_profile')
-          .select('company_id,is_at_risk,health_label_latest,health_score_latest,health_snapshot_date')
+          .select('company_id,is_at_risk,health_label_latest,health_score_latest,health_snapshot_date,login_count_30d,features_used_30d_count,stripe_subscription_status,angry_msgs_30d')
           .limit(5000),
       ]);
       if (companiesRes.error) throw companiesRes.error;
       if (profilesRes.error) throw profilesRes.error;
 
-      const companies = companiesRes.data ?? [];
+      const companies = (companiesRes.data ?? []).filter(c => !isDemoCompanyId(c.id));
 
       const activeCompanies = companies.filter((c) => c.status === 'active').length;
       const trialCompanies = companies.filter((c) => c.status === 'trial').length;
 
       // Stesso perimetro del Cockpit: niente azienda della piattaforma.
       const nameById = new Map(companies.map((c) => [c.id, c.name]));
-      const profiles = ((profilesRes.data ?? []) as Array<{
-        company_id: string;
-        is_at_risk: boolean;
-        health_label_latest: string | null;
-        health_score_latest: number | null;
-        health_snapshot_date: string | null;
-      }>).filter((p) => nameById.has(p.company_id));
-
-      const atRiskRows = profiles.filter((p) => p.is_at_risk);
+      const ids = new Set(companies.filter(c => c.status === "active" || c.status === "trial").map(c => c.id));
+      const profiles = (profilesRes.data ?? []).filter(p => p.company_id && ids.has(p.company_id))
+        .map(p => ({ ...p, ...assessment(p) }));
+      const atRiskRows = profiles.filter(p => p.reason);
       const atRisk = atRiskRows.length;
-      const scored = profiles.filter((p) => p.health_label_latest != null).length;
-      const healthy = profiles.filter((p) => p.health_label_latest != null && !p.is_at_risk).length;
-      const healthRate = scored > 0 ? Math.round((healthy / scored) * 100) : null;
-
-      const atRiskList = atRiskRows
-        .slice()
-        .sort((a, b) => (a.health_score_latest ?? 0) - (b.health_score_latest ?? 0))
-        .slice(0, 10)
-        .map((p) => ({
-          company_id: p.company_id,
-          name: nameById.get(p.company_id) ?? 'Azienda',
-          score: p.health_score_latest ?? 0,
-          health: p.health_label_latest ?? 'at_risk',
-        }));
+      const measured = profiles.filter(p => p.measured);
+      const missing = ids.size - measured.length;
+      const healthRate = measured.length ? Math.round(100 * measured.filter(p => !p.reason).length / measured.length) : null;
+      const atRiskList = atRiskRows.sort((a,b) => (a.score ?? -1) - (b.score ?? -1))
+        .map(p => ({ company_id: p.company_id!, name: nameById.get(p.company_id!) ?? "Azienda", score: p.score, reason: p.reason }));
 
       // Freschezza: la data dell'ultimo giro dell'agente giornaliero.
       const lastCalculatedAt = profiles.reduce<string | null>(
@@ -90,6 +71,8 @@ export default function AdminCSDashboard() {
       );
 
       return {
+        portfolio: companies.filter(c => ids.has(c.id)),
+        missing, measured: measured.length,
         activeCompanies,
         trialCompanies,
         atRisk,
@@ -105,15 +88,26 @@ export default function AdminCSDashboard() {
     refetchInterval: 5 * 60 * 1000,
     enabled: permissions.impersonation,
   });
+  const access = useQuery({
+    queryKey: ["cs-last-access-v1"],
+    enabled: permissions.super_admin && !!data,
+    queryFn: async () => {
+      const result = await supabase.rpc("get_company_last_access");
+      if (result.error) throw result.error;
+      return decodeCompanyAccess(result.data);
+    },
+    staleTime: 300_000,
+    retry: false,
+  });
   const ticketStats = useQuery({
     queryKey: [...queryKeys.admin.supportConversations, 'indicators'],
     enabled: permissions.impersonation && permissions.can_manage_tickets,
     queryFn: async () => {
       const { data: conversations, error } = await supabase.from('support_conversations')
         .select('company_id')
-        .in('status', ['open', 'in_progress', 'pending']);
+        .in('status', ['open', 'in_progress', 'pending', 'waiting']);
       if (error) throw error;
-      const active = new Set((conversations ?? []).map((conversation) => conversation.company_id));
+      const active = new Set((conversations ?? []).map((conversation) => conversation.company_id).filter(id => !isDemoCompanyId(id)));
       if (!permissions.super_admin) return { active: active.size, waiting: null, overdue: null };
       const activity = await supabase.rpc('admin_support_last_message_by_company');
       if (activity.error) return { active: active.size, waiting: null, overdue: null };
@@ -154,8 +148,8 @@ export default function AdminCSDashboard() {
     { label: 'Aziende attive', value: data.activeCompanies, icon: Users, color: 'text-primary' },
     { label: 'Aziende in prova', value: data.trialCompanies, icon: Clock, color: 'text-amber-600' },
     {
-      label: 'Aziende a rischio',
-      value: data.atRisk,
+      label: 'Da verificare · attive e in prova',
+      value: data.atRisk || (data.missing ? "—" : 0),
       icon: AlertTriangle,
       color: (data?.atRisk ?? 0) > 0 ? 'text-destructive' : 'text-muted-foreground',
     },
@@ -211,6 +205,22 @@ export default function AdminCSDashboard() {
         ))}
       </div>
 
+      {permissions.super_admin && <details className="rounded-lg border bg-card p-3 text-sm">
+        <summary className="cursor-pointer font-medium">Ultima attività · {data.portfolio.length} aziende attive o in prova</summary>
+        {access.isError ? <Button variant="outline" onClick={() => void access.refetch()}>Accessi non disponibili · Riprova</Button>
+          : !access.data ? <p>Caricamento…</p> : <>
+            <p className="my-2 text-xs text-muted-foreground">Ultima sessione o autenticazione registrata. Le demo sono escluse. Gli accessi da soli non determinano il rischio.</p>
+            <div className="max-h-80 overflow-auto">
+              {[...data.portfolio].sort((a,b) => (Date.parse(access.data[a.id] ?? "") || 0) - (Date.parse(access.data[b.id] ?? "") || 0)).map(c => {
+                const last = access.data[c.id];
+                return <Link key={c.id} to={"/admin/aziende/" + c.id} className="flex items-center justify-between gap-3 border-t py-2 hover:bg-muted">
+                  <span className="truncate">{c.name} · {c.status === "trial" ? "In prova" : "Attiva"}</span>
+                  <span className="shrink-0">{last ? new Date(last).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "Nessun dato"}</span>
+                </Link>;
+              })}
+            </div>
+          </>}
+      </details>}
       <div className="grid items-start gap-3 lg:grid-cols-2">
         <Card>
           <CardHeader>
@@ -218,9 +228,10 @@ export default function AdminCSDashboard() {
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Clienti non a rischio</span>
+              <span className="text-muted-foreground">Senza segnali di rischio su {data.measured} profili valutabili</span>
               <span className="font-bold">{data.healthRate !== null ? data.healthRate + '%' : '—'}</span>
             </div>
+            {data.missing > 0 && <p role="status" className="text-sm text-amber-800 dark:text-amber-300">{data.missing} aziende con dati di utilizzo insufficienti o non aggiornati. Punteggio sospeso per questi profili. Restano visibili i segnali su abbonamenti e assistenza.</p>}
             {data.healthRate !== null && <Progress value={data.healthRate} className="h-2" />}
             {(data?.atRisk ?? 0) > 0 && (
               <Badge variant="destructive" className="gap-1">
@@ -244,7 +255,7 @@ export default function AdminCSDashboard() {
         <Card>
           <CardHeader>
             <CardTitle className="text-sm flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-destructive" /> Aziende a rischio ({data.atRiskList.length} mostrate)
+              <AlertTriangle className="h-4 w-4 text-destructive" /> Aziende da verificare ({data.atRiskList.length})
             </CardTitle>
           </CardHeader>
           <CardContent className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-1">
@@ -253,10 +264,8 @@ export default function AdminCSDashboard() {
                 className="flex items-center justify-between rounded-md border px-3 py-1.5 text-sm hover:bg-muted/50 transition-colors">
                 <span className="truncate font-medium">{c.name}</span>
                 <span className="flex items-center gap-2 shrink-0">
-                  <Badge variant={c.health === 'churned' ? 'destructive' : 'secondary'} className="text-[10px]">
-                    {c.health === 'churned' ? 'perso' : 'a rischio'}
-                  </Badge>
-                  <span className="text-xs text-muted-foreground">punteggio {c.score}</span>
+                  <Badge variant="outline">{c.reason}</Badge>
+                  {c.score !== null && <span className="text-xs text-muted-foreground">punteggio {c.score}</span>}
                 </span>
               </Link>
             ))}

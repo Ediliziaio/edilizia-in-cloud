@@ -1,3 +1,5 @@
+import { progressForCompany } from "@/lib/customer-os/csQuality";
+import { isDemoCompanyId } from "@/lib/constants/demoCompany";
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -112,6 +114,7 @@ export default function AdminOnboardingConfig() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
+  const [showProgress, setShowProgress] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [showNewTemplate, setShowNewTemplate] = useState(false);
   const [editTemplate, setEditTemplate] = useState<Template | null>(null);
@@ -209,6 +212,44 @@ export default function AdminOnboardingConfig() {
       return results.filter((r) => r.completions > 0) as StepCompletionCount[];
     },
     staleTime: 2 * 60 * 1000,
+  });
+
+  const progress = useQuery({
+    queryKey: ["admin-onboarding-progress", templateIds, steps.map(st => [st.id, st.is_required])],
+    enabled: showProgress,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const [assignments, definitions, completions, companies] = await Promise.all([
+        supabase.from("company_onboarding").select("company_id,template_id,status,started_at", { count: "exact" }),
+        supabase.from("onboarding_steps").select("id,template_id,is_required,title", { count: "exact" }),
+        supabase.from("company_onboarding_completions").select("company_id,step_id,completed_at", { count: "exact" }),
+        supabase.from("companies").select("id,name,status", { count: "exact" }).eq("is_platform_admin_company", false),
+      ]);
+      for (const result of [assignments, definitions, completions, companies]) {
+        if (result.error) throw result.error;
+        if (result.data?.length !== result.count) throw new Error("Dati incompleti");
+      }
+      const names = new Map(companies.data?.map(c => [c.id, c]));
+      const byCompany = new Map<string, NonNullable<typeof completions.data>>();
+      for (const item of completions.data ?? []) {
+        const list = byCompany.get(item.company_id) ?? [];
+        list.push(item);
+        byCompany.set(item.company_id, list);
+      }
+      return (assignments.data ?? []).flatMap(a => {
+        const company = names.get(a.company_id);
+        if (!company || isDemoCompanyId(company.id) || !["active", "trial"].includes(company.status)) return [];
+        const all = (definitions.data ?? []).filter(st => st.template_id === a.template_id);
+        const ids = new Set(all.map(st => st.id));
+        const required = all.filter(st => st.is_required);
+        const done = (byCompany.get(a.company_id) ?? []).filter(c => ids.has(c.step_id));
+        const state = progressForCompany(required.map(st => st.id), done, a.started_at, a.status);
+        const pending = required.filter(st => !done.some(c => c.step_id === st.id));
+        const label = a.status === "completed" ? "Chiuso" : a.status !== "in_progress" ? a.status
+          : !required.length ? "Verifica modello" : state.ready ? "Requisiti completati" : state.stalled ? "Fermo da 7+ giorni" : "In corso";
+        return [{ ...a, ...state, label, name: company.name, total: required.length, pending: pending.map(st => st.title).join(" · ") }];
+      }).sort((a,b) => Number(b.stalled) - Number(a.stalled) || a.name.localeCompare(b.name, "it"));
+    },
   });
 
   // Lookup maps
@@ -533,6 +574,25 @@ export default function AdminOnboardingConfig() {
             </Card>
           )}
 
+          <div className="rounded-lg border">
+            <button type="button" className="w-full p-3 text-left text-sm font-medium hover:bg-muted" aria-expanded={showProgress} onClick={() => setShowProgress(!showProgress)}>
+              {showProgress ? "▾" : "▸"} Verifica avanzamento · attive e in prova, demo escluse
+            </button>
+            {showProgress && (progress.isError ? <Button variant="outline" onClick={() => void progress.refetch()}>Dati incompleti · Riprova</Button>
+              : !progress.data ? <p className="p-3 text-sm">Caricamento…</p> :
+              <div className="max-h-96 overflow-auto">
+                <p className="px-3 pb-3 text-sm text-muted-foreground">{progress.data.length} aziende · {progress.data.filter(r => r.ready).length} con requisiti completati da chiudere · {progress.data.filter(r => r.stalled).length} ferme da almeno 7 giorni</p>
+                <table className="w-full whitespace-nowrap text-left text-sm">
+                  <thead className="sticky top-0 bg-muted"><tr>{["Azienda","Modello","Obbligatori","Stato","Da completare"].map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
+                  <tbody>{progress.data.map(row => <tr key={row.company_id} className="border-t">
+                    <td className="p-2">{row.name}</td><td className="p-2">{templates.find(t => t.id === row.template_id)?.name ?? "—"}</td>
+                    <td className="p-2">{row.total ? (row.total - row.remaining) + "/" + row.total : "—"}</td>
+                    <td className={row.stalled ? "p-2 text-amber-700" : "p-2"}>{row.label}</td><td className="p-2">{row.pending || "—"}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div>)}
+          </div>
+
           <div className="space-y-2">
             {filteredTemplates.map((t) => (
               <TemplateCard
@@ -834,7 +894,7 @@ function TemplateCard({
             <span>{stats.assigned} aziende</span>
             <span>·</span>
             <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-            <span>{stats.completed} completati</span>
+            <span>{stats.completed} percorsi chiusi</span>
           </div>
         )}
 

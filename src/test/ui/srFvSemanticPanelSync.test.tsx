@@ -25,6 +25,7 @@ beforeEach(() => {
   width = 420;
   observers.clear();
   state.doc = {
+    loadingTask: { destroy: vi.fn().mockResolvedValue(undefined) },
     numPages: 6, getOutline: vi.fn(async () => outline()), getDestination: vi.fn(),
     getPageIndex: vi.fn(async (ref: { num: number }) => ref.num - 70),
     getPage: vi.fn(async () => ({ getViewport: () => ({ width: 400, height: 600 }), render: () => ({ promise: Promise.resolve() }) })),
@@ -63,6 +64,7 @@ describe("Sr native preview uses outline identities", () => {
     rerender(panel("Terza"));
     await waitFor(() => expect(state.scroll).toHaveBeenLastCalledWith({ top: 1792, behavior: "smooth" }), { timeout: 3000 });
     expect(state.generated).toHaveBeenCalledTimes(2);
+    expect(state.doc.loadingTask.destroy).toHaveBeenCalledOnce();
     expect(screen.queryByRole("alert")).toBeNull();
   });
   it("shows why an excluded page cannot be reached and follows it when enabled", async () => {
