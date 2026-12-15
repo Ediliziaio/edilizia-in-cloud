@@ -11,11 +11,11 @@ export class SaltTestDatabase {
   async setup() {
     await this.pg.exec(`create role anon; create role authenticated; create role service_role bypassrls;
       create schema auth; create table auth.users(id uuid primary key);
-      create table public.companies(id uuid primary key);
+      create table public.companies(id uuid primary key, subscription_plan_id uuid);
       create table public.bank_connections(id uuid primary key default gen_random_uuid(), company_id uuid references companies(id),
         provider_slug text, institution_id text not null, institution_name text, institution_country text,
         status text, accounts_count int, last_sync_at timestamptz, expires_at timestamptz, error_message text, created_by uuid);
-      insert into companies values('aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'),('bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb');
+      insert into companies(id) values('aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'),('bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb');
       insert into auth.users values('cccccccc-cccc-4ccc-cccc-cccccccccccc');`);
     for (const file of ["20260309081321_5ae18bc0-f750-4779-956d-ab5b92af3063_part6.sql", "20260309081324_5ae18bc0-f750-4779-956d-ab5b92af3063_part9.sql", "20261027124745_saltedge_beta_connector.sql"])
       await this.pg.exec(await readFile(`supabase/migrations/${file}`, "utf8"));
