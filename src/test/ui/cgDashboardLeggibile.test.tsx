@@ -3,29 +3,29 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { TabDashboard } from "@/components/controllo-gestione/tabs/TabDashboard";
 
-const varianti = vi.hoisted(() => ({ erroreCassa: false, parziale: false, riprova: vi.fn(), altre: vi.fn(), grafico: vi.fn() }));
+const varianti = vi.hoisted(() => ({ attesa: false, avvio: vi.fn(), erroreCassa: false, parziale: false, riprova: vi.fn(), altre: vi.fn(), grafico: vi.fn() }));
 const q = <T,>(data: T) => ({ data, isLoading: false, isError: false, refetch: varianti.altre });
 const voce = (codice: string, valore: number) => ({ codice, label: codice, tipo: "voce", valore });
 
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/hooks/controlloGestione/useCEriclassificato", () => ({
-  useCEriclassificato: (anno: number) => anno === 2025
+  useCEriclassificato: (anno: number) => varianti.attesa ? { ...q(undefined), isLoading: true } : anno === 2025
     ? q({ meta: {}, voci: [voce("01", 4000000), voce("E", 400000), voce("L", 200000)] })
     : q({ meta: {}, voci: [voce("01", 4655616.76), voce("A", 4655616.76), voce("E", 530795.43), voce("F", 460255.63), voce("L", 287444.44)] }),
-  useBEP: () => q({ gia_raggiunto: true, bep_data: "2026-09-03", giorni_residui: -48, ricavi_consuntivi: 4200000, bep_fatturato_minimo: 3500000 }),
+  useBEP: (...args: unknown[]) => { varianti.avvio("useBEP", args.at(-1)); return q({ gia_raggiunto: true, bep_data: "2026-09-03", giorni_residui: -48, ricavi_consuntivi: 4200000, bep_fatturato_minimo: 3500000 }); },
   useCEMensile: (_anno:number, attivo:boolean) => { varianti.grafico(attivo); return q([]); },
 }));
 vi.mock("@/hooks/controlloGestione/useStatoPatrimoniale", () => ({
-  useStatoPatrimoniale: () => q({ quadratura: { quadrato: false, differenza: 1346331.55 } }),
-  useRating: () => q({ anno: 2026, classe: "AAA", score: 95, attendibile: false, motivi: ["Stato patrimoniale non riconciliato: differenza 1346331.55 €"], indicatori: [] }),
+  useStatoPatrimoniale: (...args: unknown[]) => { varianti.avvio("useStatoPatrimoniale", args.at(-1)); return q({ quadratura: { quadrato: false, differenza: 1346331.55 } }); },
+  useRating: (...args: unknown[]) => { varianti.avvio("useRating", args.at(-1)); return q({ anno: 2026, classe: "AAA", score: 95, attendibile: false, motivi: ["Stato patrimoniale non riconciliato: differenza 1346331.55 €"], indicatori: [] }); },
 }));
 vi.mock("@/hooks/controlloGestione/useCashFlow", () => ({
-  useCashFlow: () => varianti.erroreCassa ? { ...q(undefined), isError: true, refetch: varianti.riprova } : q({ meta: { fonti_non_lette: varianti.parziale ? ["prova"] : [], saldo_apertura: 250111.8, saldo_chiusura: 120000 }, mesi: [{ mese: 11, saldo_fine: 180000, sotto_zero: false }, { mese: 12, saldo_fine: 120000, sotto_zero: false }] }),
+  useCashFlow: (...args: unknown[]) => { varianti.avvio("useCashFlow", args.at(-1)); return varianti.erroreCassa ? { ...q(undefined), isError: true, refetch: varianti.riprova } : q({ meta: { fonti_non_lette: varianti.parziale ? ["prova"] : [], saldo_apertura: 250111.8, saldo_chiusura: 120000 }, mesi: [{ mese: 11, saldo_fine: 180000, sotto_zero: false }, { mese: 12, saldo_fine: 120000, sotto_zero: false }] }); },
 }));
 vi.mock("@/hooks/controlloGestione/usePFN", () => ({ usePFN: () => q({ pfn: -6611.8 }) }));
 vi.mock("@/hooks/controlloGestione/useIndiciAvanzati", () => ({ useIndiciAvanzati: () => q({ altman: { classe: "safe" }, dscr: { valore: null, classe: "na" } }) }));
 vi.mock("@/hooks/controlloGestione/useMarginalitaCommesse", () => ({
-  useMarginalitaCommesse: () => q({ righe: [{}], kpi: { n_in_perdita: 10, n_in_corso: 5, n_completate: 3, margine_atteso_totale: 1000 } }),
+  useMarginalitaCommesse: (...args: unknown[]) => { varianti.avvio("useMarginalitaCommesse", args.at(-1)); return q({ righe: [{}], kpi: { n_in_perdita: 10, n_in_corso: 5, n_completate: 3, margine_atteso_totale: 1000 } }); },
 }));
 vi.mock("@/hooks/controlloGestione/useBudget", () => ({ useBudgetConfronto: () => q({ haBudget: false, righe: [] }) }));
 vi.mock("recharts", () => ({
@@ -36,6 +36,7 @@ vi.mock("recharts", () => ({
 
 afterEach(() => {
   cleanup();
+  varianti.attesa = false;
   varianti.erroreCassa = false;
   varianti.parziale = false;
   vi.clearAllMocks();
@@ -110,4 +111,19 @@ it("se il registro di cassa ha fonti mancanti segnala dati parziali", () => {
   render(<MemoryRouter><TabDashboard anno={2026} /></MemoryRouter>);
   expect(screen.getByText(/Fonti e aggiornamenti/)).toHaveTextContent("Dati parziali");
   expect(screen.queryByText("Assistente CFO")).toBeNull();
+});
+
+it("dà precedenza al CE e sblocca le letture secondarie dopo i primi KPI", () => {
+  varianti.attesa = true;
+  varianti.avvio.mockClear();
+  const pagina = <MemoryRouter><TabDashboard anno={2026} /></MemoryRouter>;
+  const { rerender } = render(pagina);
+  for (const nome of ["useStatoPatrimoniale", "useRating", "useBEP", "useCashFlow", "useMarginalitaCommesse"]) {
+    expect(varianti.avvio).toHaveBeenCalledWith(nome, false);
+  }
+  expect(varianti.avvio).not.toHaveBeenCalledWith(expect.anything(), true);
+  varianti.attesa = false;
+  rerender(<MemoryRouter><TabDashboard anno={2026} /></MemoryRouter>);
+  expect(varianti.avvio).toHaveBeenCalledWith("useCashFlow", true);
+  expect(varianti.avvio).toHaveBeenCalledWith("useRating", true);
 });

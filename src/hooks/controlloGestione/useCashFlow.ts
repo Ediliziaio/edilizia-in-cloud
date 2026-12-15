@@ -28,12 +28,12 @@ export type { CashFlowResult, CashFlowMese, RigaCashFlow } from "@/lib/controllo
  * La previsione parte sempre dal mese in corso e arriva a dicembre dell'anno
  * scelto; gli argomenti sui mesi restano per compatibilità con i chiamanti.
  */
-export function useCashFlow(anno: number, _meseDa = 1, _meseA = 12) {
+export function useCashFlow(anno: number, _meseDa = 1, _meseA = 12, attivo = true) {
   const companyId = useEffectiveCompanyId();
   const qc = useQueryClient();
   return useQuery({
     queryKey: ["cg", "cash-flow", anno, companyId] as const,
-    enabled: !!companyId && anno >= new Date().getFullYear(),
+    enabled: attivo && !!companyId && anno >= new Date().getFullYear(),
     queryFn: async ({ queryKey }): Promise<CashFlowResult> => {
       const today = dayKey(new Date());
       const [dataset, manuali] = await Promise.all([

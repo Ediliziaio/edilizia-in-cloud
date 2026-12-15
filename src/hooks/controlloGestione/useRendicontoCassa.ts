@@ -77,13 +77,13 @@ interface RigaPrimaNota {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
 
-export function useRendicontoCassa(anno: number) {
+export function useRendicontoCassa(anno: number, attivo = true) {
   const companyId = useEffectiveCompanyId();
   const qc = useQueryClient();
   const today = dayKey(new Date());
   return useQuery({
     queryKey: ["cg", "rendiconto-cassa", anno, companyId, today] as const,
-    enabled: !!companyId,
+    enabled: attivo && !!companyId,
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
     queryFn: async (): Promise<DatiRendicontoCassa> => {

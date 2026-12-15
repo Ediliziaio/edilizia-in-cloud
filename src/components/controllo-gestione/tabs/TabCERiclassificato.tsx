@@ -118,15 +118,16 @@ export function TabCERiclassificato({ anno, meseDa, meseA }: TabCERiclassificato
   } | null>(null);
   const consuntivo = vista === "consuntivo";
   const ce = useCEriclassificato(anno, meseDa, meseA, consuntivo);
-  const bep = useBEP(anno, consuntivo);
-  const imposte = useImposte(anno, consuntivo);
+  const dettagli = consuntivo && !!ce.data;
+  const bep = useBEP(anno, dettagli);
+  const imposte = useImposte(anno, dettagli);
   // Stessa fonte della Dashboard («N commesse in perdita»): la qualità dati
   // diceva «nessuna anomalia» mentre sotto comparivano cantieri sotto zero.
-  const commesse = useMarginalitaCommesse(anno, null, consuntivo);
+  const commesse = useMarginalitaCommesse(anno, null, dettagli);
   // Serve a dire «non ci sono fatture» invece di mostrare ricavi a zero senza
   // spiegazione — o, come prima del 09/11/2026, il valore delle commesse
   // spacciato per ricavo.
-  const provenienza = useRicaviProvenienza(anno, meseDa, meseA, consuntivo);
+  const provenienza = useRicaviProvenienza(anno, meseDa, meseA, dettagli);
 
   const handleVistaChange = (value: string) => {
     if (!value || !VISTE.includes(value as Vista)) return;
@@ -204,6 +205,7 @@ export function TabCERiclassificato({ anno, meseDa, meseA }: TabCERiclassificato
       return (
         <div className="space-y-4">
           {ViewSwitcher}
+          <p role="status" className="text-sm text-muted-foreground">{tr("Conto economico")} · {anno} · {tr("Aggiornamento in corso")}</p>
           <CESkeleton />
         </div>
       );

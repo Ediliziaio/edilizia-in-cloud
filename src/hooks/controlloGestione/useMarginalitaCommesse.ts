@@ -36,7 +36,7 @@ export function useMarginalitaCommesse(
     enabled: enabled && !!companyId,
     queryFn: async ({ signal }): Promise<MarginalitaCommesseResult> => {
       const [{ data, error }, pesoLetto] = await Promise.all([
-        cgRpc<MarginalitaCommesseResult>("cg_get_marginalita_commesse_safe", { p_anno: anno, p_status_filter: statusFilter }),
+        cgRpc<MarginalitaCommesseResult>("cg_get_marginalita_commesse_safe", { p_anno: anno, p_status_filter: statusFilter }, signal),
         supabase.from("company_fasi_settings").select("peso_media").eq("company_id", companyId!).abortSignal(signal).maybeSingle(),
       ]);
       signal.throwIfAborted();

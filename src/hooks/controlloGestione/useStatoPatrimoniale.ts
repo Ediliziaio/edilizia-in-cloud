@@ -82,9 +82,9 @@ function opzioniAnno(companyId: ReturnType<typeof useEffectiveCompanyId>, anno: 
   };
 }
 
-export function useStatoPatrimoniale(anno: number) {
+export function useStatoPatrimoniale(anno: number, attivo = true) {
   const companyId = useEffectiveCompanyId();
-  return useQuery(opzioniAnno(companyId, anno));
+  return useQuery({ ...opzioniAnno(companyId, anno), enabled: !!companyId && attivo });
 }
 
 // ── Rating bancario ────────────────────────────────────────────────────────
@@ -116,11 +116,11 @@ export interface RatingResult {
   indicatori: RatingIndicatore[];
 }
 
-export function useRating(anno: number) {
+export function useRating(anno: number, attivo = true) {
   const companyId = useEffectiveCompanyId();
   return useQuery({
     queryKey: [...queryKeys.controlloGestione.rating(anno), "reconciled-v1", companyId],
-    enabled: !!companyId,
+    enabled: attivo && !!companyId,
     queryFn: async (): Promise<RatingResult> => {
       const { data, error } = await cgRpc<RatingResult>("cg_get_rating_safe", { p_anno: anno });
       if (error) throw error;

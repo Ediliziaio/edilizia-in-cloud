@@ -64,10 +64,12 @@ export type CgRpcName = (typeof CG_RPC_NAMES)[number];
 export async function cgRpc<TData = unknown>(
   name: CgRpcName,
   args: Record<string, unknown> = {},
+  signal?: AbortSignal,
 ): Promise<{ data: TData | null; error: { message: string } | null }> {
   // L'unico `as any` del modulo CG client-side: Supabase types.ts non
   // ha i tipi delle custom RPC fino al prossimo gen types.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase.rpc as any)(name, args);
+  const request = (supabase.rpc as any)(name, args);
+  const { data, error } = await (signal ? request.abortSignal(signal) : request);
   return { data: data as TData | null, error };
 }

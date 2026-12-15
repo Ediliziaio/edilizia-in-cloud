@@ -69,6 +69,26 @@ function fakeClient(
   return { client: client as unknown as Client, filters };
 }
 describe("forecast sources", () => {
+  it("verifica i residui senza attendere il saldo e pubblica il registro solo alla fine", async () => {
+    const { client, filters } = fakeClient({ rate_fornitori: [{ id: "r", stato: "aperta", importo: 5 }] });
+    const originale = client.rpc.bind(client);
+    let sblocca!: () => void;
+    const attesa = new Promise<void>((resolve) => { sblocca = resolve; });
+    const lento = { ...client, rpc: (nome: string, args: Record<string, string>) =>
+      nome === "get_prima_nota_saldo" ? attesa.then(() => ({ data: { saldo: 1, entry_count: 1 }, error: null as null }))
+        : originale(nome, args) } as Client;
+    const finito = vi.fn();
+    const risultato = loadForecastDataset("company", "2026-12-15", lento).then(finito);
+    try {
+      await vi.waitFor(() => expect(filters.some(f => f.table === "scadenzario_rate_fornitori")).toBe(true));
+      expect(finito).not.toHaveBeenCalled();
+    } finally {
+      sblocca();
+      await risultato;
+    }
+    expect(finito).toHaveBeenCalledWith(expect.objectContaining({ opening: expect.objectContaining({ cents: 100 }) }));
+  });
+
   it("legge la garanzia anche di una fattura contabilizzata da anni, senza ripeterla nel residuo", async () => {
     const { client, filters } = fakeClient({
       company_costs: [

@@ -107,8 +107,6 @@ function vistaSalvata(): Vista {
 export function TabCashFlow({ anno }: Props) {
   const t = useT();
   const q = useRendicontoCassa(anno);
-  // L'anno prima, solo per il confronto nella vista per categorie (consuntivo, già in cache se aperto).
-  const qPrima = useRendicontoCassa(anno - 1);
   const companyId = useEffectiveCompanyId();
   const isMobile = useIsMobile();
   const [ipotesi, setIpotesi] = useState<IpotesiRendiconto>({
@@ -127,6 +125,7 @@ export function TabCashFlow({ anno }: Props) {
     try { localStorage.setItem(CHIAVE_VISTA, v); } catch { /* preferenza facoltativa */ }
   };
   const catalogo = useCatalogoCassa(companyId);
+  const qPrima = useRendicontoCassa(anno - 1, !!q.data && vista === "categorie" && !!catalogo.data?.length);
   const permessi = usePermissions();
   const soglia = useMemo(() => sogliaSalvata(companyId), [companyId]);
 
@@ -153,7 +152,7 @@ export function TabCashFlow({ anno }: Props) {
     [r, catalogo.data],
   );
   const confronto = useMemo(() => {
-    if (!qPrima.data || !catalogo.data?.length) return null;
+    if (vista !== "categorie" || !qPrima.data || !catalogo.data?.length) return null;
     const rp = costruisciRendiconto({
       anno: anno - 1,
       today: qPrima.data.today,
@@ -168,14 +167,15 @@ export function TabCashFlow({ anno }: Props) {
     // Un anno senza movimenti non è un confronto: colonna nascosta.
     if (!rp.dettagli.size) return null;
     return { anno: anno - 1, totali: totaliPerChiave(vistaPerCategorie(rp, catalogo.data)), netto: rp.flussoNetto.reduce((x, c) => x + c, 0) };
-  }, [qPrima.data, catalogo.data, anno, ipotesi, soglia]);
+  }, [vista, qPrima.data, catalogo.data, anno, ipotesi, soglia]);
   const qualita = useMemo(() => (r ? qualitaClassificazione(r) : null), [r]);
   // Senza catalogo (non ancora letto o non disponibile) resta il riassunto.
   const vistaAttiva: Vista = vista === "categorie" && perCategorie ? "categorie" : "riassunto";
 
   if (q.isLoading)
     return (
-      <div className="space-y-3" aria-label={t("Caricamento del rendiconto di cassa")}>
+      <div className="space-y-3" role="status">
+        <p className="text-sm text-muted-foreground">{t("Caricamento del rendiconto di cassa")} · {anno}</p>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}
         </div>

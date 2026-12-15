@@ -419,6 +419,24 @@ export async function loadForecastDataset(
   ];
   let primaNota: { saldo?: number; entry_count?: number } | null = null;
   let compensazioni: CostPaymentRow[] = [];
+  // Ogni lettura dipendente può partire appena è pronta la propria fonte.
+  // Il registro resta atomico anche se un'altra fonte risponde più tardi.
+  let saldo: OpeningBalance | undefined;
+  async function completaRate() {
+    if (s.supplierInstallments.some(r => r.stato !== "pagata" && r.stato !== "stornata")) {
+      try {
+        const rate = await readForecastPages<{id:string; residuo:number|null}>(() =>
+          client.rpc("scadenzario_rate_fornitori",{p_company_id:companyId}).order("id"));
+        const residui = new Map(rate.map(r => [r.id,r.residuo]));
+        const aperte = s.supplierInstallments.filter(r => r.stato !== "pagata" && r.stato !== "stornata" && r.importo != null);
+        const incompleti = new Set(aperte.filter(r => residui.get(r.id) == null).map(r => r.company_cost_id));
+        if (incompleti.size) issues.push("Residui fornitori da verificare");
+        for (const r of aperte) if (!incompleti.has(r.company_cost_id)) r.residuo = residui.get(r.id);
+      } catch {
+        issues.push("Residui dello scadenzario fornitori");
+      }
+    }
+  }
   await Promise.all([
     (async () => {
       // Assegni ed effetti in attesa (28/11/2026): spostano l'uscita/entrata alla data dell'assegno.
@@ -437,7 +455,10 @@ export async function loadForecastDataset(
         });
       } catch {
         issues.push(source.label);
+        return;
       }
+      if (source.key === "banks") saldo = await loadOpeningBalance(client, companyId, today, s.banks);
+      if (source.key === "supplierInstallments") await completaRate();
     }),
     (async () => {
       try {
@@ -499,19 +520,6 @@ export async function loadForecastDataset(
       }
     })(),
   ]);
-  if (s.supplierInstallments.some(r => r.stato !== "pagata" && r.stato !== "stornata")) {
-    try {
-      const rate = await readForecastPages<{id:string; residuo:number|null}>(() =>
-        client.rpc("scadenzario_rate_fornitori",{p_company_id:companyId}).order("id"));
-      const residui = new Map(rate.map(r => [r.id,r.residuo]));
-      const aperte = s.supplierInstallments.filter(r => r.stato !== "pagata" && r.stato !== "stornata" && r.importo != null);
-      const incompleti = new Set(aperte.filter(r => residui.get(r.id) == null).map(r => r.company_cost_id));
-      if (incompleti.size) issues.push("Residui fornitori da verificare");
-      for (const r of aperte) if (!incompleti.has(r.company_cost_id)) r.residuo = residui.get(r.id);
-    } catch {
-      issues.push("Residui dello scadenzario fornitori");
-    }
-  }
   Object.assign(s, scadenzeCanonicheForecast(s.deadlines, s.invoices));
   // Le righe della funzione sono piatte: la commessa torna nell'oggetto `order` come prima.
   s.installments = (s.installments as unknown as Array<Record<string, unknown>>).map((r) =>
@@ -529,7 +537,7 @@ export async function loadForecastDataset(
           },
         } as unknown as ForecastSources["installments"][number]),
   );
-  let opening = await loadOpeningBalance(client, companyId, today, s.banks);
+  let opening = saldo ?? resolveOpeningBalance(s.banks, []);
   s.costPayments = [...(s.costPayments ?? []), ...compensazioni];
   // The full server aggregate, not the 12 months of detail used for collections.
   const pn = primaNota as { saldo?: number; entry_count?: number } | null;

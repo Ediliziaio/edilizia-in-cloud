@@ -56,11 +56,11 @@ export interface IndiciAvanzatiResult {
   dscr: DSCRData;
 }
 
-export function useIndiciAvanzati(anno: number) {
+export function useIndiciAvanzati(anno: number, attivo = true) {
   const companyId = useEffectiveCompanyId();
   return useQuery({
     queryKey: ["cg", "indici-avanzati", anno, "reconciled-v1", companyId],
-    enabled: !!companyId,
+    enabled: attivo && !!companyId,
     queryFn: async (): Promise<IndiciAvanzatiResult> => {
       const { data, error } = await cgRpc<IndiciAvanzatiResult>("cg_get_indici_avanzati_safe", { p_anno: anno });
       if (error) throw error;

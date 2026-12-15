@@ -23,11 +23,11 @@ export interface PFNResult {
   componenti: PFNComponenti;
   serie: Array<{ label: string; pfn: number }>;
 }
-export function usePFN(anno: number) {
+export function usePFN(anno: number, attivo = true) {
   const companyId = useEffectiveCompanyId();
   return useQuery({
     queryKey: ["cg", "pfn", anno, "reconciled-v1", companyId],
-    enabled: !!companyId,
+    enabled: attivo && !!companyId,
     queryFn: async (): Promise<PFNResult> => {
       const { data, error } = await cgRpc<PFNResult>("cg_get_pfn_safe", { p_anno: anno });
       if (error) throw error;

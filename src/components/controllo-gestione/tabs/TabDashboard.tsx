@@ -116,14 +116,18 @@ export function TabDashboard({ anno }: Props) {
   // Cassa e ricavi/costi si aprono col bottone «Grafici» (25/11/2026), chiusi di serie.
   const [graficiAperti, setGraficiAperti] = useGraficiRicordati("controllo-gestione-dashboard");
   const ce  = useCEriclassificato(anno, 1, 12);
-  const sp  = useStatoPatrimoniale(anno);
-  const cf  = useCashFlow(anno, 1, 12);
-  const pfn = usePFN(anno);
-  const idx = useIndiciAvanzati(anno);
-  const com = useMarginalitaCommesse(anno);
-  const bep = useBEP(anno);
+  // Prima i KPI del CE. Il previsionale apre molte letture e gli indici
+  // ricalcolano il bilancio. Una fonte fallita non blocca le successive.
+  const dettagli = !!ce.data;
+  const sp  = useStatoPatrimoniale(anno, dettagli);
+  const analisi = dettagli && (!!sp.data || sp.isError);
+  const cf  = useCashFlow(anno, 1, 12, dettagli);
+  const pfn = usePFN(anno, analisi);
+  const idx = useIndiciAvanzati(anno, analisi);
+  const com = useMarginalitaCommesse(anno, null, dettagli);
+  const bep = useBEP(anno, dettagli);
   const bdg = useBudgetConfronto(anno, true);
-  const rt  = useRating(anno);
+  const rt  = useRating(anno, analisi);
   // Confronto con l'anno prima sullo stesso periodo: per l'anno in corso
   // gennaio → mese di oggi, altrimenti l'anno intero. EBITDA e utile dell'anno
   // in corso contano anche i costi programmati: lì il confronto non regge.
@@ -135,11 +139,11 @@ export function TabDashboard({ anno }: Props) {
     : oggiData.getDate() / new Date(oggiData.getFullYear(), oggiData.getMonth() + 1, 0).getDate();
   // Il confronto può aspettare i dati dell'anno selezionato. Nessun secondo
   // consuntivo se gennaio non ha mesi precedenti o il mese è già completo.
-  const confronta = !!ce.data && anno <= oggiData.getFullYear();
+  const confronta = dettagli && (!!bep.data || bep.isError) && anno <= oggiData.getFullYear();
   const servonoMesiInteri = confronta && meseConfronto > 1 && quotaMese < 1;
   const cePrec = useCEriclassificato(anno - 1, 1, meseConfronto, confronta);
   const cePrecMesiInteri = useCEriclassificato(anno - 1, 1, Math.max(1, meseConfronto - 1), servonoMesiInteri);
-  const mensile = useCEMensile(anno, !isMobile && graficiAperti);
+  const mensile = useCEMensile(anno, dettagli && !isMobile && graficiAperti);
   const [cfoQuestion, setCfoQuestion] = useState<string>(CFO_QUICK_PROMPTS[0]);
   const [cfoAnswer, setCfoAnswer] = useState<CfoAnswer | null>(null);
 
@@ -543,7 +547,7 @@ export function TabDashboard({ anno }: Props) {
         </Link>
       </CardHeader>
       <CardContent className="p-3 pt-0">
-        {cf.isLoading && !cf.data ? (
+        {(cf.isLoading || (!annoChiuso && !dettagli)) && !cf.data ? (
           <div className="flex h-56 items-center justify-center rounded-xl border border-dashed text-sm text-muted-foreground">
             {t("Dati cassa in aggiornamento...")}
           </div>
@@ -679,7 +683,7 @@ export function TabDashboard({ anno }: Props) {
               <div key={f.nome} className="flex flex-wrap items-center justify-between gap-2 border-t py-2">
                 <Link className="hover:underline" to={`/azienda/controllo-gestione/${f.pagina}`}>{f.nome}</Link>
                 <span className="text-muted-foreground">
-                  {f.q.isFetching || f.q.isLoading ? t("Aggiornamento in corso")
+                  {f.q.isFetching || f.q.isLoading || ("isPending" in f.q && f.q.isPending) ? t("Aggiornamento in corso")
                     : f.q.isError ? t("Non disponibile")
                     : "parziale" in f && f.parziale ? t("Dati parziali")
                     : "verifica" in f && f.verifica ? t("Dati da riconciliare.") : ""}
@@ -958,7 +962,7 @@ function CardCantieri({ com }: { com: ReturnType<typeof useMarginalitaCommesse> 
           {t("Commesse →")}
         </Link>
       </div>
-      {com.isLoading && !com.data ? (
+      {com.isPending && !com.data ? (
         <p className="mt-3 text-sm text-muted-foreground">{t("Dati cantieri in aggiornamento...")}</p>
       ) : com.isError && !com.data ? (
         <ErrorBlock onRetry={() => void com.refetch()} />
