@@ -26,7 +26,7 @@ export type RegolaMisure = Partial<Record<TipoLavoro, "sopralluogo" | "definitiv
 
 const diPartenza = (): ImpostazioniAvvio => ({ modelloFasi: null, controlli: [...CONTROLLI_DI_PARTENZA], tipiLavoro: null, misureRegola: {} });
 
-export const chiaveImpostazioniAvvio = (companyId: string | undefined) => ["impostazioni-avvio", companyId] as const;
+export const chiaveImpostazioniAvvio = (companyId: string | undefined) => ["impostazioni-avvio", companyId, "completa"] as const;
 
 /**
  * Cosa ha scelto l'azienda per la nascita di una commessa. Senza scelta, o se la
@@ -42,22 +42,18 @@ export function useImpostazioniAvvio() {
     enabled: !!companyId,
     staleTime: 60_000,
     queryFn: async (): Promise<ImpostazioniAvvio> => {
-      try {
-        const { data, error } = await db
-          .from("company_fasi_settings")
-          .select("modello_fasi_predefinito, controlli_avvio, tipi_lavoro, misure_regola")
-          .eq("company_id", companyId!)
-          .maybeSingle();
-        if (error) throw error;
-        return {
-          modelloFasi: (data?.modello_fasi_predefinito as string | null | undefined) ?? null,
-          controlli: controlliValidi(data?.controlli_avvio),
-          tipiLavoro: tipiDalDb(data?.tipi_lavoro),
-          misureRegola: (data?.misure_regola as RegolaMisure | null | undefined) ?? {},
-        };
-      } catch {
-        return diPartenza();
-      }
+      const { data, error } = await db
+        .from("company_fasi_settings")
+        .select("modello_fasi_predefinito, controlli_avvio, tipi_lavoro, misure_regola")
+        .eq("company_id", companyId!)
+        .maybeSingle();
+      if (error) throw error;
+      return {
+        modelloFasi: (data?.modello_fasi_predefinito as string | null | undefined) ?? null,
+        controlli: controlliValidi(data?.controlli_avvio),
+        tipiLavoro: tipiDalDb(data?.tipi_lavoro),
+        misureRegola: (data?.misure_regola as RegolaMisure | null | undefined) ?? {},
+      };
     },
   });
 
@@ -73,11 +69,13 @@ export function useImpostazioniAvvio() {
     },
     onSuccess: () => {
       toast.success("Fatto: vale da subito per le commesse nuove");
-      void qc.invalidateQueries({ queryKey: chiaveImpostazioniAvvio(companyId) });
+      return qc.invalidateQueries({ queryKey: chiaveImpostazioniAvvio(companyId) });
     },
     onError: (e) => toast.error(messaggioModello(e, "queste impostazioni")),
   });
 
   const dati = query.data ?? diPartenza();
-  return { modelloFasi: dati.modelloFasi, controlli: dati.controlli, tipiLavoro: dati.tipiLavoro, misureRegola: dati.misureRegola, isLoading: query.isLoading, salva };
+  return { modelloFasi: dati.modelloFasi, controlli: dati.controlli, tipiLavoro: dati.tipiLavoro, misureRegola: dati.misureRegola ?? {},
+    isLoading: query.isLoading, inLettura: query.isFetching || !query.data, erroreLettura: query.isError,
+    riprovaLettura: query.refetch, salva };
 }

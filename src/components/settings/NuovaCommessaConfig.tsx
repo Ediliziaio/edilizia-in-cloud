@@ -22,7 +22,8 @@ interface NuovaCommessaConfigProps {
 export default function NuovaCommessaConfig({ puoModificare, evidenziata = false, onVaiAiModelli }: NuovaCommessaConfigProps) {
   const t = useT();
   const { modelli, isLoading: modelliInCaricamento, disponibile } = useModelliFasi();
-  const { modelloFasi, controlli, salva } = useImpostazioniAvvio();
+  const { modelloFasi, controlli, salva, inLettura, erroreLettura, riprovaLettura } = useImpostazioniAvvio();
+  const bloccato = !puoModificare || inLettura || erroreLettura || salva.isPending;
   // Solo i modelli già dell'azienda si possono scegliere: quelli di partenza diventano suoi con «Importa modelli standard»
   // (la pagina dei modelli non scrive niente da sola quando si apre, dall'08/10/2026). Nel modulo di nuova commessa invece
   // si offrono anche i modelli di partenza non ancora importati.
@@ -41,7 +42,9 @@ export default function NuovaCommessaConfig({ puoModificare, evidenziata = false
       titolo={t("Quando apri una commessa")}
       descrizione={t("Con quali fasi parte una commessa nuova e cosa ti ricorda il riquadro «Cantiere da organizzare». Sono scelte facoltative.")}
       ambito={<AmbitoImpostazione>{t("Commesse nuove")}</AmbitoImpostazione>}
-      azione={<span>{t("Si salva subito")}</span>}
+      azione={erroreLettura
+        ? <button type="button" className="underline" onClick={() => void riprovaLettura()}>{t("Riprova")}</button>
+        : <span role="status" aria-live="polite">{salva.isPending ? t("Salvataggio…") : inLettura ? t("Caricamento…") : t("Si salva subito")}</span>}
       evidenziata={evidenziata}
     >
       <div className="space-y-2 px-4 py-4">
@@ -49,7 +52,7 @@ export default function NuovaCommessaConfig({ puoModificare, evidenziata = false
         <Select
           value={modelloFasi ?? NESSUNO}
           onValueChange={(v) => salva.mutate({ modelloFasi: v === NESSUNO ? null : v })}
-          disabled={!puoModificare}
+          disabled={bloccato}
         >
           <SelectTrigger id="fasi-di-partenza" className="max-w-sm" aria-label={t("Fasi di partenza")} aria-describedby="fasi-di-partenza-descrizione">
             <SelectValue />
@@ -91,7 +94,7 @@ export default function NuovaCommessaConfig({ puoModificare, evidenziata = false
 
       {/* Il fieldset sta dentro un blocco: il suo «legend» non deve cadere sulla riga di separazione fra i blocchi. */}
       <div className="px-4 py-4">
-        <fieldset className="m-0 min-w-0 space-y-2 border-0 p-0" disabled={!puoModificare}>
+        <fieldset className="m-0 min-w-0 space-y-2 border-0 p-0" disabled={bloccato}>
           <legend className="mb-2 text-sm font-medium">{t("Cosa ti ricorda «Cantiere da organizzare»")}</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {CONTROLLI_AVVIO.map((c) => (
@@ -100,7 +103,7 @@ export default function NuovaCommessaConfig({ puoModificare, evidenziata = false
                   id={`controllo-${c.chiave}`}
                   checked={controlli.includes(c.chiave)}
                   onCheckedChange={(v) => cambiaControllo(c.chiave, v === true)}
-                  disabled={!puoModificare}
+                  disabled={bloccato}
                 />
                 <Label htmlFor={`controllo-${c.chiave}`} className="cursor-pointer text-sm font-normal">{c.etichetta}</Label>
               </div>
