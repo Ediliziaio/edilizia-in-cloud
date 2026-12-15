@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import ts from "typescript";
+import * as freePlan from "../../../supabase/functions/_shared/freePlan";
 import * as salt from "../../../supabase/functions/_shared/saltedge";
 import * as store from "../../../supabase/functions/_shared/saltedgeStore";
 import { SaltTestDatabase } from "../helpers/saltedgeDatabase";
@@ -17,6 +18,7 @@ async function load(file: string) {
   vm.runInNewContext(source, { exports: {}, Response, Request, URL, Date, Error, crypto, console,
     Deno: { serve: (h: typeof handler) => { handle = h; }, env: { get: (key: string) => vars[key] } },
     require: (path: string) => {
+      if (path.endsWith("/freePlan.ts")) return freePlan;
       if (path.includes("supabase-js")) return { createClient: (_url: string, key: string) => key === "anon" ? { auth: { getUser: async () => ({ data: { user: { id: user, email: "test@example.test" } }, error: null as null }) } } : db };
       if (path.endsWith("/headers.ts")) return { getCorsHeaders: () => ({}) };
       if (path.endsWith("/permessoAzienda.ts")) return { verificaPermessoAzienda: async (_db: unknown, _user: string, id: string, permissions: string[]) => { if (denied || id !== company || (deniedBalance && permissions.includes("can_view_bank_balances"))) throw new Error("Non autorizzato"); } };

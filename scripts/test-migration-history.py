@@ -292,6 +292,10 @@ try:
         with plan.open('w') as out:
             out.write("create schema if not exists supabase_migrations;create table if not exists supabase_migrations.schema_migrations(version text primary key,statements text[],name text);\n")
             for p in migrations:
+                if p.name == '20291215090000_native_free.sql':
+                    # Reproduce the live catalog and tenant guard missing from a clean seed.
+                    out.write("begin; set local eic.fixture_catalogo='offline';\n")
+                    out.write((ROOT/'scripts/fixtures/piani-prima-free.sql').read_text() + '\ncommit;\n')
                 version, label=p.stem.split('_',1)
                 out.write(f"\\echo MIGRATION {p.name}\nbegin;set local search_path=public,extensions;\n\\ir /tmp/app-migrations/{p.name}\n;\ninsert into supabase_migrations.schema_migrations(version,name) values('{version}','{label}');\ncommit;\n")
             out.write("select count(*) as applied_migrations from supabase_migrations.schema_migrations;select count(*) as deferred_patches from private.recovered_dependency_patches;\n")

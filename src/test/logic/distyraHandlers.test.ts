@@ -2,6 +2,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import ts from "typescript";
+import { FREE_PLAN_ID } from "../../../shared/freemium";
+import * as freePlan from "../../../supabase/functions/_shared/freePlan";
 import * as distyra from "../../../supabase/functions/_shared/distyra";
 import { SaltTestDatabase } from "../helpers/saltedgeDatabase";
 
@@ -28,6 +30,7 @@ beforeAll(async () => {
       if (p.includes("supabase-js")) return { createClient: () => db };
       if (p.endsWith("/withMetricsRapida.ts")) return {serveConMetricheRapida: (_name:string,h:typeof handler)=>{handler=h;}};
       if (p.endsWith("/cronAuth.ts")) return {cronSecretValido:(r:Request)=>r.headers.get("x-cron-secret")==="synthetic-only"};
+      if (p.endsWith("/freePlan.ts")) return freePlan;
       if (p.endsWith("/distyra.ts")) return distyra;
       if (p.endsWith("/headers.ts")) return { getCorsHeaders: () => ({}), jsonResponse: (v: unknown, s: number) => Response.json(v, { status: s }), errorResponse: (e: string, s: number) => Response.json({ error: e }, { status: s }) };
       if (p.endsWith("/auth.ts")) return { requireAuth: async () => ({ userId: user, supabaseAdmin: db }), requireCompanyAccess: async (_db: unknown, _user: string, id: string) => { if (id !== company) throw new Response(null, { status: 403 }); } };
@@ -51,6 +54,15 @@ function provider(accounts: Record<string, unknown>[], status = "active") {
 }
 
 describe("Distyra: gestore reale, banca simulata e Postgres locale", () => {
+  it("nega la connessione Free prima di contattare la banca", async () => {
+    await db.pg.query("update companies set subscription_plan_id=$1 where id=$2", [FREE_PLAN_ID, company]);
+    try {
+      expect((await request()).status).toBe(403);
+      expect(fetcher).not.toHaveBeenCalled();
+    } finally {
+      await db.pg.query("update companies set subscription_plan_id=null where id=$1", [company]);
+    }
+  });
   it("collega tre conti e salva saldi strutturati come numeri", async () => {
     provider([1,2,3].map(i => ({ account_id: `a${i}`, name: `Conto ${i}`, currency: "EUR", balance_booked: { amount: i * 100, currency: "EUR" }, balance_available: { amount: i * 90, currency: "EUR" }, balance_known: true })));
     const r = await request();
