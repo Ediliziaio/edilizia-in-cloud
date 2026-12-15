@@ -166,32 +166,18 @@ export function useRendicontoCassa(anno: number, attivo = true) {
             ), [] as VoceManualeRendiconto[])
         : Promise.resolve([] as VoceManualeRendiconto[]);
 
-      const mutui = futuro
-        ? facoltativo("Mutui", async () => {
-            const { data, error } = await db
-              .from("cg_loans")
-              .select("id,banca,descrizione,capitale_residuo,tasso_pct,rata_mensile,data_inizio,data_fine,is_active")
-              .eq("company_id", companyId)
-              .eq("is_active", true);
-            if (error) throw error;
-            return (data ?? []) as MutuoCG[];
-          }, [] as MutuoCG[])
-        : Promise.resolve([] as MutuoCG[]);
-
-      // I movimenti di banca: quelli non ancora in prima nota (prima sparivano dal
-      // consuntivo) e la categoria confermata di quelli già registrati.
+      // Comprende anche i movimenti bancari assenti dalla prima nota.
       const banca = facoltativo("Movimenti di banca", async () => {
         const { data, error } = await db.rpc("cassa_rendiconto_banca", { p_company: companyId, p_anno: anno });
         if (error) throw error;
         return (data ?? { movimenti: [], dopo_anno_cents: 0 }) as { movimenti: MovimentoBancaCassa[]; dopo_anno_cents: number };
       }, { movimenti: [] as MovimentoBancaCassa[], dopo_anno_cents: 0 });
 
-      const [righe, dataset, storico, vociManuali, finanziamenti, movimentiBanca] = await Promise.all([
+      const [righe, dataset, storico, vociManuali, movimentiBanca] = await Promise.all([
         primaNota,
         previsione,
         saldoStorico,
         manuali,
-        mutui,
         banca,
       ]);
 
@@ -234,7 +220,7 @@ export function useRendicontoCassa(anno: number, attivo = true) {
         bancaNonRegistrati: movimentiBanca.movimenti.filter((m) => !m.in_prima_nota),
         previsti: dataset?.movements ?? null,
         manuali: vociManuali,
-        mutui: finanziamenti,
+        mutui: dataset?.loans ?? [],
         fontiNonLette: [...(dataset?.issues ?? []), ...fontiNonLette].sort(),
       };
     },

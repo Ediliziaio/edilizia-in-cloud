@@ -122,6 +122,8 @@ export function useUpsertLoan() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["cg", "loans"] });
       qc.invalidateQueries({ queryKey: ["cg", "pfn"] });
+      qc.invalidateQueries({ queryKey: ["cashflow", "ledger"] });
+      qc.invalidateQueries({ queryKey: ["cg", "rendiconto-cassa"] });
       qc.invalidateQueries({ queryKey: ["cg", "cash-flow"] });
       // SP prende i mutui MLT da cg_loans e gli Indici avanzati il DSCR dalle
       // rate: senza queste, dopo aver aggiunto/tolto un mutuo la SP mostrava i
@@ -143,6 +145,8 @@ export function useDeleteLoan() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["cg", "loans"] });
       qc.invalidateQueries({ queryKey: ["cg", "pfn"] });
+      qc.invalidateQueries({ queryKey: ["cashflow", "ledger"] });
+      qc.invalidateQueries({ queryKey: ["cg", "rendiconto-cassa"] });
       qc.invalidateQueries({ queryKey: ["cg", "cash-flow"] });
       // SP prende i mutui MLT da cg_loans e gli Indici avanzati il DSCR dalle
       // rate: senza queste, dopo aver aggiunto/tolto un mutuo la SP mostrava i
