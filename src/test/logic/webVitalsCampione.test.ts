@@ -34,3 +34,7 @@ it("le metriche usano il JWT della sessione e non inviano una chiave pubblicabil
     apikey: "sb_publishable_test", Authorization: "Bearer test-token",
   });
 });
+
+it("non spedisce metriche con un token scaduto", () => {
+  expect(intestazioniMetriche("sb_publishable_test", "test."+btoa(JSON.stringify({exp:1}))+".sig")).toBeNull();
+});

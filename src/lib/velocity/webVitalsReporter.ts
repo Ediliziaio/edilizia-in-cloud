@@ -1,3 +1,4 @@
+import { tokenScaduto } from "@/lib/auth/tokenScaduto";
 /**
  * Velocity Protocol — Sprint 1.B — Web Vitals reporter (client-side)
  *
@@ -43,7 +44,7 @@ let tokenAttuale: () => string | null = () => null;
 export function intestazioniMetriche(chiave: string | undefined, jwt: string | null) {
   // La chiave pubblicabile identifica il progetto ma non è un JWT utente.
   const bearer = jwt || (chiave?.startsWith("eyJ") ? chiave : null);
-  if (!chiave || !bearer) return null;
+  if (!chiave || !bearer || tokenScaduto(bearer, Date.now())) return null;
   return { apikey: chiave, Authorization: `Bearer ${bearer}` };
 }
 
