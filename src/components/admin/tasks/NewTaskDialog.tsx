@@ -146,27 +146,7 @@ function TaskForm({ open, onOpenChange, prefill, editTask, onCreated }: NewTaskD
   });
 
   // ─── Super admin team (assignees) ────────────────────────────────────────
-  const { data: assignees = [] } = useQuery({
-    queryKey: ["super-admin-assignees"],
-    queryFn: async () => {
-      // Fetch user_id list of super admins
-      const { data: roles, error: rolesErr } = await supabase
-        .from("user_roles")
-        .select("user_id")
-        .eq("role", "super_admin");
-      if (rolesErr) throw rolesErr;
-      const ids = Array.from(new Set((roles ?? []).map((r) => r.user_id).filter(Boolean)));
-      if (ids.length === 0) return [];
-      const { data: profiles, error } = await supabase
-        .from("profiles")
-        .select("id, first_name, last_name, email, avatar_url")
-        .in("id", ids);
-      if (error) throw error;
-      return profiles ?? [];
-    },
-    enabled: open,
-    staleTime: 10 * 60 * 1000,
-  });
+  const { data: assignees = [] } = useTaskAssignees(open);
 
   // Fallback: include current user even if non listato (no FK problemi)
   const assigneesWithMe = useMemo(() => {
@@ -494,4 +474,29 @@ function TaskForm({ open, onOpenChange, prefill, editTask, onCreated }: NewTaskD
 /** Tipo task helper — restituisce config con icone/colori per badge esterni */
 export function getTaskTypeConfig(type: string) {
   return TASK_TYPES.find((t) => t.value === type) ?? TASK_TYPES[0];
+}
+
+export function useTaskAssignees(open:boolean){
+  return useQuery({
+    queryKey: ["super-admin-assignees"],
+    queryFn: async () => {
+      // Fetch user_id list of super admins
+      const { data: roles, error: rolesErr } = await supabase
+        .from("user_roles")
+        .select("user_id")
+        .eq("role", "super_admin");
+      if (rolesErr) throw rolesErr;
+      const ids = Array.from(new Set((roles ?? []).map((r) => r.user_id).filter(Boolean)));
+      if (ids.length === 0) return [];
+      const { data: profiles, error } = await supabase
+        .from("profiles")
+        .select("id, first_name, last_name, email, avatar_url")
+        .in("id", ids);
+      if (error) throw error;
+      return profiles ?? [];
+    },
+    enabled: open,
+    staleTime: 10 * 60 * 1000,
+  });
+
 }
