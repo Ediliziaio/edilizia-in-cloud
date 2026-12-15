@@ -15,6 +15,7 @@
 
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -115,6 +116,7 @@ interface AssistenteAIPageProps {
 export default function AssistenteAIPage({ embedded = false }: AssistenteAIPageProps = {}) {
   const t = useT();
   const companyIdSessioni = useEffectiveCompanyId();
+  const { user } = useAuth();
   const qc = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
@@ -131,7 +133,7 @@ export default function AssistenteAIPage({ embedded = false }: AssistenteAIPageP
 
   // ─── DATA: personas (con check RBAC su client lato — orchestrator ricontrolla server-side) ──
   const { data: personas, isLoading: personasLoading } = useQuery({
-    queryKey: ["azienda_ai_personas_allowed"],
+    queryKey: ["azienda_ai_personas_allowed",companyIdSessioni,user?.id],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("ai_personas_public" as never)
@@ -149,8 +151,8 @@ export default function AssistenteAIPage({ embedded = false }: AssistenteAIPageP
 
   // ─── DATA: sessioni utente ─────────────────────────────────────────────
   const { data: sessions } = useQuery({
-    queryKey: ["my_persona_sessions", companyIdSessioni],
-    enabled: !!companyIdSessioni,
+    queryKey: ["my_persona_sessions", companyIdSessioni, user?.id],
+    enabled: !!companyIdSessioni && !!user?.id,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("ai_persona_sessions" as never)
@@ -158,6 +160,7 @@ export default function AssistenteAIPage({ embedded = false }: AssistenteAIPageP
         // Le conversazioni in QUESTA azienda: chi lavora su più aziende (e il super
         // admin in «Stai visualizzando») le vedeva tutte insieme.
         .eq("company_id" as never, companyIdSessioni as never)
+        .eq("user_id", user?.id)
         .eq("archived", false)
         .order("last_message_at", { ascending: false })
         .limit(30);
@@ -172,18 +175,20 @@ export default function AssistenteAIPage({ embedded = false }: AssistenteAIPageP
 
   // ─── DATA: messaggi della sessione attiva ──────────────────────────────
   const { data: messages, isFetching: messagesLoading } = useQuery({
-    queryKey: ["persona_messages", activeSessionId],
+    queryKey: ["persona_messages", activeSessionId,companyIdSessioni,user?.id],
     queryFn: async () => {
       if (!activeSessionId) return [];
       const { data, error } = await supabase
         .from("ai_persona_messages" as never)
-        .select("id, role, content, cost_billed_eur, tokens_in, tokens_out, model_used, created_at, metadata")
+        .select("id, role, content, cost_billed_eur, tokens_in, tokens_out, model_used, created_at, metadata, ai_persona_sessions!inner(company_id,user_id)")
+        .eq("ai_persona_sessions.company_id",companyIdSessioni)
+        .eq("ai_persona_sessions.user_id",user?.id)
         .eq("session_id", activeSessionId)
         .order("created_at", { ascending: true });
       if (error) throw error;
       return (data ?? []) as unknown as ChatMessage[];
     },
-    enabled: !!activeSessionId,
+    enabled: !!activeSessionId && !!companyIdSessioni && !!user?.id,
     // PERF: messaggi non cambiano dopo create (immutabili). Invalidate
     // esplicita dopo sendMut.onSuccess -> niente refetch su focus.
     staleTime: 5 * 60 * 1000,
@@ -243,11 +248,12 @@ export default function AssistenteAIPage({ embedded = false }: AssistenteAIPageP
     const personaParam = searchParams.get("persona");
     const qParam = searchParams.get("q");
     const sessionIdParam = searchParams.get("sessionId");
-    if (!personaParam && !sessionIdParam) return;
+    if (!personaParam && !sessionIdParam) { lastProcessedParamsRef.current=""; return; }
 
     // Idempotency: skip se questa stessa combinazione è già stata processata
     const fingerprint = `${personaParam ?? ""}|${qParam ?? ""}|${sessionIdParam ?? ""}`;
     if (lastProcessedParamsRef.current === fingerprint) return;
+    const scheduled = window.setTimeout(()=>{
     lastProcessedParamsRef.current = fingerprint;
 
     // Resume sessione esistente: ha precedenza su persona+q
@@ -259,6 +265,8 @@ export default function AssistenteAIPage({ embedded = false }: AssistenteAIPageP
       }
       const next = new URLSearchParams(searchParams);
       next.delete("sessionId");
+      next.delete("persona");
+      next.delete("q");
       setSearchParams(next, { replace: true });
       return;
     }
@@ -273,19 +281,20 @@ export default function AssistenteAIPage({ embedded = false }: AssistenteAIPageP
     setActivePersonaKey(personaParam);
     setActiveSessionId(null);
     if (qParam && qParam.trim()) {
-      setTimeout(() => {
-        sendMut.mutate({
+      sendMut.mutate({
           message: qParam.trim(),
           personaKey: personaParam,
           sessionId: null,
         });
         const next = new URLSearchParams(searchParams);
         next.delete("q");
+        next.delete("persona");
         setSearchParams(next, { replace: true });
-      }, 100);
     }
+    },0);
+    return ()=>window.clearTimeout(scheduled);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [personas, searchParams]);
+  }, [personas, searchParams,companyIdSessioni,user?.id]);
 
   // ─── HELPERS ───────────────────────────────────────────────────────────
   const grouped = useMemo(() => {
@@ -750,6 +759,20 @@ function PersonaIcon({ icon, color, size = "sm" }: { icon: string; color: string
 
 function MessageBubble({ message, persona }: { message: ChatMessage; persona: Persona | null }) {
   const t = useT();
+  const company = useEffectiveCompanyId();
+  const qc = useQueryClient();
+  const voto = useMutation({
+    mutationFn: async (helpful:boolean)=>{
+      const client=supabase as unknown as {rpc(name:"rate_persona_memory",args:{p_company:string;p_message:string;p_helpful:boolean}):PromiseLike<{data:boolean|null;error:unknown}>};
+      if(!company) throw new Error();
+      const {data,error}=await client.rpc("rate_persona_memory",{p_company:company,p_message:message.id,p_helpful:helpful});
+      if(error || data!==true) throw new Error();
+    },
+    onSuccess:async ()=>{
+      await Promise.all(["persona_messages","ai-persona-session-messages"].map(key=>qc.invalidateQueries({queryKey:[key]})));
+    },
+    onError:()=>toast.error(t("Riprova tra poco.")),
+  });
   const isUser = message.role === "user";
   const isError = message.metadata?.error === true;
   // Costo/token/modello sotto il messaggio: meta dev/debug, MAI per utenti normali.
@@ -765,6 +788,13 @@ function MessageBubble({ message, persona }: { message: ChatMessage; persona: Pe
         isUser ? "bg-violet-600 text-white" : isError ? "bg-rose-50 border border-rose-200 text-rose-900" : "bg-muted",
       )}>
         {message.content}
+        {message.role==="assistant" && !isError && Number(message.metadata?.persona_memory_count)>0 &&
+          <div className="mt-2 flex flex-wrap gap-2">
+            {[true,false].map(value=><Button type="button" className="min-h-11" key={String(value)}
+              variant={message.metadata?.memory_helpful===value?"default":"outline"} size="sm"
+              aria-pressed={message.metadata?.memory_helpful===value} disabled={voto.isPending}
+              onClick={()=>voto.mutate(value)}>{value?t("Memoria utile"):t("Memoria non utile")}</Button>)}
+          </div>}
         {showRunMeta && !isUser && message.cost_billed_eur != null && (
           <div className="text-[10px] opacity-60 mt-1.5 flex items-center gap-2">
             <span>{t("{tokens_in} → {tokens_out} tok", { tokens_in: String(message.tokens_in ?? ""), tokens_out: String(message.tokens_out ?? "") })}</span>

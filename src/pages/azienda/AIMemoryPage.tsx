@@ -116,14 +116,14 @@ const DEMO_MIN_MEMORIES_PER_PERSONA = 5;
 const LOW_CONFIDENCE_THRESHOLD = 0.75;
 const STALE_DAYS = 90;
 
-type QualityFilter = "compare" | "private" | "company" | "all" | "needs_attention" | "never_used" | "low_confidence" | "demo" | "recent";
+type QualityFilter = "stale" | "compare" | "private" | "company" | "all" | "needs_attention" | "never_used" | "low_confidence" | "demo" | "recent";
 
 function isManualMemory(memory: MemoryRow) {
   return !memory.source || memory.source === "user_explicit" || memory.source === "manual";
 }
 
 function isDemoMemory(memory: MemoryRow) {
-  return memory.isDemoPreview || memory.source === "demo_preview" || memory.source === "demo_coverage";
+  return memory.isDemoPreview || memory.source?.startsWith("demo_");
 }
 
 function isLowConfidence(memory: MemoryRow) {
@@ -142,6 +142,7 @@ function isRecent(memory: MemoryRow, now: number) {
 
 function isStale(memory: MemoryRow) {
   const staleBefore = Date.now() - STALE_DAYS * 24 * 60 * 60 * 1000;
+  if(memory.expires_at && !(Date.parse(memory.expires_at)>Date.now())) return true;
   return new Date(memory.last_used_at ?? memory.created_at).getTime() < staleBefore;
 }
 
@@ -193,7 +194,7 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
 
   // Personas list
   const { data: personas = [] } = useQuery({
-    queryKey: ["memory-personas"],
+    queryKey: ["memory-personas",effectiveCompany?.id,user?.id],
     queryFn: async (): Promise<PersonaLite[]> => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data } = await (supabase as any)
@@ -201,7 +202,7 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
         .select("persona_key, display_name, category")
         .eq("enabled", true)
         .order("category");
-      return ((data ?? []) as PersonaLite[]).filter((persona) => !isOrchestratorPersonaKey(persona.persona_key));
+      return ((data ?? []) as PersonaLite[]).filter((persona) => persona.persona_key === "silvio" || !isOrchestratorPersonaKey(persona.persona_key));
     },
     staleTime: 5 * 60 * 1000,
   });
@@ -246,9 +247,9 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
     staleTime: 30_000,
   });
 
-  const normalizedRealMemories = useMemo<MemoryRow[]>(
+  const normalizedSavedMemories = useMemo<MemoryRow[]>(
     () => realMemories.flatMap((memory) => {
-      if (knownPersonaKeys.has(memory.persona_key)) return [memory];
+      if (knownPersonaKeys.has(memory.persona_key) || !isDemoMemory(memory)) return [memory];
       const targetKey = resolveDemoPersonaKey(memory.persona_key, knownPersonaKeys);
       if (!targetKey) return [];
       return [{ ...memory, persona_key: targetKey }];
@@ -256,6 +257,7 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
     [knownPersonaKeys, realMemories],
   );
 
+  const normalizedRealMemories = useMemo(()=>normalizedSavedMemories.filter(m=>!isDemoMemory(m)),[normalizedSavedMemories]);
   const isDemoCompany = isDemoCompanyId(effectiveCompany?.id);
 
   const demoPreviewMemories = useMemo<MemoryRow[]>(() => {
@@ -320,8 +322,9 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
   }, [effectiveCompany?.id, isDemoCompany, knownPersonaKeys, normalizedRealMemories, personasForMemory]);
 
   const memories = useMemo(
-    () => showDemoExamples && isDemoCompany ? demoPreviewMemories : normalizedRealMemories,
-    [demoPreviewMemories, normalizedRealMemories, showDemoExamples, isDemoCompany],
+    () => showDemoExamples && isDemoCompany ? demoPreviewMemories :
+      qualityFilter==="demo" ? normalizedSavedMemories.filter(isDemoMemory) : normalizedRealMemories,
+    [demoPreviewMemories, normalizedRealMemories, normalizedSavedMemories,qualityFilter,showDemoExamples,isDemoCompany],
   );
 
   const [ora, aggiornaOra] = useState(Date.now);
@@ -341,6 +344,7 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
   // referenziale stabile -> children non si re-renderizzano inutilmente).
   const filteredMemories = useMemo(() => {
     let next = memories;
+    if (qualityFilter === "stale") next = next.filter(m=>!isDemoMemory(m) && isStale(m));
     if (qualityFilter === "compare") next = next.filter(m => confronti.has(m.id));
     if (qualityFilter === "private") next = next.filter(m => m.user_id && m.user_id === user?.id);
     if (qualityFilter === "company") next = next.filter(m => m.user_id === null);
@@ -400,11 +404,10 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
   const recentCount = useMemo(() => memories.filter(m => isRecent(m, ora)).length, [memories, ora]);
   const stats = useMemo(() => {
     const personasWithMemories = new Set<string>();
-    let demo = 0;
+    const demo = normalizedSavedMemories.length-normalizedRealMemories.length;
     let hits = 0;
     let daVerificare = 0;
     for (const m of normalizedRealMemories) {
-      if (isDemoMemory(m)) demo++;
       if (confronti.has(m.id) || isLowConfidence(m) || isNeverUsed(m) || isStale(m)) daVerificare++;
       if (m.enabled && (!m.expires_at || Date.parse(m.expires_at) > ora) && knownPersonaKeys.has(m.persona_key)) personasWithMemories.add(m.persona_key);
       hits += m.hits_count ?? 0;
@@ -417,7 +420,7 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
       personasWithMemories: personasWithMemories.size,
       personasWithoutMemories: personasForMemory.length - personasWithMemories.size,
     };
-  }, [confronti, knownPersonaKeys, normalizedRealMemories, personasForMemory, ora]);
+  }, [confronti, knownPersonaKeys, normalizedRealMemories, normalizedSavedMemories, personasForMemory, ora]);
 
   const personaHealth = useMemo(
     () => personasForMemory.map((persona) => {
@@ -789,6 +792,7 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
           { value: "all", label: tr("Tutte"), icon: FilterX },
           { value: "private", label: tr("Personali"), icon: Activity },
           { value: "company", label: tr("Aziendali"), icon: Brain },
+          { value: "stale", label: tr("Scadute o inattive da 90 giorni"), icon: AlertCircle },
           { value: "compare", label: tr("Da confrontare ({n})", { n: confronti.size }), icon: AlertCircle },
           { value: "needs_attention", label: tr("Da verificare"), icon: ShieldAlert },
           { value: "never_used", label: tr("Mai usate"), icon: Activity },
@@ -890,7 +894,7 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
                     )}
                     {isStale(m) && (
                       <Badge variant="outline" className="text-[10px] bg-amber-50 text-amber-700 border-amber-200">
-                        {tr("Obsoleta")}
+                        {m.expires_at && !(Date.parse(m.expires_at)>ora) ? tr("Scaduta") : tr("Da rivedere")}
                       </Badge>
                     )}
                     <span className="text-[10px] text-muted-foreground ml-auto">{tr("{n} usi · creata il {data}", { n: m.hits_count ?? 0, data: new Date(m.created_at).toLocaleDateString(intlCampo()) })}</span>

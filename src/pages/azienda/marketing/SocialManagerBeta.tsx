@@ -1926,7 +1926,7 @@ function ContentStudioTab({
 
   const onGeneratePost = async () => {
     if (!brief.trim()) { toast.error(tr("Scrivi prima di cosa parla il post")); return; }
-    const result = await generateCopy({ brief, segment, zone: "", variants: 3 });
+    const result = await generateCopy({ brief, segment, zone: "", variants: 3, social: { formato: contentTypeId, canali: [...selectedPlatforms] } });
     if (result?.copy_variants && result.copy_variants.length > 0) {
       setCopyVariants(result.copy_variants);
       if (!postText) setPostText(result.copy_variants[0]);
