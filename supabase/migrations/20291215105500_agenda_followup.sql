@@ -64,7 +64,7 @@ create policy lettura on public.crm_regole_richiami for select to authenticated
  using(company_id=public.get_user_company_id(auth.uid()));
 drop policy if exists gestione on public.crm_regole_richiami;
 create policy gestione on public.crm_regole_richiami for all to authenticated
- using(company_id=public.get_user_company_id(auth.uid()) and public.has_role(auth.uid(),'company_admin'));
+ using(company_id=(select public.get_user_company_id((select auth.uid()))) and public.e_amministratore_di(company_id));
 grant select,insert,update on public.crm_regole_richiami to authenticated;
 
 create or replace function public.tempi_risposta_crm(p_company uuid)
