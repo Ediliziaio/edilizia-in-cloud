@@ -11,6 +11,15 @@ export const PSC_MODULE_TITLES = Object.fromEntries(FULL_PSC_MODULES.map(id => [
 export const PSC_MODULE_COVERS = Object.fromEntries(FULL_PSC_MODULES.map(id => [id, PSC_EDITORIAL[id].cover])) as Record<FullPscModuleId, string>;
 
 /** Native Piscine template: same chapters, renderer and editing controls as the original. */
+const introduzioni: Record<FullPscModuleId, string> = {
+  "nuova": "Oltre allo spazio occupato dalla vasca, considera il bordo, il passaggio intorno all’acqua e il locale tecnico. Distingui le opere in piscina dalle sistemazioni del giardino.",
+  "ristrutturazione": "La vasca, il rivestimento e gli impianti possono trovarsi in condizioni diverse. Individua cosa resta in uso e cosa viene sostituito per capire come si compone il prezzo.",
+  "rivestimento": "Per calcolare il materiale contano fondo, pareti e gradini. I raccordi attorno a fari, bocchette e altri elementi inseriti nella vasca richiedono dettagli specifici.",
+  "impianti": "Il volume della vasca e la posizione del locale tecnico influenzano la configurazione proposta. Distingui le apparecchiature dalle tubazioni e dai collegamenti necessari.",
+  "accessori": "Parti dall’uso che vuoi fare della piscina. Per ogni accessorio verifica lo spazio necessario e se il prezzo comprende anche gli adattamenti alla vasca esistente.",
+  "manutenzione": "Per confrontare le offerte, controlla il periodo coperto e il numero di visite. Apertura stagionale, cura durante l’uso e chiusura possono essere conteggiate separatamente.",
+};
+
 export function createFullPscTemplate(base: PisTemplatePdf, id: FullPscModuleId): PisTemplatePdf {
   const c = PSC_EDITORIAL[id];
   const inherited = structuredClone(base) as PisTemplatePdf & Record<string, unknown>;
@@ -31,7 +40,7 @@ export function createFullPscTemplate(base: PisTemplatePdf, id: FullPscModuleId)
   const documentation = "/pdf-stock/comune/consegna-documenti.jpg";
   const blocks: Record<string, unknown> = {
     modulo_edizione: 2, modulo_intervento: id,
-    comeFunziona: block("Le scelte. *Dentro il progetto*.", c.subtitle, c.specs, c.detail),
+    comeFunziona: block("Le scelte. *Dentro il progetto*.", introduzioni[id], c.specs, c.detail),
     compreso: block("La fornitura. *Senza sottintesi*.", c.scope, c.rows.map(([title, text]) => [title, text.replace("dimostrativa", "concordata")] as const), scopePhoto, c.exclusions),
     protezione: block(construction ? "Il giardino. *Durante i lavori*." : "Spazi e accessi. *Prima di intervenire*.", construction ? "La piscina è parte di uno spazio vissuto: accessi e aree di lavoro si definiscono prima di iniziare." : "Il fermo della piscina e l'accesso alle apparecchiature si concordano in funzione delle attività previste.", [
       ["Area interessata", construction ? "Concordare delimitazione, percorso dei mezzi e deposito dei materiali; tenere distinti i passaggi del cantiere dalle zone utilizzate." : "Identificare il percorso fino alla vasca e al locale tecnico; delimitare le zone interessate dalle attività concordate."],
@@ -66,11 +75,11 @@ export function createFullPscTemplate(base: PisTemplatePdf, id: FullPscModuleId)
     default_iva_pct: 22, default_detrazione_pct: 0, default_validita_giorni: 30,
     show_chi_siamo: !!base.chi_siamo?.trim(), show_margine: false, show_garanzie: true, show_percorso: true, show_cronoprogramma: true,
     esigenze: items(c.specs.slice(0, 2)), soluzione: items(c.specs.slice(2)),
-    usp: items([["Scelte riconoscibili", c.specs[1][1]], ["Un perimetro esplicito", c.scope], ["Consegna accompagnata", c.stages[3][1]]]),
+    usp: items([["Scelte riconoscibili", c.specs[1][1]], ["Un perimetro esplicito", c.scope], ["Alla consegna", c.stages[3][1]]]),
     percorso: items(c.stages), cronoprogramma: c.stages.map(([fase, descrizione]) => ({ fase, descrizione, durata: "Da concordare" })),
     garanzie: items([["Fornitura identificata", c.specs[1][1]], ["Verifiche circoscritte", c.checks[2][1]], ["Documenti e assistenza", "Condizioni dei prodotti e delle opere, riferimenti e servizi successivi sono quelli concordati; nessuna durata aggiuntiva è presunta."]]),
     faq: c.faq.map(([domanda, risposta]) => ({ domanda, risposta })), testimonianze: [], gallery_lavori: [], finanziamento_promo: null,
-    pdf_ordine_capitoli: CAPITOLI_EDILI.map(page => ({ chiave: page.chiave, visibile: !["recensioni", "lavori", "foto"].includes(page.chiave) })), pdf_pagine_libere: [], pdf_blocchi: blocks,
+    pdf_ordine_capitoli: CAPITOLI_EDILI.map(page => ({ chiave: page.chiave, visibile: page.diSerie && !["recensioni", "lavori", "foto"].includes(page.chiave) })), pdf_pagine_libere: [], pdf_blocchi: blocks,
   };
 }
 

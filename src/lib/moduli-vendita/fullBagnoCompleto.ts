@@ -1,6 +1,6 @@
 import type { TetEditorialContent } from "./fullTettiFactory";
 export const bagnoCompletoContent: TetEditorialContent = {
-  title: "Il tuo nuovo bagno.\nOgni scelta, al suo posto.",
+  title: "Rifacimento completo\ndel bagno",
   subtitle: "Rimozioni, impianti, superfici e dotazioni: un progetto coordinato, con lavorazioni e forniture riconoscibili.",
   eyebrow: "RIFACIMENTO COMPLETO DEL BAGNO", cover: "/module-art/bagni.jpg", closingPhoto: null,
   images: [
@@ -51,7 +51,7 @@ export const bagnoCompletoContent: TetEditorialContent = {
     ["Quali documenti riceverò?", "Quelli pertinenti alle opere e alle forniture effettivamente incluse, secondo gli incarichi previsti. Progettazioni, pratiche e attestazioni non elencate richiedono una definizione separata."],
   ],
   blocks: {
-    comeFunziona: { title: "Il bagno, dall'interno. *Non solo nuove superfici*.", intro: "Le scelte visibili dipendono da supporti e predisposizioni. Il computo collega ogni fase alla configurazione concordata, senza attribuire alle immagini valore di progetto.", photo: "/pdf-stock/bagni/installazione.jpg", items: [
+    comeFunziona: { title: "Il bagno, dall'interno. *Non solo nuove superfici*.", intro: "Il costo del bagno dipende anche da ciò che cambia sotto le finiture. Confronta la posizione attuale di lavabo, sanitari e doccia con quella proposta per capire quali attacchi si spostano.", photo: "/pdf-stock/bagni/installazione.jpg", items: [
       ["Configurazione", "Posizioni, dimensioni e dotazioni da confermare sul rilievo."],
       ["Predisposizioni", "Impianti e attacchi interessati dalle opere descritte."],
       ["Supporti e acqua", "Preparazioni e raccordi delle zone umide previsti dal sistema scelto."],

@@ -1,7 +1,7 @@
 import type { TetEditorialContent } from "./fullTettiFactory";
 
 export const ristrutturazioneCommercialeContent: TetEditorialContent = {
-  title: "Spazi che lavorano.\nUn progetto per la tua attività.",
+  title: "Ristrutturazione\ndi negozi e uffici",
   subtitle: "Opere e finiture per negozi e uffici, con layout, accessi e fasi da concordare prima dell'avvio.",
   eyebrow: "NEGOZI E UFFICI",
   cover: "/module-art/ristrutturazioni-commerciale-cover.jpg",
@@ -54,7 +54,7 @@ export const ristrutturazioneCommercialeContent: TetEditorialContent = {
     ["Come vengono gestite le modifiche al layout?", "La modifica si descrive e si valuta rispetto alle opere già eseguite, agli ordini e alle fasi successive. Prezzo, tempi e responsabilità vengono confermati prima dell'esecuzione."],
   ],
   blocks: {
-    comeFunziona: { title: "Dal layout alle opere. *Scelte collegate*.", intro: "Il locale viene letto per funzioni e zone. La proposta traduce le decisioni condivise in lavorazioni e forniture riconoscibili.", photo: "/module-art/ristrutturazioni-commerciale-cantiere.jpg", items: [
+    comeFunziona: { title: "Dal layout alle opere. *Scelte collegate*.", intro: "Se l’attività resta aperta, considera come si muovono clienti, personale e fornitori. Lavorare per zone o fuori orario può modificare la sequenza e il costo degli interventi.", photo: "/module-art/ristrutturazioni-commerciale-cantiere.jpg", items: [
       ["Funzioni", "Accoglienza, vendita, postazioni e servizio da definire sul locale."],
       ["Distribuzione", "Pareti, passaggi e aperture riferiti al layout concordato."],
       ["Dotazioni", "Impianti e predisposizioni identificati per le zone interessate."],

@@ -43,10 +43,7 @@ export interface CapitoloDescritto {
   /** Il prezzo non si nasconde: un preventivo senza investimento non è un preventivo. */
   nascondibile: boolean;
   /**
-   * Acceso quando l'azienda non ha ancora scelto. Dal 22/09/2026 anche i blocchi
-   * che promettono qualcosa al cliente (proteggiamo la casa, controlliamo,
-   * consegniamo un fascicolo) nascono accesi: l'azienda li rilegge, li cambia o
-   * li spegne dall'editor.
+   * Valore per chi non ha ancora scelto. Documenti e diario sono facoltativi.
    */
   diSerie: boolean;
   /** È un impegno verso il cliente: l'editor chiede di rileggerlo. */
@@ -78,8 +75,8 @@ export const CAPITOLI_EDILI: CapitoloDescritto[] = [
   // Senza più domande e recensioni le garanzie sono una fila di schede: seguono il
   // prezzo sulla sua pagina, o salgono su quella del blocco dopo (DocumentoEdilePDF).
   { chiave: "garanzie", etichetta: "Le garanzie", descrizione: "Le garanzie, col sigillo degli anni · esce se compilato", spostabile: true, nascondibile: true, diSerie: true },
-  { chiave: "documenti", etichetta: "Documenti consegnati", descrizione: "Il fascicolo che il cliente riceve a fine lavori", spostabile: true, nascondibile: true, diSerie: true, promessa: true },
-  { chiave: "diario", etichetta: "Diario fotografico", descrizione: "Le foto delle fasi, anche di quelle che poi restano nascoste", spostabile: true, nascondibile: true, diSerie: true, promessa: true },
+  { chiave: "documenti", etichetta: "Documenti consegnati", descrizione: "I documenti previsti per questo intervento", spostabile: true, nascondibile: true, diSerie: false, promessa: true },
+  { chiave: "diario", etichetta: "Diario fotografico", descrizione: "Le foto delle fasi, anche di quelle che poi restano nascoste", spostabile: true, nascondibile: true, diSerie: false, promessa: true },
   { chiave: "tempi", etichetta: "I tempi", descrizione: "Il cronoprogramma del cantiere · esce se compilato", spostabile: true, nascondibile: true, diSerie: true },
   // Le domande frequenti in fondo, subito prima dei prossimi passi: le ultime
   // risposte prima di decidere (dal 22/09/2026; prima stavano con le garanzie).

@@ -2,7 +2,7 @@ import type { SrEditorialContent } from "./fullSerramentiFactory";
 
 export const avvolgibiliContent: SrEditorialContent = {
   id: "avvolgibili", cover: "/module-art/serramenti-avvolgibili-cover.jpg",
-  hero: "La luce che scegli.\nIl gesto di ogni giorno.", subtitle: "Avvolgibili e cassonetti: componenti compatibili, comandi chiari e lavorazioni definite.", eyebrow: "AVVOLGIBILI E CASSONETTI",
+  hero: "Avvolgibili, cassonetti\ne comandi", subtitle: "Avvolgibili e cassonetti: componenti compatibili, comandi chiari e lavorazioni definite.", eyebrow: "AVVOLGIBILI E CASSONETTI",
   needs: [
     ["Usare ogni apertura con facilità", "Individuare dove lo scorrimento è difficoltoso e scegliere il comando in base all'utilizzo quotidiano."],
     ["Sapere cosa va sostituito", "Distinguere telo, guide, rullo, comando e cassonetto, verificando quali parti esistenti si possono conservare."],
@@ -37,7 +37,7 @@ export const avvolgibiliContent: SrEditorialContent = {
     ["Cosa verifico alla consegna?", "Configurazione e finiture, salita e discesa, arresto e comandi previsti. Ricevi le istruzioni dei componenti forniti e i riferimenti per segnalare anomalie."],
   ],
   blocks: {
-    comeFunziona: { title: "Un movimento semplice, *un sistema coordinato*.", intro: "Il prezzo riguarda una configurazione: leggere ogni componente aiuta a confrontare offerte equivalenti.", items: [
+    comeFunziona: { title: "Un movimento semplice, *un sistema coordinato*.", intro: "Per capire cosa cambia, parti dal cassonetto esistente. Sostituire il telo, cambiare le guide e aggiungere un motore sono tre interventi che possono avere prezzi separati.", items: [
       ["Telo", "Materiale, profilo, colore e dimensioni identificano la parte che oscura il vano."],
       ["Guide e rullo", "Ingombri e compatibilità si verificano sul sistema reale, indicando le parti nuove e quelle conservate."],
       ["Cassonetto", "Accessibilità e spazio disponibile condizionano il lavoro. Gli interventi sul cassonetto vanno descritti esplicitamente."],

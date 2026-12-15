@@ -1,7 +1,7 @@
 import type { TetEditorialContent } from "./fullTettiFactory";
 const insulation = "/pdf-stock/tetti/isolamento.jpg";
 export const isolamentoContent: TetEditorialContent = {
-  title: "Il comfort comincia\ndalle scelte giuste.",
+  title: "Isolamento del tetto\nMateriali e spessori",
   subtitle: "Isolamento della copertura o del sottotetto: superfici, materiali e dettagli definiti per il tuo edificio.",
   eyebrow: "ISOLAMENTO TETTO E SOTTOTETTO", cover: insulation,
   journeyPhoto: "/pdf-stock/tetti/sottotetto.jpg",
@@ -51,7 +51,7 @@ export const isolamentoContent: TetEditorialContent = {
     ["Come si controlla il lavoro prima delle finiture?", "Si concordano i riscontri sui materiali e sui punti accessibili prima della chiusura. Prove aggiuntive e documentazione fotografica devono essere definite nell'offerta."],
   ],
   blocks: {
-    comeFunziona: { title: "Non solo un pannello. *Una soluzione d'insieme*.", intro: "Il progetto definisce la posizione dell'isolante e gli strati necessari. L'immagine mostra un materiale a titolo illustrativo, non la stratigrafia da eseguire.", photo: insulation, items: [
+    comeFunziona: { title: "Non solo un pannello. *Una soluzione d'insieme*.", intro: "Per capire quali ambienti interessa l’isolamento, guarda dove si trova lo strato isolante. Un intervento sulle falde e uno sul solaio del sottotetto coprono superfici diverse.", photo: insulation, items: [
       ["Superficie", "Falda, solaio o altra parte dell'involucro individuata nella proposta."],
       ["Materiale", "Prodotto e spessore identificati nella soluzione approvata."],
       ["Continuità", "Raccordi e discontinuità da trattare secondo i dettagli previsti."],

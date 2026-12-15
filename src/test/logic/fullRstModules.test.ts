@@ -43,8 +43,8 @@ describe("Ristrutturazione completa originale", () => {
     const t = createFullRstTemplate(base, "computo");
     expect(t.id).toBe("local-ristrutturazioni-computo");
     expect(t.pdf_blocchi?.modulo_intervento).toBe("computo");
-    expect(t.cover_title).toBe("Ogni lavorazione.\nUn prezzo leggibile.");
-    expect(t.pdf_ordine_capitoli?.every(p => p.visibile)).toBe(true);
+    expect(t.cover_title).toBe("Lavorazioni e costi\nda computo");
+    expect(t.pdf_ordine_capitoli?.every(p => p.visibile === !["documenti", "diario"].includes(p.chiave))).toBe(true);
     expect(t.faq).toHaveLength(8); expect(t.percorso).toHaveLength(4);
     expect(t.cronoprogramma).toHaveLength(4); expect(t.garanzie).toHaveLength(4);
     expect(t.esigenze).toHaveLength(3); expect(t.soluzione).toHaveLength(3);
@@ -81,8 +81,8 @@ describe("Ristrutturazione completa originale", () => {
     const t = createFullRstTemplate(base, "spazi");
     expect(t.id).toBe("local-ristrutturazioni-spazi");
     expect(t.pdf_blocchi?.modulo_intervento).toBe("spazi");
-    expect(t.cover_title).toContain("Nuovi spazi");
-    expect(t.pdf_ordine_capitoli?.every(p => p.visibile)).toBe(true);
+    expect(t.cover_title).toContain("Nuova disposizione");
+    expect(t.pdf_ordine_capitoli?.every(p => p.visibile === !["documenti", "diario"].includes(p.chiave))).toBe(true);
     expect(t.faq).toHaveLength(8); expect(t.percorso).toHaveLength(4);
     expect(t.cronoprogramma).toHaveLength(4); expect(t.garanzie).toHaveLength(4);
     expect(t.esigenze).toHaveLength(3); expect(t.soluzione).toHaveLength(3);
@@ -117,8 +117,8 @@ describe("Ristrutturazione completa originale", () => {
     const t = createFullRstTemplate(base, "commerciale");
     expect(t.id).toBe("local-ristrutturazioni-commerciale");
     expect(t.pdf_blocchi?.modulo_intervento).toBe("commerciale");
-    expect(t.cover_title).toContain("attività");
-    expect(t.pdf_ordine_capitoli?.every(p => p.visibile)).toBe(true);
+    expect(t.cover_title).toContain("negozi e uffici");
+    expect(t.pdf_ordine_capitoli?.every(p => p.visibile === !["documenti", "diario"].includes(p.chiave))).toBe(true);
     expect(t.faq).toHaveLength(8); expect(t.percorso).toHaveLength(4);
     expect(t.cronoprogramma).toHaveLength(4); expect(t.garanzie).toHaveLength(4);
     expect(t.esigenze).toHaveLength(3); expect(t.soluzione).toHaveLength(3);
@@ -155,8 +155,8 @@ describe("Ristrutturazione completa originale", () => {
     const t = createFullRstTemplate(base, "parziale");
     expect(t.id).toBe("local-ristrutturazioni-parziale");
     expect(t.pdf_blocchi?.modulo_intervento).toBe("parziale");
-    expect(t.cover_title).toContain("Conserva");
-    expect(t.pdf_ordine_capitoli?.every(p => p.visibile)).toBe(true);
+    expect(t.cover_title).toContain("ambienti scelti");
+    expect(t.pdf_ordine_capitoli?.every(p => p.visibile === !["documenti", "diario"].includes(p.chiave))).toBe(true);
     expect(t.faq).toHaveLength(8); expect(t.percorso).toHaveLength(4);
     expect(t.cronoprogramma).toHaveLength(4); expect(t.garanzie).toHaveLength(4);
     expect(t.esigenze).toHaveLength(3); expect(t.soluzione).toHaveLength(3);
@@ -189,7 +189,7 @@ describe("Ristrutturazione completa originale", () => {
   });
   it("ha contenuti specifici, tutte le pagine e immagini locali selezionate", () => {
     const t = make();
-    expect(t.pdf_ordine_capitoli?.every(p => p.visibile)).toBe(true);
+    expect(t.pdf_ordine_capitoli?.every(p => p.visibile === !["documenti", "diario"].includes(p.chiave))).toBe(true);
     expect(t.faq).toHaveLength(8); expect(t.percorso).toHaveLength(4);
     expect(t.cronoprogramma).toHaveLength(4); expect(t.garanzie).toHaveLength(4);
     expect(t.esigenze).toHaveLength(3); expect(t.soluzione).toHaveLength(3);

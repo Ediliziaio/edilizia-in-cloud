@@ -7,11 +7,8 @@
  * `pdf_blocchi` del modello, un oggetto { [chiave]: campi cambiati }: quello che
  * non ha toccato resta di serie, anche quando i testi di serie migliorano.
  *
- * Alcuni blocchi promettono qualcosa al cliente (proteggiamo la casa, controlliamo
- * ogni dettaglio, ti consegniamo un fascicolo). Fino al 21/09/2026 nascevano
- * spenti; dal 22/09 nascono accesi (decisione di Florin) e l'editor chiede di
- * rileggerli: uno che promette una cosa che l'azienda non fa è peggio di nessuna
- * pagina, e l'azienda lo spegne con un clic.
+ * Il diario fotografico e la pagina dei documenti richiedono una scelta
+ * esplicita. Le altre pagine illustrano ciò che va verificato nell’offerta.
  *
  * I testi usano solo caratteri che i PDF con i caratteri di serie sanno stampare
  * (niente frecce né pedici: «CO2», non «CO₂»).
@@ -63,7 +60,7 @@ export const BLOCCHI: DescrizioneBlocco[] = [
   { chiave: "compreso", etichetta: "Cosa è compreso", descrizione: "Cosa comprende il prezzo, e cosa resta fuori", promessa: true },
   { chiave: "protezione", etichetta: "Protezione della casa", descrizione: "Come proteggete la casa durante i lavori", promessa: true },
   { chiave: "controlli", etichetta: "Controlli di qualità", descrizione: "Cosa verificate prima della consegna", promessa: true },
-  { chiave: "documenti", etichetta: "Documenti consegnati", descrizione: "Il fascicolo che il cliente riceve a fine lavori", promessa: true },
+  { chiave: "documenti", etichetta: "Documenti consegnati", descrizione: "I documenti previsti per questo intervento", promessa: true },
   { chiave: "diario", etichetta: "Diario fotografico", descrizione: "Le foto delle fasi, anche di quelle che poi restano nascoste", promessa: true },
 ];
 
@@ -98,7 +95,7 @@ export const eFotoDiSerie = (url: string | null | undefined): boolean =>
 const v = (titolo: string, testo: string | null, icona: NomeIcona | null = null): VoceBlocco => ({ titolo, testo, icona });
 const foto = (settore: string, ...file: string[]) => file.map((f) => `/pdf-stock/${settore}/${f}.jpg`);
 
-const NOTA_FOTO = "Immagini indicative: le lavorazioni e i prodotti veri sono quelli di questo preventivo.";
+const NOTA_FOTO = "Immagini indicative. Per prodotti e lavorazioni consulta le voci del preventivo.";
 
 type Parziale = Partial<ContenutoBlocco>;
 
@@ -108,7 +105,7 @@ const COME_FUNZIONA: Record<SettoreBlocchi, Parziale> = {
     titolo: "Cosa rende *isolante* un serramento.",
     intro: "Il comfort di una finestra dipende da quattro cose: il vetro, il suo bordo, il telaio e la posa. Ecco cosa guardare, e cosa guardiamo noi.",
     voci: [
-      v("Il vetro", "Due o tre lastre con un gas isolante in mezzo: il calore resta in casa, il freddo e il rumore restano fuori.", "strati"),
+      v("Il vetro", "La composizione del vetro incide sull’isolamento termico e acustico della finestra.", "strati"),
       v("Il bordo del vetro", "Il distanziatore fra le lastre, meglio se isolante («warm edge»): meno freddo e meno condensa sugli angoli.", "temperatura"),
       v("Il telaio", "Più camere e rinforzi dentro il profilo, guarnizioni continue: tenuta all'aria e all'acqua che dura negli anni.", "casa"),
       v("La posa", "Una finestra rende quanto la sua posa: il giunto con il muro va sigillato dentro, al centro e fuori.", "installazione"),
@@ -118,7 +115,7 @@ const COME_FUNZIONA: Record<SettoreBlocchi, Parziale> = {
   fotovoltaico: {
     occhiello: "Come funziona",
     titolo: "Dal tuo tetto *alla tua presa*.",
-    intro: "Un impianto fotovoltaico fa quattro cose, tutti i giorni, senza che tu debba pensarci.",
+    intro: "La produzione varia durante la giornata. Il modo in cui usi l’energia dipende anche dagli orari dei consumi.",
     voci: [
       v("Produce", "I pannelli trasformano la luce in energia elettrica: con il sole pieno al massimo, con il cielo coperto meno.", "sole"),
       v("Converte", "L'inverter la trasforma nella stessa corrente che usi in casa e la manda dove serve.", "energia"),
@@ -132,13 +129,13 @@ const COME_FUNZIONA: Record<SettoreBlocchi, Parziale> = {
   },
   bagni: {
     occhiello: "Sotto le piastrelle",
-    titolo: "Quello che non vedrai, *fatto bene*.",
-    intro: "Un bagno dura se è fatto bene dove poi non si vede più: impermeabilizzazione, scarichi e impianti. È la differenza fra un bagno bello e un bagno che resta bello.",
+    titolo: "Cosa c’è *sotto le piastrelle*",
+    intro: "Prima di scegliere piastrelle e sanitari, controlla quali interventi sono previsti su scarichi, tubazioni e pareti.",
     voci: [
-      v("Impermeabilizzazione", "Sotto doccia e pareti una membrana continua, rinforzata negli angoli: l'acqua non arriva ai muri né al piano di sotto.", "acqua"),
-      v("Scarichi e pendenze", "Il fondo della doccia scende verso lo scarico con la pendenza giusta: niente ristagni, niente cattivi odori.", "strati"),
+      v("Impermeabilizzazione", "Nella zona doccia contano anche gli angoli e i raccordi con lo scarico.", "acqua"),
+      v("Scarichi e pendenze", "La posizione dello scarico e la pendenza del fondo influenzano il deflusso dell’acqua.", "strati"),
       v("Impianto idrico", "Tubazioni nuove per acqua calda e fredda, rubinetti di chiusura, e una prova di tenuta prima di chiudere le pareti.", "verifica"),
-      v("Aria e comfort", "Ricambio d'aria, luce e scaldasalviette pensati insieme: meno condensa, niente muffa.", "ventilazione"),
+      v("Aria e comfort", "Il ricambio d’aria aiuta a limitare la condensa dopo la doccia.", "ventilazione"),
     ],
     foto: foto("bagni", "tecnica-doccia-spaccato", "tecnica-impianto-idraulico"),
   },
@@ -238,196 +235,90 @@ const COME_FUNZIONA: Record<SettoreBlocchi, Parziale> = {
 };
 
 const COMPRESO_BASE: Parziale = {
-  occhiello: "Chiaro fin da subito",
-  titolo: "Cosa è *compreso*, e cosa no.",
-  intro: "Un prezzo si confronta solo sapendo cosa c'è dentro. Ecco cosa comprende questo preventivo, e cosa resta fuori.",
+  occhiello: "Le voci del preventivo",
+  titolo: "Che cosa include *il prezzo*",
+  intro: "Per verificare una fornitura, cerca la sua descrizione e la quantità prevista.",
   voci: [
-    v("Sopralluogo e rilievo", null, "sopralluogo"),
-    v("Materiali indicati", null, "materiali"),
-    v("Trasporto", null, "trasporto"),
-    v("Posa e installazione", null, "installazione"),
-    v("Protezione degli ambienti", null, "protezione"),
-    v("Smaltimento dei materiali di risulta", null, "smaltimento"),
-    v("Pulizia finale", null, "pulizia"),
-    v("Collaudo", null, "collaudo"),
-    v("Documentazione", null, "documenti"),
+    v("Lavorazioni descritte nel preventivo", null, "installazione"),
+    v("Materiali e accessori indicati nelle singole voci", null, "materiali"),
+    v("Servizi espressamente inclusi nel prezzo", null, "verifica"),
   ],
   escluse: [
-    v("Lavori non indicati in questo preventivo", null, "escluso"),
-    v("Opere murarie e finiture non indicate", null, "escluso"),
-    v("Pratiche e permessi, se non indicati", null, "escluso"),
-    v("Imprevisti scoperti in corso d'opera: li valutiamo insieme prima di procedere", null, "escluso"),
+    v("Lavori aggiuntivi da concordare", null, "escluso"),
+    v("Opzioni indicate con un prezzo separato e non selezionate", null, "escluso"),
   ],
 };
-
 const COMPRESO: Partial<Record<SettoreBlocchi, Parziale>> = {
-  serramenti: {
-    voci: [
-      v("Rilievo delle misure", null, "misura"),
-      v("Smontaggio dei vecchi serramenti", null, "demolizione"),
-      v("Trasporto", null, "trasporto"),
-      v("Posa con sigillature", null, "installazione"),
-      v("Protezione degli ambienti", null, "protezione"),
-      v("Smaltimento dei vecchi serramenti", null, "smaltimento"),
-      v("Regolazione e prova di funzionamento", null, "verifica"),
-      v("Pulizia finale", null, "pulizia"),
-      v("Documenti e garanzie", null, "documenti"),
-    ],
-    escluse: [
-      v("Opere murarie e ripristini non indicati", null, "escluso"),
-      v("Tinteggiature", null, "escluso"),
-      v("Pratiche edilizie, dove servono", null, "escluso"),
-      v("Accessori non elencati (zanzariere, oscuranti)", null, "escluso"),
-    ],
-  },
-  fotovoltaico: {
-    voci: [
-      v("Sopralluogo tecnico", null, "sopralluogo"),
-      v("Progetto dell'impianto", null, "progettazione"),
-      v("Pratiche con Comune e distributore", null, "pratiche"),
-      v("Pannelli, inverter e componenti indicati", null, "materiali"),
-      v("Installazione", null, "installazione"),
-      v("Collaudo e messa in servizio", null, "collaudo"),
-      v("Dichiarazione di conformità", null, "conformita"),
-      v("Configurazione del monitoraggio", null, "monitoraggio"),
-    ],
-    escluse: [
-      v("Opere murarie o sulla copertura non indicate", null, "escluso"),
-      v("Adeguamento dell'impianto elettrico esistente, se necessario", null, "escluso"),
-      v("Linea vita e ponteggi, se non indicati", null, "escluso"),
-      v("Eventuali costi richiesti dal distributore di rete", null, "escluso"),
-    ],
-  },
-  bagni: {
-    // Il bagno di prima, i lavori, il bagno finito: tutto quello che il prezzo comprende.
-    foto: foto("bagni", "storia-prima-durante-dopo"),
-    voci: [
-      v("Sopralluogo e progetto del bagno", null, "progettazione"),
-      v("Protezione della casa", null, "protezione"),
-      v("Demolizione e smaltimento", null, "demolizione"),
-      v("Impianto idrico e di scarico", null, "acqua"),
-      v("Impermeabilizzazione", null, "strati"),
-      v("Posa di pavimenti e rivestimenti", null, "installazione"),
-      v("Sanitari e rubinetteria indicati", null, "materiali"),
-      v("Prova di tenuta e collaudo", null, "collaudo"),
-      v("Pulizia finale", null, "pulizia"),
-      v("Dichiarazione di conformità", null, "conformita"),
-    ],
-    escluse: [
-      v("Mobili e accessori non indicati", null, "escluso"),
-      v("Lavori in altri locali", null, "escluso"),
-      v("Colonne di scarico condominiali", null, "escluso"),
-      v("Imprevisti scoperti con la demolizione: li valutiamo insieme prima di procedere", null, "escluso"),
-    ],
-  },
-  ristrutturazione: {
-    // Il ciclo dei lavori attorno alla casa: tutto quello che il prezzo comprende.
-    foto: foto("ristrutturazione", "storia-ciclo-lavori"),
-    voci: [
-      v("Sopralluogo e rilievo", null, "sopralluogo"),
-      v("Coordinamento dei lavori", null, "calendario"),
-      v("Protezione di ambienti e parti comuni", null, "protezione"),
-      v("Demolizioni e smaltimento", null, "demolizione"),
-      v("Opere murarie", null, "muratura"),
-      v("Impianti elettrico e idraulico", null, "energia"),
-      v("Finiture indicate", null, "finiture"),
-      v("Pulizia finale", null, "pulizia"),
-      v("Collaudo e dichiarazioni di conformità", null, "conformita"),
-    ],
-    escluse: [
-      v("Progettazione e pratiche edilizie, se non indicate", null, "escluso"),
-      v("Arredi ed elettrodomestici", null, "escluso"),
-      v("Lavori non indicati in questo preventivo", null, "escluso"),
-      v("Imprevisti strutturali o negli impianti: li valutiamo insieme prima di procedere", null, "escluso"),
-    ],
-  },
+  bagni: { intro: "Controlla quali sanitari e finiture hai scelto. Per ciascuno verifica se la voce comprende anche il montaggio." },
+  ristrutturazione: { intro: "Controlla le voci ambiente per ambiente. Per demolizioni e ripristini verifica quali superfici sono comprese." },
+  serramenti: { intro: "Per ogni apertura controlla modello, accessori e posa. Verifica anche le voci per rimozione e smaltimento." },
+  fotovoltaico: { intro: "Verifica quali componenti e pratiche comprende il prezzo. Cerca la batteria fra le voci se vuoi includere l’accumulo." },
 };
 
 const PROTEZIONE_BASE: Parziale = {
-  occhiello: "Durante i lavori",
-  titolo: "Trattiamo la tua casa *come se fosse la nostra*.",
-  intro: "La prima paura, prima di un cantiere in casa, è ritrovarsela rovinata. Per questo la proteggiamo prima di iniziare e te la restituiamo pulita.",
+  occhiello: "Prima dei lavori",
+  titolo: "Come preparare *gli spazi*",
+  intro: "Segnalaci le stanze che usi ogni giorno e gli oggetti delicati. Questi dettagli aiutano a organizzare il lavoro.",
   voci: [
-    v("Pavimenti coperti", "Teli e cartoni sui percorsi di lavoro, dalla porta di casa alla stanza.", "protezione"),
-    v("Mobili protetti", "Spostati o coperti prima di iniziare, rimessi a posto alla fine.", "casa"),
-    v("Porte sigillate", "Teli con cerniera sulle stanze in lavorazione: la polvere resta lì.", "porta"),
-    v("Polvere contenuta", "Aspirazione durante tagli e demolizioni, direttamente alla fonte.", "polvere"),
-    v("Parti comuni protette", "In condominio, scale e ascensore coperti e puliti ogni giorno.", "chiavi"),
-    v("Macerie in ordine", "Raccolte ogni giorno e portate via, mai lasciate in casa.", "smaltimento"),
-    v("Pulizia finale", "Ti riconsegniamo gli ambienti puliti, pronti da vivere.", "pulizia"),
+    v("Accessi", "Indica gli orari e i passaggi disponibili per il trasporto.", "porta"),
+    v("Arredi", "Concordiamo quali mobili spostare e chi se ne occupa.", "casa"),
+    v("Superfici", "Segnala pavimenti o rivestimenti che richiedono attenzioni particolari.", "protezione"),
+    v("Parti comuni", "Comunicaci le regole del condominio per scale e ascensore.", "chiavi"),
+    v("Fine lavori", "Verifica quali attività di pulizia e ritiro dei materiali sono incluse.", "pulizia"),
   ],
   foto: foto("comune", "protezione-ambienti", "pulizia-consegna"),
 };
 
 const PROTEZIONE: Partial<Record<SettoreBlocchi, Parziale>> = {
   serramenti: {
-    intro: "Cambiare le finestre vuol dire lavorare dentro casa tua, stanza per stanza. La proteggiamo prima di smontare e te la restituiamo pulita.",
-    voci: [
-      v("Pavimenti e davanzali coperti", "Teli e cartoni sotto ogni finestra e lungo il percorso.", "protezione"),
-      v("Muri protetti", "Le pareti vicino al vano restano pulite e integre.", "casa"),
-      v("Polvere contenuta", "Lo smontaggio avviene con aspirazione, stanza per stanza.", "polvere"),
-      v("Vecchi serramenti portati via", "Nessun ingombro lasciato in casa o in cortile.", "smaltimento"),
-      v("Pulizia di vetri e ambienti", "A fine posa ti consegniamo le stanze pulite.", "pulizia"),
-    ],
+    intro: "Per la posa serve spazio davanti alle aperture. Concordiamo come gestire tende, mobili e passaggi tra le stanze.",
     foto: [...foto("serramenti", "protezione"), ...foto("comune", "pulizia-consegna")],
   },
   fotovoltaico: {
-    occhiello: "In sicurezza",
-    titolo: "Lavoriamo sul tuo tetto *in sicurezza*.",
-    intro: "Il cantiere di un impianto fotovoltaico è quasi tutto sul tetto: la sicurezza di chi lavora e la cura della tua casa vengono prima di tutto.",
+    titolo: "Accessi e *spazi tecnici*",
+    intro: "La posizione dei componenti influisce sul percorso dei cavi e sugli spazi necessari.",
     voci: [
-      v("Sicurezza sul tetto", "Operatori imbragati, protezioni e ancoraggi prima di salire.", "tecnico"),
-      v("Tegole trattate con cura", "Spostate e rimesse a posto; quelle che si rompono le sostituiamo.", "casa"),
-      v("Giardino e cortile protetti", "Materiali in un'area concordata con te, percorsi coperti.", "protezione"),
-      v("Passaggi dei cavi puliti", "Canaline ordinate, fori sigillati, nessun filo a vista dove non serve.", "installazione"),
-      v("Nessun rifiuto lasciato", "Imballi e scarti portati via a fine lavori.", "smaltimento"),
-    ],
-    foto: foto("fotovoltaico", "sicurezza-tetto"),
+      v("Copertura", "Come si accede alle zone interessate dai lavori?", "casa"),
+      v("Apparecchi", "Dove sono previsti inverter ed eventuali batterie?", "energia"),
+      v("Collegamenti", "Quali locali attraversano i cavi?", "installazione"),
+      v("Utenze", "Ci sono orari in cui occorre evitare interruzioni?", "verifica"),
+    ], foto: foto("fotovoltaico", "sicurezza-tetto"),
   },
   bagni: { foto: [...foto("bagni", "protezione"), ...foto("comune", "pulizia-consegna")] },
-  // La tavola: protezione, cantiere, controlli, pulizia (22/09/2026).
   ristrutturazione: { foto: foto("ristrutturazione", "tavola-percorso-lavori") },
-  // Il tetto e la piscina non sono un appartamento: fino al 22/09/2026 uscivano
-  // «pavimenti coperti» e «porte sigillate», con le foto di un soggiorno.
   tetti: {
-    intro: "Rifare un tetto vuol dire lavorare sopra casa tua, spesso con la casa abitata. La proteggiamo dall'acqua e dalla polvere dal primo giorno all'ultimo.",
+    titolo: "Lavori sul tetto e *accessi*",
+    intro: "Prima di fissare le date, considera gli spazi disponibili attorno all’edificio e gli ambienti sotto la copertura.",
     voci: [
-      v("Ponteggio e parapetti", "Ponteggio con parapetti e reti lungo la facciata: chi lavora è protetto, e sotto non cade nulla.", "tecnico"),
-      v("Falda aperta, sempre coperta", "A fine giornata la parte aperta resta coperta con teli impermeabili fissati.", "acqua"),
-      v("Sottotetto e soffitti", "Se sotto ci sono stanze abitate, le proteggiamo da polvere e detriti.", "casa"),
-      v("Giardino e facciata", "Teli e tavole dove passano materiali e macerie; grondaie e pluviali liberi.", "protezione"),
-      v("Macerie in ordine", "Coppi e materiali vecchi calati a terra ogni giorno, e portati via.", "smaltimento"),
-      v("Pulizia finale", "Cortile, grondaie e davanzali puliti prima di smontare il ponteggio.", "pulizia"),
-    ],
-    // Il ponteggio, la falda coperta dal telo, il giardino protetto (22/09/2026).
-    foto: foto("tetti", "protezione"),
+      v("Cortile", "Quali accessi servono a chi abita nell’edificio?", "porta"),
+      v("Sottotetto", "Ci sono locali abitati o oggetti da spostare?", "casa"),
+      v("Materiali", "Dove possono sostare i mezzi e dove si possono depositare i materiali?", "trasporto"),
+      v("Calendario", "Le condizioni meteo possono modificare la sequenza dei lavori.", "acqua"),
+    ], foto: foto("tetti", "protezione"),
   },
   piscine: {
-    intro: "Costruire una piscina vuol dire lavorare nel tuo giardino, con mezzi e scavi. Lo proteggiamo prima di cominciare e te lo restituiamo in ordine.",
+    titolo: "Gli spazi attorno *alla piscina*",
+    intro: "Gli accessi al giardino e lo spazio per i mezzi incidono sull’organizzazione dei lavori.",
     voci: [
-      v("Il percorso dei mezzi", "Tavole e pannelli sul prato dove passano l'escavatore e i materiali.", "trasporto"),
-      v("Scavo recintato", "Una recinzione attorno allo scavo per tutta la durata del cantiere.", "protezione"),
-      v("Piante e aiuole", "Coperte o spostate prima dello scavo, come concordato con te.", "casa"),
-      v("La terra in ordine", "La terra di scavo resta in un punto solo; quella che non serve la portiamo via.", "smaltimento"),
-      v("Ingresso e pavimentazioni", "Teli dove si lavora vicino alla casa; ingresso e vialetti liberi e puliti.", "porta"),
-      v("Pulizia finale", "Ti riconsegniamo il giardino in ordine, pronto per la prima estate.", "pulizia"),
-    ],
-    // Le tavole per l'escavatore, la recinzione, le aiuole coperte (22/09/2026).
-    foto: foto("piscine", "protezione"),
+      v("Percorsi", "Verifica le dimensioni dei cancelli e gli ostacoli sul percorso.", "trasporto"),
+      v("Giardino", "Indica le piante e le pavimentazioni da conservare.", "casa"),
+      v("Terra di scavo", "Controlla se il prezzo comprende il trasporto del terreno.", "smaltimento"),
+      v("Ripristini", "Verifica quali sistemazioni esterne sono previste.", "finiture"),
+    ], foto: foto("piscine", "protezione"),
   },
 };
 
 const CONTROLLI_BASE: Parziale = {
   occhiello: "Controlli di qualità",
-  titolo: "Prima della consegna *controlliamo ogni dettaglio*.",
-  intro: "Il controllo non arriva solo alla fine: verifichiamo le lavorazioni mentre le facciamo, e a fine lavori le ricontrolliamo insieme a te.",
+  titolo: "I punti *da verificare*",
+  intro: "Questa lista aiuta a individuare i controlli pertinenti ai lavori previsti.",
   voci: [
     v("Misure e livelli", null, "misura"),
     v("Fissaggi", null, "installazione"),
     v("Tenuta", null, "acqua"),
     v("Funzionamento", null, "verifica"),
     v("Finiture", null, "finiture"),
-    v("Verbale di fine lavori", null, "documenti"),
+    v("Verbale, se previsto", null, "documenti"),
   ],
   foto: foto("comune", "controllo-finale"),
 };
@@ -440,7 +331,7 @@ const CONTROLLI: Partial<Record<SettoreBlocchi, Parziale>> = {
       v("Sigillature", "Il giunto con il muro chiuso dentro, al centro e fuori.", "strati"),
       v("Tenuta all'acqua e all'aria", "Verifichiamo che acqua e spifferi restino fuori.", "acqua"),
       v("Apertura e chiusura", "Ante, maniglie e ferramenta regolate, una per una.", "verifica"),
-      v("Pulizia e finiture", "Coprifili, davanzali e vetri puliti alla consegna.", "pulizia"),
+      v("Pulizia e finiture", "Stato di coprifili, davanzali e vetri.", "pulizia"),
     ],
     // La tavola della posa: rilievo, giunto, regolazione delle ante, finiture (22/09/2026).
     foto: foto("serramenti", "tavola-posa-professionale"),
@@ -451,7 +342,7 @@ const CONTROLLI: Partial<Record<SettoreBlocchi, Parziale>> = {
       v("Cablaggi e connettori", "Collegamenti serrati e protetti, stringa per stringa.", "energia"),
       v("Protezioni elettriche", "Sezionatori e protezioni installati e provati.", "protezione"),
       v("Prova di funzionamento", "Misure elettriche e prova dell'inverter prima della messa in servizio.", "verifica"),
-      v("Monitoraggio attivo", "Ti lasciamo l'impianto collegato e visibile dal telefono.", "monitoraggio"),
+      v("Monitoraggio", "Se incluso, verifica come accedere ai dati di produzione.", "monitoraggio"),
       v("Verbale di collaudo", "Tutto scritto, e consegnato a te.", "documenti"),
     ],
     // La tavola: fissaggi, cablaggi, termografia, collaudo (22/09/2026).
@@ -464,7 +355,7 @@ const CONTROLLI: Partial<Record<SettoreBlocchi, Parziale>> = {
       v("Tenuta dell'impianto", "Prova in pressione prima di chiudere le pareti.", "verifica"),
       v("Silicone e fughe", "Continui, puliti, senza punti scoperti.", "finiture"),
       v("Sanitari e rubinetteria", "Montati, regolati e provati.", "installazione"),
-      v("Pulizia finale", "Il bagno ti viene consegnato pronto da usare.", "pulizia"),
+      v("Pulizia finale", "Prima dell’uso verifica i tempi di asciugatura dei materiali.", "pulizia"),
     ],
     // La tavola dell'acqua: guaina, nastri angolari, pendenze, sigillature (22/09/2026).
     foto: foto("bagni", "tavola-protezione-acqua"),
@@ -476,7 +367,7 @@ const CONTROLLI: Partial<Record<SettoreBlocchi, Parziale>> = {
       v("Impianto elettrico", "Verifiche e misure prima della consegna.", "energia"),
       v("Planarità", "Pavimenti e pareti controllati con la staggia.", "strati"),
       v("Finiture", "Stucchi, pitture e raccordi rivisti stanza per stanza.", "finiture"),
-      v("Verbale di fine lavori", "Quello che abbiamo verificato, scritto e consegnato.", "documenti"),
+      v("Verbale, se previsto", "Quello che abbiamo verificato, scritto e consegnato.", "documenti"),
     ],
     foto: foto("ristrutturazione", "controllo-planarita", "controllo-elettrico"),
   },
@@ -495,14 +386,13 @@ const CONTROLLI: Partial<Record<SettoreBlocchi, Parziale>> = {
 
 const DOCUMENTI_BASE: Parziale = {
   occhiello: "A fine lavori",
-  titolo: "Ti consegniamo *un fascicolo completo*.",
-  intro: "Quando il cantiere finisce, i documenti restano: ti servono per le garanzie, per la manutenzione e, se previste, per le detrazioni.",
+  titolo: "I documenti *da conservare*",
+  intro: "Questa lista aiuta a raccogliere i documenti utili. Quelli pertinenti dipendono dai lavori eseguiti e dalle pratiche previste.",
   voci: [
     v("Dichiarazioni di conformità degli impianti", null, "conformita"),
     v("Schede tecniche dei prodotti", null, "documenti"),
     v("Manuali d'uso e manutenzione", null, "documenti"),
     v("Certificati di garanzia", null, "garanzia"),
-    v("Foto delle lavorazioni", null, "foto"),
     v("Verbale di collaudo", null, "verifica"),
     v("Documenti per le detrazioni, se previste", null, "detrazione"),
     v("Fatture", null, "pagamento"),
@@ -538,8 +428,8 @@ const DOCUMENTI: Partial<Record<SettoreBlocchi, Parziale>> = {
 
 const DIARIO_BASE: Parziale = {
   occhiello: "Diario dei lavori",
-  titolo: "Il tuo cantiere, *documentato*.",
-  intro: "Fotografiamo le fasi del lavoro, soprattutto quelle che poi resteranno nascoste: tubazioni, impermeabilizzazioni, isolamenti. Le ritrovi nel fascicolo di fine lavori.",
+  titolo: "Le fasi *in fotografia*",
+  intro: "Se il preventivo prevede un diario fotografico, concordiamo le fasi da riprendere e come ricevere le immagini.",
   voci: [
     v("Prima dell'intervento", "Com'era, per poter confrontare.", "foto"),
     v("Lavorazioni nascoste", "Impianti e strati prima di chiuderli.", "strati"),
@@ -552,7 +442,7 @@ const DIARIO_BASE: Parziale = {
 
 const DIARIO: Partial<Record<SettoreBlocchi, Parziale>> = {
   serramenti: {
-    intro: "Fotografiamo la posa di ogni serramento, anche i punti che poi saranno coperti da coprifili e intonaco: ancoraggi, sigillature, raccordi con il muro.",
+    intro: "Se desideri foto della posa, indica prima quali aperture e quali dettagli ti interessano. Alcuni raccordi restano coperti dopo la finitura.",
     voci: [
       v("Prima dell'intervento", "I vecchi serramenti e i vani, com'erano.", "foto"),
       v("Posa e sigillature", "I punti che poi saranno coperti.", "strati"),
@@ -563,7 +453,7 @@ const DIARIO: Partial<Record<SettoreBlocchi, Parziale>> = {
     foto: foto("serramenti", "tavola-prima-durante-dopo"),
   },
   fotovoltaico: {
-    intro: "Fotografiamo l'impianto mentre lo montiamo: ancoraggi, passaggi dei cavi, collegamenti. Le foto restano con i documenti dell'impianto.",
+    intro: "Se sono previste fotografie, indica quali passaggi ti interessa conservare prima che i pannelli coprano la struttura.",
     voci: [
       v("Il tetto prima dei lavori", "Com'era, per poter confrontare.", "foto"),
       v("Ancoraggi e struttura", "Quello che poi resta sotto i pannelli.", "installazione"),

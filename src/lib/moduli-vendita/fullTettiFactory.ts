@@ -39,7 +39,7 @@ export function completeTettiEdition(seed: TetTemplatePdf, base: TetTemplatePdf,
     percorso: items(content.journey), garanzie: items(content.guarantees),
     cronoprogramma: content.schedule.map(([fase, descrizione]) => ({ fase, durata: "Da concordare", descrizione })),
     faq: content.faq.map(([domanda, risposta]) => ({ domanda, risposta })),
-    pdf_ordine_capitoli: CAPITOLI_EDILI.map(c => ({ chiave: c.chiave, visibile: true })),
+    pdf_ordine_capitoli: CAPITOLI_EDILI.map(c => ({ chiave: c.chiave, visibile: c.diSerie })),
     pdf_blocchi: {
       ...seed.pdf_blocchi, ...blocks, modulo_edizione: 2,
       modulo_foto: [...new Map([{ url: content.cover, nome: `${content.eyebrow} · copertina illustrativa` }, ...content.images.map(i => ({ url: i.url, nome: `${i.name} · illustrativa` }))].map(i => [i.url, i])).values()],

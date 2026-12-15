@@ -12,7 +12,7 @@ describe("Ripasso: edizione originale completa", () => {
     const t = createFullTettiTemplate(base, "ripasso");
     expect(isFullTettiTemplate(t)).toBe(true);
     expect(t.logo_url).toBe(base.logo_url);
-    expect(t.pdf_ordine_capitoli?.every(p => p.visibile)).toBe(true);
+    expect(t.pdf_ordine_capitoli?.every(p => p.visibile === !["documenti", "diario"].includes(p.chiave))).toBe(true);
     expect(t.pdf_ordine_capitoli!.findIndex(p => p.chiave === "piano")).toBeLessThan(t.pdf_ordine_capitoli!.findIndex(p => p.chiave === "investimento"));
     expect(t.faq.length).toBeGreaterThanOrEqual(7);
     expect(t.percorso).toHaveLength(4);

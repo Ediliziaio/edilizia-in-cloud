@@ -48,6 +48,8 @@ function extractPdf(name: string): string {
   // Native short illustrated chapters must keep all their copy together.
   // This catches the almost-empty continuation sheets missed by bounds checks.
   for (const key of ["comeFunziona", "protezione", "controlli", "documenti", "diario"] as const) {
+    const pageId = key === "comeFunziona" ? "come_funziona" : key;
+    if (template.pdf_pages_order?.some(page => page.id === pageId && !page.visible)) continue;
     const block = testiPerPdf(leggiBlocco(key, "serramenti", template.pdf_blocchi));
     const normalize = (s: string) => s.replace(/\*/g, "").replace(/\s+/g, " ").trim();
     const title = normalize(block.titolo);

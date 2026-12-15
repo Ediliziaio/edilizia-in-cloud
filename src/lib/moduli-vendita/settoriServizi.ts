@@ -5,13 +5,13 @@ export const settoriServizi = [
     "title": "Trasporti e logistica",
     "survey": "Percorso, carico utile e finestre di accesso",
     "start": "Presa in carico della merce",
-    "end": "Riscontro di consegna e viaggi",
+    "end": "Verifica dei viaggi e delle consegne",
     "extra": "Pedaggi e tempi di attesa",
     "items": [
       {
         "id": "trasporti-materiali-edili-su-pallet",
         "title": "Materiali edili su pallet",
-        "focus": "Numero di bancali e sponda",
+        "focus": "Numero di bancali e necessità di una sponda idraulica",
         "unit": "cad",
         "quantity": 5,
         "price": 216
@@ -145,7 +145,7 @@ export const settoriServizi = [
         "price": 216
       }
     ],
-    "summary": "Percorso, carico utile e finestre di accesso. Riscontro di consegna e viaggi."
+    "summary": "Percorso, carico utile e finestre di accesso. Verifica dei viaggi e delle consegne."
   },
   {
     "id": "subappalti",
@@ -593,7 +593,7 @@ export const settoriServizi = [
     "title": "Noleggi di cantiere",
     "survey": "Durata, accessibilità e dotazioni",
     "start": "Consegna e verbale di stato",
-    "end": "Rientro e lettura contaore",
+    "end": "Restituzione del mezzo e verifica delle ore di utilizzo",
     "extra": "Danni e proroghe",
     "items": [
       {
@@ -733,7 +733,7 @@ export const settoriServizi = [
         "price": 120
       }
     ],
-    "summary": "Durata, accessibilità e dotazioni. Rientro e lettura contaore."
+    "summary": "Durata, accessibilità e dotazioni. Restituzione del mezzo e verifica delle ore di utilizzo."
   },
   {
     "id": "igiene",
@@ -1034,7 +1034,7 @@ export const settoriServizi = [
     "title": "Rifiuti e recupero materiali",
     "survey": "Tipologia di rifiuto, peso e sito di ritiro",
     "start": "Identificazione dei lotti",
-    "end": "Riscontro pesate e conferimenti",
+    "end": "Verifica dei pesi e dei conferimenti",
     "extra": "Analisi di caratterizzazione",
     "items": [
       {
@@ -1174,7 +1174,7 @@ export const settoriServizi = [
         "price": 840
       }
     ],
-    "summary": "Tipologia di rifiuto, peso e sito di ritiro. Riscontro pesate e conferimenti."
+    "summary": "Tipologia di rifiuto, peso e sito di ritiro. Verifica dei pesi e dei conferimenti."
   },
   {
     "id": "bonifiche",

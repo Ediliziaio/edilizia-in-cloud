@@ -8,7 +8,7 @@
 import type { TetEditorialContent } from "./fullTettiFactory";
 
 export const cucinaContent: TetEditorialContent = {
-  title: "La cucina che vivi.\nRifatta come si deve.",
+  title: "Ristrutturazione\ndella cucina",
   subtitle: "Impianti, rivestimenti e predisposizioni per la nuova cucina: cosa si rifà e cosa resta, definito prima.",
   eyebrow: "RIFACIMENTO CUCINA",
   cover: "/pdf-stock/ristrutturazione/storia-ciclo-lavori.jpg",
@@ -61,7 +61,7 @@ export const cucinaContent: TetEditorialContent = {
     ["Le foto mostrano la mia cucina?", "No, sono illustrative. Impianti, superfici e finiture reali sono quelli del computo confermato."],
   ],
   blocks: {
-    comeFunziona: { title: "Prima gli impianti. *Poi le finiture*.", intro: "Una cucina si rifà dal layout: acqua, scarico e prese vanno portati dove serve, poi le superfici.", photo: "/pdf-stock/ristrutturazione/storia-ciclo-lavori.jpg", items: [
+    comeFunziona: { title: "Prima gli impianti. *Poi le finiture*.", intro: "La disposizione di lavello, piano di cottura ed elettrodomestici orienta la posizione degli attacchi. Tieni a portata di mano il disegno dei mobili mentre leggi le voci degli impianti.", photo: "/pdf-stock/ristrutturazione/storia-ciclo-lavori.jpg", items: [
       ["Layout", "Posizione di lavello, cottura, frigo e forno."],
       ["Impianti", "Punti acqua, scarico, prese e linea induzione."],
       ["Superfici", "Pavimento, paraschizzi e tinteggiatura compresi."],
@@ -103,7 +103,7 @@ export const cucinaContent: TetEditorialContent = {
 };
 
 export const sottotettoContent: TetEditorialContent = {
-  title: "Il tetto sopra la testa.\nDiventa una stanza.",
+  title: "Recupero del sottotetto",
   subtitle: "Mansarda e sottotetto abitabili: isolamento, altezze, luce e impianti, con i requisiti da verificare prima.",
   eyebrow: "MANSARDA E SOTTOTETTO",
   cover: "/pdf-stock/tetti/sottotetto.jpg",
@@ -156,7 +156,7 @@ export const sottotettoContent: TetEditorialContent = {
     ["Le foto mostrano il mio sottotetto?", "No, sono illustrative. Opere, isolamento e finiture reali sono quelli del computo confermato."],
   ],
   blocks: {
-    comeFunziona: { title: "Prima i requisiti. *Poi la stanza*.", intro: "Un sottotetto diventa vivibile se le altezze e la luce lo consentono, e se si isola bene. La proposta parte da lì.", photo: "/pdf-stock/tetti/sottotetto.jpg", items: [
+    comeFunziona: { title: "Prima i requisiti. *Poi la stanza*.", intro: "Le altezze cambiano seguendo la pendenza del tetto. Per capire come usare lo spazio, confronta la posizione di finestre e arredi con le zone in cui è più agevole muoversi.", photo: "/pdf-stock/tetti/sottotetto.jpg", items: [
       ["Requisiti", "Altezze, aria-luce e abitabilità verificate."],
       ["Isolamento", "Coibentazione della falda e ponti termici."],
       ["Luce e aria", "Finestre da tetto dimensionate."],
@@ -198,7 +198,7 @@ export const sottotettoContent: TetEditorialContent = {
 };
 
 export const aperturePortantiContent: TetEditorialContent = {
-  title: "Aprire un muro.\nCon la testa, non a caso.",
+  title: "Aperture nelle\npareti portanti",
   subtitle: "Nuove aperture nei muri portanti con rinforzo (cerchiatura): calcoli e pratiche del tecnico, opere nostre.",
   eyebrow: "APERTURE NEI MURI PORTANTI",
   cover: "/pdf-stock/ristrutturazione/tavola-percorso-lavori.jpg",
@@ -251,7 +251,7 @@ export const aperturePortantiContent: TetEditorialContent = {
     ["Le foto mostrano il mio lavoro?", "No, sono illustrative. Rinforzo, opere e finiture reali seguono il progetto e il computo confermato."],
   ],
   blocks: {
-    comeFunziona: { title: "Verifica, progetto, *rinforzo*.", intro: "Aprire un portante è un lavoro strutturale: prima la verifica e il progetto del tecnico, poi la cerchiatura.", photo: "/pdf-stock/ristrutturazione/tavola-percorso-lavori.jpg", items: [
+    comeFunziona: { title: "Verifica, progetto, *rinforzo*.", intro: "Il costo dell’apertura comprende voci che possono riguardare parti diverse della parete. Individua nel progetto l’intervento strutturale e nelle voci le eventuali finiture sui due lati.", photo: "/pdf-stock/ristrutturazione/tavola-percorso-lavori.jpg", items: [
       ["Verifica", "Capire se il muro è portante."],
       ["Progetto", "Calcoli e pratica del tecnico incaricato."],
       ["Rinforzo", "Telaio di cerchiatura come da progetto."],
@@ -293,7 +293,7 @@ export const aperturePortantiContent: TetEditorialContent = {
 };
 
 export const condominioContent: TetEditorialContent = {
-  title: "Le parti di tutti.\nCurate per bene.",
+  title: "Interventi sulle\nparti comuni",
   subtitle: "Androni, scale, facciate interne e parti comuni del condominio: perimetro, fasi e accessi definiti prima.",
   eyebrow: "PARTI COMUNI DEL CONDOMINIO",
   cover: "/pdf-stock/ristrutturazione/storia-prima-durante-dopo.jpg",
@@ -309,12 +309,12 @@ export const condominioContent: TetEditorialContent = {
   ],
   solution: [
     ["Perimetro condiviso", "Ogni voce dice la parte comune interessata e la lavorazione, così l'assemblea decide su numeri chiari."],
-    ["Cantiere tra le persone", "Passaggi protetti e sempre agibili, fasi concordate e comunicazione con l'amministratore."],
+    ["Cantiere tra le persone", "Accessi, orari e possibili chiusure da concordare con l’amministratore."],
     ["Fasi ordinate", "Le lavorazioni si organizzano per non chiudere l'accesso alle abitazioni."],
   ],
   usp: [
     ["Perimetro per l'assemblea", "Un computo chiaro su cosa si fa nelle parti comuni, per decidere senza malintesi."],
-    ["Passaggi sempre agibili", "L'ingresso e le scale restano usabili in sicurezza durante i lavori."],
+    ["Accesso alle parti comuni", "Prima dell’avvio occorre chiarire quando si potranno usare ingresso e scale."],
     ["Un referente unico", "Un solo interlocutore per l'amministratore, dal preventivo alla consegna."],
   ],
   journey: [
@@ -332,7 +332,7 @@ export const condominioContent: TetEditorialContent = {
   schedule: [
     ["Sopralluogo", "Parti comuni, stato, accessi e vincoli d'uso."],
     ["Organizzazione", "Perimetro e fasi concordati con l'amministratore."],
-    ["Lavorazioni", "Esecuzione per fasi, passaggi sempre agibili."],
+    ["Lavorazioni", "Esecuzione per fasi, eventuali chiusure da concordare."],
     ["Consegna", "Verifiche, pulizia e documenti."],
   ],
   faq: [
@@ -346,9 +346,9 @@ export const condominioContent: TetEditorialContent = {
     ["Le foto mostrano il mio condominio?", "No, sono illustrative. Parti comuni e opere reali sono quelle del computo confermato."],
   ],
   blocks: {
-    comeFunziona: { title: "Parti comuni, *perimetro comune*.", intro: "In un condominio conta la chiarezza: cosa si fa, dove e in che ordine, con le persone che ci abitano.", photo: "/pdf-stock/ristrutturazione/storia-prima-durante-dopo.jpg", items: [
+    comeFunziona: { title: "Parti comuni, *perimetro comune*.", intro: "Per leggere l’offerta, separa le opere sulle parti comuni da quelle che richiedono accesso alle singole unità. Questa distinzione aiuta anche a organizzare gli avvisi ai residenti.", photo: "/pdf-stock/ristrutturazione/storia-prima-durante-dopo.jpg", items: [
       ["Parti comuni", "Androne, scale, ballatoi e parti indicate."],
-      ["Accessi", "Passaggi protetti e sempre agibili."],
+      ["Accessi", "Percorsi e accessi da concordare per ogni fase."],
       ["Fasi", "Lavorazioni organizzate senza chiudere gli ingressi."],
       ["Referente", "Un interlocutore per l'amministratore."],
     ] },
@@ -362,7 +362,7 @@ export const condominioContent: TetEditorialContent = {
       ["Facciata e impianti", "Facciata esterna, ascensore e impianti comuni sono a parte se non elencati."],
     ] },
     protezione: { title: "Cantiere abitato. *Passaggi sicuri*.", intro: "Le protezioni si scelgono sull'edificio reale. La foto è un esempio.", photo: "/pdf-stock/comune/protezione-ambienti.jpg", items: [
-      ["Passaggi", "Percorsi protetti e sempre agibili per i condòmini."],
+      ["Passaggi", "Accessi alternativi da individuare in caso di chiusure."],
       ["Segnalazioni", "Avvisi su fasi e brevi chiusure."],
       ["Superfici", "Proteggere scale, corrimano e finiture conservate."],
       ["Sicurezza", "Aree di lavoro delimitate nelle parti comuni."],
@@ -388,7 +388,7 @@ export const condominioContent: TetEditorialContent = {
 };
 
 export const montascaleContent: TetEditorialContent = {
-  title: "Ogni piano.\nSenza fatica.",
+  title: "Montascale per\nla tua scala",
   subtitle: "Montascale, servoscala e piattaforme elevatrici: si sceglie sulla scala reale e sulle esigenze d'uso.",
   eyebrow: "MONTASCALE E PIATTAFORME",
   cover: "/pdf-stock/ristrutturazione/tavola-un-unico-progetto.jpg",
@@ -441,7 +441,7 @@ export const montascaleContent: TetEditorialContent = {
     ["Le foto mostrano il mio impianto?", "No, sono illustrative. Sistema, guida e stazioni reali sono quelli del computo confermato."],
   ],
   blocks: {
-    comeFunziona: { title: "Il sistema giusto *per la tua scala*.", intro: "Un montascale si sceglie su chi lo usa e sulla scala reale. La proposta dice sistema, guida e alimentazione.", photo: "/pdf-stock/ristrutturazione/tavola-un-unico-progetto.jpg", items: [
+    comeFunziona: { title: "Il sistema giusto *per la tua scala*.", intro: "La forma della scala e lo spazio ai pianerottoli orientano la scelta. Considera il punto di partenza, quello di arrivo e quanto spazio rimane quando l’apparecchio è fermo.", photo: "/pdf-stock/ristrutturazione/tavola-un-unico-progetto.jpg", items: [
       ["Esigenza", "Poltroncina, pedana o piattaforma secondo l'uso."],
       ["Scala", "Misure, pendenza, curve e lato di installazione."],
       ["Guida", "Binario e stazioni su misura, con gli ancoraggi."],

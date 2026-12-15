@@ -51,7 +51,7 @@ export function createFullRstTemplate(base: RstTemplatePdf, id: FullRstModuleId)
   const blocks = Object.fromEntries(Object.entries(c.blocks).map(([key, b]): [string, ContenutoBlocco & { senzaFoto: boolean }] => [key, {
     occhiello: c.eyebrow, titolo: b.title, intro: b.intro, voci: entries(b.items), escluse: entries(b.excluded || []),
     foto: b.photo ? [b.photo] : [], senzaFoto: !b.photo,
-    nota: b.photo && (isSport(id) || isSpeciale(id)) ? "Immagine illustrativa. Fanno fede le lavorazioni in offerta." : b.photo ? "Immagine illustrativa, non un lavoro aziendale o un progetto del tuo immobile. Forniture e opere sono quelle del computo confermato." : null,
+    nota: b.photo && (isSport(id) || isSpeciale(id)) ? "Immagine di esempio. Le attività incluse sono quelle indicate nel preventivo." : b.photo ? "Immagine illustrativa, non un lavoro aziendale o un progetto del tuo immobile. Forniture e opere sono quelle del computo confermato." : null,
   }]));
   const result: FullRstTemplate = {
     ...structuredClone(base), id: `local-ristrutturazioni-${id}`,
@@ -69,9 +69,9 @@ export function createFullRstTemplate(base: RstTemplatePdf, id: FullRstModuleId)
     default_detrazione_pct: 0, default_iva_pct: base.default_iva_pct ?? IVA_PREDEFINITA_PCT,
     testimonianze: [], gallery_lavori: [], finanziamento_promo: null, pdf_pagine_libere: [],
     esigenze: items(c.needs), soluzione: items(c.solution), usp: items(c.usp), percorso: items(c.journey), garanzie: items(c.guarantees),
-    cronoprogramma: c.schedule.map(([fase, descrizione]) => ({ fase, descrizione, durata: "Da concordare" })),
+    cronoprogramma: (isSpeciale(id) ? c.journey : c.schedule).map(([fase, descrizione]) => ({ fase, descrizione, durata: "Da concordare" })),
     faq: c.faq.map(([domanda, risposta]) => ({ domanda, risposta })),
-    pdf_ordine_capitoli: CAPITOLI_EDILI.map(p => ({ chiave: p.chiave, visibile: true })),
+    pdf_ordine_capitoli: CAPITOLI_EDILI.map(p => ({ chiave: p.chiave, visibile: p.diSerie && !(isSpeciale(id) && ["garanzie", "controlli"].includes(p.chiave)) })),
     pdf_blocchi: {
       ...blocks, modulo_edizione: 2, modulo_intervento: id,
       modulo_foto: [{ url: c.cover, nome: (isSport(id) || isSpeciale(id)) ? c.eyebrow + " · illustrativa" : id === "computo" ? "Ambiente in lavorazione · illustrativa" : "Ambiente rinnovato · illustrativa" }, ...c.images.map(i => ({ url: i.url, nome: `${i.name} · illustrativa` }))],
@@ -85,14 +85,14 @@ export function createFullRstTemplate(base: RstTemplatePdf, id: FullRstModuleId)
   };
   const sport = sports.find(s => s.id === id);
   const spec = specializzazione(id);
+  // L'identità viene dall'azienda. I controlli rimangono disponibili nel
+  // capitolo dedicato, senza ripeterli come credenziali aziendali.
+  if (spec || sport) {
+    result.usp = structuredClone(base.usp ?? []);
+  }
   if (spec) {
-    result.chi_siamo = base.chi_siamo?.trim() || "Il nostro lavoro nel settore «" + spec.area.title + "» parte dalle esigenze del cliente. Per questa proposta concordiamo insieme i dettagli della voce «" + spec.title + "» e il modo in cui verificarne il risultato.";
-    result.show_chi_siamo = true;
-    result.chi_siamo_foto_url = null;
+    result.pdf_blocchi = { ...result.pdf_blocchi, pagina_chiSiamo: { senzaFoto: true } };
   } else if (sport) {
-    result.chi_siamo = "Ci occupiamo di impianti sportivi. Per questo intervento partiamo dalle esigenze di chi gestisce la struttura e di chi la utilizza. Insieme definiamo " + sport.design + ".";
-    result.show_chi_siamo = true;
-    result.chi_siamo_foto_url = null;
     const pages = Object.entries(sportPhotos(sport)).filter(([key]) => key.startsWith("pagina_"));
     result.pdf_blocchi = { ...result.pdf_blocchi, ...Object.fromEntries(pages.map(([key,url]) => [key, { foto: [url], senzaFoto: false }])) };
   } else {

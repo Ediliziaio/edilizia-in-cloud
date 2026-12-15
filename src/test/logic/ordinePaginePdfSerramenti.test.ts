@@ -34,12 +34,12 @@ describe("Ordine delle pagine del PDF serramenti", () => {
     expect(ordine.slice(allegato + 2, allegato + 9)).toEqual(["percorso", "protezione", "controlli", "documenti", "diario", "garanzie", "confronto"]);
   });
 
-  it("le pagine dei blocchi: «Come è fatto» dopo la proposta, e dal 22/09/2026 accese anche le promesse", () => {
+  it("le pagine dei blocchi: «Come è fatto» dopo la proposta, con documenti e diario facoltativi", () => {
     for (const pagine of [normalizePdfPagesOrder(null), normalizePdfPagesOrder(salvato(["chi_siamo", "proposta", "allegato_tecnico", "investimento", "percorso", "garanzie"]))]) {
       const ordine = ids(pagine);
       expect(ordine[ordine.indexOf("proposta") + 1]).toBe("come_funziona");
       const visibile = (id: string) => pagine.find((p) => p.id === id)?.visible;
-      for (const id of ["come_funziona", "protezione", "controlli", "documenti", "diario"]) expect(visibile(id)).toBe(true);
+      for (const id of ["come_funziona", "protezione", "controlli", "documenti", "diario"]) expect(visibile(id)).toBe(!["documenti", "diario"].includes(id));
     }
     // spenta dall'azienda, resta spenta
     expect(normalizePdfPagesOrder([{ id: "protezione", visible: false }]).find((p) => p.id === "protezione")?.visible).toBe(false);

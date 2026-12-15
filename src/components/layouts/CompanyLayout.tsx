@@ -250,7 +250,7 @@ const ImpersonationBanner = memo(function ImpersonationBanner() {
     // super admin salta tra aziende senza scrollare. Lo SWITCHER ⇅ è l'elemento
     // primario a sinistra — mostra l'azienda corrente E permette di cambiarla in
     // 1 tap (dinamico), quindi niente più nome duplicato accanto.
-    <div className="sticky top-0 z-50 bg-warning text-warning-foreground px-3 py-2 flex items-center justify-between gap-2 shadow-md">
+    <div data-impersonation-banner className="sticky top-0 z-50 bg-warning text-warning-foreground px-3 py-2 flex items-center justify-between gap-2 shadow-md">
       <div className="flex items-center gap-2 min-w-0">
         <AlertTriangle className="h-4 w-4 shrink-0 animate-pulse" />
         <span className="hidden shrink-0 text-sm font-medium sm:inline">{t("Stai visualizzando:")}</span>

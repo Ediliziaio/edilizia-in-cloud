@@ -2193,7 +2193,7 @@ function pageGaranzie(d: FvPdfTemplateData, pageN: number, total: number): strin
     ${header(d.progetto.numero, d.azienda.name)}
     <div class="content">
       <div class="eyebrow">${escHtml(testata.occhiello)}</div>
-      <h1 class="page-title">${testata.titolo ? titoloHtml(testata.titolo) : anniPannelli ? `${anniPannelli} anni di<br/>tranquillità.` : "Garanzie e<br/>assistenza."}</h1>
+      <h1 class="page-title">${testata.titolo ? titoloHtml(testata.titolo) : anniPannelli ? `${anniPannelli} anni di garanzia<br/>sui pannelli.` : "Garanzie e<br/>assistenza."}</h1>
       ${testata.intro ? `<p class="page-subtitle">${escHtml(testata.intro)}</p>` : ""}
       ${presentazione || teamImage ? `<div class="callout callout-info">
         <span class="callout-icon">i</span>
