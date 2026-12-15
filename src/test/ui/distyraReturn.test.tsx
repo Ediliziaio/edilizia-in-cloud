@@ -10,7 +10,7 @@ import BankConnectionsCard from "@/components/integrations/BankConnectionsCard";
 const state = vi.hoisted(() => ({ company: "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa", canManage:true, count:0, invoke: vi.fn(),
   toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn(), loading: vi.fn(() => "toast") } }));
 vi.mock("sonner", () => ({ toast: state.toast }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: null, profile: null }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: null as null, profile: null as null }) }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => state.company }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewTesoreria: true, canViewBankBalances: true, canEditSettingsIntegrations: state.canManage, isLoading: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
