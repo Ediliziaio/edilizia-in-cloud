@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { calcolaPianoEconomico, type RigaReale, type VocePiano } from "@/lib/orders/generali/pianoConti";
+import { serieMensile, capitaleMassimo, calcolaPianoEconomico, type RigaReale, type VocePiano } from "@/lib/orders/generali/pianoConti";
 import type { VersionePiano } from "@/lib/orders/generali/pianoLettura";
 import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 
@@ -349,17 +349,41 @@ describe("indicatori economici nella prima schermata", () => {
   it("presenta ricavi, costi e margine finali coerenti con i costi già registrati", () => {
     m.numeri = numeri("approvata"); disegna();
     const indicatori=screen.getByRole("region",{name:"Indicatori del piano economico"});
-    expect(within(indicatori).getByText("Incassi stimati").parentElement).toHaveTextContent("2.400.000");
+    expect(within(indicatori).getByText("Ricavi stimati").parentElement).toHaveTextContent("2.400.000");
     expect(within(indicatori).getByText("Costi finali stimati").parentElement).toHaveTextContent("1.556.000");
     expect(within(indicatori).getByText("Margine stimato a fine lavori").parentElement).toHaveTextContent("844.000");
+  });
+  it("separa il fabbisogno cumulato dalle vendite e dal ROI sui costi", async () => {
+    const n = numeri("approvata");
+    const stima = serieMensile([
+      { mese: "2026-12", partita: { tipo: "costo", importo: 744173, etichetta: "Registrato", origine: "reale" } },
+      { mese: "2027-08", partita: { tipo: "costo", importo: 1033929, etichetta: "Cantiere", origine: "a_finire" } },
+      { mese: "2027-09", partita: { tipo: "costo", importo: 120874, etichetta: "Saldo", origine: "a_finire" } },
+      { mese: "2027-09", partita: { tipo: "ricavo", importo: 2496000, etichetta: "Vendite", origine: "a_finire" } },
+    ], "2026-12");
+    const picco = capitaleMassimo(stima);
+    expect(picco).toEqual({ mese: "2027-08", importo: 1778102 });
+    const piano = n.piano!;
+    piano.cassa.stima = stima;
+    piano.capitale.massimoStima = picco.importo;
+    piano.capitale.meseMassimoStima = picco.mese;
+    piano.confronto.totali.ricavi.stima = 2496000;
+    piano.confronto.totali.costi.stima = 1898976;
+    piano.confronto.totali.margine.stima = 597024;
+    m.numeri = n;
+    disegna();
+    expect(screen.getByText("Margine sul capitale massimo")).toHaveTextContent("33,6%");
+    expect(screen.getByText("ROI (margine sui costi)")).toHaveTextContent("31,4%");
+    fireEvent.click(screen.getByText(/Come si arriva/));
+    expect(await screen.findByRole("table", { name: /Flussi mensili/ })).toHaveTextContent("1.778.102");
   });
   it("col budget ancora parziale i numeri finali sono segnati come provvisori", () => {
     const n=numeri("approvata");m.numeri={...n,piano:{...n.piano!,budgetCompleto:false}};disegna();
     const indicatori=screen.getByRole("region",{name:"Indicatori del piano economico"});
     // 15/11/2026: i numeri ci sono, segnati come provvisori (prima erano lineette).
     expect(within(indicatori).getByText("Margine stimato a fine lavori").parentElement).toHaveTextContent("provvisorio");
-    expect(within(indicatori).getByText("Incassi stimati").parentElement).toHaveTextContent("2.400.000");
-    expect(within(indicatori).getByText("Incassi stimati").parentElement).not.toHaveTextContent("provvisorio");
+    expect(within(indicatori).getByText("Ricavi stimati").parentElement).toHaveTextContent("2.400.000");
+    expect(within(indicatori).getByText("Ricavi stimati").parentElement).not.toHaveTextContent("provvisorio");
     expect(within(indicatori).getByText("Costi finali stimati").parentElement).toHaveTextContent("provvisorio");
     expect(within(indicatori).getByText("Costi finali stimati").closest(".generale-indicator")).toHaveTextContent(/€/);
   });

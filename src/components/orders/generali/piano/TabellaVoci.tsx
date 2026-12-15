@@ -432,7 +432,7 @@ export function TabellaVoci(p: PropsTabellaVoci) {
           aperto && modificabile && tipo === "costo" && CATEGORIE_COSTO.some(c => c === g.categoria) && (
             <tr key={`aggiunta:${chiave}`}>
               <td colSpan={colonne}>
-                <Button type="button" size="sm" variant="ghost" disabled={aggiungi.isPending}
+                <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs font-medium" disabled={aggiungi.isPending}
                   onClick={() => nuovaVoce("costo", g.categoria as CategoriaPiano)}>
                   <Plus className="mr-1 size-4" /> {tr("Aggiungi voce in {categoria}", { categoria: nomeCategoria(g.categoria) })}
                 </Button>

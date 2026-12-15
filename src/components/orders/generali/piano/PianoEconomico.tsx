@@ -206,6 +206,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
     costiPct: 0,
   });
   const [dettaglio, setDettaglio] = useState<DettaglioAperto | null>(null);
+  const [mostraPicco, setMostraPicco] = useState(false);
   const [incolla, setIncolla] = useState(false);
   const [importaFile, impostaImportaFile] = useState(
     () => parametri.get("importa") === "1",
@@ -321,6 +322,9 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
   // Stime e mesi mancanti li dice il riquadro del budget da completare, con la loro azione:
   // qui non si ripetono. Le frasi si riconoscono dalle funzioni che le scrivono.
   const budget = controllaBudget(n.voci);
+  const picco = piano.capitale.meseMassimoStima;
+  const finoAlPicco = picco && !budget.calendario.length ? piano.cassa.stima.filter(m => m.mese <= picco) : [];
+
   const giaNelRiquadro = new Set<string>([
     ...(budget.mancanti.length ? [avvisoStimeMancanti(budget.mancanti.length)] : []),
     ...(n.voci.some((x) => !x.mese && x.importo > 0) ? [avvisoSenzaMese(n.voci.filter((x) => !x.mese && x.importo > 0))] : []),
@@ -495,10 +499,9 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
         {vista === "voci" && <>
           <section className="generale-indicators" aria-label={tr("Indicatori del piano economico")}>
             <Numero
-              // Come nella testata della pagina (07/12/2026): «Incassi stimati» per chi vende le unità.
-              etichetta={g.modello === "appalto" ? tr("Ricavi stimati") : tr("Incassi stimati")}
+              etichetta={tr("Ricavi stimati")}
               valore={riepilogo.permessi.importi ? euro(piano.confronto.totali.ricavi.stima) : tr("Riservato")}
-              nota={riepilogo.permessi.importi ? tr("Previsto {importo}", { importo: euro(piano.confronto.totali.ricavi.previsto) }) : undefined}
+              nota={riepilogo.permessi.importi ? [tr("Imponibile"), tr("Previsto {importo}", { importo: euro(piano.confronto.totali.ricavi.previsto) })].join(" · ") : undefined}
             />
             <Numero
               etichetta={tr("Costi finali stimati")}
@@ -529,6 +532,26 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
                 : piano.capitale.meseMassimoStima ? tr("Picco a {mese}", { mese: nomeMese(piano.capitale.meseMassimoStima) }) : tr("Previsto {importo}", { importo: euro(piano.capitale.massimoPrevisto) })}
             />
           </section>
+          {g.modello !== "appalto" && riepilogo.permessi.importi && riepilogo.permessi.costi && (
+            <div className="rounded-lg border bg-card px-4 py-3 text-sm tabular-nums">
+              <div className="flex flex-wrap gap-x-6 gap-y-1">
+                <span>Margine sul capitale massimo <strong>{finoAlPicco.length ? quotaTesto(t.stima, piano.capitale.massimoStima) : "—"}</strong></span>
+                <span>{tr("ROI (margine sui costi)")} <strong>{quotaTesto(t.stima, piano.confronto.totali.costi.stima)}</strong></span>
+                <span>Margine sui ricavi <strong>{quotaTesto(t.stima, piano.confronto.totali.ricavi.stima)}</strong></span>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">Stime sull’intera operazione, IVA esclusa. Il capitale massimo include anche le somme finanziate. Non misura il rendimento annuo dei mezzi propri.</p>
+              {picco && finoAlPicco.length > 0 && <details className="mt-2" onToggle={e => setMostraPicco(e.currentTarget.open)}>
+                <summary className="cursor-pointer font-medium">Come si arriva a {euro(piano.capitale.massimoStima)} a {nomeMese(picco)}?</summary>
+                <p className="my-2">Uscite cumulate {euro(finoAlPicco.reduce((s,m) => s + m.uscite,0))} − entrate cumulate {euro(finoAlPicco.reduce((s,m) => s + m.entrate,0))}. È il punto di maggiore fabbisogno prima dei finanziamenti.</p>
+                {mostraPicco && <div className="max-h-64 overflow-auto"><table aria-label="Flussi mensili e picco di capitale" className="w-full text-right text-xs">
+                  <thead><tr><th className="text-left">Mese</th><th>Entrate</th><th>Uscite</th><th>Saldo cumulato</th></tr></thead>
+                  <tbody>{piano.cassa.stima.map(m => <tr key={m.mese} className={m.mese === picco ? "bg-amber-100 font-bold text-amber-950" : "border-t"}>
+                    <th className="py-1 text-left">{nomeMese(m.mese)}</th><td>{euro(m.entrate)}</td><td>{euro(m.uscite)}</td><td>{euro(m.cumulato)}</td>
+                  </tr>)}</tbody>
+                </table></div>}
+              </details>}
+            </div>
+          )}
           <p className="generale-plan-context">
             {tr("Importi del piano al netto dell’IVA")} <span aria-hidden="true">·</span> {tr("Capitale investito a oggi")} <strong>{euro(piano.capitale.investitoOggi)}</strong>
             {conApprovato && t.approvato !== null && <> <span aria-hidden="true">·</span> {tr("Margine approvato {importo}", { importo: euro(t.approvato) })}</>}

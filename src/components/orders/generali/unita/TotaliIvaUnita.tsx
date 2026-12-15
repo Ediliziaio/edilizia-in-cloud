@@ -19,6 +19,13 @@ export function TotaliIvaUnita({ righe, iva }: Props) {
   const scenario = unica ? aliquota + "%" : lordo == null ? "da verificare" : "mista";
   return (
     <section aria-label="Totali IVA della selezione" className="border-t bg-card px-4 py-3 text-xs tabular-nums">
+      {iva === "scheda" && unica && aliquota === 10 && quattro !== null && netto !== null && (
+        <div className="mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <span>Simulazione sullo stesso imponibile</span>
+          <span>IVA 4% <b>{euro(centesimi(quattro - netto))}</b></span>
+          <span>Totale con IVA 4% <b>{euro(quattro)}</b></span>
+        </div>
+      )}
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2 text-sm">
         <strong>Valore previsto · {righe.length} unità</strong>
         <span className="whitespace-nowrap">Imponibile <b>{euro(netto)}</b></span>{" "}
@@ -30,11 +37,11 @@ export function TotaliIvaUnita({ righe, iva }: Props) {
         {iva !== "scheda" && " Aliquota simulata su tutte le unità."}
       </p>
       {lordo == null && <p className="mt-2">Verifica i prezzi e le aliquote mancanti.</p>}
-      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
+      {!(iva === "scheda" && unica && aliquota === 10 && quattro !== null && netto !== null) && <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
         <span>Confronto sullo stesso imponibile</span>
         {(!unica || aliquota !== 4) && <span>Totale con IVA 4% <b>{euro(quattro)}</b></span>}
         {(!unica || aliquota !== 10) && <span>Totale con IVA 10% <b>{euro(dieci)}</b></span>}
-      </div>
+      </div>}
       <div className="mt-2 font-medium">Vendite confermate · {vendute.length} {vendute.length > 0 &&
         <> · Netto {euro(vendite.netto)} · Totale IVA inclusa {euro(vendite.lordo)}{iva !== "scheda" && " (simulazione)"}</>}</div>
       <details className="mt-2 border-t pt-2">

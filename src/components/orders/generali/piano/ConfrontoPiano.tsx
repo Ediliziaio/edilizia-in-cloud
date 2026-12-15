@@ -295,6 +295,12 @@ export function ConfrontoPiano({
                     {tr("Vai alle voci")} <ArrowUpRight aria-hidden="true" />
                   </em>
                 </button>
+                {r.righe.length > 0 && <div className="px-2 pt-1">
+                  <button type="button" className="text-xs font-medium text-primary underline-offset-2 hover:underline"
+                    onClick={() => onApriRighe(r.etichetta, r.righe)}>
+                    {tr("Movimenti")} ({r.righe.length}) · {tr("Registrato {importo}", { importo: formatCurrency(r.reale) })}
+                  </button>
+                </div>}
               </li>
             ))}
           </ul>

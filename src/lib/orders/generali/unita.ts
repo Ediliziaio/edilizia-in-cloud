@@ -33,7 +33,7 @@ export const NOMI_MOVIMENTO: Record<TipoMovimento, string> = {
 /** Caparra, acconti e saldo sono soldi incassati; la permuta paga il prezzo senza incasso. */
 export const isIncasso = (t: TipoMovimento) => t !== "permuta";
 
-export const TIPOLOGIE_SUGGERITE = ["Appartamento", "Attico", "Villetta", "Box", "Posto auto", "Cantina", "Negozio", "Ufficio", "Magazzino"];
+export const TIPOLOGIE_SUGGERITE = ["Appartamento", "Monolocale", "Bilocale", "Trilocale", "Quadrilocale", "Attico", "Villetta", "Box", "Garage", "Posto auto", "Posto moto", "Cantina", "Negozio", "Ufficio", "Magazzino"];
 
 export interface MovimentoUnita {
   id: string;

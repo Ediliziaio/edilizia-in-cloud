@@ -100,7 +100,7 @@ export function QuadroPrevisionale({ n, origineVendita, etichettaVendita, incass
       <div role="table" aria-label={t("Previsionale e reale")} className="quadro-prev-griglia">
         <div role="row" className="contents">
           <span role="columnheader" className="quadro-prev-angolo" />
-          <span role="columnheader" className="quadro-prev-intestazione">{etichettaVendita}</span>
+          <span role="columnheader" className="quadro-prev-intestazione">{appalto ? etichettaVendita : t("Vendite")}</span>
           <span role="columnheader" className="quadro-prev-intestazione">{t("Costi")}</span>
           <span role="columnheader" className="quadro-prev-intestazione">{t("Margine")}</span>
         </div>
@@ -109,7 +109,7 @@ export function QuadroPrevisionale({ n, origineVendita, etichettaVendita, incass
           <span role="rowheader" className="quadro-prev-riga-nome">
             {!appalto && p.costi !== null ? t("Budget") : t("Previsionale")}<span className="quadro-prev-riga-sotto">{p.costi === null && origineVendita ? origineVendita : budgetInBozza ? t("piano in bozza") : t("dal piano")}</span>
           </span>
-          <Cella valore={euro(p.vendita)} nota={euroMq(p.venditaMq)} href={linkVendite} nome={t("Unità e vendite")} />
+          <Cella valore={euro(p.vendita)} nota={euroMq(p.venditaMq) ?? (!appalto ? t("Imponibile") : null)} href={linkVendite} nome={t("Unità e vendite")} />
           <Cella
             valore={euro(p.costi)}
             href={linkPiano} nome={t("Piano economico")}
@@ -132,7 +132,7 @@ export function QuadroPrevisionale({ n, origineVendita, etichettaVendita, incass
           <Cella
             valore={euro(r.costi)}
             href={linkCosti} nome={t("Fatture e costi")}
-            nota={[euroMq(r.costiMq), n.spesoPct !== null && !spesoInBarra ? (budgetInBozza ? t("{perc} dei costi in bozza", { perc: pct(n.spesoPct) }) : t("{perc} del budget", { perc: pct(n.spesoPct) })) : null].filter(Boolean).join(" · ") || null}
+            nota={[!appalto && t("Costi sostenuti"), euroMq(r.costiMq), n.spesoPct !== null && !spesoInBarra ? (budgetInBozza ? t("{perc} dei costi in bozza", { perc: pct(n.spesoPct) }) : t("{perc} del budget", { perc: pct(n.spesoPct) })) : null].filter(Boolean).join(" · ") || null}
           />
           <Cella
             valore={r.margine === null ? "—" : euro(r.margine)}

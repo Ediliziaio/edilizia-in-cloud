@@ -438,6 +438,7 @@ function descrizioneFonte(f: Fonte, t: ReturnType<typeof useT>): string {
   else {
     if (f.tassoPct !== null) parti.push(t("{perc} annuo", { perc: percento(f.tassoPct / 100, 2) }));
     if (f.rimborso && f.rimborso !== "scadenza") parti.push(NOMI_RIMBORSO[f.rimborso].nome.toLowerCase());
+    if (f.dataInizio) parti.push(t("Dal") + " " + dataBreve(f.dataInizio));
     if (f.scadenza) parti.push(t("scade il {data}", { data: dataBreve(f.scadenza) }));
   }
   return parti.join(" · ");
@@ -467,7 +468,7 @@ function RigaFonte({ c, aperta, onApri, children, analitica, haPiano, oggi, movi
             <Icona className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             <span className="min-w-0">
               <span className="block truncate font-medium">{c.fonte.nome}</span>
-              <span className="block truncate text-xs text-muted-foreground">{descrizioneFonte(c.fonte, t)}</span>
+              <span className="block whitespace-normal text-xs text-muted-foreground">{descrizioneFonte(c.fonte, t)}</span>
             </span>
           </button>
         </td>
@@ -489,7 +490,7 @@ function RigaFonte({ c, aperta, onApri, children, analitica, haPiano, oggi, movi
             <Icona className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             <span className="min-w-0">
               <span className="block truncate font-medium">{c.fonte.nome}</span>
-              <span className="block truncate text-xs text-muted-foreground">{descrizioneFonte(c.fonte, t)}</span>
+              <span className="block whitespace-normal text-xs text-muted-foreground">{descrizioneFonte(c.fonte, t)}</span>
             </span>
           </button>
         </td>),
