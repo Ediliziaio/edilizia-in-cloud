@@ -1,4 +1,5 @@
 // 17/11/2026: ripubblicata per shared/piano-cantiere (rese di partenza e rese dell'azienda per lavorazione).
+import { selezionaRicordi } from "../_shared/memorySelection.ts";
 import { publicSilvioReply } from "../_shared/silvioPublicReply.ts";
 import { silvioQuestionPermissionIssue } from "../_shared/silvioDataPermission.ts";
 /**
@@ -675,7 +676,7 @@ serve(async (req: Request) => {
       }),
     );
     const personaMemoryPromise = Promise.resolve(supabaseAdmin.rpc("silvio_recall_persona_memory", {
-      p_company_id: companyId, p_user_id: userId, p_persona_key: PERSONA_KEY, p_limit: 5,
+      p_company_id: companyId, p_user_id: userId, p_persona_key: PERSONA_KEY, p_limit: 20,
     }));
     const historyPromise = Promise.resolve(
       supabaseAdmin
@@ -879,7 +880,8 @@ serve(async (req: Request) => {
     } catch (e) {
       console.warn("[silvio-chat] memory context fetch failed:", e);
     }
-    const { data: personaMemories, error: personaMemoryError } = await personaMemoryPromise;
+    const { data: candidati, error: personaMemoryError } = await personaMemoryPromise;
+    const personaMemories = selezionaRicordi(personaMemoryError ? [] : candidati ?? [], userMessage);
     if (personaMemoryError) console.warn("[silvio-chat] persona memory unavailable", personaMemoryError.message);
     if (!personaMemoryError && Array.isArray(personaMemories) && personaMemories.length) {
       memoryStats.persona_count = personaMemories.length;
