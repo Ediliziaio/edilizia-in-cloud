@@ -293,7 +293,7 @@ describe("la scheda del piano economico", () => {
     apriGruppi(); // 2.000 € su 350.000: sotto la soglia, il gruppo parte chiuso
     fireEvent.click(within(screen.getByRole("table")).getByRole("button", { name: /352\.000/ }));
     const dialogo = screen.getByRole("dialog");
-    expect(within(dialogo).getByText("Rogito · Studio Bianchi")).toBeVisible();
+    expect(within(dialogo).getByText("Rogito · Studio Bianchi").closest("a")).toHaveAttribute("href", "/azienda/costi?costo=s1");
     expect(within(dialogo).getByText("Generale (costo comune)")).toBeVisible();
   });
 

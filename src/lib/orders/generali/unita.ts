@@ -59,6 +59,7 @@ export interface UnitaGenerale {
   edificio: string | null;
   piano: string | null;
   tipologia: string | null;
+  superfici?: import("./superfici").Superfici | null;
   mq: number | null;
   millesimi: number | null;
   listino: number | null;

@@ -48,17 +48,17 @@ async function conPosizioni(e: ElencoUnita): Promise<ElencoUnita> {
   const ids = e.unita.map((u) => u.orderId);
   if (!ids.length) return e;
   try {
-    type Riga = { order_id: string; posizione: number | null; prezzo_minimo?: number | null };
+    type Riga = { superfici?: DatiUnita["superfici"]; order_id: string; posizione: number | null; prezzo_minimo?: number | null };
     const righe = new Map<string, Riga>();
     for (let i = 0; i < ids.length; i += 100) {
       const { data, error } = await db.from("unita_immobiliari")
-        .select(e.permessi.importi ? "order_id,posizione,prezzo_minimo" : "order_id,posizione").in("order_id", ids.slice(i, i + 100));
+        .select(e.permessi.importi ? "order_id,posizione,prezzo_minimo,superfici" : "order_id,posizione,superfici").in("order_id", ids.slice(i, i + 100));
       if (error || !Array.isArray(data)) return e;
       for (const r of data as Riga[]) righe.set(r.order_id, r);
     }
     return { ...e, unita: e.unita.map(u => {
       const r = righe.get(u.orderId);
-      return { ...u, posizione: r?.posizione ?? null, minimo: e.permessi.importi ? r?.prezzo_minimo : undefined };
+      return { ...u, superfici: r?.superfici, posizione: r?.posizione ?? null, minimo: e.permessi.importi ? r?.prezzo_minimo : undefined };
     }) };
   } catch {
     return e;
@@ -97,6 +97,7 @@ function useRileggi(generaleId: string) {
 }
 
 export interface DatiUnita {
+  superfici?: import("@/lib/orders/generali/superfici").Superfici;
   sigla?: string;
   edificio?: string | null;
   piano?: string | null;
@@ -125,7 +126,7 @@ export function useSalvaUnita(generaleId: string) {
         if (error) throw error;
         return;
       }
-      const { error } = await db.rpc("generale_unita_salva", { p_order_id: orderId, p_dati: dati });
+      const { error } = await db.rpc(dati.superfici ? "generale_unita_superfici" : "generale_unita_salva", { p_order_id: orderId, p_dati: dati });
       if (error) throw error;
     },
     onSuccess: () => rileggi(),

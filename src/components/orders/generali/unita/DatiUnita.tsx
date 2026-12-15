@@ -1,3 +1,5 @@
+import { SuperficiUnita } from "./SuperficiUnita";
+import { commerciale, type Superfici } from "@/lib/orders/generali/superfici";
 // src/components/orders/generali/unita/DatiUnita.tsx
 // I dati dell'unità: sigla, dove sta, m² e millesimi, prezzi, agenzia. Solo da tablet e computer.
 // Si salvano solo i campi cambiati; prezzi e provvigione solo a chi vede gli importi.
@@ -33,6 +35,8 @@ export function DatiUnita({ generaleId, unita: u, vedeImporti }: { generaleId: s
   const tr = useT();
   const salva = useSalvaUnita(generaleId);
   const prima = useMemo(() => iniziali(u), [u]);
+  const [dettaglio, applica] = useState<Superfici>();
+  const [reset, ripristina] = useState(0);
   const [bozza, setBozza] = useState<Partial<Record<Campo, string>>>({});
   const [ultimaLettura, setUltimaLettura] = useState(prima);
   if (ultimaLettura !== prima) {
@@ -58,18 +62,18 @@ export function DatiUnita({ generaleId, unita: u, vedeImporti }: { generaleId: s
     const n = leggiCampo(v[c]);
     return n !== null && (!Number.isFinite(n) || n < 0);
   });
-  const errore = !v.sigla.trim() ? tr("Inserisci la sigla dell’unità.") : invalidi.length ? tr("Controlla i campi numerici evidenziati.") : null;
+  const errore = dettaglio && commerciale(dettaglio) !== leggiCampo(v.mq) ? "Riapplica il calcolo delle superfici o ripristina la scheda." : !v.sigla.trim() ? tr("Inserisci la sigla dell’unità.") : invalidi.length ? tr("Controlla i campi numerici evidenziati.") : null;
 
   const conferma = () => {
-    if (errore || cambiati.length === 0 || salva.isPending) return;
-    const dati: Dati = {};
+    if (errore || (!dettaglio && cambiati.length === 0) || salva.isPending) return;
+    const dati: Dati = dettaglio ? { superfici: dettaglio } : {};
     for (const c of cambiati) {
       (dati as Record<string, unknown>)[CHIAVE[c]] = valoreCampo(c, v[c]);
     }
     salva.mutate(
       { orderId: u.orderId, dati },
       {
-        onSuccess: () => toast.success(tr("{sigla} salvata", { sigla: v.sigla.trim() })),
+        onSuccess: () => { applica(undefined); toast.success(tr("{sigla} salvata", { sigla: v.sigla.trim() })); },
         onError: (e) => toast.error(messaggioGenerale(e, "l'unità")),
       },
     );
@@ -102,6 +106,15 @@ export function DatiUnita({ generaleId, unita: u, vedeImporti }: { generaleId: s
             {campo("mq", "m² commerciali", { inputMode: "decimal" })}
             {campo("millesimi", "Millesimi", { inputMode: "decimal" })}
           </div>
+          <fieldset disabled={salva.isPending}>
+            {!dettaglio && u.superfici && commerciale(u.superfici) !== leggiCampo(v.mq) &&
+              <p className="px-4 text-xs text-amber-700">{tr("I m² manuali differiscono dal dettaglio salvato. Riapplica il calcolo per riallinearli.")}</p>}
+            <SuperficiUnita key={u.orderId + "-" + reset} iniziali={u.superfici} listino={vedeImporti ? v.listino : undefined}
+              applica={(s, mq, prezzo) => {
+                applica(s);
+                setBozza(b => ({ ...b, mq: inCampo(mq), ...(vedeImporti && prezzo != null ? { listino: inCampo(prezzo) } : {}) }));
+              }}/>
+          </fieldset>
           <div className="space-y-1.5 border-t p-4">
             <Label htmlFor={id("note")}>{tr("Note")}</Label>
             <Textarea id={id("note")} value={v.note} onChange={cambia("note")} rows={2} disabled={salva.isPending} />
@@ -121,12 +134,12 @@ export function DatiUnita({ generaleId, unita: u, vedeImporti }: { generaleId: s
         </section>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2 rounded-lg border bg-muted/25 px-4 py-3">
-        {cambiati.length > 0 && (errore
+        {(dettaglio || cambiati.length > 0) && (errore
           ? <p role="alert" className="mr-auto text-xs text-destructive">{errore}</p>
           : <p role="status" className="mr-auto text-xs text-muted-foreground">{tr("Modifiche da salvare")}</p>)}
-        <Button type="button" size="sm" variant="outline" disabled={!cambiati.length || salva.isPending}
-          onClick={() => setBozza({})}>{tr("Ripristina")}</Button>
-        <Button type="submit" size="sm" className="gap-1.5" disabled={!!errore || cambiati.length === 0 || salva.isPending}>
+        <Button type="button" size="sm" variant="outline" disabled={(!dettaglio && !cambiati.length) || salva.isPending}
+          onClick={() => { setBozza({}); applica(undefined); ripristina(reset+1); }}>{tr("Ripristina")}</Button>
+        <Button type="submit" size="sm" className="gap-1.5" disabled={!!errore || (!dettaglio && cambiati.length === 0) || salva.isPending}>
           {salva.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Save className="size-4" aria-hidden="true" />}
           {tr("Salva i dati")}
         </Button>

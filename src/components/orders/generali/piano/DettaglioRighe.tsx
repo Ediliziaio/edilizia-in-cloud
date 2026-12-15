@@ -50,7 +50,9 @@ export function DettaglioRighe({ dettaglio, onClose, commesse, generaleId }: {
               {righe.map((r) => (
                 <tr key={r.id}>{tab.celle({
                   data: <td className="whitespace-nowrap px-3 py-1.5 tabular-nums text-muted-foreground">{dataBreve(r.data)}</td>,
-                  descrizione: <td className="px-2 py-1.5">{r.descrizione || "—"}</td>,
+                  descrizione: <td className="px-2 py-1.5">{r.rifId && (r.fonte === "spesa" || r.fonte === "spesa_divisa")
+                    ? <Link className="text-primary underline-offset-2 hover:underline" to={`/azienda/costi?costo=${encodeURIComponent(r.rifId)}`}><span>{r.descrizione || tr("Costo")}</span> <span aria-hidden="true">↗</span></Link>
+                    : r.descrizione || "—"}</td>,
                   commessa: <td className="max-w-[14rem] truncate px-2 py-1.5">
                     {r.orderId === generaleId ? (
                       <span className="text-muted-foreground">{tr("Generale (costo comune)")}</span>

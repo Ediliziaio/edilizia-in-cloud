@@ -169,6 +169,9 @@ export function useGeneraleInvestitori(riepilogo: RiepilogoGenerale | undefined,
 // ── Salvataggi ─────────────────────────────────────────────────────────────
 
 export interface FonteDaSalvare {
+  assicurato?: boolean | null;
+  garanzia?: string | null;
+  scadenzaPolizza?: string | null;
   id?: string;
   tipo: TipoFonte;
   nome: string;
@@ -189,6 +192,9 @@ export interface FonteDaSalvare {
 
 const fontePerDb = (f: FonteDaSalvare) => ({
   tipo: f.tipo,
+  assicurato: f.assicurato,
+  garanzia: f.garanzia,
+  scadenza_polizza: f.scadenzaPolizza,
   nome: f.nome.trim().slice(0, 200),
   soggetto: f.soggetto,
   cliente_id: f.clienteId,
@@ -220,7 +226,7 @@ export function useSalvaFonte(generaleId: string) {
     mutationFn: async (f: FonteDaSalvare) => {
       const riga = fontePerDb(f);
       if (f.id) {
-        const { error } = await db.from("generale_fonti").update(riga).eq("id", f.id);
+        const { error } = await db.from("generale_fonti").update(riga).eq("generale_id", generaleId).eq("id", f.id).select("id").single();
         if (error) throw error;
         return f.id;
       }

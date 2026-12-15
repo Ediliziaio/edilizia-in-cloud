@@ -441,6 +441,7 @@ function descrizioneFonte(f: Fonte, t: ReturnType<typeof useT>): string {
     if (f.dataInizio) parti.push(t("Dal") + " " + dataBreve(f.dataInizio));
     if (f.scadenza) parti.push(t("scade il {data}", { data: dataBreve(f.scadenza) }));
   }
+  if (f.assicurato != null) parti.push(f.assicurato ? "Assicurato" : "Non assicurato");
   return parti.join(" · ");
 }
 
@@ -598,6 +599,11 @@ function DettaglioFonte({
       </div>
       <div className="space-y-3 text-sm">
         <p className="text-muted-foreground">{c.regola}</p>
+        {c.fonte.garanzia && <p className="break-words">Garanzie · {c.fonte.garanzia}</p>}
+        {c.fonte.scadenzaPolizza && <p className={c.fonte.scadenzaPolizza < oggi ? "text-destructive" : ""}>
+          {c.fonte.scadenzaPolizza < oggi ? "Polizza scaduta" : "Scadenza polizza"} · {dataBreve(c.fonte.scadenzaPolizza)}
+        </p>}
+        {c.versato === 0 && c.fonte.impegno > 0 && <p className="text-amber-700">Nessun versamento registrato. L’impegno non è liquidità disponibile.</p>}
         {c.interessiMaturati !== null && (
           <p>{tr("Interessi maturati fino a oggi:")} <span className="font-medium tabular-nums">{euro(c.interessiMaturati)}</span></p>
         )}
