@@ -37,7 +37,7 @@ create policy platform_thread_read on public.platform_support_threads for select
   not (select public.utente_bloccato()) and (
     ((select public.admin_ha_uno_di(array['can_manage_tickets'])) and public.admin_azienda_consentita(company_id))
     or (company_id = (select public.get_user_company_id(auth.uid())) and
-      ((select public.has_role(auth.uid(),'company_admin'::public.app_role)) or (select public.has_permission(auth.uid(),'can_view_tickets'))))
+      (public.e_amministratore_di(company_id) or (select public.has_permission(auth.uid(),'can_view_tickets'))))
   )
 );
 create policy platform_post_read on public.platform_support_posts for select to authenticated using (
@@ -53,7 +53,7 @@ create policy platform_support_upload on storage.objects for insert to authentic
   and exists(select 1 from public.platform_support_threads t where t.id::text=split_part(name,'/',1)
     and ((public.admin_ha_uno_di(array['can_manage_tickets']) and public.admin_azienda_consentita(t.company_id)
       and (t.owner_id is null or t.owner_id=auth.uid()))
-      or (public.has_role(auth.uid(),'company_admin'::public.app_role) and public.get_user_company_id(auth.uid())=t.company_id)))
+      or (public.e_amministratore_di(t.company_id) and public.get_user_company_id(auth.uid())=t.company_id)))
 );
 create policy platform_support_download on storage.objects for select to authenticated using (
   bucket_id='platform-support-files' and exists(select 1 from public.platform_support_posts p
@@ -74,7 +74,7 @@ declare
   item public.platform_support_threads;
 begin
   if actor is null or coalesce(public.utente_bloccato(),true) or not (staff or coalesce(
-    public.get_user_company_id(actor)=p_company and public.has_role(actor,'company_admin'::public.app_role),false))
+    public.get_user_company_id(actor)=p_company and public.e_amministratore_di(p_company),false))
     then raise exception 'forbidden' using errcode='42501'; end if;
 
   if p_action='create' then
