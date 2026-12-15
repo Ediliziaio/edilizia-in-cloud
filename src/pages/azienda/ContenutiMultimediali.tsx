@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import {dataDrive,nomeBreveDrive} from "@/lib/mediaLibrary";
+import { lazy, Suspense, useDeferredValue, useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 
 const PdfToolkitDialog = lazy(() =>
   import("@/components/documenti/PdfToolkitDialog").then((m) => ({ default: m.PdfToolkitDialog })),
@@ -33,7 +34,7 @@ import {
   MoreHorizontal,
   Pencil,
   RotateCcw,
-  SlidersHorizontal,
+  SlidersHorizontal, LayoutGrid, List,
   Package,
   Trash2,
   RefreshCw,
@@ -90,12 +91,11 @@ import {
   canAccessMediaLibrary,
   combineMediaLibrarySourceBatches,
   createMediaLibraryFolderSlug,
-  filterMediaLibraryItemsForPermissions,
+  canViewMediaLibraryCategory,
   mediaLibraryItemMatchesCustomFolder,
-  mediaLibraryItemMatchesSearch,
+  unisciPagineDrive, creaRicercaDrive, contaFileDrive,
   mediaLibraryItemMatchesTab,
   pickMediaLibraryDetailItem,
-  raggruppaFileDrive,
   resolveMediaLibraryOpenTarget,
   summarizeMediaLibraryItems,
   type MediaLibraryCustomFolderRule,
@@ -292,11 +292,15 @@ type DocumentoOperaioRow = Pick<
 
 interface MediaLibraryLoadOptions {
   userId?: string | null;
-  completa?: boolean;
+  prima?: RisultatoDrive;
   signal: AbortSignal;
 }
 
-interface RisultatoDrive extends MediaLibraryLoadResult { altre: boolean }
+interface RisultatoDrive extends MediaLibraryLoadResult {
+  altre: boolean;
+  continua?: string[];
+  dopoCommessa?: { id: string; created_at: string };
+}
 
 type DriveTab = MediaLibraryView;
 
@@ -337,7 +341,7 @@ const TABS: DriveTab[] = [
 ];
 
 const TAB_DESCRIPTIONS: Record<DriveTab, string> = {
-  tutti: "Archivio completo filtrato per permessi",
+  tutti: "File accessibili con i tuoi permessi",
   inbox_ai: "Documenti caricati e classificati dall'AI",
   da_classificare: "File da verificare, collegare o correggere",
   collegati: "Documenti agganciati a record operativi",
@@ -481,15 +485,20 @@ function percorsoRecordCollegato(tabella: string | null, id: string | null): str
   }
 }
 
+const formatiDrive = new Map<string,Intl.DateTimeFormat>();
 function formatDate(value: string | null): string {
-  if (!value) return "Data non disponibile";
-  return new Intl.DateTimeFormat(intlCampo(), {
+  if (!value || !Number.isFinite(Date.parse(value))) return "Data non disponibile";
+  const lingua=intlCampo();
+  const formato=formatiDrive.get(lingua) ?? new Intl.DateTimeFormat(lingua, {
     day: "2-digit",
     month: "2-digit",
     year: "2-digit",
+    timeZone:"Europe/Rome",
     hour: "2-digit",
     minute: "2-digit",
-  }).format(new Date(value));
+  });
+  formatiDrive.set(lingua,formato);
+  return formato.format(new Date(value));
 }
 
 function formatFileSize(bytes: number | null): string {
@@ -622,13 +631,20 @@ function IconaFileDrive({ item, className }: { item: MediaLibraryItem; className
 const EMPTY_QUERY_RESULT = { data: [], error: null as null, altre: false } as const;
 
 async function loadMediaItems(companyId: string, options: MediaLibraryLoadOptions): Promise<RisultatoDrive> {
-  const fonte = <T extends { id: string }>(pagina: (da: number, a: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>, limite: number) =>
-    leggiPagineDrive(pagina, limite, options.completa, options.signal);
+  const prima = options.prima;
+  const continua: string[] = [];
+  // La seconda lettura prosegue solo le fonti che hanno saturato la prima pagina.
+  const fonte = async <T extends { id: string }>(nome: string, pagina: (da: number, a: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>, limite: number) => {
+    if (prima && !prima.continua?.includes(nome)) return {data: [] as T[], error:null, altre:false};
+    const esito = await leggiPagineDrive(pagina, prima ? 500 : limite, !!prima, options.signal, prima ? limite : 0);
+    if (!prima && esito.altre && !esito.error) continua.push(nome);
+    return esito;
+  };
   // Se non abbiamo userId (utente non loggato), evitiamo del tutto la query e
   // ritorniamo un risultato vuoto tipizzato. Niente race condition fittizia
   // con Promise.resolve "valido": il flusso è esplicitamente skip.
   const emailQuery = options.userId
-    ? fonte((da, a) => supabase
+    ? fonte("email_attachments", (da, a) => supabase
         .from("email_attachments")
         .select("id,filename,size_bytes,mime_type,storage_path,user_id,created_at,inbox_id,outbox_id")
         .eq("company_id", companyId)
@@ -655,7 +671,7 @@ async function loadMediaItems(companyId: string, options: MediaLibraryLoadOption
     archivedResult,
     orderFilesResult,
   ] = await Promise.all([
-    fonte((da, a) => supabase
+    fonte("document_analysis_results", (da, a) => supabase
       .from("document_analysis_results")
       .select(
         "id,doc_type,doc_subtype,status,file_name,file_size_bytes,mime_type,storage_bucket,storage_path,classification_confidence,created_at,updated_at,uploaded_by,parser_used,processing_time_ms,pages_count,cost_eur,error_message",
@@ -663,7 +679,7 @@ async function loadMediaItems(companyId: string, options: MediaLibraryLoadOption
       .eq("company_id", companyId)
       .order("created_at", { ascending: false })
       .order("id").range(da, a).abortSignal(options.signal), 80),
-    fonte((da, a) => supabase
+    fonte("computo_uploads", (da, a) => supabase
       .from("computo_uploads")
       .select(
         "id,file_name,file_size,file_type,storage_path,extraction_status,extraction_confidence,created_at,updated_at,extraction_completed_at,extraction_method,extraction_error,quote_id,oggetto_lavori,committente,progettista,data_computo,uploaded_by",
@@ -671,7 +687,7 @@ async function loadMediaItems(companyId: string, options: MediaLibraryLoadOption
       .eq("company_id", companyId)
       .order("created_at", { ascending: false })
       .order("id").range(da, a).abortSignal(options.signal), 80),
-    fonte((da, a) => supabase
+    fonte("entity_attachments", (da, a) => supabase
       .from("entity_attachments")
       .select(
         "id,entity_table,entity_id,file_name,file_size,mime_type,storage_bucket,storage_path,doc_type,doc_subtype,attached_at,attached_by,ai_suggested,user_confirmed,link_confidence,link_reasoning",
@@ -681,57 +697,57 @@ async function loadMediaItems(companyId: string, options: MediaLibraryLoadOption
       .order("attached_at", { ascending: false })
       .order("id").range(da, a).abortSignal(options.signal), 120),
     emailQuery,
-    fonte((da, a) => supabase
+    fonte("marketing_documents", (da, a) => supabase
       .from("marketing_documents")
       .select("id,contact_id,opportunity_id,file_name,file_size,file_type,file_url,created_at,uploaded_by")
       .eq("company_id", companyId)
       .order("created_at", { ascending: false })
       .order("id").range(da, a).abortSignal(options.signal), 80),
-    fonte((da, a) => supabase
+    fonte("foto_cantiere", (da, a) => supabase
       .from("foto_cantiere")
       .select("id,order_id,storage_path,thumbnail_path,descrizione,tags,created_at,taken_at,uploaded_by,ai_qualita_score,ai_riassunto")
       .eq("company_id", companyId)
       .order("taken_at", { ascending: false })
       .order("id").range(da, a).abortSignal(options.signal), 80),
-    fonte((da, a) => supabase
+    fonte("company_photo_library", (da, a) => supabase
       .from("company_photo_library")
       .select("id,nome,descrizione,image_url,storage_path,tags,vertical_slug,categoria_slug,tipologia,created_at,updated_at,created_by")
       .eq("company_id", companyId)
       .eq("is_active", true)
       .order("updated_at", { ascending: false })
       .order("id").range(da, a).abortSignal(options.signal), 80),
-    fonte((da, a) => supabase
+    fonte("quotes", (da, a) => supabase
       .from("quotes")
       .select("id,quote_number,title,client_name,status,total,pdf_storage_path,pdf_generated_at,created_at,updated_at,created_by,opportunity_id,contact_id,signed_at")
       .eq("company_id", companyId)
       .not("pdf_storage_path", "is", null)
       .order("pdf_generated_at", { ascending: false })
       .order("id").range(da, a).abortSignal(options.signal), 80),
-    fonte((da, a) => supabase
+    fonte("quote_pdf_materials", (da, a) => supabase
       .from("quote_pdf_materials")
       .select("id,name,category,storage_path,file_size_bytes,created_at,updated_at,created_by")
       .eq("company_id", companyId)
       .order("updated_at", { ascending: false })
       .order("id").range(da, a).abortSignal(options.signal), 80),
-    fonte((da, a) => supabase
+    fonte("render_sessions", (da, a) => supabase
       .from("render_sessions")
       .select("id,vertical,status,original_photo_url,result_urls,created_at,processing_completed_at,created_by,contact_id,opportunity_id,error_message")
       .eq("company_id", companyId)
       .order("created_at", { ascending: false })
       .order("id").range(da, a).abortSignal(options.signal), 60),
-    fonte((da, a) => supabase
+    fonte("sr_progetti_media", (da, a) => supabase
       .from("sr_progetti_media")
       .select("id,kind,caption,storage_path,url,created_at,progetto_id,serramento_id")
       .eq("company_id", companyId)
       .order("created_at", { ascending: false })
       .order("id").range(da, a).abortSignal(options.signal), 80),
-    fonte((da, a) => supabase
+    fonte("documenti_dipendenti", (da, a) => supabase
       .from("documenti_dipendenti")
       .select("id,user_id,tipo,nome_file,url,data_scadenza,created_at,note")
       .eq("company_id", companyId)
       .order("created_at", { ascending: false })
       .order("id").range(da, a).abortSignal(options.signal), 80),
-    fonte((da, a) => supabase
+    fonte("documenti_subappaltatore", (da, a) => supabase
       .from("documenti_subappaltatore")
       .select("id,subappaltatore_id,tipo,nome_file,url,data_scadenza,created_at,note")
       .eq("company_id", companyId)
@@ -741,17 +757,19 @@ async function loadMediaItems(companyId: string, options: MediaLibraryLoadOption
     // `documenti_operai` puntava a un bucket mai creato ed è rimasta vuota
     // ovunque, quindi il Drive non ha mai mostrato un solo documento di
     // dipendente.
-    fonte((da, a) => supabase
+    fonte("hr_documenti", (da, a) => supabase
       .from("hr_documenti")
       .select("id,hr_profilo_id,titolo,file_name,file_path,data_scadenza,alert_giorni_prima,categoria,created_at,created_by,note")
       .eq("company_id", companyId)
       .not("file_path", "is", null)
       .order("created_at", { ascending: false })
       .order("id").range(da, a).abortSignal(options.signal), 80),
-    fonte((da, a) => supabase.from("media_library_files")
+    fonte("media_library_files", (da, a) => supabase.from("media_library_files")
       .select("id,company_id,folder_id,name,mime_type,size_bytes,storage_path,shared,created_by,created_at")
       .eq("company_id", companyId).order("created_at", { ascending: false }).order("id").range(da, a).abortSignal(options.signal), 80),
-    leggiAllegatiDrive(companyId, options.completa ?? false, options.signal),
+    prima && !prima.dopoCommessa
+      ? Promise.resolve({...EMPTY_QUERY_RESULT, data: [] as never[]})
+      : leggiAllegatiDrive(companyId, !!prima, options.signal, prima?.dopoCommessa),
   ]);
 
   // FIX P1: log errori di ogni fonte invece di silenziarli — utile in produzione
@@ -816,13 +834,17 @@ async function loadMediaItems(companyId: string, options: MediaLibraryLoadOption
   );
 
   const actorLabels = new Map<string, string>();
+  for (const item of prima?.items ?? []) {
+    if(item.actorId && item.actorLabel) actorLabels.set(item.actorId,item.actorLabel);
+  }
+  const mancanti=actorIds.filter(id=>!actorLabels.has(id));
   let profileWarning: string | null = null;
 
-  for (let i = 0; i < actorIds.length; i += 80) {
+  for (let i = 0; i < mancanti.length; i += 80) {
     const { data: profileData, error: profileError } = await supabase
       .from("profiles")
       .select("id,first_name,last_name,email")
-      .in("id", actorIds.slice(i, i + 80)).abortSignal(options.signal);
+      .in("id", mancanti.slice(i, i + 80)).abortSignal(options.signal);
 
     if (profileError) {
       profileWarning = profileError.message;
@@ -1247,12 +1269,14 @@ async function loadMediaItems(companyId: string, options: MediaLibraryLoadOption
     { label: "Documenti commessa", items: ordineItems, errorMessage: orderFilesResult.error?.message },
   ]);
 
+  const ultima = !prima && orderFilesResult.altre && !orderFilesResult.error ? orderFilesResult.data.at(-1) : null;
+  const dopoCommessa = ultima ? {id:ultima.id,created_at:ultima.created_at} : undefined;
+  const warnings = [...(prima?.warnings ?? []), ...combined.warnings];
+  if(profileWarning) warnings.push("Profili utenti: "+profileWarning);
   return {
-    items: combined.items,
-    altre: [analysisResult, computoResult, attachmentResult, emailResult, marketingDocumentResult, sitePhotoResult,
-      companyPhotoResult, quotePdfResult, quoteMaterialResult, renderSessionResult, serramentiMediaResult,
-      employeeDocumentResult, subcontractorDocumentResult, workerDocumentResult, archivedResult, orderFilesResult].some(result => result.altre),
-    warnings: profileWarning ? [...combined.warnings, `Profili utenti: ${profileWarning}`] : combined.warnings,
+    items: prima ? unisciPagineDrive(prima.items,combined.items) : combined.items,
+    altre: continua.length>0 || !!dopoCommessa,
+    continua, dopoCommessa, warnings,
   };
 }
 
@@ -1295,6 +1319,9 @@ export default function ContenutiMultimediali() {
   // Mobile: cartella nel pannello filtri, 25 documenti per pagina, dettaglio dal basso.
   const [filtriMobiliAperti, setFiltriMobiliAperti] = useState(false);
   const [paginaMobile, setPaginaMobile] = useState(1);
+  const [galleria,mostraGalleria]=useState(false);
+  const [ordine,ordina]=useState("recenti");
+  const [formato,filtraFormato]=useState("");
   const [origineFiltro, setOrigineFiltro] = useState("");
   const [tipoFiltro, setTipoFiltro] = useState("");
   const [dal, setDal] = useState("");
@@ -1304,6 +1331,7 @@ export default function ContenutiMultimediali() {
 
   const {
     data: anteprimaArchivio = EMPTY_MEDIA_LOAD_RESULT,
+    dataUpdatedAt: versioneAnteprima,
     error,
     isLoading,
     isFetching,
@@ -1311,18 +1339,20 @@ export default function ContenutiMultimediali() {
   } = useQuery({
     queryKey: ["contenuti-multimediali", companyId, user?.id ?? null],
     enabled: !!companyId && hasAccess && !permissions.isLoading,
-    staleTime: 20_000,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
     queryFn: ({ signal }) => loadMediaItems(companyId!, { userId: user?.id ?? null, signal }),
   });
 
   const archivioCompleto = useQuery({
-    queryKey: ["contenuti-multimediali", companyId, user?.id ?? null, "completo"],
+    queryKey: ["contenuti-multimediali", companyId, user?.id ?? null, "completo", versioneAnteprima],
     enabled: !!companyId && hasAccess && !permissions.isLoading && anteprimaArchivio.altre,
-    staleTime: 30_000,
-    queryFn: ({ signal }) => loadMediaItems(companyId!, { userId: user?.id ?? null, completa: true, signal }),
+    staleTime: Infinity,
+    gcTime: 60_000,
+    queryFn: ({ signal }) => loadMediaItems(companyId!, { userId: user?.id ?? null, prima: anteprimaArchivio, signal }),
   });
   const mediaLoadResult = anteprimaArchivio.altre ? archivioCompleto.data ?? anteprimaArchivio : anteprimaArchivio;
-  const sincronizzaArchivio = () => qc.invalidateQueries({ queryKey: ["contenuti-multimediali", companyId, user?.id ?? null] });
+  const sincronizzaArchivio = () => qc.invalidateQueries({ queryKey: ["contenuti-multimediali", companyId, user?.id ?? null], exact:true });
   const estensioneArchivio = anteprimaArchivio.altre && archivioCompleto.isFetching;
 
   const messaggioErrore = error?.message.toLowerCase() ?? "";
@@ -1337,7 +1367,8 @@ export default function ContenutiMultimediali() {
   } = useQuery({
     queryKey: ["media-library-folders", companyId, user?.id ?? null],
     enabled: !!companyId && hasAccess && !permissions.isLoading,
-    staleTime: 20_000,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
     queryFn: async () => {
       const { data, error: queryError } = await supabase
         .from("media_library_folders")
@@ -1367,12 +1398,15 @@ export default function ContenutiMultimediali() {
     ...(archivioCompleto.isError && anteprimaArchivio.altre ? [t("Pagine precedenti dell’archivio")] : []),
   ];
 
-  const visibleItems = useMemo(
-    () => filterMediaLibraryItemsForPermissions(rawItems, permissions),
-    [rawItems, permissions],
-  );
+  const categorieVisibili = TABS.filter((tab): tab is MediaLibraryItem["category"] =>
+    tab!=="tutti" && tab!=="inbox_ai" && tab!=="collegati" && tab!=="da_classificare"
+    && canViewMediaLibraryCategory(tab,permissions)).join(",");
+  const visibleItems = useMemo(() => {
+    const consentite = new Set(categorieVisibili.split(","));
+    return hasAccess ? rawItems.filter(item=>consentite.has(item.category)) : [];
+  }, [rawItems,categorieVisibili,hasAccess]);
 
-  const summary = useMemo(() => ({ ...summarizeMediaLibraryItems(visibleItems), total: raggruppaFileDrive(visibleItems).length }), [visibleItems]);
+  const summary = useMemo(() => ({ ...summarizeMediaLibraryItems(visibleItems), total: contaFileDrive(visibleItems) }), [visibleItems]);
   const integrationCoverage = useMemo(() => buildMediaLibraryIntegrationCoverage(visibleItems), [visibleItems]);
   const activeCustomFolder = useMemo(
     () => customFolders.find((folder) => folder.id === activeCustomFolderId) ?? null,
@@ -1432,14 +1466,16 @@ export default function ContenutiMultimediali() {
   }, [activeCustomFolder, activeTab, visibleItems, vistaClienti, itemsClienti]);
   const origini = useMemo(() => [...new Set(esitiPerCartella.map(item => item.integrationLabel))].sort((a, b) => a.localeCompare(b, "it")), [esitiPerCartella]);
   const tipi = useMemo(() => [...new Set(esitiPerCartella.map(item => item.docType))].sort((a, b) => a.localeCompare(b, "it")), [esitiPerCartella]);
-  const filteredItems = useMemo(() => {
+  const ricerca = useDeferredValue(query.trim());
+  const baseFiltrata = useMemo(() => {
     const coerenti = esitiPerCartella.filter(item => {
-      const data = item.lastActivityAt?.slice(0, 10);
+      const data = dal || al ? dataDrive(item.lastActivityAt) : "";
       return (!origineFiltro || item.integrationLabel === origineFiltro) && (!tipoFiltro || item.docType === tipoFiltro)
         && (!dal || (data && data >= dal)) && (!al || (data && data <= al));
     });
-    return raggruppaFileDrive(coerenti, item => mediaLibraryItemMatchesSearch(item, query));
-  }, [esitiPerCartella, query, tipoFiltro, origineFiltro, dal, al]);
+    return creaRicercaDrive(coerenti,formato,ordine);
+  }, [esitiPerCartella,tipoFiltro,origineFiltro,dal,al,formato,ordine]);
+  const filteredItems=useMemo(()=>baseFiltrata(ricerca),[baseFiltrata,ricerca]);
 
   const selectedItem = useMemo(
     () => pickMediaLibraryDetailItem(filteredItems, selectedId),
@@ -1449,7 +1485,7 @@ export default function ContenutiMultimediali() {
   const countsByTab = useMemo(() => {
     const counts = createEmptyTabCounts();
     for (const tab of TABS) {
-      counts[tab] = raggruppaFileDrive(visibleItems.filter((item) => mediaLibraryItemMatchesTab(item, tab))).length;
+      counts[tab] = contaFileDrive(visibleItems,item=>mediaLibraryItemMatchesTab(item,tab));
     }
     return counts;
   }, [visibleItems]);
@@ -1458,7 +1494,7 @@ export default function ContenutiMultimediali() {
     const counts = new Map<string, number>();
     for (const folder of customFolders) {
       const rule: MediaLibraryCustomFolderRule = { name: folder.name, matchQuery: folder.match_query };
-      counts.set(folder.id, raggruppaFileDrive(visibleItems.filter(item => folder.mode === "manual" ? item.folderId === folder.id : mediaLibraryItemMatchesCustomFolder(item, rule))).length);
+      counts.set(folder.id, contaFileDrive(visibleItems,item => folder.mode === "manual" ? item.folderId === folder.id : mediaLibraryItemMatchesCustomFolder(item, rule)));
     }
     return counts;
   }, [customFolders, visibleItems]);
@@ -1476,8 +1512,8 @@ export default function ContenutiMultimediali() {
     : activeCustomFolder
     ? activeCustomFolder.description || (activeCustomFolder.mode === "manual" ? t("File aggiunti a questa cartella") : activeCustomFolder.match_query || t("Raccolta per parole chiave"))
     : t(TAB_DESCRIPTIONS[activeTab]);
-  const azzeraFiltriAggiuntivi = () => { setOrigineFiltro(""); setTipoFiltro(""); setDal(""); setAl(""); setPaginaMobile(1); };
-  const filtriAggiuntivi = Number(!!origineFiltro) + Number(!!tipoFiltro) + Number(!!(dal || al));
+  const azzeraFiltriAggiuntivi = () => { filtraFormato(""); setOrigineFiltro(""); setTipoFiltro(""); setDal(""); setAl(""); setPaginaMobile(1); };
+  const filtriAggiuntivi = Number(!!formato) + Number(!!origineFiltro) + Number(!!tipoFiltro) + Number(!!(dal || al));
   const [filtriDesktopAperti, setFiltriDesktopAperti] = useState(false);
 
   const selectSystemFolder = (tab: DriveTab) => {
@@ -1738,6 +1774,31 @@ export default function ContenutiMultimediali() {
     navigate(`/azienda/marketing/preventivi?action=import-computo&computo_id=${encodeURIComponent(computoId)}`);
   };
 
+  const strumenti = (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <select aria-label={t("Formato file")} value={formato} onChange={e=>{filtraFormato(e.target.value);setPaginaMobile(1);setSelectedId(null);}} className="h-8 min-w-0 flex-1 rounded-md border bg-background px-1 text-xs">
+          <option value="">{t("Tutti i formati")}</option>
+          {["Immagini","PDF","Video","Audio","Office","Altro"].map(v=><option key={v} value={v}>{t(v)}</option>)}
+        </select>
+        <select aria-label={t("Ordina file")} value={ordine} onChange={e=>{ordina(e.target.value);setPaginaMobile(1);setSelectedId(null);}} className="h-8 min-w-0 flex-1 rounded-md border bg-background px-1 text-xs">
+          <option value="recenti">{t("Più recenti")}</option>
+          <option value="vecchi">{t("Meno recenti")}</option>
+          <option value="nome">{t("Nome A–Z")}</option>
+          <option value="peso">{t("Più grandi")}</option>
+        </select>
+        <div className="flex rounded-lg border p-0.5">
+          {[List,LayoutGrid].map((Icon,i)=><button type="button" className="rounded-md p-1.5 text-muted-foreground aria-pressed:bg-blue-50 aria-pressed:text-blue-700" key={i} aria-pressed={galleria===Boolean(i)} aria-label={t(i?"Galleria":"Elenco")} title={t(i?"Galleria":"Elenco")} onClick={()=>{mostraGalleria(Boolean(i));setPaginaMobile(1);setSelectedId(null);}}><Icon className="size-4"/></button>)}
+        </div>
+      </div>
+      {dal && al && dal>al && <p role="alert" className="text-xs text-destructive">{t("La data iniziale è successiva alla data finale.")} <button type="button" className="underline" onClick={()=>{setDal(al);setAl(dal);setPaginaMobile(1);}}>{t("Inverti date")}</button></p>}
+      {(filtriAggiuntivi>0 || query) && <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        {[origineFiltro,tipoFiltro,dal && t("Dal")+" "+dal,al && t("Al")+" "+al].filter(Boolean).map((v,i)=><span key={i} className="rounded bg-muted px-2 py-1">{v}</span>)}
+        <button type="button" onClick={()=>{setQuery("");azzeraFiltriAggiuntivi();}} className="font-medium text-primary">{t("Pulisci filtri e ricerca")}</button>
+      </div>}
+    </div>
+  );
+
   if (permissions.isLoading) {
     return (
       <div className="space-y-4">
@@ -1945,7 +2006,7 @@ export default function ContenutiMultimediali() {
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => {setQuery(event.target.value); setPaginaMobile(1);}}
                 placeholder={t("Cerca per nome, tipo, area o collegamento...")}
                 className="h-8 pl-8 pr-8 text-xs"
               />
@@ -1953,7 +2014,7 @@ export default function ContenutiMultimediali() {
                 <button
                   type="button"
                   aria-label={t("Pulisci ricerca")}
-                  onClick={() => setQuery("")}
+                  onClick={() => {setQuery(""); setPaginaMobile(1);}}
                   className="absolute right-1 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -1964,6 +2025,7 @@ export default function ContenutiMultimediali() {
                 <SlidersHorizontal /> {t("Filtri")}{filtriAggiuntivi ? ` (${filtriAggiuntivi})` : ""}
               </Button>
             </div>
+            {!schermoStretto && strumenti}
             {filtriDesktopAperti && <div className="space-y-2 rounded-lg border bg-muted/25 p-3"><FiltriDrive {...impostazioniFiltro} />
               {filtriAggiuntivi > 0 && <Button size="sm" variant="ghost" onClick={azzeraFiltriAggiuntivi}>{t("Azzera filtri")}</Button>}
             </div>}
@@ -1978,7 +2040,7 @@ export default function ContenutiMultimediali() {
                 <FolderPlus className="h-4 w-4" /> {t("Nuova cartella qui")}
               </Button>}
             </div>}
-            <p role="status" className="text-xs text-muted-foreground">{estensioneArchivio ? t("Caricamento delle pagine precedenti…") : t(filteredItems.length === 1 ? "{n} risultato" : "{n} risultati", { n: filteredItems.length })}</p>
+            <p role="status" className="text-xs text-muted-foreground">{estensioneArchivio ? t("{n} risultati finora · Caricamento in corso…",{n:filteredItems.length}) : t(filteredItems.length === 1 ? "{n} risultato" : "{n} risultati", { n: filteredItems.length })}</p>
           </CardHeader>
           <CardContent className="p-0">
             {isLoading ? (
@@ -2062,7 +2124,9 @@ export default function ContenutiMultimediali() {
                 </div>
               )
             ) : (
+              schermoStretto ? null : galleria ? <GalleriaDrive key={JSON.stringify([activeFolderTitle,ordine,formato,ricerca,dal,al,origineFiltro,tipoFiltro])} items={filteredItems} selezionato={selectedItem?.id} scegli={setSelectedId}/> :
               <VirtualizedMediaList
+                key={JSON.stringify([activeFolderTitle,ordine,formato,ricerca,dal,al,origineFiltro,tipoFiltro])}
                 items={filteredItems}
                 selectedId={selectedItem?.id ?? null}
                 openingId={openingId}
@@ -2100,6 +2164,7 @@ export default function ContenutiMultimediali() {
           filtriAttivi={Number(Boolean(activeCustomFolder || activeTab !== "tutti")) + filtriAggiuntivi}
           onApriFiltri={() => setFiltriMobiliAperti(true)}
         />
+        {schermoStretto && strumenti}
         {isLoading ? (
           <div className="divide-y divide-border overflow-hidden rounded-lg border bg-card">
             {Array.from({ length: 6 }).map((_, index) => (
@@ -2130,11 +2195,11 @@ export default function ContenutiMultimediali() {
           </div>
         ) : (
           <div className="divide-y divide-border overflow-hidden rounded-lg border bg-card">
-            {righeMobili.map((item) => (
+            {galleria ? !schermoStretto ? null : <GalleriaDrive items={righeMobili} scegli={id=>setDettaglioMobile(righeMobili.find(r=>r.id===id)??null)}/> : righeMobili.map((item) => (
               <RigaMobile
                 key={item.id}
                 sinistra={<MiniaturaDocumento item={item} className="h-8 w-8" />}
-                titolo={item.fileName}
+                titolo={nomeBreveDrive(item.fileName)}
                 sottotitolo={[item.areaLabel, item.lastActivityAt ? formatDate(item.lastActivityAt) : null].filter(Boolean).join(" · ")}
                 stato={
                   item.statusTone === "warning" || item.statusTone === "error" || item.statusTone === "processing" ? (
@@ -2650,7 +2715,7 @@ function IntegrationCoveragePanel({
               <p className="mt-0.5 truncate text-xs text-muted-foreground">
                 {loading
                   ? t("Sto verificando fonti, permessi e documenti collegati.")
-                  : t("{n} fonti attive · {documenti} documenti mappati nelle fonti monitorate.", { n: String(connected ?? ""), documenti: String(connectedCount ?? "") })}
+                  : t("{n} fonti attive · {documenti} registrazioni. Lo stesso file può comparire in più fonti.", { n: String(connected ?? ""), documenti: String(connectedCount ?? "") })}
               </p>
             </div>
           </div>
@@ -2707,6 +2772,30 @@ function IntegrationCoveragePanel({
       </CardContent>
     </Card>
   );
+}
+
+function GalleriaDrive({items,selezionato,scegli}:{items:MediaLibraryItem[];selezionato?:string;scegli:(id:string)=>void}) {
+  const t=useT();
+  const [pagina,cambia]=useState(0);
+  const pagine=Math.ceil(items.length/25);
+  const corrente=Math.min(pagina,Math.max(0,pagine-1));
+  const vai=(n:number)=>{cambia(n);scegli(items[n*25].id);};
+  return <div className="px-3 pb-3">
+    {pagine>1 && <div className="flex items-center justify-between pb-2 text-xs">
+      <Button size="sm" variant="outline" disabled={!corrente} onClick={()=>vai(corrente-1)}>{t("Precedente")}</Button>
+      <span>{corrente+1} / {pagine}</span>
+      <Button size="sm" variant="outline" disabled={corrente+1>=pagine} onClick={()=>vai(corrente+1)}>{t("Successiva")}</Button>
+    </div>}
+    <div key={corrente} className="grid grid-cols-2 gap-2 sm:max-h-[58vh] sm:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] sm:overflow-y-auto">
+      {items.slice(corrente*25,corrente*25+25).map(item=><button type="button" key={item.id} title={item.fileName} aria-pressed={item.id===selezionato} onClick={()=>scegli(item.id)}
+        className="min-w-0 rounded-xl border p-1.5 text-left hover:border-blue-300 aria-pressed:border-blue-600 aria-pressed:bg-blue-50/60">
+        <MiniaturaDocumento item={item} grande className="aspect-[4/3] w-full bg-muted/50" iconaClassName="size-9"/>
+        <span className="mt-2 block truncate text-xs font-medium">{nomeBreveDrive(item.fileName)}</span>
+        <span className="mt-1 block truncate text-[11px] text-muted-foreground">{item.linkedEntityLabel||item.areaLabel}</span>
+        <span className="block truncate text-[11px] text-muted-foreground">{formatDate(item.lastActivityAt)}{item.statusTone==="error" || item.statusTone==="warning" ? " · "+statusLabel(item):""}</span>
+      </button>)}
+    </div>
+  </div>;
 }
 
 function VirtualizedMediaList({
@@ -2788,7 +2877,7 @@ function MediaRow({
         className="flex min-w-0 flex-1 items-center gap-2.5 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <MiniaturaDocumento key={item.id} item={item} className="h-9 w-9" iconaClassName="h-4 w-4" />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium" title={item.fileName}>{item.fileName}</span>
+          <span className="block truncate text-sm font-medium" title={item.fileName}>{nomeBreveDrive(item.fileName)}</span>
           <span className="mt-0.5 block truncate text-xs text-muted-foreground">
             {[item.linkedEntityLabel ?? item.areaLabel, item.fileSize ? formatFileSize(item.fileSize) : null, formatDate(item.lastActivityAt)].filter(Boolean).join(" · ")}
           </span>
@@ -2982,6 +3071,7 @@ function useSchermoStretto(): boolean {
 type TrasformazioneImmagine = { width: number; height?: number; resize: "cover" | "contain"; quality: number };
 
 /** Miniatura delle righe: 96px bastano per 40px anche sugli schermi densi. */
+const TESSERA: TrasformazioneImmagine = {width:360,height:270,resize:"cover",quality:70};
 const MINIATURA: TrasformazioneImmagine = { width: 96, height: 96, resize: "cover", quality: 60 };
 /** Anteprima nella scheda: abbastanza grande da leggerla, non il file intero (un render è 2 MB). */
 const ANTEPRIMA: TrasformazioneImmagine = { width: 900, resize: "contain", quality: 75 };
@@ -3014,9 +3104,10 @@ function useIndirizzoImmagine(
   aSchermo = true,
 ): string | null {
   const target = resolveMediaLibraryOpenTarget(item);
+  const {effectiveCompany,user}=useAuth();
   const attiva = aSchermo && eImmagineDrive(item) && target.kind !== "missing";
   const { data } = useQuery({
-    queryKey: ["drive-immagine", item.id, t.width, t.height ?? 0, t.resize],
+    queryKey: ["drive-immagine", effectiveCompany?.id,user?.id,item.id,item.storageBucket,item.storagePath,item.externalUrl, t.width, t.height ?? 0, t.resize],
     enabled: attiva,
     staleTime: 9 * 60 * 1000,
     queryFn: async () => {
@@ -3063,16 +3154,18 @@ function useASchermo<T extends Element>(): [RefObject<T | null>, boolean] {
  * altrimenti l'icona del tipo. Stessa misura, così le righe restano allineate.
  */
 function MiniaturaDocumento({
+  grande,
   item,
   className,
   iconaClassName = "h-4 w-4",
 }: {
   item: MediaLibraryItem;
   className?: string;
+  grande?: boolean;
   iconaClassName?: string;
 }) {
   const [ref, aSchermo] = useASchermo<HTMLSpanElement>();
-  const indirizzo = useIndirizzoImmagine(item, MINIATURA, false, aSchermo);
+  const indirizzo = useIndirizzoImmagine(item, grande?TESSERA:MINIATURA, false, aSchermo);
   const [nonCaricata, setNonCaricata] = useState(false);
   return (
     <span

@@ -1,3 +1,4 @@
+import { giornoLocale, leggiReport, perContatti, type FinestraAds } from "@/lib/reporting/reportRows";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -17,21 +18,23 @@ const table = (name: string) => (supabase as any).from(name);
 
 export function useAdsSalesReport({
   companyId,
-  daysBack = 180,
+  daysBack = 180, finestra,
   provider = "all",
 }: {
   companyId?: string;
-  daysBack?: number;
+  daysBack?: number; finestra?: FinestraAds;
   provider?: AdsSalesProviderFilter;
 }) {
-  const fromDate = useMemo(() => {
+  const fromDefault = useMemo(() => {
     const date = new Date();
     date.setUTCDate(date.getUTCDate() - daysBack);
     return date.toISOString();
   }, [daysBack]);
 
+  const fromDate = finestra?.da ?? fromDefault;
+  const toDate = finestra?.a;
   const query = useQuery({
-    queryKey: ["ads-sales-report", companyId, daysBack, provider],
+    queryKey: ["ads-sales-report", companyId, daysBack, provider, finestra?.da, toDate],
     queryFn: async () => {
       if (!companyId) {
         return {
@@ -42,12 +45,12 @@ export function useAdsSalesReport({
         };
       }
 
-      const contacts = await fetchContacts(companyId, fromDate);
+      const contacts = await fetchContacts(companyId, fromDate, toDate);
       const contactIds = contacts.map((contact) => contact.id).filter(Boolean);
       const [opportunities, appointments, costs] = await Promise.all([
-        fetchOpportunities(companyId, contactIds),
-        fetchAppointments(companyId, contactIds),
-        fetchCosts(companyId, fromDate),
+        fetchOpportunities(companyId, contactIds, fromDate, toDate),
+        fetchAppointments(companyId, contactIds, fromDate, toDate),
+        fetchCosts(companyId, fromDate, toDate),
       ]);
 
       return { contacts, opportunities, appointments, costs };
@@ -73,85 +76,55 @@ export function useAdsSalesReport({
     rows,
     totals,
     isLoading: query.isLoading,
-    error: query.error instanceof Error ? query.error.message : null,
+    error: query.isError ? "Dati delle campagne non disponibili" : null,
     refetch: query.refetch,
   };
 }
 
-async function fetchContacts(companyId: string, fromDate: string): Promise<AdsSalesContactRow[]> {
+async function fetchContacts(companyId: string, fromDate: string, toDate?: string): Promise<AdsSalesContactRow[]> {
   const fullSelect =
     "id, source, source_campaign_id, attr_source, attr_medium, attr_campaign, attr_content, meta_campaign_id, meta_adset_id, meta_ad_id, google_campaign_id, google_ad_group_id, google_ad_id, gclid, wbraid, gbraid, created_at";
   const fallbackSelect =
     "id, source, source_campaign_id, attr_source, attr_medium, attr_campaign, attr_content, created_at";
 
-  try {
-    const { data, error } = await table("marketing_contacts")
-      .select(fullSelect)
-      .eq("company_id", companyId)
-      .gte("created_at", fromDate)
-      .order("created_at", { ascending: false })
-      .limit(3000);
-    if (!error) return (data ?? []) as AdsSalesContactRow[];
+
+  const load = (fields: string) => leggiReport<AdsSalesContactRow>((da, a) => {
+    let q = table("marketing_contacts").select(fields).eq("company_id", companyId).is("deleted_at", null).gte("created_at", fromDate);
+    if (toDate) q = q.lte("created_at", toDate);
+    return q.order("created_at").order("id").range(da, a);
+  });
+  try { return await load(fullSelect); } catch (error) {
     if (!isSchemaFallbackError(error)) throw error;
-
-    const fallback = await table("marketing_contacts")
-      .select(fallbackSelect)
-      .eq("company_id", companyId)
-      .gte("created_at", fromDate)
-      .order("created_at", { ascending: false })
-      .limit(3000);
-    if (fallback.error) throw fallback.error;
-    return (fallback.data ?? []) as AdsSalesContactRow[];
-  } catch {
-    return [];
+    return load(fallbackSelect);
   }
 }
 
-async function fetchOpportunities(
-  companyId: string,
-  contactIds: string[],
-): Promise<AdsSalesOpportunityRow[]> {
-  if (contactIds.length === 0) return [];
-  try {
-    const { data, error } = await table("marketing_opportunities")
-      .select("id, contact_id, status, value")
-      .eq("company_id", companyId)
-      .in("contact_id", contactIds)
-      .limit(3000);
-    if (error) throw error;
-    return (data ?? []) as AdsSalesOpportunityRow[];
-  } catch {
-    return [];
-  }
+function fetchAppointments(companyId: string, ids: string[], fromDate: string, toDate?: string) {
+  return perContatti(ids, lotto => leggiReport<AdsSalesAppointmentRow>((da, a) => {
+    let q = table("appointments").select("id, contact_id, status, is_completed").eq("company_id", companyId).in("contact_id", lotto);
+    if (toDate) q = q.gte("appointment_date", giornoLocale(fromDate)).lte("appointment_date", giornoLocale(toDate));
+    return q.order("id").range(da, a);
+  }));
 }
 
-async function fetchAppointments(companyId: string, contactIds: string[]): Promise<AdsSalesAppointmentRow[]> {
-  if (contactIds.length === 0) return [];
-  try {
-    const { data, error } = await table("appointments")
-      .select("id, contact_id, status, is_completed")
-      .eq("company_id", companyId)
-      .in("contact_id", contactIds)
-      .limit(3000);
-    if (error) throw error;
-    return (data ?? []) as AdsSalesAppointmentRow[];
-  } catch {
-    return [];
-  }
+
+function fetchOpportunities(companyId: string, ids: string[], fromDate: string, toDate?: string) {
+  return perContatti(ids, lotto => leggiReport<AdsSalesOpportunityRow>((da, a) => {
+    let q = table("marketing_opportunities").select("id, contact_id, status, value").eq("company_id", companyId)
+      .is("deleted_at", null).in("contact_id", lotto);
+    if (toDate) q = q.lte("created_at", toDate)
+      .or(`status.not.in.(won,closed_won,vinto),and(won_at.gte.${fromDate},won_at.lte.${toDate})`);
+    return q.order("id").range(da, a);
+  }));
 }
 
-async function fetchCosts(companyId: string, fromDate: string): Promise<AdsSalesCostRow[]> {
-  try {
-    const { data, error } = await table("campaign_costs")
-      .select("source, campaign_name, spend_amount")
-      .eq("company_id", companyId)
-      .gte("date", fromDate.slice(0, 10))
-      .limit(2000);
-    if (error) throw error;
-    return (data ?? []) as AdsSalesCostRow[];
-  } catch {
-    return [];
-  }
+function fetchCosts(companyId: string, fromDate: string, toDate?: string) {
+  return leggiReport<AdsSalesCostRow>((da, a) => {
+    let q = table("campaign_costs").select("source, campaign_name, spend_amount").eq("company_id", companyId)
+      .gte("date", giornoLocale(fromDate));
+    if (toDate) q = q.lte("date", giornoLocale(toDate));
+    return q.order("id").range(da, a);
+  });
 }
 
 function isSchemaFallbackError(err: unknown) {

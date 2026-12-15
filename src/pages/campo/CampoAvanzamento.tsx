@@ -355,7 +355,7 @@ export default function CampoAvanzamento() {
           <div className="mt-2 rounded-2xl border bg-background p-3">
             <div className="flex flex-wrap items-baseline justify-between gap-x-2">
               <p className="text-2xl font-black tabular-nums">{Math.round((fatte / totali) * 100)}%</p>
-              <p className="text-[13px] font-semibold text-muted-foreground">{t("{fatte} di {totali} fasi finite", { fatte, totali })}</p>
+              <p className="text-[13px] font-semibold text-muted-foreground">{t("{fatte} di {totali} fasi finite", { fatte, totali })}{gruppi.length > 1 && <span className="block">{t("Totale su {n} cantieri", { n: gruppi.length })}</span>}</p>
             </div>
             <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-muted">
               <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${Math.round((fatte / totali) * 100)}%` }} />

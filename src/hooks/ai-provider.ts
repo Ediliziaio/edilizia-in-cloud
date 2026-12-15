@@ -1,3 +1,5 @@
+import {periodoOperazioniAI} from "@/lib/agentMeasures";
+import {leggiReport} from "@/lib/reporting/reportRows";
 // MP05-FIX — Hook AI provider refactored.
 // RIMOSSI: useAiModelConfig, useUpdateAiModelConfig, useAiUsageStats (azienda
 //   non sceglie modello né vede costi reali — F1-F3).
@@ -113,21 +115,16 @@ export function useCompanyAiSpendStats({ days = 30 }: { days?: number } = {}) {
     enabled: !!companyId,
     refetchInterval: 60_000,
     queryFn: async () => {
-      const since = new Date();
-      since.setDate(since.getDate() - days);
-      const sinceDay = since.toISOString().substring(0, 10);
-
-      const { data, error } = await supabase
+      const ora=new Date();
+      const {inizio,fine}=periodoOperazioniAI(ora,days);
+      const storico=await leggiReport<CompanyAiSpendRow>((da,a)=>supabase
         .from("v_company_ai_spend")
         .select("day, task_kind, n_calls, total_spent_eur, total_tokens")
         .eq("company_id", companyId!)
-        .gte("day", sinceDay)
-        .order("day", { ascending: false });
+        .gte("day",periodoOperazioniAI(ora,days*2).inizio).lte("day",fine)
+        .order("day",{ascending:false}).order("task_kind").range(da,a));
 
-      if (error) throw error;
-
-      const rows = (data ?? []) as CompanyAiSpendRow[];
-
+      const rows=storico.filter(r=>r.day>=inizio);
       const total_spent_eur = rows.reduce(
         (s, r) => s + Number(r.total_spent_eur ?? 0),
         0,
@@ -149,7 +146,7 @@ export function useCompanyAiSpendStats({ days = 30 }: { days?: number } = {}) {
       return {
         total_spent_eur,
         total_calls,
-        rows,
+        rows,storico,fine,
         by_task: Array.from(byTask.entries())
           .map(([task_kind, v]) => ({ task_kind, ...v }))
           .sort((a, b) => b.total_spent_eur - a.total_spent_eur),

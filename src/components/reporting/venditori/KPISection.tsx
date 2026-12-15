@@ -56,14 +56,14 @@ export function KPISection({ kpi, isLoading, precedente, etichettaPrecedente }: 
     {
       title: t("Show-Up Rate"),
       value: tassoTesto(kpi?.tasso_show_up),
-      subtitle: t("{effettuati} effettuati, {noShow} no-show su {fissati} fissati", { effettuati, noShow, fissati }),
+      subtitle: t("{effettuati} presenti su {esiti} con esito · {altri} futuri o senza esito", { effettuati, esiti: effettuati + noShow, altri: Math.max(0, fissati - effettuati - noShow) }),
       icon: Users,
       colorKey: colore("tasso_show_up", kpi?.tasso_show_up),
       benchmark: fissati > 0 ? t(">70% ottimo · conta solo gli appuntamenti con un esito") : t("Nessun appuntamento nel periodo"),
       variazione: variazionePunti(kpi?.tasso_show_up, p?.tasso_show_up),
     },
     {
-      title: t("Fatturato Generato"),
+      title: t("Valore trattative vinte"),
       // 15/11/2026: senza vendite vinte «—», come il tasso di chiusura accanto (0,00 € sembrava un dato).
       value: (kpi?.opp_vinte ?? 0) > 0 ? formatCurrency(kpi?.fatturato_generato ?? 0) : "—",
       // Non è il «Ricavo firmato» di Sales OS, che conta i preventivi firmati.

@@ -55,6 +55,7 @@ export interface AdsSalesReportRow {
   campaignName: string;
   sourceLabel: string;
   metrics: AdsAttributionMetrics;
+  leadIds?: string[];
 }
 
 interface BuildInput {
@@ -96,10 +97,12 @@ export function buildAdsSalesReportRows(input: BuildInput): AdsSalesReportRow[] 
     const spendCents = Math.round(Number(cost.spend_amount ?? 0) * 100);
     if (spendCents <= 0) continue;
 
-    const costTerms = [cost.campaign_name, cost.source].map(normalizeLookup).filter(Boolean);
-    const existing = Array.from(rows.values()).find(
-      (row) => row.platform === platform && termsOverlap(Array.from(row.terms), costTerms),
-    );
+    // Un nome generico della piattaforma non identifica una campagna.
+    const name=normalizeLookup(cost.campaign_name);
+    const costTerms = name ? [name] : [];
+    const matches=Array.from(rows.values()).filter(row=>row.platform===platform && !!name &&
+      (row.campaignKey===name || normalizeLookup(row.campaignName)===name));
+    const existing=matches.length===1 ? matches[0] : undefined;
 
     if (existing) {
       existing.spendCents += spendCents;
@@ -110,7 +113,7 @@ export function buildAdsSalesReportRows(input: BuildInput): AdsSalesReportRow[] 
     const fallbackName =
       cleanLabel(cost.campaign_name) || (platform === "meta" ? "Meta Ads senza campagna" : "Google Ads senza campagna");
     const row = ensureRow(rows, platform, {
-      key: normalizeLookup(fallbackName),
+      key: "costo-"+normalizeLookup(fallbackName),
       name: fallbackName,
       sourceLabel: cleanLabel(cost.source) || platformLabel(platform),
       terms: costTerms.length ? costTerms : [normalizeLookup(fallbackName)],
@@ -130,6 +133,7 @@ export function buildAdsSalesReportRows(input: BuildInput): AdsSalesReportRow[] 
 
       return {
         id: `${row.platform}:${row.campaignKey}`,
+        leadIds: contactIds,
         platform: row.platform,
         campaignKey: row.campaignKey,
         campaignName: row.campaignName,
@@ -279,12 +283,6 @@ function groupByContact<T extends { contact_id?: string | null }>(rows: T[]) {
     grouped.set(row.contact_id, list);
   }
   return grouped;
-}
-
-function termsOverlap(a: string[], b: string[]) {
-  return a.some((left) =>
-    b.some((right) => left.length >= 3 && right.length >= 3 && (left.includes(right) || right.includes(left))),
-  );
 }
 
 function providerMatches(platform: AdsSalesPlatform, provider: AdsSalesProviderFilter) {

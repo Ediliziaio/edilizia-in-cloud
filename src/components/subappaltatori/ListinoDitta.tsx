@@ -8,7 +8,7 @@
  * e i contratti già fatti non cambiano.
  * Si vede solo col permesso sui costi; si modifica col permesso sul listino.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { FileUp, History, Loader2, Plus, Search } from "lucide-react";
@@ -54,11 +54,11 @@ const unitaBreve = (u: string) => (u === "a_corpo" ? "a corpo" : u);
 /** «38,00», «14,5550»: due decimali almeno, senza punto delle migliaia (la casella si riscrive). */
 const prezzoInCasella = (n: number) => Number(n).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 4, useGrouping: false });
 
-export function ListinoDitta({ companyId, anagraficaId, nomeDitta, consultazione = false }: { companyId: string; anagraficaId: string; nomeDitta: string; consultazione?: boolean }) {
-  return <EditorDitta key={companyId + "/" + anagraficaId} {...{ companyId, anagraficaId, nomeDitta, consultazione }} />;
+export function ListinoDitta({ companyId, anagraficaId, nomeDitta, consultazione = false, onPendenti }: { onPendenti?:(valore:boolean)=>void; companyId: string; anagraficaId: string; nomeDitta: string; consultazione?: boolean }) {
+  return <EditorDitta key={companyId + "/" + anagraficaId} {...{ companyId, anagraficaId, nomeDitta, consultazione, onPendenti }} />;
 }
 
-function EditorDitta({ companyId, anagraficaId, nomeDitta, consultazione }: Parameters<typeof ListinoDitta>[0]) {
+function EditorDitta({ companyId, anagraficaId, nomeDitta, consultazione, onPendenti }: Parameters<typeof ListinoDitta>[0]) {
   const tr = useT();
   const { canViewCosts, canEditSettingsPricing, solaLettura } = usePermissions();
   const puoScrivere = !consultazione && canViewCosts && canEditSettingsPricing && !solaLettura;
@@ -99,6 +99,14 @@ function EditorDitta({ companyId, anagraficaId, nomeDitta, consultazione }: Para
   const [daCosto, setDaCosto] = useState(false);
   const [base, setBase] = useState<PrezzoDitta[] | null>(null);
   const [modifiche, setModifiche] = useState<Record<string, string>>({});
+  const pendenti=Object.keys(modifiche).length>0;
+  useEffect(()=>{
+    onPendenti?.(pendenti);
+    if(!pendenti)return;
+    const avvisa=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=""};
+    window.addEventListener("beforeunload",avvisa);
+    return ()=>{window.removeEventListener("beforeunload",avvisa);onPendenti?.(false)};
+  },[pendenti,onPendenti]);
   const [validoDal, setValidoDal] = useState(oggi);
   const [cerca, setCerca] = useState("");
   const [soloConPrezzo, setSoloConPrezzo] = useState(consultazione);
@@ -164,7 +172,7 @@ function EditorDitta({ companyId, anagraficaId, nomeDitta, consultazione }: Para
           <>
             <Button size="sm" variant="outline" disabled={Object.keys(modifiche).length > 0} title={Object.keys(modifiche).length ? tr("Salva prima le modifiche a mano") : undefined}
               onClick={() => setCaricaFile(true)}><FileUp className="mr-1 h-4 w-4" />{tr("Carica listino")}</Button>
-            <Button size="sm" variant="outline" onClick={() => setVoceNuova(true)}><Plus className="mr-1 h-4 w-4" />{tr("Voce sua")}</Button>
+            <Button size="sm" variant="outline" onClick={() => setVoceNuova(true)}><Plus className="mr-1 h-4 w-4" />{tr("Aggiungi lavorazione")}</Button>
           </>
         )}
       </div>

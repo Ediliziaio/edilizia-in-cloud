@@ -134,6 +134,22 @@ describe('Pagamento contestuale di una spesa',()=>{
     expect(fake.rpc).toHaveBeenCalledWith('registra_pagamento_costo_con_conto',expect.objectContaining({p_metodo:'bonifico',p_conto_liquidita:'bank',p_conto_banca:null}));
     expect(fake.rpc).toHaveBeenCalledWith('registra_pagamento_costo_con_conto',expect.objectContaining({p_metodo:'contanti',p_conto_liquidita:'cash',p_conto_banca:null}));
   });
+  it('blocca quote non valide o superiori al residuo SAL anche con disponibilità maggiore',async()=>{
+    fake.rpc.mockImplementation(async()=>({error:null,data:{documenti:[],pagamenti:[{id:'payment',data:'2026-10-01',disponibile:100}]}}));
+    const sal={id:'sal',numero_sal:1,importo_netto:950,ritenuta_importo:50,pagato_registrato:910} as SALSubappaltatore;
+    render(<QueryClientProvider client={new QueryClient()}><SalPaymentDialog sal={sal} onClose={vi.fn()} onSaved={vi.fn()}/></QueryClientProvider>);
+    const button=await screen.findByRole('button',{name:'Collega pagamento'});
+    const input=screen.getByLabelText('Importo da attribuire al SAL');
+    expect(input).toHaveValue('40');
+    for(const value of ['40,01','0','12abc']){
+      fireEvent.change(input,{target:{value}});
+      expect(button).toBeDisabled();
+      expect(screen.getByRole('alert')).toBeVisible();
+    }
+    fireEvent.change(input,{target:{value:'12,50'}});
+    expect(button).toBeEnabled();
+    expect(screen.getByText('27,50 €')).toBeVisible();
+  });
   it('nel SAL propone il pagamento esistente e precompila la sola quota disponibile',async()=>{
     fake.rpc.mockImplementation(async(name:string)=>({error:null,data:name==='pagamenti_sal_candidati'?{documenti:[{id:'cost',numero:'F1'}],pagamenti:[{id:'payment',data:'2026-10-01',disponibile:100,riferimento:'CRO DEMO'}]}:{}}));
     const saved=vi.fn();const client=new QueryClient({defaultOptions:{queries:{retry:false}}});

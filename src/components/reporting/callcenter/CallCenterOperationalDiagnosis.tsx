@@ -87,6 +87,7 @@ export function CallCenterOperationalDiagnosis({
     );
   }
 
+  if (!kpi?.lead_assegnati) return <p className="rounded-lg bg-muted p-3 text-sm">{t("Valutazione non disponibile. Nessun lead assegnato nel periodo.")}</p>;
   const diagnosis = buildCallCenterOperationalDiagnosis(kpi);
   const healthStyle = SEVERITY_STYLES[diagnosis.healthSeverity];
 

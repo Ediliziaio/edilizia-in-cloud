@@ -2,11 +2,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { leggiPagineDrive } from "@/lib/leggiPagineDrive";
 
 /** Keep the database cursor verbatim: timestamps can contain sub-millisecond precision. */
-export function leggiAllegatiDrive(companyId: string, completa: boolean, signal: AbortSignal) {
-  let ultima: { id: string; created_at: string } | undefined;
-  return leggiPagineDrive(async () => {
+export function leggiAllegatiDrive(companyId: string, completa: boolean, signal: AbortSignal, dopo?: {id:string;created_at:string}) {
+  let ultima = dopo;
+  const limite = dopo ? 500 : 80;
+  return leggiPagineDrive(async (da,a) => {
     const risposta = await supabase.rpc("drive_allegati_commesse_pagina", {
-      p_company_id: companyId, p_limit: 80,
+      p_company_id: companyId, p_limit: a-da+1,
       p_prima_data: ultima?.created_at ?? null, p_dopo_id: ultima?.id ?? null,
     }).abortSignal(signal);
     const fine = risposta.data?.at(-1);
@@ -17,5 +18,5 @@ export function leggiAllegatiDrive(companyId: string, completa: boolean, signal:
       ultima = { id: fine.id, created_at: fine.created_at };
     }
     return risposta;
-  }, 80, completa, signal);
+  }, limite, completa, signal);
 }

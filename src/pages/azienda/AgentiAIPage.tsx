@@ -1,6 +1,7 @@
+import { CentroProve } from "@/components/agenti/CentroProve";
 import { FishOnboardingWizard } from "@/components/agenti/FishOnboardingWizard";
 import { Link, Navigate, useSearchParams, useLocation, useNavigate } from "react-router-dom";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import {
@@ -12,6 +13,7 @@ import {
   CreditCard,
   History,
   BarChart2,
+  FlaskConical,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { centralinoHistoryFilters, centralinoHistoryHref } from "@/lib/centralinoNavigation";
@@ -34,7 +36,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 
-type MainTab = "agenti" | "knowledge" | "telefonia" | "conversazioni" | "chat" | "campagne" | "statistiche" | "crediti";
+type MainTab = "agenti" | "knowledge" | "telefonia" | "conversazioni" | "chat" | "simulazioni" | "campagne" | "statistiche" | "crediti";
 
 // MP-CLEANUP: tab "whatsapp" rimossa da AgentiAIPage.
 // L'hub WhatsApp è unico su /azienda/whatsapp (link sidebar "WhatsApp").
@@ -50,6 +52,7 @@ const ALL_TABS: { key: MainTab; label: string; labelBreve?: string; icon: typeof
   { key: "conversazioni", label: "Chiamate", icon: History },
   { key: "chat", label: "Chat", icon: MessageSquare },
   { key: "campagne", label: "Campagne", icon: Megaphone },
+  { key: "simulazioni",label:"Simulazioni",icon:FlaskConical },
   { key: "statistiche", label: "Statistiche", icon: BarChart2 },
   // Crediti & Utilizzo: il SuperAdmin paga l'intera piattaforma, non ha
   // senso mostrargli un tracker di crediti/ricariche come se fosse un
@@ -59,7 +62,7 @@ const ALL_TABS: { key: MainTab; label: string; labelBreve?: string; icon: typeof
 
 // Telefono: gli agenti si guardano (elenco, chiamate, chat); knowledge base,
 // telefonia, campagne, statistiche e crediti si impostano da computer o tablet.
-const TAB_TELEFONO: MainTab[] = ["agenti", "conversazioni", "chat"];
+const TAB_TELEFONO: MainTab[] = ["agenti", "conversazioni", "chat", "statistiche", "crediti"];
 
 export default function AgentiAIPage() {
   const tr = useT();
@@ -95,6 +98,7 @@ export default function AgentiAIPage() {
     },
   });
 
+  const [periodo,cambiaPeriodo]=useState(30);
   const handleTabChange = (value: string) => {
     setSearchParams({ tab: value }, { replace: true });
   };
@@ -139,6 +143,7 @@ export default function AgentiAIPage() {
               .map(({ key, label, labelBreve, icon }) => ({ id: key, label: tr(label), shortLabel: labelBreve ? tr(labelBreve) : undefined, icon }))} />
         </div>
 
+        {isMobile && rawTab && TABS.some(x=>x.key===rawTab) && !TAB_TELEFONO.includes(rawTab) && <p role="status" className="mb-3 rounded-lg bg-orange-50 p-3 text-sm text-orange-900">{tr("Questa sezione si configura da computer o tablet. Qui puoi consultare agenti, chat, statistiche e crediti.")}</p>}
         {/* Stats bar — only on Agenti tab */}
         {activeTab === "agenti" && (
           statsError ? <div role="alert" className="mb-3 rounded-lg border border-amber-200 p-3 text-sm">
@@ -164,16 +169,16 @@ export default function AgentiAIPage() {
 
         {/* Tab content */}
         <TabsContent value="agenti" className="mt-0">
-          <AgentiTab />
+          <AgentiTab key={companyId} />
         </TabsContent>
 
         {/* Contenuti delle schede senza p-6 da 768 (margine doppio col layout). */}
         <TabsContent value="knowledge" className="mt-0 pt-1">
-          <KnowledgeBaseTab />
+          <KnowledgeBaseTab key={companyId} />
         </TabsContent>
 
         <TabsContent value="telefonia" className="mt-0 pt-1">
-          <TelephonyTab />
+          <TelephonyTab key={companyId} />
         </TabsContent>
 
         {isAdminContext && <TabsContent value="conversazioni" className="mt-0 pt-1 max-md:py-3">
@@ -181,21 +186,22 @@ export default function AgentiAIPage() {
         </TabsContent>}
 
         <TabsContent value="chat" className="mt-0 pt-1 max-md:py-3">
-          <ChatConversazioniTab />
+          <ChatConversazioniTab key={companyId} />
         </TabsContent>
 
         <TabsContent value="campagne" className="mt-0 pt-1">
-          <CampagneTab />
+          <CampagneTab key={companyId} />
         </TabsContent>
 
         {/* MP-CLEANUP: rimossa tab whatsapp. Hub unico in /azienda/whatsapp. */}
 
+        <TabsContent value="simulazioni" className="mt-0 pt-1"><CentroProve key={companyId}/></TabsContent>
         <TabsContent value="statistiche" className="mt-0 pt-1">
-          <StatisticheTab />
+          <StatisticheTab key={companyId} periodo={periodo} cambiaPeriodo={cambiaPeriodo} apriCrediti={isAdminContext?undefined:()=>handleTabChange("crediti")} />
         </TabsContent>
 
         <TabsContent value="crediti" className="mt-0 pt-1">
-          <CreditiTab />
+          <CreditiTab key={companyId} days={periodo} periodo={cambiaPeriodo} />
         </TabsContent>
       </Tabs>
     </div>

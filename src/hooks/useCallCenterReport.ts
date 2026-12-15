@@ -1,10 +1,11 @@
+import { format } from "date-fns";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePeriodoDate, type PeriodoVendor } from "@/hooks/useVendorReport";
 
 function fmtDate(d: Date) {
-  return d.toISOString().slice(0, 10);
+  return format(d, "yyyy-MM-dd");
 }
 
 export interface CallCenterKPI {
@@ -66,7 +67,7 @@ export function useCallCenterKPI(periodo: PeriodoVendor, operatoreId?: string) {
   const companyId = useEffectiveCompanyId();
   const { inizio, fine } = usePeriodoDate(periodo);
   return useQuery({
-    queryKey: ["callcenter-kpi", companyId, periodo, operatoreId],
+    queryKey: ["callcenter-kpi", companyId, periodo, fmtDate(inizio), fmtDate(fine), operatoreId],
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_callcenter_kpi_per_operatore" as any, {
         p_company_id: companyId,
@@ -106,7 +107,7 @@ export function useSpeedToLeadDistribuzione(periodo: PeriodoVendor, operatoreId?
   const companyId = useEffectiveCompanyId();
   const { inizio, fine } = usePeriodoDate(periodo);
   return useQuery({
-    queryKey: ["speed-distribuzione", companyId, periodo, operatoreId],
+    queryKey: ["speed-distribuzione", companyId, periodo, fmtDate(inizio), fmtDate(fine), operatoreId],
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_callcenter_speed_to_lead_distribuzione" as any, {
         p_company_id: companyId,
@@ -126,7 +127,7 @@ export function useTrendGiornaliero(periodo: PeriodoVendor, operatoreId?: string
   const companyId = useEffectiveCompanyId();
   const { inizio, fine } = usePeriodoDate(periodo);
   return useQuery({
-    queryKey: ["callcenter-trend-giornaliero", companyId, periodo, operatoreId],
+    queryKey: ["callcenter-trend-giornaliero", companyId, periodo, fmtDate(inizio), fmtDate(fine), operatoreId],
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_callcenter_trend_giornaliero" as any, {
         p_company_id: companyId,
@@ -146,7 +147,7 @@ export function useFonteLeadPerformance(periodo: PeriodoVendor, enabled = true) 
   const companyId = useEffectiveCompanyId();
   const { inizio, fine } = usePeriodoDate(periodo);
   return useQuery({
-    queryKey: ["fonte-lead-perf", companyId, periodo],
+    queryKey: ["fonte-lead-perf", companyId, periodo, fmtDate(inizio), fmtDate(fine)],
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_callcenter_fonte_lead_performance" as any, {
         p_company_id: companyId,
@@ -184,7 +185,7 @@ export function useCallCenterLeadHandling(periodo: PeriodoVendor, operatoreId?: 
   const companyId = useEffectiveCompanyId();
   const { inizio, fine } = usePeriodoDate(periodo);
   return useQuery({
-    queryKey: ["callcenter-lead-handling", companyId, periodo, operatoreId],
+    queryKey: ["callcenter-lead-handling", companyId, periodo, fmtDate(inizio), fmtDate(fine), operatoreId],
     queryFn: async (): Promise<LeadHandling | null> => {
       const { data, error } = await supabase.rpc("get_callcenter_lead_handling" as any, {
         p_company_id: companyId,

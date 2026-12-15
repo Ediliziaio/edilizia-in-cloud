@@ -28,6 +28,9 @@ import {
   Receipt,
   ArrowLeft,
   ListChecks,
+  Users,
+  ClipboardList,
+  Wrench,
   Package,
   Truck,
   ShoppingBag,
@@ -162,6 +165,10 @@ export default function CampoLayout() {
     { title: "Chat", url: "/campo/chat", icon: MessageSquare, badge: unreadCount },
     // Era "SAL" (importi/ritenute): in cantiere serve segnare le fasi fatte.
     { title: "Avanzamento", url: "/campo/avanzamento", icon: ListChecks },
+    { title: "Contratto e pagamenti", url: "/campo/contratti", icon: Wallet },
+    { title: "Ordini dall'impresa", url: "/campo/ordini-servizio", icon: ClipboardList },
+    { title: "I miei operai", url: "/campo/operai-ditta", icon: Users },
+    { title: "Interventi", url: "/campo/interventi", icon: Wrench },
     { title: "Documenti", url: "/campo/documenti", icon: FileText },
     { title: "Segnala", url: "/campo/ticket/nuovo", icon: Ticket },
     // Infortuni, quasi-incidenti e pericoli: registro sicurezza, non ticket (23/11/2026).

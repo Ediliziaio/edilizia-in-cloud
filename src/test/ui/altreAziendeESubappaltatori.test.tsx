@@ -55,6 +55,10 @@ vi.mock("@/integrations/supabase/client", () => {
   };
   return {
     supabase: {
+      auth: { resetPasswordForEmail: async (email:string) => {
+        stato.chiamateAccessi.push({link:email});
+        return {error:null};
+      }},
       from: (tabella: string) => catena(tabella),
       functions: {
         invoke: async (_nome: string, opzioni: { body: Record<string, unknown> }) => {
@@ -212,7 +216,7 @@ describe("Subappaltatori: account app cantiere", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Togli l'accesso all'app cantiere a Edil Rossi Srl" }));
     const finestra = await screen.findByRole("alertdialog");
     expect(within(finestra).getByText("Togliere l'accesso all'app cantiere a Edil Rossi Srl?")).toBeVisible();
-    expect(within(finestra).getByText("Non potrà più entrare finché non lo ricolleghi.")).toBeVisible();
+    expect(within(finestra).getByText("La ditta verrà scollegata. L’account personale e gli eventuali altri accessi restano attivi.")).toBeVisible();
     expect(stato.aggiornamenti).toHaveLength(0);
     fireEvent.click(within(finestra).getByRole("button", { name: "Togli l'accesso" }));
     await waitFor(() => expect(stato.aggiornamenti).toHaveLength(1));
@@ -276,4 +280,27 @@ describe("Subappaltatori: account app cantiere", () => {
       "/azienda/impostazioni/calendari-lavori?tab=squadre",
     );
   });
+});
+
+it("invita solo dopo conferma, per la ditta esatta e senza password via email", async () => {
+  stato.subappaltatori = [{...IMPRESA_SENZA_ACCESSO,is_active:true,user_email:"posa@example.test"}];
+  stato.rispostaAzione={data:{success:true,user_id:"u42"},error:null};
+  dentro(<SubappaltatoriTab />);
+  fireEvent.click(await screen.findByRole("button",{name:"Invita nell’app"}));
+  const finestra=await screen.findByRole("alertdialog");
+  expect(finestra).toHaveTextContent("posa@example.test");
+  expect(stato.chiamateAccessi).toHaveLength(0);
+  fireEvent.click(within(finestra).getByRole("button",{name:"Invita nell’app"}));
+  await waitFor(()=>expect(stato.chiamateAccessi).toHaveLength(2));
+  expect(stato.chiamateAccessi[0]).toMatchObject({ditta_id:"sub2",role_type:"subcontractor",company_id:"c1",inviaBenvenuto:false,permissions:{only_assigned:true,can_view_order_amounts:false}});
+  expect(stato.chiamateAccessi[1]).toEqual({link:"posa@example.test"});
+});
+
+it("non manda il link se la creazione non è confermata", async () => {
+  stato.subappaltatori=[{...IMPRESA_SENZA_ACCESSO,is_active:true,user_email:"posa@example.test"}];
+  dentro(<SubappaltatoriTab />);
+  fireEvent.click(await screen.findByRole("button",{name:"Invita nell’app"}));
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button",{name:"Invita nell’app"}));
+  await waitFor(()=>expect(stato.toasts.some(t=>t.tipo==="errore")).toBe(true));
+  expect(stato.chiamateAccessi).toHaveLength(1);
 });

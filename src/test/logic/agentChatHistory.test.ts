@@ -39,3 +39,23 @@ describe("integrated tenant-scoped chat history",()=>{
   expect(client.calls).toHaveLength(0);
  });
 });
+
+it("filtra la pagina sul server prima di restituire lo storico dell’agente", async()=>{
+ const rpc=vi.fn().mockResolvedValue({data:Array.from({length:51},(_,id)=>({id})),error:null});
+ const profile={select:()=>profile,eq:()=>profile,maybeSingle:async()=>({data:{nome:"Assistenza"}})};
+ const risultato=await agentChatHistory({rpc,from:()=>profile},company,"chat_sessions",{agent_id:session,source:"agente",search:"chiusa",page:1});
+ expect(risultato.sessions).toHaveLength(50);
+ expect(risultato.has_more).toBe(true);
+ expect(rpc).toHaveBeenCalledWith("agent_session_search",{p_agent:session,p_company:company,p_page:1,p_status:"tutti",p_term:"chiusa"});
+});
+it("non apre conversazioni del sito nel dettaglio di un agente",async()=>{
+ const client=db();
+ await expect(agentChatHistory(client,company,"chat_sessions",{source:"sito",agent_id:session})).rejects.toThrow();
+ expect(client.rpc).not.toHaveBeenCalled();
+});
+it("verifica la titolarità della chat anche caricando i messaggi",async()=>{
+ const client=db(null);
+ await expect(agentChatHistory(client,company,"chat_messages",{source:"agente",agent_id:session,session_id:session})).rejects.toThrow();
+ expect(client.calls[0].steps).toContainEqual(["eq","agent_id",session]);
+ expect(client.calls).toHaveLength(1);
+});

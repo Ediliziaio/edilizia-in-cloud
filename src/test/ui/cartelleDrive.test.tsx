@@ -1,3 +1,4 @@
+import "@testing-library/jest-dom/vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -171,4 +172,22 @@ it("carica i documenti commessa con la pagina autorizzata e conserva il codice d
   expect(scritture.rpc).toContainEqual({ nome: "drive_allegati_commesse_pagina", args: {
     p_company_id: "demo", p_prima_data: null, p_dopo_id: null, p_limit: 80,
   } });
+});
+
+it("filtra per formato nella cartella e passa da elenco a galleria",async()=>{
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
+    <ContenutiMultimediali />
+  </QueryClientProvider></MemoryRouter>);
+  await screen.findByText("3 risultati");
+  fireEvent.change(screen.getByLabelText("Formato file"),{target:{value:"PDF"}});
+  await screen.findByText("2 risultati");
+  fireEvent.click(screen.getByRole("button",{name:"Galleria"}));
+  expect(screen.getByRole("button",{name:"Galleria"})).toHaveAttribute("aria-pressed","true");
+  fireEvent.change(screen.getByLabelText("Ordina file"),{target:{value:"nome"}});
+  fireEvent.click(screen.getByRole("button",{name:/^Verbali/}));
+  await screen.findByText("1 risultato");
+  fireEvent.change(screen.getByLabelText("Formato file"),{target:{value:"Immagini"}});
+  fireEvent.click(screen.getByRole("button",{name:"Pulisci filtri e ricerca"}));
+  await screen.findByText("1 risultato");
+  expect(screen.getByLabelText("Formato file")).toHaveValue("");
 });

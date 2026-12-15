@@ -1,4 +1,4 @@
-function trascrivi(pixels: ImageData, signal: AbortSignal) {
+export function trascrivi(pixels: ImageData, signal: AbortSignal) {
   return new Promise<string>((resolve, reject) => {
     const worker = new Worker(
       new URL("./letturaPagina.worker.ts", import.meta.url),

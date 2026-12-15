@@ -1,3 +1,4 @@
+import { PromemoriaDitta } from "@/components/subappaltatori/ScambiDitta";
 /**
  * Home dell'area campo — dashboard stile AttivitaStaff.
  * Timbratura integrata, cantieri assegnati, attività e accesso rapido.
@@ -103,6 +104,7 @@ interface CampoAiTask {
 }
 
 export default function CampoHome() {
+  const navigate = useNavigate();
   const { profile, user, effectiveCompany } = useAuth();
   const { t, lingua } = useLinguaCampo();
   const { isOperaio, isSubappaltatore, isTecnico } = useIsCampo();
@@ -184,6 +186,7 @@ export default function CampoHome() {
       {isOperaio && sera && (isCaposquadra || isCapocantiere) && <FineGiornataCaposquadra timbra={timbraApp.timbra} />}
       {isOperaio && sera && <RapportiniDaCompilareOggi />}
 
+      {isSubappaltatore && azienda && <PromemoriaDitta companyId={azienda} apri={()=>navigate("/campo/documenti")}/>}
       {/* Gli interventi brevi di oggi (manutenzioni, assistenze), in ordine di orario: prima dei cantieri lunghi. */}
       {(isOperaio || isSubappaltatore) && <InterventiDelGiorno giorno={giornoRoma(new Date().toISOString())} />}
 

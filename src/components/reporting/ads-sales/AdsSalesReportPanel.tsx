@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { quoteMarginCents, type CommercialQuoteRow } from "@/lib/reporting/commercialPerformanceReport";
+import type { FinestraAds } from "@/lib/reporting/reportRows";
 import {
   AlertTriangle,
   CalendarCheck,
@@ -25,21 +28,26 @@ const PROVIDER_LABEL: Record<AdsSalesProviderFilter, string> = {
 
 export function AdsSalesReportPanel({
   provider = "all",
-  daysBack = 180,
-  compact = false,
+  daysBack = 180, finestra,
+  compact = false, offerte,
   className,
 }: {
   provider?: AdsSalesProviderFilter;
-  daysBack?: number;
-  compact?: boolean;
+  daysBack?: number; finestra?: FinestraAds;
+  compact?: boolean; offerte?: CommercialQuoteRow[];
   className?: string;
 }) {
   const t = useT();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
-  const { rows, totals, isLoading, error } = useAdsSalesReport({ companyId, provider, daysBack });
-  const visibleRows = compact ? rows.slice(0, 6) : rows;
+  const { rows, totals, isLoading, error, refetch } = useAdsSalesReport({ companyId, provider, daysBack, finestra });
+  const [tutte,espandi]=useState(false);
+  const visibleRows = compact && !tutte ? rows.slice(0, 6) : rows;
 
+  if (error) return <div role="alert" className="flex items-center gap-2 rounded-lg border p-3 text-sm">
+    <AlertTriangle className="size-4" /> {t("Dati delle campagne non disponibili")}
+    <button className="underline" onClick={() => void refetch()}>{t("Riprova")}</button>
+  </div>;
   return (
     <Card className={cn("border-emerald-100 bg-emerald-50/20", className)}>
       <CardHeader className="pb-3">
@@ -49,22 +57,17 @@ export function AdsSalesReportPanel({
               <Trophy className="h-5 w-5 text-emerald-600" />
               {t("CRM e vendite attribuite")}
             </CardTitle>
-            <CardDescription>{t("Fatturato generato, appuntamenti e vendite ricondotti alle campagne {piattaforma}.", { piattaforma: PROVIDER_LABEL[provider] })}</CardDescription>
+            <CardDescription>{t("Valore opportunità vinte, appuntamenti e vendite ricondotti alle campagne {piattaforma}.", { piattaforma: PROVIDER_LABEL[provider] })}</CardDescription>
           </div>
-          <Badge variant="outline" className="w-fit border-emerald-200 bg-white text-emerald-700">{t("Ultimi {daysBack} giorni", { daysBack })}</Badge>
+          <Badge variant="outline" className="w-fit border-emerald-200 bg-white text-emerald-700">{finestra ? [finestra.da, finestra.a].map(d => new Date(d).toLocaleDateString("it-IT")).join(" – ") : t("Ultimi {daysBack} giorni", { daysBack })}</Badge>
         </div>
       </CardHeader>
 
       <CardContent className="space-y-4">
-        {error && (
-          <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-            <AlertTriangle className="h-4 w-4" />
-            {t("Dati CRM parziali: {errore}", { errore: String(error) })}
-          </div>
-        )}
+
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricTile icon={Euro} label={t("Fatturato generato")} value={formatMoney(totals.revenueCents)} loading={isLoading} />
+          <MetricTile icon={Euro} label={t("Valore opportunità vinte")} value={formatMoney(totals.revenueCents)} loading={isLoading} />
           <MetricTile icon={Trophy} label={t("Vendite vinte")} value={String(totals.won)} loading={isLoading} />
           <MetricTile icon={CalendarCheck} label={t("Costo appuntamento")} value={formatCostMetric(totals.costPerAppointmentCents, totals.spendCents, totals.appointments)} loading={isLoading} />
           <MetricTile icon={Target} label={t("Costo per vendita")} value={formatCostMetric(totals.costPerSaleCents, totals.spendCents, totals.won)} loading={isLoading} />
@@ -78,6 +81,7 @@ export function AdsSalesReportPanel({
           )}
         </div>
 
+        {offerte && <p className="text-xs text-muted-foreground">{t("Margine stimato dei preventivi creati e firmati nel periodo dai nuovi lead, al netto della spesa registrata. N/D se mancano costi, firme o margini. Verifica le revisioni prima di confrontare le campagne.")}</p>}
         {isLoading ? (
           <div className="space-y-2">
             <Skeleton className="h-10 w-full" />
@@ -99,9 +103,10 @@ export function AdsSalesReportPanel({
                   <TableHead className="text-right">{t("App.")}</TableHead>
                   <TableHead className="text-right">{t("Vendite")}</TableHead>
                   <TableHead className="text-right">{t("Spesa")}</TableHead>
-                  <TableHead className="text-right">{t("Fatturato")}</TableHead>
+                  <TableHead className="text-right">{t("Valore vinto")}</TableHead>
                   <TableHead className="text-right">CPL</TableHead>
                   <TableHead className="text-right">{t("Costo vendita")}</TableHead>
+                  {offerte && <TableHead className="text-right">{t("Margine stimato dopo Ads")}</TableHead>}
                   <TableHead className="text-right">ROAS</TableHead>
                 </TableRow>
               </TableHeader>
@@ -118,7 +123,7 @@ export function AdsSalesReportPanel({
                     <TableCell className="text-right tabular-nums">{row.metrics.leads}</TableCell>
                     <TableCell className="text-right tabular-nums">{row.metrics.appointments}</TableCell>
                     <TableCell className="text-right tabular-nums font-medium">{row.metrics.won}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatMoney(row.metrics.spendCents)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{row.metrics.spendCents ? formatMoney(row.metrics.spendCents) : "N/D"}</TableCell>
                     <TableCell className="text-right tabular-nums font-semibold text-emerald-700">
                       {formatMoney(row.metrics.revenueCents)}
                     </TableCell>
@@ -126,11 +131,22 @@ export function AdsSalesReportPanel({
                     <TableCell className="text-right tabular-nums">
                       {formatCostMetric(row.metrics.costPerSaleCents, row.metrics.spendCents, row.metrics.won)}
                     </TableCell>
+                    {offerte && <TableCell className="text-right tabular-nums">{(()=>{
+                      const ids=new Set(row.leadIds);
+                      const firmate=offerte.filter(q=>q.contact_id && ids.has(q.contact_id) && q.signed_at && !q.refused_at &&
+                        !/^(cancelled|annullata|expired|scaduta|lost|rejected)$/.test(q.status??"") &&
+                        (!finestra || (Date.parse(q.signed_at)>=Date.parse(finestra.da) && Date.parse(q.signed_at)<=Date.parse(finestra.a))));
+                      const margini=firmate.map(quoteMarginCents);
+                      const linked=firmate.map(q=>q.opportunity_id).filter(Boolean);
+                      if(!row.metrics.spendCents || !margini.length || margini.includes(null) || new Set(linked).size!==linked.length) return "N/D";
+                      return formatMoney(margini.reduce<number>((s,m)=>s+(m??0),0)-row.metrics.spendCents);
+                    })()}</TableCell>}
                     <TableCell className="text-right tabular-nums">{formatRoas(row.metrics)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
+            {compact && rows.length>6 && <button className="p-3 text-primary underline" onClick={()=>espandi(!tutte)}>{t(tutte?"Mostra le prime sei":"Mostra tutte le campagne")} · {rows.length}</button>}
           </div>
         )}
       </CardContent>

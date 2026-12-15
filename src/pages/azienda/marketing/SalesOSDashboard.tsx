@@ -1,3 +1,5 @@
+import { previsioneMensile } from "@/lib/reporting/commercialPerformanceReport";
+import { PipelineOggi, usePipelineOggi } from "@/components/reporting/PipelineOggi";
 import React, { useEffect, useState, useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -12,8 +14,8 @@ import {
   useRecalculateAllLeadScores,
   salesOSKeys,
 } from "@/hooks/useSalesOS";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { addDays, format, startOfMonth } from "date-fns";
+import { useQueryClient } from "@tanstack/react-query";
+import { addDays, format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -274,11 +276,9 @@ function WidgetState({
 function useSlowQueryFallback(isLoading: boolean, timeoutMs = 3500) {
   const [timedOut, setTimedOut] = useState(false);
 
+  if (!isLoading && timedOut) setTimedOut(false);
   useEffect(() => {
-    if (!isLoading) {
-      setTimedOut(false);
-      return;
-    }
+    if (!isLoading) return;
 
     const timer = window.setTimeout(() => setTimedOut(true), timeoutMs);
     return () => window.clearTimeout(timer);
@@ -503,7 +503,7 @@ function SalesFocusPanel({
   const { data: velocity, isError: erroreVelocity } = useSalesVelocity(companyId, daysBack, pipelineId);
   const { data: stalled, isLoading: stalledLoading, isError: erroreFerme } = useStalledOpportunities(companyId, pipelineId);
   const { data: leads, isLoading: leadsLoading, isError: erroreLead } = useTopLeads(companyId, 1);
-  const { data: forecast, isError: erroreForecast } = useSalesForecast(companyId, 3, pipelineId);
+  const { data: forecast, isError: erroreForecast } = usePrevisioneReport(companyId,pipelineId);
   const { data: quoteRevenue, isError: errorePreventivi } = useQuoteRevenue(companyId, dateFrom, dateTo, pipelineId);
   // Un numero che non è arrivato non è uno zero: prima una lettura fallita
   // delle opportunità ferme diceva «Follow-up sotto controllo — OK».
@@ -775,26 +775,9 @@ function WeightedPipelineChart({ companyId, pipelineId }: { companyId: string; p
 
 function SalesForecastChart({ companyId, pipelineId }: { companyId: string; pipelineId?: string }) {
   const tr = useT();
-  const { data: forecast, isLoading, isError, error } = useSalesForecast(companyId, 3, pipelineId);
+  const { data: forecast, isLoading, isError, error, scadute, soloAggregato } = usePrevisioneReport(companyId,pipelineId);
   const fermo = usePreferisceMenoMovimento();
   const navigate = useNavigate();
-  // 14/11/2026: le trattative con la chiusura già passata contano nel mese in corso
-  // (Demo 2: 20 per 206.923 €). Si dice quante sono, perché gonfiano il mese.
-  const { data: scadute } = useQuery({
-    queryKey: [...salesOSKeys.all, "forecast-chiusura-passata", companyId, pipelineId ?? "tutte"],
-    enabled: !!companyId,
-    staleTime: 5 * 60 * 1000,
-    queryFn: async () => {
-      const inizioMese = format(startOfMonth(new Date()), "yyyy-MM-dd");
-      let q = supabase.from("marketing_opportunities").select("value")
-        .eq("company_id", companyId).eq("status", "open").is("deleted_at", null)
-        .lt("expected_close_date", inizioMese).limit(5000);
-      if (pipelineId) q = q.eq("pipeline_id", pipelineId);
-      const { data, error } = await q;
-      if (error) throw error;
-      return { n: (data ?? []).length, valore: (data??[]).some(r=>r.value===null)?null:(data ?? []).reduce((t,r)=>t+Number(r.value??0),0) };
-    },
-  });
 
   if (isLoading || isError || !forecast || forecast.length === 0) {
     return (
@@ -826,17 +809,18 @@ function SalesForecastChart({ companyId, pipelineId }: { companyId: string; pipe
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-3 gap-3 rounded-xl border bg-muted/30 px-3 py-2">
-        <StatGrafico etichetta={tr("Pesato 3 mesi")} valore={fmt(chartData.reduce((a, r) => a + r.Pesato, 0))} nota={tr("atteso × probabilità")} />
-        <StatGrafico etichetta={tr("Atteso 3 mesi")} valore={fmt(chartData.reduce((a, r) => a + r.Atteso, 0))} nota={tr("se chiudessero tutte")} />
+        <StatGrafico etichetta={tr("Pesato 3 mesi")} valore={chartData.some(r=>r.Pesato==null) ? "—" : fmt(chartData.reduce((a, r) => a + (r.Pesato??0), 0))} nota={tr("atteso × probabilità")} />
+        <StatGrafico etichetta={tr("Atteso 3 mesi")} valore={chartData.some(r=>r.Atteso==null) ? "—" : fmt(chartData.reduce((a, r) => a + (r.Atteso??0), 0))} nota={tr("se chiudessero tutte")} />
         <StatGrafico etichetta={tr("Opportunità")} valore={String(chartData.reduce((a, r) => a + r["N° opp"], 0))} nota={tr("con data di chiusura")} />
       </div>
+      {soloAggregato && <p className="text-xs">{tr("Previsione aggregata aziendale. Può includere chiusure scadute nel mese corrente.")}</p>}
       {!!scadute?.n && (
         <button
           type="button"
           onClick={() => navigate("/azienda/marketing/opportunita?status=open")}
           className="w-full rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-left text-xs text-amber-900 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
         >
-          {scadute.n} {scadute.n === 1 ? tr("trattativa ha") : tr("trattative hanno")} {tr("la chiusura già passata (")}{fmt(scadute.valore)}{tr("): contano in questo mese · aggiorna la data")}
+          {scadute.n} {scadute.n === 1 ? tr("trattativa ha") : tr("trattative hanno")} {tr("la chiusura già passata (")}{fmt(scadute.valore)}{tr("). Escluse dalla previsione. Aggiorna la data")}
         </button>
       )}
       <ResponsiveContainer width="100%" height={210}>
@@ -1414,9 +1398,7 @@ export default function SalesOSDashboard({ incorporata = false }: { incorporata?
   const [searchParams, setSearchParams] = useSearchParams();
   const chiaveScheda = incorporata ? "vista" : "tab";
   const queryTab = searchParams.get(chiaveScheda);
-  const [activeTab, setActiveTab] = useState<SalesOSTab>(
-    () => (isSalesOSTab(queryTab) ? queryTab : "pipeline"),
-  );
+  const activeTab = isSalesOSTab(queryTab) ? queryTab : "pipeline";
   // Con più pipeline i numeri messi insieme non dicono niente: cicli e tassi
   // di lavori diversi. Sta nell'URL come il periodo e la scheda.
   const { data: pipelines = [], isSuccess: pipelineCaricate } = usePipelines();
@@ -1433,6 +1415,7 @@ export default function SalesOSDashboard({ incorporata = false }: { incorporata?
   };
 
   // Il periodo sta nell'URL come la scheda: ricaricando non torna a «30 giorni».
+  const aperte = usePipelineOggi(companyId, pipelineId);
   const queryPeriodo = searchParams.get("periodo");
   const period: SalesOSPeriod = PERIOD_OPTIONS.some((o) => o.value === queryPeriodo)
     ? (queryPeriodo as SalesOSPeriod)
@@ -1447,9 +1430,7 @@ export default function SalesOSDashboard({ incorporata = false }: { incorporata?
 
   const range = useMemo(() => getPeriodRange(period), [period]);
 
-  useEffect(() => {
-    setActiveTab(isSalesOSTab(queryTab) ? queryTab : "pipeline");
-  }, [queryTab]);
+
 
   // Telefono: tre schede; analisi (grafico) e configurazione del punteggio restano al computer.
   const isMobile = useIsMobile();
@@ -1457,7 +1438,7 @@ export default function SalesOSDashboard({ incorporata = false }: { incorporata?
 
   const handleTabChange = (value: string) => {
     const nextTab = isSalesOSTab(value) ? value : "pipeline";
-    setActiveTab(nextTab);
+
 
     const nextParams = new URLSearchParams(searchParams);
     if (nextTab === "pipeline") {
@@ -1537,6 +1518,7 @@ export default function SalesOSDashboard({ incorporata = false }: { incorporata?
         />
       </div>
 
+      <PipelineOggi stato={aperte} />
       <SalesFocusPanel
         companyId={companyId}
         daysBack={range.daysBack}
@@ -1678,4 +1660,18 @@ export default function SalesOSDashboard({ incorporata = false }: { incorporata?
       </Tabs>
     </div>
   );
+}
+
+function usePrevisioneReport(companyId:string,pipelineId?:string){
+  const aperte=usePipelineOggi(companyId,pipelineId);
+  const base=useSalesForecast(aperte.enabled ? null : companyId,3,pipelineId);
+  const scadute=aperte.dati?.gruppi["Chiusura scaduta"]??[];
+  if(!aperte.enabled) return {data:base.data,isLoading:base.isLoading,isError:base.isError,error:base.error,scadute:null,soloAggregato:true};
+  return {
+    data:aperte.dati ? previsioneMensile(aperte.dati.tutte,new Date()) : undefined,
+    isLoading:!aperte.dati && !aperte.error,isError:aperte.error,
+    error:aperte.error ? new Error("Previsione non disponibile") : null,
+    scadute:{n:scadute.length,valore:scadute.some(r=>r.value_visible===false) ? null : scadute.reduce((s,r)=>s+r.value,0)},
+    soloAggregato:false
+  };
 }

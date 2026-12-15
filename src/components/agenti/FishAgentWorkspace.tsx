@@ -1,3 +1,4 @@
+import {GuidaSettore} from "./CentroProve";
 import { useFishAssistanceCapabilities } from "@/lib/fishAssistanceCapabilities";
 import { FishAssistanceSetup } from "./FishAssistanceSetup";
 import { FISH_ASSISTANCE_TOOLS } from "../../../shared/fish/assistance";
@@ -293,6 +294,7 @@ export function FishAgentWorkspace({
     companyId,
     form.flowId === "support_appointment",
   );
+  const [primaDelFlusso,ripristina]=useState<typeof form|null>(null);
   const [saved, setSaved] = useState(() => JSON.stringify(form));
   const [savedVoiceDraft, setSavedVoice] = useState<string | null>(null);
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
@@ -513,6 +515,7 @@ export function FishAgentWorkspace({
     },
     onSuccess: (result) => {
       setSaved(result.formSnapshot);
+      ripristina(null);
       setSavedVoice(result.voiceSnapshot);
       toast.success(
         localPreview ? t("Bozza salvata nel gestionale locale.") : t("Bozza salvata e sincronizzata. Puoi provarla dalle simulazioni."),
@@ -610,6 +613,7 @@ export function FishAgentWorkspace({
   };
 
   function applyFlow() {
+    ripristina(form);
     const flow = previewFlow;
     set("flowId", flow.id);
     setVoiceScenario(fishScenarioForFlow(flow.id));
@@ -813,6 +817,12 @@ export function FishAgentWorkspace({
                   <p className="mb-2 mt-2 text-xs text-muted-foreground">
                     {t("Obiettivi, domande e regole per passare a una persona.")}
                   </p>
+                  {primaDelFlusso && dirty && <Button variant="outline" type="button" className="mb-2" onClick={()=>{
+                    setForm(primaDelFlusso);
+                    setVoiceScenario(fishScenarioForFlow(primaDelFlusso.flowId));
+                    ripristina(null);
+                  }}>{t("Ripristina bozza precedente al cambio flusso")}</Button>}
+                  {canManage && <GuidaSettore testo={form.prompt} cambia={valore=>set("prompt",valore)}/>}
                   <Textarea
                     aria-label={t("Prompt di sistema")}
                     value={form.prompt}
@@ -1364,6 +1374,13 @@ export function FishAgentWorkspace({
             </div>
           </TabsContent>
           <TabsContent value="simulazioni" className="eic-motion-enter mt-0">
+            <details className="mb-4 rounded-xl border bg-card p-4 text-sm">
+              <summary className="cursor-pointer font-medium">{t("Prima di collegare la linea")}</summary>
+              <p className="my-2">{t("Inizia dall’anteprima locale. La simulazione AI e la voce possono consumare credito. Ripeti le prove dopo ogni modifica alla bozza.")}</p>
+              <ol className="ml-5 list-decimal space-y-1">
+                {["Verifica una prenotazione e un’agenda senza disponibilità.","Prova un cliente già presente e una richiesta fuori zona.","Prova il passaggio a un collega occupato e un rifiuto di ulteriori chiamate.","Controlla come gestisce una richiesta urgente o senza risposta certa."].map(x=><li key={x}>{t(x)}</li>)}
+              </ol>
+            </details>
             <div className="mx-auto max-w-4xl">
               <section className={panel}>
                 <div className="mb-2 flex items-center gap-2">

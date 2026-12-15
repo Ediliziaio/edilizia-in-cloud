@@ -1,3 +1,7 @@
+import { TempiContatto } from "./TempiContatto";
+import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { usePipelineOggi, PipelineOggi } from "../PipelineOggi";
+import { useReportPeriod } from "@/components/reporting/ReportPeriod";
 import { useState, useMemo } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -120,6 +124,7 @@ const MESI_CONFRONTO: Record<PeriodoVendor, number> = { mese: 1, mese_prec: 1, t
 
 export default function CallCenterReport() {
   const t = useT();
+  const shared = useReportPeriod();
   const [periodo, setPeriodo] = useState<PeriodoVendor>("mese");
   const [operatoreId, setOperatoreId] = useState<string>("tutti");
   const [subTab, setSubTab] = useState("panoramica");
@@ -128,38 +133,44 @@ export default function CallCenterReport() {
   const schedaAttiva = isMobile && subTab !== "panoramica" && subTab !== "ranking" ? "panoramica" : subTab;
 
   const effectiveOpId = operatoreId === "tutti" ? undefined : operatoreId;
+  const azienda=useEffectiveCompanyId();
+  const richiami=usePipelineOggi(schedaAttiva==="panoramica" ? azienda : undefined, undefined, undefined, undefined, {operatore:effectiveOpId});
   const daysBack = DAYS_BY_PERIODO[periodo] ?? 180;
 
   // Single KPI query — filter client-side for individual operator
-  const { data: kpiList, isLoading: kpiLoading } = useCallCenterKPI(periodo);
+  const { data: kpiList, isLoading: kpiLoading, isError: failed, refetch: retry } = useCallCenterKPI(periodo);
 
   // Lazy load — only when tab is active
-  const { data: speedData, isLoading: speedLoading } = useSpeedToLeadDistribuzione(periodo, effectiveOpId, schedaAttiva === "speed");
-  const { data: trendData, isLoading: trendLoading } = useTrendGiornaliero(periodo, effectiveOpId, schedaAttiva === "trend");
-  const { data: fonteData, isLoading: fonteLoading } = useFonteLeadPerformance(periodo, schedaAttiva === "fonti");
-  const { data: leadHandling, isLoading: lhLoading } = useCallCenterLeadHandling(periodo, effectiveOpId, schedaAttiva === "panoramica");
+  const { data: speedData, isLoading: speedLoading, isError: speedLoadingError, refetch: speedLoadingRetry } = useSpeedToLeadDistribuzione(periodo, effectiveOpId, schedaAttiva === "speed");
+  const { data: trendData, isLoading: trendLoading, isError: trendLoadingError, refetch: trendLoadingRetry } = useTrendGiornaliero(periodo, effectiveOpId, schedaAttiva === "trend");
+  const { data: fonteData, isLoading: fonteLoading, isError: fonteLoadingError, refetch: fonteLoadingRetry } = useFonteLeadPerformance(periodo, schedaAttiva === "fonti");
+  const { data: leadHandling, isLoading: lhLoading, isError: lhLoadingError, refetch: lhLoadingRetry } = useCallCenterLeadHandling(periodo, effectiveOpId, schedaAttiva === "panoramica");
 
   // Aggregate team or find individual — all client-side from kpiList
   const currentKpi = useMemo(() => aggregaKpi(kpiList, operatoreId), [kpiList, operatoreId]);
   // Lo stesso numero di giorni, tanti mesi prima (come nel report Venditori):
   // «questo mese» all'11 contro 1–11 del mese prima.
   const { inizio, fine } = usePeriodoDate(periodo);
-  const prima = useMemo(() => periodoPrecedente(inizio, fine, MESI_CONFRONTO[periodo] ?? null), [inizio.getTime(), fine.getTime(), periodo]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { data: kpiListPrima } = useCallCenterKPIRange(prima.inizio, prima.fine, schedaAttiva === "panoramica");
+  const prima = useMemo(() => periodoPrecedente(inizio, fine, shared ? null : MESI_CONFRONTO[periodo] ?? null), [inizio, fine, periodo, shared]);
+  const { data: kpiListPrima, isError: confrontoFallito, refetch: riprovaConfronto } = useCallCenterKPIRange(prima.inizio, prima.fine, schedaAttiva === "panoramica");
   const kpiPrima = useMemo(() => aggregaKpi(kpiListPrima, operatoreId), [kpiListPrima, operatoreId]);
 
+  function avviso(retry: () => unknown) {
+    return <p role="alert">{t("Dati della sezione non disponibili.")} <button className="underline" onClick={() => void retry()}>{t("Riprova")}</button></p>;
+  }
   // Export data
   const exportRows = useMemo(() =>
-    (kpiList ?? []).map(k => {
+    (kpiList ?? []).filter(k => !effectiveOpId || k.operatore_id === effectiveOpId).map(k => {
       const row: Record<string, string> = {};
       EXPORT_COLUMNS.forEach(c => { row[c.key] = String((k as any)[c.key] ?? ""); });
       return row;
     }),
-    [kpiList]
+    [kpiList, effectiveOpId]
   );
 
   return (
     <div className="space-y-6 max-sm:space-y-3">
+      {failed && <div role="alert">{t("Impossibile leggere i dati delle chiamate.")} <button className="underline" onClick={() => void retry()}>{t("Riprova")}</button></div>}
       {/* Header with filters — telefono: solo periodo e operatore, niente titolo (lo dice la scheda) né export */}
       <div className="flex flex-wrap items-center gap-3">
         <Phone className="h-5 w-5 text-primary max-sm:hidden" />
@@ -169,10 +180,10 @@ export default function CallCenterReport() {
           <ReportExportMenu
             rows={exportRows}
             columns={EXPORT_COLUMNS}
-            filenameBase={`report-callcenter-${periodo}`}
+            filenameBase={`report-callcenter-${shared?.label.replaceAll("/", "-") ?? periodo}`}
             disabled={kpiLoading}
           />
-          <Select value={periodo} onValueChange={(v) => setPeriodo(v as PeriodoVendor)}>
+          {!shared && <Select value={periodo} onValueChange={(v) => setPeriodo(v as PeriodoVendor)}>
             <SelectTrigger className="w-[180px] max-sm:w-auto max-sm:min-w-0 max-sm:flex-1">
               <SelectValue />
             </SelectTrigger>
@@ -181,7 +192,7 @@ export default function CallCenterReport() {
                 <SelectItem key={p.value} value={p.value}>{t(p.label)}</SelectItem>
               ))}
             </SelectContent>
-          </Select>
+          </Select>}
 
           <Select value={operatoreId} onValueChange={setOperatoreId}>
             <SelectTrigger className="w-[200px] max-sm:w-auto max-sm:min-w-0 max-sm:flex-1">
@@ -216,34 +227,38 @@ export default function CallCenterReport() {
         </TabsList>
 
         <TabsContent value="panoramica" className="mt-4 space-y-6 max-sm:mt-3 max-sm:space-y-3">
-          <CallCenterKPISection kpi={currentKpi} prima={kpiPrima} isLoading={kpiLoading} />
-          <CallCenterOperationalDiagnosis kpi={currentKpi} isLoading={kpiLoading} />
-          <LavorazioneLeadPanel data={leadHandling} isLoading={lhLoading} />
-          {/* Telefono: il report delle campagne e gli insight testuali restano al computer. */}
-          <section aria-label={t("Lead ads e chiamate")} className="max-sm:hidden">
-            <AdsCallCenterReportPanel provider="all" daysBack={daysBack} />
+          {confrontoFallito && avviso(riprovaConfronto)}
+          {!failed && <CallCenterKPISection kpi={currentKpi} prima={kpiPrima} isLoading={kpiLoading} />}
+          <PipelineOggi stato={richiami} />
+          {azienda && <TempiContatto key={azienda} azienda={azienda} da={inizio.toISOString()} a={fine.toISOString()} operatore={effectiveOpId}/>}
+          {!failed && <CallCenterOperationalDiagnosis kpi={currentKpi} isLoading={kpiLoading} />}
+          {lhLoadingError ? avviso(lhLoadingRetry) : <LavorazioneLeadPanel data={leadHandling} isLoading={lhLoading} />}
+          <section aria-label={t("Lead ads e chiamate")} className="min-w-0 overflow-x-auto">
+            {effectiveOpId && <p className="text-xs text-muted-foreground">{t("Campagne di tutto il team")}</p>}
+            <AdsCallCenterReportPanel provider="all" daysBack={daysBack} finestra={{ da: inizio.toISOString(), a: fine.toISOString() }} />
           </section>
-          <CallCenterInsights kpi={currentKpi} />
+          {!failed && <CallCenterInsights kpi={currentKpi} />}
         </TabsContent>
 
         <TabsContent value="ranking" className="mt-4 max-sm:mt-3">
-          <OperatoriRanking kpiList={kpiList ?? []} isLoading={kpiLoading} />
+          {!failed && <OperatoriRanking kpiList={kpiList ?? []} isLoading={kpiLoading} />}
         </TabsContent>
 
         <TabsContent value="speed" className="mt-4">
-          <SpeedToLeadChart data={speedData ?? []} isLoading={speedLoading} />
+          {speedLoadingError ? avviso(speedLoadingRetry) : <SpeedToLeadChart data={speedData ?? []} isLoading={speedLoading} />}
         </TabsContent>
 
         <TabsContent value="trend" className="mt-4">
-          <CallCenterTrendChart data={trendData ?? []} isLoading={trendLoading} />
+          {trendLoadingError ? avviso(trendLoadingRetry) : <CallCenterTrendChart data={trendData ?? []} isLoading={trendLoading} />}
         </TabsContent>
 
         <TabsContent value="fonti" className="mt-4">
-          <FonteLeadTable data={fonteData ?? []} isLoading={fonteLoading} />
+          {effectiveOpId && <p>{t("Fonti di tutto il team")}</p>}
+          {fonteLoadingError ? avviso(fonteLoadingRetry) : <FonteLeadTable data={fonteData ?? []} isLoading={fonteLoading} />}
         </TabsContent>
 
         <TabsContent value="confronto" className="mt-4">
-          <OperatoriConfronto kpiList={kpiList ?? []} />
+          {!failed && <OperatoriConfronto kpiList={kpiList ?? []} />}
         </TabsContent>
       </Tabs>
     </div>

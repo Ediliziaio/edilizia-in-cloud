@@ -1,3 +1,4 @@
+import { useReportPeriod } from "@/components/reporting/ReportPeriod";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -7,6 +8,8 @@ import type { VendorIntegrationHealth } from "@/lib/reporting/vendorOperations";
 export type PeriodoVendor = "mese" | "mese_prec" | "trimestre" | "semestre" | "anno";
 
 export function usePeriodoDate(periodo: PeriodoVendor) {
+  const shared = useReportPeriod();
+  if (shared) return shared;
   const now = new Date();
   switch (periodo) {
     case "mese":
@@ -93,7 +96,7 @@ export function useVendorKPI(inizio: Date, fine: Date, agentId?: string, enabled
       // Senza profilo né email la funzione ripiega sull'id: è un utente
       // cancellato con ancora opportunità assegnate, non un nome da mostrare.
       return ((data ?? []) as VendorKPI[]).map((k) =>
-        k.nome_agente === k.agent_id ? { ...k, nome_agente: "Utente eliminato" } : k,
+        k.nome_agente === k.agent_id ? { ...k, nome_agente: "Profilo non disponibile · " + k.agent_id.slice(-5) } : k,
       );
     },
     enabled: !!companyId && enabled,

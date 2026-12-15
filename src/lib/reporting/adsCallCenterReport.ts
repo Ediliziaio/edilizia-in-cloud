@@ -285,7 +285,7 @@ function minutesBetween(from: string | null | undefined, to: string | null | und
   return round((toMs - fromMs) / 60_000, 1);
 }
 
-function isAnsweredOutcome(outcome: string | null | undefined) {
+export function isAnsweredOutcome(outcome: string | null | undefined) {
   const value = normalizeLookup(outcome);
   return ["answered", "connected", "completed", "success", "contacted", "risposto", "contattato"].includes(value);
 }

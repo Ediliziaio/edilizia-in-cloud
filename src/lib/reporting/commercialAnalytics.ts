@@ -1,3 +1,4 @@
+import { giornoLocale } from "./reportRows";
 // ============================================================================
 // commercialAnalytics — statistiche diagnostiche per la reportistica CRM-vendite.
 // Lavora sulle righe GIÀ scaricate (nessuna query nuova). Stesse unità della lib
@@ -47,12 +48,12 @@ export interface FunnelConversion {
   convQuoteWon: number | null;
 }
 
-export function buildFunnelConversion(rows: {
+export function gruppiVolumi(rows: {
   contacts: CommercialContactRow[];
   appointments: CommercialAppointmentRow[];
   quotes: CommercialQuoteRow[];
   orders: CommercialOrderRow[];
-}): FunnelConversion {
+}) {
   const quoteById = new Map(rows.quotes.map((q) => [q.id, q]));
   // Solo appuntamenti del CALENDARIO MARKETING. "appuntamenti" = PRIMI (contatti
   // distinti): un lead con 3 appuntamenti conta 1 (il suo primo), non 3.
@@ -63,11 +64,17 @@ export function buildFunnelConversion(rows: {
     rows.orders.map((o) => quoteById.get(o.quote_id ?? "")?.contact_id).filter(Boolean),
   );
 
-  const lead = rows.contacts.length;
-  const appuntamenti = apptContacts.size;
-  const appuntamentiTotali = marketingAppts.length;
-  const preventivi = quoteContacts.size;
-  const vinti = wonContacts.size;
+  return [rows.contacts.map(c=>c.id), [...apptContacts], [...quoteContacts], [...wonContacts]]
+    .map(ids=>ids.filter((id): id is string=>!!id));
+}
+
+export function buildFunnelConversion(rows: Parameters<typeof gruppiVolumi>[0]): FunnelConversion {
+  const [leads, apptContacts, quoteContacts, wonContacts] = gruppiVolumi(rows);
+  const lead = leads.length;
+  const appuntamenti = apptContacts.length;
+  const appuntamentiTotali = rows.appointments.filter(isMarketingCalendarAppointment).length;
+  const preventivi = quoteContacts.length;
+  const vinti = wonContacts.length;
   const pct = (n: number, d: number) => (d > 0 ? roundOne((n / d) * 100) : null);
 
   return {
@@ -169,4 +176,53 @@ export function buildPipelineAging(
     }
   }
   return { stale60, stale90, staleValueCents };
+}
+
+// Ogni fase richiede quella precedente sullo stesso contatto, nel periodo.
+// Il calendario conserva solo il giorno. A parità di giorno ammettiamo la sequenza.
+export function gruppiPercorso(rows: Parameters<typeof buildFunnelConversion>[0]) {
+  const valid = (date?: string | null): date is string => !!date && Number.isFinite(Date.parse(date));
+  const leads = new Map(rows.contacts.map(c => [c.id, c.created_at]));
+  const primi = new Map<string, string>();
+  let incontri = 0;
+  for (const a of rows.appointments) {
+    const id = a.contact_id;
+    if (!id || !isMarketingCalendarAppointment(a) || a.is_blocked_slot ||
+        /^(cancelled|canceled|annullato|annullata)$/i.test(a.status ?? "") || !valid(a.appointment_date)) continue;
+    const ingresso = leads.get(id);
+    const giorno = giornoLocale(a.appointment_date);
+    if (!valid(ingresso) || giorno < giornoLocale(ingresso)) continue;
+    incontri++;
+    if (giorno < (primi.get(id) ?? "9999-12-31")) primi.set(id, giorno);
+  }
+  const offerte = new Map<string, { id: string; quando: number }>();
+  for (const q of rows.quotes) {
+    const id = q.contact_id;
+    if (!id || !primi.has(id) || !valid(q.created_at) || giornoLocale(q.created_at) < primi.get(id)!) continue;
+    if (Date.parse(q.created_at) < Date.parse(leads.get(id)!)) continue;
+    offerte.set(q.id, {id, quando: Date.parse(q.created_at)});
+  }
+  const clienti = new Set([...offerte.values()].map(q => q.id));
+  const vinti = new Set<string>();
+  for (const o of rows.orders) {
+    const q = offerte.get(o.quote_id ?? "");
+    if (q && valid(o.created_at) && Date.parse(o.created_at) >= q.quando && !/^(cancelled|canceled|annullato|annullata)$/i.test(o.status ?? "")) vinti.add(q.id);
+  }
+  return { ids:[[...leads.keys()], [...primi.keys()], [...clienti], [...vinti]], incontri };
+}
+
+export function percorsoLead(rows: Parameters<typeof buildFunnelConversion>[0]): FunnelConversion {
+  const {ids:[leads,primi,clienti,vinti],incontri} = gruppiPercorso(rows);
+  const pct = (n: number, d: number) => d ? roundOne(100*n/d) : null;
+  return { lead: leads.length, appuntamenti: primi.length, appuntamentiTotali: incontri, preventivi: clienti.length, vinti: vinti.length,
+    convLeadAppt: pct(primi.length, leads.length), convApptQuote: pct(clienti.length, primi.length), convQuoteWon: pct(vinti.length, clienti.length) };
+}
+
+export function simulaObiettivo(targetCents:number, ordiniCents:number, ticketCents:number, chiusura:number, prenotazione:number) {
+  if (!Number.isSafeInteger(targetCents) || targetCents<=0 || !Number.isSafeInteger(ordiniCents)) return null;
+  const gap = Math.max(0, targetCents-ordiniCents);
+  const clienti = !gap ? 0 : ticketCents>0 && Number.isSafeInteger(ticketCents) ? Math.ceil(gap/ticketCents) : null;
+  const necessari = (n:number|null, pct:number) => n===0 ? 0 : n!==null && pct>0 && pct<=100 ? Math.ceil(n*100/pct) : null;
+  const appuntamenti = necessari(clienti,chiusura);
+  return {gap, clienti, appuntamenti, lead:necessari(appuntamenti,prenotazione)};
 }

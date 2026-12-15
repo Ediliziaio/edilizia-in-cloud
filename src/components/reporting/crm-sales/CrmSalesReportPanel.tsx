@@ -1,12 +1,17 @@
+import { PercorsoIncassi, PerditePeriodo } from "./PercorsoIncassi";
+import { lazy, Suspense } from "react";
+import { useMarketingRoutePrefix } from "@/hooks/useMarketingRoutePrefix";
+import { preventiviInAttesa } from "@/lib/reporting/commercialPerformanceReport";
+import { useReportPeriod } from "../ReportPeriod";
+import { simulaObiettivo, percorsoLead, gruppiVolumi, gruppiPercorso } from "@/lib/reporting/commercialAnalytics";
 import type { ComponentType, ReactNode } from "react";
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
   Calendar,
   ChevronDown,
   ChevronRight,
-  Download,
   BarChart3,
   CheckCircle2,
   CircleDollarSign,
@@ -22,7 +27,6 @@ import {
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -49,7 +53,9 @@ import {
   type FunnelConversion,
   type SourceBreakdownRow,
 } from "@/lib/reporting/commercialAnalytics";
-import { downloadFile, escapeCsvCell } from "@/lib/csvExport";
+import { ReportExportMenu } from "../shared/ReportExportMenu";
+import { ContattiFase } from "./ContattiFase";
+import { usePermissions } from "@/hooks/usePermissions";
 import {
   differenceInCalendarDays,
   endOfDay,
@@ -68,9 +74,8 @@ import { COLORI_GRAFICO, PillolaVariazione, StatGrafico, TESTO_ASSE, TooltipSche
 import { Tendenza } from "@/components/dashboard/RiquadroNumero";
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
 import { cn } from "@/lib/utils";
-import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 
-import { useIsMobile } from "@/hooks/use-mobile";
+
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 type PriorityTone = "critical" | "warning" | "good" | "info";
 
@@ -94,7 +99,7 @@ export function CrmSalesReportPanel({
   daysBack?: number;
 }) {
   const tr = useT();
-  const isMobile = useIsMobile();
+
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const navigate = useNavigate();
@@ -104,30 +109,40 @@ export function CrmSalesReportPanel({
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
   const [granularity, setGranularity] = useState<TimeGranularity | "auto">("auto");
-  const [compareMode, setCompareMode] = useState<"prev" | "yoy">("prev");
+  const [params, setParams] = useSearchParams();
+  const compareMode = params.get("confronto") === "yoy" ? "yoy" : "prev";
+  function setCompareMode(value: string) {
+    const next = new URLSearchParams(params);
+    next.set("confronto",value);
+    setParams(next,{ replace:true });
+  }
   const [trendMetric, setTrendMetric] = useState<CommercialTrendMetric>("fatturatoCents");
 
-  const { from, to } = useMemo(() => resolvePeriod(periodKey, customFrom, customTo), [periodKey, customFrom, customTo]);
+  const shared = useReportPeriod();
+  const local = useMemo(() => resolvePeriod(periodKey, customFrom, customTo), [periodKey, customFrom, customTo]);
+  const from = shared?.inizio ?? local.from, to = shared?.fine ?? local.to;
+  const finestra = { da: from.toISOString(), a: to.toISOString() };
   const baseline = useMemo(() => resolveBaseline(from, to, compareMode), [from, to, compareMode]);
-  const periodLabel =
+  const periodLabel = shared?.label ?? (
     periodKey === "custom"
       ? `${from.toLocaleDateString("it-IT")} – ${to.toLocaleDateString("it-IT")}`
-      : PERIOD_OPTIONS.find((o) => o.key === periodKey)?.label ?? "Periodo";
+      : PERIOD_OPTIONS.find((o) => o.key === periodKey)?.label ?? "Periodo");
   // periodLabel va nel CSV e resta in italiano; a schermo si usa quello tradotto.
-  const periodLabelUi =
+  const periodLabelUi = shared?.label ?? (
     periodKey === "custom"
       ? `${from.toLocaleDateString(intlCampo())} – ${to.toLocaleDateString(intlCampo())}`
-      : tr(PERIOD_OPTIONS.find((o) => o.key === periodKey)?.label ?? "Periodo");
+      : tr(PERIOD_OPTIONS.find((o) => o.key === periodKey)?.label ?? "Periodo"));
   const adsDaysBack = Math.max(1, differenceInCalendarDays(to, from));
   const effectiveGranularity = granularity === "auto" ? autoGranularity(from, to) : granularity;
 
   const commercial = useCommercialPerformanceReport({ companyId, fromDate: from.toISOString(), toDate: to.toISOString() });
   const comparison = useCommercialPerformanceReport({ companyId, fromDate: baseline.from.toISOString(), toDate: baseline.to.toISOString() });
-  const ads = useAdsSalesReport({ companyId, daysBack: adsDaysBack, provider: "all" });
+  const ads = useAdsSalesReport({ companyId, daysBack: adsDaysBack, provider: "all", finestra });
   const report = commercial.report;
   const loading = commercial.isLoading || ads.isLoading;
-  const priorities = buildPriorityActions(report, ads.totals);
-  const errors = [commercial.error, ads.error].filter(Boolean);
+  const { canViewMarketingContacts, canViewMarketingOpportunities, canViewPreventivi, canViewMargins, canViewOrders, canViewOrderAmounts } = usePermissions();
+  const priorities = buildPriorityActions(report, ads.totals).filter(action=>canViewMargins || !action.title.includes("margini"));
+  const errors = [commercial.error, comparison.error, ads.error].filter(Boolean);
 
   const trend = useMemo(
     () =>
@@ -155,6 +170,8 @@ export function CrmSalesReportPanel({
       }),
     [commercial.rows],
   );
+  const percorso = useMemo(() => percorsoLead(commercial.rows), [commercial.rows]);
+  const [volumi, setVolumi] = useState(false);
   const sourceRows = useMemo(
     () => buildSourceBreakdown(commercial.rows.contacts, commercial.rows.quotes, commercial.rows.orders),
     [commercial.rows],
@@ -171,20 +188,30 @@ export function CrmSalesReportPanel({
     );
   };
 
-  const handleExport = () => {
+
+  const prefix=useMarketingRoutePrefix();
+  const [trattativa, scegliTrattativa]=useState("");
+  const [maxOfferte, altreOfferte]=useState(10);
+  const sospesi=useMemo(()=>preventiviInAttesa(commercial.rows.quotes,commercial.rows.orders,commercial.rows.opportunities),[commercial.rows]);
+  const [fase, apriFase] = useState(-1);
+  const ids = useMemo(() => fase < 0 ? [] : (volumi ? gruppiVolumi(commercial.rows) : gruppiPercorso(commercial.rows).ids)[fase], [commercial.rows,volumi,fase]);
+  const righeExport = () => {
     const rowsCsv: Array<[string, string, string]> = [
-      ["Sezione", "Metrica", "Valore"],
       ["Periodo", "Intervallo", periodLabel],
-      ["KPI", "Fatturato attribuito (Ads)", formatMoneyCsv(ads.totals.revenueCents)],
+      ["KPI", "Valore opportunità vinte (Ads)", formatMoneyCsv(ads.totals.revenueCents)],
       ["KPI", "Pipeline aperta", formatMoneyCsv(report.forecast.openValueCents)],
       ["KPI", "Preventivi emessi", String(report.quotes.issued)],
       ["KPI", "Tasso accettazione %", String(report.quotes.acceptanceRate)],
       ["KPI", "Salute CRM /100", String(report.sync.healthScore)],
+      ["Percorso lead", "Nuovi contatti", String(percorso.lead)],
+      ["Percorso lead", "Con appuntamento", String(percorso.appuntamenti)],
+      ["Percorso lead", "Con preventivo successivo", String(percorso.preventivi)],
+      ["Percorso lead", "Con ordine collegato", String(percorso.vinti)],
       ["Funnel", "Lead paid", String(ads.totals.leads)],
       ["Funnel", "Appuntamenti", String(ads.totals.appointments)],
       ["Funnel", "Vendite vinte", String(ads.totals.won)],
       ["Forecast", "Atteso 30 giorni", formatMoneyCsv(report.forecast.weighted30Cents)],
-      ["Forecast", "Margine stimato", formatMoneyCsv(report.margin.estimatedMarginCents)],
+      ["Forecast", "Margine stimato", canViewMargins && report.margin.marginKnownCount ? formatMoneyCsv(report.margin.estimatedMarginCents) : "N/D"],
     ];
     for (const point of trend) {
       rowsCsv.push([
@@ -193,15 +220,16 @@ export function CrmSalesReportPanel({
         `${formatMoneyCsv(point.fatturatoCents)} · ${point.preventivi} prev · ${point.lead} lead · ${point.vinte} vend`,
       ]);
     }
-    const csv = rowsCsv.map((row) => row.map((cell) => escapeCsvCell(cell, ";")).join(";")).join("\r\n");
-    downloadFile(`﻿${csv}`, `report-crm-vendite.csv`, "text/csv;charset=utf-8;");
+    return rowsCsv.map(([sezione,metrica,valore])=>({sezione,metrica,valore}));
   };
 
+  if (commercial.error) return <div role="alert" className="rounded-xl border p-4">{tr("Report CRM non disponibile.")} <button className="underline" onClick={() => void commercial.refetch()}>{tr("Riprova")}</button></div>;
   return (
     <div className="space-y-5 max-sm:space-y-3">
       {/* Telefono: solo il periodo, senza barra fissa né riquadro. */}
       <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 py-2 shadow-sm max-sm:static max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
         <div className="flex flex-wrap items-center gap-2">
+          {shared ? <span className="text-sm font-medium">{tr("Risultati del periodo · pipeline aggiornata a oggi")}</span> : <>
           <Calendar className="h-3.5 w-3.5 text-muted-foreground/80 max-sm:hidden" />
           <Select value={periodKey} onValueChange={setPeriodKey}>
             <SelectTrigger className="h-8 w-[200px] text-xs max-sm:h-9 max-sm:w-[180px] max-sm:text-sm"><SelectValue /></SelectTrigger>
@@ -232,23 +260,18 @@ export function CrmSalesReportPanel({
               />
             </div>
           )}
+          </>}
         </div>
-        {/* Niente export su telefono. */}
-        {!isMobile && (
-          <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={handleExport} disabled={loading}>
-            <Download />
-            {tr("Esporta CSV")}
-          </Button>
-        )}
+        <ReportExportMenu rows={righeExport()} columns={[{key:"sezione",label:"Sezione"},{key:"metrica",label:"Metrica"},{key:"valore",label:"Valore"}]} filenameBase={"report-crm-vendite-"+periodLabel.replaceAll("/","-")} disabled={loading || errors.length > 0} />
       </div>
 
       {/* Telefono: i quattro numeri 2×2, senza titolo, periodo e spiegazione (li dice già la pagina). */}
       <section className="rounded-xl border border-border bg-card p-5 shadow-sm max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
         <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
           <div className="max-w-2xl max-sm:hidden">
-            <Badge variant="outline" className="mb-3 border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-200">
+            {!shared && <Badge variant="outline" className="mb-3 border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-200">
               {periodLabelUi}
-            </Badge>
+            </Badge>}
             <h2 className="text-2xl font-semibold tracking-tight text-foreground">{tr("CRM e vendite")}</h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
               {tr("Pipeline, preventivi, margini e campagne che generano vendite — con le azioni da fare per prime.")}
@@ -258,9 +281,9 @@ export function CrmSalesReportPanel({
           <div className="grid w-full gap-3 sm:grid-cols-2 xl:max-w-3xl max-sm:grid-cols-2 max-sm:gap-2">
             <ExecutiveKpi
               icon={CircleDollarSign}
-              label={tr("Fatturato da Meta e Google")}
-              value={formatMoney(ads.totals.revenueCents)}
-              detail={tr("{n} vendite vinte da Meta + Google", { n: ads.totals.won })}
+              label={tr("Valore vinto da Meta e Google")}
+              value={ads.error ? "N/D" : formatMoney(ads.totals.revenueCents)}
+              detail={ads.error ? tr("Campagne non disponibili") : tr("{n} vendite vinte da Meta + Google", { n: ads.totals.won })}
               loading={loading}
               tone="green"
             />
@@ -301,12 +324,12 @@ export function CrmSalesReportPanel({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <SectionHeader
             icon={TrendingUp}
-            title={isMobile ? tr("Vs periodo precedente") : tr("Confronto periodo")}
+            title={tr("Confronto periodo")}
             description={compareMode === "yoy" ? tr("Vs stesso periodo dell'anno scorso.") : tr("Vs periodo precedente di pari durata.")}
           />
-          {/* Telefono: il confronto resta sul periodo precedente. */}
+
           <Select value={compareMode} onValueChange={(v) => setCompareMode(v as "prev" | "yoy")}>
-            <SelectTrigger className="h-9 w-[200px] max-sm:hidden"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-9 w-[200px] max-sm:w-36"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="prev">{tr("Vs periodo precedente")}</SelectItem>
               <SelectItem value="yoy">{tr("Vs anno scorso")}</SelectItem>
@@ -314,7 +337,7 @@ export function CrmSalesReportPanel({
           </Select>
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 max-sm:mt-1.5 max-sm:grid-cols-2 max-sm:gap-2">
-          {periodCompare.map((m) => (
+          {comparison.error ? <p role="alert" className="col-span-full">{tr("Confronto non disponibile.")} <button className="underline" onClick={() => void comparison.refetch()}>{tr("Riprova")}</button></p> : periodCompare.map((m) => (
             <ComparisonCard
               key={m.key}
               metric={m}
@@ -326,19 +349,22 @@ export function CrmSalesReportPanel({
       </section>
 
       <section className={cn("rounded-xl border border-border bg-card p-4 shadow-sm", SEZIONE_SENZA_RIQUADRO_TELEFONO)}>
-        <SectionHeader icon={TrendingUp} title={tr("Funnel commerciale")} description={tr("Dal lead alla vendita: barre proporzionali e % di conversione tra gli stadi (sui primi appuntamenti).")} />
+        <SectionHeader icon={TrendingUp} title={tr("Funnel commerciale")} description={volumi ? tr("Contatti distinti per evento, inclusi quelli acquisiti prima del periodo.") : tr("Solo nuovi contatti che completano le fasi in ordine nel periodo. Percentuali sulla fase precedente.")} />
+        <div className="mt-3 flex flex-wrap gap-2">
+          {[false,true].map(v => <button key={String(v)} aria-pressed={volumi === v} className="rounded-md border px-3 py-1.5 text-xs font-medium aria-pressed:border-orange-300 aria-pressed:bg-orange-50 aria-pressed:text-orange-900" onClick={() => {setVolumi(v);apriFase(-1);}}>{tr(v ? "Volumi per fase" : "Percorso dei nuovi lead")}</button>)}
+        </div>
         <div className="mt-4 grid gap-5 lg:grid-cols-[1.5fr_1fr] max-sm:mt-1.5 max-sm:gap-2">
           {commercial.isLoading ? (
             <Skeleton className="h-40 w-full rounded-lg" />
           ) : (
-            <CommercialFunnel conv={funnelConv} />
+            <CommercialFunnel fase={fase} apri={canViewMarketingContacts ? apriFase : undefined} conv={volumi ? { ...funnelConv, convLeadAppt: null, convApptQuote: null, convQuoteWon: null } : percorso} />
           )}
           {/* 25/11/2026: via «Ticket medio» e «Sales velocity». Erano calcolati qui con regole
               diverse da quelle di «Oggi» (media dei preventivi invece delle vendite chiuse, ciclo
               preventivo→ordine invece di creazione→vinta): due numeri con lo stesso nome nella
               stessa pagina. Stanno in «Oggi», letti dal database (get_sales_velocity). */}
           <div className="grid grid-cols-1 gap-3 self-start max-sm:gap-2">
-            <MiniMetric label={tr("Fatturato comm.")} value={formatMoney(fatturatoCommCents)} loading={commercial.isLoading} tone="green" />
+            <MiniMetric label={tr("Valore ordini del periodo")} value={formatMoney(fatturatoCommCents)} loading={commercial.isLoading} tone="green" />
             {!commercial.isLoading && (report.forecast.monthlyTargetCents ?? 0) > 0 && (
               <div>
                 <ObiettivoMese vintoCents={report.forecast.wonThisMonthCents ?? 0} obiettivoCents={report.forecast.monthlyTargetCents ?? 0} />
@@ -346,21 +372,36 @@ export function CrmSalesReportPanel({
             )}
           </div>
         </div>
+        {fase>=0 && companyId && canViewMarketingContacts && !commercial.isLoading && <ContattiFase key={fase} azienda={companyId} ids={ids} chiudi={()=>apriFase(-1)} />}
         {!commercial.isLoading && (
           <p className="mt-2 text-[11px] leading-snug text-muted-foreground max-sm:hidden">
-            {/* Le parentesi quadre segnano il pezzo in grassetto: il traduttore le tiene attorno alle sue parole. */}
-            {tr("Conversioni sui [primi appuntamenti] del calendario marketing: {primi} primi su {totali} totali ({followup} follow-up).", {
-              primi: funnelConv.appuntamenti,
-              totali: funnelConv.appuntamentiTotali,
-              followup: Math.max(funnelConv.appuntamentiTotali - funnelConv.appuntamenti, 0),
-            })
-              .split(/[[\]]/)
-              .map((pezzo, i) => (i === 1 ? <strong key={i}>{pezzo}</strong> : pezzo))}
+            {tr("Attività del periodo")} · {funnelConv.appuntamentiTotali} {tr("appuntamenti")} · {commercial.rows.quotes.length} {tr("preventivi")} · {commercial.rows.orders.length} {tr("ordini collegati a preventivo o trattativa")}.
+            {" "}{tr("Chi salta una fase compare solo nei volumi pertinenti. Gli ordini su offerte di altri periodi possono non essere attribuibili al contatto.")}
           </p>
         )}
       </section>
 
-      {/* Telefono: il grafico dell'andamento, il dettaglio operativo e i canali paid restano al computer. */}
+      {companyId && !commercial.isLoading && <>
+        {canViewOrders && canViewOrderAmounts && !errors.length && <SimulatoreObiettivo
+          key={"sim"+companyId+periodLabel} valore={fatturatoCommCents} ordini={commercial.rows.orders.length} percorso={percorso} />}
+        <PercorsoIncassi key={companyId+periodLabel} ordini={commercial.rows.orders} />
+        <PerditePeriodo key={periodLabel} righe={commercial.rows.opportunities} da={from} a={to} />
+      </>}
+      {canViewPreventivi && !commercial.isLoading && <details className="rounded-xl border bg-card p-4 text-sm">
+        <summary className="cursor-pointer font-semibold">{tr("Preventivi inviati in attesa di risposta")} · {sospesi.length}</summary>
+        <p className="my-2 text-xs text-muted-foreground">{tr("Creati nel periodo e ancora aperti o scaduti. Prima quelli inviati da più tempo.")}</p>
+        {sospesi.slice(0,maxOfferte).map(q=><div key={q.id} className="grid items-center gap-2 border-t py-3 sm:grid-cols-[1fr_auto_auto]">
+          <Link className="break-words text-primary underline" to={prefix+"/preventivi/"+q.id}>{q.quote_number || tr("Preventivo")} · {q.title}</Link>
+          <span>{new Date(q.sent_at!).toLocaleDateString("it-IT")} · {q.status}</span>
+          {q.opportunity_id && canViewMarketingOpportunities && canViewMarketingContacts ?
+            <button className="rounded-md border px-3 py-2" onClick={()=>scegliTrattativa(q.opportunity_id!)}>{tr("Apri trattativa")}</button> :
+            q.contact_id && canViewMarketingContacts && <Link className="underline" to={prefix+"/contatti/"+q.contact_id}>{tr("Apri contatto")}</Link>}
+        </div>)}
+        {maxOfferte<sospesi.length && <button className="underline" onClick={()=>altreOfferte(maxOfferte+20)}>{tr("Mostra altri")}</button>}
+      </details>}
+      {companyId && trattativa && canViewPreventivi && canViewMarketingOpportunities && canViewMarketingContacts && <Suspense fallback={<p role="status">{tr("Caricamento…")}</p>}>
+        <DettaglioTrattativa azienda={companyId} id={trattativa} chiudi={()=>scegliTrattativa("")}/>
+      </Suspense>}
       <section className="rounded-xl border border-border bg-card p-4 shadow-sm max-sm:hidden">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <SectionHeader icon={TrendingUp} title={tr("Andamento nel tempo")} description={effectiveGranularity === "month" ? tr("Aggregato per mese.") : effectiveGranularity === "week" ? tr("Aggregato per settimana.") : tr("Aggregato per giorno.")} />
@@ -404,7 +445,7 @@ export function CrmSalesReportPanel({
         </div>
       </section>
 
-      <CollapsibleSection icon={BarChart3} title={tr("Dettaglio operativo")} description={tr("Apri per i numeri di dettaglio: preventivi, forecast, qualità lead, perdite, fonti.")} defaultOpen={false} className="max-sm:hidden">
+      <CollapsibleSection icon={BarChart3} title={tr("Dettaglio operativo")} description={tr("Apri per i numeri di dettaglio: preventivi, forecast, qualità lead, perdite, fonti.")} defaultOpen={false}>
         <div className="grid gap-4 xl:grid-cols-2">
           <DetailPanel title={tr("Preventivi e tempi")} icon={FileSignature}>
             <div className="grid gap-3 sm:grid-cols-3">
@@ -420,19 +461,19 @@ export function CrmSalesReportPanel({
 
           <DetailPanel title={tr("Forecast e margine")} icon={WalletCards}>
             <div className="grid gap-3 sm:grid-cols-3">
-              <MiniMetric label={tr("Atteso 30g")} value={formatMoney(report.forecast.weighted30Cents)} loading={commercial.isLoading} />
-              <MiniMetric label={tr("Atteso 60g")} value={formatMoney(report.forecast.weighted60Cents)} loading={commercial.isLoading} />
-              <MiniMetric label={tr("Atteso 90g")} value={formatMoney(report.forecast.weighted90Cents)} loading={commercial.isLoading} />
+              <MiniMetric label={tr("Oggi e prossimi 30 giorni")} value={formatMoney(report.forecast.weighted30Cents)} loading={commercial.isLoading} />
+              <MiniMetric label={tr("Dal giorno 31 al 60")} value={formatMoney(report.forecast.weighted60Cents)} loading={commercial.isLoading} />
+              <MiniMetric label={tr("Dal giorno 61 al 90")} value={formatMoney(report.forecast.weighted90Cents)} loading={commercial.isLoading} />
             </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              <MiniMetric label={tr("Margine stimato")} value={formatMoney(report.margin.estimatedMarginCents)} loading={commercial.isLoading} tone="green" />
+              {canViewMargins && <><MiniMetric label={tr("Margine stimato")} value={report.margin.marginKnownCount ? formatMoney(report.margin.estimatedMarginCents) : "N/D"} loading={commercial.isLoading} tone="green" />
               <MiniMetric label={tr("Margine medio")} value={report.margin.averageMarginPct === null ? "N/D" : `${report.margin.averageMarginPct}%`} loading={commercial.isLoading} />
-              <MiniMetric label={tr("Copertura")} value={`${report.margin.coveragePct}%`} loading={commercial.isLoading} tone={report.margin.coveragePct >= 80 ? "green" : "amber"} />
+              <MiniMetric label={tr("Copertura")} value={`${report.margin.coveragePct}%`} loading={commercial.isLoading} tone={report.margin.coveragePct >= 80 ? "green" : "amber"} /></>}
             </div>
             {aging.stale90 > 0 && !commercial.isLoading && (
               <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 p-3 text-sm text-amber-800">{tr("Pipeline ferma: {stale90} opportunità aperte da oltre 90 giorni ({staleValueCents}) — da chiudere o archiviare.", { stale90: String(aging.stale90 ?? ""), staleValueCents: formatMoney(aging.staleValueCents) })}</p>
             )}
-            {report.margin.dataQualityWarning && !commercial.isLoading && (
+            {canViewMargins && report.margin.dataQualityWarning && !commercial.isLoading && (
               <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 p-3 text-sm text-amber-800">
                 {tr(report.margin.dataQualityWarning)}
               </p>
@@ -443,18 +484,19 @@ export function CrmSalesReportPanel({
             <div className="grid gap-3 sm:grid-cols-4">
               <MiniMetric label={tr("Totali")} value={String(report.leadQuality.total)} loading={commercial.isLoading} />
               <MiniMetric label={tr("Buoni")} value={String(report.leadQuality.good)} loading={commercial.isLoading} tone="green" />
-              <MiniMetric label={tr("Scarsi")} value={String(report.leadQuality.poor)} loading={commercial.isLoading} tone="red" />
+              <MiniMetric label={tr("Punteggio basso")} value={String(report.leadQuality.poor)} loading={commercial.isLoading} tone="red" />
               <MiniMetric label={tr("Score medio")} value={report.leadQuality.averageScore === null ? "N/D" : String(report.leadQuality.averageScore)} loading={commercial.isLoading} />
             </div>
+            <p className="text-xs text-muted-foreground">{tr("Da valutare")} · {report.sync.unscoredLeads}</p>
             <LeadSegmentTable rows={report.leadQuality.topSegments} loading={commercial.isLoading} />
           </DetailPanel>
 
-          <DetailPanel title={tr("Motivi di perdita")} icon={Trophy}>
+          <DetailPanel title={tr("Perdite storiche e preventivi rifiutati nel periodo")} icon={Trophy}>
             <LossReasonsList rows={report.lossReasons} perVenditore={report.lossByOwner ?? []} loading={commercial.isLoading} />
           </DetailPanel>
 
           <DetailPanel title={tr("Fatturato e margine per fonte")} icon={Megaphone}>
-            <SourceBreakdownTable rows={sourceRows} loading={commercial.isLoading} onDrill={handleSourceDrill} />
+            <SourceBreakdownTable rows={canViewMargins ? sourceRows : sourceRows.map(r=>({...r,marginePct:null as number|null}))} loading={commercial.isLoading} onDrill={handleSourceDrill} />
           </DetailPanel>
         </div>
       </CollapsibleSection>
@@ -483,7 +525,7 @@ export function CrmSalesReportPanel({
             <FocusCard
               label="3"
               title={tr("Il marketing produce vendite?")}
-              value={formatMoney(ads.totals.revenueCents)}
+              value={ads.error ? "N/D" : formatMoney(ads.totals.revenueCents)}
               detail={tr("{lead} lead paid · {appuntamenti} appuntamenti · ROAS {roas}", { lead: ads.totals.leads, appuntamenti: ads.totals.appointments, roas: formatRoas(ads.totals) })}
               loading={ads.isLoading}
               tone={ads.totals.revenueCents > 0 ? "green" : "amber"}
@@ -517,8 +559,8 @@ export function CrmSalesReportPanel({
         </div>
       </section>
 
-      <CollapsibleSection icon={Trophy} title={tr("Canali paid che generano vendite")} description={tr("Meta e Google: lead, appuntamenti, vendite e fatturato (tenuti separati).")} defaultOpen={false} className="max-sm:hidden">
-        <AdsSalesReportPanel provider="all" daysBack={adsDaysBack} compact className="border-border bg-card shadow-sm" />
+      <CollapsibleSection icon={Trophy} title={tr("Canali paid che generano vendite")} description={tr("Lead, appuntamenti e valore delle opportunità vinte per campagna Meta e Google.")} defaultOpen={false}>
+        <AdsSalesReportPanel offerte={canViewMargins && canViewPreventivi ? commercial.rows.quotes : undefined} finestra={finestra} provider="all" daysBack={adsDaysBack} compact className="border-border bg-card shadow-sm" />
       </CollapsibleSection>
     </div>
   );
@@ -547,7 +589,7 @@ export function buildPriorityActions(report: CommercialPerformanceReport, adsTot
     });
   }
 
-  if (report.leadQuality.total > 0 && report.leadQuality.poor >= report.leadQuality.good) {
+  if (report.leadQuality.poor > 0 && report.leadQuality.poor >= report.leadQuality.good) {
     actions.push({
       title: "Rivedi la qualità dei lead prima dei volumi",
       detail: `${report.leadQuality.poor} lead scarsi su ${report.leadQuality.total}: guarda zona, urgenza, budget e campagna.`,
@@ -671,7 +713,7 @@ function FocusCard({
   );
 }
 
-function CommercialFunnel({ conv }: { conv: FunnelConversion }) {
+function CommercialFunnel({ conv, fase, apri }: { conv: FunnelConversion; fase:number; apri?:(i:number)=>void }) {
   const t = useT();
   // 15/11/2026: la barra più lunga è lo stadio più grande (gli appuntamenti possono superare i
   // lead del periodo: comprendono lead arrivati prima), e un passaggio sopra il 100% non è una
@@ -685,10 +727,12 @@ function CommercialFunnel({ conv }: { conv: FunnelConversion }) {
   ];
   return (
     <div className="space-y-3 max-sm:space-y-1.5">
+      {apri && <p className="text-xs text-muted-foreground">{t("Seleziona una fase per vedere i contatti.")}</p>}
       {stages.map((s, i) => {
         const width = s.value > 0 ? Math.max((s.value / max) * 100, 5) : 0;
         return (
-          <div key={s.label}>
+          <div key={s.label} className="relative">
+            {apri && <button type="button" className="absolute inset-0 z-10 rounded-md hover:ring-1 hover:ring-orange-400 aria-pressed:ring-2 aria-pressed:ring-orange-500" aria-label={t("Vedi contatti")+" · "+s.label+" · "+s.value} aria-pressed={fase===i} onClick={()=>apri(fase===i?-1:i)}/>}
             <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
               <span className="font-medium text-muted-foreground">{s.label}</span>
               <span className="tabular-nums text-muted-foreground">
@@ -1133,6 +1177,7 @@ function ObiettivoMese({ vintoCents, obiettivoCents }: { vintoCents: number; obi
   );
 }
 
+const DettaglioTrattativa=lazy(()=>import("../SchedaReport"));
 const PERIOD_OPTIONS: Array<{ key: string; label: string }> = [
   { key: "30g", label: "Ultimi 30 giorni" },
   { key: "90g", label: "Ultimi 90 giorni" },
@@ -1147,9 +1192,9 @@ const PERIOD_OPTIONS: Array<{ key: string; label: string }> = [
 function resolvePeriod(key: string, customFrom: string, customTo: string): { from: Date; to: Date } {
   const now = new Date();
   switch (key) {
-    case "30g": return { from: startOfDay(subDays(now, 30)), to: now };
-    case "90g": return { from: startOfDay(subDays(now, 90)), to: now };
-    case "180g": return { from: startOfDay(subDays(now, 180)), to: now };
+    case "30g": return { from: startOfDay(subDays(now, 29)), to: now };
+    case "90g": return { from: startOfDay(subDays(now, 89)), to: now };
+    case "180g": return { from: startOfDay(subDays(now, 179)), to: now };
     case "mese-corrente": return { from: startOfMonth(now), to: now };
     case "mese-scorso": {
       const m = subMonths(now, 1);
@@ -1158,11 +1203,11 @@ function resolvePeriod(key: string, customFrom: string, customTo: string): { fro
     case "trimestre": return { from: startOfQuarter(now), to: now };
     case "anno": return { from: startOfYear(now), to: now };
     case "custom": {
-      const f = customFrom ? startOfDay(new Date(customFrom)) : startOfDay(subDays(now, 30));
+      const f = customFrom ? startOfDay(new Date(customFrom)) : startOfDay(subDays(now, 29));
       const t = customTo ? endOfDay(new Date(customTo)) : now;
       return f.getTime() <= t.getTime() ? { from: f, to: t } : { from: t, to: f };
     }
-    default: return { from: startOfDay(subDays(now, 90)), to: now };
+    default: return { from: startOfDay(subDays(now, 89)), to: now };
   }
 }
 
@@ -1193,4 +1238,32 @@ function formatMoney(cents: number) {
     style: "currency",
     currency: "EUR",
     maximumFractionDigits: cents % 100 === 0 ? 0 : 2, useGrouping: "always" }).format(cents / 100);
+}
+
+function SimulatoreObiettivo({valore,ordini,percorso}:{valore:number;ordini:number;percorso:ReturnType<typeof percorsoLead>}) {
+  const tr = useT();
+  const percentuale = (n:number,d:number) => d ? String(Math.round(n*10000/d)/100) : "";
+  const [campi, cambia] = useState(["",ordini && valore>0 ? String(Math.round(valore/ordini)/100) : "",
+    percentuale(percorso.vinti,percorso.appuntamenti),percentuale(percorso.appuntamenti,percorso.lead)]);
+  const [target,medio,chiusura,prenotazione] = campi.map(Number);
+  const risultato = simulaObiettivo(Math.round(target*100),valore,Math.round(medio*100),chiusura,prenotazione);
+  return <details className="rounded-xl border bg-card p-4 text-sm">
+    <summary className="cursor-pointer font-semibold">{tr("Quanti contatti servono per raggiungere l’obiettivo?")}</summary>
+    <p className="my-2">{tr("Ordini del periodo")} · <b>{formatMoney(valore)}</b></p>
+    <p className="mb-3 text-xs text-muted-foreground">{tr("Simulazione locale. Si ipotizza un ordine per nuovo cliente. La media parte dagli ordini del periodo e le percentuali dal percorso dei nuovi contatti. Puoi cambiare tutte le ipotesi.")}</p>
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {["Obiettivo ordini (€)","Ordine medio (€)","Da appuntamento a cliente (%)","Da contatto ad appuntamento (%)"].map((label,i)=>
+        <label key={label} className="flex flex-col justify-between gap-1 text-xs">{tr(label)}
+          <input type="number" step="0.01" min="0.01" max={i>1?100:undefined} placeholder={i?"N/D":"€"} className="w-full rounded-md border bg-background p-2 text-sm invalid:border-orange-600"
+            value={campi[i]} onChange={e=>cambia(campi.map((v,j)=>j===i?e.target.value:v))}/>
+        </label>)}
+    </div>
+    <div aria-live="polite" className="mt-3 rounded-lg bg-muted p-3">
+      {!risultato ? tr("Inserisci un obiettivo positivo per simulare il periodo.") : !risultato.gap ? tr("Obiettivo raggiunto") :
+        <><div className="flex flex-wrap gap-4">
+          {[["Mancano",formatMoney(risultato.gap)],["Nuovi clienti",risultato.clienti],["Appuntamenti",risultato.appuntamenti],["Contatti",risultato.lead]].map(([label,n])=>
+            <span key={label}>{tr(String(label))} <b>{n??"N/D"}</b></span>)}
+        </div>{risultato.lead===null && <p className="mt-2 text-xs">{tr("Per completare la stima indica una media positiva e percentuali maggiori di zero fino al 100%.")}</p>}</>}
+    </div>
+  </details>;
 }

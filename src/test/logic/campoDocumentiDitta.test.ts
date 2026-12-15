@@ -20,3 +20,37 @@ describe("documenti della ditta per entrare in cantiere", () => {
     expect(durc.stato).toBe("ok");
   });
 });
+
+it("distingue il DURC presente senza data dal documento verificabile",()=>{
+  expect(statoDocumentiDitta([{tipo:"durc",data_scadenza:null}],"2026-12-15")[0].stato).toBe("senza_data");
+});
+
+import { inviaDocumentoDitta } from "@/lib/campo/documentiDitta";
+
+it.each([true, false])("ricontrolla la consegna dopo una risposta persa, registrato %s", async (presente) => {
+  const stato = { avviato: false, caricato: false };
+  let file = 0, insert = 0;
+  const azioni = {
+    registrato: async () => presente,
+    carica: async () => { file++; },
+    registra: async () => { if (++insert === 1) throw Error("connessione"); },
+  };
+  await expect(inviaDocumentoDitta(stato, azioni)).rejects.toThrow("connessione");
+  await inviaDocumentoDitta(stato, azioni);
+  expect(file).toBe(1);
+  expect(insert).toBe(presente ? 1 : 2);
+});
+
+it("accetta il file già trasferito solo quando si riprende lo stesso tentativo", async () => {
+  const stato = { avviato: false, caricato: false };
+  let insert = 0;
+  const azioni = {
+    registrato: async () => false,
+    carica: async () => { throw { error: "Duplicate" }; },
+    registra: async () => { insert++; },
+  };
+  await expect(inviaDocumentoDitta(stato, azioni)).rejects.toMatchObject({ error: "Duplicate" });
+  expect(insert).toBe(0);
+  await inviaDocumentoDitta(stato, azioni);
+  expect(insert).toBe(1);
+});

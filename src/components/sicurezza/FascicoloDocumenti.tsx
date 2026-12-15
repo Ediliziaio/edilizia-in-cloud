@@ -1,3 +1,5 @@
+import { addDays, format } from "date-fns";
+import { filtriFascicolo, controlliDocumento, type FiltroFascicolo } from "@/lib/subappaltatori/pianificazioneDitta";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { CatalogoDocumentiDialog } from "./CatalogoDocumentiDialog";
 import {
@@ -170,6 +172,7 @@ export function FascicoloDocumenti({
   const [pending, setPending] = useState(false);
   const [cerca, setCerca] = useState("");
   const [contesto, setContesto] = useState("tutti");
+  const [priorita,setPriorita] = useState<FiltroFascicolo>("Tutti");
   const [storico, setStorico] = useState(false);
   const scrive = perms.canViewSicurezzaCantiere && !perms.solaLettura;
   if (!perms.canViewSicurezzaCantiere)
@@ -178,7 +181,7 @@ export function FascicoloDocumenti({
         {t("Per leggere i documenti del fascicolo serve il permesso Sicurezza cantiere.")}
       </p>
     );
-  const righe = (q.data ?? []).filter((d) =>
+  const elenco = (q.data ?? []).filter((d) =>
     documentoSelezionato
       ? d.id === documentoSelezionato
       : (storico || d.stato !== "superato") &&
@@ -193,6 +196,12 @@ export function FascicoloDocumenti({
         (contesto === "tutti" ||
           (contesto === "impresa" ? !d.order_id : d.order_id === contesto)),
   );
+  const adesso = new Date();
+  const oggiDoc = format(adesso,"yyyy-MM-dd");
+  const limiteDoc = format(addDays(adesso,30),"yyyy-MM-dd");
+  const gruppi = elenco.map(d=>controlliDocumento(d,oggiDoc,limiteDoc));
+  const righe = !subId || documentoSelezionato || priorita==="Tutti" ? elenco :
+    elenco.filter((_,i)=>gruppi[i].includes(priorita)).sort((a,b)=>(a.data_scadenza || "9999").localeCompare(b.data_scadenza || "9999"));
   const cambia = (k: keyof Form, v: string) =>
     setForm((f) =>
       f
@@ -445,7 +454,7 @@ export function FascicoloDocumenti({
         {documentoSelezionato && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">
             <p>
-              {t("Documento selezionato dal quadro della commessa. I filtri sottostanti sono sospesi per questa consultazione.")}
+              {t("Stai consultando un solo documento. Torna all’elenco per usare i filtri.")}
             </p>
             <Button size="sm" variant="outline" onClick={onDeseleziona}>
               {t("Torna a tutti i documenti")}
@@ -499,6 +508,17 @@ export function FascicoloDocumenti({
             {t("Versioni superate")}
           </label>
         </div>
+        {subId && !documentoSelezionato && !q.isError && !!q.data?.length && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t("Priorità del fascicolo")}>
+            {filtriFascicolo.map(filtro=><Button type="button" size="sm" key={filtro} aria-pressed={priorita===filtro}
+              variant={priorita===filtro?"default":"outline"} onClick={()=>setPriorita(filtro)}>
+              {t(filtro)} · {gruppi.filter(g=>g.includes(filtro)).length}
+            </Button>)}
+            {(priorita!=="Tutti"||cerca||contesto!=="tutti"||storico) && <Button variant="ghost" size="sm" onClick={()=>{
+              setCerca("");setContesto("tutti");setStorico(false);setPriorita("Tutti");
+            }}>{t("Azzera filtri")}</Button>}
+          </div>
+        )}
         {q.isError ? (
           <p role="alert" className="text-sm text-destructive">
             {t("Fascicolo non disponibile.")}{" "}
@@ -665,10 +685,10 @@ export function FascicoloDocumenti({
         }}
       >
         <DialogContent
-          className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
+          ampiezza="modulo" struttura="contenuta" className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0"
           onPointerDownOutside={(e) => e.preventDefault()}
         >
-          <DialogHeader className="shrink-0 border-b p-5 pr-12">
+          <DialogHeader className="shrink-0 border-b bg-primary/5 p-4 pr-12 sm:p-5 sm:pr-12">
             <DialogTitle>
               {soloSdsAziendali
                 ? form?.id
@@ -681,7 +701,7 @@ export function FascicoloDocumenti({
             <DialogDescription>
               {soloSdsAziendali
                 ? t("Documento della propria impresa, riutilizzabile nelle commesse. Indica prodotto, revisione e data del documento. Per una nuova versione carica un’altra SDS: il file precedente rimane conservato.")
-                : t("Indica soggetto e cantiere corretti. Per una versione successiva crea una nuova evidenza; i file salvati non vengono sostituiti.")}
+                : t("Controlla il destinatario. Per sostituire un file salvato crea una nuova versione.")}
             </DialogDescription>
           </DialogHeader>
           {form && (
@@ -691,7 +711,7 @@ export function FascicoloDocumenti({
             >
               <fieldset
                 disabled={pending}
-                className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto p-5"
+                className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-5"
               >
                 {!soloSdsAziendali && (
                   <div className="rounded-md border p-3 text-sm">
@@ -844,6 +864,68 @@ export function FascicoloDocumenti({
                     </div>
                   )}
                 </div>
+                {form.file_path ? (
+                  <p className="rounded-md bg-slate-50 p-3 text-xs">{t("File conservato: {file_name}. Per sostituirlo aggiungi una nuova evidenza.", { file_name: String(form.file_name ?? "") })}</p>
+                ) : (
+                  <div className="space-y-2 rounded-xl border border-dashed border-primary/40 bg-primary/5 p-4">
+                    <Label htmlFor="evi-file">
+                      {t("File PDF o immagine (fino a 15 MB)")}
+                    </Label>
+                    <Input
+                      className="cursor-pointer bg-background" id="evi-file"
+                      type="file"
+                      accept="application/pdf,image/jpeg,image/png,image/webp"
+                      onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                    />
+                    {file?<p className="text-xs">{file.name} · {Math.ceil(file.size/1024)} KB</p>:!soloSdsAziendali&&<p className="text-xs text-muted-foreground">{t("Puoi preparare la richiesta senza allegato. Il salvataggio non invia messaggi.")}</p>}
+                  </div>
+                )}
+                <h3 className="border-t pt-4 text-sm font-semibold">{t("Stato e scadenze")}</h3>
+                <div>
+                  <Label htmlFor="evi-stato">{t("Stato")}</Label>
+                  <UniformSelect
+                    id="evi-stato"
+                    className="h-10 w-full rounded-md border bg-background px-2 text-sm"
+                    value={form.stato}
+                    onChange={(e) => cambia("stato", e.target.value)}
+                  >
+                    {Object.entries(STATO_EVIDENZA).map(([v, l]) => (
+                      <option key={v} value={v}>
+                        {t(l)}
+                      </option>
+                    ))}
+                  </UniformSelect>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {(
+                    [
+                      ["data_rilascio", "Data rilascio", "date"],
+                      ["data_scadenza", "Scadenza effettiva", "date"],
+                      ["competenza", "Mese di competenza", "month"],
+                      ["revisione", "Revisione", "text"],
+                      ["termine", "Termine della richiesta", "date"],
+                      ["referente", "Referente della richiesta", "text"],
+                    ] as const
+                  )
+                    .filter(
+                      ([k]) =>
+                        !soloSdsAziendali ||
+                        !["competenza", "termine", "referente"].includes(k),
+                    )
+                    .map(([k, l, tipoCampo]) => (
+                      <div key={k}>
+                        <Label htmlFor={`evi-${k}`}>{t(l)}</Label>
+                        <Input
+                          id={`evi-${k}`}
+                          type={tipoCampo}
+                          value={form[k]}
+                          onChange={(e) => cambia(k, e.target.value)}
+                        />
+                      </div>
+                    ))}
+                </div>
+                <details open={!!(form.id || form.incarico_id || form.fase_id || form.catalogo_id || soloSdsAziendali)} className="space-y-4 rounded-lg border p-3">
+                  <summary className="cursor-pointer text-sm font-medium">{soloSdsAziendali?t("Periodo di applicabilità"):t("Fase, periodo, incarico e requisiti")}</summary>
                 <fieldset
                   className="min-w-0 rounded-md border p-3"
                   disabled={verificatoNelFascicolo}
@@ -994,64 +1076,7 @@ export function FascicoloDocumenti({
                     </div>
                   </>
                 )}
-                <div>
-                  <Label htmlFor="evi-stato">{t("Stato")}</Label>
-                  <UniformSelect
-                    id="evi-stato"
-                    className="h-10 w-full rounded-md border bg-background px-2 text-sm"
-                    value={form.stato}
-                    onChange={(e) => cambia("stato", e.target.value)}
-                  >
-                    {Object.entries(STATO_EVIDENZA).map(([v, l]) => (
-                      <option key={v} value={v}>
-                        {t(l)}
-                      </option>
-                    ))}
-                  </UniformSelect>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  {(
-                    [
-                      ["data_rilascio", "Data rilascio", "date"],
-                      ["data_scadenza", "Scadenza effettiva", "date"],
-                      ["competenza", "Mese di competenza", "month"],
-                      ["revisione", "Revisione", "text"],
-                      ["termine", "Termine della richiesta", "date"],
-                      ["referente", "Referente della richiesta", "text"],
-                    ] as const
-                  )
-                    .filter(
-                      ([k]) =>
-                        !soloSdsAziendali ||
-                        !["competenza", "termine", "referente"].includes(k),
-                    )
-                    .map(([k, l, tipoCampo]) => (
-                      <div key={k}>
-                        <Label htmlFor={`evi-${k}`}>{t(l)}</Label>
-                        <Input
-                          id={`evi-${k}`}
-                          type={tipoCampo}
-                          value={form[k]}
-                          onChange={(e) => cambia(k, e.target.value)}
-                        />
-                      </div>
-                    ))}
-                </div>
-                {form.file_path ? (
-                  <p className="rounded-md bg-slate-50 p-3 text-xs">{t("File conservato: {file_name}. Per sostituirlo aggiungi una nuova evidenza.", { file_name: String(form.file_name ?? "") })}</p>
-                ) : (
-                  <div>
-                    <Label htmlFor="evi-file">
-                      {t("File PDF o immagine (fino a 15 MB)")}
-                    </Label>
-                    <Input
-                      id="evi-file"
-                      type="file"
-                      accept="application/pdf,image/jpeg,image/png,image/webp"
-                      onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                    />
-                  </div>
-                )}
+                </details>
                 <div>
                   <Label htmlFor="evi-note">
                     {t("Note / motivazione della non applicabilità")}

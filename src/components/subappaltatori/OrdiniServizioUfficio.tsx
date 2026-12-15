@@ -3,6 +3,7 @@
  * Si mandano da qui (con foto e scadenza); quando la ditta risponde si accetta la chiusura o si riapre.
  * La ditta deve avere l'accesso all'app (subappaltatori.user_id) per riceverli.
  */
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
@@ -25,36 +26,38 @@ const db = () => supabase as unknown as {
   from: (t: "ordini_servizio_ditte") => any;
 };
 
-export function OrdiniServizioUfficio({ companyId, dittaId }: { companyId: string; dittaId: string }) {
+export function OrdiniServizioUfficio({ companyId, dittaId, cantieri=[], solaLettura=false }: { companyId: string; dittaId: string; cantieri?:{id:string;nome:string}[]; solaLettura?:boolean }) {
   const t = useT();
   const qc = useQueryClient();
+  const [ordine,setOrdine]=useState("");
   const [nuovo, setNuovo] = useState(false);
   const [tipo, setTipo] = useState<"ordine" | "contestazione">("ordine");
   const [titolo, setTitolo] = useState("");
   const [testo, setTesto] = useState("");
   const [scadenza, setScadenza] = useState("");
   const [foto, setFoto] = useState<File[]>([]);
-  const chiave = ["ufficio-ordini-servizio", dittaId];
+  const chiave = ["ufficio-ordini-servizio", dittaId,companyId];
   const q = useQuery({
     queryKey: chiave,
     queryFn: async (): Promise<OrdineServizio[]> => {
-      const { data, error } = await db().from("ordini_servizio_ditte").select(COLONNE_OS).eq("subappaltatore_id", dittaId).order("created_at", { ascending: false }).limit(100);
+      const { data, error } = await db().from("ordini_servizio_ditte").select(COLONNE_OS).eq("company_id",companyId).eq("subappaltatore_id", dittaId).order("created_at", { ascending: false }).limit(100);
       if (error) throw error;
       return (data ?? []) as OrdineServizio[];
     },
   });
   const crea = useMutation({
     mutationFn: async () => {
+      if(solaLettura||(ordine&&!cantieri.some(c=>c.id===ordine)))throw new Error(t("Verifica la commessa e i permessi."));
       const percorsi = foto.length ? await caricaFotoOs(companyId, dittaId, foto) : [];
       const { error } = await db().rpc("ordine_servizio_crea", {
-        p_subappaltatore_id: dittaId, p_order_id: null, p_tipo: tipo, p_titolo: titolo.trim(), p_testo: testo.trim() || null,
+        p_subappaltatore_id: dittaId, p_order_id: ordine||null, p_tipo: tipo, p_titolo: titolo.trim(), p_testo: testo.trim() || null,
         p_scadenza: scadenza || null, p_foto: percorsi,
       });
       if (error) throw new Error(error.message);
     },
     onSuccess: () => {
       toast.success(t("Mandato alla ditta"));
-      setNuovo(false); setTitolo(""); setTesto(""); setScadenza(""); setFoto([]);
+      setOrdine("");setNuovo(false); setTitolo(""); setTesto(""); setScadenza(""); setFoto([]);
       void qc.invalidateQueries({ queryKey: chiave });
     },
     onError: (e: unknown) => toast.error(e instanceof Error ? e.message : t("Non sono riuscito a inviarlo. Riprova.")),
@@ -71,9 +74,9 @@ export function OrdiniServizioUfficio({ companyId, dittaId }: { companyId: strin
 
   return (
     <Card>
-      <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-2">
         <CardTitle className="flex items-center gap-2 text-base"><ClipboardList className="size-4 text-primary" aria-hidden="true" />{t("Ordini di servizio e contestazioni")}</CardTitle>
-        {!nuovo && <Button size="sm" onClick={() => setNuovo(true)}>{t("Nuovo")}</Button>}
+        {!solaLettura&&!nuovo && <Button size="sm" onClick={() => setNuovo(true)}>{t("Nuovo ordine o contestazione")}</Button>}
       </CardHeader>
       <CardContent className="space-y-3">
         {nuovo && (
@@ -85,6 +88,12 @@ export function OrdiniServizioUfficio({ companyId, dittaId }: { companyId: strin
                 </Button>
               ))}
             </div>
+            <label className="block text-sm">{t("Destinazione")}
+              <UniformSelect className="mt-1 h-11 w-full rounded-md border bg-background px-2" value={ordine} disabled={crea.isPending} onChange={e=>setOrdine(e.target.value)}>
+                <option value="">{t("Intera ditta")}</option>
+                {cantieri.map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}
+              </UniformSelect>
+            </label>
             <Input value={titolo} onChange={e => setTitolo(e.target.value)} maxLength={160} placeholder={t("Di cosa si tratta")} />
             <Textarea value={testo} onChange={e => setTesto(e.target.value)} rows={3} maxLength={4000} placeholder={t("Dettagli (facoltativo)")} />
             <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -103,8 +112,11 @@ export function OrdiniServizioUfficio({ companyId, dittaId }: { companyId: strin
           </div>
         )}
         {q.isError ? <p role="alert" className="text-sm text-destructive">{t("Non riesco a leggere gli ordini. Riprova tra poco.")}</p>
+          : q.isLoading?<p role="status">{t("Caricamento ordini…")}</p>
           : elenco.length === 0 && !nuovo ? <p className="text-sm text-muted-foreground">{t("Nessun ordine di servizio o contestazione.")}</p>
           : (
+            <div className="space-y-2">
+            {!!elenco.length&&<p className="rounded-lg bg-muted p-3 text-sm">{t("In attesa della ditta")} · {elenco.filter(os=>["inviato","letto","riaperto"].includes(os.stato)).length}　{t("Risposte da verificare")} · {elenco.filter(os=>os.stato==="risolto").length}　{t("Contestazioni")} · {elenco.filter(os=>os.tipo==="contestazione").length}</p>}
             <ul className="divide-y text-sm">
               {elenco.map(os => {
                 const st = STATI_OS[os.stato];
@@ -113,6 +125,7 @@ export function OrdiniServizioUfficio({ companyId, dittaId }: { companyId: strin
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-semibold uppercase text-muted-foreground">{os.tipo === "contestazione" ? t("Contestazione") : t("Ordine")}</span>
                       <span className="font-semibold">{os.titolo}</span>
+                      <span className="text-xs text-muted-foreground">{os.order_id?cantieri.find(c=>c.id===os.order_id)?.nome||t("Commessa collegata"):t("Intera ditta")}</span>
                       <span className={cn("ms-auto rounded-full px-2 py-0.5 text-[11px] font-semibold", st.cls)}>{t(st.label)}</span>
                     </div>
                     <p className="text-xs text-muted-foreground">
@@ -122,7 +135,7 @@ export function OrdiniServizioUfficio({ companyId, dittaId }: { companyId: strin
                     </p>
                     {os.risposta && <p className="rounded bg-muted p-2"><span className="font-medium">{t("Risposta della ditta")}:</span> {os.risposta}</p>}
                     <FotoOs percorsi={[...os.foto, ...os.foto_risposta]} />
-                    {os.stato === "risolto" && (
+                    {!solaLettura&&os.stato === "risolto" && (
                       <div className="flex gap-2">
                         <Button size="sm" disabled={decidi.isPending} onClick={() => decidi.mutate({ id: os.id, accetta: true, nota: null })}>{t("Chiudi")}</Button>
                         <Button size="sm" variant="outline" disabled={decidi.isPending} onClick={() => {
@@ -134,7 +147,7 @@ export function OrdiniServizioUfficio({ companyId, dittaId }: { companyId: strin
                   </li>
                 );
               })}
-            </ul>
+            </ul></div>
           )}
       </CardContent>
     </Card>

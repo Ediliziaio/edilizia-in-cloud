@@ -64,7 +64,8 @@ export function AgenteWhatsAppLeadPanel({ agentId, companyId, toolsConfig, stato
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = supabase as any;
 
-  const { data: dati, isLoading } = useQuery({
+  const [cercaUtente, cerca] = useState("");
+  const { data: dati, isLoading, isError, refetch } = useQuery({
     queryKey: ["agente-whatsapp-lead-opzioni", companyId],
     enabled: !!companyId,
     queryFn: async () => {
@@ -76,6 +77,7 @@ export function AgenteWhatsAppLeadPanel({ agentId, companyId, toolsConfig, stato
         db.from("profiles").select("id, first_name, last_name, email").eq("company_id", companyId).order("first_name"),
         db.from("company_sedi").select("id, nome, indirizzo").eq("company_id", companyId).eq("attiva", true).order("nome"),
       ]);
+      if ([numeri,calendari,pipeline,fasi,utenti,sedi].some(x => x.error)) throw new Error("Impossibile leggere le opzioni");
       return {
         numeri: (numeri.data ?? []) as Array<{ id: string; numero: string | null; display_name: string | null; purpose: string | null; agent_id: string | null }>,
         calendari: (calendari.data ?? []) as Array<{ id: string; name: string }>,
@@ -88,6 +90,7 @@ export function AgenteWhatsAppLeadPanel({ agentId, companyId, toolsConfig, stato
   });
 
   const iniziale = useMemo(() => leggiCfg(toolsConfig), [toolsConfig]);
+  const [versione,setVersione]=useState((toolsConfig as {lead_whatsapp?:unknown}|null)?.lead_whatsapp ?? null);
   // "" finché l'utente non sceglie: vale il numero già collegato all'agente.
   const [numeroScritto, setNumeroId] = useState<string>("");
   const [calendarioId, setCalendarioId] = useState<string>(iniziale.calendario_id ?? "");
@@ -145,8 +148,6 @@ export function AgenteWhatsAppLeadPanel({ agentId, companyId, toolsConfig, stato
           ? t("Scegli almeno un calendario per lo showroom «{nome}».", { nome: senzaCalendario.nome })
           : t("Ogni showroom ha bisogno di un nome."));
       }
-      const { data: attuale, error: e1 } = await db.from("ai_agents_v2").select("tools_config").eq("id", agentId).eq("company_id", companyId).single();
-      if (e1) throw new Error(e1.message);
       const lead_whatsapp: LeadWhatsAppCfg = {
         calendario_id: calendarioId,
         pipeline_id: pipelineId || undefined,
@@ -162,28 +163,21 @@ export function AgenteWhatsAppLeadPanel({ agentId, companyId, toolsConfig, stato
       };
       // .select("id"): senza permesso l'update non dà errore ma non tocca righe,
       // e il messaggio «salvato» sarebbe falso.
-      const { data: agg, error: e2 } = await db.from("ai_agents_v2")
-        .update({ tools_config: { ...(attuale?.tools_config ?? {}), lead_whatsapp } })
-        .eq("id", agentId).eq("company_id", companyId).select("id");
-      if (e2) throw new Error(e2.message);
-      if (!agg?.length) throw new Error(t("Non hai il permesso di modificare questo agente."));
-
-      // Un agente, un numero: si scollega da eventuali altri numeri e si collega a quello scelto.
-      let scollega = db.from("ai_whatsapp_numbers").update({ agent_id: null })
-        .eq("company_id", companyId).eq("agent_id", agentId);
-      if (numeroId) scollega = scollega.neq("id", numeroId);
-      const { error: e3 } = await scollega;
-      if (e3) throw new Error(e3.message);
-      if (numeroId) {
-        const { data: collegati, error: e4 } = await db.from("ai_whatsapp_numbers").update({ agent_id: agentId })
-          .eq("company_id", companyId).eq("id", numeroId).select("id");
-        if (e4) throw new Error(e4.message);
-        if (!collegati?.length) throw new Error(t("Numero non collegato: serve il permesso di gestire i numeri WhatsApp."));
-      }
+      const { error } = await db.rpc("save_agent_lead_line", {
+        p_company: companyId, p_agent: agentId, p_previous: numeroCollegato || null,
+        p_number: numeroId || null, p_config: lead_whatsapp,
+        p_expected: versione,
+      });
+      if (error) throw new Error(error.code === "PGRST202" || error.code === "42883"
+        ? t("Il salvataggio richiede l’aggiornamento del server. Nessun numero modificato.") : error.message);
+      return numeroId ? lead_whatsapp : versione;
     },
-    onSuccess: () => {
+    onSuccess: (salvata) => {
+      setVersione(salvata);
+      setNumeroId("");
       toast.success(t("Agente WhatsApp configurato"));
       qc.invalidateQueries({ queryKey: ["agente-whatsapp-lead-opzioni", companyId] });
+      qc.invalidateQueries({ queryKey: ["attivita-numero-ai", companyId,agentId] });
       qc.invalidateQueries({ queryKey: ["agent-detail", companyId, agentId] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -202,6 +196,15 @@ export function AgenteWhatsAppLeadPanel({ agentId, companyId, toolsConfig, stato
     </div>
   );
 
+  if (isError) return <p role="alert">{t("Impossibile leggere numeri e calendari.")} <Button onClick={()=>void refetch()}>{t("Riprova")}</Button></p>;
+  const collegati = dati?.numeri.filter(n=>n.agent_id===agentId) ?? [];
+  if (collegati.length>1 || collegati.some(n=>n.purpose!=="lead")) return (
+    <Card className="space-y-2 border-orange-200 p-4 text-sm">
+      <strong>{t(collegati.length>1?"Più numeri collegati":"WhatsApp operativo")}</strong>
+      {collegati.map(n=><p key={n.id}>{n.display_name} · {n.numero}</p>)}
+      <p>{t("Le regole per i lead commerciali si applicano solo a un numero dedicato ai lead. Gestisci la destinazione del numero in WhatsApp.")}</p>
+    </Card>
+  );
   return (
     <Card>
       <CardHeader className="pb-2">
@@ -215,8 +218,8 @@ export function AgenteWhatsAppLeadPanel({ agentId, companyId, toolsConfig, stato
       <CardContent className="space-y-3">
         {stato !== "attivo" && (
           <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 flex items-center justify-between gap-3">
-            <span>{t("L'agente è in bozza: finché non lo attivi, chi scrive al numero collegato non riceve risposta.")}</span>
-            <Button size="sm" variant="outline" onClick={() => attiva.mutate()} disabled={attiva.isPending}>
+            <span>{t("Prima di attivare, salva un numero per i lead e un calendario attivo.")}</span>
+            <Button size="sm" variant="outline" onClick={() => attiva.mutate()} disabled={attiva.isPending || !numeroCollegato || !iniziale.calendario_id || !dati?.calendari.some(c=>c.id===iniziale.calendario_id)}>
               {attiva.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : t("Attiva l'agente")}
             </Button>
           </div>
@@ -232,8 +235,8 @@ export function AgenteWhatsAppLeadPanel({ agentId, companyId, toolsConfig, stato
                 <SelectContent>
                   <SelectItem value={NESSUNA}>{t("Scegli il numero")}</SelectItem>
                   {numeroCollegato && <SelectItem value={SCOLLEGA}>{t("Nessun numero (scollega l'agente)")}</SelectItem>}
-                  {(dati?.numeri ?? []).map((n) => (
-                    <SelectItem key={n.id} value={n.id}>
+                  {(dati?.numeri ?? []).filter(n=>n.purpose==="lead").map((n) => (
+                    <SelectItem disabled={!!n.agent_id && n.agent_id!==agentId} key={n.id} value={n.id}>
                       {(n.display_name || t("Numero")).trim()} · {n.numero ?? ""}{n.agent_id && n.agent_id !== agentId ? ` ${t("(collegato a un altro agente)")}` : ""}
                     </SelectItem>
                   ))}
@@ -334,8 +337,9 @@ export function AgenteWhatsAppLeadPanel({ agentId, companyId, toolsConfig, stato
             </div>
             <div>
               <label className="text-xs font-medium mb-1 block">{t("Chi avvisare (prenotazioni e passaggi a una persona)")}</label>
+              <Input aria-label={t("Cerca collega")} placeholder={t("Cerca per nome o email")} value={cercaUtente} onChange={e=>cerca(e.target.value)}/>
               <div className="max-h-40 overflow-y-auto rounded-md border p-2 space-y-1">
-                {(dati?.utenti ?? []).map((u) => {
+                {(dati?.utenti ?? []).filter(u=>[u.first_name,u.last_name,u.email].join(" ").toLowerCase().includes(cercaUtente.trim().toLowerCase())).map((u) => {
                   const nome = [u.first_name, u.last_name].filter(Boolean).join(" ") || u.email || t("Utente");
                   const scelto = utenti.includes(u.id);
                   return (
@@ -350,7 +354,7 @@ export function AgenteWhatsAppLeadPanel({ agentId, companyId, toolsConfig, stato
                 })}
               </div>
             </div>
-            <Button onClick={() => salva.mutate()} disabled={salva.isPending}>
+            <Button onClick={() => salva.mutate()} disabled={salva.isPending || (numeroScritto!==SCOLLEGA && (!calendarioId || numeroScelto?.purpose!=="lead"))}>
               {salva.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <Save className="h-4 w-4 mr-1.5" />}
               {t("Salva il collegamento WhatsApp")}
             </Button>
