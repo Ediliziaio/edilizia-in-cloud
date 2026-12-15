@@ -73546,5 +73546,16 @@ const dizionario: Dizionario = {
   "Es. Tono tecnico, testi brevi, senza emoji": "Ej. tono técnico, textos breves, sin emojis",
   "Per usare questa preferenza nei post serve una sicurezza di almeno 80%.": "Para usar esta preferencia en publicaciones se necesita al menos un 80 % de confianza.",
   "Nessuna indicazione riconosciuta. Prova con “Tono tecnico, testi brevi, senza emoji”.": "No se reconocieron indicaciones. Prueba con «Tono técnico, textos breves, sin emojis».",
+  "Simula il richiamo": "Simular recuperación",
+  "Solo dati caricati. Nessun invio o salvataggio.": "Solo datos cargados. No se envía ni guarda nada.",
+  "Idonei": "Aptos",
+  "Esclusi": "Excluidos",
+  "Fino a 5 dei 20 più recenti. Anche senza parole in comune.": "Hasta 5 de los 20 más recientes, incluso sin palabras comunes.",
+  "Seleziona un assistente": "Selecciona un asistente",
+  "Reparti": "Departamentos",
+  "Affinità testuali": "Similitudes de texto",
+  "Coppie di assistenti": "Pares de asistentes",
+  "Limite mappa: 300 ricordi": "Límite del mapa: 300 recuerdos",
+  "Le linee indicano affinità di testo, non scambi tra assistenti.": "Las líneas indican similitudes de texto, no intercambios entre asistentes.",
 };
 export default dizionario;

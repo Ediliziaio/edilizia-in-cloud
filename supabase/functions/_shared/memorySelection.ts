@@ -51,7 +51,8 @@ export function preferenzaRipetuta(messages: Array<{role:string;content:string}>
     if (msg.role !== "user") continue;
     const testo = msg.content.trim();
     if (testo.length > 240 || !/^(preferisco |vorrei sempre |da ora in poi |evita di |non usare )/i.test(testo)) continue;
-    const chiave = chiaveRicordo(testo);
+    // Match punctuation variants only. Keep the original text for manual review.
+    const chiave = chiaveRicordo(testo).replace(/[.!]+$/u, "").trim();
     if (viste.has(chiave)) return testo;
     viste.add(chiave);
   }
