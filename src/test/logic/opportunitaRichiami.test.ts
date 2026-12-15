@@ -18,6 +18,7 @@ it("i richiami seguono la mezzanotte italiana anche in ora legale",()=>{
 });
 it("transazione del popup, conflitto, azienda errata, spostamento e chiusura",async()=>{
  const migration=readFileSync("supabase/migrations/20291215104500_richiami_attivita_appunti.sql","utf8");
+ const followup=readFileSync("supabase/migrations/20291215105500_agenda_followup.sql","utf8");
  const db=new PGlite();
  try{
  await db.exec(`create role anon;
@@ -29,12 +30,24 @@ create table marketing_contacts(id uuid);
 create table tasks(id uuid primary key,company_id uuid,opportunity_id uuid,contact_id uuid,title text,assigned_to uuid,due_date date,created_by uuid,status text default 'da_fare',completed_at timestamptz);
 create table marketing_contact_notes(id uuid primary key,company_id uuid,contact_id uuid,opportunity_id uuid,content text,created_by uuid,automatica boolean);
 create table user_notification_preferences(user_id uuid,task_due_soon_in_app boolean,task_overdue_in_app boolean);
-create table notifications(created_at timestamptz default now(),company_id uuid,user_id uuid,type text,title text,body text,entity_type text,entity_id uuid,action_url text);
+create table notifications(id uuid default gen_random_uuid(),is_read boolean default false,is_dismissed boolean default false,created_at timestamptz default now(),company_id uuid,user_id uuid,type text,title text,body text,entity_type text,entity_id uuid,action_url text);
 create function auth.uid() returns uuid language sql as $$select '00000000-0000-0000-0000-000000000001'::uuid$$;
 create table public.profiles(id uuid,company_id uuid,first_name text,last_name text);
-create table public.marketing_opportunities(id uuid,company_id uuid,contact_id uuid,deleted_at timestamptz,next_action text,next_action_date date,name text);
+create table public.marketing_opportunities(id uuid,company_id uuid,contact_id uuid,deleted_at timestamptz,next_action text,next_action_date date,name text,status text default 'open',created_by uuid default auth.uid());
+create table companies(id uuid primary key);
+create function get_user_company_id(uuid) returns uuid language sql as $$select null::uuid$$;
+create function has_role(uuid,text) returns boolean language sql as $$select false$$;
 create table public.call_logs(id uuid primary key,company_id uuid,contact_id uuid,user_id uuid,outcome text,notes text,started_at timestamptz,duration_sec int);
 ${migration}
+insert into profiles values(auth.uid(),auth.uid(),'Test','Unico');
+insert into marketing_opportunities values(gen_random_uuid(),auth.uid(),gen_random_uuid(),null,'Richiamare (tel) · 11:20 · Test Unico',current_date+3,'Storico');
+${followup}
+do $$begin
+assert (select count(*)=1 from tasks where callback_label like '%Test Unico');
+end $$;
+delete from tasks;
+delete from marketing_opportunities;
+delete from profiles;
 do $$
 declare c uuid:=gen_random_uuid(); o uuid:=gen_random_uuid(); r uuid:=gen_random_uuid(); id1 uuid:=gen_random_uuid(); a text;
 begin
@@ -72,6 +85,13 @@ update tasks set callback_at=now()+interval '8 minutes',due_date=((now()+interva
 perform avvisa_richiami_crm();
 perform avvisa_richiami_crm();
 assert (select count(*) from notifications)=1;
+perform rinvia_richiamo(c,(select id from notifications));
+assert (select is_read from notifications);
+assert (select callback_at=now()+interval '38 minutes' from tasks where status='da_fare');
+begin
+ perform rinvia_richiamo(c,(select id from notifications));
+ raise exception 'doppio rinvio';
+exception when others then assert sqlerrm='Avviso superato',sqlerrm; end;
 update tasks set callback_at=now()-interval '12 minutes',due_date=((now()-interval '12 minutes') at time zone 'Europe/Rome')::date where status='da_fare';
 perform avvisa_richiami_crm();
 perform avvisa_richiami_crm();

@@ -12,6 +12,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: () => ({
       eq,
+      maybeSingle: async () => ({ data: { segnala_senza_azione: false } }),
       select: vi.fn().mockReturnThis(),
       not: vi.fn().mockReturnThis(),
       neq: vi.fn().mockReturnThis(),
@@ -19,7 +20,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       range: async () => ({
         data: [
           { id: "1", opportunity_id: "a", title: "Bagno", callback_at: "2020-04-04T10:00:00Z", callback_moves: 1, status: "da_fare" },
-          { id: "2", opportunity_id: "b", title: "Tetto", callback_at: "2020-04-04T11:00:00Z", callback_moves: 0, status: "completata" },
+          { id: "2", opportunity_id: "b", title: "Tetto", callback_at: "2020-04-04T11:00:00Z", callback_moves: 0, status: "completata", completed_at: "2020-04-04T11:12:00Z" },
         ],
       }),
     }),
@@ -36,6 +37,11 @@ it("limita i richiami per azienda, operatore e giorno e apre la trattativa filtr
   );
   fireEvent.click(screen.getByText(/I miei richiami/));
   fireEvent.click(await screen.findByText("In ritardo · 1"));
+  expect(screen.getByText(/Ritardo medio alla chiusura 12 min/)).toBeTruthy();
+  const draft = vi.fn();
+  window.addEventListener("silvio:open-chat", draft, { once: true });
+  fireEvent.click(screen.getByText(/Chiedi a Silvio/));
+  expect(draft.mock.calls[0][0].detail.draft).toContain("Richiami in ritardo 1");
   expect(eq).toHaveBeenCalledWith("company_id", "azienda");
   expect(eq).toHaveBeenCalledWith("assigned_to", "io");
   expect(eq).toHaveBeenCalledWith("due_date", "2020-04-04");

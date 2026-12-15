@@ -1,0 +1,55 @@
+-- Recupera solo scadenze future con incaricato univoco nella stessa azienda.
+with legacy as (
+ select o.*,m.parts, (o.next_action_date + m.parts[1]::time) at time zone 'Europe/Rome' as istante
+ from public.marketing_opportunities o
+ cross join lateral regexp_matches(o.next_action,'^Richiamare \(tel\) · ((?:[01][0-9]|2[0-3]):[0-5][0-9]) · (.+)$') m(parts)
+ where o.deleted_at is null and o.status='open' and o.contact_id is not null
+ and o.next_action_date >= (now() at time zone 'Europe/Rome')::date
+)
+insert into public.tasks(id,company_id,opportunity_id,contact_id,title,assigned_to,due_date,callback_at,callback_label,created_by)
+select gen_random_uuid(),l.company_id,l.id,l.contact_id,'Richiamare alle '||l.parts[1]||' · '||coalesce(l.name,'Contatto'),
+ p.id,l.next_action_date,l.istante,l.next_action,l.created_by
+from legacy l join public.profiles p on p.company_id=l.company_id
+ and trim(concat_ws(' ',p.first_name,p.last_name))=l.parts[2]
+where l.istante>now() and to_char(l.istante at time zone 'Europe/Rome','HH24:MI')=l.parts[1]
+ and l.created_by is not null
+ and not exists(select 1 from public.profiles q where q.company_id=p.company_id and q.id<>p.id
+ and trim(concat_ws(' ',q.first_name,q.last_name))=l.parts[2])
+ and not exists(select 1 from public.tasks t where t.opportunity_id=l.id and t.company_id=l.company_id
+ and t.status not in ('annullata','completata') and (t.callback_at is not null or t.due_date=l.next_action_date))
+on conflict do nothing;
+
+create function public.rinvia_richiamo(p_company uuid,p_avviso uuid) returns void
+language plpgsql security invoker set search_path='' as $$
+declare t public.tasks; futuro timestamptz:=now()+interval '30 minutes';
+begin
+ select a.* into t from public.tasks a join public.notifications n on n.entity_id=a.id and n.company_id=a.company_id
+ where n.id=p_avviso and n.company_id=p_company and n.user_id=auth.uid() and a.assigned_to=auth.uid()
+ and n.entity_type='task' and not n.is_read and not n.is_dismissed
+ and ((n.type='task_due' and n.created_at=a.callback_notified_at)
+ or (n.type='task_overdue' and n.created_at=a.callback_overdue_at))
+ and a.callback_at is not null and a.status not in ('annullata','completata') for update of a,n;
+ if not found then raise exception 'Avviso superato'; end if;
+ perform 1 from public.marketing_opportunities where company_id=p_company and id=t.opportunity_id
+ and deleted_at is null and status='open' and contact_id=t.contact_id and next_action=t.callback_label
+ and next_action_date=t.due_date for update;
+ if not found then raise exception 'Trattativa cambiata'; end if;
+ futuro:=greatest(futuro,t.callback_at+interval '30 minutes');
+ update public.tasks set callback_at=futuro,due_date=(futuro at time zone 'Europe/Rome')::date where id=t.id and company_id=p_company;
+ if not found then raise exception 'Modifica non consentita'; end if;
+ update public.notifications set is_read=true where id=p_avviso and user_id=auth.uid();
+ if not found then raise exception 'Avviso non modificabile'; end if;
+end $$;
+revoke all on function public.rinvia_richiamo(uuid,uuid) from public,anon;
+grant execute on function public.rinvia_richiamo(uuid,uuid) to authenticated;
+
+create table public.crm_regole_richiami(
+ company_id uuid primary key references public.companies(id) on delete cascade,
+ segnala_senza_azione boolean not null default false
+);
+alter table public.crm_regole_richiami enable row level security;
+create policy lettura on public.crm_regole_richiami for select to authenticated
+ using(company_id=public.get_user_company_id(auth.uid()));
+create policy gestione on public.crm_regole_richiami for all to authenticated
+ using(company_id=public.get_user_company_id(auth.uid()) and public.has_role(auth.uid(),'company_admin'));
+grant select,insert,update on public.crm_regole_richiami to authenticated;

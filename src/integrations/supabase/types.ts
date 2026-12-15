@@ -39,6 +39,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      crm_regole_richiami: {
+        Row: { company_id: string; segnala_senza_azione: boolean }
+        Insert: { company_id: string; segnala_senza_azione?: boolean }
+        Update: { segnala_senza_azione?: boolean }
+        Relationships: []
+      }
       _audit_pre_migration_snapshots: {
         Row: {
           id: string
@@ -136407,6 +136413,12 @@ export type Database = {
       }
       tasks: {
         Row: {
+          callback_at: string | null
+          callback_moves: number
+          callback_minutes: number
+          callback_label: string | null
+          callback_notified_at: string | null
+          callback_overdue_at: string | null
           acceptance_action_index: number | null
           acceptance_report_id: string | null
           activity_scope: string
@@ -136447,6 +136459,12 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          callback_at?: string | null
+          callback_moves?: number
+          callback_minutes?: number
+          callback_label?: string | null
+          callback_notified_at?: string | null
+          callback_overdue_at?: string | null
           acceptance_action_index?: number | null
           acceptance_report_id?: string | null
           activity_scope?: string
@@ -136487,6 +136505,12 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          callback_at?: string | null
+          callback_moves?: number
+          callback_minutes?: number
+          callback_label?: string | null
+          callback_notified_at?: string | null
+          callback_overdue_at?: string | null
           acceptance_action_index?: number | null
           acceptance_report_id?: string | null
           activity_scope?: string
@@ -157640,6 +157664,10 @@ export type Database = {
       }
     }
     Functions: {
+      rinvia_richiamo: {
+        Args: { p_company: string; p_avviso: string }
+        Returns: undefined
+      }
       crea_contatto_con_campi: {
         Args: { azienda: string; scheda: Json; valori: Json }
         Returns: string

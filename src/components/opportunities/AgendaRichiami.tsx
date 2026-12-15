@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ChevronDown, PhoneOutgoing } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -13,12 +14,13 @@ type Richiamo = {
   opportunity_id: string;
   callback_at: string;
   callback_moves: number;
+  completed_at: string | null;
   status: string;
 };
 export function AgendaRichiami(
   { giorno, apri }: { giorno?: string; apri?: (id: string) => void },
 ) {
-  const { effectiveCompany, user, viewAsUserId } = useAuth();
+  const { effectiveCompany, user, viewAsUserId, role } = useAuth();
   const perm = usePermissions();
   const company = effectiveCompany?.id;
   const [open, toggle] = useState(false);
@@ -41,7 +43,7 @@ export function AgendaRichiami(
       const rows: Richiamo[] = [];
       for (let offset = 0;; offset += 250) {
         const { data: batch, error } = await supabase.from("tasks")
-          .select("id,title,opportunity_id,callback_at,callback_moves,status")
+          .select("id,title,opportunity_id,callback_at,callback_moves,status,completed_at")
           .eq("company_id", company!).eq("assigned_to", user!.id).eq(
             "due_date",
             data,
@@ -52,9 +54,42 @@ export function AgendaRichiami(
           )
           .order("callback_at").order("id").range(offset, offset + 249);
         if (error) throw error;
-        rows.push(...batch as unknown as Richiamo[]);
+        rows.push(...batch as Richiamo[]);
         if (batch.length < 250) return rows;
       }
+    },
+  });
+  const rule = useQuery({
+    queryKey: ["crm-regola-azione", company, user?.id],
+    enabled: allowed && !!apri,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("crm_regole_richiami")
+        .select("segnala_senza_azione").eq("company_id", company!).maybeSingle();
+      if (error) throw error;
+      return data?.segnala_senza_azione ?? false;
+    },
+  });
+  const change = useMutation({
+    mutationFn: async (enabled: boolean) => {
+      const { error } = await supabase.from("crm_regole_richiami")
+        .upsert({ company_id: company!, segnala_senza_azione: enabled });
+      if (error) throw error;
+    },
+    onSuccess: () => rule.refetch(),
+    onError: () => toast.error("Regola aziendale non salvata"),
+  });
+  const missing = useQuery({
+    queryKey: ["opportunities", "senza-azione", company, user?.id],
+    enabled: allowed && !!apri && !!rule.data,
+    refetchInterval: 60000,
+    queryFn: async () => {
+      const { data, count, error } = await supabase.from("marketing_opportunities")
+        .select("id,name", { count: "exact" }).eq("company_id", company!)
+        .eq("assigned_to", user!.id).eq("status", "open").is("deleted_at", null)
+        .or('next_action.is.null,next_action.eq."",next_action_date.is.null')
+        .order("created_at").limit(5);
+      if (error) throw error;
+      return { data, count };
     },
   });
   if (!allowed) return null;
@@ -68,6 +103,11 @@ export function AgendaRichiami(
   const match = (r: Richiamo, k: string) =>
     k === "Tutti" || (k === "Spostati" ? r.callback_moves > 0 : state(r) === k);
   const visible = rows.filter((r) => match(r, tab));
+  const done = rows.filter(r => r.status === "completata" && r.completed_at);
+  const timely = done.filter(r => Date.parse(r.completed_at!) <= Date.parse(r.callback_at)).length;
+  const averageDelay = done.length ? Math.round(done.reduce((sum, r) =>
+    sum + Math.max(0, Date.parse(r.completed_at!) - Date.parse(r.callback_at)), 0) / done.length / 60000) : null;
+  const late = rows.filter(r => state(r) === "In ritardo").length;
   return (
     <section className="shrink-0 rounded-xl border bg-background text-sm">
       <button
@@ -84,8 +124,23 @@ export function AgendaRichiami(
           className={"ml-auto size-4 " + (open ? "rotate-180" : "")}
         />
       </button>
+      {apri && rule.data && missing.data?.count ? (
+        <div className="bg-amber-50 px-4 py-2 text-amber-950">
+          <strong>Trattative assegnate a te senza prossima azione o data · {missing.data.count}</strong>
+          <div className="flex flex-wrap gap-3">
+            {missing.data.data.map(o => <button key={o.id} type="button" className="underline" onClick={() => apri(o.id)}>{o.name}</button>)}
+          </div>
+          {missing.data.count > 5 && <small>Mostrate le prime cinque, dalle meno recenti.</small>}
+        </div>
+      ) : null}
       {open && (
         <div className="px-4 pb-3">
+          {apri && role === "company_admin" && <label className="mb-3 flex items-center gap-2">
+            <input type="checkbox" checked={!!rule.data} disabled={!rule.isSuccess || change.isPending || rule.isFetching}
+              onChange={e => change.mutate(e.target.checked)} />
+            Per tutta l’azienda, segnala a ogni venditore le sue trattative aperte senza azione o data
+          </label>}
+          {(rule.isError || missing.isError) && <p role="alert">Controllo delle prossime azioni non disponibile.</p>}
           {query.isError
             ? (
               <p role="alert">
@@ -116,6 +171,13 @@ export function AgendaRichiami(
                     </button>
                   ))}
                 </div>
+                {rows.length > 0 && <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span>Giornata · Completati entro l’orario previsto {timely} su {done.length} con ora di chiusura{averageDelay !== null && ` · Ritardo medio alla chiusura ${averageDelay} min`} · Rinvii totali {rows.reduce((n,r) => n+r.callback_moves,0)}</span>
+                  <button type="button" className="font-medium text-blue-700" onClick={() => {
+                    const draft = `Richiami in ritardo ${late} e ${rows.length - late - rows.filter(r => r.status === "completata").length} in programma per il ${data}. Suggeriscimi come ordinarli e quando riprovare in caso di mancata risposta.`;
+                    window.dispatchEvent(new CustomEvent("silvio:open-chat", { detail: { draft } }));
+                  }}>Chiedi a Silvio come organizzare i richiami</button>
+                </div>}
                 <div className="max-h-52 divide-y overflow-auto">
                   {!visible.length && (
                     <p className="py-2 text-muted-foreground">
