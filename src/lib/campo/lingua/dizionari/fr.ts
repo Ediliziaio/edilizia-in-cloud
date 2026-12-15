@@ -73498,5 +73498,18 @@ const dizionario: Dizionario = {
   "Prezzo Listino": "Prix catalogue",
   "Manca il prezzo di vendita. Controlla le colonne del file.": "Prix de vente manquant. Vérifiez les colonnes du fichier.",
   "Confermo i costi uguali ai prezzi di vendita": "Je confirme les coûts identiques aux prix de vente",
+  "1 persona senza costo orario": "1 personne sans coût horaire",
+  "{n} persone senza costo orario": "{n} personnes sans coût horaire",
+  "Persone senza costo orario": "Personnes sans coût horaire",
+  "Scrivi lordo e ore, oppure il costo orario. Invio salva la riga.": "Saisissez le brut et les heures, ou le coût horaire. Entrée enregistre la ligne.",
+  "Con una data passata prendono il costo anche le ore già registrate da quel giorno.": "Avec une date passée, les heures déjà enregistrées depuis ce jour reçoivent aussi le coût.",
+  "Tutte le persone attive hanno un costo orario.": "Toutes les personnes actives ont un coût horaire.",
+  "Scrivi lordo e ore, oppure il costo orario.": "Saisissez le brut et les heures, ou le coût horaire.",
+  "Non sono riuscito a salvare il costo. Riprova tra qualche secondo.": "Impossible d’enregistrer le coût. Réessayez dans quelques secondes.",
+  "Costo salvato per {nome}": "Coût enregistré pour {nome}",
+  "Salva il costo di {nome}": "Enregistrer le coût de {nome}",
+  "Lordo e ore non possono essere vuoti. Modifica solo i dati compilati.": "Le brut et les heures ne peuvent pas être vides. Modifiez seulement les données remplies.",
+  "Inserisci valori numerici validi e non negativi.": "Saisissez des valeurs numériques valides et non négatives.",
+  "Le ore mensili devono essere intere, tra 1 e 744 (come il campo del database).": "Les heures mensuelles doivent être entières, entre 1 et 744 (comme le champ de la base de données).",
 };
 export default dizionario;

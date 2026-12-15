@@ -73498,5 +73498,18 @@ const dizionario: Dizionario = {
   "Prezzo Listino": "Listenpreis",
   "Manca il prezzo di vendita. Controlla le colonne del file.": "Verkaufspreis fehlt. Dateispalten prüfen.",
   "Confermo i costi uguali ai prezzi di vendita": "Ich bestätige die mit Verkaufspreisen identischen Kosten",
+  "1 persona senza costo orario": "1 Person ohne Stundenkosten",
+  "{n} persone senza costo orario": "{n} Personen ohne Stundenkosten",
+  "Persone senza costo orario": "Personen ohne Stundenkosten",
+  "Scrivi lordo e ore, oppure il costo orario. Invio salva la riga.": "Brutto und Stunden oder die Stundenkosten eingeben. Die Eingabetaste speichert die Zeile.",
+  "Con una data passata prendono il costo anche le ore già registrate da quel giorno.": "Mit einem vergangenen Datum erhalten auch die seit diesem Tag erfassten Stunden die Kosten.",
+  "Tutte le persone attive hanno un costo orario.": "Alle aktiven Personen haben Stundenkosten.",
+  "Scrivi lordo e ore, oppure il costo orario.": "Brutto und Stunden oder die Stundenkosten eingeben.",
+  "Non sono riuscito a salvare il costo. Riprova tra qualche secondo.": "Die Kosten konnten nicht gespeichert werden. Versuche es in einigen Sekunden erneut.",
+  "Costo salvato per {nome}": "Kosten für {nome} gespeichert",
+  "Salva il costo di {nome}": "Kosten von {nome} speichern",
+  "Lordo e ore non possono essere vuoti. Modifica solo i dati compilati.": "Brutto und Stunden dürfen nicht leer sein. Ändere nur die ausgefüllten Angaben.",
+  "Inserisci valori numerici validi e non negativi.": "Gib gültige, nicht negative Zahlen ein.",
+  "Le ore mensili devono essere intere, tra 1 e 744 (come il campo del database).": "Die Monatsstunden müssen ganze Zahlen zwischen 1 und 744 sein (wie das Datenbankfeld).",
 };
 export default dizionario;
