@@ -231,6 +231,18 @@ export const REGOLE_STRUMENTI: Record<string, RegolaStrumento> = {
   fatture_da_registrare: { permessi: ["can_view_billing"], ampio: true },
   rate_da_incassare: { permessi: ["can_view_orders", "importi"], ampio: true },
   rate_commessa: { permessi: ["can_view_orders", "importi"], ampio: true },
+  storico_rapportino: { permessi: ["can_view_orders", "can_view_giornale_lavori"], ampio:true },
+  voci_rapportino: { permessi: ["can_view_orders", "can_view_giornale_lavori", "can_view_costs", "importi"], ampio:true },
+  anteprima_rettifica_rapportino: { permessi: ["can_view_orders", "can_edit_orders", "can_view_giornale_lavori", "can_edit_giornale_lavori"], ampio:true },
+  rettifica_rapportino: { permessi: ["can_view_orders", "can_edit_orders", "can_view_giornale_lavori", "can_edit_giornale_lavori"], ampio:true },
+  anteprima_rettifica_voce_rapportino: { permessi: ["can_view_orders", "can_edit_orders", "can_view_giornale_lavori", "can_edit_giornale_lavori", "can_view_costs", "importi"], ampio:true },
+  rettifica_voce_rapportino: { permessi: ["can_view_orders", "can_edit_orders", "can_view_giornale_lavori", "can_edit_giornale_lavori", "can_view_costs", "importi"], ampio:true },
+  anteprima_voce_computo: { permessi: ["can_view_orders", "can_edit_orders", "can_view_costs", "importi"], ampio:true },
+  salva_voce_computo: { permessi: ["can_view_orders", "can_edit_orders", "can_view_costs", "importi"], ampio:true },
+  computi_commessa: { permessi: ["can_view_orders", "can_view_costs", "importi"], ampio:true },
+  voci_computo_commessa: { permessi: ["can_view_orders", "can_view_costs", "importi"], ampio:true },
+  anteprima_variante_computo: { permessi: ["can_view_orders", "can_edit_orders", "can_view_costs", "importi"], ampio:true },
+  crea_variante_computo: { permessi: ["can_view_orders", "can_edit_orders", "can_view_costs", "importi"], ampio:true },
   rapportini_commessa: { permessi: ["can_view_orders","can_view_giornale_lavori"], ampio:true },
   registra_rapportino: { permessi: [["can_edit_giornale_lavori", "can_edit_orders"]] },
   genera_giornale_cantiere: { permessi: ["can_edit_giornale_lavori"] },
@@ -322,6 +334,7 @@ export function motivoNegato(attore: Attore | undefined, nome: string, scrive: b
 export function richiedeSessionePersonale(nome: string): boolean {
   // Un consenso differito non può impersonare una sessione personale.
   return [
+    "salva_voce_computo","rettifica_rapportino","rettifica_voce_rapportino","crea_variante_computo",
     "salva_turno_cantiere","pubblica_programma_cantieri",
     "ricevi_matricole_ddt","crea_lotto_matricole","assegna_matricole_lotto",
     "collega_ddt_ricezione","rettifica_quota_ricezione","ricevi_matricole_oda","collega_fattura_ricezione","registra_rientro_commessa","conferma_reso_fornitore",

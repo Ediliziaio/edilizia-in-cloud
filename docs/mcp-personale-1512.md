@@ -2,6 +2,17 @@
 
 Vedi [collaudo, consegna PDF e attività residue](mcp-collaudo-1512.md).
 
+## Rapportini e computi di commessa
+
+Usare una sessione personale aziendale. Le scritture richiedono modalità operativa e conferma esplicita sul riepilogo. Riutilizzare la revisione e gli stessi valori mostrati in anteprima. A parità di operazione conservare il request_id anche dopo un’interruzione.
+
+- Partire da `rapportini_commessa` e verificare data e commessa. `storico_rapportino` restituisce motivi e nomi dei campi, senza le copie integrali. `voci_rapportino` richiede visibilità di costi e importi.
+- Per correggere una descrizione o le ore, usare `anteprima_rettifica_rapportino` e poi `rettifica_rapportino`. Con presenze registrate, le ore si correggono dal gestionale. Per una voce libera usare `anteprima_rettifica_voce_rapportino` e `rettifica_voce_rapportino`. Escludere viaggi. Indicare il motivo e solo i valori da cambiare. Verificare lo stato di approvazione dopo il salvataggio e rigenerare il PDF se necessario.
+- Cercare il documento in `computi_commessa` e leggere `voci_computo_commessa` seguendo prossimo_offset. Per un computo contrattuale, usare `anteprima_variante_computo` e `crea_variante_computo` con titolo e motivo. La copia è una bozza. Proseguire con il nuovo computo_id.
+- Per una voce ordinaria in bozza, usare `anteprima_voce_computo` e `salva_voce_computo`. Specificare aggiungi oppure modifica, con voce_id solo per la modifica. Riportare descrizione, unità, quantità, prezzo unitario e motivo. L’importo di riga è arrotondato ai centesimi. Restano conservati misure, legami con le piante e totali di estrazione. Verificare il riepilogo nel gestionale prima di approvare. Sono esclusi computi ripartiti e modifiche di righe a corpo, detrazioni, sicurezza o voci escluse.
+
+Per questi strumenti occorrono visibilità estesa delle commesse, accesso al giornale per i rapportini, costi e importi per computi e voci economiche. Le anteprime delle modifiche richiedono anche i permessi di modifica. I controlli delle procedure e delle righe restano attivi.
+
 ## Simulazione di margine
 
 Usare simula_margine_preventivo con il costo complessivo confermato, il margine obiettivo sul ricavo e, se noto, il prezzo finale già scontato. Usare euro al netto dell’IVA e al massimo due decimali. Servono visibilità di preventivi, costi, margini e importi.
@@ -95,7 +106,7 @@ Consulente legge. Proponi accoda le modifiche compatibili con l’esecuzione dif
 
 1. Verificare in staging le definizioni delle RPC rispetto alle migrazioni del repository. Applicare prima i due file 20291215151000 e 20291215151100. Il secondo aggiorna i consensi per accettare Proponi senza riattivare consensi revocati. Applicare poi 20291215160000 e 20291215160100 per preavvisi DDT e stato delle proposte.
 2. Applicare 20291215170000 per i moduli edili e i serramenti e 20291215170100 per le varianti FV. Quando cambiano gli editor eseguire `node scripts/build-mcp-modelli.mjs` e `node scripts/build-mcp-fv.mjs`. Verificare la parità con mcpCatalogoVendita e mcpModelliFv.
-3. Applicare 20291215183000, pubblicare fv-genera-pdf e poi platform-mcp con modelliVendita.mjs, modelloFv.mjs e renderModelli.mjs, poi il frontend. Non attivare in blocco aziende esistenti. Verificare la disponibilità degli strumenti dopo una nuova sessione OAuth.
+3. Applicare 20291215183000 e le successive migrazioni indicate nel collaudo, inclusa 20291215230000_mcp_voce_computo. Verificare la mappa delle dipendenze in platform-mcp/import_map.json e pubblicare fv-genera-pdf e poi platform-mcp con modelliVendita.mjs, modelloFv.mjs e renderModelli.mjs, poi il frontend. Non attivare in blocco aziende esistenti. Verificare la disponibilità degli strumenti dopo una nuova sessione OAuth.
 4. Su due imprese di test eseguire accesso con due utenti e due client. Revocare un client personale e verificare che gli altri funzionino. Togliere una pagina durante la sessione e verificare sia elenco sia chiamata diretta. Ripetere dopo approvazione differita e con un ruolo ristretto.
 5. Provare in entrambi i client il percorso riportato sotto. Verificare che un cambio delle ipotesi o del modello avvenuto dopo il salvataggio non alteri il documento già creato.
 6. In caso di regressione sospendere i collegamenti interessati, ripristinare server e client precedenti e conservare i documenti creati. Verificare lo stato delle richieste prima di ripetere una scrittura.
@@ -132,4 +143,4 @@ Il catalogo specializzato usa SALES_AREAS e i costruttori del gestionale. La rev
 
 ## Lavoro residuo
 
-La copertura integrale del piano richiede ancora il coordinamento persistente fra moduli, una revisione delle azioni disponibili per ogni ruolo e piano, la compilazione di tutte le sezioni tecniche e finanziarie dei singoli moduli, la produzione di allegati direttamente in chat, le consegne ripartite e i resi, gli avanzamenti e la contabilità, gli altri canali e formati social, le fasi successive del fascicolo gare e le automazioni ricorrenti. La creazione di un articolo e quella della bozza sono operazioni separate. Un articolo salvato resta disponibile anche se la creazione della bozza si interrompe.
+La copertura integrale del piano richiede ancora il coordinamento persistente fra moduli, una revisione delle azioni disponibili per ogni ruolo e piano, la compilazione di tutte le sezioni tecniche e finanziarie dei singoli moduli, la produzione di allegati direttamente in chat, le eccezioni sulle consegne ripartite e sui resi, la revisione delle misure e la verifica dei totali, gli avanzamenti e la contabilità, gli altri canali e formati social, le fasi successive del fascicolo gare e le automazioni ricorrenti. La creazione di un articolo e quella della bozza sono operazioni separate. Un articolo salvato resta disponibile anche se la creazione della bozza si interrompe.

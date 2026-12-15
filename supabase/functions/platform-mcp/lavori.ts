@@ -41,7 +41,7 @@ export function riferimentiPasso(result: unknown) {
           "id",
           "progetto_id",
           "quote_id",
-          "commessa_id",
+          "commessa_id", "rapportino_id", "computo_id", "voce_id",
           "order_id",
           "pratica_id",
           "ordine_id",

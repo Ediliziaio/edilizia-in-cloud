@@ -1051,6 +1051,7 @@ verify_jwt = false
 
 [functions.platform-mcp]
 verify_jwt = false
+import_map = "./functions/platform-mcp/import_map.json"
 
 # Chiamate dall'app o da altre funzioni: controllano l'utente (o il segreto) da sé.
 [functions.admin-manage-login]

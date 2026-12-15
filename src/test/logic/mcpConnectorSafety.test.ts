@@ -20,7 +20,7 @@ const COMPANY = "10000000-0000-4000-8000-000000000001";
 const ACTOR = "20000000-0000-4000-8000-000000000002";
 const ENTITY = "30000000-0000-4000-8000-000000000003";
 const REQUEST = "40000000-0000-4000-8000-000000000004";
-const source = ["protocol.ts", "permessiStrumenti.ts", "lib.ts", "silvioTools.ts", "aziendaTools.ts", "acquisti.ts", "logistica.ts", "matricole.ts", "turni.ts", "operazioniTools.ts", "revisionePreventivo.ts", "originaleFirmato.ts", "lavori.ts", "pdfChat.ts", "emailPreventivo.ts", "commessaIntervento.ts", "modelliTools.ts", "platformTools.ts", "assistenzaTools.ts", "automazioniTools.ts", "crmAvanzatoTools.ts", "marketingVenditaTools.ts", "index.ts"].map(file =>
+const source = ["protocol.ts", "permessiStrumenti.ts", "lib.ts", "silvioTools.ts", "aziendaTools.ts", "acquisti.ts", "logistica.ts", "matricole.ts", "turni.ts", "revisioniCantiere.ts", "operazioniTools.ts", "revisionePreventivo.ts", "originaleFirmato.ts", "lavori.ts", "pdfChat.ts", "emailPreventivo.ts", "commessaIntervento.ts", "modelliTools.ts", "platformTools.ts", "assistenzaTools.ts", "automazioniTools.ts", "crmAvanzatoTools.ts", "marketingVenditaTools.ts", "index.ts"].map(file =>
   readFileSync(resolve("supabase/functions/platform-mcp", file), "utf8")
     .replace(/^import\s[\s\S]*?from\s+["'][^"']+["'];\s*/gm, "")
     .replace(/\bexport\s+/g, "")
@@ -103,6 +103,9 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
       if(name==="fattura_ricezioni_autonome_candidati")return {data:rows.pagine?.[0],error:null};
       if(name==="fattura_collega_ricezione_autonoma")return {data:{collegamento_id:REQUEST,quantita:args.p_quantita},error:null};
       if(name==="warehouse_receive_oda_autonoma")return {data:{shipped_items:1,created_units:2,errors:[]},error:null};
+      if(name==="rapportino_correggi"||name==="rapportino_voce_correggi") return {data:null,error:null};
+      if(name==="mcp_voce_computo")return {data:args.p_versione?{salvata:true,voce_id:args.p_richiesta}:{versione:"v1",dopo:{importo:12}},error:null};
+      if(name==="computo_crea_variante") return {data:REQUEST,error:null};
       if(name==="crea_oda_materiali_atomica") return {data:{poId:REQUEST},error:null};
       if(name==="ddt_ricezioni_documentali_riepilogo")return {data:rows.quoteDocumento??[],error:null};
       if(name==="ddt_conferma_consegna") return {data:{righe:1,gia_registrata:false},error:null};
@@ -926,6 +929,86 @@ describe("Assistenti personali e modelli", () => {
       s.rows.staff_permissions[0][k]=true;
     }
   });
+  const dirittiRap={...accessoAcquisti,can_view_giornale_lavori:true,can_edit_giornale_lavori:true};
+  const idsRap={commessa_id:ENTITY,rapportino_id:ACTOR};
+  function cantiereQA(){
+    const s=server({staff:dirittiRap});
+    s.rows.campo_rapportini=[{id:ACTOR,company_id:COMPANY,order_id:ENTITY,updated_at:"v1",ore_lavorate:6,stato:"inviato",presenze:[]}];
+    s.rows.rapportino_voci_libere=[{id:REQUEST,company_id:COMPANY,order_id:ENTITY,rapportino_id:ACTOR,quantita:1,updated_at:"r1"}];
+    s.rows.computo_uploads=[{company_id:COMPANY,order_id:ENTITY,id:ACTOR,stato:"contrattuale",updated_at:"c1"}];
+    return s;
+  }
+  it("limita lo storico e separa accesso alle ore e ai costi",async()=>{
+    const s=cantiereQA();
+    s.rows.rapportino_modifiche=[{company_id:COMPANY,order_id:ENTITY,rapportino_id:ACTOR,prima:{ore_lavorate:4,gps:"segreto"},dopo:{ore_lavorate:6}}];
+    s.rows.staff_permissions[0].can_view_costs=false;
+    const nomi=await elenco(s);
+    expect(nomi).toContain("rettifica_rapportino");
+    for(const n of ["rettifica_voce_rapportino","voci_rapportino","computi_commessa","crea_variante_computo"])expect(nomi).not.toContain(n);
+    const storico=(await s.call("storico_rapportino",idsRap)).body.result.content[0].text;
+    expect(storico).not.toContain("segreto");
+    expect(JSON.parse(storico).righe[0].campi).toEqual(["ore_lavorate"]);
+    s.rows.staff_permissions[0].can_view_giornale_lavori=false;
+    expect((await elenco(s))).not.toContain("rettifica_rapportino");
+  });
+  it.each([false,true])("vincola motivo, versione, permessi e replay della rettifica, voce=%s",async voce=>{
+    const s=cantiereQA();
+    const nome=voce?"rettifica_voce_rapportino":"rettifica_rapportino";
+    const dati=voce?{quantita:3}:{ore_lavorate:8};
+    const a={...idsRap,motivo:"Verifica in cantiere",...dati,...(voce?{voce_id:REQUEST}:{})};
+    const piano=JSON.parse((await s.call("anteprima_"+nome,a)).body.result.content[0].text);
+    expect(piano.dopo).toEqual(dati);
+    const conferma={...a,...scrittura,revisione:piano.revisione};
+    const prova=async(delta={})=>(await s.call(nome,{...conferma,request_id:webcrypto.randomUUID(),...delta})).body.result;
+    expect((await prova({motivo:"Altro"})).isError).toBe(true);
+    const r=voce?s.rows.rapportino_voci_libere[0]:s.rows.campo_rapportini[0];
+    const prima=r.updated_at;
+    r.updated_at="nuova";
+    expect((await prova()).isError).toBe(true);
+    r.updated_at=prima;
+    if(voce)r.viaggio={km:1};else r.presenze=[{}];
+    expect((await prova()).isError).toBe(true);
+    if(voce)r.viaggio=null;else r.presenze=[];
+    const ok=(await s.call(nome,conferma)).body.result;
+    expect(JSON.parse(ok.content[0].text).rettificato).toBe(true);
+    expect((await s.call(nome,conferma)).body.result).toEqual(ok);
+    s.rows.staff_permissions[0].can_edit_orders=false;
+    expect((await prova()).isError).toBe(true);
+    const calls=s.calls.filter(c=>c.name===(voce?"rapportino_voce_correggi":"rapportino_correggi"));
+    expect(calls).toHaveLength(1);
+    expect(calls[0].args).toMatchObject({p_campi:dati,p_updated_at:prima});
+  });
+  it("distingue inserimento e modifica e verifica i dati anche con lo stesso identificativo di versione",async()=>{
+    const s=cantiereQA();
+    const a={commessa_id:ENTITY,computo_id:ACTOR,operazione:"aggiungi",descrizione:"Tubo",unita:"m",quantita:3,prezzo:4,motivo:"Integrazione"};
+    const leggi=async(delta={})=>(await s.call("anteprima_voce_computo",{...a,...delta})).body.result;
+    expect((await leggi({voce_id:ENTITY})).isError).toBe(true);
+    expect((await leggi({operazione:"modifica"})).isError).toBe(true);
+    const p=JSON.parse((await leggi()).content[0].text);
+    expect(p.versione).toBeUndefined();
+    const salva=async(delta={})=>(await s.call("salva_voce_computo",{...a,...scrittura,revisione:p.revisione,...delta})).body.result;
+    expect((await salva({quantita:5,request_id:ENTITY})).isError).toBe(true);
+    const ok=await salva();
+    expect(JSON.parse(ok.content[0].text)).toMatchObject({salvata:true,voce_id:REQUEST});
+    expect(await salva()).toEqual(ok);
+    expect(s.calls.filter(c=>c.name==="mcp_voce_computo"&&c.args.p_versione)).toHaveLength(1);
+  });
+  it("crea una sola variante da un contrattuale della commessa selezionata",async()=>{
+    const s=cantiereQA();
+    const a={commessa_id:ENTITY,computo_id:ACTOR,titolo:"Variante terrazza",motivo:"Nuovi materiali"};
+    const leggi=async(delta={})=>(await s.call("anteprima_variante_computo",{...a,...delta})).body.result;
+    expect((await leggi({commessa_id:REQUEST})).isError).toBe(true);
+    const p=JSON.parse((await leggi()).content[0].text);
+    const conferma={...a,...scrittura,revisione:p.revisione};
+    const crea=async(delta={})=>(await s.call("crea_variante_computo",{...conferma,...delta})).body.result;
+    expect((await crea({titolo:"Diverso",request_id:ENTITY})).isError).toBe(true);
+    const ok=await crea();
+    expect(JSON.parse(ok.content[0].text)).toMatchObject({stato:"bozza",computo_id:REQUEST});
+    expect(await crea()).toEqual(ok);
+    s.rows.computo_uploads.push({...s.rows.computo_uploads[0],id:REQUEST,stato:"bozza",variante_di:ACTOR});
+    expect((await leggi()).isError).toBe(true);
+    expect(s.calls.filter(c=>c.name==="computo_crea_variante")).toHaveLength(1);
+  });
   it("sottrae le coperture e salva una sola bozza per il fornitore verificato",async()=>{
     const s=server({staff:accessoAcquisti});
     s.rows.validati=[{id:ACTOR,company_id:COMPANY,order_id:ENTITY}];
@@ -1149,7 +1232,7 @@ describe("MCP handler offline integration", () => {
     expect(avvio.status).toBe(401);
     expect(avvio.www).toContain('resource_metadata="https://example.test/functions/v1/platform-mcp/.well-known/oauth-protected-resource"');
     const listing = await s.post({ jsonrpc: "2.0", id: 2, method: "tools/list" }, false);
-    expect(listing.body.result.tools).toHaveLength(202); // +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
+    expect(listing.body.result.tools).toHaveLength(214); // +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
     for (const tool of listing.body.result.tools) expect(tool.securitySchemes).toEqual([{ type: "oauth2", scopes: [] }]);
     const unauth = await s.post({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "kpi_azienda" } }, false);
     expect(unauth.status).toBe(401);

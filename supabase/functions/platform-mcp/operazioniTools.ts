@@ -1,3 +1,4 @@
+import { REVISIONI_CANTIERE_MCP } from "./revisioniCantiere.ts";
 import { TURNI_MCP } from "./turni.ts";
 import { MATRICOLE_MCP } from "./matricole.ts";
 import { LOGISTICA_MCP } from "./logistica.ts";
@@ -49,6 +50,7 @@ async function leggiGara(ctx: KeyCtx, id: unknown) {
 }
 
 export const OPERAZIONI_TOOLS: ToolDef[] = [
+  ...REVISIONI_CANTIERE_MCP,
   ...LOGISTICA_MCP,
   ...MATRICOLE_MCP,
   ...TURNI_MCP,
