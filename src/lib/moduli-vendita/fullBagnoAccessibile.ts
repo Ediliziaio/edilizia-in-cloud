@@ -2,7 +2,7 @@ import type { TetEditorialContent } from "./fullTettiFactory";
 import { BGN_ACCESSIBILITY_CHECK_IMAGE, BGN_ACCESSIBILITY_CLOSING_IMAGE } from "./bgnEditorialPhotography";
 
 export const bagnoAccessibileContent: TetEditorialContent = {
-  title: "Il bagno, vicino a te.\nSpazio ai tuoi gesti.",
+  title: "Adattamento del bagno\nalle tue esigenze",
   subtitle: "Un adattamento costruito sulle esigenze di utilizzo: spazi, dotazioni e opere da definire sul bagno reale, con scelte e verifiche esplicite.",
   eyebrow: "BAGNO ACCESSIBILE", cover: "/module-art/bagni-accessibilita-cover.jpg", closingPhoto: BGN_ACCESSIBILITY_CLOSING_IMAGE,
   images: [
@@ -53,7 +53,7 @@ export const bagnoAccessibileContent: TetEditorialContent = {
     ["Che cosa ricevo alla consegna?", "Il riepilogo delle opere, le istruzioni dei prodotti e i documenti pertinenti concordati. Eventuali valutazioni o attestazioni specialistiche richiedono un incarico e non derivano dal solo preventivo."],
   ],
   blocks: {
-    comeFunziona: { title: "Partire dai gesti. *Definire le scelte*.", intro: "Il percorso comincia dall'uso quotidiano e dal bagno reale. Spazi, comandi e dotazioni si valutano insieme, chiarendo quali adattamenti sono compresi e quali verifiche devono precederli.", photo: BGN_ACCESSIBILITY_CHECK_IMAGE, items: [
+    comeFunziona: { title: "Partire dai gesti. *Definire le scelte*.", intro: "Parti dai gesti di ogni giorno. Considera lo spazio per entrare, avvicinarsi al lavabo e usare la doccia, tenendo conto degli ausili e dell’eventuale presenza di chi presta assistenza.", photo: BGN_ACCESSIBILITY_CHECK_IMAGE, items: [
       ["Ascolto", "Condividere priorità e modalità di utilizzo, senza presumere esigenze uguali per tutti."],
       ["Rilievo", "Riconoscere passaggi, ingombri e condizioni delle parti interessate."],
       ["Configurazione", "Confermare posizioni, caratteristiche e opere della proposta."],

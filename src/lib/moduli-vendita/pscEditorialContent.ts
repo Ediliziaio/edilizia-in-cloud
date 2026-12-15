@@ -9,7 +9,7 @@ interface PscEditorialContent {
 
 export const PSC_EDITORIAL = {
   nuova: {
-    title: "Nuova piscina", hero: "Il tuo spazio.\nUna nuova idea d'acqua.",
+    title: "Nuova piscina", hero: "Realizzazione\ndella piscina",
     subtitle: "Dal terreno al primo avviamento: struttura, circolazione e finiture pensate insieme.",
     cover: "/module-art/piscine.jpg", detail: "/pdf-stock/piscine/tecnica-vasca.jpg",
     scope: "La realizzazione comprende le opere e le dotazioni elencate nel computo, con dimensioni, sistema costruttivo e finiture da confermare nel progetto. Scavo, trasporto delle terre, locale tecnico e sistemazione del giardino devono avere un perimetro esplicito: la fotografia non definisce la fornitura.",
@@ -31,7 +31,7 @@ export const PSC_EDITORIAL = {
     rows: [["Vasca", "Struttura e predisposizioni della nuova piscina nella configurazione dimostrativa", 18000], ["Circolazione", "Circuito di filtrazione, componenti e collegamenti descritti nella proposta", 5200], ["Finiture e avviamento", "Sistema di rivestimento concordato e verifiche di avviamento della fornitura", 6800]],
   },
   ristrutturazione: {
-    title: "Ristrutturazione piscina", hero: "Una piscina conosciuta.\nUn nuovo equilibrio.",
+    title: "Ristrutturazione piscina", hero: "Ristrutturazione\ndella piscina",
     subtitle: "Conservare ciò che funziona. Rinnovare struttura, superfici e impianti dove serve.",
     cover: "/pdf-stock/piscine/risultato.jpg", detail: "/pdf-stock/piscine/installazione.jpg",
     scope: "Il rinnovo riguarda le porzioni di vasca, le finiture e i componenti indicati. Una nuova superficie non risolve automaticamente lesioni strutturali o perdite delle tubazioni. Le parti conservate vengono distinte dalle parti sostituite e le anomalie emerse durante le rimozioni richiedono una variante concordata.",
@@ -43,7 +43,7 @@ export const PSC_EDITORIAL = {
     rows: [["Preparazione", "Rimozioni selettive e preparazione delle porzioni di vasca concordate", 2800], ["Rinnovo", "Ripristini, raccordi e nuove finiture del perimetro dimostrativo", 6200], ["Riavvio", "Verifiche sulle parti rinnovate e riavvio programmato della piscina", 900]],
   },
   rivestimento: {
-    title: "Rivestimento e impermeabilizzazione", hero: "La bellezza dell'acqua.\nComincia dalla superficie.",
+    title: "Rivestimento e impermeabilizzazione", hero: "Rivestimento\ndella piscina",
     subtitle: "Supporto, tenuta e finitura: un sistema continuo, curato anche nei dettagli.",
     cover: "/module-art/piscine-posa-pvc.jpg", detail: "/module-art/piscine-posa-pvc.jpg",
     scope: "La proposta identifica superfici da trattare, preparazione, sistema di tenuta e rivestimento. PVC armato, membrane e finiture incollate sono soluzioni differenti: materiali e sequenze effettive devono essere descritti. Riparazioni strutturali, reti interrate e opere al bordo restano distinte.",
@@ -55,7 +55,7 @@ export const PSC_EDITORIAL = {
     rows: [["Supporto", "Preparazione e ripristini delle superfici interne misurate", 1800], ["Rivestimento", "Sistema di tenuta e finitura scelto per la configurazione dimostrativa", 5400], ["Raccordi", "Dettagli degli attraversamenti previsti e verifiche prima del riempimento", 850]],
   },
   impianti: {
-    title: "Adeguamento impianti", hero: "Acqua in movimento.\nGestione più chiara.",
+    title: "Adeguamento impianti", hero: "Impianti della piscina",
     subtitle: "Filtrazione, circolazione e trattamento: componenti coordinati per la tua vasca.",
     cover: "/pdf-stock/piscine/locale-tecnico.jpg", detail: "/pdf-stock/piscine/tecnica-filtrazione.jpg",
     scope: "L'adeguamento riguarda pompa, filtro, trattamento e collegamenti espressamente indicati. Volume della vasca, percorso delle tubazioni e condizioni del locale tecnico guidano la configurazione. Il rinnovo delle apparecchiature non implica la sostituzione di tutte le reti esistenti.",
@@ -67,7 +67,7 @@ export const PSC_EDITORIAL = {
     rows: [["Componenti", "Gruppo pompa e filtro della configurazione dimostrativa", 2400], ["Collegamenti", "Raccordi, valvole e posa sui tratti accessibili descritti", 1100], ["Regolazione", "Configurazione delle funzioni previste e istruzioni di conduzione", 450]],
   },
   accessori: {
-    title: "Coperture e accessori", hero: "I dettagli giusti.\nOgni giorno in piscina.",
+    title: "Coperture e accessori", hero: "Accessori per la piscina",
     subtitle: "Copertura, comandi e dotazioni scelti sulle misure della vasca e sulle tue abitudini.",
     cover: "/module-art/piscine-copertura-rullo.jpg", detail: "/module-art/piscine-copertura-rullo.jpg",
     scope: "Sono compresi solo gli accessori identificati per modello, dimensioni e funzione. Copertura termica, invernale o con funzione di sicurezza non sono equivalenti. Fissaggi, avvolgitore, alimentazioni e predisposizioni devono essere indicati; la fotografia di una piscina arredata è soltanto un riferimento d'ambiente.",
@@ -79,11 +79,11 @@ export const PSC_EDITORIAL = {
     rows: [["Copertura", "Copertura stagionale e dotazioni della configurazione dimostrativa", 1900], ["Montaggio", "Fissaggi e montaggio sui supporti verificati della fornitura", 550], ["Consegna", "Prova funzionale, spiegazione d'uso e documenti del prodotto", 180]],
   },
   manutenzione: {
-    title: "Manutenzione stagionale", hero: "Ogni stagione.\nLa cura che serve.",
+    title: "Manutenzione stagionale", hero: "Manutenzione\ndella piscina",
     subtitle: "Apertura, chiusura e visite concordate: una piscina seguita con attività riconoscibili.",
     cover: "/pdf-stock/piscine/collaudo.jpg", detail: "/pdf-stock/piscine/locale-tecnico.jpg",
     scope: "Il servizio riguarda le visite e le attività elencate: apertura, chiusura o manutenzione periodica hanno perimetri diversi. Numero di accessi, prodotti compresi, ricambi e chiamate extra devono essere espliciti. Il controllo eseguito durante una visita non garantisce le condizioni dell'acqua per l'intera stagione.",
-    specs: [["Conoscere la piscina", "Registrare volume, apparecchiature, trattamento e stato della copertura. Annotare le criticità già note e l'ultima messa in servizio."], ["Un servizio definito", "Specificare apertura, chiusura o frequenza delle visite, con attività e responsabilità tra un accesso e il successivo."], ["Controlli tracciabili", "Raccogliere i riscontri previsti su acqua, circolazione e componenti accessibili. Annotare prodotti impiegati e anomalie da valutare separatamente."], ["Ricambi senza sorprese", "Distinguere pulizia e regolazione dalle riparazioni. I pezzi da sostituire vengono identificati e concordati prima dell'acquisto."]],
+    specs: [["Conoscere la piscina", "Registrare volume, apparecchiature, trattamento e stato della copertura. Annotare le criticità già note e l'ultima messa in servizio."], ["Un servizio definito", "Specificare apertura, chiusura o frequenza delle visite, con attività e responsabilità tra un accesso e il successivo."], ["Controlli tracciabili", "Raccogliere i riscontri previsti su acqua, circolazione e componenti accessibili. Annotare prodotti impiegati e anomalie da valutare separatamente."], ["Ricambi e costi", "Distinguere pulizia e regolazione dalle riparazioni. I pezzi da sostituire vengono identificati e concordati prima dell'acquisto."]],
     stages: [["Programmazione della visita", "Confermare servizio richiesto, accessi, disponibilità delle utenze e condizioni iniziali."], ["Pulizia e attività previste", "Eseguire le operazioni concordate su vasca, copertura e apparecchiature accessibili."], ["Riscontri e regolazioni", "Registrare misure e funzioni verificate, segnalando ricambi o interventi ulteriori."], ["Rapporto e prossimo accesso", "Consegnare il riepilogo della visita e le indicazioni per il periodo successivo, con eventuale nuova data concordata."]],
     checks: [["Stato rilevato", "Annotare copertura, superfici e componenti accessibili, distinguendo usura e guasti segnalati."], ["Parametri misurati", "Registrare i parametri previsti con data della visita e riferimenti del trattamento utilizzato."], ["Funzioni verificate", "Riscontrare circolazione, prefiltro e comandi coinvolti nel servizio concordato."], ["Attività da proseguire", "Precisare controlli a carico del proprietario e anomalie che richiedono una valutazione dedicata."]],
     exclusions: [["Riparazioni e ricambi", "Ricerca guasti, parti di ricambio e riparazioni sono extra salvo indicazione esplicita."], ["Visite aggiuntive", "Urgenze, reperibilità e accessi oltre il programma non sono impliciti nel servizio stagionale."], ["Ripristini straordinari", "Acqua in condizioni anomale, perdite e interventi strutturali richiedono valutazione separata."]],

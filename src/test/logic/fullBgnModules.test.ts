@@ -16,7 +16,7 @@ describe("Bagno completo originale", () => {
     const t = createFullBgnTemplate(base, "rinnovo");
     expect(t.id).toBe("local-bagni-rinnovo");
     expect(t.pdf_blocchi?.modulo_intervento).toBe("rinnovo");
-    expect(t.pdf_ordine_capitoli?.every(p => p.visibile)).toBe(true);
+    expect(t.pdf_ordine_capitoli?.every(p => p.visibile === !["documenti", "diario"].includes(p.chiave))).toBe(true);
     expect(t.faq).toHaveLength(8); expect(t.percorso).toHaveLength(4);
     expect(t.garanzie).toHaveLength(4); expect(t.cronoprogramma).toHaveLength(4);
     expect(t.esigenze).toHaveLength(3); expect(t.soluzione).toHaveLength(3); expect(t.usp).toHaveLength(3);
@@ -50,7 +50,7 @@ describe("Bagno completo originale", () => {
     const t = createFullBgnTemplate(base, "accessibilita");
     expect(t.id).toBe("local-bagni-accessibilita");
     expect(t.pdf_blocchi?.modulo_intervento).toBe("accessibilita");
-    expect(t.pdf_ordine_capitoli?.every(p => p.visibile)).toBe(true);
+    expect(t.pdf_ordine_capitoli?.every(p => p.visibile === !["documenti", "diario"].includes(p.chiave))).toBe(true);
     expect(t.faq).toHaveLength(8); expect(t.percorso).toHaveLength(4);
     expect(t.garanzie).toHaveLength(4); expect(t.cronoprogramma).toHaveLength(4);
     expect(t.esigenze).toHaveLength(3); expect(t.soluzione).toHaveLength(3); expect(t.usp).toHaveLength(3);
@@ -87,7 +87,7 @@ describe("Bagno completo originale", () => {
     const t = createFullBgnTemplate(base, "sanitari");
     expect(t.id).toBe("local-bagni-sanitari");
     expect(t.pdf_blocchi?.modulo_intervento).toBe("sanitari");
-    expect(t.pdf_ordine_capitoli?.every(p => p.visibile)).toBe(true);
+    expect(t.pdf_ordine_capitoli?.every(p => p.visibile === !["documenti", "diario"].includes(p.chiave))).toBe(true);
     expect(t.faq).toHaveLength(8); expect(t.percorso).toHaveLength(4);
     expect(t.garanzie).toHaveLength(4); expect(t.cronoprogramma).toHaveLength(4);
     expect(t.esigenze).toHaveLength(3); expect(t.soluzione).toHaveLength(3); expect(t.usp).toHaveLength(3);
@@ -124,9 +124,9 @@ describe("Bagno completo originale", () => {
   it("rinnova la doccia esistente senza ereditare opere della vasca o del bagno completo", () => {
     const t = createFullBgnTemplate(base, "doccia");
     expect(t.id).toBe("local-bagni-doccia");
-    expect(t.cover_title).toBe("La tua doccia, rinnovata.\nOgni dettaglio conta.");
+    expect(t.cover_title).toBe("Rinnovo della\nzona doccia");
     expect(t.pdf_blocchi?.modulo_intervento).toBe("doccia");
-    expect(t.pdf_ordine_capitoli?.every(p => p.visibile)).toBe(true);
+    expect(t.pdf_ordine_capitoli?.every(p => p.visibile === !["documenti", "diario"].includes(p.chiave))).toBe(true);
     expect(t.faq).toHaveLength(8); expect(t.percorso).toHaveLength(4);
     expect(t.cronoprogramma).toHaveLength(4); expect(t.garanzie).toHaveLength(4);
     expect(t.esigenze).toHaveLength(3); expect(t.soluzione).toHaveLength(3); expect(t.usp).toHaveLength(3);
@@ -166,9 +166,9 @@ describe("Bagno completo originale", () => {
   it("mantiene Da vasca a doccia distinto dal rifacimento completo", () => {
     const t = createFullBgnTemplate(base, "vasca-doccia");
     expect(t.id).toBe("local-bagni-vasca-doccia");
-    expect(t.cover_title).toBe("Dalla vasca alla doccia.\nPiù spazio al quotidiano.");
+    expect(t.cover_title).toBe("Dalla vasca\nalla doccia");
     expect(t.pdf_blocchi?.modulo_intervento).toBe("vasca-doccia");
-    expect(t.pdf_ordine_capitoli?.every(p => p.visibile)).toBe(true);
+    expect(t.pdf_ordine_capitoli?.every(p => p.visibile === !["documenti", "diario"].includes(p.chiave))).toBe(true);
     expect(t.faq).toHaveLength(8); expect(t.percorso).toHaveLength(4);
     expect(t.cronoprogramma).toHaveLength(4); expect(t.garanzie).toHaveLength(4);
     expect(t.esigenze).toHaveLength(3); expect(t.soluzione).toHaveLength(3);
@@ -204,7 +204,7 @@ describe("Bagno completo originale", () => {
   });
   it("ha contenuti specifici, tutte le pagine e immagini locali selezionate", () => {
     const t = make();
-    expect(t.pdf_ordine_capitoli?.every(p => p.visibile)).toBe(true);
+    expect(t.pdf_ordine_capitoli?.every(p => p.visibile === !["documenti", "diario"].includes(p.chiave))).toBe(true);
     expect(t.faq).toHaveLength(8); expect(t.percorso).toHaveLength(4);
     expect(t.cronoprogramma).toHaveLength(4); expect(t.garanzie).toHaveLength(4);
     expect(t.esigenze).toHaveLength(3); expect(t.soluzione).toHaveLength(3);

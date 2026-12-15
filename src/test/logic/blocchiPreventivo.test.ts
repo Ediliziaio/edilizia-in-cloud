@@ -38,15 +38,17 @@ describe("blocchi del preventivo: la libreria di serie", () => {
     }
   });
 
-  it("le promesse sono segnate come tali, e dal 22/09/2026 nascono accese nell'ordine dei capitoli", () => {
+  it("documenti e diario sono opzionali anche per gli ordini incompleti", () => {
     const promesse = BLOCCHI.filter((b) => b.promessa).map((b) => b.chiave);
     expect(promesse).toEqual(["compreso", "protezione", "controlli", "documenti", "diario"]);
     const ordine = ordineEffettivo([], []);
-    for (const k of [...promesse, "comeFunziona"]) expect(ordine.find((v) => v.chiave === k)?.visibile, k).toBe(true);
-    // Chi aveva già scelto l'ordine trova i capitoli nuovi accesi, al loro posto.
+    for (const k of [...promesse, "comeFunziona"]) expect(ordine.find((v) => v.chiave === k)?.visibile, k).toBe(!["documenti", "diario"].includes(k));
+    for (const chiave of ["diario", "documenti"]) {
+      expect(ordineEffettivo([{ chiave, visibile: true }], []).find(v => v.chiave === chiave)?.visibile).toBe(true);
+    }
     const vecchio = CAPITOLI_EDILI.filter((c) => !BLOCCHI.some((b) => b.chiave === c.chiave)).map((c) => ({ chiave: c.chiave, visibile: true }));
     const completato = ordineEffettivo(vecchio, []);
-    for (const k of promesse) expect(completato.find((v) => v.chiave === k)?.visibile, k).toBe(true);
+    for (const k of promesse) expect(completato.find((v) => v.chiave === k)?.visibile, k).toBe(!["documenti", "diario"].includes(k));
     // Spento dall'azienda, resta spento.
     const spento = ordineEffettivo([...vecchio, { chiave: "diario", visibile: false }], []);
     expect(spento.find((v) => v.chiave === "diario")?.visibile).toBe(false);
@@ -144,7 +146,7 @@ describe("blocchi del preventivo: dal modello al PDF degli edili", () => {
   it("i blocchi con le foto hanno una pagina loro, e le foto la riempiono senza flexGrow (22/09/2026)", () => {
     const edile = leggi("src/components/preventivi/pdf/DocumentoEdilePDF.tsx");
     expect(edile).toContain("const conPaginaPropria = (chiave: string) =>");
-    expect(edile).toContain("altezza={riempi ? altezzaFoto ?? altezzaFotoPiena(tema, blocco) : undefined}");
+    expect(edile).toContain("altezza={riempi ? (altezzaFoto ?? altezzaFotoPiena(tema, blocco)) : undefined}");
     // Un elemento che si allarga dentro il foglio che scorre sovrapponeva i titoli al testo.
     // Si allarga solo la foto in fondo al foglio, fissa e disegnata a pagine fatte
     // (FotoInFondo, come nei Serramenti): il contenitore, il riquadro e la foto.

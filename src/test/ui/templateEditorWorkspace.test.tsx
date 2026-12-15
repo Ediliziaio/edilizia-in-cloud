@@ -7,6 +7,37 @@ import { TemplateEditorNavigation, TemplateEditorSaveBar, TemplateEditorWorkspac
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("Shared module workspace", () => {
+  it("apre il PDF laterale su richiesta e mantiene bozza e larghezza", () => {
+    const { container } = render(<TemplateEditorWorkspace>
+      <section data-template-content><input aria-label="Titolo" /></section>
+      <aside data-template-preview>PDF</aside>
+    </TemplateEditorWorkspace>);
+    const toggle = screen.getByRole("button", { name: "Mostra il PDF affiancato" });
+    const input = screen.getByLabelText("Titolo");
+    fireEvent.change(input, { target: { value: "Bozza" } });
+    expect(container.querySelector(".studio-doc")).toHaveAttribute("data-side-preview", "false");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("slider")).toHaveValue("26");
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "32" } });
+    fireEvent.click(toggle);
+    expect(screen.queryByRole("slider")).toBeNull();
+    fireEvent.click(toggle);
+    expect(screen.getByRole("slider")).toHaveValue("32");
+    expect(screen.getByLabelText("Titolo")).toHaveValue("Bozza");
+  });
+
+  it("affianca il PDF a schermo intero e conserva la vista di partenza", () => {
+    render(<TemplateEditorWorkspace><section data-template-content /><aside data-template-preview /></TemplateEditorWorkspace>);
+    const pdf = screen.getByRole("button", { name: "Mostra il PDF affiancato" });
+    fireEvent.click(screen.getByText("Schermo intero"));
+    expect(pdf).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByText("Pagine"));
+    expect(screen.getByText("Pagine")).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(screen.getByText("Esci dallo studio"));
+    expect(pdf).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("reveals the compact preview from an action inside the save bar", () => {
     vi.stubGlobal("requestAnimationFrame", vi.fn());
     render(<TemplateEditorWorkspace><div data-template-content><TemplateEditorSaveBar><button data-show-template-preview>Apri PDF</button></TemplateEditorSaveBar></div><aside data-template-preview>Documento</aside></TemplateEditorWorkspace>);
@@ -57,7 +88,7 @@ describe("Shared module workspace", () => {
   it.each(["bagni", "climatizzazione", "elettrico", "pavimenti", "piscine", "ristrutturazione", "termoidraulico", "tetti"])("%s adopts the shared workspace and forwards the selected page", area => {
     const name = area[0].toUpperCase() + area.slice(1);
     const source = readFileSync(`src/components/${area}/${name}TemplateEditor.tsx`, "utf8");
-    expect(source).toContain("<TemplateEditorWorkspace moduleId={localModule?.id} azioni=");
+    expect(source).toContain("<TemplateEditorWorkspace modello={form} moduleId={localModule?.id} azioni=");
     expect(source).toContain("<BozzaStudio ");
     expect(source).toContain("<TemplateEditorNavigation>");
     expect(source).toContain("<TemplateEditorSaveBar>");

@@ -8,7 +8,7 @@ describe("Persiane, edizione completa del modello originale", () => {
   it("abilita le sezioni originali senza introdurre dati di finestre", () => {
     const t = createFullSerramentiTemplate(base, "persiane");
     const enabled = t.pdf_pages_order!.filter(p => p.visible).map(p => p.id);
-    expect(enabled).toEqual(expect.arrayContaining(["proposta", "come_funziona", "allegato_tecnico", "investimento", "percorso", "protezione", "controlli", "documenti", "diario", "garanzie", "faq", "cta", "condizioni"]));
+    expect(enabled).toEqual(expect.arrayContaining(["proposta", "come_funziona", "allegato_tecnico", "investimento", "percorso", "protezione", "controlli", "garanzie", "faq", "cta", "condizioni"]));
     expect(enabled.indexOf("investimento")).toBeGreaterThan(enabled.indexOf("allegato_tecnico"));
     expect(JSON.stringify(t.pdf_blocchi)).not.toMatch(/warm edge|vetrocamera|trasmittanza/);
     expect(t.pdf_cover_overlay_opacity).toBeGreaterThanOrEqual(60);

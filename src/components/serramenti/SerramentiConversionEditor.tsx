@@ -308,44 +308,28 @@ function SerramentiConversionEditorImpl({
                 className="h-9 text-xs"
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="studio-comparison space-y-3">
               {righeConfronto.map((r, idx) => (
-                <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
-                  <Input
-                    value={r.parametro}
-                    onChange={(e) => updateConfronto(idx, { parametro: e.target.value })}
-                    placeholder={t("Parametro")}
-                    className="h-8 text-xs col-span-4"
-                  />
-                  <Input
-                    value={r.prima}
-                    onChange={(e) => updateConfronto(idx, { prima: e.target.value })}
-                    placeholder={t("Prima")}
-                    className="h-8 text-xs col-span-3"
-                  />
-                  <Input
-                    value={r.dopo}
-                    onChange={(e) => updateConfronto(idx, { dopo: e.target.value })}
-                    placeholder={t("Dopo")}
-                    className="h-8 text-xs col-span-3"
-                  />
-                  <Input
-                    value={r.delta ?? ""}
-                    onChange={(e) => updateConfronto(idx, { delta: e.target.value || null })}
-                    placeholder="Δ"
-                    className="h-8 text-xs col-span-1 text-center"
-                  />
-                  <Button
-                    size="icon" variant="ghost"
-                    onClick={() => removeConfronto(idx)}
-                    className="h-8 w-8 text-rose-600 col-span-1"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
+                <fieldset key={idx} className="min-w-0 rounded-lg border bg-slate-50/60 p-3">
+                  {(["parametro", "prima", "dopo", "delta"] as const).map(key => {
+                    const label = { parametro: t("Parametro"), prima: t("Prima"), dopo: t("Dopo"), delta: t("Differenza") }[key];
+                    return <label key={key} className="min-w-0 space-y-1 text-xs font-medium">
+                      <span>{label}</span>
+                      <Input aria-label={label + " " + (idx + 1)} value={r[key] ?? ""}
+                        onChange={e => updateConfronto(idx, key === "delta"
+                          ? { delta: e.target.value || null } : { [key]: e.target.value })}
+                        placeholder={key === "delta" ? "Δ" : label} />
+                    </label>;
+                  })}
+                  <Button type="button" size="icon" variant="ghost"
+                    aria-label={t("Rimuovi riga {index}", { index: idx + 1 })}
+                    onClick={() => removeConfronto(idx)} className="text-rose-600">
+                    <Trash2 className="h-4 w-4" />
                   </Button>
-                </div>
+                </fieldset>
               ))}
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" onClick={addConfronto} className="gap-1">
                 <Plus className="h-3.5 w-3.5" /> {t("Aggiungi riga")}
               </Button>
