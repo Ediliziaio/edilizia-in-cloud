@@ -38,7 +38,7 @@ vi.mock("@/hooks/useGeneralePiano", () => ({
   useVersioniPiano: (): { data: [] } => ({ data: [] }),
   useVociPiano: (): { data: [] } => ({ data: [] }),
 }));
-vi.mock("@/hooks/useGeneraleContratto", () => ({ useDatiContratto: () => ({ data: m.contratto }) }));
+vi.mock("@/hooks/useGeneraleContratto", () => ({ useDatiContratto: () => ({ data: m.contratto && { ...m.contratto, permessi: { importi: true, modifica: false } } }) }));
 // Il documento originale ha i suoi test in contrattoAppaltoOriginale.test.tsx.
 vi.mock("@/components/orders/generali/contratto/DocumentoContrattoAppalto", () => ({ DocumentoContrattoAppalto: (): null => null }));
 vi.mock("@/components/orders/generali/PerPartire", () => ({ PerPartire: (): ReactElement => <p>Per partire</p> }));

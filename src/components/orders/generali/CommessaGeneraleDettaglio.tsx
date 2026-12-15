@@ -468,7 +468,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
   const piano = pianoPerNumeri(n.piano);
   // Il SAL è del contratto: senza il valore del contratto non c'è né la riga né il residuo.
   const contratto = useDatiContratto(r.generale.id, appalto && dettagliAperti && r.permessi.importi);
-  const valoreAppalto = appalto && r.permessi.importi && contratto.data?.permessi.importi && !contratto.isError
+  const valoreAppalto = appalto && r.permessi.importi && contratto.data?.permessi?.importi && !contratto.isError
     ? valoreContratto(contratto.data.contratto, contratto.data.atti)?.aggiornato : null;
   const aSal = contratto.data && valoreAppalto != null ? totaliSal(contratto.data.sal).aSal : null;
   const quotaSal = aSal !== null && valoreAppalto && valoreAppalto > 0
