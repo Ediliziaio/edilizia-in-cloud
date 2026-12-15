@@ -18,10 +18,13 @@ create table scadenze(amount numeric,paid_amount numeric,due_date date,company_i
 do $$
 declare a uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); f uuid:=gen_random_uuid(); r jsonb;
 begin
+ r:=scheda_committente_numeri(c,a);
+ assert r @> '{"sal_fatturati":null,"da_fatturare":0}',r::text;
  insert into appalto_sal(company_id,committente_id,stato,netto,documento_fiscale_id) values
  (a,c,'fatturato',40,f),(a,c,'fatturato',60,f),(a,c,'inviato',25,null),(a,c,'bozza',200,null);
  insert into anagrafiche_native values(c,c);
  insert into documenti_fiscali values
+ (gen_random_uuid(),gen_random_uuid(),c,'nota_credito','emessa',10,0,f),
  (a,f,c,'fattura','emessa',100,30,null),
  (a,gen_random_uuid(),c,'nota_credito','emessa',10,0,f),
  (a,gen_random_uuid(),c,'fattura','pagata',50,50,null),
@@ -32,6 +35,9 @@ begin
  create or replace function aziende_con_uno_dei_permessi(text[]) returns uuid[] language sql as 'select array[company_id] from appalto_sal limit 1';
  r:=scheda_committente_numeri(c,a);
  assert r @> '{"incassato":80,"da_incassare":60}',r::text;
+ insert into scadenze values(30,10,current_date-2,a,'[DOC:'||f||']','aperta');
+ r:=scheda_committente_numeri(c,a);
+ assert r @> '{"scaduto":20,"incassato":80,"da_incassare":60}',r::text;
  raise notice 'OK %',r;
 end $$;
 rollback;

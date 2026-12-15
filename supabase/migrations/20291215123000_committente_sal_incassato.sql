@@ -37,7 +37,7 @@ begin
   -- Una fattura agganciata ma ancora in bozza non ha fatturato niente: conta lo stato, che diventa
   -- «fatturato» all'emissione. Solo i rendiconti delle commesse che chi guarda vede, più i cumulativi.
   select coalesce(sum(s.netto) filter (where s.stato <> 'fatturato'), 0),
-         coalesce(sum(s.netto) filter (where s.stato = 'fatturato'), 0),
+         sum(s.netto) filter (where s.stato = 'fatturato'),
          coalesce(sum(s.ritenuta), 0),
          count(*) filter (where s.stato = 'inviato')::integer
     into v_da_fatturare, v_sal_fatturati, v_ritenute, v_fermi
@@ -65,7 +65,7 @@ begin
              greatest(coalesce(d.totale_da_pagare, d.totale_documento, 0) - coalesce(d.importo_pagato, 0)
                - (select coalesce(sum(abs(coalesce(nc.totale_da_pagare, nc.totale_documento, 0))), 0)
                     from public.documenti_fiscali nc
-                   where nc.documento_correlato_id = d.id and nc.tipo = 'nota_credito'
+                   where nc.company_id = p_company_id and nc.documento_correlato_id = d.id and nc.tipo = 'nota_credito'
                      and nc.stato not in ('bozza', 'annullata', 'rifiutata')
                      and upper(coalesce(nc.sdi_stato, '')) <> 'NS' and nc.deleted_at is null), 0) as residuo
         from public.documenti_fiscali d
@@ -73,7 +73,7 @@ begin
          and d.tipo in ('fattura', 'fattura_pa')
          and d.stato not in ('bozza', 'annullata', 'rifiutata', 'stornata') and upper(coalesce(d.sdi_stato, '')) <> 'NS'
          and (d.anagrafica_id in (select a.id from public.anagrafiche_native a where a.cliente_id = p_committente_id)
-              or d.id in (select s.documento_fiscale_id from public.appalto_sal s where s.committente_id = p_committente_id and s.documento_fiscale_id is not null))
+              or d.id in (select s.documento_fiscale_id from public.appalto_sal s where s.company_id = p_company_id and s.committente_id = p_committente_id and s.documento_fiscale_id is not null))
     ), fatture as (
       select * from documenti where stato <> 'pagata'
     ), note_libere as (
