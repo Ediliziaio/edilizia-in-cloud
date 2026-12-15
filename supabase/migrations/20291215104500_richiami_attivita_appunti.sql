@@ -1,3 +1,5 @@
+set local lock_timeout='3s';
+set local statement_timeout='30s';
 alter table public.tasks add column if not exists callback_overdue_at timestamptz;
 alter table public.marketing_contact_notes add column if not exists callback_source text;
 alter table public.tasks add column if not exists callback_minutes smallint not null default 10 check(callback_minutes in (5,10,15,30));
@@ -68,6 +70,7 @@ begin
   if tg_op='DELETE' then return old; end if;
   return new;
 end $$;
+drop trigger if exists allinea_task_richiamo on public.tasks;
 create trigger allinea_task_richiamo before update of status,due_date,assigned_to,callback_at,company_id,opportunity_id,contact_id or delete
  on public.tasks for each row execute function public.allinea_task_richiamo();
 

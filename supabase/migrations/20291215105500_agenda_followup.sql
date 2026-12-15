@@ -1,3 +1,5 @@
+set local lock_timeout='3s';
+set local statement_timeout='30s';
 -- Recupera solo scadenze future con incaricato univoco nella stessa azienda.
 with legacy as (
  select o.*,m.parts, (o.next_action_date + m.parts[1]::time) at time zone 'Europe/Rome' as istante
@@ -19,7 +21,7 @@ where l.istante>now() and to_char(l.istante at time zone 'Europe/Rome','HH24:MI'
  and t.status not in ('annullata','completata') and (t.callback_at is not null or t.due_date=l.next_action_date))
 on conflict do nothing;
 
-create function public.rinvia_richiamo(p_company uuid,p_avviso uuid) returns void
+create or replace function public.rinvia_richiamo(p_company uuid,p_avviso uuid) returns void
 language plpgsql security invoker set search_path='' as $$
 declare t public.tasks; futuro timestamptz:=now()+interval '30 minutes';
 begin
@@ -43,18 +45,20 @@ end $$;
 revoke all on function public.rinvia_richiamo(uuid,uuid) from public,anon;
 grant execute on function public.rinvia_richiamo(uuid,uuid) to authenticated;
 
-create table public.crm_regole_richiami(
+create table if not exists public.crm_regole_richiami(
  company_id uuid primary key references public.companies(id) on delete cascade,
  segnala_senza_azione boolean not null default false
 );
 alter table public.crm_regole_richiami enable row level security;
+drop policy if exists lettura on public.crm_regole_richiami;
 create policy lettura on public.crm_regole_richiami for select to authenticated
  using(company_id=public.get_user_company_id(auth.uid()));
+drop policy if exists gestione on public.crm_regole_richiami;
 create policy gestione on public.crm_regole_richiami for all to authenticated
  using(company_id=public.get_user_company_id(auth.uid()) and public.has_role(auth.uid(),'company_admin'));
 grant select,insert,update on public.crm_regole_richiami to authenticated;
 
-create function public.tempi_risposta_crm(p_company uuid)
+create or replace function public.tempi_risposta_crm(p_company uuid)
 returns table(totale bigint,tentati bigint,risposte bigint,primo numeric,media numeric,mediana numeric,entro_ora bigint)
 language sql stable security invoker set search_path='' as $$
 with tempi as (
