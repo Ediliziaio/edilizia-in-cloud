@@ -1,0 +1,37 @@
+
+.desk { container-type: inline-size; }
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  height: clamp(540px, calc(100dvh - 220px), 1024px);
+}
+.queue, .chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.empty, .workspace[data-open="true"] .queue, .details > h3, .profile { display: none; }
+.detail {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.details { grid-row: 1; min-width: 0; overflow-y: auto; max-height: 8rem; }
+.details > div { padding: .5rem; gap: .375rem; }
+@container (min-width: 740px) {
+  .workspace { grid-template-columns: clamp(320px, 30%, 390px) minmax(0, 1fr); }
+  .workspace[data-open="true"] .queue, .empty { display: flex; }
+  .queue { border-right-width: 1px; }
+}
+@container (min-width: 1040px) {
+  .detail { grid-template-columns: minmax(0, 1fr) clamp(230px, 30%, 310px); grid-template-rows: minmax(0, 1fr); }
+  .details { grid-column: 2; border-left-width: 1px; max-height: none; }
+  .details > h3, .profile { display: block; overflow-wrap: anywhere; }
+  .details > div { padding: 1rem; gap: .625rem; }
+  .details > div > button { width: 100%; height: 2.25rem; }
+}
+
+.customer { height: 100%; }
+.customer .chat { min-height: 0; }
+
+.profileRail { display:none; }
+@container (min-width: 1040px) {
+  .profileRail { display:block; min-width:0; overflow:auto; border-left-width:1px; }
+}

@@ -1,13 +1,14 @@
+import { SupportDraft } from "./SupportDraft";
 import { meetingUrl } from "@/lib/supportMeeting";
 import { SupportMessageBody } from "@/components/SupportMeeting";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
-import { ChevronDown, MessageSquareText, Send } from "lucide-react";
+import { ArrowLeft, ChevronDown, MessageSquareText, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import styles from "./SupportDesk.module.css";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,6 +33,8 @@ interface AdminSupportChatSheetProps {
   companyId: string;
   companyName: string;
   requestedTicket?: SupportTicketMessage;
+  draft?: string;
+  onDraftChange?: (change: (previous: string) => string) => void;
 }
 
 function TicketBody({ ticket }: { ticket: TicketDetails }) {
@@ -63,12 +66,14 @@ function TicketCard({ ticket, date }: { ticket: TicketDetails; date: string }) {
   );
 }
 
-export function AdminSupportChatSheet({ open, onOpenChange, companyId, companyName, requestedTicket }: AdminSupportChatSheetProps) {
+export function AdminSupportChatSheet({ open, onOpenChange, companyId, companyName, requestedTicket, draft, onDraftChange }: AdminSupportChatSheetProps) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState(requestedTicket ? "requests" : "chat");
   const [expandedRequest, setExpandedRequest] = useState(requestedTicket?.id ?? "");
-  const [newMessage, setNewMessage] = useState("");
+  const [localDraft, setLocalDraft] = useState("");
+  const newMessage = draft ?? localDraft;
+  const setNewMessage = onDraftChange ?? setLocalDraft;
   const [sending, setSending] = useState(false);
   const sendInFlight = useRef(false);
   const chatScroll = useRef<HTMLDivElement>(null);
@@ -107,14 +112,15 @@ export function AdminSupportChatSheet({ open, onOpenChange, companyId, companyNa
     queryFn: async () => {
       const { data, error } = await supabase
         .from("support_conversations")
-        .select("status, priority, internal_notes")
+        .select("status, priority, internal_notes, assigned_to")
         .eq("company_id", companyId)
         .maybeSingle();
       if (error) throw error;
       return data;
     },
     enabled: open && !!companyId,
-    staleTime: 30_000,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
   });
 
   const messages = useMemo(() => {
@@ -157,20 +163,33 @@ export function AdminSupportChatSheet({ open, onOpenChange, companyId, companyNa
       }, ({ new: message }) => {
         const received = message as SupportMessage;
         appendMessage(received);
+        void queryClient.invalidateQueries({ queryKey: queryKeys.admin.supportConversationDetail(companyId) });
         if (received.sender_role === "company") {
           playNotificationSound();
           toast("Nuovo messaggio da " + companyName, { description: supportMessagePreview(received.message).title.slice(0, 80) });
         }
       })
-      .subscribe();
+      .subscribe(status => {
+        if (status === "SUBSCRIBED") void queryClient.invalidateQueries({ queryKey: chatKey });
+      });
     return () => { void supabase.removeChannel(channel); };
-  }, [appendMessage, open, companyId, companyName]);
+  }, [appendMessage, open, companyId, companyName, chatKey, queryClient]);
 
   const latestMessageId = messages.at(-1)?.id;
   useEffect(() => {
     if (tab !== "chat" || !stickToBottom.current || !chatScroll.current) return;
     chatScroll.current.scrollTop = chatScroll.current.scrollHeight;
   }, [chat.isLoading, latestMessageId, tab]);
+
+  useEffect(() => {
+    const node = chatScroll.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (stickToBottom.current) node.scrollTop = node.scrollHeight;
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [tab]);
 
   const conversationMutation = useMutation({
     mutationFn: async (updates: TablesUpdate<"support_conversations">) => {
@@ -216,14 +235,20 @@ export function AdminSupportChatSheet({ open, onOpenChange, companyId, companyNa
     }
   }
 
+  const colleague = !!convData?.assigned_to && convData.assigned_to !== user?.id;
   const [meeting, setMeeting] = useState<string | null>(null);
   async function handleSend() {
     const draft = newMessage;
     const message = draft.trim();
-    if (sendInFlight.current || !message || !user) return;
+    if (sendInFlight.current || !message || !user || colleague || convLoading || convError) return;
     sendInFlight.current = true;
     setSending(true);
     try {
+      const current = await refetchConversation();
+      if (current.isError || (current.data?.assigned_to && current.data.assigned_to !== user.id)) {
+        toast.error("Verifica la presa in carico prima di inviare.");
+        return;
+      }
       const { data, error } = await supabase
         .from("support_messages")
         .insert({ company_id: companyId, sender_id: user.id, sender_role: "super_admin", message })
@@ -258,14 +283,22 @@ export function AdminSupportChatSheet({ open, onOpenChange, companyId, companyNa
     </div>
   );
 
+  if (!open) return null;
+  const latest = requests[0]?.details;
+  const lastQuestion = [...messages].reverse().find(message => message.sender_role === "company");
+  const questionTicket = lastQuestion && supportTicketDetails(lastQuestion.message);
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex min-h-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-[580px]">
-        <SheetHeader className="space-y-0.5 border-b bg-card px-4 py-4 pr-12 text-left sm:px-5 sm:pr-12">
-          <SheetTitle className="break-words text-xl">{companyName}</SheetTitle>
-          <SheetDescription>Assistenza piattaforma</SheetDescription>
-        </SheetHeader>
-
+    <div className={styles.detail}>
+      <section aria-label={"Conversazione di " + companyName} className={styles.chat}>
+        <div className="flex items-center gap-2 border-b px-3 py-2">
+          <Button type="button" size="icon" variant="ghost" className="h-8 w-8 shrink-0" aria-label="Torna alla coda" onClick={() => onOpenChange(false)}>
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <div className="min-w-0">
+            <h2 className="truncate text-base font-semibold" title={companyName}>{companyName}</h2>
+            <p className="truncate text-xs text-muted-foreground">Chat aziendale · visibile agli utenti autorizzati</p>
+          </div>
+        </div>
         <Tabs value={tab} onValueChange={changeTab} className="flex min-h-0 flex-1 flex-col">
           <div className="shrink-0 border-b bg-card px-4 py-2 sm:px-5">
             <TabsList aria-label="Dettaglio assistenza">
@@ -275,24 +308,6 @@ export function AdminSupportChatSheet({ open, onOpenChange, companyId, companyNa
           </div>
 
           <TabsContent value="chat" className="mt-0 flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
-            {convError ? (
-              <div role="alert" className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-sm">
-                Stato e priorità non disponibili.
-                <Button type="button" size="sm" variant="outline" onClick={() => void refetchConversation()}>Riprova</Button>
-              </div>
-            ) : !convLoading && (
-              <ConversationActions
-                status={convData?.status ?? "open"}
-                priority={convData?.priority ?? "normal"}
-                internalNotes={convData?.internal_notes ?? null}
-                busy={conversationMutation.isPending}
-                onStatusChange={handleStatusChange}
-                onPriorityChange={(priority) => conversationMutation.mutate({ priority })}
-                onNotesChange={handleNotesChange}
-                onResolve={() => handleStatusChange("resolved")}
-              />
-            )}
-
             <div
               ref={chatScroll}
               className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-muted/20 p-4 sm:p-5"
@@ -339,7 +354,14 @@ export function AdminSupportChatSheet({ open, onOpenChange, companyId, companyNa
             </div>
 
             <div className="shrink-0 border-t px-3 pt-2 text-xs">
-              {meeting === null ? <button type="button" className="font-medium text-primary hover:underline" onClick={() => setMeeting("")}>+ Videochiamata</button> : (
+              {meeting === null ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 pr-3">
+                  <button type="button" className="font-medium text-primary hover:underline" onClick={() => setMeeting("")}>+ Videochiamata</button>
+                  {lastQuestion && <SupportDraft key={lastQuestion.id} companyId={companyId}
+                    question={questionTicket ? [questionTicket.title, questionTicket.description].join("\n") : lastQuestion.message}
+                    onUse={reply => setNewMessage(previous => [previous, reply].filter(Boolean).join("\n\n"))} />}
+                </div>
+              ) : (
                 <div className="space-y-2">
                   <div className="flex justify-between"><a className="underline" href="https://meet.google.com/new" rel="noopener noreferrer" target="_blank">Crea su Google Meet ↗</a>
                     <button type="button" onClick={() => setMeeting(null)}>Annulla</button></div>
@@ -360,7 +382,7 @@ export function AdminSupportChatSheet({ open, onOpenChange, companyId, companyNa
               <CannedResponsesPicker onSelect={(content) => setNewMessage((draft) => draft.trim() ? draft + "\n\n" + content : content)} />
               <Textarea
                 value={newMessage}
-                onChange={(event) => setNewMessage(event.target.value)}
+                onChange={(event) => { const text = event.target.value; setNewMessage(() => text); }}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                     event.preventDefault();
@@ -368,11 +390,11 @@ export function AdminSupportChatSheet({ open, onOpenChange, companyId, companyNa
                   }
                 }}
                 aria-label="Risposta"
-                placeholder="Scrivi una risposta…"
+                placeholder={colleague ? "In carico a un collega" : "Scrivi una risposta…"}
                 className="max-h-28 min-h-11 flex-1 resize-y"
                 rows={1}
               />
-              <Button type="button" size="icon" aria-label="Invia risposta" className="h-11 w-11 shrink-0" onClick={() => void handleSend()} disabled={!newMessage.trim() || sending || !user}>
+              <Button type="button" size="icon" aria-label="Invia risposta" className="h-11 w-11 shrink-0" onClick={() => void handleSend()} disabled={!newMessage.trim() || sending || !user || colleague || convLoading || convError}>
                 <Send aria-hidden="true" className="h-4 w-4" />
               </Button>
             </div>
@@ -414,7 +436,56 @@ export function AdminSupportChatSheet({ open, onOpenChange, companyId, companyNa
             {chat.hasNextPage && <div className="pt-2 text-center">{loadHistory}</div>}
           </TabsContent>
         </Tabs>
-      </SheetContent>
-    </Sheet>
+      </section>
+      <aside className={styles.details} aria-label="Gestione conversazione">
+        <h3 className="px-4 pt-4 text-sm font-semibold">Gestione conversazione</h3>
+            {convError ? (
+              <div role="alert" className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-sm">
+                Stato e priorità non disponibili.
+                <Button type="button" size="sm" variant="outline" onClick={() => void refetchConversation()}>Riprova</Button>
+              </div>
+            ) : !convLoading && (
+              <ConversationActions
+                status={convData?.status ?? "open"}
+                priority={convData?.priority ?? "normal"}
+                internalNotes={convData?.internal_notes ?? null}
+                busy={conversationMutation.isPending}
+                assignment={!convData?.assigned_to ? "free" : convData.assigned_to === user?.id ? "mine" : "other"}
+                onAssign={async () => {
+                  if (!user) return;
+                  const mine = convData?.assigned_to === user.id;
+                  const table = supabase.from("support_conversations");
+                  const result = convData
+                    ? await (mine
+                      ? table.update({ assigned_to: null }).eq("company_id", companyId).eq("assigned_to", user.id)
+                      : table.update({ assigned_to: user.id }).eq("company_id", companyId).is("assigned_to", null)
+                    ).select("company_id").single()
+                    : await table.insert({ company_id: companyId, assigned_to: user.id }).select("company_id").single();
+                  if (result.error) toast.error("Presa in carico non aggiornata. Controlla il responsabile.");
+                  await Promise.all([
+                    refetchConversation(),
+                    queryClient.invalidateQueries({ queryKey: queryKeys.admin.supportConversations }),
+                  ]);
+                }}
+                onStatusChange={handleStatusChange}
+                onPriorityChange={(priority) => conversationMutation.mutate({ priority })}
+                onNotesChange={handleNotesChange}
+                onResolve={() => handleStatusChange("resolved")}
+              />
+            )}
+
+
+        <div className={styles.profile}>
+          <h3 className="mb-1 text-sm font-semibold">{companyName}</h3>
+          <p className="text-xs text-muted-foreground">{requests.length === 1 ? "1 richiesta" : requests.length + " richieste"} nei messaggi caricati</p>
+          {latest && <>
+            <p className="mt-4 text-xs text-muted-foreground">{requestedTicket ? "Richiesta selezionata" : "Ultima richiesta"} · {latest.code}</p>
+            <p className="mt-1 text-sm font-medium">{latest.title}</p>
+            {latest.author && <p className="mt-1 text-xs text-muted-foreground">{latest.author}</p>}
+            <Button className="mt-2" size="sm" variant="outline" onClick={() => { setExpandedRequest(requests[0].message.id); changeTab("requests"); }}>Apri richiesta</Button>
+          </>}
+        </div>
+      </aside>
+    </div>
   );
 }
