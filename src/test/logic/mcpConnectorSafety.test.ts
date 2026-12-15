@@ -79,6 +79,7 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
     async risultatoRpc(name: string, args: Record<string, any>): Promise<{ data: any; error: { message: string } | null }> {
       calls.push({ name, args });
       if (name === "puo_approvare_post_social") return {data:!!rows.approvatori?.length,error:null};
+      if (name === "mcp_collega_opportunita") return {data:args.p_progetto,error:null};
       if (name === "mcp_bozza_intervento") return {data:{progetto_id:REQUEST},error:null};
       if (name === "mcp_stato_proposta") return {data:rows.proposte[0],error:null};
       if (name === "gare_pilot_role") return {data:"editor",error:null};
@@ -338,6 +339,47 @@ describe("Assistenti personali e modelli", () => {
     s.rows.staff_permissions[0].can_view_order_amounts=false;
     expect((await s.call("dettaglio_preventivo_intervento",args)).body.result.isError).toBe(true);
   });
+  it("distingue ricarico e margine sul ricavo e arrotonda il prezzo minimo verso l'alto",async()=>{
+    const staff={...permessiEdili,can_view_costs:true,can_view_margins:true};
+    const s=server({staff});
+    const nome="simula_margine_preventivo";
+    const simula=async(costo:number,prezzo?:number)=>(await s.call(nome,{costo_netto_eur:costo,margine_obiettivo_pct:30,...(prezzo?{vendita_netta_eur:prezzo}:{})})).body.result;
+    expect(JSON.parse((await simula(56000,80000)).content[0].text)).toMatchObject({prezzo_minimo_eur:80000,margine_pct:30,ricarico_pct:42.86,obiettivo_raggiunto:true});
+    expect(JSON.parse((await simula(100,142.85)).content[0].text)).toMatchObject({prezzo_minimo_eur:142.86,obiettivo_raggiunto:false,aumento_necessario_eur:0.01});
+    expect(JSON.parse((await simula(70,102)).content[0].text)).toMatchObject({sconto_ulteriore_massimo_eur:2});
+    expect((await simula(1.235)).isError).toBe(true);
+    for(const k of ["can_view_margins","can_view_costs","can_view_order_amounts","can_view_preventivi"]){
+      expect(await elenco(server({staff:{...staff,[k]:false}}))).not.toContain(nome);
+    }
+  });
+  it("collega solo la revisione confermata con accesso a CRM e preventivi",async()=>{
+    const staff={...permessiEdili,can_view_marketing_contacts:true};
+    const s=server({staff});
+    const stamp="2026-12-15T10:00:00Z";
+    s.rows.fv_progetti=[{...progettoPdf(),stato:"bozza",updated_at:stamp}];
+    const progetto={chiave:"fotovoltaico/nuovo",progetto_id:ENTITY};
+    const {revisione}=JSON.parse((await s.call("dettaglio_preventivo_intervento",progetto)).body.result.content[0].text);
+    const args={...progetto,revisione,opportunita_id:REQUEST,contatto_id:ACTOR,aggiornato_il:stamp,confirmed:true,request_id:ENTITY};
+    const nome="collega_preventivo_opportunita";
+    const go=async(a:Record<string,unknown>)=>(await s.call(nome,a)).body.result;
+    expect((await go({...args,revisione:"0".repeat(64),request_id:REQUEST})).isError).toBe(true);
+    expect(s.calls.some(c=>c.name==="mcp_collega_opportunita")).toBe(false);
+    const res=await go(args);
+    expect(JSON.parse(res.content[0].text)).toMatchObject({collegato:true,opportunita_id:REQUEST});
+    expect(await go(args)).toEqual(res);
+    expect(s.calls.filter(c=>c.name==="mcp_collega_opportunita")).toHaveLength(1);
+    s.rows.fv_progetti[0].opportunita_crm_id=REQUEST;
+    const rileggi=async()=>JSON.parse((await s.call("dettaglio_preventivo_intervento",progetto)).body.result.content[0].text);
+    s.rows.marketing_opportunities=[{id:REQUEST,company_id:ACTOR}];
+    expect(await rileggi()).not.toHaveProperty("opportunita_id");
+    s.rows.marketing_opportunities[0].company_id=COMPANY;
+    expect(await rileggi()).toMatchObject({opportunita_id:REQUEST});
+    s.rows.staff_permissions[0].can_view_marketing_contacts=false;
+    expect(await rileggi()).not.toHaveProperty("opportunita_id");
+    expect((await go(args)).isError).toBe(true);
+    expect(await elenco(server({staff,livello:"proponi"}))).not.toContain(nome);
+    expect(await elenco(server({staff:{...staff,can_view_preventivi:false}}))).not.toContain(nome);
+  });
   it("collega il ricontatto al contatto corrente e rispetta la revoca",async()=>{
     const staff={...permessiEdili,can_view_marketing_activities:true,can_view_marketing_contacts:true,can_edit_marketing_opportunities:true};
     const s=server({staff});
@@ -568,7 +610,7 @@ describe("MCP handler offline integration", () => {
     expect(avvio.status).toBe(401);
     expect(avvio.www).toContain('resource_metadata="https://example.test/functions/v1/platform-mcp/.well-known/oauth-protected-resource"');
     const listing = await s.post({ jsonrpc: "2.0", id: 2, method: "tools/list" }, false);
-    expect(listing.body.result.tools).toHaveLength(163); // +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
+    expect(listing.body.result.tools).toHaveLength(165); // +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
     for (const tool of listing.body.result.tools) expect(tool.securitySchemes).toEqual([{ type: "oauth2", scopes: [] }]);
     const unauth = await s.post({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "kpi_azienda" } }, false);
     expect(unauth.status).toBe(401);

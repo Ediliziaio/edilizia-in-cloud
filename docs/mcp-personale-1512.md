@@ -2,6 +2,20 @@
 
 Vedi [collaudo, consegna PDF e attività residue](mcp-collaudo-1512.md).
 
+## Simulazione di margine
+
+Usare simula_margine_preventivo con il costo complessivo confermato, il margine obiettivo sul ricavo e, se noto, il prezzo finale già scontato. Usare euro al netto dell’IVA e al massimo due decimali. Servono visibilità di preventivi, costi, margini e importi.
+
+Con costi di 56.000 € e ricavi di 80.000 € il margine lordo è 24.000 €, pari al 30% dei ricavi. Il ricarico sul costo è il 42,86%. Con un obiettivo del 30% non è possibile concedere ulteriori sconti a parità di costi. Per un costo di 100 € il prezzo minimo viene arrotondato a 142,86 €. Controllare obiettivo_raggiunto, perché una percentuale arrotondata può nascondere uno scarto di un centesimo.
+
+La simulazione usa solo i valori forniti. Prima di applicare un prezzo verificare il costo complessivo, le quantità e la versione del preventivo. Il comando non salva le modifiche.
+
+## Collegamento a una trattativa
+
+Per i dieci moduli specializzati, leggere prima dettaglio_preventivo_intervento e lista_opportunita. Mostrare al titolare o al collaboratore il cliente, il numero della bozza, la trattativa e l’importo. Avvisare che il gestionale può aggiornare il valore dell’opportunità. Dopo conferma usare collega_preventivo_opportunita con la revisione della bozza, l’identificativo della trattativa, il suo updated_at e contact.id. Il comando richiede un collegamento personale operativo, i moduli attivi, la modifica di preventivi e opportunità e la visibilità di contatti e importi.
+
+Una bozza già collegata non viene riassegnata. Se la scheda cliente o l’email non corrispondono, correggere i dati nel gestionale e ripetere la verifica. Dopo il collegamento rileggere il dettaglio prima del PDF e la trattativa prima del ricontatto. Il campo opportunita_id assente indica che il collegamento non è verificabile. Un valore esplicitamente nullo indica che la bozza non è collegata.
+
 ## Posta e attività commerciali
 
 Per un preventivo specializzato, dopo la verifica della revisione si può chiedere di preparare una bozza dalla propria casella attiva. Confermare il destinatario, il testo e l'allegato. La bozza resta in Posta e non parte alcuna email. Le caselle degli altri utenti sono escluse. Questa funzione richiede accesso operativo personale, visibilità di Posta, opportunità e importi e facoltà di modificare i preventivi.

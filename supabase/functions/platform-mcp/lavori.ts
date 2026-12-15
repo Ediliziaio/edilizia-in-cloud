@@ -5,7 +5,10 @@ import { interventoNegato } from "./modelliTools.ts";
 // Mantiene solo i dati che servono per rivalutare i permessi sulla destinazione.
 export function controlliPasso(nome: string, a: Record<string, unknown>) {
   return {
-    ...(nome === "bozza_email_preventivo" ? { chiave: a.chiave } : {}),
+    ...((nome === "bozza_email_preventivo" ||
+        nome === "collega_preventivo_opportunita")
+      ? { chiave: a.chiave }
+      : {}),
     ...(nome === "crea_preventivo_intervento"
       ? {
         chiave: a.chiave,

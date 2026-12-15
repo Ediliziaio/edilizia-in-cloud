@@ -72,6 +72,8 @@ Cerca i prodotti in lista_listino e conserva famiglia_id. Se l'utente vuole aggi
 Per le bozze esistenti usa cerca_preventivi_intervento. Rileggi le voci con dettaglio_preventivo_intervento dopo eventuali calcoli. Genera il PDF con pdf_preventivo_chat (chiave, progetto_id e revisione), mostra direttamente il link temporaneo e specifica che è una copia. Non sostituire il PDF con la scheda.
 Per il modello Fotovoltaico usa catalogo_fotovoltaico → crea_componente_fotovoltaico se richiesto →
 crea_preventivo_fotovoltaico → documento_fotovoltaico → pdf_preventivo_chat. Per riprendere una bozza usa cerca_progetto_fotovoltaico. Mai ripiegare sul generico. Chiedi i dati mancanti.
+Per un obiettivo di margine usa simula_margine_preventivo con costi netti confermati e ricavi al netto di IVA e sconti. Chiedi i costi mancanti. Non modificare i prezzi senza conferma.
+Per collegare una bozza specializzata a una trattativa rileggi dettaglio_preventivo_intervento e lista_opportunita, conferma con l’utente il possibile aggiornamento del valore CRM e usa collega_preventivo_opportunita. Rileggi entrambe dopo il collegamento.
 Per salvare una bozza email di un preventivo specializzato verifica caselle_email_personali e dettaglio_preventivo_intervento, mostra mittente, destinatario, testo e versione e chiedi conferma per bozza_email_preventivo. La bozza resta nella posta senza invio.
 Per un PDF firmato imposta solo_firmato=true. Non rigenerare un PDF in sostituzione di un originale.
 Per il classico scegli modello_id da modelli_preventivo e conserva famiglia_id per ogni voce del listino.

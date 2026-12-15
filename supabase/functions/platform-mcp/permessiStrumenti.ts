@@ -210,6 +210,8 @@ export const REGOLE_STRUMENTI: Record<string, RegolaStrumento> = {
   aggiorna_fase_commessa: { permessi: ["can_edit_orders"] },
   modifica_contatto: { permessi: ["can_edit_marketing_contacts"], ampio: true },
   caselle_email_personali: { permessi:[POSTA] },
+  simula_margine_preventivo: { permessi:["can_view_preventivi","can_view_costs","can_view_margins","importi"] },
+  collega_preventivo_opportunita: { permessi:["can_edit_preventivi","can_edit_marketing_opportunities","can_view_marketing_contacts","importi"],ampio:true },
   bozza_email_preventivo: { permessi:[POSTA,"can_edit_preventivi","can_view_marketing_opportunities","importi"],ampio:true },
   email_conversazioni: { permessi: [POSTA] },
   leggi_email: { permessi: [POSTA] },
@@ -245,6 +247,7 @@ function vero(permessi: Record<string, unknown>, chiave: string): boolean {
 /** Perché lo strumento è negato a questo utente, o null se può usarlo. */
 export function motivoNegato(attore: Attore | undefined, nome: string, scrive: boolean): string | null {
   if (["gare_in_archivio","fascicolo_gara","apri_pratica_gara"].includes(nome) && !attore?.gare) return "Area Gare e appalti non abilitata.";
+  if (nome === "collega_preventivo_opportunita" && !attore?.moduli?.has("crm_modulo")) return "CRM non disponibile.";
   const modulo = moduloStrumento(nome);
   if (modulo && attore?.moduli && !attore.moduli.has(modulo)) return "Modulo non abilitato per questa azienda.";
   if (attore?.admin) return null;
@@ -281,7 +284,7 @@ export function richiedeSessionePersonale(nome: string): boolean {
   return [
     "crea_preventivo_intervento","registra_preavviso_ddt","apri_pratica_gara","richiedi_revisione_post","programma_post_social","annulla_programmazione_post",
     "modifica_azienda", "importa_computo", "crea_preventivo_fotovoltaico", "crea_componente_fotovoltaico", "documento_fotovoltaico",
-    "pianifica_ricontatto_opportunita", "bozza_email_preventivo", "rispondi_email", "invia_preventivo_in_firma", "modifica_voci_preventivo",
+    "collega_preventivo_opportunita", "pianifica_ricontatto_opportunita", "bozza_email_preventivo", "rispondi_email", "invia_preventivo_in_firma", "modifica_voci_preventivo",
     "trasforma_preventivo_in_commessa", "disegna_planimetria", "crea_bozza_fattura",
     "emetti_fattura", "aggiorna_fase_commessa", "modifica_contatto",
   ].includes(nome);

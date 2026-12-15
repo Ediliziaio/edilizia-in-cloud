@@ -1,4 +1,4 @@
-import { revisionePreventivo } from "./revisionePreventivo.ts";
+import { leggiProgetto, revisionePreventivo } from "./revisionePreventivo.ts";
 import { emailPreventivo } from "./emailPreventivo.ts";
 import { generaPdfChat } from "./pdfChat.ts";
 import { nomiComputi, righeComputo } from "./modelliVendita.mjs";
@@ -39,6 +39,7 @@ function disponibile(ctx: KeyCtx, i: Intervento) {
 // Controllo anche prima di leggere la ricevuta di una scrittura precedente.
 export function interventoNegato(ctx: KeyCtx, nome: string, chiave: unknown) {
   if (
+    nome !== "collega_preventivo_opportunita" &&
     nome !== "bozza_email_preventivo" &&
     nome !== "crea_preventivo_intervento" &&
     nome !== "dettaglio_preventivo_intervento" &&
@@ -73,6 +74,55 @@ const normalizzaModello = (s: string) =>
 const idModello = { type: "string", format: "uuid" };
 
 export const MODELLI_VENDITA_TOOLS: ToolDef[] = [
+  {
+    name: "simula_margine_preventivo",
+    scope: "quotes:read",
+    description:
+      "Simula il prezzo minimo per un margine percentuale sul ricavo netto IVA, distinto dal ricarico sul costo. Usa costi complessivi confermati e, se disponibile, il prezzo finale già scontato senza IVA. Massimo due decimali. Non modifica il preventivo e non stima costi mancanti.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        costo_netto_eur: { type: "number", minimum: 0.01, maximum: 1000000000 },
+        margine_obiettivo_pct: { type: "number", minimum: 0, maximum: 99.99 },
+        vendita_netta_eur: {
+          type: "number",
+          minimum: 0.01,
+          maximum: 1000000000,
+        },
+      },
+      required: ["costo_netto_eur", "margine_obiettivo_pct"],
+      additionalProperties: false,
+    },
+    handler: async (_, _ctx, a) => {
+      const centesimi = (valore: unknown) => {
+        const n = Number(valore);
+        const c = Math.round(n * 100);
+        if (c / 100 !== n) throw new ToolError("Usa al massimo due decimali.");
+        return c;
+      };
+      const costo = centesimi(a.costo_netto_eur);
+      const punti = centesimi(a.margine_obiettivo_pct);
+      // Arrotonda in alto al centesimo per non scendere sotto la soglia richiesta.
+      const minimo = Math.ceil(costo * 10000 / (10000 - punti));
+      const vendita = a.vendita_netta_eur === undefined
+        ? minimo
+        : centesimi(a.vendita_netta_eur);
+      return {
+        simulazione: true,
+        iva_inclusa: false,
+        costo_netto_eur: costo / 100,
+        margine_obiettivo_pct: punti / 100,
+        prezzo_minimo_eur: minimo / 100,
+        vendita_netta_eur: vendita / 100,
+        utile_lordo_eur: (vendita - costo) / 100,
+        margine_pct: Math.round((vendita - costo) * 10000 / vendita) / 100,
+        ricarico_pct: Math.round((vendita - costo) * 10000 / costo) / 100,
+        obiettivo_raggiunto: vendita >= minimo,
+        sconto_ulteriore_massimo_eur: Math.max(0, vendita - minimo) / 100,
+        aumento_necessario_eur: Math.max(0, minimo - vendita) / 100,
+      };
+    },
+  },
   ...emailPreventivo((ctx, chiave) => {
     const modello = edizioni.find((m) => m.chiave === chiave);
     if (!modello || !disponibile(ctx, modello)) {
@@ -80,6 +130,80 @@ export const MODELLI_VENDITA_TOOLS: ToolDef[] = [
     }
     return { modello, pref: prefissiModelli[modello.modulo] };
   }),
+  {
+    name: "collega_preventivo_opportunita",
+    scope: "opportunities:write",
+    conferma: true,
+    description:
+      "Collega una bozza specializzata, anche FV, alla trattativa del medesimo cliente. Usa revisione di dettaglio_preventivo_intervento e id, updated_at, contact.id di lista_opportunita. Conferma cliente, bozza e opportunità avvisando che il valore CRM può cambiare. Non sostituisce collegamenti. Rileggi la revisione dopo la modifica.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        chiave: testoModello,
+        progetto_id: idModello,
+        opportunita_id: idModello,
+        contatto_id: idModello,
+        revisione: { type: "string", pattern: "^[a-f0-9]{64}$" },
+        aggiornato_il: {
+          type: "string",
+          format: "date-time",
+          pattern: "(Z|[+-][0-9]{2}:[0-9]{2})$",
+        },
+      },
+      required: [
+        "chiave",
+        "progetto_id",
+        "opportunita_id",
+        "contatto_id",
+        "revisione",
+        "aggiornato_il",
+      ],
+      additionalProperties: false,
+    },
+    handler: async (_, ctx, a) => {
+      const i = edizioni.find((m) => m.chiave === a.chiave);
+      if (!i || !disponibile(ctx, i)) {
+        throw new ToolError("Modello non disponibile.");
+      }
+      const db = clienteUtente(ctx);
+      const cid = ctx.company_id!;
+      const verifica = await revisionePreventivo(
+        db,
+        cid,
+        prefissiModelli[i.modulo],
+        String(a.progetto_id),
+        i,
+      );
+      if (
+        verifica.stato !== "bozza" || !verifica.aggiornato_il ||
+        verifica.revisione !== a.revisione
+      ) {
+        throw new ToolError(
+          "Rileggi la bozza e conferma la revisione corrente.",
+        );
+      }
+      const { data, error } = await db.rpc("mcp_collega_opportunita", {
+        p_company: cid,
+        p_modulo: i.modulo,
+        p_modello: i.id,
+        p_progetto: a.progetto_id,
+        p_versione: verifica.aggiornato_il,
+        p_opportunita: a.opportunita_id,
+        p_versione_crm: a.aggiornato_il,
+        p_contatto: a.contatto_id,
+      });
+      if (error || data !== a.progetto_id) {
+        throw new ToolError(
+          "Collegamento non confermato. Verifica cliente, bozza, collegamenti esistenti e versione della trattativa.",
+        );
+      }
+      return {
+        collegato: true,
+        progetto_id: data,
+        opportunita_id: a.opportunita_id,
+      };
+    },
+  },
   {
     name: "dettaglio_preventivo_intervento",
     scope: "quotes:read",
@@ -100,14 +224,36 @@ export const MODELLI_VENDITA_TOOLS: ToolDef[] = [
       if (!i || !disponibile(ctx, i)) {
         throw new ToolError("Modello non disponibile.");
       }
-      return revisionePreventivo(
-        clienteUtente(ctx),
-        ctx.company_id!,
-        prefissiModelli[i.modulo],
-        String(a.progetto_id),
+      const db = clienteUtente(ctx), cid = ctx.company_id!;
+      const pref = prefissiModelli[i.modulo], id = String(a.progetto_id);
+      const p = await leggiProgetto(db, cid, pref, id, i);
+      const dettaglio = await revisionePreventivo(
+        db,
+        cid,
+        pref,
+        id,
         i,
         Number(a.offset ?? 0),
+        p,
       );
+      const permessi = ctx.attore?.permessi;
+      if (
+        !ctx.attore?.moduli?.has("crm_modulo") || (!ctx.attore.admin &&
+          (!permessi?.can_view_marketing_contacts ||
+            !permessi.can_view_marketing_opportunities))
+      ) {
+        return dettaglio;
+      }
+      const opp = pref === "fv" ? p.opportunita_crm_id : p.opportunita_id;
+      if (!opp) return { ...dettaglio, opportunita_id: null };
+      const { data, error } = await db.from("marketing_opportunities").select(
+        "id",
+      )
+        .eq("company_id", cid).eq("id", opp).is("deleted_at", null)
+        .maybeSingle();
+      return !error && data?.id === opp
+        ? { ...dettaglio, opportunita_id: opp }
+        : dettaglio;
     },
   },
   {

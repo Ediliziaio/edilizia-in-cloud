@@ -167,6 +167,45 @@ try {
   await assert.rejects(salva("bagni",modello,[{...voci[0],quantita:4}]),/prova_rollback/);
   assert.equal((await one("select count(*)::int as n from bgn_progetti")).n,catalogoInterventi.filter(i=>i.modulo==="bagni").length);
   console.log("OK ·",provati,"modelli edili e serramenti, righe e rollback");
+  await db.exec(`
+    alter table staff_permissions add column can_view_order_amounts boolean;
+    create table marketing_contacts(id uuid,company_id uuid,email text,first_name text,last_name text,company_name text,deleted_at timestamptz);
+    create table marketing_opportunities(id uuid,company_id uuid,contact_id uuid,updated_at timestamptz,deleted_at timestamptz);
+    insert into marketing_contacts values('${panel}','${company}','cliente@example.test','Cliente',null,null,null);
+    insert into marketing_opportunities values('${inverter}','${company}','${panel}','2026-03-01Z',null);
+  `);
+  await db.exec(sql("20291215210000_mcp_collega_opportunita"));
+  for(const [modulo,pref] of Object.entries({...moduli,serramenti:"sr",fotovoltaico:"fv"})){
+    const col=pref==="fv"?"opportunita_crm_id":"opportunita_id";
+    await db.exec(`alter table ${pref}_progetti add column if not exists updated_at timestamptz,
+      add column if not exists cliente_id uuid, add column if not exists cliente_email text,
+      add column if not exists deleted_at timestamptz, add column if not exists ${col} uuid;
+      update ${pref}_progetti set updated_at='2026-03-01Z',cliente_nome='Cliente',cliente_email='cliente@example.test';`);
+    const row=await one(`select id,modello_snapshot->>'modelId' as modello from ${pref}_progetti limit 1`);
+    const collega=(c=panel,stamp="2026-03-01Z")=>one("select mcp_collega_opportunita($1,$2,$3,$4,'2026-03-01Z',$5,$6,$7) as id",
+      [company,modulo,row.modello,row.id,inverter,stamp,c]);
+    await db.exec(`insert into staff_permissions(company_id,user_id,only_assigned) values('${company}','${actor}',true)`);
+    await assert.rejects(collega(),/non autorizzato/);
+    await db.exec(`update staff_permissions set only_assigned=false,can_view_order_amounts=false where user_id='${actor}'`);
+    await assert.rejects(collega(),/non autorizzato/);
+    await db.exec(`delete from staff_permissions where user_id='${actor}' and company_id='${company}'`);
+    await db.exec(`update marketing_opportunities set company_id='${panel}'`);
+    await assert.rejects(collega(),/Trattativa/);
+    await db.exec(`update marketing_opportunities set company_id='${company}'`);
+    await assert.rejects(collega(actor),/Trattativa/);
+    await assert.rejects(collega(panel,"2026-02-01Z"),/Trattativa/);
+    await db.exec(`update ${pref}_progetti set cliente_email='altro@example.test'`);
+    await assert.rejects(collega(),/Bozza/);
+    await db.exec(`update ${pref}_progetti set cliente_email=null`);
+    assert.equal((await collega()).id,row.id);
+    assert.equal((await one(`select ${col} as opp from ${pref}_progetti where id=$1`,[row.id])).opp,inverter);
+    await assert.rejects(collega(),/Bozza/);
+    // Anche a parità di versione l'associazione esistente impedisce la sostituzione.
+    await db.exec(`update ${pref}_progetti set updated_at='2026-03-01Z' where id='${row.id}'`);
+    await assert.rejects(collega(),/Bozza/);
+  }
+  console.log("OK · CRM, 10 moduli, cliente, versioni e duplicati");
+
 
   await db.exec(`
     create schema if not exists private;
