@@ -1,3 +1,5 @@
+import { isDemoCompanyId } from "@/lib/constants/demoCompany";
+import { assessment } from "@/lib/customer-os/csQuality";
 import { cockpitPortfolio, type CockpitProfile } from "@/lib/customer-os/cockpitPortfolio";
 import type { AdminRevenueCompanyLike } from "@/lib/adminRevenue";
 import { useMemo, type ReactNode } from "react";
@@ -63,7 +65,7 @@ export function CockpitTab() {
       const sp = supabase as any;
       const [profiles, companies] = await Promise.all([
         sp.from("customer_profile")
-          .select("company_id,is_at_risk,is_upsell_candidate,health_label_latest")
+          .select("company_id,is_at_risk,is_upsell_candidate,health_label_latest,health_score_latest,health_snapshot_date,login_count_30d,features_used_30d_count,stripe_subscription_status,angry_msgs_30d,plan_name,name")
           .limit(5000),
         supabase.from("companies")
           .select("id,status,payment_method,stripe_customer_id,stripe_subscription_status,is_platform_admin_company,subscription_plans:subscription_plan_id(price_monthly,price_yearly),company_subscriptions(status,stripe_subscription_id,billing_period)")
@@ -71,7 +73,15 @@ export function CockpitTab() {
       ]);
       if (profiles.error) throw profiles.error;
       if (companies.error) throw companies.error;
-      return cockpitPortfolio((profiles.data ?? []) as CockpitProfile[], (companies.data ?? []) as AdminRevenueCompanyLike[]);
+      const active = new Set((companies.data ?? []).filter(c => !isDemoCompanyId(c.id) && ["active","trial"].includes(c.status)).map(c => c.id));
+      const eligible = ((profiles.data ?? []) as CustomerProfile[]).filter(p => active.has(p.company_id));
+      const flagged = eligible.filter(p => assessment(p).reason)
+        .sort((a,b) => (assessment(a).score ?? -1) - (assessment(b).score ?? -1));
+      const missing = active.size - eligible.filter(p => assessment(p).measured).length;
+      const safe = ((profiles.data ?? []) as CustomerProfile[]).map(p => ({
+        ...p, is_at_risk: active.has(p.company_id) && !!assessment(p).reason,
+      }));
+      return { ...cockpitPortfolio(safe as CockpitProfile[], (companies.data ?? []) as AdminRevenueCompanyLike[]), flagged, missing };
     },
     staleTime: 5 * 60_000,
   });
@@ -97,11 +107,6 @@ export function CockpitTab() {
   });
 
   // ─── 2) At-risk customers ───────────────────────────────────────────
-  const atRisk = useCustomerProfiles({
-    atRisk: true,
-    limit: 5,
-  });
-
   // ─── 3) Upsell candidates ────────────────────────────────────────────
   const upsell = useCustomerProfiles({
     upsellCandidate: true,
@@ -153,7 +158,7 @@ export function CockpitTab() {
     enabled: permissions.super_admin,
   });
 
-  const atRiskCustomers = atRisk.data ?? [];
+  const atRiskCustomers = portfolio?.flagged.slice(0, 5) ?? [];
   const upsellCandidates = upsell.data ?? [];
   const stalledOnboarding = stalled.data ?? [];
   const pendingActions = approvals.data ?? [];
@@ -184,7 +189,7 @@ export function CockpitTab() {
     <div className="space-y-3">
       <CustomerSuccessSectionHeader
         title="Priorità clienti"
-        description="Le segnalazioni dell’AI ti aiutano a capire chi ricontattare, chi ha bisogno di aiuto e quali proposte verificare."
+        description="Segnali delle aziende attive e in prova, avviamenti e proposte da verificare."
         actions={permissions.can_manage_tickets && (
           <Button variant="outline" size="sm" asChild><Link to="/admin/cs">Vai ai ticket</Link></Button>
         )}
@@ -192,19 +197,20 @@ export function CockpitTab() {
 
       <div className="grid items-start gap-3 lg:grid-cols-2">
         <PriorityCard title="Clienti a rischio" description="Controlla l’attività dell’azienda prima di ricontattarla." icon={AlertTriangle}>
-          {atRisk.isLoading ? <Skeleton className="h-24" /> : atRisk.isError ? (
+          {!!portfolio?.missing && <p className="mb-2 text-sm text-muted-foreground">{portfolio.missing} aziende con dati insufficienti. Punteggio sospeso finché mancano dati recenti di utilizzo.</p>}
+          {!portfolio && !portfolioError ? <Skeleton className="h-24" /> : portfolioError ? (
             <p role="alert" className="text-sm text-muted-foreground">Segnalazioni di rischio non disponibili.</p>
           ) : atRiskCustomers.length ? (
             <>
               {atRiskCustomers.map((customer) => <AtRiskRow key={customer.company_id} customer={customer} canOpen={permissions.super_admin} />)}
-              {(portfolio?.atRisk ?? 0) > atRiskCustomers.length && (
+              {(portfolio?.flagged.length ?? 0) > atRiskCustomers.length && (
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-muted-foreground">
-                  <span>Mostrati {atRiskCustomers.length} di {portfolio?.atRisk} clienti segnalati</span>
+                  <span>Mostrati {atRiskCustomers.length} di {portfolio?.flagged.length} clienti segnalati</span>
                   {permissions.impersonation && <Link to="/admin/cs?tab=dashboard" className="font-medium text-primary hover:underline">Apri indicatori</Link>}
                 </div>
               )}
             </>
-          ) : <p className="text-sm text-muted-foreground">Nessun cliente segnalato.</p>}
+          ) : <p className="text-sm text-muted-foreground">{portfolio?.missing ? "Nessun altro segnale verificabile." : "Nessun cliente segnalato."}</p>}
         </PriorityCard>
 
         <div className="space-y-3">
@@ -231,7 +237,7 @@ export function CockpitTab() {
               <p role="alert" className="text-sm text-muted-foreground">Avviamenti non disponibili.</p>
             ) : stalledOnboarding.length ? (
               stalledOnboarding.map((customer) => <StalledRow key={customer.company_id} customer={customer} canOpen={permissions.super_admin} />)
-            ) : <p className="text-sm text-muted-foreground">Nessun avviamento segnalato.</p>}
+            ) : <p className="text-sm text-muted-foreground">Nessuna segnalazione automatica. <Link className="underline" to="/admin/cs?tab=onboarding">Verifica i passaggi in Avvio clienti</Link></p>}
           </PriorityCard>
         </div>
       </div>
@@ -267,9 +273,9 @@ export function CockpitTab() {
             {[
               ["Clienti", portfolio.total],
               ["Ricavi ricorrenti mensili", fmtEur(portfolio.mrrTotal)],
-              ["Clienti segnalati", portfolio.atRisk],
-              ["Ricavi mensili a rischio", fmtEur(portfolio.mrrAtRisk)],
-              ["Clienti coinvolti", portfolio.scored ? portfolio.champions + "/" + portfolio.scored : "—"],
+              ["Clienti segnalati", portfolio.missing ? "—" : portfolio.atRisk],
+              ["Ricavi mensili a rischio", portfolio.missing ? "—" : fmtEur(portfolio.mrrAtRisk)],
+              ["Clienti coinvolti", !portfolio.missing && portfolio.scored ? portfolio.champions + "/" + portfolio.scored : "—"],
             ].map(([label, value]) => (
               <div key={label} className="rounded-lg border bg-card px-3 py-2.5">
                 <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -432,7 +438,7 @@ function AtRiskRow({ customer, canOpen }: CustomerRowProps) {
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{customer.name}</p>
         <p className="text-xs text-muted-foreground">
-          Punteggio {customer.health_score_latest ?? "—"} · {customer.plan_name ?? "Piano non indicato"}
+          {assessment(customer).reason} {assessment(customer).score ?? ""} · {customer.plan_name ?? "Piano non indicato"}
         </p>
       </div>
       <Badge variant="outline" className={cn("shrink-0 text-[10px]", style.bg, style.color)}>

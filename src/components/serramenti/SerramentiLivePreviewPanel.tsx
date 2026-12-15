@@ -1,3 +1,4 @@
+import type { PDFDocumentProxy } from "pdfjs-dist";
 import { caricaPdfJsBrowser } from "@/lib/pdfjsBrowser";
 /**
  * SerramentiLivePreviewPanel — Anteprima PDF LIVE persistente, a lato dell'editor.
@@ -32,6 +33,13 @@ import type { SerramentiTemplateModuleId } from "@/lib/moduli-vendita/serramenti
 import { useIsMobile } from "@/hooks/use-mobile";
 import { srEditorPreviewSection, srPreviewPage } from "./srSemanticPreview";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+
+// Il worker appartiene al task di caricamento. Una generazione superata
+// può terminare quando il relativo worker è già stato chiuso.
+function chiudiAnteprima(doc: PDFDocumentProxy | null) {
+  void doc?.loadingTask?.destroy().catch((): void => {});
+}
+
 interface Props {
   moduleId?: SerramentiTemplateModuleId;
   /** Template corrente in edit (anche con modifiche non salvate). */
@@ -78,7 +86,7 @@ export function SerramentiLivePreviewPanel({
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const pdfDocRef = useRef<any>(null);
+  const pdfDocRef = useRef<PDFDocumentProxy | null>(null);
   const lastBlobUrlRef = useRef<string | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const genIdRef = useRef(0);
@@ -131,11 +139,11 @@ export function SerramentiLivePreviewPanel({
       const arrayBuffer = await blob.arrayBuffer();
       const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
       if (myGen !== genIdRef.current) {
-        void pdfDoc.destroy?.();
+        chiudiAnteprima(pdfDoc);
         return;
       }
 
-      void pdfDocRef.current?.destroy?.();
+      chiudiAnteprima(pdfDocRef.current);
       if (lastBlobUrlRef.current) URL.revokeObjectURL(lastBlobUrlRef.current);
       lastBlobUrlRef.current = URL.createObjectURL(blob);
       pdfDocRef.current = pdfDoc;
@@ -259,7 +267,7 @@ export function SerramentiLivePreviewPanel({
   // Cleanup allo smontaggio.
   useEffect(() => {
     return () => {
-      void pdfDocRef.current?.destroy?.();
+      chiudiAnteprima(pdfDocRef.current);
       if (lastBlobUrlRef.current) URL.revokeObjectURL(lastBlobUrlRef.current);
       if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
     };

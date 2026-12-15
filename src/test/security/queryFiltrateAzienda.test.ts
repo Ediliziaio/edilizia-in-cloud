@@ -57,7 +57,6 @@ const ECCEZIONI: Record<string, string> = {
   "src/hooks/useFeatureBundles.ts|feature_bundles": "catalogo della piattaforma",
   "src/hooks/useHealthScores.ts|company_health_scores": "usato solo dal pannello admin",
   "src/hooks/useSaasMetrics.ts|subscription_logs": "metriche della piattaforma, solo admin",
-  "src/hooks/useAdminSidebarBadges.ts|support_conversations": "badge del pannello admin",
   "src/hooks/useAdminSidebarBadges.ts|failure_alerts": "badge del pannello admin",
   "src/hooks/useWebhookAlerts.ts|integration_webhook_events": "registro webhook del pannello admin",
   "src/hooks/warehouse/useStockUnits.ts|stock_units": "filtrate per righe di commessa",

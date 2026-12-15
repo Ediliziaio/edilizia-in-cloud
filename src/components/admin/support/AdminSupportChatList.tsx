@@ -1,4 +1,5 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { isDemoCompanyId } from "@/lib/constants/demoCompany";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistance } from "date-fns";
 import { it } from "date-fns/locale";
@@ -70,12 +71,21 @@ export function AdminSupportChatList() {
   const [queue, setQueue] = useState<Queue>("active");
   const [statusFilter, setStatusFilter] = useState("all");
   const [priorityFilter, setPriorityFilter] = useState("all");
-  const [sortBy, setSortBy] = useState("recent");
+  const [sortBy, setSortBy] = useState("triage");
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [showStats, setShowStats] = useState(false);
   const [selected, setSelected] = useState<Conversation | null>(null);
   const [taskPrefill, setTaskPrefill] = useState<Conversation | null>(null);
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const channel = supabase.channel("assistenza-coda-admin")
+      .on("postgres_changes", { event: "INSERT", table: "support_messages", schema: "public" }, () => {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.admin.supportMessages });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.admin.supportConversations });
+      }).subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [queryClient]);
 
   const messagesQuery = useQuery({
     queryKey: queryKeys.admin.supportMessages,
@@ -89,7 +99,7 @@ export function AdminSupportChatList() {
       return data;
     },
     staleTime: 30_000,
-    refetchInterval: 30_000,
+    refetchInterval: 120_000,
     refetchIntervalInBackground: false,
   });
   const companiesQuery = useQuery({
@@ -115,7 +125,7 @@ export function AdminSupportChatList() {
       return data;
     },
     staleTime: 30_000,
-    refetchInterval: 30_000,
+    refetchInterval: 120_000,
     refetchIntervalInBackground: false,
   });
   const activityQuery = useQuery({
@@ -126,7 +136,7 @@ export function AdminSupportChatList() {
       return data;
     },
     staleTime: 30_000,
-    refetchInterval: 30_000,
+    refetchInterval: 120_000,
     refetchIntervalInBackground: false,
     retry: false,
   });
@@ -148,7 +158,8 @@ export function AdminSupportChatList() {
     }
     return byCompany;
   }, [messages]);
-  const conversations = useMemo(() => {
+  const [demo, setDemo] = useState(false);
+  const allConversations = useMemo(() => {
     const companyNames = new Map(companies?.map((company) => [company.id, company.name]));
     const saved = new Map(savedConversations?.map((conversation) => [conversation.company_id, conversation]));
     const recent = new Map<string, NonNullable<typeof messages>[number]>();
@@ -186,6 +197,7 @@ export function AdminSupportChatList() {
     });
   }, [companies, lastActivities, messages, observedAt, savedConversations, ticketsByCompany]);
 
+  const conversations = allConversations.filter(c => isDemoCompanyId(c.companyId) === demo);
   const counts = {
     active: conversations.filter((conversation) => isSupportActive(conversation.status)).length,
     unanswered: conversations.filter(needsReply).length,
@@ -225,7 +237,7 @@ export function AdminSupportChatList() {
   });
   const remoteTickets = lookupEnabled ? ticketLookup.data : undefined;
   const lookingUp = ticketCode !== null && !hasLocalTicket && (ticketCode !== debouncedCode || ticketLookup.isFetching);
-  const advancedCount = Number(statusFilter !== "all") + Number(priorityFilter !== "all") + Number(overdueOnly) + Number(sortBy !== "recent");
+  const advancedCount = Number(statusFilter !== "all") + Number(priorityFilter !== "all") + Number(overdueOnly) + Number(sortBy !== "triage");
   const hasFilters = Boolean(term || advancedCount);
   const filtered = conversations.flatMap((conversation): Conversation[] => {
     if (queue === "active" && !isSupportActive(conversation.status)) return [];
@@ -233,7 +245,7 @@ export function AdminSupportChatList() {
     if (statusFilter !== "all" && conversation.status !== statusFilter) return [];
     if (priorityFilter === "high_or_urgent" && !["high", "urgent"].includes(conversation.priority)) return [];
     if (priorityFilter !== "all" && priorityFilter !== "high_or_urgent" && priorityFilter !== conversation.priority) return [];
-    if (overdueOnly && (!needsReply(conversation) || conversation.agingHours <= 24)) return [];
+    if (overdueOnly && (!needsReply(conversation) || conversation.agingHours <= 4)) return [];
     if (!term) return [conversation];
 
     const localTicket = ticketsByCompany.get(conversation.companyId)?.find(({ code, title }) =>
@@ -252,6 +264,11 @@ export function AdminSupportChatList() {
       : [];
   }).sort((a, b) => {
     const byDate = (Date.parse(b.lastMessageDate ?? "") || 0) - (Date.parse(a.lastMessageDate ?? "") || 0);
+    if (sortBy === "triage") {
+      const byReply = Number(needsReply(b)) - Number(needsReply(a));
+      const priority = (priorityOrder[a.priority] ?? 2) - (priorityOrder[b.priority] ?? 2);
+      return byReply || priority || (needsReply(a) ? -byDate : byDate);
+    }
     if (sortBy === "oldest") return -byDate;
     if (sortBy === "priority") return (priorityOrder[a.priority] ?? 2) - (priorityOrder[b.priority] ?? 2) || byDate;
     return byDate;
@@ -264,7 +281,7 @@ export function AdminSupportChatList() {
     setSearch("");
     setStatusFilter("all");
     setPriorityFilter("all");
-    setSortBy("recent");
+    setSortBy("triage");
     setOverdueOnly(false);
   }
 
@@ -286,6 +303,20 @@ export function AdminSupportChatList() {
 
   return (
     <section aria-label="Elenco ticket di assistenza" className="min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/25 px-4 py-2 text-sm">
+        <span className="font-medium">{demo ? "Conversazioni di prova" : "Conversazioni aziendali"}</span>
+        <select aria-label="Apri chat aziendale" value="" className="h-9 max-w-full rounded-md border bg-background px-2 sm:max-w-72"
+          onChange={event => {
+            const company = companies?.find(c => c.id === event.target.value && isDemoCompanyId(c.id) === demo);
+            if (company) setSelected(conversations.find(c => c.companyId === company.id) ?? {
+              companyId: company.id, companyName: company.name, lastMessage: "", ticketPreview: supportMessagePreview(""),
+              lastMessageDate: null, unansweredByAdmin: false, status: "open", priority: "normal", resolvedAt: null, agingHours: 0,
+            });
+          }}>
+          <option value="">Apri chat con…</option>
+          {companies?.filter(c => isDemoCompanyId(c.id) === demo).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-3 py-2.5 sm:px-4">
         <div className="flex items-center gap-1 overflow-x-auto" role="group" aria-label="Vista ticket">
           {queues.map(({ id, label }) => (
@@ -318,6 +349,8 @@ export function AdminSupportChatList() {
               className="h-9 pl-9"
             />
           </div>
+          <Button size="sm" variant={demo ? "secondary" : "outline"} aria-pressed={demo}
+            onClick={() => { setDemo(!demo); resetFilters(); setQueue("active"); }}>{demo ? "Torna ai clienti" : "Demo"}</Button>
           <Popover>
             <PopoverTrigger asChild>
               <Button type="button" size="sm" variant="outline" className="gap-1.5">
@@ -352,7 +385,7 @@ export function AdminSupportChatList() {
         </div>
       </div>
 
-      {showStats && !isLoading && !hasError && <SupportStats conversations={conversations} messages={messages ?? []} observedAt={observedAt} />}
+      {showStats && !isLoading && !hasError && <SupportStats conversations={conversations} messages={(messages ?? []).filter(m => isDemoCompanyId(m.company_id) === demo)} observedAt={observedAt} />}
 
       {hasError ? (
         <Alert variant="destructive" className="m-3 w-auto">
@@ -480,6 +513,7 @@ export function AdminSupportChatList() {
       <Suspense fallback={null}>
         {selected && (
           <AdminSupportChatSheet
+            key={selected.companyId}
             open
             companyId={selected.companyId}
             companyName={selected.companyName}

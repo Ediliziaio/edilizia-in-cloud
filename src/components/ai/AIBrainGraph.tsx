@@ -127,6 +127,7 @@ interface LooseSupabaseResult<T = unknown> {
 interface LooseSupabaseQuery<T = unknown> extends PromiseLike<LooseSupabaseResult<T>> {
   select: (columns: string) => LooseSupabaseQuery<T>;
   eq: (column: string, value: unknown) => LooseSupabaseQuery<T>;
+  or: (filters: string) => LooseSupabaseQuery<T>;
   order: (column: string, options?: { ascending?: boolean }) => LooseSupabaseQuery<T>;
   limit: (count: number) => LooseSupabaseQuery<T>;
   update: (values: Record<string, unknown>) => LooseSupabaseQuery<T>;
@@ -1433,9 +1434,11 @@ const BrainGraphCanvas = forwardRef<BrainGraphCanvasHandle, BrainGraphCanvasProp
     });
   }, [nodeById, nodes, positions]);
 
-  useEffect(() => {
+  const [dimensionePrecedente, cambiaDimensione] = useState(viewDim);
+  if (dimensionePrecedente !== viewDim) {
+    cambiaDimensione(viewDim);
     setViewBox(DEFAULT_GRAPH_VIEW_BOX);
-  }, [viewDim]);
+  }
 
   useImperativeHandle(ref, () => ({
     centerGraph: (ids?: string[]) => fitToNodes(ids),
@@ -1696,7 +1699,9 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
   const [timeFilter, setTimeFilter] = useState<"7d" | "30d" | "90d" | "all">("all");
   const [personaSheetKey, setPersonaSheetKey] = useState<string | null>(null);
   const [loadingTimedOut, setLoadingTimedOut] = useState(false);
-  const [demoLoadingGraceElapsed, setDemoLoadingGraceElapsed] = useState(false);
+  const [avvio] = useState(Date.now);
+  const [demoPronta, setDemoPronta] = useState<string>();
+  const demoLoadingGraceElapsed = !!demoPronta && demoPronta === effectiveCompany?.id;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const livePulseTimeoutRef = useRef<number | null>(null);
 
@@ -1760,8 +1765,8 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
     error: memoriesError,
     refetch: refetchMemories,
   } = useQuery({
-    queryKey: ["brain-graph-memories", scope, effectiveCompany?.id],
-    enabled: isAdmin ? true : !!effectiveCompany?.id,
+    queryKey: ["brain-graph-memories", scope, effectiveCompany?.id, user?.id],
+    enabled: !!user?.id && (isAdmin || !!effectiveCompany?.id),
     queryFn: async (): Promise<MemoryRow[]> => {
       if (isAdmin) {
         // Admin: memorie globali piattaforma (silvio_persona_memory).
@@ -1785,6 +1790,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
           .from("ai_persona_memory")
           .select("id, persona_key, memory_type, content, confidence, hits_count, enabled, source, created_at")
           .eq("company_id", effectiveCompany!.id)
+          .or(`user_id.is.null,user_id.eq.${user!.id}`)
           .eq("enabled", true)
           .order("hits_count", { ascending: false })
           .limit(300),
@@ -1822,19 +1828,14 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
         hits_count: memory.hits_count,
         enabled: true,
         source: "demo_fallback",
-        created_at: new Date(Date.now() - index * 3_600_000).toISOString(),
+        created_at: new Date(avvio - index * 3_600_000).toISOString(),
       }];
     });
-  }, [demoFallbackPersonas]);
+  }, [avvio, demoFallbackPersonas]);
 
   useEffect(() => {
-    if (!isDemoCompany) {
-      setDemoLoadingGraceElapsed(false);
-      return;
-    }
-
-    setDemoLoadingGraceElapsed(false);
-    const timeoutId = window.setTimeout(() => setDemoLoadingGraceElapsed(true), DEMO_LOADING_GRACE_MS);
+    if (!isDemoCompany) return;
+    const timeoutId = window.setTimeout(() => setDemoPronta(effectiveCompany?.id), DEMO_LOADING_GRACE_MS);
     return () => window.clearTimeout(timeoutId);
   }, [effectiveCompany?.id, isDemoCompany]);
 
@@ -1914,7 +1915,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
           hits_count: Math.max(candidate.hits_count, 3),
           enabled: true,
           source: "demo_coverage",
-          created_at: new Date(Date.now() - overlayIndex * 1_800_000).toISOString(),
+          created_at: new Date(avvio - overlayIndex * 1_800_000).toISOString(),
         });
         addedForPersona++;
         if (addedForPersona >= needed) break;
@@ -1922,7 +1923,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
     }
 
     return additions;
-  }, [isDemoCompany, knownPersonaKeys, normalizedBaseMemories, personas]);
+  }, [avvio, isDemoCompany, knownPersonaKeys, normalizedBaseMemories, personas]);
 
   const memories = useMemo(
     () => [...normalizedBaseMemories, ...demoCoverageMemories],
@@ -1957,9 +1958,9 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
     if (timeFilter === "all") return memories;
     const dayMs = 24 * 60 * 60 * 1000;
     const days = timeFilter === "7d" ? 7 : timeFilter === "30d" ? 30 : 90;
-    const threshold = Date.now() - days * dayMs;
+    const threshold = avvio - days * dayMs;
     return memories.filter((m) => new Date(m.created_at).getTime() >= threshold);
-  }, [memories, timeFilter]);
+  }, [avvio, memories, timeFilter]);
 
   const graphData = useMemo(
     () => buildGraphData(personas, timeFilteredMemories, filterPersona, filterType, colorMode, viewMode, expandedPersonas, viewDim),
@@ -1971,12 +1972,9 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
   const isInitialGraphLoading = !demoFallbackReady && (isPersonasLoading || isMemoriesLoading);
   const isGraphLoading = isInitialGraphLoading;
 
+  if (loadingTimedOut && !isPersonasLoading && !isMemoriesLoading) setLoadingTimedOut(false);
   useEffect(() => {
-    if (!isGraphLoading) {
-      setLoadingTimedOut(false);
-      return;
-    }
-
+    if (!isGraphLoading) return;
     const timeoutId = window.setTimeout(() => setLoadingTimedOut(true), 10_000);
     return () => window.clearTimeout(timeoutId);
   }, [isGraphLoading]);
@@ -2060,7 +2058,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
 
   // Confronto vs 7 giorni fa: quante memorie create / hits accumulati
   const periodComparison = useMemo(() => {
-    const now = Date.now();
+    const now = avvio;
     const dayMs = 24 * 60 * 60 * 1000;
     const sevenDaysAgo = now - 7 * dayMs;
     const fourteenDaysAgo = now - 14 * dayMs;
@@ -2075,7 +2073,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
     }
     const delta = current - previous;
     return { current, previous, delta };
-  }, [memories]);
+  }, [avvio, memories]);
 
   // ── Stats ─────────────────────────────────────────────────────────────────
 
@@ -2362,7 +2360,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
     } catch (err) {
       toast.error(tr("Errore generazione PDF"), { description: String((err as Error).message ?? err) });
     }
-  }, [effectiveCompany?.name, isAdmin, totalMemories, totalCrossPersonaLinks, insights.healthPct, stats.personaCount, personas, memories, heroInsight, tr]);
+  }, [effectiveCompany, isAdmin, totalMemories, totalCrossPersonaLinks, insights.healthPct, stats.personaCount, personas, memories, heroInsight, tr]);
 
   // ── Seed demo: popola memorie realistiche per Demo Azienda ──────────────
   // Mappa ogni persona_key demo a un persona_key reale presente nel sistema.
