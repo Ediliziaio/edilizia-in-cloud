@@ -73546,5 +73546,16 @@ const dizionario: Dizionario = {
   "Es. Tono tecnico, testi brevi, senza emoji": "مثل أسلوب تقني ونصوص قصيرة بلا رموز تعبيرية",
   "Per usare questa preferenza nei post serve una sicurezza di almeno 80%.": "يتطلب استخدام هذا التفضيل في المنشورات ثقة لا تقل عن 80%.",
   "Nessuna indicazione riconosciuta. Prova con “Tono tecnico, testi brevi, senza emoji”.": "لم يتم التعرف على تعليمات. جرب «أسلوب تقني ونصوص قصيرة بلا رموز تعبيرية».",
+  "Simula il richiamo": "محاكاة الاسترجاع",
+  "Solo dati caricati. Nessun invio o salvataggio.": "البيانات المحمّلة فقط. لا إرسال أو حفظ.",
+  "Idonei": "مؤهلة",
+  "Esclusi": "مستبعدة",
+  "Fino a 5 dei 20 più recenti. Anche senza parole in comune.": "حتى 5 من أحدث 20 حتى بدون كلمات مشتركة.",
+  "Seleziona un assistente": "اختر مساعدًا",
+  "Reparti": "الأقسام",
+  "Affinità testuali": "تشابه النصوص",
+  "Coppie di assistenti": "أزواج المساعدين",
+  "Limite mappa: 300 ricordi": "حد الخريطة 300 ذكرى",
+  "Le linee indicano affinità di testo, non scambi tra assistenti.": "توضح الخطوط تشابه النصوص وليس التبادل بين المساعدين.",
 };
 export default dizionario;

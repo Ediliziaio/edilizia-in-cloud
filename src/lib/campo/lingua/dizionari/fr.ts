@@ -73546,5 +73546,16 @@ const dizionario: Dizionario = {
   "Es. Tono tecnico, testi brevi, senza emoji": "Ex. ton technique, textes courts, sans émojis",
   "Per usare questa preferenza nei post serve una sicurezza di almeno 80%.": "Une confiance minimale de 80 % est nécessaire pour utiliser cette préférence dans les publications.",
   "Nessuna indicazione riconosciuta. Prova con “Tono tecnico, testi brevi, senza emoji”.": "Aucune consigne reconnue. Essayez « Ton technique, textes courts, sans émojis ».",
+  "Simula il richiamo": "Simuler le rappel",
+  "Solo dati caricati. Nessun invio o salvataggio.": "Données chargées uniquement. Aucun envoi ni enregistrement.",
+  "Idonei": "Admissibles",
+  "Esclusi": "Exclus",
+  "Fino a 5 dei 20 più recenti. Anche senza parole in comune.": "Jusqu’à 5 des 20 plus récents, même sans mots communs.",
+  "Seleziona un assistente": "Choisir un assistant",
+  "Reparti": "Services",
+  "Affinità testuali": "Similitudes textuelles",
+  "Coppie di assistenti": "Paires d’assistants",
+  "Limite mappa: 300 ricordi": "Limite de la carte : 300 souvenirs",
+  "Le linee indicano affinità di testo, non scambi tra assistenti.": "Les lignes indiquent des similitudes de texte et non des échanges entre assistants.",
 };
 export default dizionario;

@@ -73546,5 +73546,16 @@ const dizionario: Dizionario = {
   "Es. Tono tecnico, testi brevi, senza emoji": "E.g. technical tone, short text, no emoji",
   "Per usare questa preferenza nei post serve una sicurezza di almeno 80%.": "This preference requires at least 80% confidence for use in posts.",
   "Nessuna indicazione riconosciuta. Prova con “Tono tecnico, testi brevi, senza emoji”.": "No instructions recognized. Try “Technical tone, short text, no emoji”.",
+  "Simula il richiamo": "Preview recall",
+  "Solo dati caricati. Nessun invio o salvataggio.": "Loaded data only. Nothing is sent or saved.",
+  "Idonei": "Eligible",
+  "Esclusi": "Excluded",
+  "Fino a 5 dei 20 più recenti. Anche senza parole in comune.": "Up to 5 of the latest 20, even without matching words.",
+  "Seleziona un assistente": "Select an assistant",
+  "Reparti": "Departments",
+  "Affinità testuali": "Text similarities",
+  "Coppie di assistenti": "Assistant pairs",
+  "Limite mappa: 300 ricordi": "Map limit: 300 memories",
+  "Le linee indicano affinità di testo, non scambi tra assistenti.": "Lines indicate text similarities, not exchanges between assistants.",
 };
 export default dizionario;
