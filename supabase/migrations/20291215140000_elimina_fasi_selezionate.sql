@@ -37,16 +37,18 @@ execute function public.controlla_fase_in_blocco();
 
 create function public.elimina_fasi_selezionate(p_azienda uuid,p_commessa uuid,p_fasi uuid[])
 returns integer language plpgsql security invoker set search_path = pg_catalog, public
-set eic.fasi_in_blocco = 'on' as $$
-declare n integer;
+as $$
+declare n integer; precedente text := current_setting('eic.fasi_in_blocco',true);
 begin
   if coalesce(cardinality(p_fasi),0)=0 then raise exception 'Seleziona le fasi'; end if;
+  perform set_config('eic.fasi_in_blocco','on',true);
   delete from public.order_work_phases
     where company_id=p_azienda and order_id=p_commessa and id=any(p_fasi);
   get diagnostics n = row_count;
   if n<>cardinality(p_fasi) then
     raise exception 'Selezione cambiata o permessi insufficienti. Nessuna fase eliminata.';
   end if;
+  perform set_config('eic.fasi_in_blocco',coalesce(precedente,'off'),true);
   return n;
 end $$;
 revoke all on function public.elimina_fasi_selezionate(uuid,uuid,uuid[]) from public,anon;

@@ -51,7 +51,10 @@ try {
     await db.exec(`delete from ${table}`);
   }
   await db.exec("set role authenticated");
+  await db.exec("begin; select set_config('eic.fasi_in_blocco','off',true);");
   assert.equal((await remove()).rows[0].n,2);
+  assert.equal((await db.query("select current_setting('eic.fasi_in_blocco') as flag")).rows[0].flag,"off");
+  await db.exec("commit");
   await db.exec("reset role");
   assert.equal((await db.query("select * from order_work_subphases")).rows.length,0);
   console.log("OK");
