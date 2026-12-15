@@ -343,6 +343,8 @@ try:
                 if os.getenv('EIC_LOCAL_PRIVATE_ERROR'):
                     Path(os.environ['EIC_LOCAL_PRIVATE_ERROR']).write_text(exc.stderr or '')
                 raise RuntimeError('Final database contracts failed; SQL context withheld') from None
+        stage = 'mcp_logistica'
+        sql((ROOT/'scripts/fixtures/mcp-logistica.sql').read_text())
         stage = 'post_replay_guards'
         pending=sql('select count(*) from private.recovered_dependency_patches;').stdout.strip()
         if not pending.endswith('(1 row)') or not __import__('re').search(r'\n\s*0\s*\n', '\n'+pending): raise RuntimeError('Deferred patches remain')

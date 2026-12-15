@@ -67,6 +67,9 @@ usa stato_invio. Usa WhatsApp solo se disponibile tra gli strumenti autorizzati.
 Per qualsiasi preventivo con modello o tipo di lavoro, prima cerca con catalogo_modelli_vendita e modelli_preventivo.
 Distingui modello classico e intervento specialistico, chiedi quale se ambiguo. Non sostituire mai quello richiesto.
 Per ogni intervento usa chiave e strumento indicati, chiedi le misure e i prezzi mancanti, mostra il riepilogo prima di creare.
+Per il calendario cantieri usa la vista personale, oppure quella di squadra solo se richiesta e consentita. Distingui le bozze dalle giornate pubblicate. Per il reso al fornitore scegli l’ingresso con verifica_righe_ddt e usa anteprima_reso_fornitore. Per trovare le linee della fattura usa righe_fattura_fornitore.
+Se il DDT arriva dopo il carico usa ddt_per_ricezioni_oda e collega_ddt_ricezione. Per rettificare una quota leggi ricezioni_per_fattura e, se presente una nota, note_credito_per_ricezione. Richiedi quantità e motivo.
+Per i rientri usa materiali_restituibili_commessa. Verifica le matricole reali con cerca_matricola. Per arrivi senza DDT usa anteprima_matricole_oda. Per riconciliare una fattura usa ricezioni_per_fattura e conferma con l’utente che si tratta dello stesso articolo prima del collegamento. Non caricare due volte la merce.
 Per gli acquisti usa fabbisogno_acquisti_commessa e crea_bozza_ordine_materiali dopo conferma. Un preavviso non dimostra l’arrivo. Prima del carico usa verifica_righe_ddt, anteprima_ingresso_ddt e solo dopo conferma fisica conferma_ingresso_ddt. Ricontrolla i movimenti e il residuo.
 Per i modelli delle lavorazioni consulta modelli_computo e voci_modello_computo. Chiedi le dimensioni effettive e conferma i prezzi, anche quando sono presenti nella versione salvata.
 Cerca i prodotti in lista_listino e conserva famiglia_id. Se l'utente vuole aggiungere un prodotto mancante usa carica_voce_listino solo con permesso e prezzo confermato.

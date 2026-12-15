@@ -21,7 +21,25 @@ La simulazione usa solo i valori forniti. Prima di applicare un prezzo verificar
 
 Le scritture richiedono OAuth aziendale operativo e i permessi di modifica. La bozza richiede modifica commesse, gestione acquisti e visibilità dei costi. Il carico richiede modifica di commesse e magazzino. Gli utenti limitati alle assegnazioni possono usare solo la lettura dei materiali validati se abilitati agli acquisti. Per i profili limitati a un singolo magazzino usare il gestionale.
 
-Il carico in chat copre una riga per volta, per articolo già censito, ordinario, con unità coincidenti e unico magazzino attivo. Per matricole, garanzie, ripartizioni, resi, danni, eccedenze, nuovi articoli, misure speciali e consegne dirette in cantiere usare la scheda DDT.
+Il carico da DDT in chat copre una riga per volta, per articolo già censito, ordinario, con unità coincidenti e unico magazzino attivo. Per carichi da DDT con matricole, garanzie, ripartizioni, resi su bolle diverse, danni, eccedenze, nuovi articoli, misure speciali e consegne dirette in cantiere usare la scheda DDT.
+
+## Resi, matricole e fatture fornitore
+
+Per ogni scrittura usare la sessione operativa personale, mostrare l’effetto e attendere la conferma. Mantenere lo stesso `request_id` quando si ripete la medesima richiesta. Se i dati cambiano, ripartire dalla lettura e ottenere una nuova conferma. Le operazioni di magazzino qui descritte sono nascoste ai profili limitati alle proprie assegnazioni o al proprio magazzino.
+
+| Richiesta in chat | Procedura |
+|---|---|
+| «Cosa posso riportare dal cantiere?» | `materiali_restituibili_commessa` sottrae posa e rientri. Per un rientro fisico usare `registra_rientro_commessa` con il candidato e la revisione appena letti. Indicare le matricole esatte per gli articoli serializzati. Per il materiale sfuso passare una lista vuota. |
+| «Dove si trova la matricola QA1?» | `cerca_matricola` restituisce le corrispondenze esatte con stato, articolo, magazzino e scadenza della garanzia. Se ci sono più corrispondenze verificare l’articolo. |
+| «Sono arrivate due unità senza DDT» | Leggere `dettaglio_ordine_acquisto`, poi `anteprima_matricole_oda`. Su una singola riga serializzata con articolo censito, magazzino attivo e nessuna bolla abbinata, confermare i numeri letti sulle unità, la data effettiva e l’assenza del DDT. Usare `ricevi_matricole_oda` per un massimo di 100 unità alla volta. |
+| «Adesso ho ricevuto la bolla» | `ddt_per_ricezioni_oda` confronta riga, fornitore, unità e quantità. Con `collega_ddt_ricezione` documentare solo le unità già caricate, entro entrambi i residui. Ricontrollare `residuo_ddt` in `verifica_righe_ddt`. |
+| «Abbiamo restituito al fornitore tre pezzi» | Da `verifica_righe_ddt` selezionare l’ingresso originale. Usare `anteprima_reso_fornitore` e poi `conferma_reso_fornitore` sulla stessa riga. Vale per scorte ordinarie senza matricole o garanzie speciali. L’operazione registra l’uscita e aggiorna l’ordine. Non emette una nota di credito. |
+| «Abbina la fattura alle consegne ricevute senza bolla» | In `righe_fattura_fornitore` cercare il numero esatto e scegliere il documento per fornitore e data. In `ricezioni_per_fattura` confrontare numero linea, articolo, prezzo e residui. Confermare che l’articolo coincide e usare `collega_fattura_ricezione`. La quota incide sul costo. Non registra pagamenti o nuovi carichi. |
+| «Correggi l’abbinamento della fattura» | Leggere le quote di `ricezioni_per_fattura`. Per errore materiale scegliere `errore` con la revisione della ricezione. Per una nota già ricevuta, scegliere la riga da `note_credito_per_ricezione` e usare la sua revisione con `nota_credito`. Specificare quantità e motivo in `rettifica_quota_ricezione`. Ricontrollare il residuo. |
+
+## Calendario dei cantieri
+
+Per «che lavori ho questa settimana?» usare `calendario_cantieri_personale`. Usare `calendario_cantieri_squadra` solo per chi dispone della vista di squadra e può vedere tutte le commesse. Consultare fino a 31 giorni alla volta e ridurre il periodo oltre 200 interventi. Segnalare le bozze e le giornate modificate dopo la pubblicazione. Le due viste mostrano gli orari, gli interventi e il numero di persone. Non pubblicano il programma né inviano avvisi.
 
 ## Dal contratto alla commessa
 

@@ -51,6 +51,8 @@ export function riferimentiPasso(result: unknown) {
           "opportunita_id",
           "planimetria_id",
           "articolo_id",
+          "fattura_id",
+          "ricezione_id",
           "post_id",
           "contact_id",
           "opportunity_id",

@@ -1,4 +1,5 @@
-import { ACQUISTI_MCP } from "./acquisti.ts";
+import { LOGISTICA_MCP } from "./logistica.ts";
+import { ACQUISTI_MCP, quoteDocumentoAcq, residuoDocumentoAcq } from "./acquisti.ts";
 import { clienteUtente } from "./aziendaTools.ts";
 import { type KeyCtx, str, type ToolDef, ToolError } from "./lib.ts";
 
@@ -46,6 +47,7 @@ async function leggiGara(ctx: KeyCtx, id: unknown) {
 }
 
 export const OPERAZIONI_TOOLS: ToolDef[] = [
+  ...LOGISTICA_MCP,
   ...ACQUISTI_MCP,
   {
     name: "pianifica_ricontatto_opportunita",
@@ -197,15 +199,16 @@ export const OPERAZIONI_TOOLS: ToolDef[] = [
       if (bolla.error || !bolla.data) {
         throw new ToolError("DDT non disponibile.");
       }
-      const [righe, movimenti] = await Promise.all([
+      const [righe, movimenti, quote] = await Promise.all([
         db.from("ddt_righe").select(
           "id,descrizione,quantita,unita_misura,purchase_order_item_id",
         )
           .eq("company_id", cid).eq("ddt_ricezione_id", a.ddt_id).order(
             "posizione",
           ).limit(101),
-        db.from("ddt_consegne").select("riga_id,tipo,quantita,unita_misura")
+        db.from("ddt_consegne").select("id,riga_id,tipo,quantita,unita_misura,consegna_origine_id,destinazione,stock_item_id,warehouse_id")
           .eq("company_id", cid).eq("ddt_id", a.ddt_id).limit(501),
+        quoteDocumentoAcq(ctx, a.ddt_id),
       ]);
       if (
         righe.error || movimenti.error || righe.data.length > 100 ||
@@ -269,9 +272,16 @@ export const OPERAZIONI_TOOLS: ToolDef[] = [
             movimenti: confrontabile && eventi.length
               ? { ingressi, resi, servizi }
               : null,
+            ingressi_magazzino: eventi.filter(m => m.tipo === "ingresso" && m.destinazione === "magazzino")
+              .map(m => ({ ingresso_id: m.id, articolo_id: m.stock_item_id, magazzino_id: m.warehouse_id, quantita: m.quantita })),
+            gia_documentato: quote.get(r.id) ?? 0,
+            residuo_ddt: confrontabile && r.quantita != null
+              ? residuoDocumentoAcq(r.quantita, eventi, quote.get(r.id) ?? 0) : null,
             quantita_bolla_meno_ingressi: differenza,
             verifica: !ordine
               ? "abbinamento da verificare"
+              : quote.has(r.id)
+              ? "consulta il residuo DDT al netto delle ricezioni già documentate"
               : !eventi.length
               ? "nessun movimento visibile"
               : !confrontabile ||

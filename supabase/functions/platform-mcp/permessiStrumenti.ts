@@ -153,6 +153,22 @@ export const REGOLE_STRUMENTI: Record<string, RegolaStrumento> = {
   pdf_preventivo: { permessi: ["can_view_preventivi"] },
   invia_preventivo_in_firma: { permessi: ["can_edit_preventivi"] },
   dettaglio_ordine_acquisto: { permessi: [["can_view_orders", "can_manage_purchasing"]], ampio: true },
+  calendario_cantieri_personale: {permessi:["can_view_orders","can_view_calendar"]},
+  calendario_cantieri_squadra: {permessi:["can_view_orders","can_view_calendar","can_view_all_team_calendar"],ampio:true},
+  righe_fattura_fornitore: {permessi:["can_view_orders","can_view_billing","can_manage_purchasing","can_view_costs","can_view_warehouse","importi"],ampio:true},
+  cerca_matricola: {permessi:["can_view_warehouse"],ampio:true},
+  materiali_restituibili_commessa: {permessi:["can_view_orders","can_view_warehouse"],ampio:true},
+  registra_rientro_commessa: {permessi:["can_edit_orders","can_edit_warehouse"],ampio:true},
+  ricezioni_per_fattura: {permessi:["can_view_orders","can_view_billing","can_manage_purchasing","can_view_costs","can_edit_warehouse","importi"],ampio:true},
+  note_credito_per_ricezione: {permessi:["can_view_orders","can_view_billing","can_manage_purchasing","can_view_costs","can_edit_warehouse","importi"],ampio:true},
+  rettifica_quota_ricezione: {permessi:["can_view_orders","can_view_billing","can_manage_purchasing","can_view_costs","can_edit_warehouse","importi"],ampio:true},
+  collega_fattura_ricezione: {permessi:["can_view_orders","can_view_billing","can_manage_purchasing","can_view_costs","can_edit_warehouse","importi"],ampio:true},
+  anteprima_matricole_oda: {permessi:["can_view_orders","can_manage_purchasing","can_view_warehouse"],ampio:true},
+  ricevi_matricole_oda: {permessi:["can_edit_orders","can_manage_purchasing","can_edit_warehouse"],ampio:true},
+  ddt_per_ricezioni_oda: {permessi:["can_view_orders","can_view_warehouse","can_manage_purchasing"],ampio:true},
+  anteprima_reso_fornitore: {permessi:["can_view_orders","can_view_warehouse","can_manage_purchasing"],ampio:true},
+  collega_ddt_ricezione: {permessi:["can_edit_orders","can_edit_warehouse","can_manage_purchasing"],ampio:true},
+  conferma_reso_fornitore: {permessi:["can_edit_orders","can_edit_warehouse","can_manage_purchasing"],ampio:true},
   materiali_validati_acquisti: {permessi:["can_manage_purchasing"]},
   fabbisogno_acquisti_commessa: {permessi:["can_view_orders","can_manage_purchasing","can_view_costs"],ampio:true},
   crea_bozza_ordine_materiali: {permessi:["can_edit_orders","can_manage_purchasing","can_view_costs"],ampio:true},
@@ -268,11 +284,11 @@ export function motivoNegato(attore: Attore | undefined, nome: string, scrive: b
   if (scrive && (p.sola_lettura === true || SOLO_LETTURA_PER_RUOLO.includes(attore.ruolo))) {
     return "Il tuo accesso è in sola lettura: l'assistente non può modificare niente.";
   }
-  if (p.only_my_warehouse === true && ["materiali_validati_acquisti","fabbisogno_acquisti_commessa","crea_bozza_ordine_materiali","anteprima_ingresso_ddt","conferma_ingresso_ddt","magazzino", "stockout_imminenti", "proposta_ordine_fornitore", "ordini_acquisto", "ddt_ricevuti", "dettaglio_ordine_acquisto", "registra_preavviso_ddt", "verifica_righe_ddt"].includes(nome)) {
+  if (p.only_my_warehouse === true && ["collega_ddt_ricezione","ddt_per_ricezioni_oda","rettifica_quota_ricezione","note_credito_per_ricezione","righe_fattura_fornitore","anteprima_reso_fornitore","conferma_reso_fornitore","cerca_matricola","materiali_restituibili_commessa","registra_rientro_commessa","ricezioni_per_fattura","collega_fattura_ricezione","anteprima_matricole_oda","ricevi_matricole_oda","materiali_validati_acquisti","fabbisogno_acquisti_commessa","crea_bozza_ordine_materiali","anteprima_ingresso_ddt","conferma_ingresso_ddt","magazzino", "stockout_imminenti", "proposta_ordine_fornitore", "ordini_acquisto", "ddt_ricevuti", "dettaglio_ordine_acquisto", "registra_preavviso_ddt", "verifica_righe_ddt"].includes(nome)) {
     return "Lo strumento non filtra per il tuo magazzino.";
   }
   // Anche i dettagli per ID e le modifiche con service role possono uscire dalle assegnazioni.
-  const filtrato = ["materiali_validati_acquisti", "guida_piattaforma", "stato_lavoro", "commesse_generali", "commessa_generale", "scadenze_generali",
+  const filtrato = ["calendario_cantieri_personale", "materiali_validati_acquisti", "guida_piattaforma", "stato_lavoro", "commesse_generali", "commessa_generale", "scadenze_generali",
     "email_conversazioni", "leggi_email", "rispondi_email"].includes(nome);
   if ((regola.ampio || !filtrato) && (p.only_assigned === true || SOLO_LETTURA_PER_RUOLO.includes(attore.ruolo))) {
     return "Vedi solo ciò che ti è assegnato: questo strumento mostrerebbe dati di tutta l'azienda.";
@@ -290,6 +306,7 @@ export function motivoNegato(attore: Attore | undefined, nome: string, scrive: b
 export function richiedeSessionePersonale(nome: string): boolean {
   // Un consenso differito non può impersonare una sessione personale.
   return [
+    "collega_ddt_ricezione","rettifica_quota_ricezione","ricevi_matricole_oda","collega_fattura_ricezione","registra_rientro_commessa","conferma_reso_fornitore",
     "crea_bozza_ordine_materiali","conferma_ingresso_ddt","crea_preventivo_intervento","registra_preavviso_ddt","apri_pratica_gara","richiedi_revisione_post","programma_post_social","annulla_programmazione_post",
     "modifica_azienda", "importa_computo", "crea_preventivo_fotovoltaico", "crea_componente_fotovoltaico", "documento_fotovoltaico",
     "collega_preventivo_opportunita", "pianifica_ricontatto_opportunita", "bozza_email_preventivo", "rispondi_email", "invia_preventivo_in_firma", "modifica_voci_preventivo",

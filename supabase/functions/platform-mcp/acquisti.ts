@@ -11,17 +11,17 @@ import {
   verificaDelMateriale,
 } from "./regoleAcquisti.mjs";
 
-const idAcq = { type: "string", format: "uuid" };
-const revAcq = { type: "string", pattern: "^[a-f0-9]{64}$" };
-const schemaAcq = (properties: Record<string, unknown>) => ({
+export const idAcq = { type: "string", format: "uuid" };
+export const revAcq = { type: "string", pattern: "^[a-f0-9]{64}$" };
+export const schemaAcq = (properties: Record<string, unknown>) => ({
   type: "object",
   properties,
   required: Object.keys(properties),
   additionalProperties: false,
 });
-const firmaAcq = (ctx: KeyCtx, dati: unknown) =>
+export const firmaAcq = (ctx: KeyCtx, dati: unknown) =>
   sha256Hex(canonicalJson([ctx.id, ctx.created_by, ctx.company_id, dati]));
-const qAcq = { type: "number", minimum: 0.0001, maximum: 1000000000 };
+export const qAcq = { type: "number", minimum: 0.0001, maximum: 1000000000 };
 
 async function pianoAcquisti(ctx: KeyCtx, commessa: string) {
   const db = clienteUtente(ctx), cid = ctx.company_id!;
@@ -359,8 +359,9 @@ async function arrivoDdt(
       e.purchase_order_item_id !== i.id || !(Number(e.quantita) > 0)
     )
   ) throw stop();
+  const documentato = (await quoteDocumentoAcq(ctx, d.id)).get(v.id) ?? 0;
   const residuo = Number(
-    (Number(v.quantita) -
+    (Number(v.quantita) - documentato -
       m.data.reduce((acc, e) => acc + Number(e.quantita), 0)).toFixed(6),
   );
   const ordine = Number(
@@ -370,7 +371,17 @@ async function arrivoDdt(
     !Number.isFinite(residuo) || !Number.isFinite(ordine) || q <= 0 ||
     q > residuo || q > ordine
   ) throw stop();
-  const revisione = await firmaAcq(ctx, [d, v, m.data, o, i, s, wh.data, q]);
+  const revisione = await firmaAcq(ctx, [
+    d,
+    v,
+    m.data,
+    o,
+    i,
+    s,
+    wh.data,
+    q,
+    documentato,
+  ]);
   const info = {
     ddt_id: d.id,
     numero_ddt: d.numero_ddt,
@@ -445,3 +456,46 @@ ACQUISTI_MCP.push({
   inputSchema: schemaAcq({ ...arrivoAcq, revisione: revAcq }),
   handler: (_, ctx, a) => arrivoDdt(ctx, a, true),
 });
+
+export async function quoteDocumentoAcq(ctx: KeyCtx, id: unknown) {
+  const { data, error } = await clienteUtente(ctx).rpc(
+    "ddt_ricezioni_documentali_riepilogo",
+    { p_ddt: id },
+  );
+  const stop = () =>
+    new ToolError("Quote documentali della bolla non verificabili.");
+  if (error || !Array.isArray(data)) throw stop();
+  const totale = new Map<string, number>();
+  for (const r of data) {
+    if (
+      !r?.riga_id || totale.has(r.riga_id) || r.quantita == null ||
+      !Number.isFinite(Number(r.quantita)) || Number(r.quantita) < 0
+    ) throw stop();
+    totale.set(r.riga_id, Number(r.quantita));
+  }
+  return totale;
+}
+
+export function residuoDocumentoAcq(
+  totale: number,
+  eventi: {
+    id: string;
+    tipo: string;
+    quantita: number;
+    consegna_origine_id: string | null;
+  }[],
+  documentato: number,
+) {
+  const ingressi = new Set(
+    eventi.filter((m) => m.tipo === "ingresso").map((m) => m.id),
+  );
+  const eseguito = eventi.reduce(
+    (sum, m) =>
+      m.tipo === "reso" && m.consegna_origine_id &&
+        ingressi.has(m.consegna_origine_id)
+        ? sum
+        : sum + Number(m.quantita),
+    documentato,
+  );
+  return Math.max(0, Number((Number(totale) - eseguito).toFixed(6)));
+}
