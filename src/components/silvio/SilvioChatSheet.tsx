@@ -27,6 +27,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -1051,13 +1052,13 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
                   </span>
                 )}
               </p>
-              <p className="text-[11px] text-slate-500 font-normal truncate">
+              <SheetDescription className="text-[11px] text-slate-500 font-normal truncate">
                 {messages.length > 0
                     ? tr("La tua conversazione di lavoro")
                     : mode === "admin"
                       ? tr("Gestione piattaforma + agenti cross-tenant")
                       : tr("Analizza testi, foto, PDF, DDT e vocali")}
-              </p>
+              </SheetDescription>
             </div>
             {/* 🆕 Bottoni azione header.
                 v8.6.73 — Maximize2 e MoreVertical nascosti su mobile: l'utente
