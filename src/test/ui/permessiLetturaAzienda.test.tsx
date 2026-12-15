@@ -6,7 +6,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 
 const fixture = vi.hoisted(() => {
   const responses = new Map<string, { data: Record<string, unknown> | null; error: Error | null }>();
-  return { responses, auth: { user: { id: "utente" }, role: "company_staff", effectiveCompany: { id: "a" }, multiCompanyAccesses: [] as unknown[] } };
+  return { aperto: vi.fn(), chiuso: vi.fn(), responses, auth: { user: { id: "utente" }, role: "company_staff", effectiveCompany: { id: "a" }, multiCompanyAccesses: [] as unknown[] } };
 });
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => fixture.auth }));
@@ -28,10 +28,11 @@ vi.mock("@/integrations/supabase/client", () => ({
       return query;
     },
     channel: () => {
+      fixture.aperto();
       const channel = { on: () => channel, subscribe: () => channel };
       return channel;
     },
-    removeChannel: (): void => undefined,
+    removeChannel: fixture.chiuso,
   },
 }));
 
@@ -69,4 +70,22 @@ it("distingue un errore durante il cambio azienda, una rilettura riuscita e una 
     unmount();
     client.clear();
   }
+});
+
+it("condivide il canale dei permessi finché resta un lettore della stessa azienda", async () => {
+  await Promise.resolve();
+  fixture.aperto.mockClear();
+  fixture.chiuso.mockClear();
+  const client = new QueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const a = renderHook(usePermissions, { wrapper });
+  const b = renderHook(usePermissions, { wrapper });
+  expect(fixture.aperto).toHaveBeenCalledTimes(1);
+  a.unmount();
+  await Promise.resolve();
+  expect(fixture.chiuso).not.toHaveBeenCalled();
+  b.unmount();
+  await Promise.resolve();
+  expect(fixture.chiuso).toHaveBeenCalledTimes(1);
+  client.clear();
 });

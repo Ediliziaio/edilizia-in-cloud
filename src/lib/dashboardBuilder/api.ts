@@ -1,3 +1,4 @@
+import { ruoliPerProfili } from "@/lib/auth/ruoliPerProfili";
 /**
  * Dashboard Builder — Client API
  * Wrapper tipati sulle RPC Supabase per il frontend.
@@ -228,10 +229,7 @@ export async function listCompanyMembers(companyId: string): Promise<CompanyMemb
   //    una query diretta — se l'utente non ha accesso in lettura vedrà role=null)
   const roleMap: Record<string, AppRole> = {};
   try {
-    const { data: roleRows } = await supabase
-      .from("user_roles" as never)
-      .select("user_id, role")
-      .in("user_id" as never, ids);
+    const roleRows = await ruoliPerProfili(ids);
     const PRIORITY: Record<string, number> = {
       super_admin: 1, company_admin: 2, company_staff: 3,
       salesperson: 4, call_center: 5, employee: 6,

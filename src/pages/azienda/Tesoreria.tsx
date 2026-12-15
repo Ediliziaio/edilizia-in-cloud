@@ -78,6 +78,8 @@ function TesoreriaAzienda() {
   const [syncing, setSyncing] = useState(false);
   const [activeTab, setActiveTab] = useState(() => permessi.canViewBankBalances ? getSafeTab(searchParams) : "transazioni");
   const [refreshKey, setRefreshKey] = useState(0);
+  // I salvataggi invalidano già il registro. Cambiare anche la chiave avvia una seconda lettura.
+  const [connectionVersion, setConnectionVersion] = useState(0);
   const { isScopriPlan } = useSubscriptionLimits();
   const lastCheck = useRef(0);
   const [checkFailed, setCheckFailed] = useState(false);
@@ -125,6 +127,7 @@ function TesoreriaAzienda() {
 
   const handleConnectionChanged = useCallback(async () => {
     await checkConnections();
+    setConnectionVersion(value => value + 1);
     setRefreshKey((value) => value + 1);
   }, [checkConnections]);
   // Al ritorno dalla banca finalizza soltanto il collegamento Distyra.
@@ -363,7 +366,7 @@ function TesoreriaAzienda() {
           </div>
         </TabsContent>
         <TabsContent value="transazioni">
-          <TransactionsFeed mode={searchParams.get("tab")==="riconciliazione" ? "reconcile" : "all"} companyId={effectiveCompany?.id || ""} refreshKey={refreshKey} />
+          <TransactionsFeed mode={searchParams.get("tab")==="riconciliazione" ? "reconcile" : "all"} companyId={effectiveCompany?.id || ""} refreshKey={connectionVersion} />
         </TabsContent>
         <TabsContent value="previsioni">
           {permessi.canViewForecast && permessi.canViewBankBalances ? (

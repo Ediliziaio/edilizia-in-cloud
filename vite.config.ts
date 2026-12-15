@@ -1,3 +1,4 @@
+import { supabaseLocale } from "./config/viteSupabaseLocale";
 import { ufficioLocale } from "./dev/ufficio-locale/plugin";
 import { personaleLocale } from "./dev/personale-local/plugin.mts";
 import { clonedPublic } from "./scripts/build-memory/clonedPublic.mjs";
@@ -104,6 +105,7 @@ export default defineConfig(({ command, mode }) => {
     __EIC_BUILD__: JSON.stringify(DATA_BUILD),
   },
   plugins: [
+    supabaseLocale(),
     ...gareSandbox.plugins,
     ufficioLocale(),
     isolatedTailwind(__dirname),
