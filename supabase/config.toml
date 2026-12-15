@@ -1277,3 +1277,6 @@ verify_jwt = false
 
 [functions.originale-sdi]
 verify_jwt = false
+
+[functions.precalcolo-cassa]
+verify_jwt = false

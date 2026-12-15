@@ -130,6 +130,7 @@ export async function loadForecastDataset(
   client: ReadClient,
   horizon: 180 | 365 = 180,
   lettureUniche = false,
+  incremental?: <T>(name: string, fetch: () => Promise<T[]>) => Promise<T[]>,
 ): Promise<ForecastDataset> {
   if (!companyId)
     throw new Error("Seleziona un’azienda per vedere il previsionale.");
@@ -137,7 +138,11 @@ export async function loadForecastDataset(
   const issues: string[] = [];
   // Solo il browser autenticato usa i blocchi. Le funzioni di servizio
   // conservano il percorso originario. null significa oltre soglia, [] è definitivo.
-  async function leggi<T>(fonte: string, build: () => ReadQuery): Promise<T[]> {
+  function leggi<T>(fonte: string, build: () => ReadQuery): Promise<T[]> {
+    const fetch = () => leggiFonte<T>(fonte, build);
+    return incremental ? incremental(fonte, fetch) : fetch();
+  }
+  async function leggiFonte<T>(fonte: string, build: () => ReadQuery): Promise<T[]> {
     if (lettureUniche && ["residui", "items", "installments", "incassiRate"].includes(fonte)) {
       const { data, error } = await client.rpc("previsionale_letture_uniche", {
         p_company_id: companyId, p_fonte: fonte,

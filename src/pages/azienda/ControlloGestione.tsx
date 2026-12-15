@@ -24,7 +24,8 @@ import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
 import { SEZIONI, SEZIONI_CON_SALDI } from "@/lib/controlloGestione/esportaTutto";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
-import { Suspense, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DashboardSelectorBar } from "@/components/dashboard/DashboardSelectorBar";
@@ -183,6 +184,32 @@ function AnalisiAzienda() {
       {t("Caricamento…")}
     </div>
   );
+  const queryClient = useQueryClient();
+  const azienda = useEffectiveCompanyId();
+  const prepara = activeTab === "dash" && !flagsLoading && !featureLoadFailed &&
+    !permissions.isLoading && !permissions.loadError && permissions.canViewControlloGestione &&
+    permissions.canViewBankBalances && isFeatureEnabled("controllo_gestione_v1");
+  useEffect(() => {
+    if (!prepara || !azienda) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const { loadForecastDataset } = await import("@/hooks/useForecastLedger");
+        const { dayKey } = await import("@/lib/finance/forecastLedger");
+        if (cancelled || document.hidden) return;
+        const today = dayKey(new Date());
+        await queryClient.prefetchQuery({
+          queryKey: ["cashflow", "ledger", azienda, today],
+          queryFn: () => loadForecastDataset(azienda, today),
+          staleTime: 60_000,
+        });
+      } catch {
+        // Il caricamento anticipato non deve mai bloccare la dashboard.
+      }
+    }, 1200);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [azienda, prepara, queryClient]);
+
   if (permissions.isLoading) return loading;
   if (permissions.loadError) return <ErrorBlock onRetry={() => window.location.reload()} />;
   if (!permissions.canViewControlloGestione) {
