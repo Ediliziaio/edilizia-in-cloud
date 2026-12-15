@@ -46,7 +46,7 @@ for (const variant of ["base", "sconto-100", "prezzo-manuale", "molte-voci"] as 
     .filter(parts => parts[2] === "image" && Number(parts[3]) >= 600 && Number(parts[4]) >= 500)
     .map(parts => Number(parts[0])));
   const renderedPages = extracted.split("\f").map(page => page.replace(/\s+/g, " "));
-  for (const heading of ["Scelta per te", "Organizzare i lavori", "Funzione per funzione", "Da conservare", "Rese riconoscibili", "Pronti a partire"]) {
+  for (const heading of ["Scelta per te", "Organizzare i lavori", "Cosa verificare alla consegna", "Come procedere"]) {
     if (!renderedPages.some((page, i) => page.includes(heading) && pagesWithImages.has(i + 1))) {
       throw new Error(`Missing actual photo in PDF: ${heading}`);
     }

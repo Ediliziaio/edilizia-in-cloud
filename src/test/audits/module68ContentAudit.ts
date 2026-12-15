@@ -185,7 +185,10 @@ export function inspectModule68(area: AuditArea, id: string, template = MODULE68
       : (id === "aziendale" || id === "aziendale-noleggio")
         ? ["come_funziona", "protezione", "controlli", "documenti", "azienda_sintesi", "azienda_flussi", "azienda_scadenze", "azienda_ipotesi", "garanzie", "faq", "decisione"]
       : ["come_funziona", "protezione", "controlli", "documenti", "diario", "garanzie", "faq", "decisione"];
-  for (const page of requiredPages) if (enabled(page) !== true) issue("required-page-not-enabled", `page-order.${page}`, "Expected section not explicitly visible in factory page order");
+  const special = settori.some(a => a.id === area);
+  const optional = new Set(["documenti", "diario", ...(special ? ["garanzie", "controlli"] : [])]);
+  for (const page of optional) if (enabled(page) !== false) issue("unexpected-promise", `page-order.${page}`, "Keep this section available but off until selected");
+  for (const page of requiredPages) if (!optional.has(page) && enabled(page) !== true) issue("required-page-not-enabled", `page-order.${page}`, "Expected section not explicitly visible in factory page order");
   const addList = (field: string, fields: string[], min: number) => {
     const list = arr(template[field]);
     if (list.length < min) issue("missing-list-content", field, `Expected at least ${min} entries; got ${list.length}`);
@@ -193,10 +196,10 @@ export function inspectModule68(area: AuditArea, id: string, template = MODULE68
       if (typeof item === "string") { if (!plain(item)) issue("missing-item-text", `${field}.${index}`, "Empty string entry"); }
       else for (const name of fields) if (!plain(rec(item)[name])) issue("missing-item-text", `${field}.${index}.${name}`, "Required item text is empty");
     });
-    sections.push({ key: field, required: true, visibility: "visible", source: "factory", title: field, intro: "", text: list, itemCount: list.length, photos: [], photoRequired: false });
+    sections.push({ key: field, required: min > 0, visibility: optional.has(field) || !list.length ? "hidden" : "visible", source: "factory", title: field, intro: "", text: list, itemCount: list.length, photos: [], photoRequired: false });
   };
   if (schema === "edile") {
-    for (const field of ["esigenze", "soluzione", "usp", "percorso", "garanzie"]) addList(field, ["titolo", "descrizione"], 1);
+    for (const field of ["esigenze", "soluzione", "usp", "percorso", "garanzie"]) addList(field, ["titolo", "descrizione"], field === "usp" && (special || area === "sport") ? 0 : 1);
     addList("cronoprogramma", ["fase", "descrizione", "durata"], 1);
     addList("faq", ["domanda", "risposta"], 6);
   } else if (schema === "serramenti") {
@@ -230,7 +233,7 @@ export function inspectModule68(area: AuditArea, id: string, template = MODULE68
     if (requiredPhoto && !resolved.foto.length) issue("missing-operational-photo", `pdf_blocchi.${blockKey}.foto`, "Operational page has no resolved photo; library-only images do not count");
     if (resolved.foto.length && !/illustrativ|simulazion/i.test(`${str(raw.nota)} ${str(template.render_disclaimer)}`)) issue("missing-illustration-notice", `pdf_blocchi.${blockKey}.nota`, "Photo lacks an explicit illustrative notice", "review");
     if (JSON.stringify(defaults[blockKey]) !== JSON.stringify(blocks[blockKey])) issue("reset-default-mismatch", `pdf_blocchi.${blockKey}`, "Reset snapshot differs from factory content");
-    const section: AuditSection = { key: blockKey, required: true, visibility: "visible", source: Object.keys(raw).length ? "factory" : "sector-fallback", title: resolved.titolo, intro: resolved.intro || "", text: { items: resolved.voci, exclusions: resolved.escluse, note: raw.nota }, itemCount: resolved.voci.length, photos: resolved.foto, photoRequired: requiredPhoto };
+    const section: AuditSection = { key: blockKey, required: true, visibility: optional.has(blockKey) ? "hidden" : "visible", source: Object.keys(raw).length ? "factory" : "sector-fallback", title: resolved.titolo, intro: resolved.intro || "", text: { items: resolved.voci, exclusions: resolved.escluse, note: raw.nota }, itemCount: resolved.voci.length, photos: resolved.foto, photoRequired: requiredPhoto };
     sections.push(section);
     photos.push(...resolved.foto.map(url => ({ url, role: `block.${blockKey}`, origin: photoUrls(raw).includes(url) ? "factory" as const : "sector-fallback" as const })));
   }

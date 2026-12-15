@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useRef, useState, useMemo } from "react";
+import { FreeMetrics } from "@/components/billing/FreeMetrics";
+import { Fragment, useEffect, useState, useMemo } from "react";
 import { RigaRiepilogo } from "@/components/admin/fatturato/AreaUI";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -136,7 +137,7 @@ export default function SubscriptionPlans() {
   const [featuresText, setFeaturesText] = useState("");
   // v8.6.77 — tri-state per ogni feature flag (disabled / preview / enabled)
   type PlanFeatureAccess = "disabled" | "preview" | "enabled";
-  const [featureDefaults, setFeatureDefaults] = useState<Record<string, PlanFeatureAccess>>({});
+  const [featureEdits, setFeatureDefaults] = useState<Record<string, PlanFeatureAccess>>({});
 
   const { data: plans, isLoading, isError, refetch } = useQuery({
     queryKey: ["subscription-plans"],
@@ -201,10 +202,8 @@ export default function SubscriptionPlans() {
   // «spento», e salvando (anche solo per cambiare il prezzo) si spegnevano
   // funzioni accese da plans_included a tutte le aziende del piano.
   const slugInModifica = editingId ? (plans as Array<{ id: string; slug: string | null }> | undefined)?.find((p) => p.id === editingId)?.slug ?? null : null;
-  const statoIniziale = useRef<Record<string, PlanFeatureAccess>>({});
-  const conRiga = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    if (!dialogOpen) return;
+  // Keep unsaved choices when the server refreshes the plan defaults.
+  const statoIniziale = useMemo(() => {
     const map: Record<string, PlanFeatureAccess> = {};
     platformFlags.forEach(f => {
       const dalPiano = !!slugInModifica && (f.plans_included ?? []).includes(slugInModifica);
@@ -213,10 +212,10 @@ export default function SubscriptionPlans() {
     existingDefaults.forEach(d => {
       map[d.feature_key] = d.access_level ?? (d.is_enabled ? "enabled" : "disabled");
     });
-    statoIniziale.current = { ...map };
-    conRiga.current = new Set(existingDefaults.map((d) => d.feature_key));
-    setFeatureDefaults(map);
-  }, [existingDefaults, platformFlags, dialogOpen, slugInModifica]);
+    return map;
+  }, [existingDefaults, platformFlags, slugInModifica]);
+  const conRiga = new Set(existingDefaults.map(d => d.feature_key));
+  const featureDefaults = { ...statoIniziale, ...featureEdits };
 
   const { data: companyCounts } = useQuery({
     queryKey: ["admin-plan-usage"],
@@ -428,7 +427,7 @@ export default function SubscriptionPlans() {
   // is_enabled lo allinea il trigger DB all'access_level.
   async function syncPlanFeatureDefaults(planId: string) {
     const rows = Object.entries(featureDefaults)
-      .filter(([feature_key, access_level]) => conRiga.current.has(feature_key) || statoIniziale.current[feature_key] !== access_level)
+      .filter(([feature_key, access_level]) => conRiga.has(feature_key) || statoIniziale[feature_key] !== access_level)
       .map(([feature_key, access_level]) => ({
         plan_id: planId,
         feature_key,
@@ -470,30 +469,15 @@ export default function SubscriptionPlans() {
   });
 
   const openCreate = () => {
+    setFeatureDefaults({});
     setEditingId(null);
     setForm({ ...emptyForm, position: (plans?.length || 0) + 1 });
     setFeaturesText("");
     setDialogOpen(true);
   };
 
-  // Auto-open edit dialog from ?edit=<id>
-  useEffect(() => {
-    const editId = searchParams.get("edit");
-    if (editId && plans?.length && !dialogOpen) {
-      const target = plans.find((p: any) => p.id === editId);
-      if (target) {
-        openEdit(target);
-        setSearchParams((prev) => {
-          const next = new URLSearchParams(prev);
-          next.delete("edit");
-          return next;
-        }, { replace: true });
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plans, searchParams]);
-
   const openEdit = (plan: NonNullable<typeof plans>[0]) => {
+    setFeatureDefaults({});
     setEditingId(plan.id);
     const features = Array.isArray(plan.features) ? (plan.features as string[]) : [];
     setForm({
@@ -520,6 +504,26 @@ export default function SubscriptionPlans() {
     setFeaturesText(features.join("\n"));
     setDialogOpen(true);
   };
+
+  // Auto-open edit dialog from ?edit=<id>
+  useEffect(() => {
+    const editId = searchParams.get("edit");
+    if (editId && plans?.length && !dialogOpen) {
+      const target = plans.find((p: any) => p.id === editId);
+      if (target) {
+        const frame = requestAnimationFrame(() => {
+          openEdit(target);
+          setSearchParams((prev) => {
+            const next = new URLSearchParams(prev);
+            next.delete("edit");
+            return next;
+          }, { replace: true });
+        });
+        return () => cancelAnimationFrame(frame);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plans, searchParams, dialogOpen]);
 
   const handleNameChange = (name: string) => {
     setForm((prev) => {
@@ -607,6 +611,7 @@ export default function SubscriptionPlans() {
         </Button>
       </div>
 
+      {import.meta.env.VITE_FREE_SIGNUP === "true" && <FreeMetrics />}
       {/* Numeri che contano, densi anche da telefono. */}
       <RigaRiepilogo
         voci={[

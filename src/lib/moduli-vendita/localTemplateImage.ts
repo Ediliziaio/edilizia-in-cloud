@@ -34,3 +34,16 @@ export async function readLocalTemplateImage(file: File): Promise<string> {
     throw new Error("Non riesco a ridurre questa immagine: usane una sotto 1 MB.");
   }
 }
+
+// Solo la copia di presentazione dei nuovi JPEG. Non tocca foto già caricate,
+// allegati tecnici, firme, formati con trasparenza o il file di origine.
+export async function fotoPresentazione(file: File): Promise<File> {
+  if (file.type !== "image/jpeg" || file.size <= 1024 * 1024) return file;
+  try {
+    const blob = await compressImage(file, LATO_MASSIMO, 0.88);
+    if (blob.type !== file.type || !blob.size || blob.size >= file.size) return file;
+    return new File([blob], file.name, {type:file.type,lastModified:file.lastModified});
+  } catch {
+    return file;
+  }
+}

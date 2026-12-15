@@ -17,6 +17,27 @@ export function sportPhotos(s: Sport) {
   };
 }
 
+const introduzioni: Record<SportId, string> = {
+  "sport-calcio": "Il numero di allenamenti e partite previsti nella settimana orienta la scelta della superficie. Considera anche le fasce laterali e i percorsi tra campo e spogliatoi.",
+  "sport-calcio-rinnovo": "Le aree davanti alle porte possono usurarsi più del resto del campo. Distingui gli interventi localizzati dal rinnovo del manto e dalle opere sugli strati sottostanti.",
+  "sport-padel": "Per valutare lo spazio disponibile considera il campo, gli ingressi e il passaggio dei giocatori tra una partita e l’altra. Verifica quali opere sono previste intorno alla struttura.",
+  "sport-padel-rinnovo": "La superficie di gioco, le pareti e le chiusure possono richiedere interventi in momenti diversi. Controlla quali elementi vengono mantenuti e per quanto tempo il campo resterà indisponibile.",
+  "sport-tennis": "Frequenza d’uso e tempo disponibile per la manutenzione incidono sulla scelta della superficie. Considera anche lo spazio oltre le linee di gioco e gli accessi al campo.",
+  "sport-tennis-rinnovo": "Le zone di fondo campo e quelle vicino alla rete possono mostrare segni diversi. Distingui il ripristino delle aree usurate dalla nuova finitura sull’intero campo.",
+  "sport-basket": "Considera sia il campo segnato a terra sia lo spazio attorno ai canestri. La posizione dei sostegni e degli accessi incide sulla disposizione delle attrezzature.",
+  "sport-basket-rinnovo": "Individua le zone più utilizzate sotto i canestri. Nel preventivo puoi distinguere le riprese del fondo dal rinnovo della superficie, delle linee e delle attrezzature.",
+  "sport-polivalente": "Parti dalle discipline che si alterneranno sul campo. Colori delle linee, posizione delle attrezzature e spazio per riporle incidono sul passaggio da un’attività all’altra.",
+  "sport-polivalente-rinnovo": "Prima di rifare le linee, considera quali attività rimangono in programma. Verifica se le nuove tracciature coincidono con i punti di fissaggio delle attrezzature esistenti.",
+  "sport-atletica": "Il numero di corsie e le specialità previste definiscono le superfici interessate. Distingui l’anello di corsa dalle pedane e dalle altre aree dedicate agli allenamenti.",
+  "sport-atletica-rinnovo": "Curve, rettilinei e zone di partenza possono presentare usure diverse. Controlla quali tratti richiedono un ripristino del fondo e dove si rinnova lo strato superficiale.",
+  "sport-indoor": "Le attività previste nella palestra orientano la scelta della pavimentazione. Considera anche il passaggio delle attrezzature mobili e i raccordi con porte e locali adiacenti.",
+  "sport-manutenzione": "Il calendario delle gare aiuta a individuare i periodi disponibili. Confronta gli interventi ricorrenti con le attività che richiedono la chiusura di una parte dell’impianto.",
+  "sport-coperture": "Per valutare la copertura considera l’altezza libera sopra l’area di gioco e l’ingombro dei sostegni. Controlla quali accessi e percorsi rimangono disponibili lungo il perimetro.",
+  "sport-illuminazione": "Individua le zone utilizzate la sera e gli orari delle attività. L’illuminazione del campo, delle tribune e dei percorsi di accesso può essere prevista in voci distinte.",
+  "sport-recinzioni": "Una recinzione lungo il campo può avere tratti di altezze diverse. Individua le zone dietro le porte e gli accessi necessari per giocatori, pubblico e mezzi di manutenzione.",
+  "sport-centro": "Segui il percorso di chi arriva al centro, dagli ingressi agli spogliatoi e ai campi. Questo aiuta a distinguere le opere comuni da quelle dedicate alle singole discipline.",
+};
+
 function edition(s: Sport): TetEditorialContent {
   const photos = sportPhotos(s);
   const journey: TetEditorialPair[] = [
@@ -53,14 +74,14 @@ function edition(s: Sport): TetEditorialContent {
       ["Come programmare la manutenzione?", "La frequenza dipende dalle ore di utilizzo e dalle indicazioni sui materiali. Nel piano di cura consideriamo " + s.care + "."],
     ],
     blocks: {
-      comeFunziona: { title: "Le scelte *tecniche*", intro: "La scelta dipende dalle condizioni del sito e dalle ore di utilizzo previste. Questi sono i punti da chiarire prima di confermare la proposta.",
+      comeFunziona: { title: "Le scelte *tecniche*", intro: introduzioni[s.id],
         items: [["Scelta principale", sentence(s.design)], ["Da valutare a parte", sentence(s.option)], ["Uso quotidiano", "Chi gestirà l’impianto e quanto tempo potrà dedicare alla manutenzione?"], ["Cura programmata", sentence(s.care)]], photo: photos.comeFunziona },
       compreso: { title: "Cosa è *compreso*", intro: scope, photo: photos.compreso,
         items: [["Quantità", "Per le opere a misura, ogni riga indica quantità, unità e prezzo unitario."], ["Prezzi a corpo", "Il prezzo copre le attività descritte nella singola voce. Eventuali aggiunte richiedono un accordo scritto."]],
         excluded: [["Salvo voce espressa", sentence(s.option)], ["Incarichi separati", "Omologazioni, certificazioni o collaudi ulteriori richiedono conferma."]] },
       protezione: { title: "Organizzazione e *sicurezza*", intro: "Prima di aprire il cantiere, individuiamo insieme al gestore le attività che possono proseguire nelle aree vicine.", photo: photos.protezione,
         items: [["Accessi", "Concordare i percorsi dei mezzi e delimitare le aree operative."], ["Attività sportive", "Separare gli utenti dal cantiere e programmare le eventuali sospensioni."], ["Materiali", "Individuare i depositi e proteggere le strutture esistenti."], ["Riapertura", "Concordare pulizia, rimozione delle delimitazioni e riconsegna delle aree."]] },
-      controlli: { title: "Controlli di *qualità*", intro: "I riscontri si riferiscono alle lavorazioni concordate.", items: checks, photo: photos.controlli },
+      controlli: { title: "Controlli di *qualità*", intro: "I controlli riguardano le lavorazioni indicate nel preventivo.", items: checks, photo: photos.controlli },
       documenti: { title: "Documenti *di consegna*", intro: "Il fascicolo dipende dalle opere eseguite e dagli incarichi previsti.", photo: photos.documenti,
         items: [["Schede e istruzioni", "Documentazione tecnica dei materiali e indicazioni per la gestione."], ["Foto e verifiche", sentence(s.check) + " Eventuali foto e verbali secondo l’offerta."], ["Attestazioni", "Dichiarazioni e certificazioni solo ove applicabili e previste."]] },
       diario: { title: "Il diario *fotografico*", intro: "Le immagini di esempio illustrano il metodo. Se è previsto un resoconto fotografico, concordiamo le riprese con il gestore.", items: [

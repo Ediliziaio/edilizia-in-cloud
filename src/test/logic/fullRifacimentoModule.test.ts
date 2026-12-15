@@ -15,7 +15,7 @@ describe("Rifacimento: pagine originali complete", () => {
     const t = createFullTettiTemplate(base, "rifacimento");
     expect(t.pdf_blocchi?.modulo_edizione).toBe(2);
     expect(t.logo_url).toBe(base.logo_url);
-    expect(t.pdf_ordine_capitoli?.every(p => p.visibile)).toBe(true);
+    expect(t.pdf_ordine_capitoli?.every(p => p.visibile === !["documenti", "diario"].includes(p.chiave))).toBe(true);
     expect(t.faq).toHaveLength(8);
     expect(t.esigenze).toHaveLength(3);
     expect(t.soluzione).toHaveLength(3);

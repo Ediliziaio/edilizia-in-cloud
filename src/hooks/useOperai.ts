@@ -532,6 +532,35 @@ export function useCostoPersona(profiloId: string | undefined) {
   return { ...query, data: canRead ? query.data : undefined };
 }
 
+export interface PersonaSenzaCosto {
+  profilo_id: string;
+  nome: string | null;
+  cognome: string | null;
+  mansione: string | null;
+  stipendio_lordo: number | null;
+  ore_mese: number | null;
+}
+
+export const chiavePersoneSenzaCosto = (companyId: string | null) => ["personale", "senza-costo", companyId] as const;
+
+/** Le persone attive senza costo orario: la definizione e i permessi li tiene il database. */
+export function usePersoneSenzaCosto() {
+  const companyId = useEffectiveCompanyId();
+  const permissions = usePermissions();
+  const canRead = permissions.canViewPersone && permissions.canViewCosts && !permissions.isLoading;
+  const query = useQuery({
+    queryKey: chiavePersoneSenzaCosto(companyId),
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("personale_senza_costo", { p_company_id: companyId! });
+      if (error) throw error;
+      return (data ?? []) as PersonaSenzaCosto[];
+    },
+    enabled: !!companyId && canRead,
+    staleTime: 30_000,
+  });
+  return { ...query, data: canRead ? query.data : undefined };
+}
+
 export function useSalvaCostoPersona(profiloId: string) {
   const qc = useQueryClient();
   const companyId = useEffectiveCompanyId();
@@ -570,6 +599,7 @@ export function useSalvaCostoPersona(profiloId: string) {
     },
     onSuccess: ({ saved, companyId: savedCompany, profiloId: savedProfile }) => {
       qc.setQueryData(["personale", "costo", savedProfile, savedCompany], saved);
+      qc.invalidateQueries({ queryKey: chiavePersoneSenzaCosto(savedCompany) });
       qc.invalidateQueries({ predicate: ({ queryKey: k }) =>
         (k[0] === "employees_active" && k[1] === savedCompany) ||
         (k[0] === "assignment-hourly-cost" && k[1] === savedCompany) ||

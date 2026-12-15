@@ -94,7 +94,7 @@ import { GalleryLavoriEditor } from "@/components/shared/GalleryLavoriEditor";
 import type { GalleryLavoroItem } from "@/types/gallery";
 import { useBeforeUnload } from "@/hooks/useBeforeUnload";
 import { FinanziamentoPromoField } from "@/components/preventivi/FinanziamentoPromoField";
-import { readLocalTemplateImage } from "@/lib/moduli-vendita/localTemplateImage";
+import { fotoPresentazione, readLocalTemplateImage } from "@/lib/moduli-vendita/localTemplateImage";
 import { createFullRstTemplate, buildRstModulePreview, type FullRstModuleId } from "@/lib/moduli-vendita/fullRstModules";
 import { rstCopyChoices } from "@/lib/moduli-vendita/rstInterventionCopy";
 import { InterventionTextPicker } from "@/components/preventivi/modules/InterventionTextPicker";
@@ -708,7 +708,7 @@ export function RistrutturazioneTemplateEditor({ embedded = false, localModule }
         </div>
       </div>
 
-      <TemplateEditorWorkspace moduleId={localModule?.id} azioni={localModule && form && companyId ? (
+      <TemplateEditorWorkspace modello={form} moduleId={localModule?.id} azioni={localModule && form && companyId ? (
         <BozzaStudio key={companyId + localModule.id} id={companyId + ":ristrutturazione:" + localModule.id} value={form} dirty={dirty}
           restore={v => { setForm(v); setDirty(true); }} />
       ) : undefined}>
@@ -1533,7 +1533,7 @@ function ImageUploadField({ label, hint, value, companyId, onChange, aspect = "a
       const path = `${companyId}/ristrutturazione/template/${crypto.randomUUID()}.${ext}`;
       const { error: upErr } = await supabase.storage
         .from(BUCKET)
-        .upload(path, file, { contentType: file.type, upsert: false });
+        .upload(path, await fotoPresentazione(file), { contentType: file.type, upsert: false });
       if (upErr) {
         toast.error(t("Upload fallito"), { description: upErr.message });
         return;

@@ -10,7 +10,7 @@ const stock = (name: string) => `/pdf-stock/climatizzazione/${name}.jpg`;
 const common = (name: string) => `/pdf-stock/comune/${name}.jpg`;
 export const CLM_EDITORIAL = {
   monosplit: {
-    title: "Impianto monosplit", hero: "Il tuo ambiente.\nIl clima che scegli.",
+    title: "Impianto monosplit", hero: "Climatizzatore\nper un ambiente",
     subtitle: "Una unità interna e una esterna: posizione, collegamenti e comandi studiati per il locale da servire.",
     cover: "/module-art/climatizzazione.jpg", detail: stock("unita-esterna"), context: stock("estate"),
     scope: "La proposta riguarda una coppia di unità compatibili e le sole linee, protezioni e lavorazioni elencate. Lunghezze aggiuntive, pompe condensa, alimentazione dedicata, accessi in quota e ripristini richiedono voci esplicite.",
@@ -37,7 +37,7 @@ export const CLM_EDITORIAL = {
     rows: [["Apparecchi", "Coppia monosplit: unità interna ed esterna della configurazione dimostrativa", 980], ["Installazione", "Posa e collegamenti sul percorso descritto, scarico condensa previsto", 380], ["Avviamento", "Verifica funzionale e spiegazione dei comandi monosplit", 120]],
   },
   multisplit: {
-    title: "Impianto multisplit", hero: "Più ambienti.\nUn sistema coordinato.",
+    title: "Impianto multisplit", hero: "Climatizzazione\ndi più ambienti",
     subtitle: "Unità interne dedicate ai locali, un gruppo esterno compatibile e collegamenti definiti zona per zona.",
     cover: stock("tecnica-multisplit"), detail: stock("unita-esterna"), context: stock("estate"),
     scope: "La configurazione elenca le unità interne, l'abbinamento esterno, le linee di ciascuna zona e gli scarichi previsti. Aggiungere una stanza richiede una verifica di compatibilità e capacità, non soltanto un nuovo terminale.",
@@ -60,7 +60,7 @@ export const CLM_EDITORIAL = {
     rows: [["Sistema", "Sistema multisplit dimostrativo con due unità interne e gruppo esterno compatibile", 2200], ["Reti e posa", "Collegamenti e scarichi delle due zone descritte", 780], ["Configurazione", "Avviamento e prove di funzionamento per entrambe le unità", 180]],
   },
   canalizzato: {
-    title: "Impianto canalizzato", hero: "Il comfort si diffonde.\nLo spazio resta tuo.",
+    title: "Impianto canalizzato", hero: "Climatizzazione\ncanalizzata",
     subtitle: "Unità nascosta, canali, mandata e ripresa: il progetto dell'aria si integra con gli ambienti e con le quote disponibili.",
     cover: "/module-art/climatizzazione-canalizzato-editorial.jpg", detail: GENERATED_CLM_ASSETS.canalizzato.path, context: "/module-art/ristrutturazioni-commerciale.jpg",
     scope: "Sono inclusi soltanto unità, rete aeraulica, terminali e regolazioni elencati. Controsoffitti, botole, opere elettriche, finiture e zonizzazione richiedono definizione esplicita. Le immagini mostrano contesti abitativi e di lavoro, non il progetto dei canali.",
@@ -71,29 +71,29 @@ export const CLM_EDITORIAL = {
     rows: [["Apparecchi", "Unità canalizzata e gruppo esterno compatibile della configurazione dimostrativa", 2800], ["Distribuzione", "Rete aeraulica e terminali delle zone descritte, posa inclusa", 1900], ["Regolazione", "Riscontri della distribuzione, configurazione e consegna dei comandi", 350]],
   },
   sostituzione: {
-    title: "Sostituzione climatizzatori", hero: "Nuove unità.\nCompatibilità verificata.",
+    title: "Sostituzione climatizzatori", hero: "Sostituzione del\nclimatizzatore",
     subtitle: "Rinnovare il comfort parte da un controllo delle linee esistenti, degli scarichi e degli spazi disponibili.",
     cover: stock("installazione"), detail: stock("unita-esterna"), context: stock("controllo-collaudo"),
     scope: "La sostituzione riguarda gli apparecchi identificati e le lavorazioni elencate. Il riuso di tubazioni, cavi, staffe e scarichi è subordinato alle verifiche di compatibilità e stato; gli adeguamenti emersi si concordano prima dell'esecuzione.",
     specs: [["Apparecchi esistenti", "Registriamo unità da rimuovere, posizione, accessi e parti da conservare senza presumere che il vecchio impianto sia riutilizzabile."], ["Compatibilità delle linee", "Diametri, lunghezze, isolamento e condizioni del circuito si confrontano con le indicazioni delle nuove unità."], ["Rimozione organizzata", "Definiamo smontaggio, gestione dei componenti rimossi e attività sul circuito secondo l'intervento effettivo."], ["Nuova configurazione", "Modelli, supporti, scarichi e collegamenti adeguati risultano nella proposta aggiornata."]],
-    stages: [["Ricognizione dell'esistente", "Identifichiamo macchine e percorsi accessibili, raccogliendo documenti disponibili."], ["Decisione sul riuso", "Confermiamo cosa conservare e quali adeguamenti sono necessari."], ["Rimozione e montaggio", "Organizziamo dismissione e posa con le interruzioni concordate."], ["Riavvio e istruzioni", "Verifichiamo le nuove unità e consegniamo comandi e documenti aggiornati."]],
+    stages: [["Ricognizione dell'esistente", "Identifichiamo macchine e percorsi accessibili, raccogliendo documenti disponibili."], ["Decisione sul riuso", "Confermiamo cosa conservare e quali adeguamenti sono necessari."], ["Rimozione e montaggio", "Organizziamo dismissione e posa con le interruzioni concordate."], ["Riavvio e istruzioni", "Verifica quali comandi sono previsti per le nuove unità e quali documenti vanno aggiornati."]],
     checks: [["Componenti conservati", "Riscontro delle verifiche che consentono il riutilizzo previsto."], ["Nuovi abbinamenti", "Controllo della corrispondenza tra modelli ordinati e installati."], ["Scarichi e fissaggi", "Verifica delle parti riutilizzate o adeguate comprese nell'offerta."], ["Avviamento", "Prove previste dai prodotti e spiegazione delle nuove funzioni."]],
     faq: [["Le vecchie tubazioni si possono riusare?", "Solo dopo la verifica di compatibilità e condizioni rispetto ai nuovi apparecchi."], ["Basta sostituire l'unità interna?", "L'abbinamento con l'esterna deve essere espressamente compatibile; non si presume dal marchio."], ["La rimozione è compresa?", "Smontaggio e gestione del rimosso devono comparire tra le attività incluse."], ["Saranno necessarie nuove tracce?", "Dipende da percorsi e adeguamenti. Le opere si definiscono dopo il rilievo."], ["E se emerge una linea danneggiata?", "Si documenta il riscontro e si concorda la variazione prima di eseguire lavori aggiuntivi."], ["Posso mantenere i vecchi comandi?", "Solo quando compatibili con il nuovo sistema; le funzioni possono cambiare."], ["Quanto tempo resterò senza clima?", "Il programma dipende dagli accessi e dalle lavorazioni. La finestra di fermo va concordata."], ["Il nuovo modello consumerà meno?", "Serve un confronto documentato e coerente con l'uso reale; nessuna percentuale è automatica."]],
     rows: [["Rimozione", "Rimozione della coppia di climatizzatori identificata e gestione del rimosso prevista", 220], ["Nuove unità", "Coppia di unità sostitutive compatibili della configurazione dimostrativa", 1200], ["Installazione", "Montaggio sui collegamenti verificati e avviamento delle nuove unità", 480]],
   },
   manutenzione: {
-    title: "Manutenzione e pulizia", hero: "Il clima di ogni giorno.\nLa cura che serve.",
+    title: "Manutenzione e pulizia", hero: "Manutenzione del\nclimatizzatore",
     subtitle: "Unità identificate, operazioni concordate e riscontri documentati: un intervento commisurato allo stato dell'impianto.",
     cover: stock("controllo-collaudo"), detail: GENERATED_CLM_ASSETS.manutenzione.path, context: stock("unita-esterna"),
     scope: "Il servizio comprende le pulizie e i controlli elencati sulle unità accessibili indicate. Ricambi, ricerca perdite, riparazioni, ripristini e attività non previste richiedono un accordo separato. La pulizia non equivale a una promessa di sanificazione degli ambienti.",
     specs: [["Inventario delle unità", "Numero, tipologia, posizione e accessibilità definiscono il servizio. Annotiamo anomalie segnalate e documentazione disponibile."], ["Pulizia delle parti previste", "Filtri e superfici accessibili si trattano con modalità compatibili con i materiali e le istruzioni dei prodotti."], ["Riscontri funzionali", "Comandi, deflusso condensa e funzionamento si verificano nei limiti delle attività concordate e dello stato dell'impianto."], ["Rapporto e periodicità", "Registriamo attività svolte, anomalie e proposte successive. La cadenza dipende da uso, ambiente e istruzioni, non da una promessa standard."]],
-    stages: [["Identificazione e accessi", "Confermiamo unità, sintomi segnalati e condizioni per operare."], ["Pulizie concordate", "Proteggiamo le aree e trattiamo le parti accessibili previste."], ["Controlli e riscontri", "Eseguiamo le verifiche definite e segnaliamo eventuali attività ulteriori."], ["Rapporto dell'intervento", "Consegniamo l'elenco delle operazioni e le indicazioni per la cura ordinaria."]],
+    stages: [["Identificazione e accessi", "Confermiamo unità, sintomi segnalati e condizioni per operare."], ["Pulizie concordate", "Proteggiamo le aree e trattiamo le parti accessibili previste."], ["Controlli e riscontri", "Eseguiamo le verifiche definite e segnaliamo eventuali attività ulteriori."], ["Rapporto dell'intervento", "Chiedi quali operazioni sono state eseguite e come curare i filtri tra un intervento e l’altro."]],
     checks: [["Filtri e parti accessibili", "Registrare cosa è stato pulito e cosa non era raggiungibile."], ["Scarico condensa", "Riscontrare il deflusso nell'ambito del servizio previsto."], ["Funzionamento", "Annotare i riscontri ottenuti e gli eventuali limiti della prova."], ["Anomalie e seguito", "Distinguere attività concluse, ricambi proposti e verifiche ulteriori."]],
     faq: [["Quante unità comprende il servizio?", "Solo quelle elencate, distinguendo unità interne ed esterne e relativo accesso."], ["Pulizia e riparazione sono la stessa cosa?", "No. Ricambi e riparazioni richiedono diagnosi e approvazione delle attività ulteriori."], ["È prevista una ricarica di refrigerante?", "Non automaticamente: serve una valutazione tecnica del circuito e della causa dell'eventuale problema."], ["Elimina tutti gli odori?", "L'esito dipende dalla causa. Gli odori persistenti possono richiedere indagini su scarichi e componenti."], ["Posso pulire i filtri da solo?", "Segui le istruzioni dell'apparecchio per le operazioni consentite all'utilizzatore e le relative precauzioni."], ["Il servizio certifica aria salubre?", "Non viene promesso un risultato sanitario o una certificazione ambientale dalla sola pulizia."], ["La visita si ripete automaticamente?", "Solo se è concordato un piano periodico con durata, frequenza e condizioni esplicite."], ["Cosa riceverò alla fine?", "Un riepilogo delle attività e dei riscontri, con anomalie e interventi suggeriti tenuti distinti."]],
     rows: [["Pulizia", "Pulizia delle parti accessibili previste su due unità interne dimostrative", 120], ["Controlli", "Riscontri funzionali e verifica degli scarichi delle unità indicate", 65], ["Rapporto", "Riepilogo attività e indicazioni di cura ordinaria", 25]],
   },
   vmc: {
-    title: "Ventilazione meccanica controllata", hero: "Aria che si rinnova.\nSpazi da vivere.",
+    title: "Ventilazione meccanica controllata", hero: "Ventilazione meccanica\ncontrollata",
     subtitle: "Ricambio d'aria progettato per gli ambienti: unità, percorsi, filtri e regolazioni definiti insieme.",
     cover: GENERATED_CLM_ASSETS.vmc.path, detail: GENERATED_CLM_ASSETS.vmc.path, context: common("consegna-documenti"),
     scope: "La proposta identifica una soluzione puntuale o centralizzata, gli ambienti serviti e i componenti elencati. Recupero di calore, sensori, canalizzazioni e opere murarie sono compresi solo se descritti. Le foto illustrano gli spazi, non la tecnologia fornita.",

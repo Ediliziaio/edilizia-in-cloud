@@ -1,3 +1,4 @@
+import { planBlock } from "../_shared/freePlan.ts";
 // 07/12/2026: le righe delle fatture ricevute portano il loro tipo (_shared/tipoRigaFattura.ts; falsi positivi corretti in serata).
 // openapi-fatture-ricevute — le fatture dei fornitori arrivate su openapi.it,
 // registrate in Fatture ricevute.
@@ -361,6 +362,7 @@ async function giro(soloAzienda: string | null, forzaCompleto: boolean) {
   const budget = { resto: NUOVE_PER_GIRO };
   const esiti: Riepilogo[] = [];
   for (const cfg of aziende as Config[]) {
+    if (await planBlock(supabase, cfg.company_id, "sdi_live")) continue;
     const completo = forzaCompleto || giroCompletoDovuto(cfg.ricevute_giro_completo_at);
     esiti.push(await giroAzienda(acc, cfg, completo, budget));
   }
@@ -446,6 +448,8 @@ serveConMetricheRapida("openapi-fatture-ricevute", async (req) => {
     } catch {
       return json({ error: "Accesso negato a questa azienda" }, 403);
     }
+    const blocked = await planBlock(supabase, company_id, "sdi_live");
+    if (blocked) return json(blocked, 403);
     // Un clic ripetuto non rifà il giro: ogni pagina dell'elenco è una GET.
     const { data: stato } = await supabase.from("sdi_cedente_config")
       .select("ricevute_controllate_at").eq("company_id", company_id).maybeSingle();

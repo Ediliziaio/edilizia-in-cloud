@@ -126,3 +126,27 @@ describe("Il giro nel server", () => {
     expect(sql).toContain("from public, anon, authenticated");
   });
 });
+
+it("ripristina anche quando lo storage restituisce un gzip troncato", async () => {
+  const dati = byte(testoJson);
+  const { a, file } = archivio({ x: dati }, b => b.slice(0, 5));
+  const result = await comprimiFile(a, [{ percorso: "x", peso: dati.length }]);
+  expect(result.compressi).toBe(0);
+  expect(result.errori[0]).toContain("rimesso l'originale");
+  expect(file.get("x")).toEqual(dati);
+});
+
+it("recupera l'originale se la rilettura fallisce e ne verifica la copia", async () => {
+  const dati = byte(testoJson);
+  const { a, file } = archivio({ x: dati });
+  const leggi = a.scarica;
+  let chiamate = 0;
+  a.scarica = async p => {
+    if (++chiamate === 2) throw new Error("lettura interrotta");
+    return leggi(p);
+  };
+  const result = await comprimiFile(a, [{ percorso: "x", peso: dati.length }]);
+  expect(result.errori[0]).toContain("rimesso l'originale");
+  expect(chiamate).toBe(3);
+  expect(file.get("x")).toEqual(dati);
+});

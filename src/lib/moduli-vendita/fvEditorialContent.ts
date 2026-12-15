@@ -8,7 +8,7 @@ export interface FvEditorialContent {
 const img = (name: string) => `/pdf-stock/fotovoltaico/${name}.jpg`;
 export const FV_EDITORIAL: Record<FvEditorialId, FvEditorialContent> = {
   nuovo: {
-    title: "Nuovo impianto fotovoltaico", hero: "La tua casa.\nUna nuova energia.",
+    title: "Nuovo impianto fotovoltaico", hero: "Fotovoltaico\nper la tua casa",
     subtitle: "Un progetto fotovoltaico costruito sui tuoi consumi, sul tuo tetto e sulle tue priorità.",
     cover: img("villa-tetto-coppi"), detail: img("dettaglio-celle"),
     scope: "La fornitura comprende soltanto pannelli, inverter, strutture, protezioni e lavorazioni elencate. Accumulo, backup, opere sul tetto e adeguamenti elettrici richiedono voci esplicite. Produzione, autoconsumo e risparmio sono stime da accompagnare con dati, ipotesi e fonte del calcolo.",
@@ -17,7 +17,7 @@ export const FV_EDITORIAL: Record<FvEditorialId, FvEditorialContent> = {
     faq: [["La batteria è sempre compresa?", "No. Capacità, modello e lavorazioni dell'accumulo devono risultare tra le voci dell'offerta."], ["Quanta energia produrrà?", "La stima richiede località, orientamento, inclinazione, ombre e dati dei componenti. Va accompagnata da ipotesi e fonte, non ricavata dalla fotografia."], ["Il tetto deve essere rifatto?", "Lo stato della copertura va verificato. Le opere edili eventualmente necessarie non sono implicitamente comprese nel fotovoltaico."], ["Posso usare energia durante un blackout?", "Solo con una configurazione di emergenza espressamente prevista e verificata. Non è una funzione automatica di ogni impianto."], ["Quando sarà attivo?", "Il programma distingue disponibilità dei materiali, installazione ed eventuali passaggi con soggetti esterni. Le date si concordano sul caso concreto."], ["Quali pratiche sono incluse?", "La proposta deve elencare incarichi, documenti e servizi compresi, distinguendoli da attività e costi di terzi."], ["Il risparmio è garantito?", "Una simulazione dipende da consumo, produzione, tariffe e uso. Le ipotesi devono essere leggibili e non equivalgono a una garanzia di risultato."], ["Come confermo i prodotti?", "Confronta marca, modello, quantità, schede e accessori. Le immagini del modello sono illustrative, non identificano la fornitura definitiva."]],
   },
   ampliamento: {
-    title: "Ampliamento fotovoltaico", hero: "Più possibilità.\nDal tuo impianto attuale.",
+    title: "Ampliamento fotovoltaico", hero: "Ampliamento\ndel fotovoltaico",
     subtitle: "Nuove componenti, compatibilità e lavorazioni distinte da ciò che possiedi già.",
     cover: img("dettaglio-celle"), detail: img("villa-tetto-coppi"),
     scope: "L'offerta riguarda la sola estensione descritta. Potenza esistente, potenza aggiunta e configurazione finale devono essere distinte. Il riuso di inverter, cablaggi e strutture è subordinato a verifica. Non sono inclusi automaticamente rinnovo dell'intero impianto, accumulo o ripristini della copertura.",
@@ -26,7 +26,7 @@ export const FV_EDITORIAL: Record<FvEditorialId, FvEditorialContent> = {
     faq: [["Posso conservare il mio inverter?", "Dipende da caratteristiche, capacità disponibile e configurazione. La verifica precede l'ordine."], ["I nuovi moduli devono essere uguali?", "La compatibilità va valutata sul progetto; non si presume dal solo aspetto o dalla potenza nominale."], ["Il prezzo riguarda tutto l'impianto?", "No, riguarda le componenti e le opere dell'estensione elencate. Le parti esistenti vanno identificate separatamente."], ["La produzione aumenterà in proporzione ai pannelli?", "Non necessariamente. Ombre, orientamento, configurazione e limiti dei componenti incidono sul risultato."], ["Sono necessarie pratiche aggiuntive?", "Va verificato sul caso concreto. L'offerta deve chiarire attività comprese e responsabilità."], ["È compresa una batteria?", "Solo se compare nella fornitura con modello, capacità, accessori e lavorazioni."], ["L'impianto dovrà fermarsi?", "Le interruzioni necessarie devono essere programmate e comunicate prima delle lavorazioni."], ["La garanzia copre anche le parti vecchie?", "Non automaticamente: condizioni e copertura si riferiscono ai prodotti e alle opere effettivamente forniti."]],
   },
   componenti: {
-    title: "Sostituzione componenti", hero: "Il componente giusto.\nNel sistema che hai già.",
+    title: "Sostituzione componenti", hero: "Interventi sui componenti\ndel fotovoltaico",
     subtitle: "Una sostituzione mirata, con prodotti identificati e compatibilità verificata.",
     cover: img("inverter-monofase"), detail: img("componenti-elettrici"),
     scope: "La proposta riguarda soltanto i componenti identificati e le lavorazioni indicate. Diagnosi ulteriori, guasti ad altre parti, adeguamenti, ponteggi e ripristini vanno concordati se non compresi. La sostituzione non rinnova automaticamente l'intero impianto né tutte le sue garanzie.",
@@ -35,7 +35,7 @@ export const FV_EDITORIAL: Record<FvEditorialId, FvEditorialContent> = {
     faq: [["Il ricambio sarà identico?", "La disponibilità può richiedere un modello diverso. La compatibilità va confermata prima dell'installazione."], ["La diagnosi è compresa?", "Solo nelle attività indicate, con eventuali limiti di tempo o approfondimenti da concordare."], ["Sono compresi tutti i guasti?", "No. Difetti diversi da quelli quotati richiedono una valutazione e un accordo separati."], ["Aumenterà la produzione?", "La sostituzione non implica automaticamente un incremento. Prestazioni e obiettivi devono essere documentati."], ["Chi gestisce il componente rimosso?", "Ritiro e gestione vanno indicati tra i servizi compresi o esclusi."], ["Cambierà l'app di monitoraggio?", "Può dipendere dal ricambio. Accessi, servizi e compatibilità vanno verificati e comunicati."], ["Quanto dura il fermo?", "Dipende da disponibilità e intervento. Il periodo previsto viene concordato, non desunto dal modello."], ["Quale garanzia riceverò?", "Quella applicabile al componente e alle lavorazioni fornite, secondo i documenti e le condizioni concordate."]],
   },
   manutenzione: {
-    title: "Manutenzione fotovoltaico", hero: "Conoscere lo stato.\nDecidere con chiarezza.",
+    title: "Manutenzione fotovoltaico", hero: "Manutenzione\ndel fotovoltaico",
     subtitle: "Controlli concordati, evidenze leggibili e interventi aggiuntivi solo se autorizzati.",
     cover: img("controllo-termografico"), detail: img("dettaglio-celle"),
     scope: "Sono comprese solo le attività e le frequenze elencate. Pulizia, termografia, misure, ricambi e riparazioni sono prestazioni distinte, non incluse dalla sola immagine. Il servizio non garantisce assenza di guasti futuri né un incremento fisso di produzione.",

@@ -17,6 +17,22 @@ export const isFullPavModuleId = (id: string): id is FullPavModuleId => PAV_ENGI
 export const PAV_MODULE_TITLES = Object.fromEntries(PAV_ENGINE_MODULES.map(id => [id, PAV_EDITORIAL[id].title])) as Record<FullPavModuleId, string>;
 export const PAV_MODULE_COVERS = Object.fromEntries(PAV_ENGINE_MODULES.map(id => [id, PAV_EDITORIAL[id].cover])) as Record<FullPavModuleId, string>;
 
+const introduzioni: Record<FullPavModuleId, string> = {
+  "sovrapposizione": "Posare sul pavimento esistente modifica la quota finale. Verifica i punti in cui il nuovo livello incontra porte, soglie e stanze che mantengono il pavimento attuale.",
+  "rifacimento": "La rimozione del vecchio pavimento può lasciare un fondo da preparare prima della posa. Nel prezzo distingui la demolizione, la preparazione e il nuovo rivestimento.",
+  "resina": "L’aspetto finale dipende dalla finitura scelta e dal supporto di partenza. Giunti, dislivelli e vecchi rivestimenti possono richiedere lavorazioni preparatorie diverse.",
+  "parquet": "Segni superficiali e listelli danneggiati richiedono lavori diversi. Distingui la superficie da rinnovare dai punti in cui è prevista la sostituzione di elementi.",
+  "pareti": "Il formato delle piastrelle e il disegno di posa incidono sui tagli attorno a porte, nicchie e prese. Confronta la superficie della parete con la quantità di materiale da ordinare.",
+  "esterni": "Segui il percorso dell’acqua dalla pavimentazione ai punti di raccolta. Soglie, bordi e raccordi con il giardino possono richiedere lavorazioni oltre alla posa della superficie.",
+  "posa-parquet": "Il verso di posa e il formato delle tavole cambiano il disegno tra una stanza e l’altra. Individua anche le soglie, i battiscopa e i raccordi con gli altri materiali.",
+  "scale": "Una scala comprende superfici orizzontali, parti verticali e bordi. Per confrontare gli importi verifica quali elementi del gradino e quali pianerottoli sono inclusi.",
+  "levigatura": "Prima di scegliere la finitura, distingui i segni superficiali dai danni più profondi. Bordi, angoli e zone sotto arredi fissi possono richiedere un trattamento diverso.",
+  "giardino": "Pensa a dove vuoi passare, sostare e avere ombra. Esposizione e spazio disponibile orientano la scelta delle piante e la disposizione di prato, aiuole e percorsi.",
+  "verde": "Il lavoro cambia in base alle specie presenti e allo spazio per raggiungerle. Verifica quali zone sono interessate e come viene gestito il materiale vegetale di risulta.",
+  "irrigazione": "Il prato al sole e le aiuole in ombra possono avere esigenze diverse. Individua le zone che vuoi gestire separatamente e il punto in cui è disponibile l’acqua.",
+  "recinzioni": "Oltre alla lunghezza del confine considera i dislivelli, gli angoli e i punti di accesso. Questi elementi incidono sul numero dei sostegni e sui tratti da adattare.",
+};
+
 export function createFullPavTemplate(base: Partial<PavTemplatePdf> & Pick<PavTemplatePdf, "company_id">, id: FullPavModuleId): PavTemplatePdf {
   const c = PAV_EDITORIAL[id];
   const items = (pairs: readonly PavEditorialPair[]) => pairs.map(([titolo, descrizione]) => ({ titolo, descrizione }));
@@ -34,7 +50,7 @@ export function createFullPavTemplate(base: Partial<PavTemplatePdf> & Pick<PavTe
   const blocks: Record<string, unknown> = {
     modulo_edizione: 1, modulo_intervento: id,
     modulo_foto: [...new Set([c.cover, c.detail, materials, protection, checks, documents, closing])].map(url => ({ url, nome: `${c.title} · illustrativa` })),
-    comeFunziona: block("La superficie. *Dal supporto alla finitura*.", c.subtitle, c.specs, c.detail),
+    comeFunziona: block("La superficie. *Dal supporto alla finitura*.", introduzioni[id], c.specs, c.detail),
     compreso: block("Il perimetro. *Voce per voce*.", c.scope, c.rows.map(([title, text]) => [title, text.replace(/dimostrativa/g, "concordata").replace(/dimostrativo/g, "concordato")] as const), materials, [["Lavorazioni aggiuntive", c.scope], ["Quantità e varianti", "Superfici, riparazioni e opere emerse dopo l'apertura si verificano e si concordano prima dell'esecuzione."]]),
     protezione: block("Preparare gli spazi. *Proteggere ciò che resta*.", "Prima dell'avvio concordiamo aree disponibili, accessi e protezioni in funzione delle lavorazioni previste.", c.protection, protection),
     controlli: block("Il risultato. *Da verificare insieme*.", "I riscontri riguardano le superfici e le lavorazioni effettivamente comprese nella proposta.", c.checks, checks),
@@ -67,7 +83,7 @@ export function createFullPavTemplate(base: Partial<PavTemplatePdf> & Pick<PavTe
     percorso: items(c.stages), cronoprogramma: c.stages.map(([fase, descrizione]) => ({ fase, descrizione, durata: "Da concordare" })),
     garanzie: items([["Materiali identificati", c.documents[0][1]], ["Supporto valutato", c.specs[0][1]], ["Riscontro alla consegna", c.checks[1][1]], ["Cura della superficie", c.documents[3][1]]]),
     faq: c.faq.map(([domanda, risposta]) => ({ domanda, risposta })), testimonianze: [], gallery_lavori: [], finanziamento_promo: null, pdf_pagine_libere: [],
-    pdf_ordine_capitoli: CAPITOLI_EDILI.map(p => ({ chiave: p.chiave, visibile: true })), pdf_blocchi: blocks,
+    pdf_ordine_capitoli: CAPITOLI_EDILI.map(p => ({ chiave: p.chiave, visibile: p.diSerie })), pdf_blocchi: blocks,
   };
   return result;
 }

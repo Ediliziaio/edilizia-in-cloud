@@ -41,7 +41,7 @@ export function createFullTettiTemplate(base: TetTemplatePdf, id: TettiTemplateM
   if (id !== "ripasso") return seed;
   const template: TetTemplatePdf = {
     ...seed,
-    cover_title: "Il ripasso del tuo *tetto*.",
+    cover_title: "Il ripasso del tuo *tetto*",
     cover_subtitle: "Recuperare il manto riutilizzabile. Intervenire sui punti che ne hanno bisogno.",
     cover_eyebrow: "RIPASSO E MANUTENZIONE", cover_image_url: cover,
     cover_bg_color: "#392e28", cover_overlay_opacity: 0.74,
@@ -71,7 +71,7 @@ export function createFullTettiTemplate(base: TetTemplatePdf, id: TettiTemplateM
       ["04 · Riscontro e consegna", "Si verifica l'ambito eseguito, si annotano le criticità residue e si condividono le indicazioni di manutenzione pertinenti."],
     ]),
     garanzie: entries([
-      ["Ambito riconoscibile", "Il riepilogo delle opere eseguite distingue le parti trattate da quelle della copertura rimaste invariate."],
+      ["Zone interessate", "Il riepilogo delle opere eseguite distingue le parti trattate da quelle della copertura rimaste invariate."],
       ["Ricambi identificati", "Prodotto e caratteristiche dei materiali nuovi vengono indicati nella documentazione disponibile del fornitore."],
       ["Condizioni esplicite", "Durate, coperture e modalità di assistenza sono quelle riportate nei documenti applicabili; non si presumono garanzie aggiuntive sull'intero tetto."],
       ["Manutenzione successiva", "Frequenza dei controlli e attività successive vanno definite in base a stato, esposizione e caratteristiche della copertura."],
@@ -92,11 +92,11 @@ export function createFullTettiTemplate(base: TetTemplatePdf, id: TettiTemplateM
       { domanda: "Le foto sono quelle del mio tetto?", risposta: "Solo le immagini caricate e identificate come rilievi del tuo immobile. Le immagini illustrative del modello spiegano l'intervento ma non documentano un lavoro già eseguito." },
     ],
     // Empty real proof sections stay available and disappear naturally until supplied.
-    pdf_ordine_capitoli: CAPITOLI_EDILI.map(c => ({ chiave: c.chiave, visibile: true })),
+    pdf_ordine_capitoli: CAPITOLI_EDILI.map(c => ({ chiave: c.chiave, visibile: c.diSerie })),
     pdf_blocchi: {
       ...seed.pdf_blocchi, modulo_edizione: 2,
       modulo_foto: [{ url: cover, nome: "Copertura esistente · illustrativa" }, { url: board, nome: "Tavola ripasso e ricambi · illustrativa" }],
-      comeFunziona: block("Recuperare, riordinare, *sostituire*.", "Il ripasso lavora sulle parti del manto indicate nell'offerta. La decisione tra manutenzione e rifacimento dipende dalle condizioni riscontrate, non soltanto dall'aspetto esterno.", [
+      comeFunziona: block("Recuperare, riordinare, *sostituire*.", "Il ripasso riguarda il manto esistente. La quantità di elementi che si possono recuperare incide sul materiale da acquistare e sul tempo necessario per la posa.", [
         ["Verificare", "Individuare le zone interessate, gli elementi non idonei e le limitazioni del rilievo."],
         ["Recuperare", "Conservare le tegole giudicate riutilizzabili nelle aree oggetto dell'intervento."],
         ["Riordinare", "Riposizionare gli elementi e trattare i raccordi secondo le lavorazioni concordate."],

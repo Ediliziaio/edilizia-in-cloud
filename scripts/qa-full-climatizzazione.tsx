@@ -44,7 +44,7 @@ for (const variant of ["base", "sconto-100", "prezzo-manuale", "molte-voci"] as 
     pdf_pagine_foto: Record<string, string>;
   };
   if (!prepared.pdf_cover_image_url?.startsWith("data:image/")) throw new Error("Cover photo missing");
-  for (const key of ["comeFunziona", "protezione", "controlli", "documenti", "diario"]) {
+  for (const key of ["comeFunziona", "protezione", "controlli"]) {
     if (!prepared.pdf_blocchi_foto[key]?.[0]?.src.startsWith("data:image/")) throw new Error(`Photo missing from ${key}`);
   }
   if (!prepared.pdf_pagine_foto.chiusura?.startsWith("data:image/")) throw new Error("Closing photo missing");
@@ -62,11 +62,11 @@ for (const variant of ["base", "sconto-100", "prezzo-manuale", "molte-voci"] as 
   const renderedPages = extracted.split("\f").map(page => page.replace(/\s+/g, " "));
   // These native modules have eight short FAQs: keep the heading and all
   // answers together. This is not a constraint on user-authored long FAQs.
-  const faqPage = renderedPages.find(page => page.includes("Le domande che ci fanno"));
+  const faqPage = renderedPages.find(page => /\b\d+ Prima di confermare\b/.test(page));
   if (!faqPage || template.faq?.length !== 8 || template.faq.some(faq =>
     ![faq.domanda, faq.risposta].every(value => faqPage.includes(value.replace(/\s+/g, " ").trim()))
   )) throw new Error("Short module FAQs split across pages or missing from PDF");
-  for (const heading of ["Scelta per te", "Organizzare i lavori", "Funzione per funzione", "Da conservare", "Rese riconoscibili", "Pronti a partire"]) {
+  for (const heading of ["Scelta per te", "Organizzare i lavori", "Cosa verificare alla consegna", "Come procedere"]) {
     if (!renderedPages.some((page, i) => page.includes(heading) && imagePages.has(i + 1))) {
       throw new Error(`No actual photo on PDF page: ${heading}`);
     }

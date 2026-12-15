@@ -188,7 +188,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     // Carta e saldo PRIMA di toccare l'audio e OpenAI.
-    const pagamento = await gateAiPayment(db, companyId, cors);
+    const pagamento = await gateAiPayment(db, companyId, cors, "detta");
     if (pagamento) return pagamento;
     const credito = await creditoBasta(db, companyId);
     if (credito) return creditDecisionResponse(credito, cors);

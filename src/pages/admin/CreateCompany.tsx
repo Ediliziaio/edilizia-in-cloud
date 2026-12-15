@@ -1,3 +1,4 @@
+import { FREE_PLAN_ID } from "../../../shared/freemium";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
@@ -178,7 +179,7 @@ export default function CreateCompany() {
   const [createdAdmin, setCreatedAdmin] = useState<(AdminCredentials & { companyName: string }) | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [selectedReferrerId, setSelectedReferrerId] = useState<string>("none");
-  const [selectedPlanId, setSelectedPlanId] = useState<string>("none");
+  const [chosenPlanId, setSelectedPlanId] = useState<string>();
 
   // ── Data: referrers attivi ───────────────────────────────────────────────
   const { data: referrers = [] } = useQuery({
@@ -212,6 +213,8 @@ export default function CreateCompany() {
     },
     enabled: saPermissions.can_manage_companies,
   });
+  const selectedPlanId = chosenPlanId ?? (plans.some((p: { id: string }) => p.id === FREE_PLAN_ID) ? FREE_PLAN_ID : "none");
+
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),

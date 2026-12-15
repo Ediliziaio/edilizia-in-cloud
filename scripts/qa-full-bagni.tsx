@@ -72,7 +72,7 @@ for (const variant of variants) {
   const jpeg = await readFile(path.resolve("public", operational.slice(1)));
   const expected = `data:image/jpeg;base64,${jpeg.toString("base64")}`;
   const photos = (enriched.template as unknown as { pdf_blocchi_foto: Record<string, { src: string }[]> }).pdf_blocchi_foto;
-  for (const key of ["controlli", ...(module.id === "accessibilita" ? ["comeFunziona", "diario"] : [])]) {
+  for (const key of ["controlli", ...(module.id === "accessibilita" ? ["comeFunziona"] : [])]) {
     if (photos[key]?.[0]?.src !== expected) throw new Error(`Incorrect inlined image: ${module.id}/${key}`);
   }
   const filename = path.join(output, `bagni-${module.id}-${variant}.pdf`);

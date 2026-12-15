@@ -54,6 +54,7 @@ import { Loader2 } from "lucide-react";
 import { useSubdomainRoute, getCurrentSubdomain } from "@/hooks/useSubdomainRoute";
 // Route modules
 // v8.6.110/115 — Route containers lazy. Bundle iniziale -300KB+.
+const FreeSignup = lazy(() => import("@/pages/FreeSignup"));
 const AdminRoutesContainer = lazy(() => import("@/routes/adminRoutes"));
 const CompanyRoutesContainer = lazy(() => import("@/routes/companyRoutes"));
 const TecnicoRoutesContainer = lazy(() => import("@/routes/tecnicoRoutes"));
@@ -765,6 +766,7 @@ const Gestionale = () => (
               <Route path="/avviso-legale" element={<AvvisoLegale />} />
               <Route path="/condizioni-utilizzo" element={<CondizioniUtilizzoSito />} />
               <Route path="/dpa" element={<DPA />} />
+              {import.meta.env.VITE_FREE_SIGNUP === "true" && <Route path="/registrati" element={<FreeSignup />} />}
               <Route path="/login" element={<LoginRouter />} />
               <Route path="/admin-login" element={<AdminLogin />} />
               <Route path="/clienti-login" element={<ClientiLogin />} />

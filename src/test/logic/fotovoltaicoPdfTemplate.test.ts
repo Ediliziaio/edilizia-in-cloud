@@ -814,13 +814,13 @@ describe("fotovoltaico PDF — le pagine: un elenco solo, e i blocchi", () => {
     expect(ordine[ordine.length - 1]).toBe("decisione");
   });
 
-  it("«Come funziona» accesa prima dell'anteprima; le pagine che promettono, accese prima di domande e firma", () => {
+  it("«Come funziona» accesa prima dell'anteprima; documenti e diario disponibili su richiesta", () => {
     const ordine = ids(FV_PDF_PAGES_DEFAULT);
     expect(ordine[ordine.indexOf("anteprima") - 1]).toBe("come_funziona");
     // Rispondono ai dubbi quando il cliente decide, non in testa con la fiducia.
     // Poi «Dicono di noi» (22/09/2026): il voto, le parole dei clienti, gli impianti fatti.
     expect(ordine.slice(ordine.indexOf("bollette_240") + 1, ordine.indexOf("faq"))).toEqual(["protezione", "controlli", "documenti", "diario", "recensioni"]);
-    for (const id of ["come_funziona", "protezione", "controlli", "documenti", "diario"]) expect(visibile(FV_PDF_PAGES_DEFAULT, id)).toBe(true);
+    for (const id of ["come_funziona", "protezione", "controlli", "documenti", "diario"]) expect(visibile(FV_PDF_PAGES_DEFAULT, id)).toBe(!["documenti", "diario"].includes(id));
   });
 
   it("un ordine salvato prima dei blocchi li riceve al loro posto, non in fondo dopo la firma", () => {
@@ -843,8 +843,8 @@ describe("fotovoltaico PDF — le pagine: un elenco solo, e i blocchi", () => {
     expect(fotoBlocchiDalSito("https://app.example.it/", template).comeFunziona[0]).toEqual({
       src: "https://app.example.it/pdf-stock/fotovoltaico/tavola-giorno-e-sera.jpg", diSerie: true,
     });
-    // di serie accese tutte: le foto di tutti i blocchi
-    expect(Object.keys(fotoDeiBlocchiFv({})).sort()).toEqual(["comeFunziona", "controlli", "diario", "documenti", "protezione"]);
+    // Nessuna foto delle pagine disattivate
+    expect(Object.keys(fotoDeiBlocchiFv({})).sort()).toEqual(["comeFunziona", "controlli", "protezione"]);
     for (const file of Object.values(fotoDeiBlocchiFv({ pdf_pages_order: tutteAccese() })).flat()) {
       expect(existsSync(resolve(process.cwd(), `public${file}`))).toBe(true);
     }
@@ -861,8 +861,8 @@ describe("fotovoltaico PDF — le pagine: un elenco solo, e i blocchi", () => {
     expect(come).toContain("Immagini indicative");
     expect(come).toContain("<svg");
     // senza foto il blocco esce coi soli testi, e senza la nota
-    const sicurezza = pagina(html, "In sicurezza");
-    expect(sicurezza).toContain("Lavoriamo sul tuo tetto");
+    const sicurezza = pagina(html, "Prima dei lavori");
+    expect(sicurezza).toContain("La posizione dei componenti");
     expect(sicurezza).not.toContain("<img");
     expect(sicurezza).not.toContain("Immagini indicative");
     // il conteggio delle pagine resta quello disegnato
