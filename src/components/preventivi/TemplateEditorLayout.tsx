@@ -1,3 +1,5 @@
+import { VerificaModello } from "./VerificaModello";
+import { SectionRequest } from "@/components/shared/livePreview/sectionRequest";
 import { StudioDocumento } from "./StudioDocumento";
 import { createContext, useContext, useId, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
@@ -32,14 +34,34 @@ const LocalModuleContext = createContext<string | undefined>(undefined);
 export const useTemplateEditorModuleId = () => useContext(LocalModuleContext);
 
 /** Keeps one mounted preview: switching the compact view must not reset drafts or zoom. */
-export function TemplateEditorWorkspace({ children, moduleId, azioni }: { children: ReactNode; moduleId?: string; azioni?: ReactNode }) {
+export function TemplateEditorWorkspace({ children, moduleId, azioni, modello }: { modello?: object | null; children: ReactNode; moduleId?: string; azioni?: ReactNode }) {
   const [view, setView] = useState<VistaEditorDocumento>("modifica");
+  const [request, setRequest] = useState(0);
+  const [wide, setWide] = useState(false);
+  const [normalOpen, setNormalOpen] = useState(false);
+  const [wideOpen, setWideOpen] = useState(true);
+  const setSideOpen = wide ? setWideOpen : setNormalOpen;
   const idVista = useId();
   const t = useT();
-  return <LocalModuleContext.Provider value={moduleId}><StudioDocumento azioni={azioni} titolo={t("Studio preventivi")}><div className="space-y-3" data-template-workspace onClickCapture={event => {
-    if ((event.target as HTMLElement).closest("[data-studio-section]")) setView("modifica");
+  return <LocalModuleContext.Provider value={moduleId}><StudioDocumento sidePreview={{
+    open: wide ? wideOpen : normalOpen,
+    toggle: () => setSideOpen(open => !open),
+    onWideChange: next => {
+      setWide(next);
+      if (next) setWideOpen(true);
+    },
+  }} azioni={<>{modello && <VerificaModello modello={modello} />}{azioni}</>} titolo={t("Studio preventivi")}><div className="space-y-3" data-template-workspace onClickCapture={event => {
+    const section = (event.target as HTMLElement).closest<HTMLElement>("[data-studio-section]");
+    if (section) {
+      setView("modifica");
+      if (section.getAttribute("aria-current") === "page") setRequest(n => n + 1);
+      if (section.dataset.studioSection !== "page_ordine" && window.matchMedia("(min-width: 1024px)").matches) {
+        setSideOpen(true);
+      }
+    }
     if (!(event.target as HTMLElement).closest("[data-show-template-preview]")) return;
     const workspace = event.currentTarget;
+    setSideOpen(true);
     setView("anteprima");
     requestAnimationFrame(() => {
       const preview = workspace.querySelector<HTMLElement>("[data-template-preview]");
@@ -50,7 +72,7 @@ export function TemplateEditorWorkspace({ children, moduleId, azioni }: { childr
     <SceltaVistaDocumento vista={view} onChange={setView} controls={idVista} className="lg:hidden" />
     <div id={idVista} className={cn(templateEditorLayout.grid, view === "modifica"
       ? "[&>[data-template-preview]]:hidden lg:[&>[data-template-preview]]:block"
-      : "[&>[data-template-navigation]]:hidden lg:[&>[data-template-navigation]]:block [&>[data-template-content]]:hidden lg:[&>[data-template-content]]:block")}>{children}</div>
+      : "[&>[data-template-navigation]]:hidden lg:[&>[data-template-navigation]]:block [&>[data-template-content]]:hidden lg:[&>[data-template-content]]:block")}><SectionRequest.Provider value={request}>{children}</SectionRequest.Provider></div>
   </div></StudioDocumento></LocalModuleContext.Provider>;
 }
 

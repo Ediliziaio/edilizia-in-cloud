@@ -41,7 +41,10 @@ describe("Accumulo: modello FV originale completo", () => {
     const html = renderFvPdfHtml(d);
     expect(html).not.toContain("class=\"sankey");
     expect(html).not.toContain("La tua casa,<br/>con i pannelli.");
-    expect(getFvPdfRenderedPagesCount(d)).toBe(getFvPdfRenderedPagesCount(buildFvPreviewBase(seed())));
+    // L’ordine salvato riattiva esplicitamente documenti e diario.
+    expect(html).toContain('data-fv-section="diario"');
+    expect(html).toContain('data-fv-section="documenti"');
+    expect(getFvPdfRenderedPagesCount(d)).toBe(getFvPdfRenderedPagesCount(buildFvPreviewBase(seed())) + 2);
   });
   it("non stampa condizioni disattivate nel riepilogo", () => {
     const t = seed(); t.condizioni_legali_testo = "CONDIZIONI-DISATTIVATE-PRIVATE";
@@ -68,7 +71,7 @@ describe("Accumulo: modello FV originale completo", () => {
     d.costi.prezzo_vendita_iva_inclusa = 0;
     const html = renderFvPdfHtml(d);
     expect(html).toContain("/module-art/fotovoltaico-accumulo-cover.jpg");
-    expect(html).toContain("Più spazio alla tua<br");
+    expect(html).toContain("Batteria di accumulo<br");
     expect(html).not.toMatch(/NaN|Infinity/);
   });
   it("offre dieci varianti che sostituiscono solo il campo scelto", () => {

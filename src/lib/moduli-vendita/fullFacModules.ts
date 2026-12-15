@@ -124,7 +124,7 @@ export function createFullFacTemplate(base: FacBranding & { company_id: string }
     footer_text: "Esempio dimostrativo - non un'offerta", show_footer_version: false, show_footer_legal: false,
     default_iva_pct: 22, default_detrazione_pct: 0, default_validita_giorni: null,
     ...ereditaCondizioniModello(base),
-    pdf_ordine_capitoli: CAPITOLI_EDILI.map(p => ({ chiave: p.chiave, visibile: !["recensioni", "lavori", "foto"].includes(p.chiave) })),
+    pdf_ordine_capitoli: CAPITOLI_EDILI.map(p => ({ chiave: p.chiave, visibile: p.diSerie && !["recensioni", "lavori", "foto"].includes(p.chiave) })),
     pdf_pagine_libere: [], pdf_blocchi: blocks,
   };
 }

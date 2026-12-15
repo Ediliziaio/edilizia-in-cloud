@@ -6,7 +6,7 @@
 import type { TetEditorialContent } from "./fullTettiFactory";
 
 export const tinteggiaturaInternaContent: TetEditorialContent = {
-  title: "Pareti pulite.\nColore steso a regola d'arte.",
+  title: "Tinteggiatura di pareti\ne soffitti",
   subtitle: "Preparazione, mani di finitura e protezioni: cosa si tinteggia e cosa resta com'è, scritto prima di iniziare.",
   eyebrow: "TINTEGGIATURA INTERNA",
   cover: "/pdf-stock/ristrutturazione/risultato.jpg",
@@ -59,7 +59,7 @@ export const tinteggiaturaInternaContent: TetEditorialContent = {
     ["Le foto mostrano il colore che avrò?", "No, sono immagini illustrative. Il colore reale dipende dalla tinta scelta, dalla luce della stanza e dal fondo: si conferma su cartella o campione."],
   ],
   blocks: {
-    comeFunziona: { title: "Preparare, poi *stendere*.", intro: "Il colore dura se il fondo è pronto. La proposta distingue la preparazione dalla finitura, stanza per stanza.", photo: "/pdf-stock/ristrutturazione/risultato.jpg", items: [
+    comeFunziona: { title: "Preparare, poi *stendere*.", intro: "Una parete già uniforme richiede una preparazione diversa da una con crepe o vecchie macchie. Distingui il costo per preparare il fondo da quello per applicare il colore.", photo: "/pdf-stock/ristrutturazione/risultato.jpg", items: [
       ["Superfici comprese", "Pareti e soffitti indicati nel computo, in metri quadri."],
       ["Preparazione del fondo", "Stuccature, carteggiature e mano di fondo dove previste."],
       ["Finitura", "Tipo di pittura, numero di mani e resa concordati."],
@@ -101,7 +101,7 @@ export const tinteggiaturaInternaContent: TetEditorialContent = {
 };
 
 export const cartaDaParatiContent: TetEditorialContent = {
-  title: "La parete che cambia stanza.\nCarta posata a filo.",
+  title: "Posa della carta\nda parati",
   subtitle: "Preparazione del muro, allineamento del disegno e giunzioni curate: dove va la carta e cosa resta dipinto.",
   eyebrow: "CARTA DA PARATI",
   cover: "/pdf-stock/ristrutturazione/storia-consegna-chiavi.jpg",
@@ -154,7 +154,7 @@ export const cartaDaParatiContent: TetEditorialContent = {
     ["Le foto mostrano la carta che avrò?", "No, sono illustrative. Motivo, colore e finitura reali dipendono dalla carta scelta e vanno confermati su campione."],
   ],
   blocks: {
-    comeFunziona: { title: "Fondo liscio, *disegno allineato*.", intro: "La carta valorizza la parete solo se il muro sotto è pronto e le giunzioni sono curate.", photo: "/pdf-stock/ristrutturazione/cantiere-ordinato.jpg", items: [
+    comeFunziona: { title: "Fondo liscio, *disegno allineato*.", intro: "Se il disegno prosegue da un telo all’altro, per farlo combaciare può servire più materiale. Per questo la superficie da rivestire da sola non basta a stimare il numero di rotoli.", photo: "/pdf-stock/ristrutturazione/cantiere-ordinato.jpg", items: [
       ["Pareti comprese", "Quali pareti e quanti metri quadri, con lo sfrido del disegno."],
       ["Preparazione del fondo", "Rasatura, primer e sistemazione dei difetti dove previsti."],
       ["Carta e colla", "Tipo di carta, motivo e adesivo adatto al supporto."],
@@ -196,7 +196,7 @@ export const cartaDaParatiContent: TetEditorialContent = {
 };
 
 export const cartongessoContent: TetEditorialContent = {
-  title: "Nuove pareti in un giorno.\nPulite, dritte, isolate.",
+  title: "Nuove pareti\nin cartongesso",
   subtitle: "Pareti e contropareti a secco: struttura, isolante e lastre, con predisposizioni per luci e impianti definite prima.",
   eyebrow: "PARETI IN CARTONGESSO",
   cover: "/pdf-stock/ristrutturazione/cantiere.jpg",
@@ -249,7 +249,7 @@ export const cartongessoContent: TetEditorialContent = {
     ["Le foto mostrano il mio lavoro?", "No, sono illustrative. La parete reale dipende dalla stratigrafia e dagli impianti concordati nel computo."],
   ],
   blocks: {
-    comeFunziona: { title: "Struttura, isolante, *lastra*.", intro: "Una parete a secco è fatta a strati. La proposta dice quali, così sai cosa c'è dentro il muro.", photo: "/pdf-stock/ristrutturazione/cantiere.jpg", items: [
+    comeFunziona: { title: "Struttura, isolante, *lastra*.", intro: "A parità di superficie, una parete con una porta o con pensili da appendere richiede dettagli diversi. Indica dove prevedi aperture, arredi sospesi e passaggi degli impianti.", photo: "/pdf-stock/ristrutturazione/cantiere.jpg", items: [
       ["Orditura", "Struttura metallica dimensionata su altezza e carichi."],
       ["Impianti", "Passaggi e scatole predisposti prima della chiusura."],
       ["Isolante", "Lana minerale nell'intercapedine dove previsto."],
@@ -291,7 +291,7 @@ export const cartongessoContent: TetEditorialContent = {
 };
 
 export const controsoffittiContent: TetEditorialContent = {
-  title: "Il soffitto che nasconde.\nLuce, impianti, silenzio.",
+  title: "Controsoffitti e spazi\nper gli impianti",
   subtitle: "Controsoffitti e velette in cartongesso: cosa si abbassa, cosa si nasconde e dove va la luce, definiti prima.",
   eyebrow: "CONTROSOFFITTI E VELETTE",
   cover: "/pdf-stock/ristrutturazione/tecnica-casa-sezionata.jpg",
@@ -344,7 +344,7 @@ export const controsoffittiContent: TetEditorialContent = {
     ["Le foto mostrano il mio soffitto?", "No, sono illustrative. Il risultato dipende dalla quota, dalle luci e dalla stratigrafia concordate."],
   ],
   blocks: {
-    comeFunziona: { title: "Abbassare per *nascondere e illuminare*.", intro: "Un controsoffitto serve a qualcosa: nascondere impianti, portare luce, isolare. La proposta dice cosa fa il tuo.", photo: "/pdf-stock/ristrutturazione/tecnica-casa-sezionata.jpg", items: [
+    comeFunziona: { title: "Abbassare per *nascondere e illuminare*.", intro: "L’altezza finale dipende anche da ciò che passa sopra il soffitto. Confronta la posizione di luci, bocchette e punti di ispezione con il disegno della stanza.", photo: "/pdf-stock/ristrutturazione/tecnica-casa-sezionata.jpg", items: [
       ["Quota", "Di quanto si abbassa, sull'altezza reale della stanza."],
       ["Struttura", "Orditura appesa dimensionata per lastre e carichi."],
       ["Luce", "Faretti, strip e velette predisposti prima della chiusura."],
@@ -386,7 +386,7 @@ export const controsoffittiContent: TetEditorialContent = {
 };
 
 export const decorativiContent: TetEditorialContent = {
-  title: "La parete che si tocca.\nEffetti e materia.",
+  title: "Finiture decorative\nper interni",
   subtitle: "Stucco veneziano, microcemento e resine a parete: preparazione del fondo e campioni prima di stendere.",
   eyebrow: "FINITURE DECORATIVE",
   cover: "/pdf-stock/pavimenti/materiali.jpg",
@@ -439,7 +439,7 @@ export const decorativiContent: TetEditorialContent = {
     ["Le foto mostrano l'effetto che avrò?", "No, sono illustrative. Effetto e colore reali si vedono sul campione approvato per la tua parete."],
   ],
   blocks: {
-    comeFunziona: { title: "Fondo perfetto, *effetto a mano*.", intro: "Le finiture decorative sono sottili: valgono quanto il fondo sotto e la mano che le stende.", photo: "/pdf-stock/pavimenti/materiali.jpg", items: [
+    comeFunziona: { title: "Fondo perfetto, *effetto a mano*.", intro: "Luce e dimensione della parete cambiano la percezione di colore e trama. Se hai un campione di riferimento, osservalo nell’ambiente in cui verrà applicata la finitura.", photo: "/pdf-stock/pavimenti/materiali.jpg", items: [
       ["Superfici", "Quali pareti e quanti metri quadri."],
       ["Fondo", "Rasatura e primer specifici del ciclo scelto."],
       ["Effetto", "Tipo, colore e numero di strati, approvati su campione."],
@@ -481,7 +481,7 @@ export const decorativiContent: TetEditorialContent = {
 };
 
 export const umiditaMuffaContent: TetEditorialContent = {
-  title: "Prima la causa.\nPoi la parete sana.",
+  title: "Trattamento delle pareti\ninteressate da umidità",
   subtitle: "Umidità di risalita, condensa e muffa: si cerca l'origine, si risana il muro e si rifinisce, in quest'ordine.",
   eyebrow: "UMIDITÀ E MUFFA",
   cover: "/pdf-stock/ristrutturazione/controllo-planarita.jpg",
@@ -534,7 +534,7 @@ export const umiditaMuffaContent: TetEditorialContent = {
     ["Le foto mostrano il mio muro?", "No, sono illustrative. L'intervento reale dipende dalla diagnosi della tua parete."],
   ],
   blocks: {
-    comeFunziona: { title: "Prima la causa. *Poi il muro*.", intro: "L'umidità non si dipinge sopra. La proposta parte dall'origine e la affronta prima della finitura.", photo: "/pdf-stock/ristrutturazione/controllo-planarita.jpg", items: [
+    comeFunziona: { title: "Prima la causa. *Poi il muro*.", intro: "La macchia visibile indica dove si manifesta il problema. Per capire la proposta distingui la ricerca della causa, il trattamento previsto e la successiva finitura della parete.", photo: "/pdf-stock/ristrutturazione/controllo-planarita.jpg", items: [
       ["Diagnosi", "Origine ipotizzata: risalita, infiltrazione o condensa."],
       ["Rimozione", "Intonaco e pittura ammalorati da togliere."],
       ["Risanamento", "Trattamento del fondo e nuovo intonaco adatto."],
@@ -576,7 +576,7 @@ export const umiditaMuffaContent: TetEditorialContent = {
 };
 
 export const acusticaContent: TetEditorialContent = {
-  title: "Meno rumore.\nStanza per stanza.",
+  title: "Isolamento acustico\ndegli ambienti",
   subtitle: "Isolamento acustico di pareti e soffitti: prima si capisce che rumore è, poi si sceglie la stratigrafia.",
   eyebrow: "ISOLAMENTO ACUSTICO",
   cover: "/pdf-stock/ristrutturazione/tecnica-riscaldamento-pavimento.jpg",
@@ -629,7 +629,7 @@ export const acusticaContent: TetEditorialContent = {
     ["Le foto mostrano il mio lavoro?", "No, sono illustrative. La stratigrafia reale dipende dal rumore e dallo spazio concordati."],
   ],
   blocks: {
-    comeFunziona: { title: "Capire il suono. *Poi fermarlo*.", intro: "Ogni rumore ha la sua via. La proposta parte dal tipo di rumore e sceglie la stratigrafia adatta.", photo: "/pdf-stock/ristrutturazione/cantiere.jpg", items: [
+    comeFunziona: { title: "Capire il suono. *Poi fermarlo*.", intro: "Le voci cambiano in base al rumore che vuoi ridurre. Indica in quale stanza lo senti, da dove sembra arrivare e in quali momenti è più evidente.", photo: "/pdf-stock/ristrutturazione/cantiere.jpg", items: [
       ["Tipo di rumore", "Aereo (voci, TV) o di calpestio (passi da sopra)."],
       ["Via del suono", "La superficie o il giunto da cui passa."],
       ["Stratigrafia", "Struttura disaccoppiata, isolante e lastre dimensionate."],

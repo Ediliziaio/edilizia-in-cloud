@@ -1,7 +1,7 @@
 import type { TetEditorialContent } from "./fullTettiFactory";
 
 export const zonaDocciaContent: TetEditorialContent = {
-  title: "La tua doccia, rinnovata.\nOgni dettaglio conta.",
+  title: "Rinnovo della\nzona doccia",
   subtitle: "Supporti, superfici e dotazioni della doccia esistente: un intervento definito sulle condizioni reali, con attenzione al bagno che rimane.",
   eyebrow: "RIFACIMENTO ZONA DOCCIA", cover: "/module-art/bagni-doccia-cover.jpg", closingPhoto: null,
   images: [
@@ -53,7 +53,7 @@ export const zonaDocciaContent: TetEditorialContent = {
     ["Che documenti e controlli sono previsti?", "La proposta descrive i riscontri concordati e i documenti pertinenti alle opere e ai prodotti installati. Le verifiche della zona rinnovata non attestano automaticamente tutto l'impianto esistente."],
   ],
   blocks: {
-    comeFunziona: { title: "Rinnovare la doccia. *Dalle basi alle finiture*.", intro: "La doccia è fatta di parti collegate: supporti, scarico, superfici e dotazioni. L'offerta chiarisce quali si rinnovano e quali rimangono, senza prescrivere una soluzione prima del rilievo.", photo: "/pdf-stock/bagni/installazione.jpg", items: [
+    comeFunziona: { title: "Rinnovare la doccia. *Dalle basi alle finiture*.", intro: "Per rinnovare la doccia puoi intervenire sul box, sul piatto o sull’intera zona. Controlla la misura del passaggio e lo spazio davanti all’ingresso quando l’anta è aperta.", photo: "/pdf-stock/bagni/installazione.jpg", items: [
       ["Smontaggi", "Individuare gli elementi e le superfici da rimuovere."],
       ["Supporti", "Valutare le condizioni emerse e le preparazioni necessarie."],
       ["Acqua e raccordi", "Definire scarico, collegamenti e protezioni delle parti interessate."],

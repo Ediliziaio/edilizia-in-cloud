@@ -39,6 +39,7 @@ export function createFullSerramentiTemplate(base: Partial<SrTemplatePdfRow>, id
   const enabled = new Set(["chi_siamo", "proposta", "come_funziona", "macro_dedicate", "linee_dedicate", "render", "articoli_dedicati", "allegato_tecnico", "investimento", "percorso", "protezione", "controlli", "documenti", "diario", "garanzie", "gallery_lavori", "recensioni", "faq", "cta", "condizioni"]);
   const template: Partial<SrTemplatePdfRow> = {
     ...seed,
+    pdf_cover_hero: "Persiane e scuri\nper ogni apertura",
     pdf_font_family: base.pdf_font_family || "helvetica",
     pdf_cover_image_url: "/module-art/serramenti-persiane-cover.jpg",
     pdf_cover_text_vertical: "bottom", pdf_cover_overlay_opacity: 75,
@@ -78,7 +79,7 @@ export function createFullSerramentiTemplate(base: Partial<SrTemplatePdfRow>, id
     render_disclaimer: "Le immagini generate con AI sono simulazioni illustrative. Non sostituiscono rilievo, schede prodotto, campioni e verifica tecnica. Misure, materiali e finiture definitive sono quelli confermati nell'offerta.",
     // Conditional pages stay supported, but no borrowed reviews or unrelated gallery.
     recensioni_attivo: true,
-    pdf_pages_order: SR_PDF_PAGES_META.map(p => ({ id: p.id, visible: p.obbligatoria || enabled.has(p.id) })),
+    pdf_pages_order: SR_PDF_PAGES_META.map(p => ({ id: p.id, visible: p.obbligatoria || (p.diSerie !== false && enabled.has(p.id)) })),
     pdf_blocchi: {
       ...seed.pdf_blocchi, modulo_edizione: 2, modulo_intervento: id, copertina_layout: "editoriale-v1",
       modulo_foto: [
@@ -87,7 +88,7 @@ export function createFullSerramentiTemplate(base: Partial<SrTemplatePdfRow>, id
         { url: "/module-art/serramenti-persiane-controlli.jpg", nome: "Tavola dei controlli · illustrativa" },
         { url: "/module-art/serramenti-persiane-protezione.jpg", nome: "Preparazione degli spazi · illustrativa" },
       ],
-      comeFunziona: block("Come scegliere le tue *persiane*", "Luce, apertura e durata dipendono da un insieme di scelte: non dal solo colore. Questi sono i dettagli da confrontare.", [
+      comeFunziona: block("Come scegliere le tue *persiane*", "La posizione delle ante aperte è importante quanto la misura della finestra. Davanzali, tubi e pareti vicine possono limitare il movimento e orientare la scelta delle cerniere.", [
         ["Materiale e finitura", "Legno, alluminio o altro materiale vengono identificati in scheda insieme al trattamento e al campione colore."],
         ["Lamelle o pannello", "Lamelle fisse, orientabili o scuri pieni cambiano il controllo della luce. La configurazione va specificata per vano."],
         ["Ante e apertura", "Numero di ante, verso e ingombri devono essere compatibili con facciata, davanzale e passaggi."],

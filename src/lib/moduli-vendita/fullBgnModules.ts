@@ -52,7 +52,7 @@ export function createFullBgnTemplate(base: BgnTemplatePdf, id: FullBgnModuleId)
     esigenze: items(c.needs), soluzione: items(c.solution), usp: items(c.usp), percorso: items(c.journey), garanzie: items(c.guarantees),
     cronoprogramma: c.schedule.map(([fase, descrizione]) => ({ fase, descrizione, durata: "Da concordare" })),
     faq: c.faq.map(([domanda, risposta]) => ({ domanda, risposta })),
-    pdf_ordine_capitoli: CAPITOLI_EDILI.map(p => ({ chiave: p.chiave, visibile: true })),
+    pdf_ordine_capitoli: CAPITOLI_EDILI.map(p => ({ chiave: p.chiave, visibile: p.diSerie })),
     pdf_blocchi: {
       ...blocks, modulo_edizione: 2, modulo_intervento: id,
       modulo_foto: [{ url: c.cover, nome: `${BGN_MODULE_TITLES[id]} · copertina illustrativa` }, ...c.images.map(i => ({ url: i.url, nome: `${i.name} · illustrativa` }))],

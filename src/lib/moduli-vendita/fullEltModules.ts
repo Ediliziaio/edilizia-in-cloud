@@ -13,6 +13,20 @@ export const ELT_MODULE_TITLES = Object.fromEntries(FULL_ELT_MODULES.map(id => [
 export const ELT_MODULE_COVERS = Object.fromEntries(FULL_ELT_MODULES.map(id => [id, ELT_EDITORIAL[id].cover])) as Record<FullEltModuleId, string>;
 export type FullEltTemplate = EleTemplatePdf & EleCoverFields & { pdf_blocchi: Record<string, unknown> };
 
+const introduzioni: Record<FullEltModuleId, string> = {
+  "completo": "Parti dalla posizione di mobili ed elettrodomestici. Seguendo le stanze sulla pianta puoi capire dove servono prese e comandi e quali apparecchi richiedono una voce dedicata.",
+  "adeguamento": "Per leggere l’offerta, individua le parti dell’impianto su cui è previsto un intervento. Il quadro, le linee e i punti di utilizzo possono essere interessati in misura diversa.",
+  "punti": "Una placca può contenere più prese o comandi. Controlla quanti elementi comprende ogni punto.",
+  "quadro": "Il numero degli ambienti da solo dice poco sulla configurazione del quadro. Considera anche gli apparecchi presenti, i circuiti indicati e le eventuali predisposizioni per il futuro.",
+  "domotica": "Immagina cosa vorresti fare con un solo comando quando esci di casa. Questo esempio aiuta a distinguere i dispositivi da installare dalle attività per configurare gli scenari.",
+  "videocitofonia": "Segui il percorso di un visitatore dal cancello alla porta. Il numero di ingressi e le stanze da cui desideri rispondere determinano quante postazioni considerare.",
+  "ricarica": "La distanza tra il posto auto e il punto di alimentazione incide sul costo dei collegamenti. Per valutare la soluzione considera anche quanto tempo l’auto rimane parcheggiata.",
+  "antifurto": "Per confrontare le proposte, separa il costo iniziale delle apparecchiature da eventuali canoni e servizi successivi. Verifica quali funzioni richiedono un abbonamento.",
+  "illuminazione": "Il numero di punti luce dipende anche da come usi la stanza. Illuminare un tavolo da lavoro richiede scelte diverse dalla luce generale o da quella per un passaggio.",
+  "automazioni": "Considera quante volte al giorno utilizzi l’accesso e chi deve poterlo aprire. Nelle voci distingui il movimento automatico dai telecomandi e dagli altri sistemi di comando.",
+  "rete-dati": "Segna sulla pianta le postazioni di lavoro, i televisori e gli altri dispositivi da collegare. La distanza e i passaggi disponibili incidono sulle lunghezze dei cavi.",
+};
+
 export function createFullEltTemplate(base: EleTemplatePdf, id: FullEltModuleId): FullEltTemplate {
   const c = ELT_EDITORIAL[id];
   const protection = "/pdf-stock/comune/protezione-ambienti.jpg";
@@ -63,11 +77,11 @@ export function createFullEltTemplate(base: EleTemplatePdf, id: FullEltModuleId)
     garanzie: items([["Componenti identificati", "Modelli e caratteristiche devono corrispondere alla fornitura descritta; condizioni dei produttori da conservare."], ["Opere delimitate", c.checks[0][1]], ["Verifiche documentate", c.checks[2][1]], ["Assistenza concordata", "Referente e modalità di segnalazione vengono consegnati con i documenti. Manutenzioni e servizi successivi richiedono un accordo specifico."]]),
     faq: c.faq.map(([domanda, risposta]) => ({ domanda, risposta })),
     testimonianze: [], gallery_lavori: [], finanziamento_promo: null, pdf_pagine_libere: [],
-    pdf_ordine_capitoli: CAPITOLI_EDILI.map(p => ({ chiave: p.chiave, visibile: p.chiave !== "recensioni" })),
+    pdf_ordine_capitoli: CAPITOLI_EDILI.map(p => ({ chiave: p.chiave, visibile: p.diSerie && p.chiave !== "recensioni" })),
     pdf_blocchi: {
       modulo_edizione: 1, modulo_intervento: id,
       modulo_foto: [...new Set([c.cover, c.detail, c.context, protection, checks, documents, diary, ...Object.values(pages)])].map(url => ({ url, nome: `${url.split("/").pop()!.replace(/\.jpg$/, "").replaceAll("-", " ")} · illustrativa` })),
-      comeFunziona: block("Le scelte. *Prima dei collegamenti*.", c.subtitle, c.specs, c.detail),
+      comeFunziona: block("Le scelte. *Prima dei collegamenti*.", introduzioni[id], c.specs, c.detail),
       compreso: block("La fornitura. *Con confini precisi*.", c.scope,
         c.rows.map(([cap, text]) => [cap, text.replaceAll("dimostrativa", "concordata").replaceAll("dimostrativo", "concordato")] as const), c.context,
         [["Opere non elencate", c.scope], ["Servizi successivi", "Abbonamenti, manutenzione e assistenza continuativa non sono compresi salvo voce esplicita."]]),

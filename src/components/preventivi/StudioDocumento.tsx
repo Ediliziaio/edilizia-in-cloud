@@ -5,7 +5,8 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { Maximize2, Minimize2, Columns2 } from "lucide-react";
+import { StudioWriting } from "@/components/ui/studioWriting";
+import { Maximize2, Minimize2, Columns2, PanelLeft } from "lucide-react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import "./studioDocumento.css";
 
@@ -13,19 +14,37 @@ export function StudioDocumento({
   children,
   titolo,
   azioni,
+  sidePreview,
 }: {
   children: ReactNode;
   titolo: string;
   azioni?: ReactNode;
+  sidePreview?: { open: boolean; toggle: () => void; onWideChange: (wide: boolean) => void };
 }) {
   const t = useT();
   const [wide, setWide] = useState(false);
-  const [width, setWidth] = useState(44);
+  const [pages, setPages] = useState(true);
+  const [width, setWidth] = useState(sidePreview ? 26 : 44);
+  const changeWide = (next: boolean) => {
+    setWide(next);
+    sidePreview?.onWideChange(next);
+  };
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!wide || !root.current) return;
     const container = root.current;
+    const returnFocus = trigger.current;
+    const toolbar = container.querySelector<HTMLElement>(".studio-tools");
+    const banner = document.querySelector<HTMLElement>("[data-impersonation-banner]");
+    const measure = () => {
+      container.style.setProperty("--banner-height", (banner?.offsetHeight ?? 0) + "px");
+      container.style.setProperty("--tools-height", (toolbar?.offsetHeight ?? 0) + "px");
+    };
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    if (toolbar) observer?.observe(toolbar);
+    if (banner) observer?.observe(banner);
     const siblings: HTMLElement[] = [];
     // Lascia disponibili i dialoghi e i menu che Radix monta sul body.
     for (
@@ -43,11 +62,12 @@ export function StudioDocumento({
     document.body.style.overflow = "hidden";
     container.scrollTop = 0;
     return () => {
+      observer?.disconnect();
       siblings.forEach((node) => {
         node.inert = false;
       });
       document.body.style.overflow = overflow;
-      trigger.current?.focus({ preventScroll: true });
+      returnFocus?.focus({ preventScroll: true });
     };
   }, [wide]);
   return (
@@ -55,6 +75,8 @@ export function StudioDocumento({
       ref={root}
       className="studio-doc"
       data-wide={wide}
+      data-pages={sidePreview && pages}
+      data-side-preview={sidePreview?.open}
       style={{ "--preview": width + "%" } as CSSProperties}
       onKeyDown={(e) => {
         if (
@@ -64,38 +86,55 @@ export function StudioDocumento({
           e.currentTarget.contains(e.target as Node)
         ) {
           e.preventDefault();
-          setWide(false);
+          changeWide(false);
         }
       }}
     >
       <div className="studio-tools">
+        {sidePreview && (
+          <button type="button" aria-pressed={pages} onClick={() => setPages(value => !value)}
+            className="hidden min-h-10 items-center gap-2 rounded-lg border px-3 text-xs font-medium hover:bg-slate-50 aria-pressed:bg-slate-100 lg:inline-flex">
+            <PanelLeft size={16} aria-hidden="true" /> {t("Pagine")}
+          </button>
+        )}
         <strong className="mr-auto truncate text-sm">{titolo}</strong>
         {azioni}
-        <label className="hidden items-center gap-2 text-xs lg:flex">
-          <Columns2 size={15} />
+        {sidePreview && (
+          <button
+            type="button"
+            className="hidden min-h-10 items-center gap-2 rounded-lg border px-3 text-xs font-medium hover:bg-slate-50 aria-pressed:border-teal-600 aria-pressed:bg-teal-50 aria-pressed:text-teal-900 lg:inline-flex"
+            aria-pressed={sidePreview.open}
+            onClick={sidePreview.toggle}
+          >
+            <Columns2 size={16} aria-hidden="true" />
+            {sidePreview.open ? t("Nascondi il PDF affiancato") : t("Mostra il PDF affiancato")}
+          </button>
+        )}
+        {(!sidePreview || sidePreview.open) && <label className="hidden items-center gap-2 text-xs lg:flex">
+          {!sidePreview && <Columns2 size={15} />}
           {t("Spazio PDF")}
           <input
             className="w-24 accent-teal-700"
             type="range"
-            min={34}
-            max={55}
+            min={sidePreview ? 24 : 34}
+            max={sidePreview ? 40 : 55}
             value={width}
             onChange={(e) => setWidth(+e.target.value)}
           />
           <span className="w-8 tabular-nums">{width}%</span>
-        </label>
+        </label>}
         <button
           className="inline-flex min-h-10 items-center gap-2 rounded-lg border bg-white px-3 text-xs font-medium hover:bg-slate-50"
           type="button"
           ref={trigger}
           aria-pressed={wide}
-          onClick={() => setWide(!wide)}
+          onClick={() => changeWide(!wide)}
         >
           {wide ? <Minimize2 size={15} /> : <Maximize2 size={15} />}{" "}
           {wide ? t("Esci dallo studio") : t("Schermo intero")}
         </button>
       </div>
-      {children}
+      <StudioWriting.Provider value={!!sidePreview}>{children}</StudioWriting.Provider>
     </div>
   );
 }

@@ -86,9 +86,9 @@ export const TETTI_TEMPLATE_MODULES = [
     quantities: [1, 6, 20, 1], prices: [450, 120, 22, 250], units: ["corpo", "cad", "ml", "corpo"],
   },
   {
-    id: "lucernari", title: "Lucernari e finestre da tetto", subtitle: "Luce dall'alto con raccordi a tenuta, senza infiltrazioni.",
+    id: "lucernari", title: "Lucernari e finestre da tetto", subtitle: "Dimensioni, apertura e raccordi con la copertura.",
     summary: "Apertura del manto, posa, raccordi impermeabili e finiture interne.",
-    needs: ["Portare luce dove una finestra a parete non arriva", "Aprire il manto senza infiltrazioni", "Scegliere apertura e oscuramento"],
+    needs: ["Portare luce dove una finestra a parete non arriva", "Raccordare il lucernario al manto di copertura", "Scegliere apertura e oscuramento"],
     works: ["Apertura del manto nei punti previsti", "Fornitura e posa delle finestre da tetto", "Raccordi impermeabili e scossaline", "Finitura degli sguinci interni"],
     excluded: "Le modifiche strutturali dell'orditura, le autorizzazioni e le opere non elencate richiedono voci separate.",
     check: "Tenuta delle scossaline, funzionamento di apertura e oscuranti, finitura degli sguinci.",
@@ -127,7 +127,7 @@ export function createTettiModuleTemplate(base: TetTemplatePdf, id: TettiTemplat
     pdf_pagine_libere: [],
     pdf_ordine_capitoli: CAPITOLI_EDILI.map(c => ({ chiave: c.chiave, visibile:
       ["apertura", "chiSiamo", "progetto", "percorso", "piano", "compreso", "investimento", "garanzie", "tempi", "domande"].includes(c.chiave)
-      || (id === "rifacimento" && ["comeFunziona", "protezione", "controlli", "documenti"].includes(c.chiave)),
+      || (id === "rifacimento" && ["comeFunziona", "protezione", "controlli"].includes(c.chiave)),
     })),
     pdf_blocchi: {
       // The area fallback includes insulation/full-refit photographs: do not imply

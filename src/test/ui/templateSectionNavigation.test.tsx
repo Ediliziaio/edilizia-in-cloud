@@ -8,6 +8,21 @@ import { PAGINE_EDITOR } from "@/components/preventivi/pagineEditor";
 afterEach(cleanup);
 
 describe("navigazione comune dei modelli", () => {
+  it("filtra le sezioni anche senza accenti e ripristina la lista con Esc", () => {
+    const select = vi.fn();
+    render(<TemplateSectionNavigation groups={[{ label: "Pagine", items: [
+      { id: "cover", label: "Copertina", emoji: "" },
+      { id: "quality", label: "Controlli di qualità", emoji: "" },
+    ] }]} activeSection="cover" onSelect={select} />);
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "QUALITA" } });
+    expect(screen.queryByText("Copertina")).toBeNull();
+    fireEvent.click(screen.getByText("Controlli di qualità"));
+    expect(select).toHaveBeenCalledWith("quality");
+    fireEvent.keyDown(search, { key: "Escape" });
+    expect(screen.getByText("Copertina")).toBeInTheDocument();
+  });
+
   it("ordina solo il menu delle pagine, preservando dati, gruppi tecnici e sezioni sconosciute", () => {
     const items = [{ id: "page_documenti" }, { id: "page_come_funziona" }, { id: "page_cover" }, { id: "page_percorso" }, { id: "custom_a" }, { id: "custom_b" }];
     expect(orderTemplateNavigationItems(items).map(item => item.id)).toEqual(["page_cover", "page_percorso", "page_come_funziona", "page_documenti", "custom_a", "custom_b"]);

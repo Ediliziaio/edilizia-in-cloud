@@ -690,8 +690,8 @@ export const SR_GARANZIE_DEFAULT: SrGaranzia[] = [
   },
   {
     icona: "clock",
-    titolo: "Tempi condivisi e tracciabili",
-    descrizione: "Produzione, consegna e posa si fissano in anticipo; se qualcosa cambia, te lo diciamo subito.",
+    titolo: "Date di produzione e posa",
+    descrizione: "Le date dipendono dalle misure definitive, dalle finiture e dalla disponibilità dei prodotti.",
   },
   {
     icona: "drop",
@@ -701,12 +701,12 @@ export const SR_GARANZIE_DEFAULT: SrGaranzia[] = [
   {
     icona: "refresh",
     titolo: "Assistenza dopo la posa",
-    descrizione: "Dopo il montaggio restiamo disponibili per regolazioni, chiarimenti e supporto sulle prime settimane di utilizzo.",
+    descrizione: "Per una regolazione dopo la posa, indica quale apertura presenta il problema. Verifica le condizioni del servizio.",
   },
   {
     icona: "award",
-    titolo: "Documenti finali ordinati",
-    descrizione: "A fine lavoro consegniamo la documentazione utile: dati prodotto, indicazioni di manutenzione e riferimenti per eventuali pratiche.",
+    titolo: "Documenti da conservare",
+    descrizione: "Conserva l’offerta, le schede dei prodotti e le istruzioni ricevute per la manutenzione.",
   },
 ];
 
@@ -747,7 +747,7 @@ export const SR_FAQ_DEFAULT: SrFaq[] = [
     risposta: "Il prezzo può cambiare solo se dal rilievo emergono misure, lavorazioni o vincoli non visibili prima. In quel caso lo segnaliamo prima della conferma definitiva.",
   },
   {
-    domanda: "Quando vengono ordinate le misure definitive?",
+    domanda: "Quando si prendono le misure definitive?",
     risposta: "Le misure definitive vengono prese prima dell'ordine al fornitore o della produzione. È il passaggio che serve per evitare adattamenti improvvisati in posa.",
   },
   {
@@ -764,7 +764,7 @@ export const SR_FAQ_DEFAULT: SrFaq[] = [
   },
   {
     domanda: "Come avviene il pagamento?",
-    risposta: "Lo schema viene indicato nel preventivo: acconto alla conferma, eventuali passaggi intermedi e saldo secondo consegna, avanzamento o posa. Se previsto, possiamo includere anche una simulazione di finanziamento.",
+    risposta: "Verifica importi e scadenze nelle condizioni di pagamento. Se è previsto un acconto, controlla quando va versato.",
   },
 ];
 
@@ -916,14 +916,14 @@ export const SR_PDF_PAGES_META: SrPdfPageMeta[] = [
   {
     id: "documenti",
     label: "Documenti consegnati",
-    descrizione: "Il fascicolo che il cliente riceve a fine lavori.",
-    obbligatoria: false,
+    descrizione: "I documenti previsti per questo intervento.",
+    obbligatoria: false, diSerie: false,
   },
   {
     id: "diario",
     label: "Diario fotografico",
     descrizione: "Le foto della posa, anche dei punti che poi restano coperti.",
-    obbligatoria: false,
+    obbligatoria: false, diSerie: false,
   },
   {
     id: "garanzie",

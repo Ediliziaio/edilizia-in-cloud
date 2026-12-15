@@ -1,6 +1,7 @@
 import { viste } from "@/lib/moduli-vendita/visteOfferta";
 import { VistaSettore } from "./VistaSettore";
 import { PosizioneCopertina } from "../computo/PosizioneCopertina";
+import { StudioWriting } from "@/components/ui/studioWriting";
 import { RichTextEditorSafe } from "@/components/ui/rich-text-editor-safe";
 import DOMPurify from "dompurify";
 import { useRef, useState } from "react";
@@ -592,22 +593,27 @@ export function PagineStudio<T extends object>({
                   )}
                 </p>
                 <div
-                  className="mx-auto min-h-[380px] max-w-[640px] space-y-5 border-t-8 bg-white p-6 shadow-sm sm:p-10"
+                  className="studio-paper mx-auto min-h-[380px] max-w-[760px] space-y-5 border-t-8 bg-white p-6 shadow-sm sm:p-10"
                   style={{ borderColor: color }}
                 >
                   {fields
                     .filter((f) => f[0] === pagina)
                     .map(([, k, label, max]) => (
-                      <label key={k} className="block text-xs text-slate-500">
-                        {t(label)}
+                      <div key={k} className="space-y-2 text-sm font-medium text-slate-700">
+                        <div className="flex justify-between gap-2">
+                          {t(label)}
+                          {!ricco(k) && <span className="text-xs font-normal tabular-nums text-slate-500">{String(valori[k] ?? "").length}/{max}</span>}
+                        </div>
                         {ricco(k) ? (
+                          <StudioWriting.Provider value>
                           <RichTextEditorSafe
                             value={String(v[k] ?? "")}
                             readOnly={disabled}
                             onChange={(html) => modifica({ [k]: html })}
                           />
+                          </StudioWriting.Provider>
                         ) : (
-                          <textarea
+                          <textarea aria-label={t(label)}
                             disabled={disabled}
                             maxLength={max}
                             rows={max > 500 ? 7 : 2}
@@ -631,7 +637,7 @@ export function PagineStudio<T extends object>({
                             onChange={(e) => modifica({ [k]: e.target.value })}
                           />
                         )}
-                      </label>
+                      </div>
                     ))}
                 </div>
               </div>

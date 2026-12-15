@@ -1,9 +1,10 @@
+import { caricaPdfJsBrowser } from "@/lib/pdfjsBrowser";
 /**
  * SerramentiLivePreviewPanel — Anteprima PDF LIVE persistente, a lato dell'editor.
  *
  * A differenza di SerramentiTemplatePreviewDialog (modale, genera all'apertura),
  * questo è un pannello SEMPRE visibile che si auto-aggiorna in modo DEBOUNCED
- * (~800ms) dopo ogni modifica al template: così l'utente vede il PDF vero
+ * (~350ms) dopo ogni modifica al template: così l'utente vede il PDF vero
  * (tutte le pagine, scrollabile) cambiare mentre lavora, senza lag di digitazione.
  *
  * Funzioni:
@@ -17,6 +18,7 @@
  * Pipeline: @react-pdf/renderer → blob → pdfjs → render pagina-per-pagina su
  * <canvas> (niente iframe → nessun blocco browser).
  */
+import { useSectionRequest } from "@/components/shared/livePreview/sectionRequest";
 import { generaPdfDocumento } from "@/lib/pdf/generaPdfDocumento";
 import { useEffect, useState, useRef, useMemo, type ReactElement } from "react";
 import type { DocumentProps } from "@react-pdf/renderer";
@@ -41,6 +43,7 @@ interface Props {
   companyIndirizzo?: string | null;
   /** Sezione attiva nell'editor → usata per l'auto-scroll alla pagina PDF. */
   activeSection?: string | null;
+  sectionExcluded?: boolean;
 }
 
 type Status = "idle" | "loading" | "ready" | "error";
@@ -58,16 +61,17 @@ export function SerramentiLivePreviewPanel({
   companyBrandColor,
   companyIndirizzo,
   activeSection,
+  sectionExcluded = false,
 }: Props) {
   const t = useT();
   const isMobile = useIsMobile();
   const [status, setStatus] = useState<Status>("idle");
   const [pageCount, setPageCount] = useState(0);
-  const [sectionNotice, setSectionNotice] = useState<{ section: string; text: string } | null>(null);
+  const [sectionNotice, setSectionNotice] = useState<{ section: string; text: string; missing?: boolean } | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [renderNonce, setRenderNonce] = useState(0);
-  const [canvasRevision, setCanvasRevision] = useState(0);
+  const sectionRequest = useSectionRequest();
   const [containerWidth, setContainerWidth] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [highlightedPage, setHighlightedPage] = useState<number | null>(null);
@@ -78,7 +82,9 @@ export function SerramentiLivePreviewPanel({
   const lastBlobUrlRef = useRef<string | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const genIdRef = useRef(0);
-  const renderedDocRef = useRef<unknown>(null);
+  const painted = useRef(new Set<number>());
+  const pending = useRef<(() => void) | null>(null);
+  const busy = useRef(false);
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const templateKey = useMemo(
@@ -87,29 +93,34 @@ export function SerramentiLivePreviewPanel({
   );
 
   const generate = async () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (busy.current) {
+      pending.current = () => void generate();
+      return;
+    }
+    busy.current = true;
     const myGen = ++genIdRef.current;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    setErrorMsg("");
     setStatus((s) => (s === "ready" ? s : "loading"));
     setIsRefreshing(true);
     try {
       const [{ SerramentoPDF }, React, pdfjsLib] = await Promise.all([
         import("@/components/serramenti/SerramentoPDF"),
         import("react"),
-        import("pdfjs-dist"),
+        caricaPdfJsBrowser(),
       ]);
-      const workerSrc = (await import(
-        "pdfjs-dist/build/pdf.worker.min.mjs?url"
-      )).default as string;
-      pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
 
       const enriched = await buildMockPdfData({
         template, moduleId, companyName, companyLogoUrl, companyLogoDarkUrl, companyBrandColor, companyIndirizzo,
       });
+      if (myGen !== genIdRef.current) return;
       // SerramentoPDF returns a Document; react-pdf's API only types the root props.
       const element = React.createElement(SerramentoPDF, enriched) as unknown as ReactElement<DocumentProps>;
       const blob = await Promise.race([
         generaPdfDocumento(element),
         new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error(
+          timer = setTimeout(() => reject(new Error(
             t("Generazione troppo lenta (timeout). Probabile causa: un'immagine del template (logo, foto o render) non si carica."),
           )), 45_000),
         ),
@@ -119,8 +130,12 @@ export function SerramentiLivePreviewPanel({
 
       const arrayBuffer = await blob.arrayBuffer();
       const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-      if (myGen !== genIdRef.current) return;
+      if (myGen !== genIdRef.current) {
+        void pdfDoc.destroy?.();
+        return;
+      }
 
+      void pdfDocRef.current?.destroy?.();
       if (lastBlobUrlRef.current) URL.revokeObjectURL(lastBlobUrlRef.current);
       lastBlobUrlRef.current = URL.createObjectURL(blob);
       pdfDocRef.current = pdfDoc;
@@ -133,15 +148,22 @@ export function SerramentiLivePreviewPanel({
       setErrorMsg(err instanceof Error ? err.message : t("Errore sconosciuto"));
       setStatus((s) => (s === "ready" ? s : "error"));
     } finally {
-      if (myGen === genIdRef.current) setIsRefreshing(false);
+      if (timer) clearTimeout(timer);
+      busy.current = false;
+      const next = pending.current;
+      pending.current = null;
+      if (next) next();
+      else if (myGen === genIdRef.current) setIsRefreshing(false);
     }
   };
 
   // Rigenerazione DEBOUNCED ad ogni cambio del template.
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => void generate(), 800);
+    debounceRef.current = setTimeout(() => void generate(), pdfDocRef.current ? 350 : 0);
     return () => {
+      genIdRef.current++;
+      pending.current = null;
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -159,79 +181,85 @@ export function SerramentiLivePreviewPanel({
     return () => observer.disconnect();
   }, [status]);
 
-  // Render delle pagine su canvas dopo ogni generazione riuscita o cambio zoom.
+  // Il documento Serramenti è A4. Riserviamo subito lo spazio di tutti i
+  // fogli: la posizione del capitolo non dipende dal rendering dei precedenti.
+  const scale = Math.min(1.6, Math.max(0.4, (containerWidth - 24) / 595.28)) * zoom;
   useEffect(() => {
-    if (status !== "ready" || !pdfDocRef.current) return;
+    painted.current.clear();
+  }, [renderNonce, scale]);
+
+  useEffect(() => {
     const pdfDoc = pdfDocRef.current;
     const container = containerRef.current;
-    if (!container || containerWidth <= 0) return;
-    renderedDocRef.current = null;
-
+    if (status !== "ready" || !pdfDoc || !container || containerWidth <= 0) return;
     let cancelled = false;
-    (async () => {
-      const A4_WIDTH_PT = 595;
-      const fitScale = Math.min(1.6, Math.max(0.4, (containerWidth - 24) / A4_WIDTH_PT));
-      const scale = fitScale * zoom;
-      for (let i = 1; i <= pageCount; i++) {
-        if (cancelled) return;
-        const canvas = container.querySelector<HTMLCanvasElement>(`canvas[data-page="${i}"]`);
-        if (!canvas) continue;
-        const page = await pdfDoc.getPage(i);
-        const viewport = page.getViewport({ scale });
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
-        // Larghezza display esplicita: consente lo scroll orizzontale quando zoom > adatta.
-        canvas.style.width = `${viewport.width}px`;
-        canvas.style.maxWidth = zoom <= 1 ? "100%" : "none";
-        const ctx = canvas.getContext("2d");
-        if (!ctx) continue;
-        await page.render({ canvasContext: ctx, viewport, canvas }).promise;
-      }
-      if (!cancelled) {
-        renderedDocRef.current = pdfDoc;
-        setCanvasRevision(n => n + 1);
-      }
-    })().catch((e) => console.error("[live-preview] errore render pagine:", e));
+    let task: { cancel?: () => void } | undefined;
+    const stale = () => cancelled || pdfDocRef.current !== pdfDoc;
 
-    return () => { cancelled = true; };
-  }, [renderNonce, status, pageCount, zoom, containerWidth]);
-
-  // Resolve metadata only after canvas sizes settle; no text or page-number guesses.
-  useEffect(() => {
-    if (status !== "ready" || !activeSection) return;
-    const container = containerRef.current;
-    const pdfDoc = pdfDocRef.current;
-    if (!container || !pdfDoc || containerWidth <= 0 || renderedDocRef.current !== pdfDoc) return;
-    const section = srEditorPreviewSection(activeSection);
-    if (!section) return;
-
-    let cancelled = false;
-    const scrollToPage = (pageNum: number) => {
-      const wrap = container.querySelector<HTMLElement>(`[data-page-wrap="${pageNum}"]`);
-      if (!wrap) return;
-      container.scrollTo({ top: Math.max(0, wrap.offsetTop - 8), behavior: "smooth" });
-      // Evidenzia brevemente la pagina.
-      setHighlightedPage(pageNum);
-      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
-      highlightTimerRef.current = setTimeout(() => setHighlightedPage(null), 1600);
+    const draw = async (n: number) => {
+      if (stale() || painted.current.has(n)) return;
+      const canvas = container.querySelector<HTMLCanvasElement>(`canvas[data-page="${n}"]`);
+      if (!canvas) return;
+      const page = await pdfDoc.getPage(n);
+      if (stale()) return;
+      // Un buffer separato evita lampi bianchi e render concorrenti sullo stesso canvas.
+      const viewport = page.getViewport({ scale: scale * Math.min(window.devicePixelRatio || 1, 2) });
+      const buffer = document.createElement("canvas");
+      buffer.width = Math.ceil(viewport.width);
+      buffer.height = Math.ceil(viewport.height);
+      const context = buffer.getContext("2d");
+      if (!context) return;
+      const render = page.render({ canvasContext: context, viewport, canvas: buffer });
+      task = render;
+      await render.promise;
+      if (stale()) return;
+      canvas.width = buffer.width;
+      canvas.height = buffer.height;
+      canvas.getContext("2d")?.drawImage(buffer, 0, 0);
+      painted.current.add(n);
     };
 
-    (async () => {
-      const page = await srPreviewPage(pdfDoc, section);
-      if (cancelled || pdfDocRef.current !== pdfDoc) return;
-      const present = page !== null && Number.isInteger(page) && page >= 1 && page <= pdfDoc.numPages;
-      setSectionNotice({ section: activeSection, text: present ? t("Sezione selezionata · pagina {n} di {totale}", { n: Number(page), totale: pdfDoc.numPages }) : t("Sezione non presente in questo PDF: vista mantenuta.") });
-      if (present) scrollToPage(page);
-    })().catch(() => {
-      if (!cancelled && pdfDocRef.current === pdfDoc) setSectionNotice({ section: activeSection, text: t("Posizione della sezione non disponibile: vista mantenuta.") });
+    void (async () => {
+      const section = !sectionExcluded && activeSection && srEditorPreviewSection(activeSection);
+      let target: number | null = null;
+      if (section && activeSection) {
+        try {
+          const page = await srPreviewPage(pdfDoc, section);
+          if (stale()) return;
+          if (page !== null && Number.isInteger(page) && page >= 1 && page <= pageCount) {
+            target = page;
+            const wrap = container.querySelector<HTMLElement>(`[data-page-wrap="${page}"]`);
+            if (wrap) container.scrollTo({ top: Math.max(0, wrap.offsetTop - 8), behavior: "smooth" });
+            setHighlightedPage(page);
+            if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+            highlightTimerRef.current = setTimeout(() => setHighlightedPage(null), 1600);
+            setSectionNotice({ section: activeSection, text: t("Sezione selezionata · pagina {n} di {totale}", { n: page, totale: pageCount }) });
+          } else {
+            setHighlightedPage(null);
+            setSectionNotice({ section: activeSection, missing: true, text: t("Sezione non presente in questo PDF: vista mantenuta.") });
+          }
+        } catch {
+          if (stale()) return;
+          setSectionNotice({ section: activeSection, missing: true, text: t("Posizione della sezione non disponibile: vista mantenuta.") });
+        }
+      }
+      if (target) await draw(target);
+      for (let n = 1; n <= pageCount && !stale(); n++) {
+        if (n !== target) await draw(n);
+      }
+    })().catch(error => {
+      if (!stale()) setErrorMsg(error instanceof Error ? error.message : t("Errore anteprima"));
     });
-
-    return () => { cancelled = true; };
-  }, [activeSection, canvasRevision, status, containerWidth]);
+    return () => {
+      cancelled = true;
+      task?.cancel?.();
+    };
+  }, [activeSection, sectionExcluded, sectionRequest, renderNonce, status, pageCount, scale, containerWidth, t]);
 
   // Cleanup allo smontaggio.
   useEffect(() => {
     return () => {
+      void pdfDocRef.current?.destroy?.();
       if (lastBlobUrlRef.current) URL.revokeObjectURL(lastBlobUrlRef.current);
       if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
     };
@@ -301,7 +329,17 @@ export function SerramentiLivePreviewPanel({
         </div>
       </div>
 
-      {status === "ready" && sectionNotice?.section === activeSection && <p role="status" className="shrink-0 border-b px-3 py-1 text-[10px] text-muted-foreground">{sectionNotice.text}</p>}
+      {status === "ready" && errorMsg && <p role="alert" className="shrink-0 bg-rose-50 px-3 py-2 text-xs text-rose-800">{t("Errore anteprima")} · {errorMsg}</p>}
+      {sectionExcluded ? (
+        <p role="status" className="shrink-0 border-b bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+          {t("Esclusa dal PDF nelle impostazioni. Puoi modificarla senza riattivarla.")}
+        </p>
+      ) : status === "ready" && sectionNotice?.section === activeSection && (
+        <p role="status" className={"shrink-0 border-b px-3 py-2 text-xs font-medium " +
+          (sectionNotice.missing ? "bg-amber-50 text-amber-900" : "bg-teal-50 text-teal-900")}>
+          {sectionNotice.text}
+        </p>
+      )}
       {/* Area scrollabile con le pagine */}
       <div className="flex-1 overflow-auto bg-muted/40 relative" ref={containerRef}>
         {status === "loading" && (
@@ -335,10 +373,10 @@ export function SerramentiLivePreviewPanel({
                 data-page-wrap={pageNum}
                 className={
                   "bg-white shadow-md rounded-sm mx-auto transition-shadow " +
-                  (highlightedPage === pageNum ? "ring-2 ring-orange-400 ring-offset-2 ring-offset-muted" : "")
+                  (!sectionExcluded && highlightedPage === pageNum ? "ring-2 ring-orange-400 ring-offset-2 ring-offset-muted" : "")
                 }
               >
-                <canvas data-page={pageNum} className="block h-auto" aria-label={t("Pagina {n} di {totale}", { n: pageNum, totale: pageCount })} />
+                <canvas data-page={pageNum} className="block" style={{ width: 595.28 * scale, height: 841.89 * scale, maxWidth: zoom <= 1 ? "100%" : "none" }} aria-label={t("Pagina {n} di {totale}", { n: pageNum, totale: pageCount })} />
               </div>
             ))}
             <p className="text-[10px] text-muted-foreground italic">
