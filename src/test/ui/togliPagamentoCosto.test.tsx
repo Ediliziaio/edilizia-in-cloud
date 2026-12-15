@@ -35,7 +35,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: fake.rpc } }
 vi.mock("@/hooks/useContiPrimaNota", () => ({ useContiPrimaNota: () => ({ data: [] as never[], isError: false, isFetching: false }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({
   canViewCosts: true, solaLettura: fake.readonly, canViewSubappaltatoriAmministrazione: false,
-  canViewTesoreria: false, canManagePayments: false, isAdmin: false,
+  canViewTesoreria: bank.read, canReconcileBankTransactions: bank.write, canManagePayments: false, isAdmin: false,
 }) }));
 
 const pagamento = (p: Partial<Movimento> = {}): Movimento => ({
@@ -122,5 +122,89 @@ describe("togliere un pagamento dal pannello della fattura", () => {
     await screen.findByText("Fattura SILTE");
     expect(screen.queryByRole("button", { name: "Togli" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Registra pagamento" })).toBeNull();
+  });
+});
+
+const bank = vi.hoisted(() => ({ read: false, write: false, rpc: vi.fn() }));
+vi.mock("@/lib/finance/bankWorkspace", async importOriginal => ({
+  ...await importOriginal<typeof import("@/lib/finance/bankWorkspace")>(),
+  bankRpc: bank.rpc,
+}));
+vi.mock("@/components/tesoreria/BankMovementDetail", () => ({
+  BankMovementDetail: ({ company, id, onClose }: { company: string; id: string; onClose: () => void }) =>
+    <button onClick={onClose}>Movimento {company} {id}</button>,
+}));
+
+describe("abbinamenti bancari dalla fattura", () => {
+  beforeEach(() => {
+    bank.read = true;
+    bank.write = true;
+    bank.rpc.mockReset();
+    fake.movimenti = ["2026-09-30","2026-11-02"].map((data, i) => pagamento({
+      id: "ric" + i, banca: "tx" + i, data, importo: 4350, versione: null, fonte: "banca",
+      riferimento: "RiBa " + i, non_annullabile: "Viene dalla tesoreria",
+    }));
+    bank.rpc.mockImplementation(async (name: string, args: { p_tx: string }) => {
+      if (name === "bank_movimento_dettaglio") return { id: args.p_tx, links: { financial: [
+        { id: "altra", amount: 4350, kind: "quota_fornitore", split: true },
+        { id: "ric" + args.p_tx.slice(-1), amount: 4350, kind: "quota_fornitore", split: true },
+      ] } };
+      return { tipo: "quota_fornitore" };
+    });
+  });
+  afterEach(() => { bank.read = false; bank.write = false; });
+
+  it("apre il movimento scelto e torna alla fattura senza scritture", async () => {
+    monta();
+    fireEvent.click((await screen.findAllByText("Apri movimento bancario"))[1]);
+    fireEvent.click(await screen.findByText("Movimento az tx1"));
+    expect(screen.getAllByText("Apri movimento bancario")).toHaveLength(2);
+    expect(bank.rpc).not.toHaveBeenCalled();
+  });
+
+  it("distingue due RiBa uguali, verifica e rimuove una sola quota anche con doppio clic", async () => {
+    monta();
+    fireEvent.click((await screen.findAllByText("Annulla abbinamento"))[1]);
+    await screen.findByText(/Questa quota tornerà/);
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("02/11/2026");
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("4.350,00");
+    expect(bank.rpc.mock.calls).toEqual([["bank_movimento_dettaglio", { p_company: "az", p_tx: "tx1" }]]);
+    const button = screen.getByText("Conferma scollegamento");
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(bank.rpc.mock.calls.slice(1)).toEqual([["scollega_riga_ripartita", { p_riconciliazione: "ric1" }]]);
+    await waitFor(() => expect(fake.rpc.mock.calls.filter(([n]) => n === "dettaglio_pagamento_costo").length).toBeGreaterThan(1));
+    expect(fake.rpc.mock.calls.some(([n]) => n === "pagamento_costo_annulla")).toBe(false);
+  });
+
+  it("spiega la prova bancaria e consente di rinunciare", async () => {
+    fake.movimenti[0].fonte = "prova";
+    bank.rpc.mockResolvedValueOnce({ id: "tx0", links: { financial: [
+      { id: "ric0", amount: 4350, kind: "pagamento", split: true, existing_payment: true },
+    ] } });
+    monta();
+    fireEvent.click((await screen.findAllByText("Annulla abbinamento"))[0]);
+    await screen.findByText(/rimossa la prova bancaria/);
+    fireEvent.click(screen.getByText("Annulla"));
+    expect(bank.rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([{id:"altra"}, {amount:100}, {split:false}, {unmatched_at:"2026-12-01"}])("blocca il collegamento cambiato %o", async change => {
+    bank.rpc.mockResolvedValueOnce({ id:"tx0", links:{financial:[
+      {id:"ric0", amount:4350, kind:"quota_fornitore", split:true, ...change},
+    ]}});
+    monta();
+    fireEvent.click((await screen.findAllByText("Annulla abbinamento"))[0]);
+    await screen.findByText(/Abbinamento cambiato/);
+    expect(screen.getByText("Conferma scollegamento")).toBeDisabled();
+    expect(bank.rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("in sola lettura consente solo di aprire il movimento", async () => {
+    fake.readonly = true;
+    monta();
+    expect(await screen.findAllByText("Apri movimento bancario")).toHaveLength(2);
+    expect(screen.queryByText("Annulla abbinamento")).toBeNull();
   });
 });
