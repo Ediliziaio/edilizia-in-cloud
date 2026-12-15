@@ -654,9 +654,9 @@ export default function SubappaltatoreDetail() {
     stato: 'ricevuto' as StatoSALSub,
   });
 
-  const bozzeSal=useRef(new Map<string,{dati:typeof salForm;richiesta:ReturnType<typeof crypto.randomUUID>}>());
+  const [bozzeSal,setBozzeSal]=useState(()=>new Map<string,{dati:typeof salForm;richiesta:ReturnType<typeof crypto.randomUUID>}>());
   const chiaveBozza=[user?.id,companyId,id,contratto?.id].join("/");
-  const bozzaSal=bozzeSal.current.get(chiaveBozza);
+  const bozzaSal=bozzeSal.get(chiaveBozza);
   // DURC: un AVVISO, non un blocco (Florin, 10/11/2026: «il DURC non deve bloccare i SAL»). Si vede
   // nella finestra del SAL e dopo il salvataggio; SAL e pagamenti si registrano comunque.
   const avvisoDurc = (): string | null => {
@@ -756,7 +756,7 @@ export default function SubappaltatoreDetail() {
 
     },
     onSuccess: () => {
-      bozzeSal.current.delete(chiaveBozza);
+      setBozzeSal(prev=>{const next=new Map(prev);next.delete(chiaveBozza);return next;});
       toast.success(t("SAL e relativa garanzia registrati"));
       if(apriPdfSal && contratto?.id===salDestinazione) {
         void supabase.from("sal_subappaltatori").select("*").eq("company_id",companyId).eq("contratto_id",contratto!.id)
@@ -895,7 +895,7 @@ export default function SubappaltatoreDetail() {
   const chiudiSal=async()=>{
     if(saveSalMutation.isPending)return;
     if((salForm.importo_lordo||salForm.note)&&!await confirm({title:t("Chiudere senza salvare?"),description:t("L’importo e le note di questo SAL andranno persi."),confirmLabel:t("Scarta modifiche")}))return;
-    bozzeSal.current.delete(chiaveBozza);
+    setBozzeSal(prev=>{const next=new Map(prev);next.delete(chiaveBozza);return next;});
     setSalDialog(false);
   };
   const chiudiDocumento=async()=>{
@@ -1583,7 +1583,7 @@ export default function SubappaltatoreDetail() {
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-xs">
                 <span className="min-w-0 flex-1 basis-48">{t("La bozza resta disponibile finché questa scheda della ditta rimane aperta.")}</span>
                 <Button variant="outline" size="sm" disabled={saveSalMutation.isPending || !contratto || contratto.id!==salDestinazione}
-                  onClick={()=>{bozzeSal.current.set(chiaveBozza,{dati:salForm,richiesta:salRichiestaId});setSalDialog(false);toast.success(t("Bozza mantenuta nella scheda"))}}>
+                  onClick={()=>{setBozzeSal(prev=>new Map(prev).set(chiaveBozza,{dati:salForm,richiesta:salRichiestaId}));setSalDialog(false);toast.success(t("Bozza mantenuta nella scheda"))}}>
                   {t("Tieni in bozza")}
                 </Button>
               </div>

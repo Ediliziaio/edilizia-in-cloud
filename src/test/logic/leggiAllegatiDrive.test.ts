@@ -67,7 +67,7 @@ it("dopo un timeout riduce la pagina e continua dall’ultimo allegato acquisito
 });
 
 it("legge 50.000 allegati per gruppi di commesse con al massimo quattro richieste attive",async()=>{
-  mock.rpc.mockReturnValue({abortSignal:async()=>({data:null,error:{message:"RPC assente",code:"PGRST202"}})});
+  mock.rpc.mockReturnValue({abortSignal:async()=>({data:null as null,error:{message:"RPC assente",code:"PGRST202"}})});
   let massimo=0,attive=0;
   const ordini=Array.from({length:250},(_,i)=>({id:String(i),order_code:"C"+i}));
   mock.from.mockImplementation((table:string)=>{
@@ -100,7 +100,7 @@ it("legge 50.000 allegati per gruppi di commesse con al massimo quattro richiest
 
 it("usa il cursore composto della RPC e restituisce anche l'ultima pagina",async()=>{
   const q={select:()=>q,eq:()=>q,is:()=>q,order:()=>q,limit:()=>q,
-    abortSignal:async()=>({data:[{id:"ordine",order_code:"C1"}],error:null})};
+    abortSignal:async()=>({data:[{id:"ordine",order_code:"C1"}],error:null as null})};
   mock.from.mockReturnValue(q);
   const rows=Array.from({length:501},(_,i)=>({...righe[0],id:String(i),order_id:"ordine"}));
   mock.rpc.mockReturnValueOnce(risposta(rows.slice(0,500))).mockReturnValueOnce(risposta(rows.slice(500)));

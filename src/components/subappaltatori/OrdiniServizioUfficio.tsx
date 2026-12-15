@@ -116,7 +116,7 @@ export function OrdiniServizioUfficio({ companyId, dittaId, cantieri=[], solaLet
           : elenco.length === 0 && !nuovo ? <p className="text-sm text-muted-foreground">{t("Nessun ordine di servizio o contestazione.")}</p>
           : (
             <div className="space-y-2">
-            {!!elenco.length&&<p className="rounded-lg bg-muted p-3 text-sm">{t("In attesa della ditta")} · {elenco.filter(os=>["inviato","letto","riaperto"].includes(os.stato)).length}　{t("Risposte da verificare")} · {elenco.filter(os=>os.stato==="risolto").length}　{t("Contestazioni")} · {elenco.filter(os=>os.tipo==="contestazione").length}</p>}
+            {!!elenco.length&&<p className="rounded-lg bg-muted p-3 text-sm">{t("In attesa della ditta")} · {elenco.filter(os=>["inviato","letto","riaperto"].includes(os.stato)).length}&emsp;{t("Risposte da verificare")} · {elenco.filter(os=>os.stato==="risolto").length}&emsp;{t("Contestazioni")} · {elenco.filter(os=>os.tipo==="contestazione").length}</p>}
             <ul className="divide-y text-sm">
               {elenco.map(os => {
                 const st = STATI_OS[os.stato];

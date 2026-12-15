@@ -1,3 +1,4 @@
+import { ruoliPerProfili } from "@/lib/auth/ruoliPerProfili";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -207,16 +208,7 @@ export function useCompanyDetail(id: string | undefined) {
       const profiles = [...primaryProfiles, ...(secondaryProfiles.data || [])];
       const accessRoles = new Map((accessesRes.data || []).map(a => [a.user_id, a.access_role]));
       const profileIds = profiles.map((p) => p.id);
-      let roles: { user_id: string; role: string }[] = [];
-      if (profileIds.length > 0) {
-        const { data: rolesData, error: rolesError } = await supabase
-          .from("user_roles")
-          .select("user_id, role")
-          .in("user_id", profileIds)
-          .range(0, pageTo);
-        if (rolesError) throw rolesError;
-        roles = rolesData || [];
-      }
+      const roles = await ruoliPerProfili(profileIds);
       const rolesByUser = new Map<string, Set<string>>();
       roles.forEach((row) => {
         const current = rolesByUser.get(row.user_id) ?? new Set<string>();

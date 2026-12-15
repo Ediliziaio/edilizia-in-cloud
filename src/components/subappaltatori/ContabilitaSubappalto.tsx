@@ -14,7 +14,6 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { TabellaCommessa } from "@/components/orders/TabellaCommessa";
 import { euroSub } from "@/lib/subappaltatori/lavoriMisure";
 import type {
   SALSubappaltatore,

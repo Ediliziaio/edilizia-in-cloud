@@ -23,7 +23,7 @@ vi.mock(
   () => ({
     useT: () => (s: string) => s,
     useLinguaCampo: () => ({ formati: { euro: (v: number) => v + " EUR" } }),
-    dateFnsCampo: () => undefined,
+    dateFnsCampo: (): undefined => undefined,
     intlCampo: () => "it-IT",
   }),
 );
@@ -99,7 +99,7 @@ it("l'app calcola i totali solo per i cantieri filtrati", async () => {
       importo: 30,
       maturato: 30,
       ritenute: 0,
-      sal: [],
+      sal: [] as never[],
     })),
   });
   monta(<SubContratti />);

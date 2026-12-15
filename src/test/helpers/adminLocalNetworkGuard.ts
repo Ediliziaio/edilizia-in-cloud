@@ -24,6 +24,8 @@ class NoNetworkWebSocket {
   constructor(url: string | URL) { deny(String(url)); }
 }
 Object.defineProperty(globalThis, "WebSocket", { value: NoNetworkWebSocket, configurable: true, writable: true });
-XMLHttpRequest.prototype.open = function (_method: string, url: string | URL) { deny(String(url)); };
+if (typeof XMLHttpRequest !== "undefined") {
+  XMLHttpRequest.prototype.open = function (_method: string, url: string | URL) { deny(String(url)); };
+}
 beforeEach(() => { attempted.length = 0; });
 afterEach(() => { expect(attempted, "Every server boundary must be simulated").toEqual([]); });

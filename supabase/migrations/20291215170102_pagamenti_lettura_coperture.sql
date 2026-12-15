@@ -8,7 +8,7 @@ begin
     from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='private' and p.prokind='f' and p.prosecdef
       and p.proname ~ '^commercial_raw_rpc_[0-9]+$'
-      and (md5(p.prosrc)='b9fd6230a2a818e0362856a07582f5a1' or strpos(p.prosrc,'-- coperture_elenco_1512')>0);
+      and (md5(replace(p.prosrc,'quelle senza si tolgono già dalla','quelle senza si tolgono gia dalla'))='b9fd6230a2a818e0362856a07582f5a1' or strpos(p.prosrc,'-- coperture_elenco_1512')>0);
   if strpos(ddl,'-- coperture_elenco_1512')>0 then return; end if;
   if not exists (select from pg_proc where oid='private.fornitore_residuo_rata(public.rate_fornitori)'::regprocedure
        and md5(prosrc)='6c37423733d7e0a2609f17f8c766175f') then

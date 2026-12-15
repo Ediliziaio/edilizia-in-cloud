@@ -57,7 +57,7 @@ vi.mock("@/integrations/supabase/client", () => {
     supabase: {
       auth: { resetPasswordForEmail: async (email:string) => {
         stato.chiamateAccessi.push({link:email});
-        return {error:null};
+        return {error:null as null};
       }},
       from: (tabella: string) => catena(tabella),
       functions: {
