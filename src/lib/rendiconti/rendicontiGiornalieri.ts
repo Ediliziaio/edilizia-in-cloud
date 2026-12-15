@@ -135,6 +135,7 @@ export interface VoceListinoCommittente {
   fonte: FonteRiga | string;
   tipo?: string | null;
   collegata: boolean;
+  maggiorazione_straordinario_pct?: number;
 }
 
 export interface DettaglioRendiconto {
@@ -471,8 +472,15 @@ export async function tariffaOreIniziale(orderId: string, data: string): Promise
   const perOperai = (v: { descrizione?: string }) => !/sub[ -]?appalt|ditta esterna|conto terzi|squadra esterna/i.test(v.descrizione ?? "");
   const ore = contratto.filter(v => v.tipo === "manodopera" && perOperai(v));
   if (ore.length) {
-    const v = ore[0];
-    if (ore.length !== 1 || !v.appalto_tariffa_id || !v.unita?.trim() || avvisoUnitaVoce("ora", v.unita) || v.prezzo == null || v.prezzo <= 0) return null;
+    // Più nominativi possono condividere la stessa voce. Non associare mai
+    // il nome del primo operaio alle ore di tutti gli altri.
+    const comuni = ore.filter(v => /^(ore (in )?economia operai|manodopera|ore operai)$/i.test(v.descrizione?.trim() ?? ""));
+    const v = ore.length === 1 ? ore[0] : comuni.length === 1 ? comuni[0] : null;
+    if (!v || (ore.length > 1 && (!v.tariffa_id || !ore.every(x =>
+      x.tariffa_id === v.tariffa_id && x.prezzo === v.prezzo && x.fonte === v.fonte &&
+      x.maggiorazione_straordinario_pct === v.maggiorazione_straordinario_pct &&
+      x.unita?.trim() && !avvisoUnitaVoce("ora", x.unita))))) return null;
+    if (!v.appalto_tariffa_id || !v.unita?.trim() || avvisoUnitaVoce("ora", v.unita) || v.prezzo == null || v.prezzo <= 0) return null;
     return { listino_voce_id: v.tariffa_id ?? null, appalto_tariffa_id: v.appalto_tariffa_id,
       unita: v.unita, prezzo: v.prezzo, fonte: v.fonte === "cantiere" ? "cantiere" : "committente" };
   }

@@ -44,6 +44,7 @@ class AggiornamentoParziale extends Error {}
 const VOCE_NUOVO_CONTO = "__nuovo_conto__";
 
 interface Uscita {
+  updated_at: string;
   conto_generale_id?: string | null;
   category: string | null;
   id: string; name: string; amount: number; vat_rate: number | null; documento_data: string | null; due_date: string; documento_riferimento: string | null;
@@ -99,7 +100,7 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
   const { data: uscite = [], isLoading: caricaUscite, isError: erroreUscite, refetch: rileggiUscite } = useQuery({
     queryKey: ["uscite-senza-fattura", companyId],
     queryFn: () => tutteLePagine<Uscita>((from, to) => db.from("company_costs")
-      .select("id, name, category, conto_generale_id, amount, vat_rate, documento_data, due_date, paid_date, documento_riferimento, mese_competenza, is_paid, notes, allocations, supplier_id, order_id, mezzo_id, suppliers(name), orders(order_code), mezzi(nome)")
+      .select("id, updated_at, name, category, conto_generale_id, amount, vat_rate, documento_data, due_date, paid_date, documento_riferimento, mese_competenza, is_paid, notes, allocations, supplier_id, order_id, mezzo_id, suppliers(name), orders(order_code), mezzi(nome)")
       .eq("company_id", companyId).eq("senza_fattura", true).is("annullato_il", null).order("due_date", { ascending: false }).order("id").range(from, to)),
   });
   const { data: scelte } = useQuery({
@@ -233,6 +234,26 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
   const [altriFiltri, setAltriFiltri] = useState(false);
   const filtriAltri = [filtri.fornitore, filtri.mezzo,filtri.anno, filtri.mese, filtri.origine, filtri.pagamento, filtri.ordine !== "data_desc" ? "x" : ""].filter(Boolean).length;
   // In blocco: a lotti da 100, sempre dentro l'azienda e solo uscite senza fattura.
+  type Ripristino = { id: string; versione: string; prima: Record<string, unknown> };
+  const [ultime, setUltime] = useState<Ripristino[]>([]);
+  const ripristina = useMutation({
+    mutationFn: async () => {
+      let n = 0;
+      for (const r of ultime) {
+        const { data, error } = await db.from("company_costs").update(r.prima).eq("company_id", companyId)
+          .eq("senza_fattura", true).eq("id", r.id).eq("updated_at", r.versione).is("annullato_il", null).select("id");
+        if (error) throw error;
+        n += data?.length ?? 0;
+      }
+      return n;
+    },
+    onSuccess: n => {
+      if (n === ultime.length) toast.success(t("Ultima assegnazione annullata"));
+      else toast.warning(t("Ripristinate {n} su {tot}. Verifica le uscite cambiate nel frattempo.", { n, tot: ultime.length }));
+    },
+    onError: () => toast.error(t("Ripristino incompleto. Verifica le uscite prima di riprovare.")),
+    onSettled: () => { setUltime([]); aggiornaCosti(); },
+  });
   const applicaInBlocco = useMutation({
     mutationFn: async ({ patch, ids: idsScelti }: { patch: Record<string, unknown>; ids?: string[] }) => {
       if (typeof patch.category === "string" && contiPiano !== null) {
@@ -240,17 +261,34 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
         if (!c) throw new Error(t("Nessun conto trovato."));
         patch = assegnaConto(c);
       }
+      if (ripristina.isPending) throw new Error(t("Attendi il ripristino in corso."));
       const ids = idsScelti ?? selezioneVisibile;
+      const prima = new Map(uscite.map(u => [u.id, u]));
+      const ripristini: Ripristino[] = [];
+      setUltime([]);
       let fatte = 0;
-      for (let i = 0; i < ids.length; i += 100) {
-        const { data, error } = await db.from("company_costs").update(patch).in("id", ids.slice(i, i + 100)).eq("company_id", companyId).eq("senza_fattura", true).select("id");
+      const passo = 30;
+      for (let i = 0; i < ids.length; i += passo) {
+        const lotto = ids.slice(i, i + passo);
+        let query = db.from("company_costs").update(patch).in("id", lotto).eq("company_id", companyId).eq("senza_fattura", true);
+        const condizioni = lotto.filter(id => prima.get(id)?.updated_at).map(id => "and(id.eq." + id + ",updated_at.eq." + prima.get(id)!.updated_at + ")");
+        if (!condizioni.length) continue;
+        query = query.is("annullato_il", null).or(condizioni.join(","));
+        const { data, error } = await query.select("id,updated_at");
         if (error) {
           if (!i) throw error;
           throw new AggiornamentoParziale(t("Uscite aggiornate {n} su {tot}. Controlla l’elenco prima di riprovare.", { n: fatte, tot: ids.length }));
         }
+        for (const r of data ?? []) {
+          const u = prima.get(r.id);
+          if (!u?.updated_at || !r.updated_at || r.updated_at === u.updated_at) continue;
+          ripristini.push({ id: u.id, versione: r.updated_at, prima: Object.fromEntries(
+            Object.keys(patch).map(k => [k, u[k as keyof Uscita] ?? null])) });
+        }
+        setUltime([...ripristini]);
         fatte += data?.length ?? 0;
       }
-      if (fatte === 0) throw new Error(t("Non hai i permessi per questa operazione. Chiedi al titolare dell'azienda di darti l'accesso."));
+      if (fatte === 0) throw new Error(t("Uscite cambiate o non modificabili. Rileggi prima di riprovare."));
       if (fatte !== ids.length) throw new AggiornamentoParziale(t("Uscite aggiornate {n} su {tot}. Controlla l’elenco prima di riprovare.", { n: fatte, tot: ids.length }));
       return fatte;
     },
@@ -356,6 +394,8 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
           </div>
         </div>
       )}
+      {puoModificare && ultime.length > 0 && <Button variant="outline" size="sm" disabled={applicaInBlocco.isPending || ripristina.isPending}
+        onClick={() => ripristina.mutate()}>{t("Annulla ultima assegnazione")} ({ultime.length})</Button>}
       {puoModificare && selezioneVisibile.length > 0 && (
         <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-md border border-primary/40 bg-primary/5 p-2 text-xs shadow-sm backdrop-blur" role="region" aria-label={t("Azioni sulle uscite selezionate")}>
           <strong>{t("{n} selezionate", { n: selezioneVisibile.length })}</strong>
@@ -392,6 +432,7 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
             {titoli.map((label, i) =>
               <span style={cella(i)} key={label} className={i === 5 ? "text-right" : ""}>{t(label)}</span>)}
           </div>
+          {puoModificare && <span className="w-16" />}
         </div>}
         {visibili.map((u) => (
           <div key={u.id} className="flex items-center gap-2 p-2 text-sm">
@@ -408,6 +449,8 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
               <span style={cella(5)} className="text-right font-medium tabular-nums">{formatCurrency(u.amount)}</span>
               <span style={cella(6)} className={`text-xs ${u.is_paid ? "text-emerald-600" : "text-amber-700"}`}>{u.is_paid ? t("Pagata") : t("Scadenza {data}", { data: formatDateShort(u.due_date) })}</span>
             </button>
+            {puoModificare && <button className="w-16 shrink-0 text-xs text-primary" type="button" aria-label={t("Modifica uscita")} aria-description={u.name}
+              onClick={() => apriModifica(uscite.find(r => r.id === u.id) ?? u)}>{t("Modifica")}</button>}
           </div>
         ))}
       </div>
@@ -434,6 +477,8 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
               </div>}
             </div>
           </DialogHeader>
+          {puoModificare && <a className="text-xs text-primary underline" target="_blank" rel="noopener noreferrer"
+            href={"/azienda/costi?tab=spese-fisse&costo=" + encodeURIComponent(costo.id)}>{t("Gestisci ricorrenza in Costi")}</a>}
           <DettaglioUscitaSenzaFattura key={costo.id} piano={contiPiano} statoPiano={statoPiano} costo={costo} companyId={companyId} puoModificare={puoModificare} conti={conti} opzioniCommesse={opzioniCommesse} nomiCommesse={nomiCommesse}
             mezzi={(scelte?.mezzi ?? []).map((x) => ({ value: x.id, label: x.targa ? `${x.nome} · ${x.targa}` : x.nome }))}
             onModifica={() => apriModifica(costo)} onElimina={() => setDaEliminare(costo)} onChiudi={() => setDettaglio(null)} aggiorna={aggiornaCosti}

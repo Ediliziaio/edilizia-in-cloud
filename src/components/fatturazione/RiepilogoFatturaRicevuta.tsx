@@ -283,6 +283,7 @@ function NavigazioneRiepilogo(props: PropsRiepilogo) {
   const [fatturaAttiva, setFatturaAttiva] = useState(props.fatturaId);
   const [mostraFornitore, setMostraFornitore] = useState(false);
   return <ContenutoRiepilogo key={`${props.companyId}-${fatturaAttiva}`} {...props} fatturaId={fatturaAttiva}
+    navigazione={fatturaAttiva === props.fatturaId ? props.navigazione : undefined}
     azioni={fatturaAttiva === props.fatturaId ? props.azioni : undefined}
     apriConfronto={fatturaAttiva === props.fatturaId ? props.apriConfronto : false}
     analisiDaAprire={fatturaAttiva === props.fatturaId ? props.analisiDaAprire : undefined}

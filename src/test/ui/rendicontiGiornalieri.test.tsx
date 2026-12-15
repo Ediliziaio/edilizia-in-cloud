@@ -501,3 +501,13 @@ it.each([32, 35])("distingue la tariffa degli operai a %i dalle cinque tariffe d
     expect(await tariffaOreIniziale("o", "2026-12-01")).toBeNull();
   }
 });
+
+it("quattordici nominativi e una tariffa comune, si ferma se un prezzo diverge", async () => {
+  const { tariffaOreIniziale } = await import("@/lib/rendiconti/rendicontiGiornalieri");
+  const voci = Array.from({ length: 15 }, (_, i) => ({ tipo: "manodopera", unita: "ora", tariffa_id: "ore",
+    appalto_tariffa_id: String(i), descrizione: i === 14 ? "Ore economia operai" : "Persona " + i, prezzo: 32, fonte: "committente" }));
+  m.rpc.mockResolvedValueOnce({ data: voci });
+  expect(await tariffaOreIniziale("o", "2026-12-01")).toMatchObject({ appalto_tariffa_id: "14", prezzo: 32 });
+  m.rpc.mockResolvedValueOnce({ data: [{ ...voci[0], prezzo: 33 }, ...voci.slice(1)] });
+  expect(await tariffaOreIniziale("o", "2026-12-01")).toBeNull();
+});

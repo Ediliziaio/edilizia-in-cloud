@@ -47,9 +47,11 @@ vi.mock("@/integrations/supabase/client", () => {
       const fine: Record<string, unknown> = {};
       let risultati = [{ id: "u1" }];
       fine.eq = () => fine;
+      fine.is = () => fine;
+      fine.or = () => fine;
       fine.in = (_: string, ids: string[]) => {
         stato.gruppi.push(ids);
-        if (stato.rispostaCompleta) risultati = ids.map(id => ({ id }));
+        if (stato.rispostaCompleta) risultati = ids.map(id => ({ id, updated_at: "2026-12-15T10:00:00Z" }));
         return fine;
       };
       fine.select = () => fine;
@@ -359,7 +361,7 @@ describe("Dettaglio di un'uscita senza fattura", () => {
 });
 
 describe("Elenco delle uscite senza fattura: filtri e azioni in blocco", () => {
-  const riga = (id: string, name: string, category: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({ id, name, category, amount: 10, vat_rate: 0, documento_data: "2026-12-10", due_date: "2026-12-10", is_paid: true, notes: null, allocations: null, supplier_id: null, order_id: null, mezzo_id: null, suppliers: null, orders: null, mezzi: null, ...extra });
+  const riga = (id: string, name: string, category: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({ id, updated_at: "2026-12-14T10:00:00Z", name, category, amount: 10, vat_rate: 0, documento_data: "2026-12-10", due_date: "2026-12-10", is_paid: true, notes: null, allocations: null, supplier_id: null, order_id: null, mezzo_id: null, suppliers: null, orders: null, mezzi: null, ...extra });
   const apriElenco = async () => {
     stato.uscite = [riga("a", "Bollo furgone", "tasse_imposte"), riga("b", "Commissioni bonifico", "altro"), riga("c", "Imposta di bollo", "altro")];
     render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><UsciteSenzaFattura companyId="c1" puoModificare /></QueryClientProvider></MemoryRouter>);
@@ -395,6 +397,15 @@ describe("Elenco delle uscite senza fattura: filtri e azioni in blocco", () => {
     fireEvent.click(await popup.findByLabelText("Seleziona tutte le uscite filtrate"));
     fireEvent.change(await popup.findByLabelText("Assegna conto di costo"), { target: { value: "spese_bancarie" } });
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("3 uscite aggiornate"));
+  });
+
+  it("annulla l’assegnazione solo per le righe aggiornate e ripristina le categorie originali", async () => {
+    stato.rispostaCompleta = true;
+    const popup = await apriElenco();
+    fireEvent.click(await popup.findByLabelText("Seleziona tutte le uscite filtrate"));
+    fireEvent.change(await popup.findByLabelText("Assegna conto di costo"), { target: { value: "spese_bancarie" } });
+    fireEvent.click(await popup.findByRole("button", { name: /Annulla ultima assegnazione/ }));
+    await waitFor(() => expect(stato.aggiornati.slice(1)).toEqual([{ category: "tasse_imposte" }, { category: "altro" }, { category: "altro" }]));
   });
 
   it("se il server aggiorna una sola uscita su tre avvisa e ricarica", async () => {
