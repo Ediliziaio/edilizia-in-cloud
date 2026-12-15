@@ -14,11 +14,13 @@ import { assertCommercialServiceSurface } from "../../../supabase/functions/_sha
 import {catalogoInterventi,preparaIntervento,chiaveModello,modelloSincronizzato} from "../../../supabase/functions/platform-mcp/modelliVendita.mjs";
 // @ts-expect-error Bundle JavaScript per Deno generato dal computo
 import { nomiComputi, righeComputo } from "../../../supabase/functions/platform-mcp/modelliVendita.mjs";
+// @ts-expect-error Regole del gestionale compilate per Deno da build-mcp-acquisti.mjs
+import * as regoleAcquisti from "../../../supabase/functions/platform-mcp/regoleAcquisti.mjs";
 const COMPANY = "10000000-0000-4000-8000-000000000001";
 const ACTOR = "20000000-0000-4000-8000-000000000002";
 const ENTITY = "30000000-0000-4000-8000-000000000003";
 const REQUEST = "40000000-0000-4000-8000-000000000004";
-const source = ["protocol.ts", "permessiStrumenti.ts", "lib.ts", "silvioTools.ts", "aziendaTools.ts", "operazioniTools.ts", "revisionePreventivo.ts", "originaleFirmato.ts", "lavori.ts", "pdfChat.ts", "emailPreventivo.ts", "commessaIntervento.ts", "modelliTools.ts", "platformTools.ts", "assistenzaTools.ts", "automazioniTools.ts", "crmAvanzatoTools.ts", "marketingVenditaTools.ts", "index.ts"].map(file =>
+const source = ["protocol.ts", "permessiStrumenti.ts", "lib.ts", "silvioTools.ts", "aziendaTools.ts", "acquisti.ts", "operazioniTools.ts", "revisionePreventivo.ts", "originaleFirmato.ts", "lavori.ts", "pdfChat.ts", "emailPreventivo.ts", "commessaIntervento.ts", "modelliTools.ts", "platformTools.ts", "assistenzaTools.ts", "automazioniTools.ts", "crmAvanzatoTools.ts", "marketingVenditaTools.ts", "index.ts"].map(file =>
   readFileSync(resolve("supabase/functions/platform-mcp", file), "utf8")
     .replace(/^import\s[\s\S]*?from\s+["'][^"']+["'];\s*/gm, "")
     .replace(/\bexport\s+/g, "")
@@ -73,12 +75,15 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
       return query;
     },
     rpc(name:string,args:Record<string,any>) {
+      if(name==="acquisti_materiali_da_ordinare") return admin.from("validati").eq("company_id",args.p_company);
       if(name==="resolve_company_feature") return {maybeSingle:async()=>({data:{access_level:"enabled"},error:null})};
       return admin.risultatoRpc(name,args);
     },
     async risultatoRpc(name: string, args: Record<string, any>): Promise<{ data: any; error: { message: string } | null }> {
       calls.push({ name, args });
       if (name === "puo_approvare_post_social") return {data:!!rows.approvatori?.length,error:null};
+      if(name==="crea_oda_materiali_atomica") return {data:{poId:REQUEST},error:null};
+      if(name==="ddt_conferma_consegna") return {data:{righe:1,gia_registrata:false},error:null};
       if (name === "modulo_contratto") return {data:rows.contratto?.[0],error:null};
       if (name === "converti_modulo_commessa_atomic") {
         const anteprima=rows.anteprima[0];
@@ -121,7 +126,7 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
   let handler: (request: Request) => Promise<Response>;
   runInNewContext(compiled, {
     Deno: { env: { get: (key: string) => key === "SUPABASE_URL" ? "https://example.test" : "offline-only" }, serve: (h: typeof handler) => { handler = h; } },
-    nomiComputi,righeComputo,catalogoInterventi,preparaIntervento,chiaveModello,modelloSincronizzato,
+    ...regoleAcquisti,nomiComputi,righeComputo,catalogoInterventi,preparaIntervento,chiaveModello,modelloSincronizzato,
     createClient: () => admin, getCorsHeaders: () => ({}),
     sendEmailUnified: () => { throw new Error("Real sending is forbidden in this test"); },
     changeCompanyPlan: () => { throw new Error("Plan changes are forbidden in this test"); },
@@ -553,6 +558,102 @@ describe("Assistenti personali e modelli", () => {
   });
   const versione="2026-12-15T10:00:00Z";
   const scrittura={request_id:REQUEST,confirmed:true};
+  const accessoAcquisti={can_view_orders:true,can_edit_orders:true,can_manage_purchasing:true,can_view_costs:true,can_view_warehouse:true,can_edit_warehouse:true};
+  it("limita il profilo acquisti alla proiezione della RPC sulle commesse visibili",async()=>{
+    const s=server({staff:{can_manage_purchasing:true,only_assigned:true}});
+    s.rows.validati=[{company_id:COMPANY,id:ACTOR,order_id:ENTITY,commessa:"C-5",name:"Materiale",quantity:8,purchase_price:123,description:"privato"},
+      {company_id:REQUEST,id:ENTITY,order_id:ENTITY,name:"altra azienda",quantity:10}];
+    const r=(await s.call("materiali_validati_acquisti",{commessa_id:ENTITY})).body.result;
+    expect(JSON.parse(r.content[0].text).materiali).toEqual([{codice_commessa:"C-5",commessa_id:ENTITY,materiale_id:ACTOR,nome:"Materiale",quantita_prevista:8}]);
+    expect(s.queries.some(q=>q.table==="order_items")).toBe(false);
+    const visibili=await elenco(s);
+    expect(visibili).not.toContain("crea_bozza_ordine_materiali");
+    expect(visibili).not.toContain("fabbisogno_acquisti_commessa");
+    s.rows.staff_permissions[0].can_manage_purchasing=false;
+    expect(await elenco(s)).not.toContain("materiali_validati_acquisti");
+  });
+  it("sottrae le coperture e salva una sola bozza per il fornitore verificato",async()=>{
+    const s=server({staff:accessoAcquisti});
+    s.rows.validati=[{id:ACTOR,company_id:COMPANY,order_id:ENTITY}];
+    s.rows.order_items=[{id:ACTOR,"orders.company_id":COMPANY,order_id:ENTITY,name:"Canalina",supplier_id:REQUEST,quantity:12,purchase_price:4,vat_rate:22,unita_misura:"m",stock_item_id:ENTITY,warehouse_supply_quantity:2}];
+    s.rows.suppliers=[{id:REQUEST,company_id:COMPANY,name:"Fornitore"}];
+    s.rows.purchase_order_items=["bozza","inviato","annullato"].map(status=>({company_id:COMPANY,"purchase_orders.company_id":COMPANY,order_item_id:ACTOR,quantity:3,quantity_received:status==="inviato"?1:0,unit_of_measure:"m",purchase_orders:{status,id:status}}));
+    const leggi=async()=>JSON.parse((await s.call("fabbisogno_acquisti_commessa",{commessa_id:ENTITY})).body.result.content[0].text);
+    const piano=await leggi();
+    expect(piano.materiali[0]).toMatchObject({residuo:4,da_scorta:2,in_bozza:3,emessi:3,ricevuti:1,ordinabile:true});
+    const r={materiale_id:ACTOR,quantita:2.5};
+    const args={commessa_id:ENTITY,fornitore_id:REQUEST,revisione:piano.revisione,righe:[r],...scrittura};
+    const crea=async(a:unknown)=>(await s.call("crea_bozza_ordine_materiali",a)).body.result;
+    for(const delta of [{fornitore_id:ACTOR},{righe:[r,r]},{righe:[{...r,quantita:5}]}]){
+      expect((await crea({...args,...delta,request_id:webcrypto.randomUUID()})).isError).toBe(true);
+    }
+    s.rows.order_items[0].purchase_price=5;
+    expect((await crea({...args,request_id:ENTITY})).isError).toBe(true);
+    s.rows.order_items[0].purchase_price=4;
+    const esito=await crea(args);
+    expect(JSON.parse(esito.content[0].text)).toMatchObject({ordine_id:REQUEST,inviato:false,stato:"bozza"});
+    expect(await crea(args)).toEqual(esito);
+    const ordini=s.calls.filter(c=>c.name==="crea_oda_materiali_atomica");
+    expect(ordini).toHaveLength(1);
+    expect(ordini[0].args.p_righe).toMatchObject([{quantity:2.5,unit_price:4,order_item_id:ACTOR}]);
+    s.rows.purchase_orders=[{order_id:ENTITY,company_id:COMPANY,supplier_id:REQUEST,status:"bozza",purchase_order_items:[]}];
+    expect((await leggi()).materiali[0].ordinabile).toBe(false);
+    s.rows.staff_permissions[0].can_view_costs=false;
+    expect((await crea(args)).isError).toBe(true);
+  });
+  function arrivoProva(){
+    const s=server({staff:accessoAcquisti});
+    s.rows.ddt_ricezione=[{id:ENTITY,company_id:COMPANY,numero_ddt:"B1",destinazione:"magazzino",warehouse_id:ACTOR,purchase_order_id:REQUEST,supplier_id:ACTOR,stato:"atteso"}];
+    s.rows.ddt_righe=[{id:ACTOR,ddt_ricezione_id:ENTITY,company_id:COMPANY,quantita:8,unita_misura:"pz",purchase_order_item_id:REQUEST}];
+    s.rows.purchase_orders=[{id:REQUEST,company_id:COMPANY,supplier_id:ACTOR,delivery_warehouse_id:ACTOR,status:"parziale"}];
+    s.rows.purchase_order_items=[{id:REQUEST,purchase_order_id:REQUEST,company_id:COMPANY,sku:"ART",quantity:10,quantity_received:3,unit_of_measure:"pz"}];
+    s.rows.warehouses=[{id:ACTOR,company_id:COMPANY,is_active:true,name:"Nord"}];
+    s.rows.warehouse_stock=[{id:REQUEST,company_id:COMPANY,warehouse_id:ACTOR,internal_code:"ART",tracking_mode:"fungible",unita_misura:"pz",name:"Prodotto"}];
+    s.rows.ddt_consegne=[{company_id:COMPANY,ddt_id:ENTITY,riga_id:ACTOR,tipo:"ingresso",quantita:3,stock_item_id:REQUEST,warehouse_id:ACTOR,unita_misura:"pz",purchase_order_item_id:REQUEST}];
+    return s;
+  }
+  it("riceve soltanto il parziale confermato, verifica residui e revoca e non crea nuovi articoli",async()=>{
+    const s=arrivoProva();
+    const dati={ddt_id:ENTITY,riga_id:ACTOR,quantita:2};
+    const info=JSON.parse((await s.call("anteprima_ingresso_ddt",dati)).body.result.content[0].text);
+    expect(info).toMatchObject({residuo_ddt_prima:5,residuo_ordine_prima:7,articolo_id:REQUEST});
+    const args={...dati,...scrittura,revisione:info.revisione};
+    const registra=async(a:unknown)=>(await s.call("conferma_ingresso_ddt",a)).body.result;
+    await registra({...args,confirmed:false,request_id:webcrypto.randomUUID()});
+    s.rows.ddt_consegne[0].quantita=4;
+    expect((await registra({...args,request_id:ACTOR})).isError).toBe(true);
+    s.rows.ddt_consegne[0].quantita=3;
+    expect((await registra({...args,quantita:1,request_id:ENTITY})).isError).toBe(true);
+    const risultato=await registra(args);
+    expect(JSON.parse(risultato.content[0].text)).toMatchObject({registrata:true,operazione_id:REQUEST});
+    expect(await registra(args)).toEqual(risultato);
+    const rpc=s.calls.filter(c=>c.name==="ddt_conferma_consegna");
+    expect(rpc).toHaveLength(1);
+    expect(rpc[0].args).toMatchObject({p_id:REQUEST,p_ddt:ENTITY,p_righe:[{residuo_atteso:5,quantita:2,crea_articolo:false,accetta_eccedenza:false,stock_item_id:REQUEST}]});
+    s.rows.staff_permissions[0].can_edit_warehouse=false;
+    expect((await registra(args)).isError).toBe(true);
+  });
+  it("rifiuta eccedenze, anomalie, destinazioni non supportate, articoli di altri magazzini e utenti limitati",async()=>{
+    for(const caso of ["eccedenza","danno","destinazione","matricola","unita","azienda","reso","magazzino"]){
+      const s=arrivoProva();
+      if(caso==="danno")s.rows.ddt_ricezione[0].has_damages=true;
+      if(caso==="destinazione")s.rows.ddt_ricezione[0].destinazione="cantiere";
+      if(caso==="matricola")s.rows.warehouse_stock[0].tracking_mode="serialized";
+      if(caso==="unita")s.rows.warehouse_stock[0].unita_misura="kg";
+      if(caso==="azienda")s.rows.purchase_order_items[0].company_id=ACTOR;
+      if(caso==="reso")s.rows.ddt_consegne[0].tipo="reso";
+      if(caso==="magazzino")s.rows.warehouse_stock[0].warehouse_id=COMPANY;
+      const r=await s.call("anteprima_ingresso_ddt",{ddt_id:ENTITY,riga_id:ACTOR,quantita:caso==="eccedenza"?6:2});
+      expect(r.body.result.isError).toBe(true);
+    }
+    for(const extra of [{only_my_warehouse:true},{only_assigned:true}]){
+      const tools=await elenco(server({staff:{...accessoAcquisti,...extra}}));
+      for(const nome of ["fabbisogno_acquisti_commessa","crea_bozza_ordine_materiali","anteprima_ingresso_ddt","conferma_ingresso_ddt"])expect(tools).not.toContain(nome);
+    }
+    const proponi=await elenco(server({staff:accessoAcquisti,livello:"proponi"}));
+    expect(proponi).not.toContain("conferma_ingresso_ddt");
+    expect(proponi).not.toContain("crea_bozza_ordine_materiali");
+  });
   it("verifica residui, versioni e duplicati prima della registrazione",async()=>{
     const staff={can_view_orders:true,can_edit_orders:true,can_view_warehouse:true};
     const s=server({staff});
@@ -694,7 +795,7 @@ describe("MCP handler offline integration", () => {
     expect(avvio.status).toBe(401);
     expect(avvio.www).toContain('resource_metadata="https://example.test/functions/v1/platform-mcp/.well-known/oauth-protected-resource"');
     const listing = await s.post({ jsonrpc: "2.0", id: 2, method: "tools/list" }, false);
-    expect(listing.body.result.tools).toHaveLength(167); // +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
+    expect(listing.body.result.tools).toHaveLength(172); // +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
     for (const tool of listing.body.result.tools) expect(tool.securitySchemes).toEqual([{ type: "oauth2", scopes: [] }]);
     const unauth = await s.post({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "kpi_azienda" } }, false);
     expect(unauth.status).toBe(401);

@@ -153,6 +153,11 @@ export const REGOLE_STRUMENTI: Record<string, RegolaStrumento> = {
   pdf_preventivo: { permessi: ["can_view_preventivi"] },
   invia_preventivo_in_firma: { permessi: ["can_edit_preventivi"] },
   dettaglio_ordine_acquisto: { permessi: [["can_view_orders", "can_manage_purchasing"]], ampio: true },
+  materiali_validati_acquisti: {permessi:["can_manage_purchasing"]},
+  fabbisogno_acquisti_commessa: {permessi:["can_view_orders","can_manage_purchasing","can_view_costs"],ampio:true},
+  crea_bozza_ordine_materiali: {permessi:["can_edit_orders","can_manage_purchasing","can_view_costs"],ampio:true},
+  anteprima_ingresso_ddt: {permessi:["can_view_orders","can_view_warehouse"],ampio:true},
+  conferma_ingresso_ddt: {permessi:["can_edit_orders","can_edit_warehouse"],ampio:true},
   verifica_righe_ddt: { permessi: ["can_view_orders","can_view_warehouse"], ampio:true },
   registra_preavviso_ddt: { permessi: ["can_edit_orders","can_view_warehouse"], ampio: true },
   stato_lavoro: { permessi: [] },
@@ -263,11 +268,11 @@ export function motivoNegato(attore: Attore | undefined, nome: string, scrive: b
   if (scrive && (p.sola_lettura === true || SOLO_LETTURA_PER_RUOLO.includes(attore.ruolo))) {
     return "Il tuo accesso è in sola lettura: l'assistente non può modificare niente.";
   }
-  if (p.only_my_warehouse === true && ["magazzino", "stockout_imminenti", "proposta_ordine_fornitore", "ordini_acquisto", "ddt_ricevuti", "dettaglio_ordine_acquisto", "registra_preavviso_ddt", "verifica_righe_ddt"].includes(nome)) {
+  if (p.only_my_warehouse === true && ["materiali_validati_acquisti","fabbisogno_acquisti_commessa","crea_bozza_ordine_materiali","anteprima_ingresso_ddt","conferma_ingresso_ddt","magazzino", "stockout_imminenti", "proposta_ordine_fornitore", "ordini_acquisto", "ddt_ricevuti", "dettaglio_ordine_acquisto", "registra_preavviso_ddt", "verifica_righe_ddt"].includes(nome)) {
     return "Lo strumento non filtra per il tuo magazzino.";
   }
   // Anche i dettagli per ID e le modifiche con service role possono uscire dalle assegnazioni.
-  const filtrato = ["guida_piattaforma", "stato_lavoro", "commesse_generali", "commessa_generale", "scadenze_generali",
+  const filtrato = ["materiali_validati_acquisti", "guida_piattaforma", "stato_lavoro", "commesse_generali", "commessa_generale", "scadenze_generali",
     "email_conversazioni", "leggi_email", "rispondi_email"].includes(nome);
   if ((regola.ampio || !filtrato) && (p.only_assigned === true || SOLO_LETTURA_PER_RUOLO.includes(attore.ruolo))) {
     return "Vedi solo ciò che ti è assegnato: questo strumento mostrerebbe dati di tutta l'azienda.";
@@ -285,7 +290,7 @@ export function motivoNegato(attore: Attore | undefined, nome: string, scrive: b
 export function richiedeSessionePersonale(nome: string): boolean {
   // Un consenso differito non può impersonare una sessione personale.
   return [
-    "crea_preventivo_intervento","registra_preavviso_ddt","apri_pratica_gara","richiedi_revisione_post","programma_post_social","annulla_programmazione_post",
+    "crea_bozza_ordine_materiali","conferma_ingresso_ddt","crea_preventivo_intervento","registra_preavviso_ddt","apri_pratica_gara","richiedi_revisione_post","programma_post_social","annulla_programmazione_post",
     "modifica_azienda", "importa_computo", "crea_preventivo_fotovoltaico", "crea_componente_fotovoltaico", "documento_fotovoltaico",
     "collega_preventivo_opportunita", "pianifica_ricontatto_opportunita", "bozza_email_preventivo", "rispondi_email", "invia_preventivo_in_firma", "modifica_voci_preventivo",
     "converti_commessa_intervento", "trasforma_preventivo_in_commessa", "disegna_planimetria", "crea_bozza_fattura",

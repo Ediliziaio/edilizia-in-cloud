@@ -10,6 +10,19 @@ Con costi di 56.000 € e ricavi di 80.000 € il margine lordo è 24.000 €, p
 
 La simulazione usa solo i valori forniti. Prima di applicare un prezzo verificare il costo complessivo, le quantità e la versione del preventivo. Il comando non salva le modifiche.
 
+## Acquisti e consegne da DDT
+
+1. Per l’ufficio acquisti, materiali_validati_acquisti elenca fino a 25 materiali per pagina, filtrati dal gestionale sulle commesse accessibili. Mostra il fabbisogno lordo. Per decidere quanto ordinare serve il calcolo del residuo.
+2. Con accesso a costi, acquisti e commesse, chiedere fabbisogno_acquisti_commessa. Esempio con 12 metri previsti, 2 coperti dal magazzino, 3 in bozza e 3 già ordinati. Restano 4 metri ordinabili. Il metro già ricevuto fa parte dei 3 ordinati e non viene sottratto una seconda volta.
+3. Per creare una bozza confermare il fornitore, le quantità, i costi e l’IVA. Usare crea_bozza_ordine_materiali con la revisione appena letta. È possibile ordinare una parte del residuo, salvo distinte per posizione. Se cambiano prezzi o coperture ripetere la verifica. La bozza resta interna. Per inviarla usare il gestionale.
+4. Su un ordine emesso leggere dettaglio_ordine_acquisto. Per la merce attesa usare registra_preavviso_ddt. Il preavviso non modifica le giacenze.
+5. Quando la merce arriva, usare verifica_righe_ddt e anteprima_ingresso_ddt con identificativi della bolla, della riga e quantità realmente consegnata. Confermare articolo, magazzino, quantità ed eventuale costo di commessa. Solo dopo conferma usare conferma_ingresso_ddt con la stessa revisione. Ricontrollare i movimenti e il residuo dell’ordine. Per una consegna successiva ripartire dall’anteprima.
+6. In caso di interruzione verificare stato_lavoro e la scheda del DDT o dell’ordine. Per ripetere la stessa richiesta conservare request_id e tutti i parametri. Non creare un nuovo tentativo per aggirare un esito incerto.
+
+Le scritture richiedono OAuth aziendale operativo e i permessi di modifica. La bozza richiede modifica commesse, gestione acquisti e visibilità dei costi. Il carico richiede modifica di commesse e magazzino. Gli utenti limitati alle assegnazioni possono usare solo la lettura dei materiali validati se abilitati agli acquisti. Per i profili limitati a un singolo magazzino usare il gestionale.
+
+Il carico in chat copre una riga per volta, per articolo già censito, ordinario, con unità coincidenti e unico magazzino attivo. Per matricole, garanzie, ripartizioni, resi, danni, eccedenze, nuovi articoli, misure speciali e consegne dirette in cantiere usare la scheda DDT.
+
 ## Dal contratto alla commessa
 
 Per un preventivo classico accettato usare trasforma_preventivo_in_commessa. Per i dieci moduli specializzati occorrono il contratto firmato e il modello salvato con il progetto. Usare un collegamento personale aziendale con il modulo attivo, accesso alle opportunità e agli importi, e permessi di modifica di preventivi e commesse. Per salvare occorre la modalità operativa.

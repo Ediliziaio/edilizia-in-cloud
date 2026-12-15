@@ -1,3 +1,4 @@
+import { ACQUISTI_MCP } from "./acquisti.ts";
 import { clienteUtente } from "./aziendaTools.ts";
 import { type KeyCtx, str, type ToolDef, ToolError } from "./lib.ts";
 
@@ -45,6 +46,7 @@ async function leggiGara(ctx: KeyCtx, id: unknown) {
 }
 
 export const OPERAZIONI_TOOLS: ToolDef[] = [
+  ...ACQUISTI_MCP,
   {
     name: "pianifica_ricontatto_opportunita",
     description:

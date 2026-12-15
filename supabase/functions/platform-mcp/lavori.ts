@@ -44,6 +44,7 @@ export function riferimentiPasso(result: unknown) {
           "commessa_id",
           "order_id",
           "pratica_id",
+          "ordine_id",
           "ddt_id",
           "famiglia_id",
           "contatto_id",
@@ -118,6 +119,11 @@ export function statoLavoro(
           ? {
             strumento: "verifica_righe_ddt",
             parametri: { ddt_id: refs.ddt_id },
+          }
+          : refs.ordine_id
+          ? {
+            strumento: "dettaglio_ordine_acquisto",
+            parametri: { ordine_id: refs.ordine_id },
           }
           : refs.quote_id
           ? {
