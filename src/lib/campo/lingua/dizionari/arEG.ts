@@ -73597,5 +73597,12 @@ const dizionario: Dizionario = {
   "Coppie di assistenti": "أزواج المساعدين",
   "Limite mappa: 300 ricordi": "حد الخريطة 300 ذكرى",
   "Le linee indicano affinità di testo, non scambi tra assistenti.": "توضح الخطوط تشابه النصوص وليس التبادل بين المساعدين.",
+  "Chiedi alla memoria": "اسأل الذاكرة",
+  "Nessuna fonte pertinente nei ricordi caricati.": "لا يوجد مصدر مناسب في الذكريات المحملة.",
+  "Risposte da estratti dei ricordi. Le prove non modificano i dati.": "الإجابات مقتطفات من الذاكرة. التجارب لا تغير البيانات.",
+  "Da sessione": "من جلسة",
+  "Prova una correzione": "جرّب تصحيحًا",
+  "Revisioni dall’attivazione. Eliminando il ricordo si elimina anche la sua cronologia.": "المراجعات منذ التفعيل. حذف الذكرى يحذف سجلها أيضًا.",
+  "Situazione iniziale": "الحالة الأولية",
 };
 export default dizionario;

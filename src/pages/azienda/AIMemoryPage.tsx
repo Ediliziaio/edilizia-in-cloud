@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MemoryDesk } from "@/components/ai/MemoryDesk";
 import { memoryTerms, previewMemory } from "@/components/ai/memoryPreview";
 import { ricordiDaConfrontare, chiaveRicordo } from "../../../supabase/functions/_shared/memorySelection";
 import { stileAzienda } from "../../../supabase/functions/_shared/socialEditorial";
@@ -645,6 +646,9 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
         </button>
       </div>
 
+      {condivisione && effectiveCompany?.id && user?.id && !showDemoExamples && !isLoading && !memoriesError &&
+        <MemoryDesk key={JSON.stringify([effectiveCompany.id,user.id])} company={effectiveCompany.id} user={user.id}
+          rows={realMemories} now={ora} assistants={personasForMemory} />}
       <details className="rounded-lg border bg-muted/20 p-3 text-sm">
         <summary className="cursor-pointer font-medium">{tr("Come imparano gli assistenti?")}</summary>
         <div className="mt-2 space-y-2 text-muted-foreground">
@@ -731,7 +735,7 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
           stringe prima che i bottoni vadano a capo. */}
       <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2.5 xl:flex-nowrap">
         <Select value={filterPersona} onValueChange={setFilterPersona}>
-          <SelectTrigger className="h-8 w-48 shrink-0 text-xs">
+          <SelectTrigger className="h-11 w-full sm:h-8 sm:w-48 shrink-0 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -743,7 +747,7 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
         </Select>
 
         <Select value={filterType} onValueChange={setFilterType}>
-          <SelectTrigger className="h-8 w-40 shrink-0 text-xs">
+          <SelectTrigger className="h-11 w-full sm:h-8 sm:w-40 shrink-0 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -838,7 +842,7 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
               <div
                 key={m.id}
                 className={cn(
-                  "rounded-lg border p-3 flex items-start gap-3 hover:bg-muted/30 transition-colors",
+                  "rounded-lg border p-3 flex flex-col md:flex-row items-start gap-3 [overflow-wrap:anywhere] hover:bg-muted/30 transition-colors",
                   !m.enabled && "opacity-50",
                   demoPreview && "border-amber-200 bg-amber-50/30",
                 )}
@@ -899,7 +903,7 @@ export default function AIMemoryPage({ embedded = false }: AIMemoryPageProps = {
                     </p>
                   )}
                 </div>
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-1 shrink-0 max-md:w-full max-md:justify-end max-md:[&_button]:size-11 max-md:[&_a]:size-11">
                   <Button
                     size="icon"
                     variant="ghost"

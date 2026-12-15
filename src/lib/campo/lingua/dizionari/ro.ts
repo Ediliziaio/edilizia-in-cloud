@@ -73906,5 +73906,12 @@ const dizionario: Dizionario = {
   "Coppie di assistenti": "Perechi de asistenți",
   "Limite mappa: 300 ricordi": "Limita hărții: 300 de amintiri",
   "Le linee indicano affinità di testo, non scambi tra assistenti.": "Liniile indică asemănări textuale, nu schimburi între asistenți.",
+  "Chiedi alla memoria": "Întreabă memoria",
+  "Nessuna fonte pertinente nei ricordi caricati.": "Nicio sursă relevantă în amintirile încărcate.",
+  "Risposte da estratti dei ricordi. Le prove non modificano i dati.": "Răspunsuri din amintiri. Testele nu modifică datele.",
+  "Da sessione": "Din sesiune",
+  "Prova una correzione": "Testează o corecție",
+  "Revisioni dall’attivazione. Eliminando il ricordo si elimina anche la sua cronologia.": "Revizii de la activare. Ștergerea amintirii elimină și istoricul ei.",
+  "Situazione iniziale": "Stare inițială",
 };
 export default dizionario;
