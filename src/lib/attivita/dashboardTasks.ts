@@ -102,11 +102,11 @@ export function dashboardTaskDateGroup(task: TaskForFilters, today: Date, status
 }
 
 /** Legge anche oltre il limite REST, con ordine stabile e senza risultati parziali. */
-export async function loadDashboardRows<T extends { id: string }>(load: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
+export async function loadDashboardRows<T extends { id: string }>(load: (from: number, to: number, last?: T) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>, pageSize: 250 | 500 = 250): Promise<T[]> {
   const rows: T[] = [];
   const ids = new Set<string>();
-  for (let from = 0; ; from += 250) {
-    const { data, error } = await load(from, from + 249);
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await load(from, from + pageSize - 1, rows[rows.length - 1]);
     if (error) throw new Error(error.message);
     const page = data ?? [];
     for (const row of page) {
@@ -114,6 +114,6 @@ export async function loadDashboardRows<T extends { id: string }>(load: (from: n
       ids.add(row.id);
       rows.push(row);
     }
-    if (page.length < 250) return rows;
+    if (page.length < pageSize) return rows;
   }
 }

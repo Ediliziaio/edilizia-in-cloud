@@ -1,7 +1,4 @@
-import TaskDiscussion from "./TaskDiscussion";
 import { useSearchParams } from "react-router-dom";
-import { TaskContext } from "./TaskDocuments";
-import TaskGantt from "./TaskGantt";
 import {
   DndContext,
   DragOverlay,
@@ -136,6 +133,21 @@ function CardTask({
   );
 }
 
+const TaskDiscussion = lazy(() => import("./TaskDiscussion"));
+const TaskContext = lazy(() => import("./TaskDocuments").then(m => ({ default: m.TaskContext })));
+const TaskGantt = lazy(() => import("./TaskGantt"));
+
+function groupRows(rows: DashboardTask[], key: (row: DashboardTask) => string) {
+  const groups = new Map<string, DashboardTask[]>();
+  for (const row of rows) {
+    const id = key(row);
+    const group = groups.get(id);
+    if (group) group.push(row);
+    else groups.set(id, [row]);
+  }
+  return groups;
+}
+
 const Office = lazy(() =>
   import("@/components/orders/OfficeWorkspace").then((m) => ({
     default: m.OfficeWorkspace,
@@ -204,15 +216,19 @@ export function VisteLavoro({
   const people = new Map(
     rows.filter((r) => r.assigned_to).map((r) => [r.assigned_to!, person(r)]),
   );
+  const needle = search.trim().toLowerCase();
   const visible = rows.filter(
     (r) =>
       (!project || projectId(r) === project) &&
       (!who || r.assigned_to === who) &&
-      [r.title, r.notes, person(r), projects.get(projectId(r))]
+      (!needle || [r.title, r.notes, person(r), projects.get(projectId(r))]
         .join(" ")
         .toLowerCase()
-        .includes(search.trim().toLowerCase()),
+        .includes(needle)),
   );
+  const byProject = mode === "progetti" ? groupRows(rows, projectId) : null;
+  const filtered = mode === "progetti" ? groupRows(visible, projectId)
+    : mode === "pipeline" ? groupRows(visible, row => row.status) : null;
   const selected = rows.find((r) => r.id === thread);
   const done = (r: DashboardTask) => isTaskDoneStatus(r.status, statuses);
   const canMove = (r: DashboardTask) =>
@@ -394,14 +410,14 @@ export function VisteLavoro({
             />
           ) : mode === "progetti" ? (
             Array.from(projects, ([id, label], i) => {
-              const items = visible.filter((r) => projectId(r) === id);
+              const items = filtered?.get(id) ?? [];
               const internal = id.startsWith("internal:");
               if (
                 !items.length &&
                 (!internal || !!who || !!search || (project && project !== id))
               )
                 return null;
-              const whole = rows.filter((r) => projectId(r) === id);
+              const whole = byProject?.get(id) ?? [];
               const completed = whole.filter(done).length;
               const members = Array.from(
                 new Map(
@@ -541,7 +557,7 @@ export function VisteLavoro({
             >
               <div className="flex items-stretch gap-3 overflow-x-auto pb-5">
                 {statuses.map((s) => {
-                  const items = visible.filter((r) => r.status === s.value);
+                  const items = filtered?.get(s.value) ?? [];
                   const tone = TASK_STATUS_TONE_CLASSES[s.tone];
                   return (
                     <Column
@@ -666,10 +682,12 @@ export function VisteLavoro({
                   {selected.notes}
                 </div>
               )}
+              <Suspense fallback={<p role="status">{t("Caricamento attività…")}</p>}>
               <TaskContext company={companyId} taskId={selected.id} />
               <TaskDiscussion orderId={selected.order_id} estimate={selected.estimated_hours} disabled={!!selected.completed_at||getTaskStatusDefinition(selected.status,statuses).stage==="blocked"} key={selected.id} id={selected.id} company={companyId}
                 title={selected.title} name={person(selected)} assignee={selected.assigned_to}
                 commentsReadOnly={readOnly} readOnly={readOnly||(!admin&&selected.assigned_to!==userId)} />
+              </Suspense>
             </>
           )}
         </DialogContent>

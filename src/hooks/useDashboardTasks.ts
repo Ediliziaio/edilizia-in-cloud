@@ -24,9 +24,14 @@ export function useDashboardTasks(scope: "personal" | "team" | "projects" = "per
   const { isAdmin, canViewTeamTasks, isLoading } = usePermissions();
   const companyId = effectiveCompany?.id;
   const seesTeam = isAdmin || canViewTeamTasks;
-  const ready = !!user?.id && !!companyId && !isLoading;
-  return useQuery({
-    queryKey: [...queryKeys.tasks.all, "dashboard", scope, user?.id, companyId, seesTeam],
+  return useQuery(dashboardTaskOptions(scope, user?.id, companyId, seesTeam, isLoading));
+}
+
+export function dashboardTaskOptions(scope: "personal" | "projects" | "team", userId: string | undefined,
+  companyId: string | undefined, seesTeam: boolean, loading: boolean) {
+  const ready = !!userId && !!companyId && !loading;
+  return {
+    queryKey: [...queryKeys.tasks.all, "dashboard", scope, userId, companyId, seesTeam],
     enabled: ready && (scope === "personal" || seesTeam),
     staleTime: 30_000,
     refetchInterval: 30_000,
@@ -35,17 +40,28 @@ export function useDashboardTasks(scope: "personal" | "team" | "projects" = "per
     queryFn: async () => {
       if (!ready || (scope !== "personal" && !seesTeam)) throw new Error("Non hai accesso alle attività richieste");
       const archived = await loadArchivedOrderIds(companyId!);
-      return loadDashboardRows<DashboardTask | PrioritaTeamTask>((from, to) => {
+      type Row = (DashboardTask | PrioritaTeamTask) & { created_at?: string };
+      return loadDashboardRows<Row>((from, to, last) => {
         let q = supabase.from((scope === "personal" ? "tasks_personali_e_aree" : "tasks") as "tasks")
-          .select(scope === "team" ? CAMPI_PRIORITA_TEAM : scope === "projects" ? CAMPI_AGENDA.replace("area_mia,", "sort_order, planned_start, estimated_hours, actual_hours,") : CAMPI_AGENDA)
-          .eq("company_id", companyId!).order("created_at", { ascending: false }).order("id").range(from, to);
+          .select(scope === "team" ? CAMPI_PRIORITA_TEAM : scope === "projects" ? CAMPI_AGENDA.replace("area_mia,", "created_at, sort_order, planned_start, estimated_hours, actual_hours,") : CAMPI_AGENDA)
+          .eq("company_id", companyId!).order("created_at", { ascending: false }).order("id");
+        // Il cursore conserva i microsecondi e ordina gli ex aequo per UUID.
+        // Così Postgres non deve rivalutare i permessi delle pagine già lette.
+        if (scope === "projects" && last) {
+          const date = last.created_at;
+          if (!date || !/^[0-9T:.+-]+Z?$/.test(date) || !/^[a-f0-9-]{36}$/i.test(last.id)) {
+            throw new Error("Impossibile continuare la lettura delle attività. Riprova.");
+          }
+          q = q.or(`created_at.lt.${date},and(created_at.eq.${date},id.gt.${last.id})`);
+        }
+        q = scope === "projects" ? q.range(0, to - from) : q.range(from, to);
         if (scope === "team") q = q.neq("status", "completata");
 
         return excludeArchivedOrders(q, archived, "order_id") as unknown as PromiseLike<{
-          data: (DashboardTask | PrioritaTeamTask)[] | null;
+          data: Row[] | null;
           error: { message: string } | null;
         }>;
-      });
+      }, scope === "projects" ? 500 : 250);
     },
-  });
+  };
 }

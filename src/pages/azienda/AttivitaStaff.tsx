@@ -77,7 +77,7 @@ import { taskAssignment } from "@/lib/attivita/taskAssignment";
 import { TaskOrderLink } from "@/components/tasks/TaskOrderLink";
 import { invalidateOfficeWorkspace } from "@/lib/orders/officeWorkspace";
 import { OfficeSelect } from "@/components/orders/OfficeSelect";
-import { useDashboardTasks } from "@/hooks/useDashboardTasks";
+import { dashboardTaskOptions, useDashboardTasks } from "@/hooks/useDashboardTasks";
 import { useTaskStatuses } from "@/hooks/useTaskStatuses";
 import { teamWorkload } from "@/lib/attivita/teamWorkload";
 import { dashboardDateKey, dashboardTasksForAssignee, dashboardTaskStats, dashboardTaskDateGroup, filterDashboardTasks, type DashboardTaskFilter } from "@/lib/attivita/dashboardTasks";
@@ -93,7 +93,8 @@ import { messaggioErrore } from "@/lib/messaggioErrore";
 const TaskDiscussion=lazy(()=>import("@/components/attivita/TaskDiscussion"));
 const TaskContext=lazy(()=>import("@/components/attivita/TaskDocuments").then(m=>({default:m.TaskContext})));
 const ProjectPicker=lazy(()=>import("@/components/attivita/ProgettiInterni").then(m=>({default:m.ProjectPicker})));
-const VisteLavoro = lazy(() => import("@/components/attivita/VisteLavoro").then(m=>({default:m.VisteLavoro})));
+const caricaViste = () => import("@/components/attivita/VisteLavoro").then(m=>({default:m.VisteLavoro}));
+const VisteLavoro = lazy(caricaViste);
 const UnifiedTasks = lazy(() => import("@/pages/azienda/UnifiedTasks"));
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1370,6 +1371,20 @@ export function TabAttivita() {
   const disponibili=viste.filter(([key])=>(key!=="squadra"&&key!=="gantt")||seesTeam);
   const vista=disponibili.find(([key])=>key===paramsVista.get("vista"))?.[0]??"elenco";
 
+  // Carica codice e dati insieme, anche entrando da un link diretto.
+  // La stessa chiave di VisteLavoro accorpa hover, focus e apertura in una sola richiesta.
+  const client = useQueryClient();
+  const companyId = effectiveCompany?.id;
+  const userId = user?.id;
+  const loadingPermissions = permissions.isLoading;
+  const preparaVista = useCallback((key: string) => {
+    if (key !== "progetti" && key !== "pipeline") return;
+    void caricaViste().catch((): void => { /* Il caricamento al clic gestisce gli errori. */ });
+    if (!seesTeam || !userId || !companyId) return;
+    void client.prefetchQuery(dashboardTaskOptions("projects", userId, companyId, seesTeam, loadingPermissions));
+  }, [client, companyId, userId, seesTeam, loadingPermissions]);
+  useEffect(() => { preparaVista(vista); }, [vista, preparaVista]);
+
   // Striscia «focus del giorno»: colpo d'occhio su cosa fare, con le attività
   // dell'utente. Toccare un numero porta all'elenco giusto.
   const focus = dashboardTaskStats(agendaTasks, new Date(), statuses);
@@ -1388,7 +1403,10 @@ export function TabAttivita() {
   return (
     <div className="space-y-4">
       <nav className="flex items-center gap-1 overflow-x-auto border-b" aria-label={tr("Attività")}>
-        {disponibili.map(([key,label,Icon])=><button type="button" key={key} aria-pressed={vista===key} onClick={()=>{
+        {disponibili.map(([key,label,Icon])=><button type="button" key={key} aria-pressed={vista===key}
+          onPointerEnter={() => preparaVista(key)} onFocus={() => preparaVista(key)}
+          onClick={()=>{
+          preparaVista(key);
           const next=new URLSearchParams(paramsVista);next.set("vista",key);cambiaVista(next);setCalendarDate(null);setMobileAgenda(true);
         }} className={cn("inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium",vista===key?"border-blue-600 text-blue-700":"border-transparent text-muted-foreground hover:bg-muted")}>
           <Icon className="size-4"/>{tr(label)}
