@@ -98,6 +98,7 @@ beforeAll(async () => {
     declare c public.company_costs; begin select * into c from public.company_costs where id=p_costo;
     return jsonb_build_object('id',c.id,'company_id',c.company_id,'nome',c.name); end $$;`);
   if (existsSync(correzionePagamenti)) await db.exec(readFileSync(correzionePagamenti, "utf8"));
+  await migrazioneMiste();
 }, 20_000);
 afterAll(async () => { await db.close(); });
 beforeEach(async () => {
@@ -468,4 +469,82 @@ it("elimina solo la quota indicata e conserva l'altro pagamento", async () => {
   await db.exec("reset role");
   expect((await db.query("select id,amount from public.prima_nota_entries")).rows).toEqual([{ id: altroPagamento, amount: "133.06" }]);
   expect((await db.query("select is_paid from public.company_costs where id=$1", [costo])).rows[0]).toEqual({ is_paid: false });
+});
+
+// Due rate uguali. La seconda è una quota bancaria autonoma, assente in prima nota.
+async function preparaRateMiste() {
+  await db.exec(`
+    drop trigger costo_rate on public.company_costs; drop trigger rate_costo on public.rate_fornitori;
+    alter table public.bank_reconciliations add id uuid default gen_random_uuid(), add company_id uuid, add matched_amount numeric,
+      add payment_source jsonb, add rata_fornitore_id uuid, add fattura_ricevuta_id uuid;
+    alter table public.bank_transactions add booking_date date;
+    alter table public.rate_fornitori add fattura_ricevuta_id uuid, add numero integer;
+    drop function public.anticipi_compensazioni_costo(uuid,uuid,date);
+    create function public.anticipi_compensazioni_costo(uuid,uuid,date) returns table(data date,importo numeric) language sql as $$select null::date,0::numeric where false$$;
+    update public.company_costs set amount=825,is_paid=true,paid_date='2026-09-30';
+    update public.prima_nota_entries set amount=503.25,entry_date='2026-09-10',is_auto=false,auto_source='mexal_2026',payment_request_id=null;
+    insert into public.fatture_ricevute(id,company_id,company_cost_id,totale_documento,pagata_il,pagamento_segnato_at)
+      values ('${id(51)}','${azienda}','${costo}',1006.50,'2026-09-30',now());
+    insert into public.rate_fornitori(id,company_id,company_cost_id,fattura_ricevuta_id,numero,importo,scadenza,stato,pagata_il)
+      values ('${id(52)}','${azienda}','${costo}','${id(51)}',1,503.25,'2026-09-10','pagata','2026-09-10'),
+             ('${id(53)}','${azienda}','${costo}','${id(51)}',2,503.25,'2026-09-30','pagata','2026-09-30');
+    insert into public.bank_transactions(id,company_id,transaction_type,amount,booking_date) values ('${id(54)}','${azienda}','debit',1800,'2026-09-30');
+    insert into public.bank_reconciliations(company_id,transaction_id,matched_amount,payment_source,rata_fornitore_id,fattura_ricevuta_id)
+      values ('${azienda}','${id(54)}',503.25,'{"tipo":"quota_fornitore"}','${id(53)}','${id(51)}');
+  `);
+  const leggi = (nome:string) => readFileSync("supabase/migrations/"+nome+".sql","utf8");
+  const banca = leggi("20290504093000_acconti_fornitori_da_banca");
+  await db.exec(banca.slice(banca.indexOf("create or replace function private.fornitore_quote_banca"),banca.indexOf("revoke all on function private.fornitore_quote_banca")));
+  const rate = leggi("20290902092000_rate_prove_reversibili");
+  await db.exec(rate.slice(0,rate.indexOf("CREATE OR REPLACE VIEW private.v_rate_coperte_ma_aperte")));
+  const allinea = leggi("20281119100000_nota_credito_riduce_debito");
+  await db.exec(allinea.slice(allinea.indexOf("create or replace function public.rate_fornitori_allinea_costo"),allinea.indexOf("create or replace function public.costo_allinea_rate_fornitori")));
+  await db.exec(`create trigger trg_costo_allinea_rate_fornitori after update of is_paid on public.company_costs for each row execute function public.costo_allinea_rate_fornitori();
+    create trigger trg_rate_fornitori_allinea_costo after update of stato,pagata_il on public.rate_fornitori for each row execute function public.rate_fornitori_allinea_costo();`);
+}
+
+const migrazioneMiste = () => db.exec(readFileSync("supabase/migrations/20291215134500_togli_pagamento_rate_miste.sql","utf8"));
+
+it("riproduce il blocco storico e riapre la sola rata importata mantenendo la banca", async () => {
+  await preparaRateMiste();
+  const prima = readFileSync(correzione, "utf8");
+  await db.exec(prima.slice(prima.indexOf("create or replace function private.pagamento_costo_rimuovi"), prima.indexOf("-- Il definer dedicato")));
+  await db.exec("set local role authenticated");
+  await expect(togli()).rejects.toThrow(/importi storici/);
+  await db.exec("reset role");
+  await migrazioneMiste();
+  await db.exec("set local role authenticated");
+  await expect(togli()).resolves.toMatchObject({residuo:503.25,pagato_banca:503.25,rata_riaperta:id(52)});
+  await db.exec("reset role; set constraints all immediate");
+  expect((await db.query("select numero,stato,pagata_il::text as data from rate_fornitori order by numero")).rows)
+    .toEqual([{numero:1,stato:"da_pagare",data:null},{numero:2,stato:"pagata",data:"2026-09-30"}]);
+  expect((await db.query("select count(*)::int n from bank_reconciliations where unmatched_at is null and matched_amount=503.25")).rows[0]).toEqual({n:1});
+  expect((await db.query("select is_paid,amount::text costo,pagata_il from company_costs cross join fatture_ricevute")).rows[0]).toEqual({is_paid:false,costo:"825",pagata_il:null});
+  expect((await db.query("select count(*)::int n from prima_nota_cancellazioni")).rows[0]).toEqual({n:1});
+});
+
+it.each(["matched_amount=500","unmatched_at=now()","company_id='"+altraAzienda+"'","payment_source='{\"tipo\":\"prova\"}'",
+  "rata_fornitore_id=null","prima_nota_id='"+pagamento+"'"])("blocca il caso ambiguo %s senza modifiche",async modifica=>{
+  await preparaRateMiste();
+  await migrazioneMiste();
+  await db.exec("update bank_reconciliations set "+modifica+"; set local role authenticated");
+  await expect(togli()).rejects.toMatchObject({code:"P0001"});
+  await db.exec("reset role");
+  expect((await db.query("select count(*)::int n from prima_nota_entries")).rows[0]).toEqual({n:1});
+});
+
+it("annulla tutto se la riapertura delle rate non avviene",async()=>{
+  await preparaRateMiste();
+  await db.exec("drop trigger trg_costo_allinea_rate_fornitori on company_costs; set local role authenticated");
+  await expect(togli()).rejects.toThrow(/Riapertura della rata non verificata/);
+  await db.exec("reset role");
+  expect((await db.query("select is_paid from company_costs")).rows[0]).toEqual({is_paid:true});
+  expect((await db.query("select count(*)::int n from prima_nota_entries")).rows[0]).toEqual({n:1});
+  expect((await db.query("select count(*)::int n from prima_nota_cancellazioni")).rows[0]).toEqual({n:0});
+});
+
+it("non attribuisce alla rata una registrazione di un altro giorno",async()=>{
+  await preparaRateMiste();
+  await db.exec("update prima_nota_entries set entry_date='2026-09-11'; set local role authenticated");
+  await expect(togli()).rejects.toThrow(/importi storici/);
 });
