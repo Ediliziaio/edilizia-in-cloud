@@ -86,9 +86,9 @@ export function invokeSilvioWithRecovery(options: {
         // A read failure must not retry the paid invocation or hide a real
         // application error. Retry only this bounded read while awaiting it.
       }
-      if (!done) timer = setTimeout(() => void poll(), 2_000);
+      if (!done) timer = setTimeout((): void => { void poll(); }, 2_000);
     };
-    if (requestMessageId) timer = setTimeout(() => void poll(), 2_000);
+    if (requestMessageId) timer = setTimeout((): void => { void poll(); }, 2_000);
 
     void (async () => {
       try {
