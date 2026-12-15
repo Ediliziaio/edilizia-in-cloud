@@ -4,12 +4,16 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import type { SupportThread } from "@/integrations/supabase/appDatabase";
 
-export function useSupportThreads(companyId?: string, enabled = true) {
+import { DEMO_COMPANY_IDS, isDemoCompanyId } from "@/lib/constants/demoCompany";
+
+const demos = [...DEMO_COMPANY_IDS];
+
+export function useSupportThreads(companyId?: string, enabled = true, demo = false) {
   const { user } = useAuth();
   const client = useQueryClient();
   const scope = user?.id;
   const query = useQuery({
-    queryKey: ["platform-support", scope, companyId],
+    queryKey: ["platform-support", scope, companyId, demo],
     enabled: enabled && !!scope,
     refetchInterval: 60_000,
     retry: false,
@@ -18,6 +22,8 @@ export function useSupportThreads(companyId?: string, enabled = true) {
       for (;;) {
         let q = supabase.from("platform_support_threads").select("*");
         if (companyId) q = q.eq("company_id", companyId);
+        else if (demo) q = q.in("company_id", demos);
+        else q = q.not("company_id", "in", "(" + demos.join(",") + ")");
         const { data, error } = await q
           .order("updated_at", { ascending: false })
           .order("id")
@@ -33,10 +39,10 @@ export function useSupportThreads(companyId?: string, enabled = true) {
   useEffect(() => {
     if (!scope || !enabled) return;
     const refresh = () => {
-      void client.invalidateQueries({ queryKey: ["platform-support", scope, companyId] });
+      void client.invalidateQueries({ queryKey: ["platform-support", scope, companyId, demo] });
     };
     const channel = supabase
-      .channel("threads-" + scope + "-" + (companyId ?? "admin"))
+      .channel("threads-" + scope + "-" + (companyId ?? (demo ? "demo" : "admin")))
       .on(
         "postgres_changes",
         {
@@ -45,7 +51,11 @@ export function useSupportThreads(companyId?: string, enabled = true) {
           table: "platform_support_threads",
           ...(companyId ? { filter: "company_id=eq." + companyId } : {}),
         },
-        refresh,
+        (event) => {
+          if (!companyId && "company_id" in event.new && isDemoCompanyId(event.new.company_id) !== demo)
+            return;
+          refresh();
+        },
       )
       .subscribe((status) => {
         if (status === "SUBSCRIBED") refresh();
@@ -53,6 +63,6 @@ export function useSupportThreads(companyId?: string, enabled = true) {
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [scope, enabled, client, companyId]);
+  }, [scope, enabled, client, companyId, demo]);
   return query;
 }
