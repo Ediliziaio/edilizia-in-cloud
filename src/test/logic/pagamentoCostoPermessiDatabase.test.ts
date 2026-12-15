@@ -44,7 +44,7 @@ beforeAll(async () => {
       payment_request_id uuid,description text,scadenza_id uuid,reversal_of uuid references public.prima_nota_entries(id),category text,order_id uuid,supplier_id uuid,bank_account_id uuid,account_label text,payment_method text,created_by uuid,conto_liquidita_id uuid,reference_number text,payment_payload jsonb);
     create table public.scadenze(id uuid primary key,company_id uuid,cost_id uuid,direction text,amount numeric,paid_amount numeric,status text,due_date date,paid_date date,
       prima_nota_entry_id uuid references public.prima_nota_entries(id) on delete set null);
-    create table public.fatture_ricevute(company_id uuid,company_cost_id uuid,tipo_documento text,totale_documento numeric,stato text,pagata_il date,pagamento_segnato_da uuid,pagamento_segnato_at timestamptz,id uuid primary key default gen_random_uuid());
+    create table public.fatture_ricevute(company_id uuid,company_cost_id uuid,tipo_documento text,netto_a_pagare numeric,totale_documento numeric,stato text,pagata_il date,pagamento_segnato_da uuid,pagamento_segnato_at timestamptz,id uuid primary key default gen_random_uuid());
     create table public.invoice_payments(company_id uuid,reference text);
     create table public.sal_sub_pagamenti(prima_nota_id uuid references public.prima_nota_entries(id));
     create table public.bank_reconciliations(prima_nota_id uuid,unmatched_at timestamptz,transaction_id uuid);
@@ -98,6 +98,10 @@ beforeAll(async () => {
     declare c public.company_costs; begin select * into c from public.company_costs where id=p_costo;
     return jsonb_build_object('id',c.id,'company_id',c.company_id,'nome',c.name); end $$;`);
   if (existsSync(correzionePagamenti)) await db.exec(readFileSync(correzionePagamenti, "utf8"));
+  await db.exec(`    alter table public.bank_reconciliations add id uuid default gen_random_uuid(), add company_id uuid, add matched_amount numeric,
+      add payment_source jsonb, add rata_fornitore_id uuid, add fattura_ricevuta_id uuid;
+    alter table public.bank_transactions add booking_date date;
+    alter table public.rate_fornitori add fattura_ricevuta_id uuid`);
   await migrazioneMiste();
 }, 20_000);
 afterAll(async () => { await db.close(); });
@@ -475,10 +479,7 @@ it("elimina solo la quota indicata e conserva l'altro pagamento", async () => {
 async function preparaRateMiste() {
   await db.exec(`
     drop trigger costo_rate on public.company_costs; drop trigger rate_costo on public.rate_fornitori;
-    alter table public.bank_reconciliations add id uuid default gen_random_uuid(), add company_id uuid, add matched_amount numeric,
-      add payment_source jsonb, add rata_fornitore_id uuid, add fattura_ricevuta_id uuid;
-    alter table public.bank_transactions add booking_date date;
-    alter table public.rate_fornitori add fattura_ricevuta_id uuid, add numero integer;
+    alter table public.rate_fornitori add numero integer;
     drop function public.anticipi_compensazioni_costo(uuid,uuid,date);
     create function public.anticipi_compensazioni_costo(uuid,uuid,date) returns table(data date,importo numeric) language sql as $$select null::date,0::numeric where false$$;
     update public.company_costs set amount=825,is_paid=true,paid_date='2026-09-30';
@@ -547,4 +548,76 @@ it("non attribuisce alla rata una registrazione di un altro giorno",async()=>{
   await preparaRateMiste();
   await db.exec("update prima_nota_entries set entry_date='2026-09-11'; set local role authenticated");
   await expect(togli()).rejects.toThrow(/importi storici/);
+});
+
+it.each([true,false])("usa il netto confermato dalla rata anche da Prima nota (admin=%s)",async admin=>{
+  await preparaRateMiste();
+  await db.exec(`delete from bank_reconciliations;
+    delete from rate_fornitori where numero=2;
+    update fatture_ricevute set netto_a_pagare=503.25;
+    set local test.admin='${admin?"yes":"no"}'; set local role authenticated`);
+  if(admin){
+    const res=await db.query("select public.prima_nota_elimina_registrazione($1,$2) esito",[pagamento,versione]);
+    expect(res.rows[0]).toMatchObject({esito:{residuo:503.25}});
+  }else expect(await togli()).toMatchObject({residuo:503.25});
+  await db.exec("reset role; set constraints all immediate");
+  expect((await db.query("select rate_fornitori.stato,is_paid,totale_documento::text lordo from rate_fornitori cross join company_costs cross join fatture_ricevute")).rows[0])
+    .toMatchObject({stato:"da_pagare",is_paid:false,lordo:"1006.50"});
+});
+
+async function dueUscite(){
+  await preparaRateMiste();
+  await db.exec(`delete from bank_reconciliations;
+    insert into prima_nota_entries(id,company_id,cost_id,is_auto,auto_source,direction,amount,entry_date,description)
+      values ('${id(55)}','${azienda}','${costo}',false,'mexal_2026','uscita',503.25,'2026-09-30','Seconda rata');
+    set local role authenticated`);
+}
+
+it("annulla in sequenza due rate di prima nota anche sul costo parziale",async()=>{
+  await dueUscite();
+  expect(await togli(id(55))).toMatchObject({residuo:503.25,rata_riaperta:id(53)});
+  expect(await togli()).toMatchObject({residuo:1006.5,rata_riaperta:id(52)});
+  await db.exec("reset role; set constraints all immediate");
+  expect((await db.query("select stato from rate_fornitori")).rows).toEqual([{stato:"da_pagare"},{stato:"da_pagare"}]);
+});
+
+it("impedisce di spostare la seconda uscita sulla prima rata",async()=>{
+  await dueUscite();
+  await expect(togli()).rejects.toThrow(/Riapertura della rata non verificata/);
+  await db.exec("reset role");
+  expect((await db.query("select count(*)::int n from prima_nota_entries")).rows[0]).toEqual({n:2});
+});
+
+it("dopo la riapertura permette di pagare solo il residuo, anche al secondo invio",async()=>{
+  await preparaRateMiste();
+  await db.exec("set local role authenticated");
+  await togli();
+  const sql="select public.registra_pagamento_costo_con_conto($1,$2,$3,current_date,'bonifico',null,null,null) risultato";
+  await expect(operazione(sql,[costo,id(85),"503.26"])).rejects.toThrow(/residuo/);
+  const paga=()=>operazione(sql,[costo,id(86),"503.25"]);
+  expect((await paga()).rows[0]).toMatchObject({risultato:{pagato:1006.5,residuo:0}});
+  expect((await paga()).rows[0]).toMatchObject({risultato:{gia_registrato:true,residuo:0}});
+  await db.exec("reset role; set constraints all immediate");
+  expect((await db.query("select count(*)::int n from prima_nota_entries")).rows[0]).toEqual({n:1});
+});
+
+it("riapre tutte le rate coperte da un unico saldo integrale documentato",async()=>{
+  await preparaRateMiste();
+  await db.exec(`delete from bank_reconciliations;
+    update prima_nota_entries set amount=1006.50;
+    update rate_fornitori set pagata_il='2026-09-10';
+    set local role authenticated`);
+  expect(await togli()).toMatchObject({residuo:1006.5,rate_intero_saldo:true});
+  await db.exec("reset role; set constraints all immediate");
+  expect((await db.query("select stato from rate_fornitori")).rows).toEqual([{stato:"da_pagare"},{stato:"da_pagare"}]);
+});
+
+it("mantiene la quota di banca anche sulla rata singola pagata in due tranche",async()=>{
+  await preparaRateMiste();
+  await db.exec(`delete from rate_fornitori where numero=1;
+    update rate_fornitori set importo=1006.50;
+    set local role authenticated`);
+  expect(await togli()).toMatchObject({residuo:503.25,pagato_banca:503.25});
+  await db.exec("reset role; set constraints all immediate");
+  expect((await db.query("select stato from rate_fornitori")).rows).toEqual([{stato:"da_pagare"}]);
 });
