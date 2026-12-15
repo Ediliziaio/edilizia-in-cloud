@@ -73787,5 +73787,6 @@ const dizionario: Dizionario = {
   "Prezzo Listino": "Çmimi i listës",
   "Manca il prezzo di vendita. Controlla le colonne del file.": "Mungon çmimi i shitjes. Kontrollo kolonat e skedarit.",
   "Confermo i costi uguali ai prezzi di vendita": "Konfirmoj kostot e barabarta me çmimet e shitjes",
+  "Lo sconto nel file sostituisce quello generale. Scrivi 0 per mantenere il prezzo pieno.": "Zbritja në skedar zëvendëson atë të përgjithshme. Shkruaj 0 për çmimin e plotë.",
 };
 export default dizionario;

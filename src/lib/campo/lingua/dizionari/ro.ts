@@ -73807,5 +73807,6 @@ const dizionario: Dizionario = {
   "Prezzo Listino": "Preț de listă",
   "Manca il prezzo di vendita. Controlla le colonne del file.": "Lipsește prețul de vânzare. Verifică coloanele fișierului.",
   "Confermo i costi uguali ai prezzi di vendita": "Confirm costurile egale cu prețurile de vânzare",
+  "Lo sconto nel file sostituisce quello generale. Scrivi 0 per mantenere il prezzo pieno.": "Reducerea din fișier o înlocuiește pe cea generală. Scrie 0 pentru prețul întreg.",
 };
 export default dizionario;

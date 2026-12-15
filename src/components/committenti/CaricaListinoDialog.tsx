@@ -16,7 +16,7 @@ import { euro } from "@/lib/clienti/schedaCliente";
 import { assicuraContratto, nomeContrattoPredefinito } from "@/lib/appalto/contrattoPredefinito";
 import { abbinaListino, chiaveVoce, contaAbbinamenti, type VoceGenerale } from "@/lib/appalto/abbinaListino";
 import {
-  interpretaListino, leggiFoglio, scaricaModelloListino, vociGiaPresenti, LIMITE_RIGHE, TIPI_VOCE,
+  nettoCommittente, percentualeListino, interpretaListino, leggiFoglio, scaricaModelloListino, vociGiaPresenti, LIMITE_RIGHE, TIPI_VOCE,
   type RigaListino, type VoceEsistente,
 } from "@/lib/appalto/listinoExcel";
 import { cn } from "@/lib/utils";
@@ -48,13 +48,15 @@ export function CaricaListinoDialog({
   const t = useT();
   const qc = useQueryClient();
   const [righe, setRighe] = useState<RigaListino[] | null>(null);
+  const [sconto, setSconto] = useState("");
+  const pct = percentualeListino(sconto);
   const [origine, setOrigine] = useState("");
   const [errore, setErrore] = useState<string | null>(null);
   const [leggendo, setLeggendo] = useState(false);
   const [sostituisci, setSostituisci] = useState(false);
   const [daCopiare, setDaCopiare] = useState("");
 
-  const ricomincia = () => { setRighe(null); setOrigine(""); setErrore(null); setSostituisci(false); setDaCopiare(""); };
+  const ricomincia = () => { setSconto(""); setRighe(null); setOrigine(""); setErrore(null); setSostituisci(false); setDaCopiare(""); };
   const chiudi = () => { ricomincia(); onChiudi(); };
 
   const leggi = async (file: File | undefined) => {
@@ -121,11 +123,12 @@ export function CaricaListinoDialog({
 
   const carica = useMutation({
     mutationFn: async () => {
+      if (pct === null) throw new Error(t("Sconto percentuale"));
       const dove = await assicuraContratto(db, { companyId, committenteId, contratto });
       const { data, error } = await db.rpc("appalto_listino_carica", {
         p_contratto_id: dove.id,
         p_sostituisci: sostituisci,
-        p_righe: buone.map(({ tipo, codice, descrizione, unita_misura, prezzo_unitario, qualifica, note }) => ({ tipo, codice, descrizione, unita_misura, prezzo_unitario, qualifica, note })),
+        p_righe: buone.map(r => nettoCommittente(r, pct)).map(({ tipo, codice, descrizione, unita_misura, prezzo_unitario, qualifica, note }) => ({ tipo, codice, descrizione, unita_misura, prezzo_unitario, qualifica, note })),
       });
       if (error) throw error;
 
@@ -227,6 +230,13 @@ export function CaricaListinoDialog({
               {gia.size > 0 && ` · ${t("{size} già in listino", { size: gia.size })}`}
             </p>
 
+            <label className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
+              {t("Sconto concordato")} %
+              <input className="w-24 rounded border bg-background px-2 py-1" inputMode="decimal" placeholder="0"
+                value={sconto} aria-invalid={pct === null} disabled={carica.isPending} onChange={e => setSconto(e.target.value)} />
+              <span className={pct === null ? "text-destructive" : "text-muted-foreground"}>0–100%</span>
+              <span className="w-full text-xs text-muted-foreground">{t("Lo sconto nel file sostituisce quello generale. Scrivi 0 per mantenere il prezzo pieno.")}</span>
+            </label>
             {inUso > 0 && (
               <div className="grid gap-2 sm:grid-cols-2">
                 {[
@@ -266,7 +276,7 @@ export function CaricaListinoDialog({
             <div className="max-h-[40vh] overflow-y-auto rounded-lg border">
               <table className="w-full text-sm">
                 <thead className="sticky top-0 bg-muted text-left text-xs text-muted-foreground">
-                  <tr><th className="px-2 py-1.5 font-medium">{t("Voce")}</th><th className="px-2 py-1.5 font-medium">{t("Tipo")}</th><th className="px-2 py-1.5 font-medium">{t("Unità")}</th><th className="px-2 py-1.5 text-right font-medium">{t("Prezzo")}</th><th className="px-2 py-1.5 font-medium">{t("Nel listino generale")}</th><th className="px-2 py-1.5 font-medium">{t("Esito")}</th></tr>
+                  <tr><th className="px-2 py-1.5 font-medium">{t("Voce")}</th><th className="px-2 py-1.5 font-medium">{t("Tipo")}</th><th className="px-2 py-1.5 font-medium">{t("Unità")}</th><th className="px-2 py-1.5 text-right font-medium">{t("Prezzo netto")}</th><th className="px-2 py-1.5 font-medium">{t("Nel listino generale")}</th><th className="px-2 py-1.5 font-medium">{t("Esito")}</th></tr>
                 </thead>
                 <tbody className="divide-y">
                   {righe.map((r) => (
@@ -284,7 +294,10 @@ export function CaricaListinoDialog({
                         </UniformSelect>
                       </td>
                       <td className="px-2 py-1.5 whitespace-nowrap">{UNITA_ETICHETTA[r.unita_misura] ?? (r.unita_misura || "—")}</td>
-                      <td className="px-2 py-1.5 text-right tabular-nums">{/rezzo/.test(r.problema ?? "") ? "—" : euro(r.prezzo_unitario, true)}</td>
+                      <td className="px-2 py-1.5 text-right tabular-nums">{/rezzo/.test(r.problema ?? "") ? "—" : pct === null || gia.has(r.riga) || r.problema ? "—" : <>
+                        {!!(r.scontoPct ?? pct) && <small className="block text-muted-foreground"><s>{euro(r.prezzo_unitario, true)}</s> −{r.scontoPct ?? pct}%</small>}
+                        {nettoCommittente(r, pct).prezzo_unitario.toLocaleString("it-IT", {style:"currency", currency:"EUR", maximumFractionDigits:4})}
+                      </>}</td>
                       <td className="px-2 py-1.5 text-xs">
                         {r.problema || gia.has(r.riga)
                           ? "—"
@@ -304,7 +317,7 @@ export function CaricaListinoDialog({
           {righe && <Button variant="ghost" onClick={ricomincia}>{t("Indietro")}</Button>}
           <Button variant="outline" onClick={chiudi}>{t("Annulla")}</Button>
           {righe && (
-            <Button disabled={buone.length === 0 || carica.isPending} onClick={() => carica.mutate()}>
+            <Button disabled={pct === null || buone.length === 0 || carica.isPending} onClick={() => carica.mutate()}>
               {carica.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
               {sostituisci ? t("Sostituisci") : t("Carica")} {buone.length === 1 ? t("1 voce") : t("{n} voci", { n: buone.length })}
             </Button>

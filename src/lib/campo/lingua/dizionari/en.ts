@@ -73498,5 +73498,6 @@ const dizionario: Dizionario = {
   "Prezzo Listino": "List price",
   "Manca il prezzo di vendita. Controlla le colonne del file.": "Selling price missing. Check the file columns.",
   "Confermo i costi uguali ai prezzi di vendita": "I confirm costs equal to selling prices",
+  "Lo sconto nel file sostituisce quello generale. Scrivi 0 per mantenere il prezzo pieno.": "The discount in the file overrides the general discount. Enter 0 to keep the full price.",
 };
 export default dizionario;

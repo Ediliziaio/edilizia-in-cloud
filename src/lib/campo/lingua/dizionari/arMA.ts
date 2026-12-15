@@ -73498,5 +73498,6 @@ const dizionario: Dizionario = {
   "Prezzo Listino": "سعر القائمة",
   "Manca il prezzo di vendita. Controlla le colonne del file.": "سعر البيع مفقود. تحقق من أعمدة الملف.",
   "Confermo i costi uguali ai prezzi di vendita": "أؤكد التكاليف المساوية لأسعار البيع",
+  "Lo sconto nel file sostituisce quello generale. Scrivi 0 per mantenere il prezzo pieno.": "يحل خصم الملف محل الخصم العام. أدخل 0 للإبقاء على السعر الكامل.",
 };
 export default dizionario;
