@@ -65204,6 +65204,8 @@ const dizionario: Dizionario = {
   "Altre viste dello scadenzario": "Alte vizualizări ale scadențarului",
   "Altre viste": "Alte vizualizări",
   "Cerca nello scadenzario": "Caută în scadențar",
+  "Numero fattura o descrizione": "Număr factură sau descriere",
+  "Numero fattura, cliente, fornitore o descrizione…": "Număr factură, client, furnizor sau descriere…",
   "Cerca cliente, fornitore o descrizione…": "Caută client, furnizor sau descriere…",
   "Caricamento scadenze": "Se încarcă scadențele",
   "Non riesco a caricare le scadenze. Riprova senza modificare i filtri.": "Nu reușesc să încarc scadențele. Mai încearcă fără să modifici filtrele.",

@@ -65204,6 +65204,8 @@ const dizionario: Dizionario = {
   "Altre viste dello scadenzario": "Pamje të tjera të kalendarit të afateve",
   "Altre viste": "Pamje të tjera",
   "Cerca nello scadenzario": "Kërko në kalendarin e afateve",
+  "Numero fattura o descrizione": "Numri i faturës ose përshkrimi",
+  "Numero fattura, cliente, fornitore o descrizione…": "Numri i faturës, klienti, furnitori ose përshkrimi…",
   "Cerca cliente, fornitore o descrizione…": "Kërko klient, furnitor ose përshkrim…",
   "Caricamento scadenze": "Po ngarkohen afatet",
   "Non riesco a caricare le scadenze. Riprova senza modificare i filtri.": "Nuk arrij të ngarkoj afatet. Provo përsëri pa ndryshuar filtrat.",

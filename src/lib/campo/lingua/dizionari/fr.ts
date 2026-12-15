@@ -65108,6 +65108,8 @@ const dizionario: Dizionario = {
   "Altre viste dello scadenzario": "Autres vues de l’échéancier",
   "Altre viste": "Autres vues",
   "Cerca nello scadenzario": "Rechercher dans l’échéancier",
+  "Numero fattura o descrizione": "Numéro de facture ou description",
+  "Numero fattura, cliente, fornitore o descrizione…": "Numéro de facture, client, fournisseur ou description…",
   "Cerca cliente, fornitore o descrizione…": "Rechercher un client, un fournisseur ou une description…",
   "Caricamento scadenze": "Chargement des échéances",
   "Non riesco a caricare le scadenze. Riprova senza modificare i filtri.": "Je n’arrive pas à charger les échéances. Réessaie sans modifier les filtres.",

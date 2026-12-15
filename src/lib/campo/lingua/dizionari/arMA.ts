@@ -65108,6 +65108,8 @@ const dizionario: Dizionario = {
   "Altre viste dello scadenzario": "عروض أخرى ديال جدول الآجال",
   "Altre viste": "عروض أخرى",
   "Cerca nello scadenzario": "قلّب فجدول الآجال",
+  "Numero fattura o descrizione": "رقم الفاتورة ولا الوصف",
+  "Numero fattura, cliente, fornitore o descrizione…": "رقم الفاتورة، الزبون، المورّد ولا الوصف…",
   "Cerca cliente, fornitore o descrizione…": "قلّب على كليان، فورنيسور ولا وصف…",
   "Caricamento scadenze": "كنحمّل الآجال",
   "Non riesco a caricare le scadenze. Riprova senza modificare i filtri.": "ما قدرتش نشارجي الآجال. عاود جرب بلا ما تبدّل الفلاتر.",

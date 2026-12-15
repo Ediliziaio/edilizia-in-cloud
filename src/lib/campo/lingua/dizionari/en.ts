@@ -65108,6 +65108,8 @@ const dizionario: Dizionario = {
   "Altre viste dello scadenzario": "Other views of the due-dates diary",
   "Altre viste": "Other views",
   "Cerca nello scadenzario": "Search in the due-dates diary",
+  "Numero fattura o descrizione": "Invoice number or description",
+  "Numero fattura, cliente, fornitore o descrizione…": "Invoice number, customer, supplier or description…",
   "Cerca cliente, fornitore o descrizione…": "Search for a customer, supplier or description…",
   "Caricamento scadenze": "Loading due items",
   "Non riesco a caricare le scadenze. Riprova senza modificare i filtri.": "I cannot load the due items. Try again without changing the filters.",
