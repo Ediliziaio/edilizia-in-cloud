@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FILTRI_VUOTI, SENZA_COMMESSA, chiaveSimile, suggerisciConto, suggerimentiPerConto, csvUscite, filtraUscite, usciteSimili, filtriAttivi, opzioniUscite, totaleUscite, type RigaUscitaFiltrabile } from "@/lib/costi/filtriUscite";
+import { confrontaDocumenti, totaliVista, FILTRI_VUOTI, SENZA_COMMESSA, chiaveSimile, suggerisciConto, suggerimentiPerConto, csvUscite, filtraUscite, usciteSimili, filtriAttivi, opzioniUscite, totaleUscite, type RigaUscitaFiltrabile } from "@/lib/costi/filtriUscite";
 
 const riga = (o: Partial<RigaUscitaFiltrabile>): RigaUscitaFiltrabile => ({ name: "x", amount: 1, category: "altro", documento_data: "2026-12-10", due_date: "2026-12-10", is_paid: true, notes: null, order_id: null, allocations: null, documento_riferimento: null, ...o });
 const B = "[BANCA:e4369482-b849-4099-b156-fdd0a95778a6]";
@@ -83,4 +83,15 @@ describe("suggerisciConto", () => {
     const m = suggerimentiPerConto(tutte, [tutte[1], tutte[2]]);
     expect(m.get("banca")).toEqual(["b", "c"]);
   });
+});
+
+it("incrocia fornitore e mezzo e somma IVA per riga", () => {
+  const u = { ...dati[1], suppliers: { name: "Alfa" }, vat_rate: 22, amount: 10.01 };
+  expect(filtraUscite([u, ...dati], f({ mezzo: "Furgone Ducato", fornitore: "Alfa" }))).toEqual([u]);
+  expect(totaliVista([u, dati[0]])).toEqual({ iva: 2.2, totale: 12.71, saldate: 0.5, aperte: 12.21 });
+});
+it("segnala solo fatture coincidenti, senza contare storni o fornitori diversi", () => {
+  const u = { ...dati[0], id: "c", supplier_id: "s", vat_rate: 22 };
+  const doc = { numero_fattura: "7", totale_documento: 0.61, data_fattura: u.due_date, fornitore_id: "s", tipo_documento: "TD01", stato: "ricevuta" };
+  expect(confrontaDocumenti([u], [doc,{ ...doc, fornitore_id: "b" },{ ...doc, tipo_documento: "TD04" },{ ...doc, totale_documento: 0.62 }]).get("c")).toEqual(["7"]);
 });
