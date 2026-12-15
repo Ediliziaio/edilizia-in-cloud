@@ -73919,5 +73919,11 @@ const dizionario: Dizionario = {
   "Prova una correzione": "Testează o corecție",
   "Revisioni dall’attivazione. Eliminando il ricordo si elimina anche la sua cronologia.": "Revizii de la activare. Ștergerea amintirii elimină și istoricul ei.",
   "Situazione iniziale": "Stare inițială",
+  "Risposte con memoria": "Răspunsuri cu memorie",
+  "Memoria utile": "Memorie utilă",
+  "Memoria non utile": "Memorie nefolositoare",
+  "Valutazioni esplicite sulle risposte con ricordi caricati.": "Evaluări explicite ale răspunsurilor cu amintiri încărcate.",
+  "Preferenza della sessione": "Preferința sesiunii",
+  "Scadute o inattive da 90 giorni": "Expirate sau inactive de 90 de zile",
 };
 export default dizionario;

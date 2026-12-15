@@ -73899,5 +73899,11 @@ const dizionario: Dizionario = {
   "Prova una correzione": "Provo një korrigjim",
   "Revisioni dall’attivazione. Eliminando il ricordo si elimina anche la sua cronologia.": "Rishikime që nga aktivizimi. Fshirja e kujtimit fshin edhe historikun e tij.",
   "Situazione iniziale": "Gjendja fillestare",
+  "Risposte con memoria": "Përgjigje me kujtesë",
+  "Memoria utile": "Kujtesë e dobishme",
+  "Memoria non utile": "Kujtesë jo e dobishme",
+  "Valutazioni esplicite sulle risposte con ricordi caricati.": "Vlerësime të përgjigjeve me kujtime të ngarkuara.",
+  "Preferenza della sessione": "Preferenca e sesionit",
+  "Scadute o inattive da 90 giorni": "Të skaduara ose joaktive prej 90 ditësh",
 };
 export default dizionario;

@@ -1,5 +1,5 @@
 // 17/11/2026: ripubblicata per shared/piano-cantiere (rese di partenza e rese dell'azienda per lavorazione).
-import { selezionaRicordi } from "../_shared/memorySelection.ts";
+import { correzioni, selezionaRicordi } from "../_shared/memorySelection.ts";
 import { publicSilvioReply } from "../_shared/silvioPublicReply.ts";
 import { silvioQuestionPermissionIssue } from "../_shared/silvioDataPermission.ts";
 /**
@@ -881,7 +881,14 @@ serve(async (req: Request) => {
       console.warn("[silvio-chat] memory context fetch failed:", e);
     }
     const { data: candidati, error: personaMemoryError } = await personaMemoryPromise;
-    const personaMemories = selezionaRicordi(personaMemoryError ? [] : candidati ?? [], userMessage);
+    const { data: historyRaw } = await historyPromise;
+    const regoleSessione = correzioni([
+      ...(historyRaw ?? []).filter((m:{sender_id:string})=>m.sender_id===userId).slice().reverse()
+        .map((m:{content:string})=>({role:"user",content:m.content})),
+      {role:"user",content:userMessage},
+    ]);
+    if (regoleSessione.size) memoryContextPrompt += "\nPreferenze esplicite di questa sessione: "+[...regoleSessione.values()].join(", ");
+    const personaMemories = selezionaRicordi(personaMemoryError ? [] : candidati ?? [], userMessage, regoleSessione);
     if (personaMemoryError) console.warn("[silvio-chat] persona memory unavailable", personaMemoryError.message);
     if (!personaMemoryError && Array.isArray(personaMemories) && personaMemories.length) {
       memoryStats.persona_count = personaMemories.length;
@@ -978,8 +985,6 @@ serve(async (req: Request) => {
 
     // ── 6) Carica history (ultimi 12 msg dalla chat) ────────────────────
     // Partita in 4.bis insieme alle altre letture.
-    const { data: historyRaw } = await historyPromise;
-
     const history = silvioHistoryMessages((historyRaw ?? []).filter((m: {sender_id:string}) => !usaPermessiStaff(primaryRole) || m.sender_id === userId).slice().reverse(), {
       assistantSenderId: SILVIO_SENDER_ID,
       currentSenderId: userId,

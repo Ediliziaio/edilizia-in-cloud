@@ -18,6 +18,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { segnalaCreditoEsaurito } from "@/lib/creditoEsaurito";
 
 export interface CopyGenInput {
+  social?: { formato: string; canali: string[] };
   brief: string;
   segment?: string;
   zone?: string;
@@ -115,6 +116,7 @@ export function useAdsAi(companyId: string | undefined) {
             body: {
               company_id: companyId,
               brief: input.brief,
+              social: input.social,
               segment: input.segment,
               zone: input.zone,
               offer: input.offer,

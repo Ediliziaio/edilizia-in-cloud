@@ -73610,5 +73610,11 @@ const dizionario: Dizionario = {
   "Prova una correzione": "جرّب تصحيحًا",
   "Revisioni dall’attivazione. Eliminando il ricordo si elimina anche la sua cronologia.": "المراجعات منذ التفعيل. حذف الذكرى يحذف سجلها أيضًا.",
   "Situazione iniziale": "الحالة الأولية",
+  "Risposte con memoria": "ردود مع ذاكرة",
+  "Memoria utile": "ذاكرة مفيدة",
+  "Memoria non utile": "ذاكرة غير مفيدة",
+  "Valutazioni esplicite sulle risposte con ricordi caricati.": "تقييمات صريحة للردود مع ذكريات محملة.",
+  "Preferenza della sessione": "تفضيل الجلسة",
+  "Scadute o inattive da 90 giorni": "منتهية أو غير نشطة منذ 90 يومًا",
 };
 export default dizionario;
