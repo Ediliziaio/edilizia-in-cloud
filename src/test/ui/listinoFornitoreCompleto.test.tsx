@@ -15,7 +15,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (table: str
   m.pages.push({ table, from });
   if (table === "suppliers") return Promise.resolve({ data: [{ id: "s", name: "Fornitore" }], error: null }).then(resolve);
   if (m.fail && table === m.fail && from === 500) return Promise.resolve({ data: null, error: { code: "42501", message: "Accesso negato" } }).then(resolve);
-  const all = table === "listini_fornitore" ? Array.from({ length: m.listini }, (_, i) => ({ id: `l${i}`, attivo: true, valido_dal: null as string | null, valido_al: null as string | null })) : Array.from({ length: 1001 }, (_, i) => ({ id: `v${i}`, codice: `C${i}`, descrizione: i === 1000 ? "Articolo finale" : `Materiale ${i}`, unita: "pz", prezzo: 5, sconto_pct: 0, listino_id: "l0" })).filter(r => ids.includes(r.listino_id));
+  const all = table === "listini_fornitore" ? Array.from({ length: m.listini }, (_, i) => ({ id: `l${i}`, attivo: true, valido_dal: null as string | null, valido_al: m.listini === 2 ? "2025-12-31" : null })) : Array.from({ length: 1001 }, (_, i) => ({ id: `v${i}`, codice: `C${i}`, descrizione: i === 1000 ? "Articolo finale" : `Materiale ${i}`, unita: "pz", prezzo: 5, sconto_pct: 0, listino_id: "l0" })).filter(r => ids.includes(r.listino_id));
   return Promise.resolve({ data: all.slice(from, to + 1), error: null }).then(resolve);
  }; return q;
 } } }));
@@ -51,4 +51,21 @@ describe("listino completo e recuperabile", () => {
   await screen.findByText(/Articolo finale/);
   await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
  });
+});
+
+import { renderHook } from "@testing-library/react";
+import { useVociListinoFornitore } from "@/hooks/useListinoFornitore";
+
+it("confronta alla data fattura, scadenza inclusa e cache separata", async () => {
+  m.listini = 2;
+  const client = new QueryClient();
+  const { result, rerender } = renderHook((data: string) => useVociListinoFornitore("s", data), {
+    initialProps: "2025-12-31",
+    wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  });
+  await waitFor(() => expect(result.current.voci).toHaveLength(1001));
+  rerender("2026-01-01");
+  await waitFor(() => expect(result.current.isLoading).toBe(false));
+  expect(result.current.error).toBeNull();
+  expect(result.current.voci).toHaveLength(0);
 });

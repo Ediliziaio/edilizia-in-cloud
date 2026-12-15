@@ -753,7 +753,7 @@ function ContenutoRiepilogo({
               {!nota && companyId && !saldata &&
                 <VerificaPrimaDelPagamento companyId={companyId} fatturaId={String(f.id)} />}
               {!nota && permessi.canViewCosts && f.fornitore_id &&
-                <PrezziListinoFattura fornitoreId={String(f.fornitore_id)} righe={f.righe} xmlRaw={typeof f.xml_raw === "string" ? f.xml_raw : null} indiceCorpo={f.indice_corpo == null ? null : Number(f.indice_corpo)} puoModificare={!permessi.solaLettura} />}
+                <PrezziListinoFattura dataFattura={String(f.data_fattura ?? "").slice(0, 10)} fornitoreId={String(f.fornitore_id)} righe={f.righe} xmlRaw={typeof f.xml_raw === "string" ? f.xml_raw : null} indiceCorpo={f.indice_corpo == null ? null : Number(f.indice_corpo)} puoModificare={!permessi.solaLettura} />}
               {azioni.extraCollegamenti?.(d)}
             </section>
 
