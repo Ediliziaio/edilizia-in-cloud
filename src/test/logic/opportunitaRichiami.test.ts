@@ -36,12 +36,13 @@ create table public.profiles(id uuid,company_id uuid,first_name text,last_name t
 create table public.marketing_opportunities(id uuid,company_id uuid,contact_id uuid,deleted_at timestamptz,next_action text,next_action_date date,name text,status text default 'open',created_by uuid default auth.uid(),assigned_to uuid default auth.uid(),created_at timestamptz default now());
 create table companies(id uuid primary key);
 create function get_user_company_id(uuid) returns uuid language sql as $$select null::uuid$$;
-create function has_role(uuid,text) returns boolean language sql as $$select false$$;
+create function e_amministratore_di(uuid) returns boolean language sql as $$select false$$;
 create table public.call_logs(id uuid primary key,company_id uuid,contact_id uuid,user_id uuid,outcome text,notes text,started_at timestamptz,duration_sec int,commercial_opportunity_id uuid);
 ${migration}
 insert into profiles values(auth.uid(),auth.uid(),'Test','Unico');
 insert into marketing_opportunities values(gen_random_uuid(),auth.uid(),gen_random_uuid(),null,'Richiamare (tel) · 11:20 · Test Unico',current_date+3,'Storico');
 ${followup}
+${readFileSync("supabase/migrations/20291215151000_regole_richiami_amministratore.sql","utf8")}
 do $$begin
 assert recupera_richiami_crm(gen_random_uuid())=0;
 assert recupera_richiami_crm(auth.uid())=1;
