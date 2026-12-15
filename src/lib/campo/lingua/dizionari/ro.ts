@@ -73821,5 +73821,8 @@ const dizionario: Dizionario = {
   "Inserisci valori numerici validi e non negativi.": "Introdu valori numerice valide și nenegative.",
   "Le ore mensili devono essere intere, tra 1 e 744 (come il campo del database).": "Orele lunare trebuie să fie întregi, între 1 și 744 (ca în câmpul din baza de date).",
   "Lo sconto nel file sostituisce quello generale. Scrivi 0 per mantenere il prezzo pieno.": "Reducerea din fișier o înlocuiește pe cea generală. Scrie 0 pentru prețul întreg.",
+  "Verifica saldo e limiti dei servizi": "Verifică soldul și limitele serviciilor",
+  "Benvenuto AI": "Bonus de bun venit AI",
+  "Solo per l’AI. Il residuo resta disponibile nel piano Free e non si rinnova.": "Doar pentru AI. Soldul rămas este disponibil în planul Free și nu se reînnoiește.",
 };
 export default dizionario;

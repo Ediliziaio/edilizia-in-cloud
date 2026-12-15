@@ -73512,5 +73512,8 @@ const dizionario: Dizionario = {
   "Inserisci valori numerici validi e non negativi.": "Enter valid, non-negative numbers.",
   "Le ore mensili devono essere intere, tra 1 e 744 (come il campo del database).": "Monthly hours must be a whole number between 1 and 744 (as in the database field).",
   "Lo sconto nel file sostituisce quello generale. Scrivi 0 per mantenere il prezzo pieno.": "The discount in the file overrides the general discount. Enter 0 to keep the full price.",
+  "Verifica saldo e limiti dei servizi": "Check balance and service limits",
+  "Benvenuto AI": "AI welcome bonus",
+  "Solo per l’AI. Il residuo resta disponibile nel piano Free e non si rinnova.": "For AI only. The remaining balance stays available on the Free plan and does not renew.",
 };
 export default dizionario;

@@ -73801,5 +73801,8 @@ const dizionario: Dizionario = {
   "Inserisci valori numerici validi e non negativi.": "Shkruaj vlera numerike të vlefshme dhe jo negative.",
   "Le ore mensili devono essere intere, tra 1 e 744 (come il campo del database).": "Orët mujore duhet të jenë numra të plotë, nga 1 deri në 744 (si fusha e bazës së të dhënave).",
   "Lo sconto nel file sostituisce quello generale. Scrivi 0 per mantenere il prezzo pieno.": "Zbritja në skedar zëvendëson atë të përgjithshme. Shkruaj 0 për çmimin e plotë.",
+  "Verifica saldo e limiti dei servizi": "Kontrollo bilancin dhe kufijtë e shërbimeve",
+  "Benvenuto AI": "Bonusi i mirëseardhjes për AI",
+  "Solo per l’AI. Il residuo resta disponibile nel piano Free e non si rinnova.": "Vetëm për AI. Gjendja e mbetur mbetet e disponueshme në planin Free dhe nuk rinovohet.",
 };
 export default dizionario;
