@@ -30,10 +30,10 @@ export function ThreadDesk({ initialId, companyId, companies, onRequested }: Pro
   const admin = !companyId;
   const { user } = useAuth();
   const client = useQueryClient();
-  const query = useSupportThreads(companyId);
   const [selected, setSelected] = useState(initialId ?? "");
   const [search, setSearch] = useState("");
   const [demo, setDemo] = useState(false);
+  const query = useSupportThreads(companyId, true, demo);
   const [compact, setCompact] = useState(false);
   const [filter, setFilter] = useState("all");
   const [target, setTarget] = useState(companyId ?? "");
@@ -50,14 +50,14 @@ export function ThreadDesk({ initialId, companyId, companies, onRequested }: Pro
   const answered = rows.filter((r) => r.first_response_at);
   const resolved = rows.filter((r) => r.resolved_at);
   const ratings = rows.flatMap((r) => (r.rating ? [r.rating] : []));
-  const waiting = rows.filter(
+  const waiting = new Set(rows.filter(
     (r) => r.status === "open" && query.dataUpdatedAt - Date.parse(r.updated_at) >= 14400000,
-  );
+  ));
   const filtered = rows.filter(
     (r) =>
       (filter === "all" ||
         (filter === "overdue"
-          ? waiting.includes(r)
+          ? waiting.has(r)
           : filter === "mine"
             ? r.owner_id === user?.id
             : r.status === filter)) &&
@@ -136,7 +136,7 @@ export function ThreadDesk({ initialId, companyId, companies, onRequested }: Pro
                 onChange={(e) => setFilter(e.target.value)}
               >
                 <option value="all">Tutte ({rows.length})</option>
-                {admin && <option value="overdue">Oltre 4 ore ({waiting.length})</option>}
+                {admin && <option value="overdue">Oltre 4 ore ({waiting.size})</option>}
                 {admin && <option value="mine">In carico a me</option>}
                 {Object.entries(status).map(([k, v]) => (
                   <option key={k} value={k}>
@@ -205,7 +205,7 @@ export function ThreadDesk({ initialId, companyId, companies, onRequested }: Pro
                         : "text-orange-700",
                   )}
                 >
-                  {admin && waiting.includes(r)
+                  {admin && waiting.has(r)
                     ? "Oltre 4 ore"
                     : !admin && r.status === "open"
                       ? "Aperta"
@@ -318,7 +318,7 @@ export function ThreadDesk({ initialId, companyId, companies, onRequested }: Pro
             {admin && (
               <div className="rounded-xl border bg-card p-4 text-left leading-7">
                 <button type="button" className="text-primary underline" onClick={() => setFilter("overdue")}>
-                  In attesa da 4 ore · {waiting.length}
+                  In attesa da 4 ore · {waiting.size}
                 </button>
                 <p>
                   Valutazione media ·{" "}
