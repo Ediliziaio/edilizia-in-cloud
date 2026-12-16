@@ -76,11 +76,24 @@ export function unisciScadenze(clienti: ClienteStudio[], righe: RigaScadenza[], 
 
 export const eAperta = (v: Pick<VoceScadenzario, "stato">) => v.stato === "da_fare" || v.stato === "in_corso";
 
-export interface FiltriScadenze { cerca: string; cliente: string; chi: string; tipo: string; stato: string; io?: string }
-/** `stato`: "" quelle da chiudere, "chiuse", "tutte", oppure uno stato preciso. */
+export interface FiltriScadenze { cerca: string; cliente: string; chi: string; tipo: string; stato: string; io?: string; oggi?: string }
+/** Le scadenze di un gruppo: "" da chiudere, "ritardo", "settimana" e "senza" (tra quelle da chiudere), "chiuse", "tutte" o uno stato preciso. */
+export function nelGruppo(v: VoceScadenzario, gruppo: string, oggi = giornoIso(new Date())): boolean {
+  if (gruppo === "tutte") return true;
+  if (gruppo === "chiuse") return !eAperta(v);
+  if (STATI_SCADENZA.some((s) => s.value === gruppo)) return v.stato === gruppo;
+  return eAperta(v) && (gruppo === "ritardo" ? v.scadenza < oggi : gruppo === "settimana" ? v.scadenza >= oggi && v.scadenza <= giorniDa(oggi, 7) : gruppo !== "senza" || !v.incaricato);
+}
+
+/** I tratti dell'elenco: cosa è in ritardo, cosa scade oggi, cosa arriva. */
+export function quandoScade(data: string, oggi: string, aperta: boolean): "In ritardo" | "Passate" | "Oggi" | "Nei prossimi 7 giorni" | "Più avanti" {
+  if (data < oggi) return aperta ? "In ritardo" : "Passate";
+  return data === oggi ? "Oggi" : data <= giorniDa(oggi, 7) ? "Nei prossimi 7 giorni" : "Più avanti";
+}
+
 export function filtraScadenze(voci: VoceScadenzario[], f: FiltriScadenze): VoceScadenzario[] {
   return voci.filter((v) => (!f.cliente || v.company_id === f.cliente) && (!f.tipo || v.tipo === f.tipo) && seguitoDa(v.incaricato, f.chi, f.io)
-    && (f.stato === "tutte" || (f.stato === "" ? eAperta(v) : f.stato === "chiuse" ? !eAperta(v) : v.stato === f.stato))
+    && nelGruppo(v, f.stato, f.oggi)
     && contieneParole(f.cerca, v.cliente, v.titolo, v.nota));
 }
 

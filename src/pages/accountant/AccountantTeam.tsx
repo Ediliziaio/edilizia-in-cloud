@@ -73,7 +73,7 @@ export default function AccountantTeam() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Membri dello studio</CardTitle>
-          <CardDescription>{members.length} persone collegate</CardDescription>
+          {!isLoading && !isError && <CardDescription>{members.length === 1 ? "1 persona collegata" : `${members.length} persone collegate`}</CardDescription>}
         </CardHeader>
         <CardContent className="p-0">
           {isLoading && (

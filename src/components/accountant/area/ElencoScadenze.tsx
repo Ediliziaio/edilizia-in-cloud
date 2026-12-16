@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useAzioneStudio, type useStudioColleghi } from "@/hooks/accountant/useAreaStudio";
-import { eAperta, perServer, raggruppaScadenze, STATI_SCADENZA, type VoceScadenzario } from "@/lib/commercialista/scadenzarioStudio";
+import { eAperta, perServer, quandoScade, raggruppaScadenze, STATI_SCADENZA, type VoceScadenzario } from "@/lib/commercialista/scadenzarioStudio";
 import { formatCurrency } from "@/lib/formatters";
 import { dataBreve } from "@/lib/periodoReport";
 import { cn } from "@/lib/utils";
@@ -54,11 +54,11 @@ function RigaVoce({ v, colleghi, oggi, mostraCliente, selezione }: { v: VoceScad
             {STATI_SCADENZA.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </Scelta>
           {colleghi.puoScrivere && <>
-            {eAperta(v) && <Button size="icon" variant="outline" className="size-8 shrink-0 print:hidden" aria-label={`Segna fatta: ${chi}`} title="Segna fatta" disabled={fermo} onClick={() => void cambia({ stato: "fatto" }).catch(() => {})}><Check aria-hidden="true" className="size-4" /></Button>}
+            {eAperta(v) ? <Button size="icon" variant="outline" className="size-8 shrink-0 print:hidden" aria-label={`Segna fatta: ${chi}`} title="Segna fatta" disabled={fermo} onClick={() => void cambia({ stato: "fatto" }).catch(() => {})}><Check aria-hidden="true" className="size-4" /></Button> : mostraCliente && <span aria-hidden="true" className="hidden size-8 shrink-0 sm:block print:!hidden" />}
             <Button size="icon" variant="ghost" className="size-8 shrink-0 print:hidden" aria-label={`Nota: ${chi}`} title="Nota" aria-expanded={nota !== null} onClick={() => setNota(nota === null ? v.nota ?? "" : null)}><MessageSquareText aria-hidden="true" className="size-4" /></Button>
-            {v.tipo === "attivita" && v.id && <Button size="icon" variant="ghost" className="size-8 shrink-0 print:hidden" aria-label={`Elimina: ${chi}`} title="Elimina" disabled={elimina.isPending} onClick={async () => {
+            {v.tipo === "attivita" && v.id ? <Button size="icon" variant="ghost" className="size-8 shrink-0 print:hidden" aria-label={`Elimina: ${chi}`} title="Elimina" disabled={elimina.isPending} onClick={async () => {
               if (await confirm({ title: "Eliminare questa attività?", description: `${v.titolo} · ${v.cliente} · ${dataBreve(v.scadenza)}`, confirmLabel: "Elimina", variant: "destructive" })) elimina.mutate({ p_id: v.id });
-            }}><Trash2 aria-hidden="true" className="size-4" /></Button>}
+            }}><Trash2 aria-hidden="true" className="size-4" /></Button> : mostraCliente && <span aria-hidden="true" className="hidden size-8 shrink-0 sm:block print:!hidden" />}
           </>}
         </div>
       </div>
@@ -75,23 +75,28 @@ function RigaVoce({ v, colleghi, oggi, mostraCliente, selezione }: { v: VoceScad
 export function ElencoScadenze({ voci, colleghi, oggi, mostraCliente = true, selezione }: { voci: VoceScadenzario[]; colleghi: Colleghi; oggi: string; mostraCliente?: boolean; selezione?: SceltaVoci }) {
   // Nella scheda di un cliente la data sta sulla riga: un'intestazione per ogni voce occuperebbe il doppio.
   if (!mostraCliente) return <ul className="divide-y">{voci.map((v) => <RigaVoce key={v.k} v={v} colleghi={colleghi} oggi={oggi} mostraCliente={false} />)}</ul>;
+  const gruppi = raggruppaScadenze(voci).map((g) => ({ ...g, tratto: quandoScade(g.data, oggi, g.voci.some(eAperta)) }));
   return (
     <ul className="divide-y">
-      {raggruppaScadenze(voci).map((g) => {
-        const tutte = g.voci.every((v) => selezione?.scelte.has(v.k)), aperta = g.voci.some(eAperta);
+      {gruppi.map((g, i) => {
+        const tutte = g.voci.every((v) => selezione?.scelte.has(v.k)), nuovoTratto = gruppi[i - 1]?.tratto !== g.tratto;
         return (
           <li key={g.k}>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-muted/50 px-3 py-2 sm:px-4">
-              {selezione && colleghi.puoScrivere && <input type="checkbox" aria-label={`Scegli tutti i clienti: ${g.titolo}, ${dataBreve(g.data)}`} checked={tutte} onChange={(e) => selezione.cambia(g.voci.map((v) => v.k), e.target.checked)} className="size-4 shrink-0 print:hidden" />}
-              <h3 className="min-w-0 max-w-[calc(100%-2rem)] break-words text-sm font-semibold"><span className="tabular-nums">{dataBreve(g.data)}</span> · {g.titolo}</h3>
-              <Quando data={g.data} oggi={oggi} aperta={aperta} />
-              <span className="ml-auto text-xs text-muted-foreground">{g.voci.length} {g.voci.length === 1 ? "cliente" : "clienti"}</span>
+            {nuovoTratto && <h2 className={cn("border-b bg-muted/60 px-3 py-1.5 text-xs font-semibold sm:px-4", g.tratto === "In ritardo" ? "text-red-700 dark:text-red-300" : g.tratto === "Oggi" ? "text-amber-800 dark:text-amber-300" : "text-muted-foreground")}>{g.tratto}</h2>}
+            {/* Su schermo largo la scadenza sta a sinistra e i suoi clienti a destra: una riga in meno per ogni scadenza. */}
+            <div className="xl:grid xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+              <div className="flex items-start gap-3 px-3 pt-2.5 sm:px-4 xl:py-3">
+                {selezione && colleghi.puoScrivere && <input type="checkbox" aria-label={`Scegli tutti i clienti: ${g.titolo}, ${dataBreve(g.data)}`} checked={tutte} onChange={(e) => selezione.cambia(g.voci.map((v) => v.k), e.target.checked)} className="mt-0.5 size-4 shrink-0 print:hidden" />}
+                <div className="min-w-0">
+                  <h3 className="break-words text-sm font-semibold">{g.titolo}</h3>
+                  <p className="text-xs text-muted-foreground"><span className="tabular-nums">{dataBreve(g.data)}</span> · {g.voci.length} {g.voci.length === 1 ? "cliente" : "clienti"}</p>
+                </div>
+              </div>
+              <ul className="min-w-0 divide-y divide-border/60 xl:border-l">{g.voci.map((v) => <RigaVoce key={v.k} v={v} colleghi={colleghi} oggi={oggi} mostraCliente selezione={selezione} />)}</ul>
             </div>
-            <ul className="divide-y divide-border/60">{g.voci.map((v) => <RigaVoce key={v.k} v={v} colleghi={colleghi} oggi={oggi} mostraCliente selezione={selezione} />)}</ul>
           </li>
         );
       })}
     </ul>
   );
 }
-

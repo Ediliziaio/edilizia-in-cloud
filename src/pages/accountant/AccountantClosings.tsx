@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
-import { Barra, CercaStudio, FiltroPersona, riquadro, Scelta, StatoLettura, rigaFiltri } from "@/components/accountant/area/comuni";
+import { Barra, CercaStudio, FiltroPersona, Gruppi, riquadro, Scelta, StatoLettura, rigaFiltri } from "@/components/accountant/area/comuni";
 import { scaricaCsv } from "@/components/shared/import-wizard/scaricaRighe";
 import { useSEO } from "@/hooks/useSEO";
 import { useAzioneStudio, useChiusure, useStudioClienti, useStudioColleghi } from "@/hooks/accountant/useAreaStudio";
@@ -148,12 +148,7 @@ export default function AccountantClosings() {
       <StatoLettura q={q}>
         {!periodo.finito && <p className="text-sm text-amber-800 dark:text-amber-300">Il periodo è ancora in corso: puoi preparare i controlli, la chiusura si fa dopo il {dataBreve(periodo.al)}.</p>}
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-          <div role="group" aria-label="Situazione" className="flex flex-wrap gap-1">
-            {[{ value: "", gruppo: "Tutti i clienti", n: base.length }, ...SITUAZIONI.map((x) => ({ value: x.value as string, gruppo: x.gruppo, n: base.filter((b) => b.s === x.value).length }))].map((g) => {
-              const scelta = valore("stato") === g.value;
-              return <button key={g.value} type="button" aria-pressed={scelta} onClick={() => cambia({ stato: g.value })} className={cn("h-9 shrink-0 whitespace-nowrap rounded-md px-2.5 text-sm sm:px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", scelta ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:bg-muted")}>{g.gruppo} <span className="tabular-nums">{g.n}</span></button>;
-            })}
-          </div>
+          <Gruppi etichetta="Situazione" valore={valore("stato")} onChange={(v) => cambia({ stato: v })} gruppi={[{ value: "", label: "Tutti i clienti", n: base.length }, ...SITUAZIONI.map((x) => ({ value: x.value, label: x.gruppo, n: base.filter((b) => b.s === x.value).length }))]} />
           <span className="flex items-center gap-2 text-sm"><Barra etichetta="Clienti chiusi" fatti={chiuse} totale={base.length} className="w-28" /><span className="tabular-nums">{chiuse} di {base.length} chiusi</span></span>
         </div>
         {righe.length === 0 ? <p className="rounded-xl border bg-card p-5 text-sm">{attivi ? "Nessun cliente con questi filtri." : "Nessuna delega attiva."}</p> : (

@@ -47,6 +47,20 @@ export const rigaFiltri = "grid grid-cols-2 items-center gap-2 print:hidden sm:f
 export const collegamento = "font-medium text-blue-700 hover:underline dark:text-blue-300";
 export const riquadro = "min-w-0 rounded-xl border bg-card";
 
+/** I gruppi dell'elenco con quanti sono: un clic filtra. */
+export function Gruppi({ etichetta, valore, onChange, gruppi }: { etichetta: string; valore: string; onChange: (v: string) => void; gruppi: { value: string; label: string; n: number | string; grave?: boolean }[] }) {
+  return (
+    <div role="group" aria-label={etichetta} className="flex flex-wrap gap-1">
+      {gruppi.map((g) => (
+        <button key={g.value} type="button" aria-pressed={valore === g.value} onClick={() => onChange(g.value)}
+          className={cn("h-9 shrink-0 whitespace-nowrap rounded-md px-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3", valore === g.value ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:bg-muted")}>
+          {g.label} <span className={cn("tabular-nums", g.grave && Number(g.n) > 0 && "font-medium text-red-700 dark:text-red-300")}>{g.n}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Quanto è fatto, su quanto. */
 export function Barra({ etichetta, fatti, totale, className }: { etichetta: string; fatti: number; totale: number; className?: string }) {
   return (

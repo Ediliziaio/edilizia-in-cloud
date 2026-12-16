@@ -86,7 +86,7 @@ const REQUEST_FILTERS = [
 ] as const;
 
 export default function AccountantRequests() {
-  useSEO({ title: "Le mie richieste — Studio", noindex: true });
+  useSEO({ title: "Richieste di modifica", noindex: true });
 
   const [params, setParams] = useSearchParams();
   const { data: firm } = useAccountantFirm();
@@ -123,7 +123,7 @@ export default function AccountantRequests() {
 
   return (
     <div className="space-y-5">
-      <StudioPageHeader title="Le mie richieste" icon={ListChecks}
+      <StudioPageHeader title="Richieste di modifica" icon={ListChecks}
         description="Proposte inviate alle aziende con accesso «Con approvazione»." action={
           <Button type="button" variant={composerOpen ? "outline" : "default"} aria-expanded={composerOpen}
             aria-controls={composerOpen ? "studio-request-composer" : undefined}

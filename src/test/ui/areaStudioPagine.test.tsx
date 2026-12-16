@@ -119,7 +119,7 @@ it("senza delega attiva la scheda non chiede i dati dell'azienda", async () => {
 
 it("l'elenco clienti assegna in blocco solo quelli che si vedono", async () => {
   apri("/commercialista/clienti?chi=nessuno");
-  expect(await screen.findByText("Senza responsabile", { selector: "span" })).toBeTruthy();
+  expect(((await screen.findByLabelText(/^Chi segue /)) as HTMLSelectElement).value).toBe("");
   expect(screen.queryByRole("heading", { name: "Impresa Alfa" })).toBeNull();
   fireEvent.click(screen.getByLabelText("Scegli tutti"));
   fireEvent.change(screen.getByLabelText("Assegna i clienti scelti"), { target: { value: "luca" } });
@@ -142,4 +142,23 @@ it("il cruscotto mostra un trattino, non zero, quando una lettura non risponde",
   apri("/commercialista");
   expect(await screen.findByRole("link", { name: /^1?2 ?Scadenze entro 7 giorni$/ })).toBeTruthy();
   expect(await screen.findByRole("link", { name: /^— ?Clienti con urgenze$/ })).toBeTruthy();
+});
+
+it("dall'elenco si cambia chi segue un solo cliente, senza toccare gli altri", async () => {
+  apri("/commercialista/clienti");
+  const chi = (await screen.findByLabelText("Chi segue Impresa Alfa")) as HTMLSelectElement;
+  expect(chi.value).toBe("io");
+  fireEvent.change(chi, { target: { value: "luca" } });
+  await waitFor(() => expect(chiamate("studio_assegna_clienti")).toEqual([{ p_studio: "studio", p_aziende: ["a"], p_responsabile: "luca" }]));
+});
+
+it("lo scadenzario separa il ritardo da ciò che arriva e i gruppi filtrano", async () => {
+  const ieri = new Date(); ieri.setDate(ieri.getDate() - 1);
+  (finto.risposte.studio_scadenze as Record<string, unknown>[])[0].scadenza = giornoIso(ieri);
+  apri("/commercialista/scadenzario");
+  expect(await screen.findByRole("heading", { level: 2, name: "In ritardo" })).toBeTruthy();
+  expect(screen.getByRole("heading", { level: 2, name: "Oggi" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "In ritardo 1" }));
+  expect(screen.queryByRole("heading", { level: 2, name: "Oggi" })).toBeNull();
+  expect(screen.getAllByRole("link", { name: "Impresa Alfa" })).toHaveLength(1);
 });

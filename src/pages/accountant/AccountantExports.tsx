@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 const ESITI = { ok: { t: "Completo", c: "text-emerald-700 dark:text-emerald-300" }, avviso: { t: "Da controllare", c: "text-amber-800 dark:text-amber-300" }, vuoto: { t: "Vuoto", c: "text-muted-foreground" }, errore: { t: "Non esportato", c: "text-red-700 dark:text-red-300" } };
 
 export default function AccountantExports() {
-  useSEO({ title: "Esportazioni", noindex: true });
+  useSEO({ title: "Scarica documenti", noindex: true });
   const { valore, cambia } = useFiltriIndirizzo();
   const elenco = useStudioClienti(), colleghi = useStudioColleghi();
   const { mesi, trimestri, anni } = periodiChiusura();
@@ -57,7 +57,7 @@ export default function AccountantExports() {
 
   return (
     <div className="space-y-4">
-      <StudioPageHeader title="Esportazioni" icon={FolderDown} description="Registri IVA e fatture elettroniche, una cartella per cliente" />
+      <StudioPageHeader title="Scarica documenti" icon={FolderDown} description="Registri IVA e fatture elettroniche, una cartella per cliente" />
       <StatoLettura q={elenco}>
         {elenco.clienti.length === 0 ? <p className="rounded-xl border bg-card p-5 text-sm">Nessuna delega attiva.</p> : (
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
