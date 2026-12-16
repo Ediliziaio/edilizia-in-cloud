@@ -1,7 +1,7 @@
 /**
  * Quadro dello studio e riepilogo dell'agenzia: chi segue più aziende vede i
  * numeri solo di quelle che gli hanno aperto l'accesso, e solo finché è attivo.
- * SQL vero (docs/sql-proposte, non ancora applicato) su un database isolato.
+ * SQL vero (supabase/migrations) su un database isolato.
  */
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
@@ -54,7 +54,7 @@ beforeAll(async () => {
   create table campaign_costs(company_id uuid, date date, spend_amount numeric);
   create table integrations(company_id uuid, provider text, status text, updated_at timestamptz);
   `);
-  await db.exec(readFileSync("docs/sql-proposte/20291216170000_quadro_studio_e_agenzia.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20291216170000_quadro_studio_e_agenzia.sql", "utf8"));
   await db.exec(`
   insert into companies values('${ALFA}','Alfa Infissi',null,'Forlì',false),('${BETA}','Beta Bagni',null,'Torino',false),('${GAMMA}','Gamma Tetti',null,null,false),('${DELTA}','Delta Solar',null,null,false);
   insert into profiles values('${CONTABILE}',null,false),('${ESTRANEO}',null,false),('${AGENTE}',null,false);

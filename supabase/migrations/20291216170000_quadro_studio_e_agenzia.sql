@@ -1,5 +1,4 @@
--- PROPOSTA, NON APPLICATA. Sta qui e non in supabase/migrations perché un file
--- in quella cartella va in produzione al primo push (vedi CLAUDE.md).
+-- Applicata il 16/12/2026 col nome quadro_studio_e_agenzia.
 --
 -- Tre funzioni di sola lettura per le due aree di chi segue più aziende:
 --   studio_quadro_clienti      /commercialista/quadro   numeri fiscali di ogni cliente
