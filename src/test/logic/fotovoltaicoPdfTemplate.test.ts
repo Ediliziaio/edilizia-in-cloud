@@ -1138,7 +1138,7 @@ it("il tetto dalla mappa esce in pianta e 3D anche con anteprima satellitare dis
   const conFoto = {...d,satellite_tetto:foto,progetto:{...d.progetto,layout_overlay:{...piano,vistePdf:{satellite:true,pianta:true,treD:true}}}};
   const htmlFoto = renderFvPdfHtml(conFoto);
   expect(htmlFoto).toContain("I pannelli,<br/>sul tuo tetto.");
-  expect(htmlFoto.match(/data-fv-satellite-panel=/g)).toHaveLength(18);
+  expect(htmlFoto.match(/data-fv-satellite-panel=/g)).toHaveLength(54);
   expect(getFvPdfRenderedPagesCount(conFoto)).toBe(getFvPdfRenderedPagesCount(d)+1);
   const automatico = {...conFoto,progetto:{...d.progetto,layout_overlay:{...piano,vistePdf:undefined as typeof piano.vistePdf,schema3d:undefined as typeof piano.schema3d}}};
   const htmlAutomatico = renderFvPdfHtml(automatico);

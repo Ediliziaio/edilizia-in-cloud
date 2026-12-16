@@ -1502,7 +1502,7 @@ function pagePianoTetto(d: FvPdfTemplateData, pageN: number, total: number): str
     <div class="content"><div class="eyebrow">Il tuo tetto · disegno dalla mappa</div>
       <h1 class="page-title">Il tetto e i pannelli,<br/>come li hai disegnati.</h1>
       <p class="page-subtitle">${escHtml(indirizzoCompleto(d.cliente))} · ${tetto.falde.length} ${tetto.falde.length === 1 ? "falda" : "falde"} · ${commerciale!.pannelli.length} moduli · ${fmtNum(d.progetto.potenza_kwp, 2)} kWp.</p>
-      <div style="border:1px solid #DCE5EB;border-radius:12px;overflow:hidden;height:125mm;margin:4mm 0">${svgTettoDocumento(tetto, "pianta")}</div>
+      ${tavolaConFoto(d, commerciale!, svgTettoDocumento(tetto, "pianta"), "125mm")}
       <div style="display:flex;gap:5mm;font-size:9pt;color:#475569;margin:3mm 0"><span><b style="color:#182f43">■</b> Moduli</span><span><b style="color:#9aaeb9">■</b> Falde</span><span><b style="color:#c18643">■</b> Ostacoli inseriti</span></div>
       <div class="callout callout-info"><span class="callout-icon">i</span><div><strong>Il contorno salvato nel progetto.</strong>Posizione e orientamento delle falde provengono dal disegno sulla mappa. Le quote di questa vista sono in pianta. Misure e posa da confermare nel sopralluogo; questa tavola non costituisce un progetto tecnico dell’impianto.</div></div>
     </div>${footer(d, pageN, total)}</div>`;
@@ -1570,15 +1570,30 @@ function visteTettoDocumento(d: FvPdfTemplateData): Array<{ tipo: "satellite" | 
   ];
 }
 
+function corniceTetto(piano: NonNullable<ReturnType<typeof leggiDisegnoCommerciale>>, foto: SatelliteDocumentoFv, altezza: string) {
+  return `<div style="height:${altezza};position:relative;border:1px solid #DCE5EB;border-radius:10px;overflow:hidden;margin:0" ${!foto.img ? `data-fv-google-pdf="${escHtml(encodeURIComponent(JSON.stringify({centro:foto.centro,zoom:foto.zoom,w:foto.w,h:foto.h})))}"` : ""}>
+      ${foto.img ? svgSatelliteDocumento(piano,foto) : `<div data-fv-google-frame style="position:absolute;width:${foto.w}px;height:${foto.h}px;left:50%;top:50%;transform:translate(-50%,-50%)"><div data-fv-google-map style="position:absolute;inset:0;width:100%;height:100%"></div><div style="position:absolute;inset:0;pointer-events:none">${svgSatelliteDocumento(piano,foto)}</div></div><p data-fv-google-status style="position:absolute;left:4mm;top:4mm;right:4mm;padding:3mm;background:white;font-size:9pt">Apri questo documento dall’app per caricare la vista Google prima di stampare.</p>`}
+    </div>`;
+}
+
+function tavolaConFoto(d: FvPdfTemplateData, piano: NonNullable<ReturnType<typeof leggiDisegnoCommerciale>>, grafico: string, altezza: string) {
+  const box = (h: string) => `<div style="border:1px solid #DCE5EB;border-radius:12px;overflow:hidden;height:${h}">${grafico}</div>`;
+  const camera = vistePdfTetto(piano).satellite && inquadraturaSatellitePdf(piano);
+  if (!camera) return `<div style="margin:3mm 0">${box(altezza)}</div>`;
+  const foto: SatelliteDocumentoFv = d.satellite_tetto ?? {...camera, provider:"google"};
+  return `<div style="display:grid;grid-template-columns:45fr 55fr;gap:3mm;margin:3mm 0;font-size:8pt;color:#475569">
+    <div>Google Maps · posa sul tetto${corniceTetto(piano,foto,"64mm")}</div>
+    <div>Ricostruzione dalla mappa${box("64mm")}</div>
+  </div>`;
+}
+
 function pageSatelliteTetto(d: FvPdfTemplateData, pageN: number, total: number) {
   const piano = leggiDisegnoCommerciale(d.progetto.layout_overlay)!;
   const foto: SatelliteDocumentoFv = d.satellite_tetto ?? { ...inquadraturaSatellitePdf(piano)!, provider: "google" };
   return `<div class="page">${header(d)}<div class="content">
     <div class="eyebrow">Il tuo tetto · vista satellitare</div><h1 class="page-title">I pannelli,<br/>sul tuo tetto.</h1>
     <p class="page-subtitle">${escHtml(indirizzoCompleto(d.cliente))} · ${piano.pannelli.length} moduli · ${fmtNum(d.progetto.potenza_kwp,2)} kWp.</p>
-    <div style="height:130mm;position:relative;border:1px solid #DCE5EB;border-radius:10px;overflow:hidden;margin:3mm 0" ${!foto.img ? `data-fv-google-pdf="${escHtml(encodeURIComponent(JSON.stringify({centro:foto.centro,zoom:foto.zoom,w:foto.w,h:foto.h})))}"` : ""}>
-      ${foto.img ? svgSatelliteDocumento(piano,foto) : `<div data-fv-google-frame style="position:absolute;width:${foto.w}px;height:${foto.h}px;left:50%;top:50%;transform:translate(-50%,-50%)"><div data-fv-google-map style="position:absolute;inset:0;width:100%;height:100%"></div><div style="position:absolute;inset:0;pointer-events:none">${svgSatelliteDocumento(piano,foto)}</div></div><p data-fv-google-status style="position:absolute;left:4mm;top:4mm;right:4mm;padding:3mm;background:white;font-size:9pt">Apri questo documento dall’app per caricare la vista Google prima di stampare.</p>`}
-    </div>
+    <div style="margin:3mm 0">${corniceTetto(piano,foto,"130mm")}</div>
     <p style="font-size:8pt;color:#64748b">${foto.solar ? `Foto Google Solar del ${escHtml(foto.solar.data)} · ${fmtNum(foto.solar.risoluzione*100,0)} cm/pixel. Source: Includes solar data from Google.` : "Vista satellitare Google Maps."} Contorni e pannelli nella posizione geografica salvata nel progetto.</p>
     <div class="callout callout-info"><span class="callout-icon">i</span><div><strong>La disposizione salvata sulla mappa.</strong>Foto e disegno condividono coordinate, orientamento e scala. Le immagini aeree possono essere precedenti allo stato attuale: misure, ostacoli e posa si confermano nel sopralluogo.</div></div>
   </div>${footer(d,pageN,total)}</div>`;
@@ -1591,7 +1606,7 @@ function pageTetto3D(d: FvPdfTemplateData, pageN: number, total: number, da: num
     <div class="eyebrow">Il tuo tetto · volume e misure</div>
     <h1 class="page-title">Le tue falde,<br/>anche in 3D.</h1>
     <p class="page-subtitle">Stessi contorni e stessi ${tetto.pannelli.length} pannelli del progetto. ${da ? `Dettaglio falde ${da + 1}–${Math.min(da + 6, tetto.falde.length)}.` : ""}</p>
-    <div style="border:1px solid #DCE5EB;border-radius:12px;overflow:hidden;height:96mm;margin:3mm 0">${svgTettoDocumento(tetto, "3d")}</div>
+      ${tavolaConFoto(d, piano, svgTettoDocumento(tetto, "3d", 0, !!piano.industriale || d.cliente.tipologia_immobile === "capannone"), "96mm")}
     <style>.fv-roof-table{width:100%;border-collapse:collapse;font-size:8pt;line-height:1.3;table-layout:fixed;margin:3mm 0}.fv-roof-table th,.fv-roof-table td{padding:2mm 1.5mm;text-align:left;border-bottom:1px solid #dce5eb;overflow-wrap:anywhere}.fv-roof-table th{color:#fff;font-size:7.5pt}.fv-roof-table th:first-child{width:29%}</style>
     ${tabellaFaldeDocumento(tetto, da)}
     <p style="font-size:8pt;line-height:1.4;color:#64748b">Superficie = area sulla falda inclinata. Azimut: nord 0°, est 90°, sud 180°. * Pendenza stimata, da verificare. Altezza alla gronda ${fmtNum(tetto.altezza, 1)} m${piano.schema3d ? ", inserita nel modello" : ", illustrativa"}. ${escHtml(statoMisureFv(piano).testo)}</p>

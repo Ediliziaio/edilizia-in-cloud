@@ -199,3 +199,26 @@ it("passa da colmo a centro basso e a tetto piano senza variare potenza",()=>{
   expect(screen.getByLabelText("Pendenza schema 3D")).toHaveValue(0);
   expect(screen.getByLabelText("Quantità e potenza")).toHaveTextContent("16 / 7.2");
 });
+
+it("mantiene la quantità richiesta quando una prova di posa è parziale",()=>{
+  render(<Monta/>);
+  const input=screen.getByLabelText("Moduli da disporre");
+  changeFormControl(input,{target:{value:"200"}});
+  fireEvent.click(screen.getByRole("button",{name:"Disponi automaticamente"}));
+  expect(screen.getByText(/Entrano .* dei 200/)).toBeTruthy();
+  expect((input as HTMLInputElement).value).toBe("200");
+});
+
+it("se non entra alcun modulo conserva la posa e la richiesta",()=>{
+  const base=creaDisegnoTetto("singola",3,3,modulo);
+  const p=disponiModuliAutomaticamente(base,1);
+  expect(p.pannelli).toHaveLength(1);
+  const onChange=vi.fn();
+  render(<FvDisegnoPreventivo value={p} onChange={onChange} modulo={modulo} potenzaModuloW={450} quantitaIniziale={1} modificabile/>);
+  changeFormControl(screen.getByLabelText("Moduli da disporre"),{target:{value:"12"}});
+  changeFormControl(screen.getByLabelText("Rotazione nuovi pannelli in pianta"),{target:{value:"45"}});
+  fireEvent.click(screen.getByRole("button",{name:"Disponi automaticamente"}));
+  expect(screen.getByText(/Posa precedente mantenuta/)).toBeTruthy();
+  expect(onChange).not.toHaveBeenCalled();
+  expect((screen.getByLabelText("Moduli da disporre") as HTMLInputElement).value).toBe("12");
+});

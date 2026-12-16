@@ -1,3 +1,4 @@
+import { dettagliFacciata } from "./fvAspettoTetto.ts";
 import { aspettoTettoFv, azimutVistaTettoFv } from "./fvAspettoTetto.ts";
 import { puntiFaldaInQuota } from "./fvGeometriaFalda.ts";
 import { areaPoligono, ingombroModulo, verticiModulo, poligonoValido, rettangoloNellaFalda, type DisegnoCommercialeFv, type PuntoFv } from "./fvDisegnoCommerciale.ts";
@@ -65,7 +66,7 @@ export function geometriaTettoDocumento(piano: DisegnoCommercialeFv) {
     const f = falde.find(f => rettangoloNellaFalda(o, piano.falde.find(q => q.id === f.id)!, 0));
     return f ? [{ id: o.id, punti: rett(o).map(p => f.nelMondo(p, .08)) }] : [];
   });
-  return { falde, pannelli, ostacoli, altezza, aspetto: aspettoTettoFv(piano.schema3d?.copertura, !!piano.industriale) };
+  return { falde, pannelli, ostacoli, altezza, industriale:!!piano.industriale, aspetto: aspettoTettoFv(piano.schema3d?.copertura, !!piano.industriale) };
 }
 
 type Geometria = NonNullable<ReturnType<typeof geometriaTettoDocumento>>;
@@ -73,7 +74,7 @@ const colori = ["#d9e4e9", "#e7d9c9", "#d8e8de", "#e2dded"];
 
 /** SVG incorporato: resta nitido nella stampa e non dipende da canvas/WebGL,
  * crediti AI, rete o fotografie del provider cartografico. */
-export function svgTettoDocumento(g: Geometria, vista: "pianta" | "3d", lato = 0) {
+export function svgTettoDocumento(g: Geometria, vista: "pianta" | "3d", lato = 0, industriale=g.industriale) {
   const treD = vista === "3d";
   // Guarda la falda principale dal lato esposto: una camera fissa può mostrarla
   // quasi di taglio quando azimut e pendenza coincidono con la direzione vista.
@@ -94,7 +95,14 @@ export function svgTettoDocumento(g: Geometria, vista: "pianta" | "3d", lato = 0
   const sfuma = (hex: string, fattore: number) => "#" + hex.slice(1).match(/../g)!.map(v => Math.round(Math.min(255, parseInt(v, 16) * fattore)).toString(16).padStart(2, "0")).join("");
   const pareti = treD ? bordi.filter(b => frequenza.get(b.key) === 1).map(({ a, b }) => {
     return { profondita: ((a.x + b.x) * d.x + (a.y + b.y) * d.y) / 2, punti: [a, b, { ...b, z: 0 }, { ...a, z: 0 }] };
-  }).sort((a, b) => a.profondita - b.profondita).map(p => { const [a, b] = p.punti, dx = b.x - a.x, dy = b.y - a.y; const luce = .88 + .1 * Math.abs((dx - dy) / Math.max(.01, Math.hypot(dx, dy) * 1.42)); return poligono(p.punti, sfuma(g.aspetto.parete, luce)); }).join("") : "";
+  }).sort((a, b) => a.profondita - b.profondita).map(p => { const [a, b] = p.punti, dx = b.x - a.x, dy = b.y - a.y; const luce = .88 + .1 * Math.abs((dx - dy) / Math.max(.01, Math.hypot(dx, dy) * 1.42)); const lunghezza=Math.hypot(dx,dy), h=Math.min(a.z,b.z,g.altezza);
+    let muro=poligono(p.punti, sfuma(g.aspetto.parete, luce));
+    if (h<2.5 || lunghezza<3.5) return muro;
+    const pos=(x:number,z:number)=>({x:a.x+dx*x/lunghezza,y:a.y+dy*x/lunghezza,z});
+    for (const {x,z,w,a,colore} of dettagliFacciata(lunghezza,h,industriale)) {
+      muro += `<polygon points="${punti([pos(x,z),pos(x+w,z),pos(x+w,z+a),pos(x,z+a)])}" fill="${colore}"/>`;
+    }
+    return muro; }).join("") : "";
   const defs: string[] = [];
   const tetto = [...g.falde].sort((a, b) => a.punti.reduce((s, p) => s + p.x * d.x + p.y * d.y, 0) / a.punti.length - b.punti.reduce((s, p) => s + p.x * d.x + p.y * d.y, 0) / b.punti.length).map(f => {
     let fill = colori[f.indice % colori.length];
@@ -102,7 +110,7 @@ export function svgTettoDocumento(g: Geometria, vista: "pianta" | "3d", lato = 0
       const origine = at(f.nelMondo(f.offset)), u = at(f.nelMondo({ x: f.offset.x + 1, y: f.offset.y })), v = at(f.nelMondo({ x: f.offset.x, y: f.offset.y + 1 }));
       const id = `fv-copertura-${f.indice}`, shade = .83 + .23 * Math.max(0, Math.cos((f.azimut - 215) * rad));
       const base = sfuma(g.aspetto.colore, shade);
-      defs.push(`<pattern id="${id}" width=".56" height=".66" patternUnits="userSpaceOnUse" patternTransform="matrix(${u.x-origine.x} ${u.y-origine.y} ${v.x-origine.x} ${v.y-origine.y} ${origine.x} ${origine.y})"><rect width=".56" height=".66" fill="${base}"/>${g.aspetto.tipo === "lamiera" ? '<path d="M.03 0V.66 M.31 0V.66" stroke="#fff" stroke-opacity=".18" stroke-width=".025"/>' : '<path d="M0 0H.56 M0 .33H.56 M.14 0V.33 M.42 0V.33 M0 .33V.66 M.28 .33V.66 M.56 .33V.66" stroke="#322e28" stroke-opacity=".4" stroke-width=".012"/><path d="M.19 .01V.32 M.47 .01V.32 M.05 .34V.65 M.33 .34V.65" stroke="#fff" stroke-opacity=".18" stroke-width=".035"/>'}</pattern>`);
+      defs.push(`<pattern id="${id}" width=".56" height=".66" patternUnits="userSpaceOnUse" patternTransform="matrix(${u.x-origine.x} ${u.y-origine.y} ${v.x-origine.x} ${v.y-origine.y} ${origine.x} ${origine.y})"><rect width=".56" height=".66" fill="${base}"/>${g.aspetto.tipo === "lamiera" ? '<path d="M.06 0V.66" stroke="#394952" stroke-width=".075"/><path d="M.12 0V.66" stroke="#fff" stroke-opacity=".55" stroke-width=".055"/>' : '<path d="M0 0H.56 M0 .33H.56 M.14 0V.33 M.42 0V.33 M0 .33V.66 M.28 .33V.66 M.56 .33V.66" stroke="#322e28" stroke-opacity=".4" stroke-width=".012"/><path d="M.19 .01V.32 M.47 .01V.32 M.05 .34V.65 M.33 .34V.65" stroke="#fff" stroke-opacity=".34" stroke-width=".052"/>'}</pattern>`);
       fill = `url(#${id})`;
     }
     const moduli = g.pannelli.filter(p => p.faldaId === f.id).map(p => {
@@ -114,7 +122,7 @@ export function svgTettoDocumento(g: Geometria, vista: "pianta" | "3d", lato = 0
       return superficie + `<g data-fv-cells="${esc(p.id)}">${Array.from({length:5},(_,i)=>linea(mix(a,b,(i+1)/6),mix(d,c,(i+1)/6))).join("")}${Array.from({length:11},(_,i)=>linea(mix(a,d,(i+1)/12),mix(b,c,(i+1)/12))).join("")}</g>` + `<polygon points="${punti(p.punti)}" fill="none" stroke="${g.aspetto.cornice}" stroke-width="1.15"/>`;
     }).join("");
     const label = at(f.punti[0]);
-    return poligono(f.punti, fill, `data-fv-roof="${esc(f.id)}"`) + moduli + (!treD ? `<g transform="translate(${label.x} ${label.y})"><circle r="11" fill="#fff" stroke="#64748b"/><text y="4" text-anchor="middle" font-size="12" fill="#1e3a5f">${f.indice + 1}</text></g>` : "");
+    return poligono(f.punti, fill, `data-fv-roof="${esc(f.id)}"${treD ? ` data-fv-material="${g.aspetto.tipo}"` : ""}`) + moduli + (!treD ? `<g transform="translate(${label.x} ${label.y})"><circle r="11" fill="#fff" stroke="#64748b"/><text y="4" text-anchor="middle" font-size="12" fill="#1e3a5f">${f.indice + 1}</text></g>` : "");
   }).join("");
   const ostacoli = g.ostacoli.map(o => poligono(o.punti, "#e8ad65")).join("");
   const quote = !treD ? g.falde.map(f => f.punti.length <= 8 ? f.punti.map((p, i) => {

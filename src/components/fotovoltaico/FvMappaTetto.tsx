@@ -1,10 +1,13 @@
-import { useSatelliteFv } from "./tetto/useSatelliteFv";
+import { geometriaTettoDocumento } from "../../../supabase/functions/_shared/fvTettoDocumento";
+import { dividiFalda, ruotaTetto, verticiCollegati } from "./tetto/perimetroFv";
+import { svgVistaTetto } from "../../../supabase/functions/_shared/fvRenderCommerciale";
+import { SatelliteStatico } from "./tetto/SatelliteStatico";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { FvFotoSolar } from "./tetto/FvFotoSolar";
 import { FvGoogleSolarPanel } from "./tetto/FvGoogleSolarPanel";
 import { FvVerificaMisure } from "./tetto/FvVerificaMisure";
 import type { FotoSolarFv } from "../../../supabase/functions/_shared/fvGoogleSolar";
-import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { type PointerEvent, useMemo, useEffect, useRef, useState } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import "./FvMappaTetto.css";
 import {
@@ -48,6 +51,7 @@ export type RiferimentoTettoFv = {
 };
 
 type Props = {
+  posaRapida?: { numero: number; cambia: (n:number)=>void; fisso:boolean };
   progettoId?: string | null;
   ricerca: PosizioneMappaFv;
   indirizzo: string;
@@ -61,21 +65,13 @@ type Props = {
 const num = (x: number) =>
   x.toLocaleString(intlCampo(), { maximumFractionDigits: 2 });
 type TrascinamentoFalda =
-  | { tipo: "vertice"; fid: string; i: number; punti: PuntoFv[] }
-  | { tipo: "falda"; fid: string; ancora: PuntoFv; punti: PuntoFv[] };
+  | { tipo: "vertice"; insieme: MappaFv["falde"]; fid: string; i: number; punti: PuntoFv[] }
+  | { tipo: "falda"; insieme?: MappaFv["falde"]; fid: string; ancora: PuntoFv; punti: PuntoFv[] };
 const entroLimiti = (ps: PuntoFv[]) =>
   ps.every((p) =>
     Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) <= 400 &&
     Math.abs(p.y) <= 400
   );
-function SatelliteStatico({centro,zoom}:{centro:PosizioneMappaFv;zoom:number}){
-  const foto=useSatelliteFv(centro,zoom);
-  return foto.url ? <img alt="Google Maps · Satellite statico" draggable={false} src={foto.url}
-    className="pointer-events-none absolute left-1/2 top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2"
-    style={{width:640,height:440}}/> :
-    <span role="status" className="absolute left-2 top-2 text-xs">{foto.errore || "Caricamento satellite…"}</span>;
-}
-
 export function FvMappaTetto(
   {
     ricerca,
@@ -84,7 +80,7 @@ export function FvMappaTetto(
     riferimento,
     piano,
     modificabile,
-    onConferma, onPosizione,
+    onConferma, onPosizione, posaRapida,
     onChange,
   }: Props,
 ) {
@@ -112,9 +108,9 @@ export function FvMappaTetto(
     ),
     [attiva, setAttiva] = useState(piano?.mappa?.falde[0]?.id ?? "");
   const [tool, setTool] = useState<
-      "pin" | "poligono" | "modifica" | "sposta"
+      "pin" | "poligono" | "colmo" | "modifica" | "sposta"
     >(
-      riferimento || piano?.mappa ? "modifica" : "sposta",
+      riferimento || piano?.mappa ? "modifica" : posaRapida && modificabile ? "pin" : "sposta",
     ),
     [punti, setPunti] = useState<PuntoFv[]>([]),
     [errore, setErrore] = useState("");
@@ -157,11 +153,30 @@ export function FvMappaTetto(
     confermato = (!!riferimento || !!piano?.mappa) &&
       Math.abs(pin.lat - origineConfermata.lat) < 1e-8 &&
       Math.abs(pin.lng - origineConfermata.lng) < 1e-8;
-  const selezionata = falde.find((f) => f.id === attiva);
+  const [inizio,setInizio]=useState<PuntoFv|null>(null);
+  const [mostra3d,setMostra3d]=useState(true);
+  const [gradi,setGradi]=useState("5");
+  const [intero, setIntero] = useState(false);
+  const tutto = intero && tool === "modifica" && falde.length > 1;
+  const spostaTetto = (base: MappaFv["falde"], dx: number, dy: number) => {
+    const next = base.map<MappaFv["falde"][number]>(f => ({ ...f, misuraSolar: undefined,
+      punti: f.punti.map(p => ({ x: p.x + dx, y: p.y + dy })) }));
+    if (!next.every(f => entroLimiti(f.punti))) {
+      setErrore(tr("Mantieni tutte le falde entro 400 m dal pin."));
+      return;
+    }
+    setErrore("");
+    setFalde(next);
+  };
+  const selezionata = tutto ? undefined : falde.find((f) => f.id === attiva);
   const erroreGeometria = erroreFaldeMappaFv(falde);
   const contorniInvariati = piano?.mappa &&
     JSON.stringify(piano.mappa.falde) === JSON.stringify(falde) &&
     piano.mappa.distanzaOstacoli === ostacoli && piano.distanzaBordo === bordo;
+  const anteprima = useMemo(() => {
+    if (!piano?.mappa || !contorniInvariati || erroreGeometria) return null;
+    return { moduli: geometriaTettoDocumento(piano)?.pannelli, svg: mostra3d ? svgVistaTetto(piano) : "" };
+  },[piano,contorniInvariati,erroreGeometria,mostra3d]);
   const mantieniPannelli = contorniInvariati && !!piano?.pannelli.length;
   const ultimoSalvataggioAutomatico = useRef("");
   // Una falda chiusa appartiene già alla bozza del wizard: Avanti non deve perderla.
@@ -238,6 +253,10 @@ export function FvMappaTetto(
   };
   const modifica = (patch: Partial<MappaFv["falde"][number]>) => {
     if (modificabile) {
+      if (patch.punti && patch.punti.length===selezionata?.punti.length) {
+        setFalde(v=>verticiCollegati(v,attiva,patch.punti!));
+        return;
+      }
       setFalde((v) => v.map((f) => f.id === attiva ? { ...f, ...patch, ...("punti" in patch || "inclinazione" in patch || "azimut" in patch ? { misuraSolar: undefined } : {}) } : f));
     }
   };
@@ -247,11 +266,13 @@ export function FvMappaTetto(
       return;
     }
     setErrore("");
-    setFalde((v) => v.map((f) => f.id === fid ? { ...f, punti: ps, misuraSolar: undefined } : f));
+    const d=drag.current;
+    setFalde(v=>verticiCollegati(d?.tipo==="vertice"?d.insieme:v,fid,ps));
   };
   const annullaTrascinamento = () => {
     const d = drag.current;
-    if (d) {
+    if (d?.insieme) setFalde(d.insieme);
+    else if (d) {
       setFalde((v) =>
         v.map((f) => f.id === d.fid ? { ...f, punti: d.punti } : f)
       );
@@ -274,6 +295,14 @@ export function FvMappaTetto(
           ),
         );
       }
+    }
+    if (posaRapida && pinDrag.current && !falde.length && modificabile) {
+      const d = pinDrag.current;
+      const punto = coordinateDaMetri(metriDaCoordinate(posizione(e), d.ancora), d.posizione);
+      setPin(punto);
+      onPosizione({posizione:punto, ricerca:{indirizzo,posizione:ricerca}});
+      setPunti([]);
+      setTool("poligono");
     }
     vistaDrag.current = null;
     pinDrag.current = null;
@@ -316,26 +345,13 @@ export function FvMappaTetto(
           </h3>
           <p className="mt-0.5 break-words text-xs text-slate-500">{indirizzo}</p>
         </div>
-        <ol
-          className="hidden flex-wrap gap-2 text-xs lg:flex"
-          aria-label={tr("Passaggi del disegno")}
-        >
-          {["1. Trova il tetto", "2. Traccia le falde", "3. Conferma"].map((
-            v,
-            i,
-          ) => (
-            <li
-              key={v}
-              className={`rounded-full px-3 py-2 ${
-                i === (confermato ? (falde.length ? 2 : 1) : 0)
-                  ? "bg-orange-100 font-medium text-orange-900"
-                  : "bg-slate-100 text-slate-500"
-              }`}
-            >
-              {tr(v)}
-            </li>
-          ))}
-        </ol>
+        {posaRapida && <label className="flex items-center gap-2 text-sm font-medium">
+          {tr("Pannelli")}
+          <input type="number" min={1} max={piano?.industriale ? 2000 : 500}
+            className="w-24 rounded-lg border px-3 tabular-nums"
+            value={posaRapida.numero || ""} disabled={posaRapida.fisso || !modificabile}
+            onChange={e=>posaRapida.cambia(Number(e.target.value))}/>
+        </label>}
       </div>
       <div className="fv-mappa-lavoro mt-3">
         <div className="fv-mappa-principale">
@@ -376,7 +392,7 @@ export function FvMappaTetto(
                   setCursore(null);
                 }}
               >
-                <PenTool aria-hidden="true" className="size-4 shrink-0" /><span className="fv-comando-breve">{tr("Disegna")}</span><span className="fv-comando-esteso">{tr("Disegna falda")}</span>
+                <PenTool aria-hidden="true" className="size-4 shrink-0" /><span className="fv-comando-breve">{tr("Disegna")}</span><span className="fv-comando-esteso">{falde.length ? tr("Disegna falda") : tr("Perimetro tetto")}</span>
               </Button>
               <Button
                 type="button"
@@ -390,9 +406,44 @@ export function FvMappaTetto(
               </Button>
 
             </div>
+            {tool === "modifica" && confermato && falde.length > 1 && (
+              <div className="flex gap-1 rounded-lg bg-slate-100 p-1" role="group" aria-label={tr("Selezione tetto")}>
+                {[true,false].map(t => <Button key={String(t)} type="button" size="sm"
+                  className="flex-1" variant={tutto === t ? "default" : "ghost"}
+                  aria-pressed={tutto === t} onClick={() => setIntero(t)}>
+                  {t ? tr("Tutto il tetto") : tr("Singola falda")}
+                </Button>)}
+              </div>
+            )}
+            {confermato && modificabile && tool==="modifica" && falde.length>0 && (
+              <div className="space-y-1">
+                {!tutto && selezionata && falde.length<12 && <Button type="button" className="w-full" variant="outline" size="sm"
+                  onClick={()=>{
+                    if (piano?.pannelli.some(m=>m.faldaId===attiva) || piano?.ostacoli.length) {
+                      setErrore(tr("Prima della divisione rimuovi i pannelli della falda e gli ostacoli del piano."));return;
+                    }
+                    setErrore("");setInizio(null);setCursore(null);setTool("colmo");
+                  }}>{tr("Dividi con colmo")}</Button>}
+                {(tutto || falde.length===1) && <div className="flex items-center gap-1">
+                  <Input type="number" min={-180} max={180} aria-label={tr("Rotazione tetto in gradi")} value={gradi} onChange={e=>setGradi(e.target.value)}/>
+                  <Button size="sm" type="button" variant="outline" disabled={!Number(gradi)||Math.abs(Number(gradi))>180}
+                    onClick={()=>{
+                      const next=ruotaTetto(falde,Number(gradi));
+                      if(!next.every(f=>entroLimiti(f.punti))) return setErrore(tr("Mantieni tutte le falde entro 400 m dal pin."));
+                      if(piano?.mappa && (piano.pannelli.length||piano.ostacoli.length)){
+                        const prova=aggiornaPianoDaMappaFv({...piano.mappa,falde:next},piano);
+                        if(prova.pannelli.length!==piano.pannelli.length || prova.ostacoli.length!==piano.ostacoli.length)
+                          return setErrore(tr("Ruota prima di posare i moduli su questa copertura."));
+                      }
+                      setErrore("");setFalde(next);
+                    }}>{tr("Ruota tetto (°)")}</Button>
+                </div>}
+              </div>
+            )}
+            {tool==="colmo" && <Button type="button" size="sm" variant="outline" onClick={()=>setTool("modifica")}>{tr("Annulla colmo")}</Button>}
             <div className="fv-mappa-aiuto">
               <p role="status" className="text-xs leading-relaxed text-slate-600">
-                {tool === "poligono"
+                {tool==="colmo" ? (inizio ? tr("Tocca il secondo punto del colmo.") : tr("Tocca il primo punto del colmo sulla falda selezionata.")) : tool === "poligono"
                   ? punti.length >= 3
                     ? tr("{n} punti · tocca «Chiudi falda» o il primo punto per crearla.", { n: punti.length })
                     : punti.length ? tr(punti.length === 1 ? "{n} punto · tocca gli angoli, uno per uno." : "{n} punti · tocca gli angoli, uno per uno.", { n: punti.length }) : tr("Tocca gli angoli della falda, uno per uno.")
@@ -400,7 +451,7 @@ export function FvMappaTetto(
                   ? falde.length ? tr("Sposta il pin. Le falde lo seguono.") : tr("Tocca il tetto per posizionare il pin.")
                   : tool === "sposta"
                   ? satellite.pronto && mappaCompatta ? tr("Usa due dita per spostare la mappa.") : tr("Trascina la mappa.")
-                  : falde.length ? tr("Trascina la falda o i suoi vertici.") : tr("Scegli «Disegna falda» e tocca gli angoli.")}
+                  : tutto ? tr("Trascina una falda per spostare tutto il tetto. Usa le frecce per regolazioni precise.") : falde.length ? tr("Trascina la falda o i suoi vertici.") : tr("Scegli «Disegna falda» e tocca gli angoli.")}
               </p>
               {(!confermato || tool === "pin") && (
                 <Button
@@ -413,7 +464,7 @@ export function FvMappaTetto(
                         ricerca: { indirizzo, posizione: ricerca },
                       });
                     }
-                    setTool("modifica");
+                    setTool(posaRapida && !falde.length ? "poligono" : "modifica");
                   }}
                 >
                   {tr("Conferma tetto")}
@@ -559,6 +610,18 @@ export function FvMappaTetto(
                   }
                   if (!modificabile) return;
                   const p = posizione(e);
+                  if(tool==="colmo" && selezionata && confermato){
+                    const q=metriDaCoordinate(p,origine);
+                    if(!inizio){setInizio(q);setCursore(q);return;}
+                    try {
+                      const parti=dividiFalda(selezionata,inizio,q,crypto.randomUUID(),"Falda "+(falde.length+1));
+                      const next=falde.flatMap(f=>f.id===attiva?parti:[f]);
+                      const errore=erroreFaldeMappaFv(next);
+                      if(errore) throw Error(errore);
+                      setFalde(next);setIntero(true);setTool("modifica");setErrore("");
+                    } catch(err){setErrore(String((err as Error).message));}
+                    setInizio(null);setCursore(null);return;
+                  }
                   if (tool === "pin") {
                     setPin(p);
                     pinDrag.current = { iniziale: pin, posizione: p, ancora: p };
@@ -606,6 +669,7 @@ export function FvMappaTetto(
                     );
                     return;
                   }
+                  if(tool==="colmo") setCursore(metriDaCoordinate(posizione(e),origine));
                   if (tool === "poligono") {
                     setCursore(
                       e.altKey ? metriDaCoordinate(posizione(e), origine) : aggancia(metriDaCoordinate(posizione(e), origine), punti),
@@ -616,6 +680,10 @@ export function FvMappaTetto(
                     grezzo = metriDaCoordinate(posizione(e), origine),
                     p = d.tipo === "vertice" && !e.altKey
                       ? aggancia(grezzo, [d.punti[(d.i + d.punti.length - 2) % d.punti.length], d.punti[(d.i + d.punti.length - 1) % d.punti.length]], { fid: d.fid, i: d.i }) : grezzo;
+                  if (d.tipo === "falda" && d.insieme) {
+                    spostaTetto(d.insieme, p.x-d.ancora.x, p.y-d.ancora.y);
+                    return;
+                  }
                   aggiornaPunti(
                     d.fid,
                     d.tipo === "vertice"
@@ -643,15 +711,15 @@ export function FvMappaTetto(
                         role="button"
                         tabIndex={0}
                         aria-label={tr("{nome}: trascina per spostare", { nome: String(f.nome ?? "") })}
-                        aria-pressed={f.id === attiva}
+                        aria-pressed={tutto || f.id === attiva}
                         style={{
                           cursor:
                             modificabile && tool === "modifica" && confermato
                               ? "grab"
                               : undefined,
                         }}
-                        fill={f.id === attiva ? "#f9731633" : "#10b98122"}
-                        stroke={f.id === attiva ? "#fb923c" : "#34d399"}
+                        fill={tutto || f.id === attiva ? "#f9731633" : "#10b98122"}
+                        stroke={tutto || f.id === attiva ? "#fb923c" : "#34d399"}
                         strokeWidth={2}
                         onPointerDown={(e) => {
                           if (
@@ -662,6 +730,7 @@ export function FvMappaTetto(
                             if (modificabile) {
                               drag.current = {
                                 tipo: "falda",
+                                insieme: tutto ? falde : undefined,
                                 fid: f.id,
                                 ancora: metriDaCoordinate(posizione(e), origine),
                                 punti: f.punti,
@@ -688,6 +757,7 @@ export function FvMappaTetto(
                           const d = mosse[e.key];
                           if (d) {
                             e.preventDefault();
+                            if (tutto) { spostaTetto(falde,d.x,d.y); return; }
                             aggiornaPunti(
                               f.id,
                               f.punti.map((p) => ({
@@ -698,7 +768,7 @@ export function FvMappaTetto(
                           }
                         }}
                       />
-                      {f.id === attiva && tool === "modifica" && confermato &&
+                      {!tutto && f.id === attiva && tool === "modifica" && confermato &&
                         f.punti.map((p, i) => {
                           const q = schermo(p);
                           return (
@@ -721,7 +791,7 @@ export function FvMappaTetto(
                                 e.stopPropagation();
                                 setAttiva(f.id);
                                 drag.current = {
-                                  tipo: "vertice",
+                                  tipo: "vertice", insieme: falde,
                                   fid: f.id,
                                   i,
                                   punti: f.punti,
@@ -770,6 +840,12 @@ export function FvMappaTetto(
                         })}
                     </g>
                   ))}
+                  {anteprima?.moduli?.map(m=><polygon key={m.id} pointerEvents="none"
+                    points={serializza(m.punti)} fill="#102c42" fillOpacity=".92" stroke="#bfd3df" strokeWidth=".7"/>)}
+                  {tool==="colmo" && inizio && <g pointerEvents="none">
+                    <polyline points={serializza([inizio,cursore??inizio])} stroke="#fb923c" strokeWidth={3} strokeDasharray="6 3"/>
+                    <circle cx={schermo(inizio).x} cy={schermo(inizio).y} r={5} fill="#fb923c"/>
+                  </g>}
                   {punti.length > 0 && (
                     <polyline
                       points={serializza(cursore ? [...punti, cursore] : punti)}
@@ -893,19 +969,25 @@ export function FvMappaTetto(
                     <Button
                       type="button"
                       className="w-full whitespace-normal"
-                      disabled={!modificabile || !!erroreGeometria}
+                      disabled={!modificabile || !!erroreGeometria || punti.length > 0 || !!(posaRapida && (!Number.isSafeInteger(posaRapida.numero) || posaRapida.numero < 1 || posaRapida.numero > (piano?.industriale ? 2000 : 500)))}
                       onClick={salva}
-                      aria-label={mantieniPannelli ? tr("Conferma falde e mantieni i pannelli") : tr("Usa falde e prepara nuova disposizione")}
+                      aria-label={posaRapida ? undefined : mantieniPannelli ? tr("Conferma falde e mantieni i pannelli") : tr("Usa falde e prepara nuova disposizione")}
                     >
-                      {onConferma ? tr("Conferma falde e disponi i pannelli") : tr("Conferma falde")}
+                      {posaRapida ? (mantieniPannelli && piano?.pannelli.length === posaRapida.numero ? "Torna ai pannelli" : "Disponi pannelli") : onConferma ? tr("Conferma falde e disponi i pannelli") : tr("Conferma falde")}
                     </Button>
                     <p className="text-xs text-slate-600">
-                      {contorniInvariati ? tr("Falde confermate") : tr("Falde da confermare")}
+                      {posaRapida ? (punti.length ? tr("Chiudi falda") : null) : contorniInvariati ? tr("Falde confermate") : tr("Falde da confermare")}
                     </p>
               </div>
             )}
         </div>
           <div className="fv-mappa-dettagli">
+            {piano?.mappa && contorniInvariati && !erroreGeometria && <div className="mb-2">
+              <button type="button" className="text-sm font-semibold" aria-expanded={mostra3d} onClick={()=>setMostra3d(!mostra3d)}>
+                {mostra3d ? tr("Nascondi 3D") : tr("Mostra 3D")} · {piano.pannelli.length} {tr("moduli")}
+              </button>
+              {mostra3d && <div className="h-40 overflow-hidden rounded-lg" dangerouslySetInnerHTML={{__html:anteprima?.svg ?? ""}}/>}
+            </div>}
             <details className="mb-3">
               <summary className="cursor-pointer text-sm font-semibold">{tr("Foto e misure Google Solar")}</summary>
           <FvGoogleSolarPanel progettoId={progettoId} posizione={pin} mappa={{versione:1,origine,ricerca:{indirizzo,posizione:ricerca},falde,distanzaOstacoli:ostacoli,fotoSolar}} modificabile={modificabile} pannelli={piano?.pannelli.length??0}

@@ -29,10 +29,13 @@ export function FvMaps3D({ piano }: { piano: DisegnoCommercialeFv }) {
     let attivo = true;
     const fallito = () => {
       if (attivo) {
+        attivo = false;
+        window.clearTimeout(timer);
         setErrore(true);
         root.replaceChildren();
       }
     };
+    const timer = window.setTimeout(fallito, 25000);
     const stop = ascoltaErroreGoogleFv(fallito);
     async function apri() {
       if (!m || !root) return;
@@ -62,6 +65,9 @@ export function FvMaps3D({ piano }: { piano: DisegnoCommercialeFv }) {
       });
       map.style.cssText = "display:block;width:100%;height:100%";
       map.addEventListener("gmp-error", fallito);
+      map.addEventListener("gmp-steadychange", (event) => {
+        if (attivo && (event as Event & {isSteady?: boolean}).isSteady) window.clearTimeout(timer);
+      });
       scena.current = map;
       const invalidi = new Set(pannelliDaRivedere(piano));
       const moduli = pannelliDalDisegnoReale(
@@ -86,11 +92,13 @@ export function FvMaps3D({ piano }: { piano: DisegnoCommercialeFv }) {
       map.append(...forme.current);
       root.replaceChildren(map);
     }
+    setErrore(false);
     mostra(true);
     dallAlto(false);
     void apri().catch(fallito);
     return () => {
       attivo = false;
+      window.clearTimeout(timer);
       stop();
       scena.current = null;
       forme.current = [];

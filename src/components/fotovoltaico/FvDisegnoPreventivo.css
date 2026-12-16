@@ -95,4 +95,29 @@
 .fv-roof-dialog .fv-roof-canvas-footer,.fv-roof-dialog .fv-roof-disclaimer{padding:7px 12px;color:#52677b}
 .fv-roof-dialog .fv-roof-module strong,.fv-roof-dialog .fv-roof-module span,.fv-roof-dialog .fv-roof-module small{font-size:11px}
 .fv-roof-dialog .fv-roof-module small{color:#52677b}
-@media(min-width:1000px){.fv-roof-dialog .fv-roof-body{grid-template-columns:254px minmax(0,1fr)}}
+@media(min-width:1000px){.fv-roof-dialog .fv-roof-editor:not(.fv-roof-render-mode) .fv-roof-body{grid-template-columns:254px minmax(0,1fr)}}
+.fv-roof-dialog .fv-roof-view-switch button[aria-pressed=true]{background:#075e50;color:white;font-weight:600}
+.fv-roof-dialog .fv-roof-view-switch button:disabled{opacity:.55;cursor:not-allowed}
+.fv-roof-dialog .fv-roof-editor{overflow:visible}
+.fv-roof-dialog .fv-roof-heading,.fv-roof-dialog-content>.fv-roof-view-switch{position:sticky;top:0;z-index:20;border-radius:10px 10px 0 0}
+.fv-roof-dialog .fv-top-down{--fv-vista-height:clamp(250px,calc(96dvh - 340px),590px)}
+.fv-top-down .fv-roof-workspace>.fv-roof-toolbar,.fv-top-down .fv-roof-photo-tools:has(>button:only-child:disabled){display:none}
+.fv-top-down .fv-roof-extra{padding:6px}
+.fv-top-down .fv-roof-photo-selection:has(>strong:only-child){display:none}
+@media(min-width:950px) and (max-height:820px){
+ .fv-roof-dialog .fv-roof-canvas{min-height:290px}
+ .fv-roof-dialog .fv-roof-canvas svg{max-height:calc(96dvh - 315px)}
+}
+.fv-roof-dialog .fv-pose-summary input[type=checkbox]{flex:0 0 14px;width:14px;height:14px;min-height:0;padding:0;margin:0}
+.fv-roof-dialog .fv-pose-summary label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.fv-house-bar{display:flex;align-items:center;gap:4px;padding:6px 12px;flex-wrap:wrap;border-bottom:1px solid #dfe7ed;background:#fff;font-size:12px}
+.fv-house-bar button{border:0;border-radius:6px;padding:6px 10px;color:#425568}
+.fv-house-bar button[aria-pressed=true]{background:#e2f4ed;color:#056047;font-weight:600}
+.fv-house-bar label{margin-left:auto;display:flex;align-items:center;gap:8px}
+.fv-house-bar input{width:72px;padding:4px 6px;border:1px solid #ccd7df;border-radius:6px}
+.fv-angle[aria-label] label:has(input[type=number]){white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+.fv-roof-render-mode .fv-roof-render{height:clamp(300px,calc(96dvh - 465px),650px);background:#eef1ed}
+@media(min-width:1200px){
+  .fv-roof-workspace .fv-angle:has(input[type=range][min="0"][max="75"]){display:grid;grid-template-columns:minmax(320px,1fr) minmax(390px,1fr);align-items:center;gap:16px;padding:5px 12px}
+  .fv-roof-workspace .fv-angle:has(input[max="75"])>div+div{margin-top:0}
+}

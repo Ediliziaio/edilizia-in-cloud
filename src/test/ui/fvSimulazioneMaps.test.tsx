@@ -1,5 +1,5 @@
 import { it, expect, vi, afterEach } from "vitest";
-import { render, fireEvent, screen, cleanup } from "@testing-library/react";
+import { act, render, fireEvent, screen, cleanup } from "@testing-library/react";
 import { FvMaps3D } from "@/components/fotovoltaico/tetto/FvMaps3D";
 import { improntaSolar } from "@/components/fotovoltaico/tetto/improntaSolar";
 import { pianoDaMappaFv } from "@/components/fotovoltaico/tetto/mappaGeometria";
@@ -80,4 +80,15 @@ it("mantiene la posa passando da prima a dopo", async () => {
   expect(m.childElementCount).toBe(0);
   fireEvent.click(screen.getByText("Mostra pannelli"));
   expect(m.childElementCount).toBe(3);
+});
+
+it("permette di riprovare se Maps non risponde", async()=>{
+ vi.useFakeTimers();
+ try {
+  carica.mockReturnValueOnce(new Promise(()=>{}));
+  render(<FvMaps3D piano={piano}/>);
+  fireEvent.click(screen.getByText("Carica vista reale"));
+  await act(async()=>{await vi.advanceTimersByTimeAsync(25001);});
+  expect(screen.getByText("Riprova")).toBeTruthy();
+ } finally {vi.useRealTimers();}
 });

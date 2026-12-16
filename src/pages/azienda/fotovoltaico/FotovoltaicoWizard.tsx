@@ -2,7 +2,8 @@ import {stimaKit} from "@/lib/fotovoltaico/stimaKit";
 import {VerificaListinoFv} from "@/components/fotovoltaico/VerificaListinoFv";
 import {testoListino,unitaFv,tariffaOrariaFv,posaDaListino} from "../../../../supabase/functions/_shared/fvListino";
 import {separaExtraKit} from "@/lib/fotovoltaico/extraKit";
-import {compattaPosaFv, disponiModuliAutomaticamente} from "../../../../supabase/functions/_shared/fvDisegnoCommerciale";
+import { angoloBordo } from "@/components/fotovoltaico/tetto/geometriaRotazione";
+import {compattaPosaFv, disponiModuliOttimizzati, disponiModuliAutomaticamente} from "../../../../supabase/functions/_shared/fvDisegnoCommerciale";
 import {leggiKitFv} from "../../../../supabase/functions/_shared/fvKitSchede";
 import {DistintaProva,distintaProva,imponibileProva,type RigaProva} from "@/components/fotovoltaico/DistintaProva";
 import { FvKitProdotti } from "@/components/fotovoltaico/FvKitProdotti";
@@ -3582,6 +3583,8 @@ export function Step5Configurazione({
   const puoVedereImpresa = usePuoVedereImpresa();
   // Prodotti extra: ricerca live sull'INTERO listino generale (article_families).
   const [extraSearch, setExtraSearch] = useState("");
+  const [numeroPosa, setNumeroPosa] = useState(data.numero_pannelli_scelti);
+  const [bozzaMappa,setBozzaMappa]=useState<DisegnoCommercialeFv|null>(null);
   const [mappaAperta, setMappaAperta] = useState(false);
   const [pinBozza,setPinBozza] = useState<WizardData["riferimento_tetto"]>(null);
   const conCoordinate = data.latitudine != null && data.longitudine != null;
@@ -3901,8 +3904,20 @@ export function Step5Configurazione({
   const apriPianoPosa = (confermato?:DisegnoCommercialeFv, mappa=false) => {
     if(!confermato) setPinBozza(data.riferimento_tetto ?? null);
     setMappaAperta(mappa);
+    setBozzaMappa(null);
 
     const ripreso = confermato ?? leggiDisegnoCommerciale(cambiaModalitaProgettazione(data.layout_overlay, false)) ?? geometriaInAttesa;
+    if (!confermato) setNumeroPosa(data.numero_pannelli_scelti || 1);
+    if (confermato && !confermato.pannelli.length) {
+      const base = {...confermato, modulo:moduloDisegno};
+      const angolo = base.falde.length === 1 ? angoloBordo(base.falde[0]) : 0;
+      const allineato = disponiModuliOttimizzati(base, numeroPosa, "auto", undefined, angolo);
+      const alternativo = angolo && allineato.pannelli.length < numeroPosa
+        ? disponiModuliOttimizzati(base, numeroPosa) : allineato;
+      setDisegnoBozza(alternativo.pannelli.length > allineato.pannelli.length ? alternativo : allineato);
+      setDisegnoAperto(true);
+      return;
+    }
     const ridisponi = ripreso && (data.kit_bundle_id || (confermato && !ripreso.pannelli.length)) && ripreso.pannelli.length !== data.numero_pannelli_scelti;
     setDisegnoBozza(ridisponi ? disponiModuliAutomaticamente(ripreso,data.numero_pannelli_scelti) : ripreso);
     setDisegnoAperto(true);
@@ -4593,14 +4608,14 @@ export function Step5Configurazione({
       <section className="mb-3 rounded-xl border bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h3 className="font-semibold">{data.indirizzo || tr("Tetto dell’immobile")} · {data.comune}</h3>
-            <p className="text-sm text-slate-600">{disegnoAttuale ? disegnoAttuale.falde.length+(disegnoAttuale.falde.length===1?" falda · ":" falde · ")+disegnoAttuale.pannelli.length+" pannelli" : conCoordinate && !preventivoSenzaMappa(data.layout_overlay) ? tr("Posiziona il pin, traccia le falde e disponi i pannelli.") : tr("Puoi continuare senza mappa o disegnare il tetto con le misure rilevate.")}</p>
+            <p className="text-sm text-slate-600">{disegnoAttuale ? disegnoAttuale.falde.length+(disegnoAttuale.falde.length===1?" falda · ":" falde · ")+disegnoAttuale.pannelli.length+" pannelli" : conCoordinate ? tr("Posiziona il pin, traccia le falde e disponi i pannelli.") : tr("Puoi continuare senza mappa o disegnare il tetto con le misure rilevate.")}</p>
           </div>
-          {provaKit && conCoordinate && <Button type="button" variant="outline" onClick={()=>{setPinBozza(null);setDisegnoBozza(null);setMappaAperta(true);setDisegnoAperto(true)}}>Prova da un tetto vuoto</Button>}
+          {provaKit && conCoordinate && <Button type="button" variant="outline" onClick={()=>{setNumeroPosa(data.numero_pannelli_scelti || 1);setPinBozza(null);setBozzaMappa(null);setDisegnoBozza(null);setMappaAperta(true);setDisegnoAperto(true)}}>Prova da un tetto vuoto</Button>}
           <div className="flex flex-wrap gap-2">
             {disegnoAttuale ? <Button type="button" variant="ghost" size="sm" disabled={readOnlyMode&&!provaKit} onClick={()=>update("layout_overlay",cambiaModalitaProgettazione(data.layout_overlay,true))}>{tr("Escludi il disegno dal PDF")}</Button> :
               <Button type="button" size="sm" variant="outline" aria-pressed={preventivoSenzaMappa(data.layout_overlay)} disabled={readOnlyMode&&!provaKit} onClick={()=>update("layout_overlay",cambiaModalitaProgettazione(data.layout_overlay,!preventivoSenzaMappa(data.layout_overlay)))}>{tr("Preventivo senza mappa")}</Button>}
             <Button type="button" size="sm" disabled={readOnlyMode&&!provaKit&&!disegnoAttuale}
-              onClick={()=>apriPianoPosa(undefined, conCoordinate && !disegnoAttuale && !preventivoSenzaMappa(data.layout_overlay) && !geometriaInAttesa)}>
+              onClick={()=>apriPianoPosa(undefined, conCoordinate && !disegnoAttuale && !geometriaInAttesa && !leggiDisegnoCommerciale(cambiaModalitaProgettazione(data.layout_overlay,false)))}>
               {disegnoAttuale ? readOnlyMode && !provaKit ? tr("Visualizza disposizione pannelli") : tr("Modifica disposizione pannelli") : data.kit_bundle_id?tr("Simula posa del kit"):tr("Disegna il tetto")}
             </Button>
           </div>
@@ -4624,15 +4639,10 @@ export function Step5Configurazione({
             <DialogDescription>{data.kit_nome || (wattDisegno>0 ? tr("Configurazione manuale") : tr("Misure indicative · Scegli il pannello per verificare la posa e calcolare il prezzo"))}</DialogDescription>
           </DialogHeader>
           <div className="fv-roof-dialog-content min-h-0 overflow-y-auto px-4 py-3">
-          {mappaAperta && conCoordinate ? <>
-          <FvMappaTetto
-            progettoId={sito?.progettoId} ricerca={{lat:data.latitudine!,lng:data.longitudine!}}
-            indirizzo={data.indirizzo} riferimento={pinBozza??null} piano={disegnoBozza}
-            modificabile={!readOnlyMode||provaKit} onPosizione={setPinBozza}
-            onChange={setDisegnoBozza} onConferma={p=>apriPianoPosa(p)}/>
-          <Button type="button" variant="outline" className="mt-2" onClick={()=>setMappaAperta(false)}>{disegnoBozza?"Torna alla pianta":"Inserisci misure manuali"}</Button>
-          </> :
-          <EditorDisegno apriMappa={conCoordinate?()=>setMappaAperta(true):undefined}
+          <EditorDisegno mappaAttiva={mappaAperta} chiudiMappa={()=>{
+            if(bozzaMappa) apriPianoPosa(bozzaMappa);
+            else setMappaAperta(false);
+          }} apriMappa={conCoordinate?()=>{if(disegnoBozza?.pannelli.length && !data.kit_bundle_id)setNumeroPosa(disegnoBozza.pannelli.length);setBozzaMappa(null);setMappaAperta(true)}:undefined}
             companyId={companyId}
             consentiCapannone={data.tipologia_immobile === "capannone" || data.archetipo === "industriale_grande"}
             value={disegnoBozza}
@@ -4641,9 +4651,18 @@ export function Step5Configurazione({
             nomeModulo={String(pannelli.find(p => p.id === data.pannello_id)?.descrizione || (provaKit?"Modulo simulato · 500 Wp":tr("Scegli il pannello dal listino")))}
             localita={data.latitudine!=null&&data.longitudine!=null?{lat:data.latitudine,lng:data.longitudine}:null}
             riepilogoProposta={p=>{if(!(wattDisegno>0))return{kwp:0,totale:null};const d={...data,...datiDalDisegno(p,wattDisegno,data.prodotti_extra)};return{kwp:d.potenza_kwp,produzione:data.tetto_mock || (p.mappa && !resaMappaFv(p)) ? null : stimaProduzioneFv(d),consumo:data.consumo_annuo_kwh,costo:data.costo_kwh_attuale,ombra:data.perdita_ombreggiamento_pct,totale:anteprimaFotovoltaico(d,{listino:{pannelli,inverter,accumuli},regoleSconto:regoleDisegno,impiantoConfigurato:true}).totaleDocumento??null};}}
-            quantitaIniziale={data.numero_pannelli_scelti}
+            quantitaIniziale={numeroPosa}
             modificabile={!readOnlyMode||provaKit}
-            onChange={setDisegnoBozza} />}
+            onChange={setDisegnoBozza} />
+          {mappaAperta && conCoordinate && <>
+          <FvMappaTetto
+            posaRapida={{numero:numeroPosa,cambia:setNumeroPosa,fisso:!!data.kit_bundle_id || !!disegnoBozza?.pannelli.length}}
+            progettoId={sito?.progettoId} ricerca={{lat:data.latitudine!,lng:data.longitudine!}}
+            indirizzo={data.indirizzo} riferimento={pinBozza??null} piano={bozzaMappa ?? disegnoBozza}
+            modificabile={!readOnlyMode||provaKit} onPosizione={setPinBozza}
+            onChange={setBozzaMappa} onConferma={p=>apriPianoPosa(p)}/>
+          <Button type="button" variant="ghost" onClick={()=>setDisegnoAperto(false)}>{tr("Annulla")}</Button>
+          </>}
           </div>
           {!mappaAperta && <div className="fv-roof-dialog-footer shrink-0 border-t bg-white px-5 py-3">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-500" aria-label={tr("Riepilogo disposizione")}>

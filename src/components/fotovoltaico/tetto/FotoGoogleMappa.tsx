@@ -1,3 +1,4 @@
+import { SatelliteStatico } from "./SatelliteStatico";
 import { FvFotoSolar } from "./FvFotoSolar";
 import { useMemo, useState } from "react";
 import { edificioDaMappaFv } from "./mappaGeometria";
@@ -129,6 +130,9 @@ export function FotoGoogleMappa(props: Parameters<typeof FotoTettoReale>[0]) {
                 aggiornaZoom(z);
               }}
             />
+            {stato.errore && !mappa.fotoSolar && <div className="absolute inset-0 overflow-hidden bg-slate-100 pointer-events-none">
+              <SatelliteStatico centro={centro} zoom={zoom}/>
+            </div>}
             <FvFotoSolar foto={mappa.fotoSolar} centro={centro} zoom={zoom} w={dimensioni.w} h={dimensioni.h}/>
             </>
           }
