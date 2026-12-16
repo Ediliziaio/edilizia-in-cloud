@@ -34,8 +34,9 @@ function uguali(tipo: "TXT" | "CNAME", atteso: string, trovati: string[]): boole
   return trovati.some((t) => {
     const x = pulisci(t).replace(/\s+/g, "");
     if (tipo === "CNAME") return x === a;
-    // TXT lunghi (DKIM): il provider puo' spezzarli, basta che il contenuto combaci.
-    return x === a || x.includes(a) || a.includes(x);
+    // TXT lunghi (DKIM): i pezzi sono gia' riuniti da pulisci(). Un valore
+    // contenuto in quello atteso e' troncato, e troncato non si verifica.
+    return x === a || x.includes(a);
   });
 }
 

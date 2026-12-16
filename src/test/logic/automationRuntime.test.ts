@@ -1038,7 +1038,7 @@ describe("Solaria bridge is wired into the real worker", () => {
     const execute = load("executeAction", { resolveAutomationRecord: async () => ({ id, company_id: company }), resolveContactText: async (_db: unknown, text: string) => text });
     const result = await execute(mock, { ...migration, item_id: "squadd_add_notes", migration_note_text: "Nota di collaudo" }, id, company, queue);
     expect(result).toMatchObject({ success: true, output: { action: "add_contact_note", note_id: id } });
-    expect(mock.calls.find(q => q.table === "marketing_contact_notes" && has(q, "upsert"))?.steps.find(s => s[0] === "upsert")?.[1])
+    expect(mock.calls.find(q => q.table === "marketing_contact_notes" && has(q, "insert"))?.steps.find(s => s[0] === "insert")?.[1])
       .toMatchObject({ company_id: company, contact_id: id, content: "Nota di collaudo", automatica: true });
   });
   it("evaluates the actual reply event without loading an unrelated record", async () => {
