@@ -5,14 +5,16 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
 import { Avanzamento } from "@/components/agenzia/Avanzamento";
-import { Attesa, CAMPO, Errore, NessunCliente, Pillole } from "@/components/agenzia/comuni";
+import { Attesa, CAMPO, Errore, Fascia, FILTRO, NessunCliente, Pillole, Testata, Vuoto } from "@/components/agenzia/comuni";
+import { LogoCliente } from "@/components/agenzia/LogoCliente";
+import { OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { useClientiAgenzia } from "@/hooks/agenzia/useAgenzia";
 import { useFiltriUrl } from "@/hooks/agenzia/useFiltriUrl";
 import { usePersoneAgenzia, useSchedeClienti, useScriviAgenzia } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useSEO } from "@/hooks/useSEO";
 import { avanzamento, leggiNumero, passoMese, type SchedaCliente } from "@/lib/agenzia/lavoro";
+import { formatCount, formatCurrency } from "@/lib/formatters";
 import { intervalloPeriodo } from "@/lib/periodoReport";
 import { cn } from "@/lib/utils";
 
@@ -59,32 +61,40 @@ export default function AgenziaObiettivi() {
   const clienti = useClientiAgenzia(dal, al), schede = useSchedeClienti(dal);
   const [aperta, setAperta] = useState<SchedaCliente | null>(null);
   const passo = passoMese(dal, al)!;
-  const filtro = leggi("vista");
+  const cliente = leggi("cliente"), filtro = cliente ? "" : leggi("vista");
   const righe = useMemo(() => {
     const numeri = new Map((clienti.data ?? []).map((c) => [c.company_id, c]));
-    return (schede.data ?? []).flatMap((s) => { const c = numeri.get(s.company_id); return c ? [{ s, misure: avanzamento(c, s, dal, al) }] : []; })
+    return (schede.data ?? []).filter((s) => !cliente || s.company_id === cliente).flatMap((s) => { const c = numeri.get(s.company_id); return c ? [{ s, misure: avanzamento(c, s, dal, al) }] : []; })
       .map((r) => ({ ...r, peso: r.misure.reduce((t, m) => t + (m.esito === "fuori" ? 10 : m.esito === "attenzione" ? 1 : 0), 0) }))
       .sort((a, b) => b.peso - a.peso || Number(b.misure.length > 0) - Number(a.misure.length > 0) || a.s.azienda.localeCompare(b.s.azienda, "it"));
-  }, [clienti.data, schede.data, dal, al]);
+  }, [clienti.data, schede.data, dal, al, cliente]);
   const prove: Record<string, (r: (typeof righe)[number]) => boolean> = { "": () => true, fuori: (r) => r.peso > 0, senza: (r) => r.misure.length === 0 };
   const visibili = righe.filter(prove[filtro] ?? prove[""]);
   const errore = clienti.error ?? schede.error;
+  // Solo chi ha un budget: la spesa degli altri non ha con cosa confrontarsi.
+  const budget = righe.flatMap((r) => r.misure.filter((m) => m.chiave === "budget")), previsto = budget.reduce((t, m) => t + m.obiettivo, 0), speso = budget.reduce((t, m) => t + (m.fatto ?? 0), 0);
 
   return (
-    <div className="space-y-4">
-      <StudioPageHeader title="Obiettivi e budget" icon={Target} description="Quello che hai concordato con ogni cliente, e a che punto siete" />
+    <div className="space-y-3 lg:space-y-4">
+      <Testata titolo="Obiettivi e budget" />
       <div className="flex flex-wrap items-center gap-2">
-        <select aria-label="Mese" className={CAMPO} value={periodo} onChange={(e) => cambia({ mese: e.target.value === "mese-scorso" ? "scorso" : "" })}><option value="mese">Questo mese</option><option value="mese-scorso">Mese scorso</option></select>
+        <select aria-label="Mese" className={FILTRO} value={periodo} onChange={(e) => cambia({ mese: e.target.value === "mese-scorso" ? "scorso" : "" })}><option value="mese">Questo mese</option><option value="mese-scorso">Mese scorso</option></select>
         <span className="text-xs text-muted-foreground first-letter:uppercase">{meseEsteso(dal)}{passo.chiuso ? ", mese chiuso" : ` · giorno ${passo.fatti} di ${passo.totali}`}</span>
       </div>
       {errore ? <Errore errore={errore} riprova={() => Promise.all([clienti.refetch(), schede.refetch()])} /> : clienti.isPending || schede.isPending ? <Attesa>Caricamento degli obiettivi…</Attesa> : righe.length === 0 ? <NessunCliente /> : <>
-        <Pillole etichetta="Quali clienti" scelta={filtro in prove ? filtro : ""} onChange={(v) => cambia({ vista: v })} voci={[{ value: "", label: "Tutti", n: righe.length }, { value: "fuori", label: "Fuori strada", n: righe.filter(prove.fuori).length }, { value: "senza", label: "Senza obiettivi", n: righe.filter(prove.senza).length }]} />
-        {visibili.length === 0 && <p className="rounded-xl border bg-card p-5 text-sm">{filtro === "fuori" ? "Nessun cliente fuori strada." : "Tutti i clienti hanno almeno un obiettivo."}</p>}
-        {visibili.length > 0 && <ul className="divide-y rounded-xl border bg-card">{visibili.map(({ s, misure }) => (
+        <Fascia label="Numeri degli obiettivi" title={meseEsteso(dal).replace(/^./, (l) => l.toUpperCase())} icon={Target}>
+          <OperationalSummaryMetric label="In linea" value={formatCount(righe.filter((r) => r.misure.length > 0 && r.peso === 0).length)} />
+          <OperationalSummaryMetric label="Fuori strada" value={formatCount(righe.filter(prove.fuori).length)} tone={righe.some(prove.fuori) ? "amber" : undefined} />
+          <OperationalSummaryMetric label="Senza obiettivi" value={formatCount(righe.filter(prove.senza).length)} />
+          <OperationalSummaryMetric label="Budget usato" value={previsto > 0 ? `${Math.round((speso / previsto) * 100)}%` : "—"} hint={previsto > 0 ? `${formatCurrency(speso)} su ${formatCurrency(previsto)}` : undefined} />
+        </Fascia>
+        {!cliente && <Pillole etichetta="Quali clienti" scelta={filtro in prove ? filtro : ""} onChange={(v) => cambia({ vista: v })} voci={[{ value: "", label: "Tutti", n: righe.length }, { value: "fuori", label: "Fuori strada", n: righe.filter(prove.fuori).length }, { value: "senza", label: "Senza obiettivi", n: righe.filter(prove.senza).length }]} />}
+        {visibili.length === 0 && <div className="rounded-xl border bg-card"><Vuoto>{filtro === "fuori" ? "Nessun cliente fuori strada." : "Tutti i clienti hanno almeno un obiettivo."}</Vuoto></div>}
+        {visibili.length > 0 && <ul className="divide-y rounded-xl border bg-card shadow-sm">{visibili.map(({ s, misure }) => (
           <li key={s.company_id} className="space-y-3 p-3 sm:p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="min-w-0"><h2 className="break-words text-sm font-semibold">{s.azienda}</h2>
-                <p className="text-xs text-muted-foreground">{s.referente ? `Lo segue ${s.referente}` : "Nessuno lo segue"}{s.obiettivo_mese && misure.length > 0 ? ` · obiettivi da ${meseEsteso(s.obiettivo_mese)}` : ""}</p></div>
+              <div className="flex min-w-0 flex-1 items-center gap-2.5"><LogoCliente nome={s.azienda} /><div className="min-w-0"><h2 className="break-words text-sm font-semibold">{s.azienda}</h2>
+                <p className="text-xs text-muted-foreground">{s.referente ? `Lo segue ${s.referente}` : "Nessuno lo segue"}{s.obiettivo_mese && misure.length > 0 ? ` · obiettivi da ${meseEsteso(s.obiettivo_mese)}` : ""}</p></div></div>
               <Button size="sm" variant="outline" className="gap-1.5" aria-label={`Modifica obiettivi di ${s.azienda}`} onClick={() => setAperta(s)}><Pencil aria-hidden="true" className="size-3.5" /> {misure.length ? "Modifica" : "Imposta"}</Button>
             </div>
             {misure.length > 0 ? <div className="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-4">{misure.map((m) => <Avanzamento key={m.chiave} m={m} />)}</div> : <p className="text-sm text-muted-foreground">Nessun obiettivo: senza, non possiamo avvisarti se si va fuori.</p>}

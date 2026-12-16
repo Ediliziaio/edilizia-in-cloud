@@ -187,4 +187,5 @@ export function gruppiAttivita(attivita: AttivitaAgenzia[], oggi = new Date()) {
   return prova.map(([titolo, ok]) => ({ titolo, righe: attivita.filter((a) => ok(a.scadenza)) })).filter((g) => g.righe.length > 0);
 }
 /** Indirizzo che apre il modulo già compilato. */
-export const linkAttivita = (companyId: string, titolo: string) => `/agenzia/attivita?${new URLSearchParams({ nuova: "1", per: companyId, titolo: titolo.slice(0, 200) })}`;
+/** `resta`: il cliente scelto in alto, se c'è, così non si perde passando alle attività. */
+export const linkAttivita = (companyId: string, titolo: string, resta = "") => `/agenzia/attivita?${new URLSearchParams({ nuova: "1", per: companyId, titolo: titolo.slice(0, 200), ...(resta ? { cliente: resta } : {}) })}`;

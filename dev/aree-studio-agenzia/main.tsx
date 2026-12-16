@@ -20,7 +20,7 @@ import { Toaster } from "sonner";
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={new QueryClient()}>
     <HashRouter>
-      <p className="bg-amber-100 px-4 py-1 text-xs text-amber-950 print:hidden">Anteprima con dati inventati · <Link className="underline" to="/commercialista/quadro">Commercialista</Link> · <Link className="underline" to="/agenzia">Agenzia</Link></p>
+      <p className="bg-amber-100 px-4 py-1 text-right text-xs text-amber-950 print:hidden">Anteprima con dati inventati · <Link className="underline" to="/commercialista/quadro">Commercialista</Link> · <Link className="underline" to="/agenzia">Agenzia</Link></p>
       <Routes>
         <Route path="/commercialista" element={<AccountantLayout />}>
           <Route path="quadro" element={<AccountantOverview />} />

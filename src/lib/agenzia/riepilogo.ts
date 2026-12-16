@@ -41,6 +41,19 @@ export function totali(clienti: ClienteAgenzia[]) {
   };
 }
 
+/** Il costo per lead di tutti insieme conta solo chi ha speso: i lead degli altri lo abbasserebbero per finta. */
+export function costoLeadTotale(clienti: ClienteAgenzia[]): number | null {
+  const conSpesa = clienti.filter((c) => c.livello === "completo" && indici(c).spesa > 0);
+  const lead = conSpesa.reduce((t, c) => t + c.lead, 0);
+  return lead > 0 ? conSpesa.reduce((t, c) => t + indici(c).spesa, 0) / lead : null;
+}
+/** I lead giorno per giorno di tutti i clienti visibili. */
+export function leadDiTutti(clienti: ClienteAgenzia[]): { giorno: string; lead: number }[] {
+  const giorni = new Map<string, number>();
+  for (const c of clienti) if (c.livello === "completo") for (const g of c.lead_giorni) giorni.set(g.giorno, (giorni.get(g.giorno) ?? 0) + g.lead);
+  return [...giorni].map(([giorno, lead]) => ({ giorno, lead })).sort((a, b) => a.giorno.localeCompare(b.giorno));
+}
+
 /** `pagina` comincia con /agenzia quando si resta nell'area agenzia, con /azienda quando si entra nel cliente. */
 export interface AvvisoAgenzia { testo: string; grave: boolean; pagina: string }
 

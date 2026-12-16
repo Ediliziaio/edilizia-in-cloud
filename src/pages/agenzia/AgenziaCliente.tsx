@@ -1,20 +1,18 @@
 /** /agenzia/clienti/:companyId — il report di un cliente coi numeri di adesso: si commenta, si stampa, si salva nello storico. */
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Archive, ChartNoAxesColumn, Printer } from "lucide-react";
+import { Archive, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
-import { Attesa, CAMPO, Errore } from "@/components/agenzia/comuni";
+import { Attesa, Errore, Periodo, Testata } from "@/components/agenzia/comuni";
 import { ReportCliente } from "@/components/agenzia/ReportCliente";
-import { BarraPeriodo } from "@/components/piu-aziende/BarraPeriodo";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { useClientiAgenzia } from "@/hooks/agenzia/useAgenzia";
 import { useDatiReport, useMarchio, useReportSalvati, useScriviAgenzia } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useSEO } from "@/hooks/useSEO";
 import { nomePeriodo } from "@/lib/agenzia/lavoro";
 import { dataBreve, giornoIso, intervalloPeriodo, leggiPeriodo } from "@/lib/periodoReport";
-import { cn } from "@/lib/utils";
 
 export default function AgenziaCliente() {
   const { companyId = "" } = useParams<{ companyId: string }>();
@@ -50,17 +48,12 @@ export default function AgenziaCliente() {
   const daSalvare = commento.trim() !== (ultimo?.commento ?? "").trim();
 
   return (
-    <div className="space-y-4 print:space-y-3 print:px-px">
-      <StudioPageHeader title={cliente.nome} icon={ChartNoAxesColumn} description="Report marketing" action={
-        <div className="flex flex-wrap gap-2 print:hidden">
-          <select aria-label="Cambia cliente" value={companyId} onChange={(e) => navigate(`/agenzia/clienti/${e.target.value}?periodo=${periodo}`)} className={cn(CAMPO, "max-w-56")}>
-            {clienti.map((c) => <option key={c.company_id} value={c.company_id}>{c.nome}</option>)}
-          </select>
-          <Button variant="outline" className="gap-1.5" disabled={!dati.data?.cliente || inCorso} onClick={() => void salva()}><Archive aria-hidden="true" className="size-4" /> {inCorso ? "Salvo…" : "Salva nello storico"}</Button>
-          <Button className="gap-1.5" disabled={!dati.data?.cliente} onClick={() => window.print()}><Printer aria-hidden="true" className="size-4" /> Stampa o PDF</Button>
-        </div>
-      } />
-      <div className="print:hidden"><BarraPeriodo periodo={periodo} dal={dal} al={al} onChange={(p) => setParams({ periodo: p }, { replace: true })} /></div>
+    <div className="space-y-3 lg:space-y-4 print:space-y-3 print:px-px">
+      <div className="space-y-3 print:hidden">
+        <Testata titolo={cliente.nome} azioni={<Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} disabled={!dati.data?.cliente || inCorso} onClick={() => void salva()}><Archive aria-hidden="true" /> {inCorso ? "Salvo…" : "Salva nello storico"}</Button>}
+          nuovo={<Button size="sm" className={BOTTONE_NUOVO} disabled={!dati.data?.cliente} onClick={() => window.print()}><Printer aria-hidden="true" className="size-3.5" /> Stampa o PDF</Button>} />
+        <div className="flex flex-wrap items-center gap-2"><Periodo periodo={periodo} dal={dal} al={al} onChange={(p) => setParams({ periodo: p }, { replace: true })} /></div>
+      </div>
 
       <section className="rounded-xl border bg-card p-3 sm:p-4 print:hidden">
         <label htmlFor="report-commento" className="text-sm font-semibold">Commento per il cliente</label>

@@ -40,6 +40,8 @@ function apri(percorso: string) {
   </Routes></MemoryRouter></QueryClientProvider>);
 }
 beforeEach(() => {
+  // Da computer: sotto i 1280px la barra è un pannello chiuso.
+  window.innerWidth = 1440;
   sessionStorage.clear();
   finto.accessi = [accesso("a", "Impresa Alfa"), accesso("b", "Impresa Beta", "company_admin"), accesso("s", "Studio", "accountant")];
   finto.rpc.mockImplementation(async (nome: string) => ({ data: nome in risposte ? risposte[nome] : [], error: null }));
@@ -47,13 +49,19 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
-it("dalla barra si sceglie il cliente e si crea una campagna nella sua azienda", async () => {
+const scelta = () => screen.getByRole("button", { name: /^Scegli il cliente:/ });
+const scegli = async (nome: string) => { fireEvent.click(scelta()); fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: new RegExp(`${nome}$`) })); };
+
+it("in alto si sceglie il cliente e si crea una campagna nella sua azienda", async () => {
   apri("/agenzia");
-  const scelta = screen.getByLabelText("Lavora nel cliente");
-  expect(within(scelta).getAllByRole("option").map((o) => o.textContent)).toEqual(["Scegli il cliente…", "Impresa Alfa", "Impresa Beta"]);
-  expect(screen.queryByRole("button", { name: "Nuova campagna Meta" })).toBeNull();
-  fireEvent.change(scelta, { target: { value: "b" } });
-  fireEvent.click(screen.getByRole("button", { name: "Nuova campagna Meta" }));
+  expect(screen.queryByRole("button", { name: "Pubblicità" })).toBeNull();
+  fireEvent.click(scelta());
+  // Lo studio che entra come commercialista non è un cliente dell'agenzia.
+  expect(within(await screen.findByRole("dialog")).getAllByRole("button").map((o) => o.textContent)).toEqual(["Tutti i clienti", "IAImpresa Alfa", "IBImpresa Beta"]);
+  fireEvent.click(screen.getByRole("button", { name: /Impresa Beta$/ }));
+  await waitFor(() => expect(dove()).toBe("/agenzia/clienti/b"));
+  fireEvent.keyDown(screen.getByRole("button", { name: "Crea" }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Campagna Meta" }));
   await waitFor(() => expect(dove()).toBe("/azienda/marketing/pubblicita?mode=create&platform=meta"));
   expect(finto.cambia).toHaveBeenCalledWith("b");
 });
@@ -61,9 +69,9 @@ it("dalla barra si sceglie il cliente e si crea una campagna nella sua azienda",
 it("se il cambio azienda non riesce gli strumenti non si aprono nell'azienda sbagliata", async () => {
   finto.cambia.mockResolvedValue(undefined);
   apri("/agenzia/clienti/a");
-  expect((screen.getByLabelText("Lavora nel cliente") as HTMLSelectElement).value).toBe("a");
-  fireEvent.click(screen.getByRole("button", { name: "Contatti e lead" }));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Contatti e lead" })).toHaveProperty("disabled", false));
+  expect(scelta().textContent).toContain("Impresa Alfa");
+  fireEvent.click(screen.getByRole("button", { name: "Contatti" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Contatti" })).toHaveProperty("disabled", false));
   expect(dove()).toBe("/agenzia/clienti/a");
 });
 
@@ -84,7 +92,7 @@ it("campagne: «da guardare» lascia solo quelle con un problema e il costo senz
   expect(await screen.findByText("Tetti Forlì")).toBeTruthy();
   expect(screen.queryByText("Buona")).toBeNull();
   expect(screen.getByText(/spesi, nessun lead/)).toBeTruthy();
-  expect(within(screen.getByText("Tetti Forlì").closest("li")!).getByText("—")).toBeTruthy();
+  expect(within(screen.getByText("Tetti Forlì").closest("tr")!).getAllByText("—").length).toBeGreaterThan(0);
 });
 
 it("obiettivi: un numero scritto male non parte, uno all'italiana arriva giusto", async () => {
@@ -120,7 +128,8 @@ it("commerciale: scelto un cliente restano i suoi venditori e le sue opportunit�
   risposte.agenzia_commerciale = { venditori: [venditore({}), venditore({ company_id: "b", azienda: "Impresa Beta", nome: "Bea Vendite" })], fasi: [], motivi: [{ company_id: "a", motivo: "prezzo", n: 2 }], prima: [] };
   apri("/agenzia/commerciale");
   expect((await screen.findAllByText("Bea Vendite")).length).toBeGreaterThan(0);
-  fireEvent.change(screen.getByLabelText("Cliente"), { target: { value: "a" } });
+  await scegli("Impresa Alfa");
+  expect(dove()).toBe("/agenzia/commerciale?cliente=a");
   expect(await screen.findByText("Prezzo troppo alto")).toBeTruthy();
   expect(screen.queryByText("Bea Vendite")).toBeNull();
   expect(screen.getByText("Tasso di conversione").parentElement?.textContent).toContain("20%");
@@ -137,4 +146,7 @@ it("collegamenti: «Da sistemare» tiene solo chi ha un problema", async () => {
   fireEvent.click(await screen.findByRole("button", { name: /Da sistemare/ }));
   expect(screen.getByRole("heading", { name: "Impresa Beta" })).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Impresa Alfa" })).toBeNull();
+  await scegli("Impresa Alfa");
+  expect(await screen.findByRole("heading", { name: "Impresa Alfa" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Impresa Beta" })).toBeNull();
 });

@@ -1,18 +1,18 @@
 /** /agenzia/lead — i lead di tutti i clienti in un'unica lista, prima quelli che aspettano. */
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Download, Phone, Search, UsersRound } from "lucide-react";
+import { Phone, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
-import { AVVISO, Attesa, BENE, CAMPO, Errore, GRAVE, NessunCliente, Pillole } from "@/components/agenzia/comuni";
+import { AVVISO, Attesa, BENE, Errore, Esporta, FILTRO, GRAVE, NessunCliente, Pillole, Riquadro, Testata, Vuoto } from "@/components/agenzia/comuni";
+import { Elenco, type Colonna } from "@/components/agenzia/Elenco";
 import { scaricaCsv } from "@/components/shared/import-wizard/scaricaRighe";
 import { useApriCliente } from "@/hooks/agenzia/useApriCliente";
 import { useFiltriUrl } from "@/hooks/agenzia/useFiltriUrl";
 import { leggiLead, useLeadAgenzia } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useSEO } from "@/hooks/useSEO";
-import { CANALI, PERIODI_LEAD, STATI_LEAD, intervalloLead, linkAttivita, nomeCanale, perche, type StatoLead } from "@/lib/agenzia/lavoro";
+import { CANALI, PERIODI_LEAD, STATI_LEAD, intervalloLead, linkAttivita, nomeCanale, perche, type LeadAgenzia, type StatoLead } from "@/lib/agenzia/lavoro";
 import { formatCount, formatDateTime } from "@/lib/formatters";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { creaCsv, dataBreve } from "@/lib/periodoReport";
@@ -60,63 +60,43 @@ export default function AgenziaLead() {
 
   const pagine = data ? Math.max(1, Math.ceil(data.totale / PER_PAGINA)) : 1;
   const tuttiGliStati = data ? Object.values(data.per_stato).reduce((t, n) => t + (n ?? 0), 0) : undefined;
+  const colonne: Colonna<LeadAgenzia>[] = [
+    { titolo: "Lead", posto: "testa", classe: "min-w-48", cella: (l) => <><p className="break-words font-semibold">{l.nome}</p>{(!filtri.azienda || l.citta) && <p className="break-words text-xs text-muted-foreground">{[filtri.azienda ? null : l.azienda, l.citta].filter(Boolean).join(" · ")}</p>}</> },
+    { titolo: "Stato", posto: "testa", classe: "min-w-44", cella: (l) => <><p className={cn("font-medium", COLORE[l.stato])}>{nomeStato(l.stato)}</p><p className="text-xs text-muted-foreground">{perche(l)}</p></> },
+    { titolo: "Contatti", posto: "riga", classe: "max-w-56", cella: (l) => !l.telefono && !l.email ? <span className="text-xs text-muted-foreground">Nessun recapito</span> : <div className="flex flex-wrap items-center gap-x-3 lg:block">
+      {l.telefono && <a href={`tel:${l.telefono.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-1 whitespace-nowrap font-medium underline-offset-2 hover:underline max-lg:py-1"><Phone aria-hidden="true" className="size-3 shrink-0" />{l.telefono}</a>}{l.email && <p className="break-all text-xs text-muted-foreground">{l.email}</p>}</div> },
+    { titolo: "Provenienza", posto: "riga", classe: "max-w-60", cella: (l) => <><p>{nomeCanale(l.canale)}</p>{l.campagna && <p className="break-words text-xs text-muted-foreground">{l.campagna}</p>}</> },
+    { titolo: "Arrivato", posto: "riga", classe: "whitespace-nowrap", cella: (l) => <span className="text-xs tabular-nums text-muted-foreground">{formatDateTime(l.creato)}</span> },
+    { titolo: "Trattativa", posto: "riga", cella: (l) => <><p className={cn(!l.fase && "text-muted-foreground")}>{l.fase ?? "Senza opportunità"}</p><p className="text-xs text-muted-foreground">{l.assegnato ?? "Non assegnato"}</p></> },
+    { titolo: "Azioni", posto: "azioni", cella: (l) => <>
+      <Button size="sm" variant="outline" className="h-8 px-2.5 text-xs max-lg:h-10 max-lg:text-sm" disabled={inApertura !== null} aria-label={`Apri la scheda di ${l.nome}`} onClick={() => void apri(l.company_id, `/azienda/marketing/contatti/${l.contact_id}`)}>{inApertura === l.company_id ? "Apertura…" : "Apri scheda"}</Button>
+      <Button asChild size="sm" variant="outline" className="h-8 px-2.5 text-xs max-lg:h-10 max-lg:text-sm"><Link aria-label={`Crea attività per ${l.nome}`} to={linkAttivita(l.company_id, `Sentire il cliente sul lead ${l.nome}`, filtri.azienda)}>Crea attività</Link></Button></> },
+  ];
   return (
-    <div className="space-y-4">
-      <StudioPageHeader title="Lead" icon={UsersRound} description="I lead di tutti i clienti, prima quelli che aspettano" action={
-        <Button variant="outline" className="gap-1.5" disabled={!data?.totale || esporta} onClick={() => void scarica()}><Download aria-hidden="true" className="size-4" /> {esporta ? "Preparo il file…" : "Esporta per Excel"}</Button>
-      } />
-      <div className="grid grid-cols-2 gap-2 lg:flex lg:flex-wrap lg:items-center">
-        <select aria-label="Periodo" className={CAMPO} value={periodo} onChange={(e) => cambia({ periodo: e.target.value, pagina: "" })}>{PERIODI_LEAD.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select>
-        <select aria-label="Cliente" className={cn(CAMPO, "lg:max-w-64")} value={filtri.azienda} onChange={(e) => cambia({ cliente: e.target.value, pagina: "" })}>
-          <option value="">Tutti i clienti</option>
-          {(data?.per_azienda ?? []).map((a) => <option key={a.company_id} value={a.company_id}>{a.nome} ({formatCount(a.lead)})</option>)}
-        </select>
-        <select aria-label="Canale" className={CAMPO} value={canale} onChange={(e) => cambia({ canale: e.target.value, pagina: "" })}><option value="">Tutti i canali</option>{CANALI.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select>
-        <div className="relative min-w-0 lg:w-64">
-          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input type="search" aria-label="Cerca lead" placeholder="Nome o telefono" className="pl-9" value={testo} onChange={(e) => scrivi(e.target.value)} />
-        </div>
-        <span className="col-span-2 text-xs tabular-nums text-muted-foreground">Arrivati dal {dataBreve(dal)} al {dataBreve(al)}</span>
+    <div className="space-y-3 lg:space-y-4">
+      <Testata titolo="Lead" azioni={<Esporta disabled={!data?.totale || esporta} onClick={() => void scarica()}>{esporta ? "Preparo il file…" : "Esporta per Excel"}</Esporta>} />
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative w-72 max-w-full max-sm:w-full"><Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input type="search" aria-label="Cerca lead" placeholder="Nome o telefono" className="h-8 pl-8 text-xs max-lg:h-10 max-lg:text-sm" value={testo} onChange={(e) => scrivi(e.target.value)} /></div>
+        <select aria-label="Periodo" className={cn(FILTRO, "max-sm:flex-1")} value={periodo} onChange={(e) => cambia({ periodo: e.target.value, pagina: "" })}>{PERIODI_LEAD.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select>
+        <select aria-label="Canale" className={cn(FILTRO, "max-sm:flex-1")} value={canale} onChange={(e) => cambia({ canale: e.target.value, pagina: "" })}><option value="">Tutti i canali</option>{CANALI.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select>
+        <span className="text-xs tabular-nums text-muted-foreground max-sm:w-full">{dataBreve(dal)} – {dataBreve(al)}</span>
       </div>
       <Pillole etichetta="Stato" scelta={stato} onChange={(v) => cambia({ stato: v, pagina: "" })}
         voci={[{ value: "", label: "Tutti", n: tuttiGliStati }, ...STATI_LEAD.map((s) => ({ ...s, n: data ? data.per_stato[s.value] ?? 0 : undefined }))]} />
 
       {error ? <Errore errore={error} riprova={refetch} /> : isPending ? <Attesa>Caricamento dei lead…</Attesa>
         : data.per_azienda.length === 0 && data.senza_permesso.length === 0 ? <NessunCliente /> : (
-          <section aria-label="Elenco dei lead" aria-busy={isFetching} className={cn("rounded-xl border bg-card", isFetching && "opacity-70")}>
-            {data.righe.length === 0 ? <p className="p-5 text-sm">{data.per_azienda.length === 0 ? "Nessun cliente ti ha ancora dato il permesso «Contatti»." : "Nessun lead con questi filtri."}</p> : <ul className="divide-y">
-              {data.righe.map((l) => (
-                <li key={l.contact_id} className="grid gap-x-4 gap-y-2 p-3 sm:p-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1.4fr)_minmax(0,1.1fr)_auto] lg:items-center">
-                  <div className="min-w-0">
-                    <p className="break-words text-sm font-semibold">{l.nome}</p>
-                    <p className="break-words text-xs text-muted-foreground">{[l.azienda, l.citta].filter(Boolean).join(" · ")}</p>
-                    <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs">
-                      {l.telefono && <a href={`tel:${l.telefono.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-1 py-1 font-medium underline-offset-2 hover:underline"><Phone aria-hidden="true" className="size-3" />{l.telefono}</a>}
-                      {l.email && <span className="break-all py-1 text-muted-foreground">{l.email}</span>}
-                    </p>
-                  </div>
-                  <div className="min-w-0 text-sm">
-                    <p className={cn("font-medium", COLORE[l.stato])}>{nomeStato(l.stato)}</p>
-                    <p className="text-xs text-muted-foreground">{perche(l)}</p>
-                  </div>
-                  <div className="min-w-0 text-xs text-muted-foreground">
-                    <p className="break-words">{[nomeCanale(l.canale), l.campagna].filter(Boolean).join(" · ")}</p>
-                    <p className="break-words">{formatDateTime(l.creato)}</p>
-                    <p className="break-words">{[l.fase ? `Fase: ${l.fase}` : "Senza opportunità", l.assegnato ? `lo segue ${l.assegnato}` : "non assegnato"].join(" · ")}</p>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 lg:justify-end">
-                    <Button size="sm" disabled={inApertura !== null} aria-label={`Apri la scheda di ${l.nome}`} onClick={() => void apri(l.company_id, `/azienda/marketing/contatti/${l.contact_id}`)}>{inApertura === l.company_id ? "Apertura…" : "Apri scheda"}</Button>
-                    <Button asChild size="sm" variant="outline"><Link aria-label={`Crea attività per ${l.nome}`} to={linkAttivita(l.company_id, `Sentire il cliente sul lead ${l.nome}`)}>Crea attività</Link></Button>
-                  </div>
-                </li>
-              ))}
-            </ul>}
+          <Riquadro titolo="Elenco dei lead" conto={formatCount(data.totale)} className={cn(isFetching && "opacity-70")}
+            destra={!filtri.azienda && data.per_azienda.filter((a) => a.lead > 0).length > 1 && <span className="hidden truncate text-xs text-muted-foreground xl:block">{[...data.per_azienda].filter((a) => a.lead > 0).sort((a, b) => b.lead - a.lead).slice(0, 4).map((a) => `${a.nome} ${formatCount(a.lead)}`).join(" · ")}</span>}
+            nota={data.senza_permesso.length > 0 && !filtri.azienda ? `Lead non visibili per ${data.senza_permesso.map((a) => a.nome).join(", ")}: serve il permesso «Contatti» di Marketing.` : undefined}>
+            {data.righe.length === 0 ? <Vuoto>{data.senza_permesso.some((a) => a.company_id === filtri.azienda) || data.per_azienda.length === 0 ? "Qui serve il permesso «Contatti» di Marketing: lo dà il cliente." : "Nessun lead con questi filtri."}</Vuoto>
+              : <Elenco etichetta="Lead" righe={data.righe} colonne={colonne} chiave={(l) => l.contact_id} />}
             {pagine > 1 && <div className="flex flex-wrap items-center justify-between gap-2 border-t p-3 text-sm">
-              <span className="tabular-nums text-muted-foreground">Pagina {pagina} di {pagine} · {formatCount(data.totale)} lead</span>
+              <span className="text-xs tabular-nums text-muted-foreground">Pagina {pagina} di {pagine}</span>
               <div className="flex gap-1.5"><Button size="sm" variant="outline" disabled={pagina <= 1} onClick={() => cambia({ pagina: String(pagina - 1) })}>Precedente</Button><Button size="sm" variant="outline" disabled={pagina >= pagine} onClick={() => cambia({ pagina: String(pagina + 1) })}>Successiva</Button></div>
             </div>}
-            {data.senza_permesso.length > 0 && <p className="border-t p-3 text-xs text-muted-foreground">Lead non visibili per {data.senza_permesso.map((a) => a.nome).join(", ")}: serve il permesso «Contatti» di Marketing.</p>}
-          </section>
+          </Riquadro>
         )}
     </div>
   );

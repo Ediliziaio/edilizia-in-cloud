@@ -1,12 +1,12 @@
 /** /agenzia/report/:reportId — un report dello storico: i numeri sono fermi al giorno in cui è stato salvato. */
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { FileText, Printer } from "lucide-react";
+import { Printer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
-import { Attesa, Errore } from "@/components/agenzia/comuni";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { Attesa, Errore, Testata } from "@/components/agenzia/comuni";
 import { ReportCliente } from "@/components/agenzia/ReportCliente";
 import { useMarchio, useReportSalvato, useScriviAgenzia } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useSEO } from "@/hooks/useSEO";
@@ -26,8 +26,9 @@ export default function AgenziaReportSalvato() {
   const commento = testi[r.id] ?? r.commento;
   return (
     <div className="space-y-4 print:space-y-3 print:px-px">
-      <StudioPageHeader title={r.dati.cliente.nome} icon={FileText} description={`${nomePeriodo(r.dal, r.al)}, numeri fermi al ${formatDateTime(r.salvato_il)}`} action={
-        <div className="flex flex-wrap gap-2 print:hidden"><Button asChild variant="outline"><Link to="/agenzia/report">Tutti i report</Link></Button><Button className="gap-1.5" onClick={() => window.print()}><Printer aria-hidden="true" className="size-4" /> Stampa o PDF</Button></div>} />
+      <div className="space-y-1 print:hidden"><Testata titolo={r.dati.cliente.nome} azioni={<Button asChild size="sm" variant="outline" className={BOTTONE_SECONDARIO}><Link to="/agenzia/report">Tutti i report</Link></Button>}
+        nuovo={<Button size="sm" className={BOTTONE_NUOVO} onClick={() => window.print()}><Printer aria-hidden="true" className="size-3.5" /> Stampa o PDF</Button>} />
+        <p className="text-sm text-muted-foreground">{nomePeriodo(r.dal, r.al)}, numeri fermi al {formatDateTime(r.salvato_il)}</p></div>
       <section className="rounded-xl border bg-card p-3 sm:p-4 print:hidden">
         <label htmlFor="commento-salvato" className="text-sm font-semibold">Commento per il cliente</label>
         <Textarea id="commento-salvato" rows={3} maxLength={8000} className="mt-2" value={commento} onChange={(e) => setTesti((t) => ({ ...t, [r.id]: e.target.value }))} />

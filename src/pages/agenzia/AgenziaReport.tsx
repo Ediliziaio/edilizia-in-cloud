@@ -6,8 +6,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
-import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
-import { Attesa, CAMPO, Errore } from "@/components/agenzia/comuni";
+import { Attesa, Errore, Riquadro, Testata, Vuoto } from "@/components/agenzia/comuni";
+import { Elenco, type Colonna } from "@/components/agenzia/Elenco";
+import { LogoCliente } from "@/components/agenzia/LogoCliente";
 import { useFiltriUrl } from "@/hooks/agenzia/useFiltriUrl";
 import { useMarchio, useReportSalvati, useSchedeClienti, useScriviAgenzia } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useSEO } from "@/hooks/useSEO";
@@ -15,7 +16,6 @@ import { nomePeriodo, type Marchio, type ReportSalvato } from "@/lib/agenzia/lav
 import { preparaLogo } from "@/lib/agenzia/logo";
 import { formatCount, formatCurrency } from "@/lib/formatters";
 import { dataBreve, giornoIso, intervalloPeriodo } from "@/lib/periodoReport";
-import { cn } from "@/lib/utils";
 
 function Veste({ marchio }: { marchio: Marchio }) {
   // Il logo preso dall'azienda è un indirizzo, non un file nostro: si usa finché non se ne carica uno.
@@ -36,8 +36,7 @@ function Veste({ marchio }: { marchio: Marchio }) {
     if (r.ok) toast.success("Veste dei report salvata");
   }
   return (
-    <section aria-labelledby="veste-report" className="rounded-xl border bg-card p-3 sm:p-4">
-      <h2 id="veste-report" className="text-sm font-semibold">Veste dei report</h2>
+    <Riquadro titolo="Veste dei report"><div className="p-3 sm:p-4">
       <p className="text-xs text-muted-foreground">Nome, contatti e logo in cima a ogni report, anche a quelli già salvati.</p>
       <form onSubmit={(e) => { e.preventDefault(); void salva(); }} className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto_auto] lg:items-end">
         <label className="space-y-1 text-sm"><span>Nome dell’agenzia</span><Input maxLength={120} value={v.nome} onChange={(e) => setV((x) => ({ ...x, nome: e.target.value }))} /></label>
@@ -54,13 +53,13 @@ function Veste({ marchio }: { marchio: Marchio }) {
         </div>
         <Button type="submit" disabled={inCorso || !cambiato}>{inCorso ? "Salvo…" : "Salva"}</Button>
       </form>
-    </section>
+    </div></Riquadro>
   );
 }
 
 export default function AgenziaReport() {
   useSEO({ title: "Report salvati", noindex: true });
-  const { leggi, cambia } = useFiltriUrl();
+  const { leggi } = useFiltriUrl();
   const cliente = leggi("cliente");
   const { data, error, isPending, refetch } = useReportSalvati(null);
   const { marchio } = useMarchio();
@@ -69,32 +68,29 @@ export default function AgenziaReport() {
   const { scrivi, inCorso } = useScriviAgenzia();
   const conferma = useConfirm();
   const visibili = (data ?? []).filter((r) => !cliente || r.company_id === cliente);
-  const mancano = data ? (schede.data ?? []).filter((s) => !data.some((r) => r.company_id === s.company_id && r.dal === scorso.dal && r.al === scorso.al)) : [];
+  const mancano = data ? (schede.data ?? []).filter((s) => (!cliente || s.company_id === cliente) && !data.some((r) => r.company_id === s.company_id && r.dal === scorso.dal && r.al === scorso.al)) : [];
   async function elimina(r: ReportSalvato) {
     if (await conferma({ title: "Eliminare questo report?", description: `${r.azienda}, ${nomePeriodo(r.dal, r.al)}. I numeri e il commento salvati non si recuperano.`, confirmLabel: "Elimina", variant: "destructive" })) await scrivi("agenzia_report_elimina", { p_id: r.id });
   }
+  const colonne: Colonna<ReportSalvato>[] = [
+    { titolo: "Report", posto: "testa", classe: "min-w-56", ordina: (r) => r.azienda, cella: (r) => <div className="flex items-center gap-2.5"><LogoCliente nome={r.azienda} /><div className="min-w-0"><Link to={`/agenzia/report/${r.id}${cliente ? `?cliente=${cliente}` : ""}`} className="break-words font-semibold underline-offset-2 hover:underline">{r.azienda}</Link><p className="text-xs text-muted-foreground">{nomePeriodo(r.dal, r.al)}</p></div></div> },
+    { titolo: "Lead", numero: true, ordina: (r) => r.lead, cella: (r) => formatCount(r.lead) },
+    { titolo: "Vendite", numero: true, ordina: (r) => r.vendite, cella: (r) => formatCount(r.vendite) },
+    { titolo: "Venduto", numero: true, ordina: (r) => r.valore || null, cella: (r) => (r.valore > 0 ? formatCurrency(r.valore) : "—") },
+    { titolo: "Commento", posto: "riga", classe: "max-w-80", cella: (r) => (r.commento ? <p className="line-clamp-2 break-words text-xs">{r.commento}</p> : <span className="text-xs text-muted-foreground">Senza commento</span>) },
+    { titolo: "Salvato", posto: "riga", ordina: (r) => r.salvato_il, cella: (r) => <span className="text-xs tabular-nums text-muted-foreground">{dataBreve(giornoIso(new Date(r.salvato_il)))}{r.salvato_da ? `, ${r.salvato_da}` : ""}</span> },
+    { titolo: "Azioni", posto: "azioni", cella: (r) => <Button size="icon" variant="ghost" className="size-8 max-lg:size-10" disabled={inCorso} aria-label={`Elimina il report di ${r.azienda}, ${nomePeriodo(r.dal, r.al)}`} onClick={() => void elimina(r)}><Trash2 aria-hidden="true" className="size-4" /></Button> },
+  ];
   return (
-    <div className="space-y-4">
-      <StudioPageHeader title="Report" icon={FileText} description="I report salvati, coi numeri di quel giorno" />
+    <div className="space-y-3 lg:space-y-4">
+      <Testata titolo="Report" />
       {error ? <Errore errore={error} riprova={refetch} /> : isPending ? <Attesa>Caricamento dei report…</Attesa> : <>
-        {mancano.length > 0 && <section aria-labelledby="report-da-fare" className="rounded-xl border bg-card p-3 sm:p-4">
-          <h2 id="report-da-fare" className="text-sm font-semibold">Da preparare per {nomePeriodo(scorso.dal, scorso.al)} <span className="font-normal text-muted-foreground">({mancano.length})</span></h2>
-          <div className="mt-2 flex flex-wrap gap-1.5">{mancano.map((s) => <Button key={s.company_id} asChild size="sm" variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal"><Link to={`/agenzia/clienti/${s.company_id}?periodo=mese-scorso`}>{s.azienda}</Link></Button>)}</div>
-        </section>}
-        <section aria-label="Storico dei report" className="rounded-xl border bg-card">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b p-3 sm:px-4"><h2 className="text-sm font-semibold">Storico <span className="font-normal text-muted-foreground">({visibili.length})</span></h2>
-            <select aria-label="Cliente" className={cn(CAMPO, "max-w-full sm:max-w-64")} value={cliente} onChange={(e) => cambia({ cliente: e.target.value })}><option value="">Tutti i clienti</option>{[...new Map((data ?? []).map((r) => [r.company_id, r.azienda]))].sort((a, b) => a[1].localeCompare(b[1], "it")).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}</select></div>
-          {visibili.length === 0 ? <p className="p-5 text-sm">Nessun report salvato. Apri il report di un cliente e premi «Salva nello storico».</p> : <ul className="divide-y">{visibili.map((r) => (
-            <li key={r.id} className="flex items-start justify-between gap-3 p-3 sm:px-4">
-              <div className="min-w-0">
-                <Link to={`/agenzia/report/${r.id}`} className="break-words text-sm font-semibold underline-offset-2 hover:underline">{r.azienda}, {nomePeriodo(r.dal, r.al)}</Link>
-                <p className="text-xs tabular-nums text-muted-foreground">{formatCount(r.lead)} lead · {formatCount(r.vendite)} vendite{r.valore > 0 ? ` · ${formatCurrency(r.valore)}` : ""} · salvato il {dataBreve(giornoIso(new Date(r.salvato_il)))}{r.salvato_da ? ` da ${r.salvato_da}` : ""}</p>
-                {r.commento ? <p className="mt-1 line-clamp-2 break-words text-xs">{r.commento}</p> : <p className="mt-1 text-xs text-muted-foreground">Senza commento</p>}
-              </div>
-              <Button size="icon" variant="ghost" className="size-9 shrink-0" disabled={inCorso} aria-label={`Elimina il report di ${r.azienda}, ${nomePeriodo(r.dal, r.al)}`} onClick={() => void elimina(r)}><Trash2 aria-hidden="true" className="size-4" /></Button>
-            </li>
-          ))}</ul>}
-        </section>
+        {mancano.length > 0 && <Riquadro titolo={`Da preparare per ${nomePeriodo(scorso.dal, scorso.al)}`} conto={String(mancano.length)}>
+          <ul className="grid gap-px bg-border sm:grid-cols-2 xl:grid-cols-4">{mancano.map((s) => <li key={s.company_id} className="bg-card"><Link to={`/agenzia/clienti/${s.company_id}?periodo=mese-scorso`} className="flex h-full items-center gap-2.5 p-3 text-[13px] font-medium hover:bg-muted/60 sm:px-4"><LogoCliente nome={s.azienda} /><span className="min-w-0 flex-1 break-words">{s.azienda}</span><FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /></Link></li>)}</ul>
+        </Riquadro>}
+        <Riquadro titolo="Storico" conto={String(visibili.length)}>
+          {visibili.length === 0 ? <Vuoto>Nessun report salvato. Apri il report di un cliente e premi «Salva nello storico».</Vuoto> : <Elenco etichetta="Storico dei report" righe={visibili} colonne={colonne} chiave={(r) => r.id} />}
+        </Riquadro>
       </>}
       {marchio && <Veste key={JSON.stringify([marchio.nome, marchio.contatti, marchio.logo?.length])} marchio={marchio} />}
     </div>

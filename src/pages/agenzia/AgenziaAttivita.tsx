@@ -1,14 +1,14 @@
 /** /agenzia/attivita — le cose da fare per ogni cliente, con scadenza e persona. Interne: il cliente non le vede. */
 import { useMemo, useState } from "react";
-import { ListChecks, Pencil, Plus, Repeat, Trash2 } from "lucide-react";
+import { Pencil, Repeat, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
-import { Attesa, CAMPO, Errore, GRAVE, NessunCliente, Pillole } from "@/components/agenzia/comuni";
+import { Attesa, CAMPO, Errore, FILTRO, NessunCliente, Pillole, Riquadro, Testata, Vuoto } from "@/components/agenzia/comuni";
+import { LogoCliente } from "@/components/agenzia/LogoCliente";
 import { useFiltriUrl } from "@/hooks/agenzia/useFiltriUrl";
 import { useAttivitaAgenzia, usePersoneAgenzia, useSchedeClienti, useScriviAgenzia } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useSEO } from "@/hooks/useSEO";
@@ -90,23 +90,22 @@ export default function AgenziaAttivita() {
   }
 
   return (
-    <div className="space-y-4">
-      <StudioPageHeader title="Attività" icon={ListChecks} description="Le cose da fare per ogni cliente. Restano fra voi: il cliente non le vede." action={
-        <Button className="gap-1.5" disabled={clienti.length === 0} onClick={() => setModifica(vuota(cliente, ""))}><Plus aria-hidden="true" className="size-4" /> Nuova attività</Button>} />
-      <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
-        <div className="col-span-2"><Pillole etichetta="Quali attività" scelta={fatte ? "fatte" : ""} onChange={(v) => cambia({ vista: v })} voci={[{ value: "", label: "Da fare" }, { value: "fatte", label: "Fatte" }]} /></div>
-        <select aria-label="Cliente" className={cn(CAMPO, "sm:max-w-64")} value={cliente} onChange={(e) => cambia({ cliente: e.target.value })}><option value="">Tutti i clienti</option>{clienti.map((c) => <option key={c.company_id} value={c.company_id}>{c.azienda}</option>)}</select>
-        <select aria-label="Persona" className={cn(CAMPO, "sm:max-w-56")} value={persona} onChange={(e) => cambia({ persona: e.target.value })}><option value="">Tutte le persone</option>{(persone.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.io ? "Le mie" : p.nome}</option>)}<option value="nessuno">Non assegnate</option></select>
+    <div className="space-y-3 lg:space-y-4">
+      <Testata titolo="Attività" nuovo={{ etichetta: "Nuova attività", disabled: clienti.length === 0, onClick: () => setModifica(vuota(cliente, "")) }} />
+      <div className="flex flex-wrap items-center gap-2">
+        <Pillole etichetta="Quali attività" scelta={fatte ? "fatte" : ""} onChange={(v) => cambia({ vista: v })} voci={[{ value: "", label: "Da fare" }, { value: "fatte", label: "Fatte" }]} />
+        <select aria-label="Persona" className={FILTRO} value={persona} onChange={(e) => cambia({ persona: e.target.value })}><option value="">Tutte le persone</option>{(persone.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.io ? "Le mie" : p.nome}</option>)}<option value="nessuno">Non assegnate</option></select>
+        <span className="text-xs text-muted-foreground">Restano fra voi: il cliente non le vede.</span>
       </div>
       {error ? <Errore errore={error} riprova={refetch} /> : isPending || schede.isPending ? <Attesa>Caricamento delle attività…</Attesa>
         : clienti.length === 0 && !schede.error ? <NessunCliente />
-        : gruppi.length === 0 ? <p className="rounded-xl border bg-card p-5 text-sm">{fatte ? "Nessuna attività fatta con questi filtri." : data.length === 0 ? "Niente da fare. Le attività si creano da qui, dai lead e dalle campagne." : "Niente da fare con questi filtri."}</p>
+        : gruppi.length === 0 ? <div className="rounded-xl border bg-card"><Vuoto>{fatte ? "Nessuna attività fatta con questi filtri." : data.length === 0 ? "Niente da fare. Le attività si creano da qui, dai lead e dalle campagne." : "Niente da fare con questi filtri."}</Vuoto></div>
         : gruppi.map((g) => (
-          <section key={g.titolo} aria-label={g.titolo} className="rounded-xl border bg-card">
-            <h2 className={cn("border-b p-3 text-sm font-semibold sm:px-4", g.titolo === "In ritardo" && GRAVE)}>{g.titolo} <span className="font-normal text-muted-foreground">({g.righe.length})</span></h2>
+          <Riquadro key={g.titolo} titolo={g.titolo} conto={String(g.righe.length)} className={cn(g.titolo === "In ritardo" && "[&_h2]:text-red-700 dark:[&_h2]:text-red-300")}>
             <ul className="divide-y">{g.righe.map((a) => (
               <li key={a.id} className="flex items-start gap-3 p-3 sm:px-4">
                 <label className="-m-2 grid size-9 shrink-0 cursor-pointer place-items-center"><input type="checkbox" className="size-5 accent-emerald-600" checked={a.fatta_il !== null} disabled={inCorso} aria-label={`${a.fatta_il ? "Riapri" : "Segna fatta"}: ${a.titolo}`} onChange={(e) => void segna(a, e.target.checked)} /></label>
+                {!cliente && <LogoCliente nome={a.azienda} />}
                 <div className="min-w-0 flex-1">
                   <p className={cn("break-words text-sm font-medium", a.fatta_il && "text-muted-foreground line-through")}>{a.titolo}</p>
                   <p className="break-words text-xs text-muted-foreground">{[a.azienda, a.persona ?? "non assegnata", a.fatta_il ? `fatta il ${dataBreve(giornoIso(new Date(a.fatta_il)))}` : a.scadenza ? `entro il ${dataBreve(a.scadenza)}` : null].filter(Boolean).join(" · ")}
@@ -119,7 +118,7 @@ export default function AgenziaAttivita() {
                 </div>
               </li>
             ))}</ul>
-          </section>
+          </Riquadro>
         ))}
       <Dialog open={bozza !== null} onOpenChange={(o) => { if (!o) chiudi(); }}>
         <DialogContent>

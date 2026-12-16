@@ -1,79 +1,76 @@
-/** Area agenzia: barra laterale su computer, menu a scomparsa su telefono. Sopra il lavoro su tutti i clienti, sotto gli strumenti di uno. */
+/** Area agenzia, sulla struttura del gestionale: barra con logo e scelta del cliente in alto, testata col percorso, pagina a tutta larghezza; su telefono la barra in basso. */
 import { useState } from "react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
-import { ArrowLeft, BriefcaseBusiness, Building2, FileText, ListChecks, LogOut, Megaphone, Menu, Plug, Target, UsersRound } from "lucide-react";
+import { Link, Outlet, useLocation } from "react-router-dom";
+import { ChevronRight, LayoutGrid, Megaphone } from "lucide-react";
 import { QuickLoginReturnBanner } from "@/components/admin/QuickLoginReturnBanner";
-import { GestisciCliente } from "@/components/agenzia/GestisciCliente";
-import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { useAuth } from "@/contexts/AuthContext";
+import { BarraLaterale, Simbolo } from "@/components/agenzia/BarraLaterale";
+import { CreaMenu } from "@/components/agenzia/CreaMenu";
+import { SceltaCliente } from "@/components/agenzia/SceltaCliente";
+import { SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { useAttivitaAgenzia } from "@/hooks/agenzia/useLavoroAgenzia";
+import { useClienteScelto } from "@/hooks/agenzia/useClienteScelto";
+import { GRUPPI, PRIME, sezioneAttiva } from "@/lib/agenzia/sezioni";
 import { giornoIso } from "@/lib/periodoReport";
 import { cn } from "@/lib/utils";
-import ediliziaLogo from "@/assets/edilizia-in-cloud-logo.webp";
 
-const SEZIONI = [
-  { a: "/agenzia", nome: "Clienti", icona: Building2 }, { a: "/agenzia/lead", nome: "Lead", icona: UsersRound }, { a: "/agenzia/campagne", nome: "Campagne", icona: Megaphone },
-  { a: "/agenzia/commerciale", nome: "Commerciale", icona: BriefcaseBusiness },
-  { a: "/agenzia/obiettivi", nome: "Obiettivi", icona: Target }, { a: "/agenzia/report", nome: "Report", icona: FileText }, { a: "/agenzia/attivita", nome: "Attività", icona: ListChecks },
-  { a: "/agenzia/collegamenti", nome: "Collegamenti", icona: Plug },
-] as const;
-const VOCE = "flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70 lg:min-h-9";
-const SPENTA = "text-white/70 hover:bg-white/10 hover:text-white";
+const TUTTE = [...PRIME, ...GRUPPI.flatMap((g) => g.voci)];
+const IN_BASSO = ["/agenzia", "/agenzia/lead", "/agenzia/campagne", "/agenzia/commerciale"].map((a) => TUTTE.find((s) => s.a === a)!);
 
-export default function AgenziaLayout() {
-  const { user, signOut } = useAuth();
-  const navigate = useNavigate();
-  const [menu, setMenu] = useState(false);
+function BarraInBasso() {
+  const { pathname } = useLocation();
+  const { verso } = useClienteScelto();
+  const { setOpenMobile } = useSidebar();
+  const voce = "flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[10px] leading-none";
+  return (
+    <nav aria-label="Sezioni principali" className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom)+12px)] md:hidden print:hidden">
+      <div className="pointer-events-auto flex h-16 rounded-[28px] border border-border/40 bg-background/85 shadow-lg shadow-black/10 backdrop-blur-xl">
+        {IN_BASSO.map(({ a, nome, icona: Icona }) => { const attiva = sezioneAttiva(pathname, a); return (
+          <Link key={a} to={verso(a)} aria-current={attiva ? "page" : undefined} className={cn(voce, attiva ? "font-semibold text-blue-600" : "font-medium text-muted-foreground")}>
+            <span className={cn("grid h-8 w-12 place-items-center rounded-2xl", attiva && "bg-blue-100/90 dark:bg-blue-950")}><Icona aria-hidden="true" className="size-5" /></span>{nome}</Link>); })}
+        <button type="button" className={cn(voce, "font-medium text-muted-foreground")} onClick={() => setOpenMobile(true)}><span className="grid h-8 w-12 place-items-center"><LayoutGrid aria-hidden="true" className="size-5" /></span>Menu</button>
+      </div>
+    </nav>
+  );
+}
+
+function Guscio() {
+  const { pathname } = useLocation();
+  const { isMobile: pannello } = useSidebar();
+  const { scelto, verso } = useClienteScelto();
+  const [scelta, setScelta] = useState(false), [sceltaSopra, setSceltaSopra] = useState(false);
   const { data: attivita } = useAttivitaAgenzia();
   const oggi = giornoIso(new Date());
-  const daFare = Array.isArray(attivita) ? attivita.filter((a) => a.scadenza && a.scadenza <= oggi).length : 0;
-
-  const contenuto = (chiudi?: () => void) => <>
-    <nav aria-label="Area agenzia" className="space-y-0.5 p-3">
-      {SEZIONI.map(({ a, nome, icona: Icona }) => (
-        <NavLink key={a} to={a} end={a === "/agenzia"} onClick={chiudi} className={({ isActive }) => cn(VOCE, isActive ? "bg-white text-[#07111f]" : SPENTA)}>
-          <Icona aria-hidden="true" className="size-4 shrink-0" /><span className="flex-1">{nome}</span>
-          {a === "/agenzia/attivita" && daFare > 0 && <span className="rounded-full bg-red-600 px-1.5 text-xs tabular-nums text-white">{daFare}<span className="sr-only"> da fare oggi o in ritardo</span></span>}
-        </NavLink>
-      ))}
-    </nav>
-    <GestisciCliente onAperto={chiudi} />
-    <div className="mt-auto border-t border-white/10 p-3">
-      <p className="truncate px-3 pb-1 text-xs text-white/60">{user?.email}</p>
-      <Link to="/azienda" onClick={chiudi} className={cn(VOCE, SPENTA)}><ArrowLeft aria-hidden="true" className="size-4" /> Torna al gestionale</Link>
-      <button type="button" className={cn(VOCE, SPENTA)} onClick={async () => { await signOut(); navigate("/login"); }}><LogOut aria-hidden="true" className="size-4" /> Esci</button>
-    </div>
-  </>;
-
+  const daFare = Array.isArray(attivita) ? attivita.filter((a) => a.scadenza && a.scadenza <= oggi && (!scelto || a.company_id === scelto.id)).length : 0;
+  const sezione = TUTTE.find((s) => sezioneAttiva(pathname, s.a));
   return (
-    <div className="flex min-h-dvh bg-slate-50 dark:bg-background print:block print:bg-white">
+    <div className="flex min-h-dvh w-full print:block">
       {/* Un avviso ancora aperto non deve finire sul report stampato. */}
       <style>{"@media print{[data-sonner-toaster]{display:none!important}}"}</style>
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col self-start overflow-y-auto bg-[#07111f] lg:flex print:hidden">
-        <Link to="/agenzia" className="block border-b border-white/10 px-5 py-4">
-          <img src={ediliziaLogo} alt="Edilizia in Cloud" className="h-6 w-auto brightness-0 invert" />
-          <span className="mt-2 block text-sm font-semibold text-white">Area agenzia</span>
-        </Link>
-        {contenuto()}
-      </aside>
-      <div className="min-w-0 flex-1">
+      <BarraLaterale daFare={daFare} scelta={scelta} onScelta={setScelta} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <a href="#contenuto-agenzia" onClick={(e) => { e.preventDefault(); document.getElementById("contenuto-agenzia")?.focus(); }} className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded focus:border focus:bg-background focus:px-4 focus:py-2 focus:text-sm">Vai al contenuto</a>
         <div className="sticky top-0 z-20 print:hidden">
-          <header className="flex items-center gap-2 border-b bg-[#07111f] px-2 py-1.5 text-white lg:hidden">
-            <Sheet open={menu} onOpenChange={setMenu}>
-              <SheetTrigger asChild><Button size="icon" variant="ghost" aria-label="Apri il menu" className="size-11 text-white hover:bg-white/10 hover:text-white"><Menu aria-hidden="true" className="size-5" /></Button></SheetTrigger>
-              <SheetContent side="left" className="flex w-72 flex-col gap-0 overflow-y-auto border-0 bg-[#07111f] p-0 text-white">
-                <SheetTitle className="border-b border-white/10 px-5 py-4 text-sm text-white">Area agenzia</SheetTitle>
-                <SheetDescription className="sr-only">Sezioni dell’area e strumenti dei clienti.</SheetDescription>
-                {contenuto(() => setMenu(false))}
-              </SheetContent>
-            </Sheet>
-            <Link to="/agenzia" className="flex min-w-0 items-center gap-2.5"><img src={ediliziaLogo} alt="Edilizia in Cloud" className="h-5 w-auto shrink-0 brightness-0 invert" /><span className="truncate text-sm font-semibold">Area agenzia</span></Link>
-          </header>
           <QuickLoginReturnBanner />
+          <header className="flex h-14 items-center gap-2 border-b bg-background px-2 md:px-3">
+            <SidebarTrigger className="hidden md:flex" />
+            {pannello ? <>
+              <Link to={verso("/agenzia")} aria-label="Area agenzia" className="shrink-0 md:hidden"><Simbolo /></Link>
+              <SceltaCliente aperta={sceltaSopra} onAperta={setSceltaSopra} className="w-auto flex-1 sm:max-w-72" />
+            </> : <nav aria-label="Percorso della pagina" className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <Megaphone aria-hidden="true" className="size-3.5 shrink-0" /><Link to="/agenzia" className="shrink-0 hover:text-foreground">Area agenzia</Link>
+              {scelto && <><ChevronRight aria-hidden="true" className="size-3 shrink-0" /><Link to={verso("/agenzia")} className="truncate hover:text-foreground">{scelto.nome}</Link></>}
+              {sezione && <><ChevronRight aria-hidden="true" className="size-3 shrink-0" /><span aria-current="page" className="truncate text-foreground">{sezione.nome}</span></>}
+            </nav>}
+            <div className="ml-auto flex shrink-0 items-center gap-2"><CreaMenu /></div>
+          </header>
         </div>
-        <main className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 lg:px-8 lg:py-7 print:p-0"><Outlet /></main>
+        <main id="contenuto-agenzia" tabIndex={-1} className="flex-1 bg-muted/30 p-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] focus:outline-none md:p-4 xl:p-6 print:bg-white print:p-0"><Outlet /></main>
       </div>
+      <BarraInBasso />
     </div>
   );
+}
+
+export default function AgenziaLayout() {
+  return <SidebarProvider pannelloSotto={1280}><Guscio /></SidebarProvider>;
 }

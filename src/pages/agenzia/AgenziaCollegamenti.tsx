@@ -1,8 +1,9 @@
 /** /agenzia/collegamenti — Business Manager, account pubblicitari, pagine e moduli di ogni cliente: cosa funziona e cosa no. Si collega dentro l'azienda del cliente. */
 import { Plug } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
-import { AVVISO, Attesa, BENE, Errore, GRAVE, NessunCliente, Pillole } from "@/components/agenzia/comuni";
+import { AVVISO, Attesa, BENE, Errore, Fascia, GRAVE, NessunCliente, Pillole, Testata, Vuoto } from "@/components/agenzia/comuni";
+import { LogoCliente } from "@/components/agenzia/LogoCliente";
+import { OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { useApriCliente } from "@/hooks/agenzia/useApriCliente";
 import { useFiltriUrl } from "@/hooks/agenzia/useFiltriUrl";
 import { useCollegamenti } from "@/hooks/agenzia/useLavoroAgenzia";
@@ -20,20 +21,28 @@ export default function AgenziaCollegamenti() {
   const { leggi, cambia } = useFiltriUrl();
   const { data, error, isPending, refetch } = useCollegamenti();
   const { apri, inApertura } = useApriCliente();
-  const righe = (data ?? []).map((c) => ({ c, guai: daSistemare(c) })).sort((a, b) => Number(b.guai.length > 0) - Number(a.guai.length > 0) || a.c.azienda.localeCompare(b.c.azienda, "it"));
-  const soloGuai = leggi("vista") === "sistemare", conGuai = righe.filter((r) => r.guai.length > 0), visibili = soloGuai ? conGuai : righe;
+  const cliente = leggi("cliente");
+  const righe = (data ?? []).filter((c) => !cliente || c.company_id === cliente).map((c) => ({ c, guai: daSistemare(c) })).sort((a, b) => Number(b.guai.length > 0) - Number(a.guai.length > 0) || a.c.azienda.localeCompare(b.c.azienda, "it"));
+  const soloGuai = !cliente && leggi("vista") === "sistemare", conGuai = righe.filter((r) => r.guai.length > 0), visibili = soloGuai ? conGuai : righe;
 
   return (
-    <div className="space-y-4">
-      <StudioPageHeader title="Collegamenti" icon={Plug} description="Account pubblicitari, pagine e moduli di ogni cliente. Si collegano e si cambiano dentro la sua azienda." />
+    <div className="space-y-3 lg:space-y-4">
+      <Testata titolo="Collegamenti" />
       {error ? <Errore errore={error} riprova={refetch} /> : isPending ? <Attesa>Caricamento dei collegamenti…</Attesa> : righe.length === 0 ? <NessunCliente /> : <>
-        <Pillole etichetta="Quali clienti" scelta={soloGuai ? "sistemare" : ""} onChange={(v) => cambia({ vista: v })} voci={[{ value: "", label: "Tutti", n: righe.length }, { value: "sistemare", label: "Da sistemare", n: conGuai.length }]} />
-        {visibili.length === 0 && <p className="rounded-xl border bg-card p-5 text-sm">Tutto collegato e funzionante.</p>}
-        <ul className="space-y-3">{visibili.map(({ c, guai }) => {
+        <Fascia label="Numeri dei collegamenti" title="Piattaforme pubblicitarie" icon={Plug}>
+          <OperationalSummaryMetric label="Collegati a Meta" value={`${righe.filter((r) => statoMeta(r.c).esito !== "assente").length} su ${righe.length}`} />
+          <OperationalSummaryMetric label="Collegati a Google Ads" value={`${righe.filter((r) => statoGoogle(r.c).esito !== "assente").length} su ${righe.length}`} />
+          <OperationalSummaryMetric label="Account pubblicitari" value={formatCount(righe.reduce((t, r) => t + r.c.account.length, 0))} hint={`${formatCount(righe.reduce((t, r) => t + r.c.account.filter((a) => a.spesa_30).length, 0))} con spesa negli ultimi 30 giorni`} />
+          <OperationalSummaryMetric label="Clienti da sistemare" value={formatCount(conGuai.length)} tone={conGuai.length > 0 ? "amber" : undefined} />
+        </Fascia>
+        {!cliente && <Pillole etichetta="Quali clienti" scelta={soloGuai ? "sistemare" : ""} onChange={(v) => cambia({ vista: v })} voci={[{ value: "", label: "Tutti", n: righe.length }, { value: "sistemare", label: "Da sistemare", n: conGuai.length }]} />}
+        {visibili.length === 0 && <div className="rounded-xl border bg-card"><Vuoto>Tutto collegato e funzionante.</Vuoto></div>}
+        <ul className="grid gap-3 2xl:grid-cols-2">{visibili.map(({ c, guai }) => {
           const m = statoMeta(c), g = statoGoogle(c), business = [...new Set(c.pagine.map((p) => p.business).filter(Boolean))];
           return (
-            <li key={c.company_id} className="rounded-xl border bg-card">
-              <div className="flex flex-wrap items-start justify-between gap-2 border-b p-3 sm:px-4">
+            <li key={c.company_id} className="min-w-0 rounded-xl border bg-card shadow-sm">
+              <div className="flex flex-wrap items-start justify-between gap-2.5 border-b p-3 sm:px-4">
+                <LogoCliente nome={c.azienda} />
                 <div className="min-w-0 flex-1"><h2 className="break-words text-sm font-semibold">{c.azienda}</h2>
                   {guai.map((s) => <p key={s} className={cn("mt-0.5 break-words text-xs font-medium", AVVISO)}>{s}</p>)}</div>
                 <Button size="sm" variant="outline" disabled={inApertura !== null} aria-label={`Integrazioni di ${c.azienda}`} onClick={() => void apri(c.company_id, "/azienda/impostazioni/integrazioni")}>{inApertura === c.company_id ? "Apertura…" : "Integrazioni"}</Button>

@@ -23,6 +23,8 @@ export function ReportCliente({ dati, dal, al, marchio, commento }: { dati: Dati
   const finePrima = new Date(`${dal}T12:00:00`); finePrima.setDate(finePrima.getDate() - 1);
   const periodoPrima = nomePeriodo(giornoIso(inizioPrima), giornoIso(finePrima));
 
+  const campagne = dati.campagne.map((c) => ({ c, celle: [["Spesa", euro(c.spesa)], ["Lead", formatCount(c.lead)], ["Costo per lead", euro(costoLead(c.spesa, c.lead))], ["Vendite", formatCount(c.vendite)], ["Valore", euro(c.valore)]] as const }));
+
   return (
     <article className="space-y-4 print:space-y-3" aria-label={`Report di ${cliente.nome}`}>
       {/* Un div e non <header>: in stampa il CSS dell'app nasconde le testate. */}
@@ -94,13 +96,18 @@ export function ReportCliente({ dati, dal, al, marchio, commento }: { dati: Dati
       <section aria-labelledby="report-campagne" className="rounded-xl border bg-card">
         <h2 id="report-campagne" className="break-after-avoid border-b p-3 text-sm font-semibold sm:p-4">Campagne</h2>
         {dati.campagne.length === 0 ? <p className="p-4 text-sm text-muted-foreground">Nessuna campagna collegata ai lead di questo periodo.</p>
-          : <div className="overflow-x-auto print:overflow-visible"><table className="w-full min-w-[36rem] text-sm print:min-w-0 print:text-xs">
-            <thead><tr className="border-b text-left text-xs text-muted-foreground"><th scope="col" className="p-3 font-medium print:p-2">Campagna</th>{["Spesa", "Lead", "Costo per lead", "Vendite", "Valore"].map((t) => <th scope="col" key={t} className="p-3 text-right font-medium print:p-2">{t}</th>)}</tr></thead>
-            <tbody className="divide-y">{dati.campagne.map((c) => (
+          : <>
+          <ul className="divide-y sm:hidden print:hidden">{campagne.map(({ c, celle }) => (
+            <li key={c.chiave} className="space-y-2 p-3 text-sm"><p className="break-words font-semibold">{c.campagna}</p>
+              <dl className="grid grid-cols-3 gap-x-3 gap-y-2">{celle.map(([t, v]) => <div key={t} className="min-w-0"><dt className="text-xs text-muted-foreground">{t}</dt><dd className="break-words font-medium tabular-nums">{v}</dd></div>)}</dl></li>
+          ))}</ul>
+          <table className="hidden w-full text-sm sm:table print:table print:text-xs">
+            <thead><tr className="border-b text-left text-xs text-muted-foreground"><th scope="col" className="p-3 font-medium print:p-2">Campagna</th>{campagne[0].celle.map(([t]) => <th scope="col" key={t} className="p-3 text-right font-medium print:p-2">{t}</th>)}</tr></thead>
+            <tbody className="divide-y">{campagne.map(({ c, celle }) => (
               <tr key={c.chiave} className="break-inside-avoid"><th scope="row" className="max-w-72 break-words p-3 text-left font-medium print:p-2">{c.campagna}</th>
-                {[euro(c.spesa), formatCount(c.lead), euro(costoLead(c.spesa, c.lead)), formatCount(c.vendite), euro(c.valore)].map((v, i) => <td key={i} className="whitespace-nowrap p-3 text-right tabular-nums print:p-2">{v}</td>)}</tr>
+                {celle.map(([t, v]) => <td key={t} className="whitespace-nowrap p-3 text-right tabular-nums print:p-2">{v}</td>)}</tr>
             ))}</tbody>
-          </table></div>}
+          </table></>}
         <p className="border-t p-3 text-xs text-muted-foreground">Le vendite per campagna sono quelle nate dai lead di questo periodo: possono essere meno delle vendite chiuse in alto, che contano anche i lead arrivati prima. Dati dal {dataBreve(dal)} al {dataBreve(al)}.</p>
       </section>
     </article>
