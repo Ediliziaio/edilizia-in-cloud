@@ -128,7 +128,7 @@ export default function ClimatizzazioneWizard() {
   const urlContactId = searchParams.get("contact_id");
   const urlOpportunityId = searchParams.get("opportunity_id");
 
-  const [currentStep, setCurrentStep] = useState<ClmWizardStepKey>("cliente");
+  const [currentStep, setCurrentStep] = useState<ClmWizardStepKey>(() => id && searchParams.get("step") === "pdf" ? "pdf" : "cliente");
   const [creating, setCreating] = useState(false);
   // Il computo come lo vede chi lo sta scrivendo: lo step lo comunica a ogni modifica
   // e l'anteprima a destra si ricalcola con quello. Finché non c'è, vale il salvato.

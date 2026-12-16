@@ -1,3 +1,4 @@
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 /**
  * Pagina di consenso OAuth per il connettore AI.
  *
@@ -38,6 +39,7 @@ function hostDa(uri: string | undefined): string | null {
 }
 
 export default function OAuthConsent() {
+  const t = useT();
   const [params] = useSearchParams();
   const authorizationId = params.get("authorization_id") ?? "";
   const navigate = useNavigate();
@@ -51,6 +53,7 @@ export default function OAuthConsent() {
   // l'assistente farà solo ciò che il dipendente può fare nell'app (server MCP).
   const [dipendentiAmmessi, setDipendentiAmmessi] = useState(false);
   useEffect(() => {
+    setDipendentiAmmessi(false);
     if (amministratore || !companyId || !role || !RUOLI_DIPENDENTI.includes(role)) return;
     let vivo = true;
     (supabase as unknown as LetturaAzienda).from("companies")
@@ -305,8 +308,7 @@ export default function OAuthConsent() {
 
           {!amministratore && puoAutorizzare && (
             <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-              L'assistente farà solo ciò che puoi fare tu nel gestionale, con i tuoi permessi. Gli invii reali restano
-              agli amministratori.
+              {t("L’assistente rispetta i tuoi permessi aggiornati. Solo gli amministratori possono inviare messaggi.")}
             </p>
           )}
 

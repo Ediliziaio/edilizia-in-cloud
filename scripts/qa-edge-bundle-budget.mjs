@@ -38,7 +38,8 @@ const dockerRun=(slug)=>{
   const tentativo=()=>spawnSync('docker',['run','--rm','--user',`${process.getuid()}:${process.getgid()}`,'--memory=3g','--cpus=2','--pids-limit=256','--cap-drop=ALL','--security-opt=no-new-privileges',
     '-e','DENO_NO_PACKAGE_JSON=1','-e','DENO_DIR=/cache',
     '-v',`${folder}/source:/work:ro`,'-v',`${folder}/out:/out`,'-v',`${folder}/cache:/cache`,'-w','/work',image,
-    'bundle','--entrypoint',`/work/supabase/functions/${slug}/index.ts`,'--output','/out/output.eszip'],
+    'bundle',...(slug==='platform-mcp'?['--import-map','/work/supabase/functions/platform-mcp/import_map.json']:[]),
+    '--entrypoint',`/work/supabase/functions/${slug}/index.ts`,'--output','/out/output.eszip'],
     {encoding:'utf8',timeout:240_000,maxBuffer:2*1024*1024});
   let result=tentativo();
   for(let i=0;i<3&&limiteRegistro(result);i++){

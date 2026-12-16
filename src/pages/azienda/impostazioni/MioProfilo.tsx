@@ -671,7 +671,7 @@ export default function MioProfilo() {
           </Card>
           </div>
           </div>
-          {/* Il proprio Claude/ChatGPT, se l'azienda lo permette (25/11/2026). Solo dipendenti. */}
+          {/* Collegamenti personali, separati dalla gestione di tutta l’azienda. */}
           <div className="mt-5"><AssistenteAiPersonale /></div>
         </TabsContent>
 

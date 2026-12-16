@@ -125,9 +125,9 @@ function CollegamentiAttivi({ assistente }: { assistente: AssistenteAi }) {
           <li key={g.id} className="flex items-center gap-2 rounded-lg bg-muted/40 px-2 py-1.5">
             <Sparkles className="h-4 w-4 shrink-0 text-primary" />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium">{g.client_name ?? nomeDiRiserva}</span>
+              <span className="block truncate text-sm font-medium">{g.client_name ?? nomeDiRiserva} · {g.intestatario}</span>
               <span className="block text-[11px] text-muted-foreground">
-                {g.livello === "operativo" ? t("Operativo") : t("Consulente")}
+                {g.livello === "operativo" ? t("Operativo") : g.livello === "proponi" ? t("Proponi") : t("Consulente")}
                 {g.invii ? ` ${t("· invii")}` : ""}
                 {g.last_used_at ? ` ${t("· usato il {valore}", { valore: new Date(g.last_used_at).toLocaleDateString(intlCampo()) })}` : ` ${t("· mai usato")}`}
               </span>
@@ -361,7 +361,7 @@ export function ConnettoreClaudePopup({ onClose }: { onClose: () => void }) {
                   {l.id === "operativo" ? <Sparkles className="h-4 w-4 text-primary" /> : <Bot className="h-4 w-4 text-primary" />}
                   <span className="text-sm font-semibold">{l.titolo}</span>
                 </div>
-                <p className="mt-0.5 text-xs text-muted-foreground">{l.descrizione}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">{t(l.descrizione)}</p>
                 <ul className="mt-2 space-y-0.5">
                   {l.esempi.map((e) => (
                     <li key={e} className="text-[11px] text-muted-foreground">« {e} »</li>

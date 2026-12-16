@@ -87,7 +87,7 @@ export const LIVELLI: { id: LivelloConnettore; titolo: string; descrizione: stri
   {
     id: "proponi",
     titolo: "Propone (ogni azione aspetta un tuo clic)",
-    descrizione: "Come Operativo, ma nessuna scrittura parte da sola: finisce in una coda «Da approvare» ed esegue una sola volta quando la approvi. Pensato per un agente che lavora da solo, senza che tu segua ogni passo.",
+    descrizione: "Approva le azioni in coda. Per rispondere dalla tua casella serve la modalità Operativo.",
     esempi: [
       "Propone un contatto per Mario Rossi: resta in attesa finché non approvi",
       "Prepara un'opportunità da 12.000 € da aprire con un clic",

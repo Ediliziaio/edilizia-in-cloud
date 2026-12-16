@@ -153,7 +153,7 @@ export default function SerramentiWizard() {
   // stato creato, restiamo sul Contatto e apriamo automaticamente l'assistente.
   const urlStartAi = searchParams.get("ai") === "1";
 
-  const [currentStep, setCurrentStep] = useState<SrWizardStep>("cliente");
+  const [currentStep, setCurrentStep] = useState<SrWizardStep>(() => id && searchParams.get("step") === "pdf" ? "pdf" : "cliente");
   const [notePdfAperte, setNotePdfAperte] = useState(false);
   const notePdfId = useId();
   const [creating, setCreating] = useState(false);
