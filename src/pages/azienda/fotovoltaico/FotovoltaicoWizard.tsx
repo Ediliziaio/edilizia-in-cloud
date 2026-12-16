@@ -1430,6 +1430,7 @@ function FotovoltaicoWizard() {
         const scontoAttivo = data.sconto_valore != null && data.sconto_valore > 0;
         await aggiornaProgetto.mutateAsync({
           id: progettoId,
+          versioneAttesa: configurationVersionRef.current?.projectId === progettoId ? configurationVersionRef.current.updatedAt : undefined,
           patch: {
             sconto_tipo: scontoAttivo ? data.sconto_tipo : null,
             sconto_valore: scontoAttivo ? data.sconto_valore : null,

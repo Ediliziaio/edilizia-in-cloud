@@ -535,6 +535,7 @@ Deno.serve(async (req: Request) => {
         ultima_modifica_by: userId,
       })
       .eq("id", p.progetto_id)
+      .eq("company_id", prog.company_id)
       .eq("updated_at", prog.updated_at)
       .select("id,updated_at")
       .maybeSingle();
@@ -543,7 +544,7 @@ Deno.serve(async (req: Request) => {
     if (errProgetto) throw errProgetto;
 
     if (!salvato) return errorResponse("Il preventivo è cambiato durante il calcolo. Ricarica la bozza.", 409, corsHeaders);
-    return jsonResponse({ ...risultato, versione_progetto: salvato }, 200, corsHeaders);
+    return jsonResponse({ ...risultato, versione_progetto: { id: salvato.id, updated_at: salvato.updated_at } }, 200, corsHeaders);
   } catch (err) {
     if (err instanceof Response) return err;
     // L'errore di Supabase è un oggetto semplice {message, code…}, non un Error:
