@@ -827,6 +827,16 @@ function FotovoltaicoWizard() {
       return;
     }
     if (["layout_overlay","numero_pannelli_scelti","pannello_id","analisi_consumi","riferimento_tetto","consumo_annuo_kwh","costo_kwh_attuale","profilo_consumo"].includes(k)) setScenarioFin(null);
+    // Confermare la stessa posizione dopo la scelta del modulo non deve
+    // annullare la richiesta in corso né cancellare la resa già calcolata.
+    if (k === "riferimento_tetto") {
+      const pin = (v as WizardData["riferimento_tetto"])?.posizione;
+      const prima = data.riferimento_tetto?.posizione;
+      if (pin && prima && pin.lat === prima.lat && pin.lng === prima.lng) {
+        setData(d => ({ ...d, riferimento_tetto: v as WizardData["riferimento_tetto"] }));
+        return;
+      }
+    }
     const faldeCambiate = k === "layout_overlay" && JSON.stringify(leggiDisegnoCommerciale(v)?.mappa?.falde ?? null) !== JSON.stringify(leggiDisegnoCommerciale(data.layout_overlay)?.mappa?.falde ?? null);
     if (k === "riferimento_tetto" || faldeCambiate || ((k === "latitudine" || k === "longitudine") && data[k] !== v)) {
       versioneAnalisiTetto.current += 1;
@@ -845,8 +855,13 @@ function FotovoltaicoWizard() {
           const ripreso = leggiDisegnoCommerciale(v);
           const watt = Number(pannelli.find(p => p.id === d.pannello_id)?.potenza_w);
           if (ripreso && !d.kit_bundle_id) {
-            const piano = ripreso;
-            const geometriaCambiata = JSON.stringify(piano.mappa?.falde ?? null) !== JSON.stringify(disegno?.mappa?.falde ?? null);
+            const geometriaCambiata = JSON.stringify(ripreso.mappa?.falde ?? null) !== JSON.stringify(disegno?.mappa?.falde ?? null);
+            // Il popup può essere stato aperto prima della risposta PVGIS.
+            const precedente = disegno?.mappa;
+            const piano = ripreso.mappa && precedente?.solare?.length && !geometriaCambiata &&
+              precedente.origine.lat === ripreso.mappa.origine.lat && precedente.origine.lng === ripreso.mappa.origine.lng
+              ? { ...ripreso, mappa: { ...ripreso.mappa, solare: precedente.solare } }
+              : ripreso;
             return { ...d,[k]:v, ...(watt>0?datiDalDisegno(piano,watt):{}),...(piano.mappa?{ore_sole_annue:resaMappaFv(piano)?.ore??(geometriaCambiata?null:d.ore_sole_annue)}:{}) };
           }
         }
@@ -2997,9 +3012,12 @@ export function Step4Tetto({
     if (simulazione || readOnlyMode || analizzando || data.latitudine == null || data.longitudine == null) return;
     const mappa=leggiDisegnoCommerciale(data.layout_overlay)?.mappa;
     const localita = `${data.riferimento_tetto?.posizione.lat??data.latitudine}:${data.riferimento_tetto?.posizione.lng??data.longitudine}:${JSON.stringify(mappa?.falde??[])}`;
+    if (data.ore_sole_annue != null && data.ore_sole_annue > 0) {
+      localitaRichiesta.current = null;
+      return;
+    }
     if (localitaRichiesta.current === localita) return;
     localitaRichiesta.current = localita;
-    if (data.ore_sole_annue != null && data.ore_sole_annue > 0) return;
     onAnalizza("pvgis");
   }, [simulazione, senzaMappa, readOnlyMode, analizzando, data.latitudine, data.longitudine, data.riferimento_tetto, data.layout_overlay, data.ore_sole_annue, onAnalizza]);
   const [visitato, setVisitato] = useState(attivo);
@@ -4630,6 +4648,14 @@ export function Step5Configurazione({
             : "Disegna la posa e confermala per inserirla nella pagina Piano di posa del PDF."}
         </p>}
       </section>
+      {sito && !readOnlyMode && !provaKit && !(Number(data.ore_sole_annue)>0) && data.latitudine != null && data.longitudine != null && (
+        <div role="status" className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
+          {sito.analizzando ? tr("Calcolo della stima solare dalla località…") : <>
+            {tr("La stima solare viene ricavata automaticamente dall’indirizzo dell’impianto.")}
+            <Button type="button" size="sm" variant="outline" onClick={()=>sito.onAnalizza("pvgis")}>{tr("Riprova")}</Button>
+          </>}
+        </div>
+      )}
       {sito && <Step4Tetto {...sito} attivo={faseImpianto===2} data={data} update={update} readOnlyMode={readOnlyMode && !provaKit}
         simulazione={provaKit}/>}
       <Dialog open={disegnoAperto} onOpenChange={setDisegnoAperto}>
