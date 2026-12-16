@@ -1576,14 +1576,23 @@ function corniceTetto(piano: NonNullable<ReturnType<typeof leggiDisegnoCommercia
     </div>`;
 }
 
+// Nei contratti FV il campo IVA indica l’aliquota, anche prima del calcolo economico.
+export function contestoCondizioniFv(ctx: Parameters<typeof substituteMergeTags>[1], percentuale: number) {
+  return {...ctx, preventivo: {...ctx.preventivo, iva: aliquotaContrattoFv(percentuale)}};
+}
+function aliquotaContrattoFv(percentuale:number) {
+  return String(percentuale).replace(".",",") + "%";
+}
+
 function tavolaConFoto(d: FvPdfTemplateData, piano: NonNullable<ReturnType<typeof leggiDisegnoCommerciale>>, grafico: string, altezza: string) {
   const box = (h: string) => `<div style="border:1px solid #DCE5EB;border-radius:12px;overflow:hidden;height:${h}">${grafico}</div>`;
   const camera = vistePdfTetto(piano).satellite && inquadraturaSatellitePdf(piano);
   if (!camera) return `<div style="margin:3mm 0">${box(altezza)}</div>`;
   const foto: SatelliteDocumentoFv = d.satellite_tetto ?? {...camera, provider:"google"};
+  const spazio = altezza === "96mm" && piano.falde.length <= 2 ? "84mm" : "64mm";
   return `<div style="display:grid;grid-template-columns:45fr 55fr;gap:3mm;margin:3mm 0;font-size:8pt;color:#475569">
-    <div>Google Maps · posa sul tetto${corniceTetto(piano,foto,"64mm")}</div>
-    <div>Ricostruzione dalla mappa${box("64mm")}</div>
+    <div>Google Maps · posa sul tetto${corniceTetto(piano,foto,spazio)}</div>
+    <div>Ricostruzione dalla mappa${box(spazio)}</div>
   </div>`;
 }
 
@@ -2918,7 +2927,7 @@ function renderFvPdfHtmlBase(d: FvPdfTemplateData): string {
     cliente:{nome:d.cliente.nome,cognome:d.cliente.cognome,nome_completo:nomeCommittenti(d.cliente)},
     azienda:{ragione_sociale:d.azienda.name,email:d.azienda.email??'',telefono:d.azienda.phone??''},
     cantiere:{indirizzo:indirizzoCompleto(d.cliente)},
-    preventivo:{numero:d.progetto.numero,iva:String(d.costi.iva_perc).replace(".",",")+"%",data:fmtData(d.progetto.creato_il),totale:fmtEur(d.costi.prezzo_vendita_iva_inclusa, 2),piano_pagamenti:plainText((d.template as {condizioni_pagamento_testo?:string}).condizioni_pagamento_testo)||'come da piano di pagamento concordato'},
+    preventivo:{numero:d.progetto.numero,iva:aliquotaContrattoFv(d.costi.iva_perc),data:fmtData(d.progetto.creato_il),totale:fmtEur(d.costi.prezzo_vendita_iva_inclusa, 2),piano_pagamenti:plainText((d.template as {condizioni_pagamento_testo?:string}).condizioni_pagamento_testo)||'come da piano di pagamento concordato'},
   })}};
   if(d.economia_azienda||d.economia_azienda_richiesta)d={...d,finanziamento:null,modalita_pagamento:null,costi:{...d.costi,detrazione_eur:0,detrazione_perc:0,costo_netto_dopo_detrazione:d.costi.prezzo_vendita_iva_inclusa}};
   if(d.economia_azienda&&modelloAzienda(d.template)){

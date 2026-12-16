@@ -1160,3 +1160,10 @@ it("il tetto dalla mappa esce in pianta e 3D anche con anteprima satellitare dis
   const nessuna = {...soloFoto,progetto:{...d.progetto,layout_overlay:{...piano,vistePdf:{satellite:false,pianta:false,treD:false}}}};
   expect(renderFvPdfHtml(nessuna)).not.toContain('data-fv-section="piano_tetto"');
 });
+
+it.each([0,4,10,22])("preserva l'IVA %s nel primo passaggio server delle condizioni FV",async percentuale=>{
+  const {contestoCondizioniFv}=await import("../../../supabase/functions/_shared/fvHtmlTemplate");
+  const {buildMergeContext,substituteMergeTags}=await import("../../../supabase/functions/_shared/quoteTemplateComposer");
+  const ctx=contestoCondizioniFv(buildMergeContext({quote:{total:4340.60}}),percentuale);
+  expect(substituteMergeTags("{{preventivo.totale}} (IVA {{preventivo.iva}})",ctx)).toBe(`4.340,60 € (IVA ${percentuale}%)`);
+});

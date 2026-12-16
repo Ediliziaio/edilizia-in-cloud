@@ -57,7 +57,7 @@ import {
   FOTO_DI_SERIE_FV,
   fotoDeiBlocchiFv,
   fotoDellePagineFv,
-  renderFvPdfHtml,
+  renderFvPdfHtml, contestoCondizioniFv,
   type FvPdfTemplateData,
 } from "../_shared/fvHtmlTemplate.ts";
 import { eFotoDiSerie } from "../_shared/blocchiPreventivo.ts";
@@ -1008,7 +1008,7 @@ Deno.serve(async (req: Request) => {
           // sue, scritte per questo cliente, o uscire senza la parte contrattuale (la scelta dell'ultima fase):
           // senza testo la pagina non esce. Chi prepara il documento da firmare chiede `con_condizioni`.
           testoCondizioni,
-          buildMergeContext({
+          contestoCondizioniFv(buildMergeContext({
               quote: {
                 quote_number: (prog as { numero?: string | number | null }).numero != null ? String((prog as { numero?: string | number | null }).numero) : "",
                 // Il nome dal progetto, altrimenti dal titolo (la procedura guidata ci scrive il cliente).
@@ -1046,7 +1046,7 @@ Deno.serve(async (req: Request) => {
               },
               cantiere: { indirizzo: prog.indirizzo ?? "" },
               template: { payment_terms_text: (template as { condizioni_pagamento_testo?: string | null }).condizioni_pagamento_testo ?? "" },
-          }),
+          }), aliquotaIva(prog.iva_aliquota)),
         ),
         urgenza_attiva: template.urgenza_attiva ?? false,
         urgenza_titolo: template.urgenza_titolo ?? null,
