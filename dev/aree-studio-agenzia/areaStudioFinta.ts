@@ -1,0 +1,72 @@
+/** Risposte inventate per scheda, scadenzario, chiusure ed esportazioni: le modifiche valgono finché la pagina è aperta. */
+type R = Record<string, unknown>;
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const fra = (g: number) => { const d = new Date(); d.setDate(d.getDate() + g); return iso(d); };
+const COLLEGHI = [{ user_id: "demo", nome: "Giulia Conti", ruolo: "owner", sono_io: true }, { user_id: "c2", nome: "Marco Testa", ruolo: "collaborator", sono_io: false }, { user_id: "c3", nome: "Sara Lettrice", ruolo: "viewer", sono_io: false }];
+const nomeDi = (id: unknown) => COLLEGHI.find((c) => c.user_id === id)?.nome ?? null;
+const clienti: R[] = [["demo", "Chiamare la signora Anna dopo le 9", "mensile", "ordinario"], ["c2", null, "trimestrale", "ordinario"], ["demo", null, "mensile", "ordinario"], [null, null, null, null], ["c2", null, "trimestrale", "forfettario"]]
+  .map(([responsabile, nota, iva_periodicita, iva_regime], i) => ({ company_id: `az-${i}`, responsabile, nota, iva_periodicita, iva_regime }));
+let prossimo = 10;
+const attivita: R[] = [
+  { origine: "studio", id: "s1", company_id: "az-0", chiave: null, titolo: "Chiedere gli estratti conto", scadenza: fra(3), stato: "in_corso", assegnata_a: "c2", nota: "Manca la banca principale", importo: null, chiusa_da: null, chiusa_il: null },
+  { origine: "studio", id: "s2", company_id: "az-3", chiave: null, titolo: "Raccogliere i dati per la dichiarazione", scadenza: fra(-6), stato: "da_fare", assegnata_a: null, nota: null, importo: null, chiusa_da: null, chiusa_il: null },
+];
+const azienda: R[] = [
+  { origine: "azienda", id: null, company_id: "az-0", chiave: `f24:${fra(0)}`, titolo: "F24: Ritenute lavoro dipendente, Contributi INPS", scadenza: fra(0), stato: "da_fare", assegnata_a: null, nota: null, importo: 4312.4, chiusa_da: null, chiusa_il: null },
+  { origine: "azienda", id: "x1", company_id: "az-2", chiave: "adempimento:x1", titolo: "Diritto camerale", scadenza: fra(12), stato: "fatto", assegnata_a: null, nota: null, importo: 120, chiusa_da: null, chiusa_il: null },
+];
+const chiusure = new Map<string, R>();
+const controlli = (i: number, dal: string) => ({ emesse: 24 - i * 4, ricevute: i === 4 ? 0 : 41 - i * 6, bozze: i === 1 ? 3 : 0, scartate: i === 2 ? 1 : 0, da_contabilizzare: [12, 0, 7, 1, 0][i], senza_importi: i === 2 ? 2 : 0, possibili_doppioni: i === 0 && dal ? 2 : 0 });
+const si = (x: unknown) => x as never as R;
+
+export const areaStudioFinta: Record<string, (a: Record<string, string>) => unknown> = {
+  studio_colleghi: () => COLLEGHI,
+  studio_elenco_clienti: () => clienti.map((c) => ({ ...c })),
+  studio_assegna_clienti: (a) => { for (const c of clienti) if ((a.p_aziende as never as string[]).includes(c.company_id as string)) c.responsabile = a.p_responsabile; return 1; },
+  studio_nota_cliente: (a) => { clienti.find((c) => c.company_id === a.p_azienda)!.nota = a.p_nota.trim() || null; return null; },
+  studio_scadenze: (a) => [...azienda, ...attivita].filter((r) => (r.scadenza as string) >= a.p_dal && (r.scadenza as string) <= a.p_al).map((r) => ({ ...r })),
+  studio_segna_scadenze: (a) => {
+    for (const v of a.p_voci as never as R[]) {
+      let r = attivita.find((x) => (v.id ? x.id === v.id : x.company_id === v.azienda && x.chiave === v.chiave));
+      if (!r) { r = { origine: "studio", id: `n${prossimo++}`, company_id: v.azienda, chiave: v.chiave, titolo: v.titolo, scadenza: v.scadenza, stato: "da_fare", assegnata_a: null, nota: null, importo: null, chiusa_da: null, chiusa_il: null }; attivita.push(r); }
+      Object.assign(r, si(a.p_cambi));
+      const chiusa = r.stato === "fatto" || r.stato === "non_dovuto";
+      r.chiusa_da = chiusa ? nomeDi("demo") : null; r.chiusa_il = chiusa ? new Date().toISOString() : null;
+    }
+    return 1;
+  },
+  studio_crea_attivita: (a) => {
+    let n = 0;
+    for (const company_id of a.p_aziende as never as string[]) for (let g = 0; g < Number(a.p_volte); g++) {
+      const d = new Date(`${a.p_scadenza}T12:00:00`); d.setMonth(d.getMonth() + g * Number(a.p_ogni_mesi));
+      attivita.push({ origine: "studio", id: `n${prossimo++}`, company_id, chiave: null, titolo: a.p_titolo, scadenza: iso(d), stato: "da_fare", assegnata_a: a.p_assegnata_a, nota: a.p_nota || null, importo: null, chiusa_da: null, chiusa_il: null }); n++;
+    }
+    return n;
+  },
+  studio_elimina_attivita: (a) => { attivita.splice(attivita.findIndex((x) => x.id === a.p_id), 1); return null; },
+  studio_chiusura_periodo: (a) => clienti.map((c, i): R => ({ company_id: c.company_id, ...controlli(i, a.p_dal), iva_periodicita: c.iva_periodicita, iva_regime: c.iva_regime, lipe_confermate: i === 0 ? 1 : 0, lipe_inviate: 0, mesi_chiusi_azienda: 0,
+    stato: "aperta", controlli: i === 1 ? ["documenti_ricevuti", "banca"] : [], nota: null, fotografia: null, chiusa_da: null, chiusa_il: null, revisione: 0, ...chiusure.get(`${c.company_id}|${a.p_dal}|${a.p_al}`) })),
+  studio_salva_chiusura: (a) => {
+    const revisione = Number(a.p_revisione) + 1, chiusa = a.p_stato === "chiusa", i = Number(a.p_azienda.slice(3));
+    chiusure.set(`${a.p_azienda}|${a.p_dal}|${a.p_al}`, { stato: a.p_stato, controlli: a.p_controlli, nota: a.p_nota.trim() || null, revisione, fotografia: chiusa ? { ...controlli(i, a.p_dal), emesse: controlli(i, a.p_dal).emesse - (i === 2 ? 1 : 0) } : null, chiusa_da: chiusa ? nomeDi("demo") : null, chiusa_il: chiusa ? new Date().toISOString() : null });
+    return revisione;
+  },
+  studio_cliente_andamento: (a) => Array.from({ length: 24 }, (_, i) => {
+    const k = Number(a.p_azienda.slice(3)) + 1, anno = Number(a.p_anno) - (i < 12 ? 1 : 0), m = i % 12, mese = `${anno}-${String(m + 1).padStart(2, "0")}-01`;
+    const v = mese > iso(new Date()) || k === 5 ? 0 : Math.round((14000 + 9000 * Math.sin(i * 1.3 + k) + i * 400) / k * 100) / 100, r = Math.round(v * (0.45 + 0.2 * Math.cos(i)) * 100) / 100;
+    return { mese, emesse: v ? 4 + (i % 5) : 0, emesse_imponibile: v, emesse_iva: Math.round(v * 17.3) / 100, ricevute: v ? 7 + (i % 4) : 0, ricevute_imponibile: r, ricevute_iva: Math.round(r * 20.5) / 100, da_contabilizzare: v && i > 20 ? 4 : 0, chiuso: i < 21 && i >= 12 };
+  }),
+  studio_cliente_scaduti: (a) => a.p_azienda !== "az-0" ? [] : [
+    ...[8200, 9100, 5100].map((residuo, i) => ({ id: `e${i}`, verso: "entrata", descrizione: ["Saldo fattura 41, Condominio Prova", "Secondo acconto, ristrutturazione attico", "Fattura 58"][i], scadenza: fra(-60 + i * 12), residuo, quante: 3, totale: 22400 })),
+    { id: "u1", verso: "uscita", descrizione: "Fornitore laterizi, fattura 1120", scadenza: fra(-20), residuo: 4100, quante: 1, totale: 4100 },
+  ],
+  contabilita_puo_leggere: () => true,
+  fattura_iva_documenti_protetti: (a) => a.p_company === "az-2" ? (() => { throw { code: "P0001", message: "Documenti potenzialmente sovrapposti" }; })() : [{ id: "v1", origine: "nativa", stato: "consegnata", tipo: "fattura", numero: "41", data_emissione: a.p_dal, cliente_snapshot: { ragione_sociale: "Condominio Prova" }, imponibile_totale: 1000, iva_totale: 100, totale_documento: 1100, riepilogo_iva: [{ aliquota: 10, imponibile: 1000, imposta: 100 }], esigibilita_iva: "I", sdi_stato: "consegnata" }],
+  fattura_registro_vendite_snapshot: () => [],
+};
+
+export const tabelleStudioFinte: Record<string, R[]> = {
+  fatture_ricevute_periodo_iva: [{ id: "a1", numero_fattura: "1120", data_fattura: fra(-40), data_detrazione: fra(-40), data_ricezione_sdi: fra(-39), ricezione_origine: "sdi", tipo_documento: "TD01", cedente_ragione_sociale: "Laterizi Esempio Spa", imponibile_totale: 500, iva_totale: 110, totale_documento: 610, riepilogo_iva: [{ aliquota: 22, imponibile: 500, imposta: 110 }] }],
+  fatture_ricevute: [{ id: "a1", data_fattura: fra(-40), numero_fattura: "1120", cedente_ragione_sociale: "Laterizi Esempio Spa", cedente_piva: "00000000000", xml_raw: "<FatturaElettronica/>" }],
+  accountant_change_requests: [{ id: "r1", company_id: "az-0", requested_by: "demo", firm_id: "studio", resource_type: "proposta", resource_id: null, operation: "create", payload: { descrizione: "Correggere la data" }, status: "pending", expires_at: "2099-01-01T00:00:00Z", created_at: `${fra(-2)}T10:00:00Z`, decided_by: null, decided_at: null, decision_note: null }],
+};

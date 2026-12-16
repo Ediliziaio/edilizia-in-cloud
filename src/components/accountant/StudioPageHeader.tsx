@@ -9,8 +9,9 @@ export function StudioPageHeader({
   icon: LucideIcon;
   action?: ReactNode;
 }) {
+  // In stampa il foglio deve dire di chi è: la regola generale nasconde ogni <header>.
   return (
-    <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-b border-border/70 pb-5">
+    <header className="print:!flex flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-b border-border/70 pb-5">
       <div className="flex min-w-0 items-center gap-3 sm:gap-4">
         <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-100/75 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 sm:size-12">
           <Icon aria-hidden="true" className="size-5" />

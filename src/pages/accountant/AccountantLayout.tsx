@@ -16,7 +16,10 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger, SheetC
 import {
   Bell,
   Building2,
+  CalendarClock,
   ChartNoAxesColumn,
+  ClipboardCheck,
+  FolderDown,
   LayoutDashboard,
   ListChecks,
   Loader2,
@@ -96,6 +99,9 @@ export default function AccountantLayout({ children }: { children?: ReactNode })
     () => [
       { to: "/commercialista", label: "Cruscotto", icon: LayoutDashboard, end: true },
       { to: "/commercialista/quadro", label: "Quadro clienti", icon: ChartNoAxesColumn },
+      { to: "/commercialista/scadenzario", label: "Scadenzario", icon: CalendarClock },
+      { to: "/commercialista/chiusure", label: "Chiusure", icon: ClipboardCheck },
+      { to: "/commercialista/esportazioni", label: "Esportazioni", icon: FolderDown },
       { to: "/commercialista/inbox", label: "Inbox", icon: Bell, badge: inboxBadge },
       { to: "/commercialista/richieste", label: "Le mie richieste", icon: ListChecks },
       { to: "/commercialista/team", label: "Team studio", icon: Users },
@@ -154,7 +160,7 @@ export default function AccountantLayout({ children }: { children?: ReactNode })
   return (
     <div className="flex min-h-dvh bg-slate-50 dark:bg-background">
       {/* Sidebar */}
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col self-start bg-[#07111f] lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col self-start bg-[#07111f] lg:flex print:hidden">
         <div className="border-b border-white/10 px-5 py-5">
           <img
             src={ediliziaLogo}
@@ -198,7 +204,7 @@ export default function AccountantLayout({ children }: { children?: ReactNode })
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="sticky top-0 z-20">
+        <div className="sticky top-0 z-20 print:hidden">
           <header className="flex items-center justify-between gap-3 border-b bg-card px-3 py-2 lg:hidden">
             <div className="flex min-w-0 items-center gap-2">
               <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
@@ -283,7 +289,7 @@ export default function AccountantLayout({ children }: { children?: ReactNode })
           <QuickLoginReturnBanner />
         </div>
         <main className="min-w-0 flex-1">
-          <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
+          <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 lg:px-8 lg:py-7 print:max-w-none print:p-0">
             {children ?? <Outlet />}
           </div>
         </main>

@@ -1,0 +1,115 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import AccountantClient from "@/pages/accountant/AccountantClient";
+import AccountantClosings from "@/pages/accountant/AccountantClosings";
+import AccountantDeadlines from "@/pages/accountant/AccountantDeadlines";
+import AccountantOverview from "@/pages/accountant/AccountantOverview";
+import { giornoIso } from "@/lib/periodoReport";
+
+const finto = vi.hoisted(() => ({ rpc: vi.fn(), risposte: {} as Record<string, unknown> }));
+vi.mock("@/hooks/useSEO", () => ({ useSEO: vi.fn() }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "io" } }) }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: finto.rpc } }));
+vi.mock("@/hooks/accountant/useAccountantChangeRequests", () => ({ useMyChangeRequests: () => ({ data: [{ id: "r", company_id: "a", status: "pending", created_at: "2026-12-01T10:00:00Z" }, { id: "q", company_id: "b", status: "pending", created_at: "2026-12-02T10:00:00Z" }], isError: false, isPending: false }) }));
+const deleghe = vi.hoisted(() => [{ company_id: "a", company: { name: "Impresa Alfa", vat_number: "01", legal_city: "Forlì" } }, { company_id: "b", company: { name: "Impresa Beta" } }]);
+vi.mock("@/hooks/accountant/useAccountantPortalData", () => ({
+  useAccountantFirm: () => ({ data: { id: "studio" } }),
+  useAccountantCompanies: () => ({ data: deleghe, isPending: false, isError: false, refetch: vi.fn() }),
+}));
+
+const oggi = giornoIso(new Date());
+const quadro = (company_id: string, scartate = 0) => ({ company_id, emesse: 1, emesse_imponibile: 100, emesse_iva: 22, emesse_imponibile_prec: 0, ricevute: 0, ricevute_imponibile: 0, ricevute_iva: 0, bozze: 0, scartate, da_contabilizzare: 0, possibili_doppioni: 0, incassi_scaduti: 0, pagamenti_scaduti: 0, iva_periodicita: "mensile", iva_regime: "ordinario" });
+const chiusura = (company_id: string, c = {}): Record<string, unknown> => ({ company_id, emesse: 1, ricevute: 1, bozze: 0, scartate: 0, da_contabilizzare: 0, senza_importi: 0, possibili_doppioni: 0, iva_periodicita: null, iva_regime: null, lipe_confermate: 0, lipe_inviate: 0, mesi_chiusi_azienda: 0, stato: "aperta", controlli: [], nota: null, fotografia: null, chiusa_da: null, chiusa_il: null, revisione: 3, ...c });
+const colleghi = (ruolo: string) => [{ user_id: "io", nome: "Anna", ruolo, sono_io: true }, { user_id: "luca", nome: "Luca", ruolo: "collaborator", sono_io: false }];
+const chiamate = (nome: string) => finto.rpc.mock.calls.filter((c) => c[0] === nome).map((c) => c[1]);
+
+function apri(percorso: string) {
+  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={[percorso]}><Routes>
+    <Route path="/commercialista/quadro" element={<AccountantOverview />} /><Route path="/commercialista/clienti/:companyId" element={<AccountantClient />} />
+    <Route path="/commercialista/scadenzario" element={<AccountantDeadlines />} /><Route path="/commercialista/chiusure" element={<AccountantClosings />} />
+  </Routes></MemoryRouter></QueryClientProvider>);
+}
+beforeEach(() => {
+  finto.risposte = {
+    studio_colleghi: colleghi("owner"), studio_quadro_clienti: [quadro("a", 1), quadro("b")],
+    studio_elenco_clienti: [{ company_id: "a", responsabile: "io", nota: "Nota interna", iva_periodicita: null, iva_regime: null }, { company_id: "b", responsabile: null, nota: null, iva_periodicita: null, iva_regime: null }],
+    studio_scadenze: ["a", "b"].map((company_id): Record<string, unknown> => ({ origine: "studio", id: `s-${company_id}`, company_id, chiave: null, titolo: "Estratti conto", scadenza: oggi, stato: "da_fare", assegnata_a: null, nota: null, importo: null, chiusa_da: null, chiusa_il: null })),
+    studio_chiusura_periodo: [chiusura("a", { bozze: 2 }), chiusura("b")], studio_cliente_scaduti: [{ id: "x", verso: "entrata", descrizione: "Fattura 41", scadenza: "2026-01-10", residuo: 50, quante: 80, totale: 4000 }], studio_cliente_andamento: [],
+  };
+  finto.rpc.mockImplementation(async (nome: string) => { const r = finto.risposte[nome]; return r instanceof Error ? { data: null, error: r } : { data: r ?? 1, error: null }; });
+});
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+it("si segnano insieme solo le scadenze scelte e ancora visibili", async () => {
+  apri("/commercialista/scadenzario");
+  fireEvent.click(await screen.findByLabelText(/^Scegli tutti i clienti/));
+  expect(screen.getByText("2 scelte")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Chi se ne occupa"), { target: { value: "io" } });
+  expect(screen.getByText("1 scelta")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Segna fatte" }));
+  await waitFor(() => expect(chiamate("studio_segna_scadenze")).toEqual([{ p_studio: "studio", p_voci: [{ id: "s-a" }], p_cambi: { stato: "fatto" } }]));
+});
+
+it("un lettore consulta lo scadenzario ma non trova comandi per cambiarlo", async () => {
+  finto.risposte.studio_colleghi = colleghi("viewer");
+  apri("/commercialista/scadenzario");
+  expect(((await screen.findByLabelText("Stato: Estratti conto, Impresa Alfa")) as HTMLSelectElement).disabled).toBe(true);
+  expect(screen.queryByRole("button", { name: "Nuova attività" })).toBeNull();
+  expect(screen.queryByLabelText(/^Scegli/)).toBeNull();
+});
+
+it("un'attività nuova si crea per più clienti e ripetuta", async () => {
+  apri("/commercialista/scadenzario");
+  await screen.findByRole("link", { name: "Impresa Alfa" });
+  fireEvent.click(await screen.findByRole("button", { name: "Nuova attività" }));
+  const finestra = within(await screen.findByRole("dialog"));
+  fireEvent.change(finestra.getByLabelText("Cosa fare"), { target: { value: "Inventario" } });
+  fireEvent.change(finestra.getByLabelText("Quante volte"), { target: { value: "3" } });
+  fireEvent.click(finestra.getByRole("button", { name: "Scegli tutti" }));
+  fireEvent.click(finestra.getByRole("button", { name: "Aggiungi 6 attività" }));
+  await waitFor(() => expect(chiamate("studio_crea_attivita")[0]).toMatchObject({ p_aziende: ["a", "b"], p_titolo: "Inventario", p_volte: 3, p_ogni_mesi: 1, p_assegnata_a: null }));
+});
+
+it("con cose aperte il periodo si chiude solo scrivendo il motivo", async () => {
+  apri("/commercialista/chiusure?periodo=2026-11");
+  const alfa = within((await screen.findByRole("heading", { name: "Impresa Alfa" })).closest("li")!);
+  const chiudi = (await alfa.findByRole("button", { name: "Chiudi periodo" })) as HTMLButtonElement;
+  expect(chiudi.disabled).toBe(true);
+  expect(alfa.getByRole("link", { name: "2 fatture in bozza" }).getAttribute("href")).toContain("/azienda/documenti?stato=bozza&");
+  fireEvent.change(alfa.getByLabelText(/Nota della chiusura/), { target: { value: "Bozze di prova" } });
+  expect(chiudi.disabled).toBe(false);
+  fireEvent.click(chiudi);
+  await waitFor(() => expect(chiamate("studio_salva_chiusura")[0]).toMatchObject({ p_azienda: "a", p_dal: "2026-11-01", p_al: "2026-11-30", p_stato: "chiusa", p_revisione: 3, p_nota: "Bozze di prova" }));
+});
+
+it("la scheda mostra solo le cose di quel cliente e dice quando l'elenco è tagliato", async () => {
+  apri("/commercialista/clienti/a");
+  expect(await screen.findByRole("heading", { level: 1, name: "Impresa Alfa" })).toBeTruthy();
+  expect(await screen.findByText(/^1 in attesa/)).toBeTruthy();
+  expect(await screen.findByText(/più vecchi. su 80/)).toBeTruthy();
+  expect(await screen.findByRole("link", { name: /fattura scartata dallo SdI/ })).toBeTruthy();
+  expect(((await screen.findByRole("textbox", { name: "Nota dello studio" })) as HTMLTextAreaElement).value).toBe("Nota interna");
+});
+
+it("senza delega attiva la scheda non chiede i dati dell'azienda", async () => {
+  apri("/commercialista/clienti/estranea");
+  expect(await screen.findByText(/non ha una delega attiva/)).toBeTruthy();
+  expect(chiamate("studio_cliente_andamento")).toEqual([]);
+  expect(chiamate("studio_cliente_scaduti")).toEqual([]);
+});
+
+it("il quadro filtra, assegna in blocco e regge se le assegnazioni non ci sono", async () => {
+  apri("/commercialista/quadro?chi=nessuno");
+  expect(await screen.findByText("Senza responsabile", { selector: "p" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "Scheda di Impresa Alfa" })).toBeNull();
+  fireEvent.click(screen.getByLabelText("Scegli tutti"));
+  fireEvent.change(screen.getByLabelText("Assegna i clienti scelti"), { target: { value: "luca" } });
+  await waitFor(() => expect(chiamate("studio_assegna_clienti")).toEqual([{ p_studio: "studio", p_aziende: ["b"], p_responsabile: "luca" }]));
+  cleanup();
+  for (const k of ["studio_colleghi", "studio_elenco_clienti"]) finto.risposte[k] = Object.assign(new Error("x"), { code: "42501" });
+  apri("/commercialista/quadro?chi=nessuno");
+  expect(await screen.findByRole("link", { name: "Scheda di Impresa Alfa" })).toBeTruthy();
+  expect(screen.queryByLabelText("Chi se ne occupa")).toBeNull();
+});

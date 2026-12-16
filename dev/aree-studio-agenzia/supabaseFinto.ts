@@ -1,3 +1,5 @@
+import { areaStudioFinta, tabelleStudioFinte } from "./areaStudioFinta";
+
 /** Risposte inventate: nomi e numeri non sono di aziende vere. */
 const NOMI = ["Edil Nord Esempio Srl", "Serramenti Prova Snc", "Impianti Demo Srl", "Coperture Campione Srl", "Bagni Modello"];
 const CITTA = ["Forlì", "Torino", "Bari", "Verona", null];
@@ -26,6 +28,7 @@ function clienti(dal: string, al: string) {
 }
 
 const risposte: Record<string, (a: Record<string, string>) => unknown> = {
+  ...areaStudioFinta,
   studio_quadro_clienti: () => QUADRO,
   agenzia_riepilogo_clienti: (a) => clienti(a.p_dal, a.p_al),
   agenzia_campagne_cliente: () => [
@@ -41,7 +44,7 @@ const risposte: Record<string, (a: Record<string, string>) => unknown> = {
 
 const firm = { id: "studio", name: "Studio Esempio", status: "active" };
 function tabella(nome: string) {
-  const data = nome === "accountant_firms" ? [firm] : [];
+  const data = nome === "accountant_firms" ? [firm] : tabelleStudioFinte[nome] ?? [];
   const q: Record<string, unknown> = new Proxy({}, {
     get: (_t, k) => k === "then" ? (ok: (r: unknown) => void) => ok({ data, error: null, count: data.length })
       : k === "maybeSingle" || k === "single" ? async () => ({ data: data[0] ?? null, error: null }) : () => q,
@@ -51,5 +54,7 @@ function tabella(nome: string) {
 const canale = { on: () => canale, subscribe: () => canale, unsubscribe: () => {} };
 export const supabase = {
   from: tabella, channel: () => canale, removeChannel: () => {}, auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
-  rpc: async (nome: string, argomenti: Record<string, string> = {}) => ({ data: risposte[nome]?.(argomenti) ?? null, error: null }),
+  rpc: async (nome: string, argomenti: Record<string, string> = {}) => {
+    try { return { data: risposte[nome]?.(argomenti) ?? null, error: null }; } catch (error) { return { data: null, error }; }
+  },
 };

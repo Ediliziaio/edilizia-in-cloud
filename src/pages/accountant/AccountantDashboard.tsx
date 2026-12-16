@@ -246,6 +246,7 @@ export default function AccountantDashboard() {
                           <Link to={`/commercialista/richieste?azienda=${encodeURIComponent(access.company_id)}`}>Proponi modifica</Link>
                         </Button>
                       )}
+                      {active && <Button asChild size="sm" variant="outline"><Link aria-label={`Scheda di ${name}`} to={`/commercialista/clienti/${access.company_id}`}>Scheda</Link></Button>}
                       {active && (
                         <Button asChild size="sm" className="gap-1.5">
                           <Link aria-label={`Apri ${name}`} to={buildCommercialistaCompanyUrl({ companyId: access.company_id, companyName: name, returnTo })}>
