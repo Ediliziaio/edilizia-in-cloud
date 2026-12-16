@@ -11,6 +11,6 @@ it("non confonde prodotti omonimi di famiglie diverse",()=>{
  expect(separaExtraKit([{listino_id:"a",descrizione:"Kit",quantita:1}],[{famigliaId:"b",nome:"Kit",quantita:1}]).inclusi).toEqual([]);
 });
 it("riconosce una voce con descrizione completa dopo la riapertura",()=>{
- const c={listino_id:null,descrizione:"Cavo — Solare isolato",quantita:40};
+ const c={listino_id:null as null,descrizione:"Cavo — Solare isolato",quantita:40};
  expect(separaExtraKit([c],[{nome:"Cavo",descrizione:"Solare isolato",quantita:40}]).rimasti).toEqual([]);
 });

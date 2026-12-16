@@ -15,7 +15,7 @@ it("isola i tetti vicini e segnala il taglio", () => {
     w: 5,
     h: 3,
     passo: 0.5,
-    nodata: null,
+    nodata: null as null,
     valori: [0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0],
     gps: () => ({ lat: 0, lng: 0 }),
     pixel: () => ({ x: 0, y: 0 }),
