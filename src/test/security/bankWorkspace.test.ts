@@ -57,6 +57,9 @@ beforeAll(async () => {
     ),
   );
   await pg.exec(await readFile("supabase/migrations/20291216093000_banca_ricerca_importi.sql", "utf8"));
+  const quote = await readFile("supabase/migrations/20291216163000_banca_ricerca_quote_residui.sql", "utf8");
+  await pg.exec(quote);
+  await pg.exec(quote);
 }, 30_000);
 beforeEach(async () => {
   await pg.exec(`reset role;select set_config('test.role','service_role',false);select set_config('test.user','${user}',false);select set_config('test.external','false',false);select set_config('test.blocked','false',false);
@@ -257,6 +260,13 @@ describe("registro bancario e ripartizioni reali PostgreSQL", () => {
       rpc("bank_movimento_note", [company, tx, "vecchio testo", "Altro", 0]),
     ).rejects.toMatchObject({ code: "PT409" });
     expect((await detail()).note).toBe("Acconto opere speciali");
+  });
+  it("trova la quota attiva, il residuo e il numero documento prima della paginazione", async () => {
+    await rpc("bank_associa_pagamenti", [company, tx, [pn1]]);
+    for (const search of ["400,00", "600,00", "FT-ALFA-101", "40000", "60000"]) {
+      const r = await rpc<{count: number}>("bank_movimenti_elenco", [company, JSON.stringify({ search }), 0, 1]);
+      expect(r.count, search).toBe(1);
+    }
   });
   it("ricerca sulle note, fatture e commesse; importi italiani e date", async () => {
     await rpc("bank_associa_pagamenti", [company, tx, [pn1, pn2]]);
