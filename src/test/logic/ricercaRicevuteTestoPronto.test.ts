@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   corrispondeRicercaRicevute,
   corrispondeTestoPronto,
+  terminiLocaliConIndice,
   terminiRicercaRicevute,
   testoRicercaRicevute,
 } from "@/lib/fatturazione/ricercaRicevute";
@@ -38,4 +39,14 @@ describe("il testo pronto della ricerca", () => {
     expect(corrispondeTestoPronto(terminiRicercaRicevute("blu"), undefined)).toBe(false);
     expect(corrispondeTestoPronto([], undefined)).toBe(true);
   });
+});
+
+it("integra l’indice con parole di fornitore e note sulla stessa fattura", () => {
+  const termini = terminiLocaliConIndice("klasse GALLIATE");
+  expect(termini).toEqual(["klasse", "galliate"]);
+  expect(corrispondeTestoPronto(termini, testoRicercaRicevute(["KLASSE SRL", "5034", "Cantiere Galliate"]))).toBe(true);
+  expect(corrispondeTestoPronto(termini, testoRicercaRicevute(["KLASSE SRL", "5035"]))).toBe(false);
+  for (const q of ['"classe galliate"', "klasse -galliate", "anno:2026 klasse", "totale>90", "109,80"]) {
+    expect(terminiLocaliConIndice(q)).toEqual([]);
+  }
 });

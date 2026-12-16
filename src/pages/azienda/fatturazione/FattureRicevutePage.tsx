@@ -11,7 +11,7 @@ import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useColonneTabella, type TraduciPreferenza } from "@/hooks/useColonneTabella";
 import type { ColonnaTabella } from "@/lib/tabelle/colonneTabella";
 import { BOTTONE_SECONDARIO, BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
-import { corrispondeTestoPronto, terminiRicercaRicevute, testoRicercaRicevute, type TestoRicerca } from "@/lib/fatturazione/ricercaRicevute";
+import { terminiLocaliConIndice, corrispondeTestoPronto, terminiRicercaRicevute, testoRicercaRicevute, type TestoRicerca } from "@/lib/fatturazione/ricercaRicevute";
 import { leggiXmlRicevuta, scaricaOriginaleRicevuta } from "@/lib/fatturazione/originaleRicevuta";
 import { useState, useMemo, useCallback, useDeferredValue, type ComponentProps, type ReactNode } from "react";
 import { useTestoCheSegue } from "@/hooks/useTestoCheSegue";
@@ -925,6 +925,7 @@ export default function FattureRicevutePage() {
   }, [fatture, saldi, tipiFornitori]);
   const vociControllo = { incomplete: "Dati incompleti", doppie: "Possibili doppioni", pagamenti: "Pagamenti senza registrazione", differenze: "Pagato oltre il dovuto", generali: "Spese generali" };
   const gruppo = Object.hasOwn(controlli, controllo) ? controllo as keyof typeof controlli : null;
+  const numeroFiltriMobile = [annoFilter !== annoCorrente, statoFilter !== "all", pagamentoFilter !== "all", metodoFilter !== "all"].filter(Boolean).length;
   const filtriAttivi = (gruppo ? 1 : 0) + (addebito ? 1 : 0) +
     (cartella !== "all" ? 1 : 0) +
     (noteFilter !== "all" ? 1 : 0) +
@@ -1015,9 +1016,12 @@ export default function FattureRicevutePage() {
       result = result.filter(notaDaCollegare);
     }
     if (usaIndice) {
-      // The search selects original invoice IDs; rendering, sorting and every
-      // existing list filter remain exactly the ordinary invoice table.
-      result = ricercaInCorso || ricercaIndice.isError || ricercaIndice.errors.length ? [] : result.filter(f => ricercaIndice.ids?.has(f.id) || (protocolliCantiere.visibile && trovaProtocollo(searchQuery, protocolliCantiere.etichetta(f), protocolliCantiere.nomeCantiere(f))));
+      // Le note e le commesse possono contenere parole assenti dall'indice.
+      const termini = terminiLocaliConIndice(searchQuery);
+      result = !ricercaIndice.accessReady || ricercaIndice.isError || ricercaIndice.errors.length ? [] : result.filter(f =>
+        ricercaIndice.ids?.has(f.id) ||
+        (termini.length > 0 && corrispondeTestoPronto(termini, testiRicerca.get(f.id))) ||
+        (!ricercaInCorso && protocolliCantiere.visibile && trovaProtocollo(searchQuery, protocolliCantiere.etichetta(f), protocolliCantiere.nomeCantiere(f))));
     } else {
       const termini = terminiRicercaRicevute(ricercaDifferita);
       if (termini.length) result = result.filter((f) => corrispondeTestoPronto(termini, testiRicerca.get(f.id)) || (protocolliCantiere.visibile && trovaProtocollo(ricercaDifferita, protocolliCantiere.etichetta(f), protocolliCantiere.nomeCantiere(f))));
@@ -1032,10 +1036,10 @@ export default function FattureRicevutePage() {
       }
       return segno * (a.data_fattura < b.data_fattura ? -1 : a.data_fattura > b.data_fattura ? 1 : 0);
     });
-  }, [gruppo, controlli, cartella, protocolliCantiere, searchQuery, addebito, rateVisibili, fatture, haCollegamento, verificata, verifiche, verifichePronte, metodoFilter, allegatiFilter, conteggiAllegati, soloDaRettificare, saldi, filtroSenzaSaldi, soloDaVerificare, statoFilter, tipoFilter, categoriaFilter, ordineFilter, contabFilter, pagamentoFilter, noteFilter, notaDaCollegare, storni, usaIndice, ricercaInCorso, ricercaIndice.isError, ricercaIndice.errors.length, ricercaIndice.ids, ricercaDifferita, testiRicerca, ordinamento, meseScelto]);
+  }, [gruppo, controlli, cartella, protocolliCantiere, searchQuery, addebito, rateVisibili, fatture, haCollegamento, verificata, verifiche, verifichePronte, metodoFilter, allegatiFilter, conteggiAllegati, soloDaRettificare, saldi, filtroSenzaSaldi, soloDaVerificare, statoFilter, tipoFilter, categoriaFilter, ordineFilter, contabFilter, pagamentoFilter, noteFilter, notaDaCollegare, storni, usaIndice, ricercaInCorso, ricercaIndice.accessReady, ricercaIndice.isError, ricercaIndice.errors.length, ricercaIndice.ids, ricercaDifferita, testiRicerca, ordinamento, meseScelto]);
 
   // Modifiche in blocco: si selezionano le fatture che l'elenco mostra, anche dopo aver filtrato.
-  const puoInBlocco = !permessiCosti.solaLettura;
+  const puoInBlocco = !permessiCosti.solaLettura && !ricercaInCorso && !ricercaRiferimentiInCorso;
   const [selezionate, setSelezionate] = useState<Set<string>>(new Set());
   const [aziendaSelezione, setAziendaSelezione] = useState(companyId);
   if (aziendaSelezione !== companyId) {
@@ -1537,7 +1541,7 @@ export default function FattureRicevutePage() {
         valore={searchQuery}
         onCambia={setSearchQuery}
         segnaposto={tr("Cerca fornitore, fattura o note")}
-        filtriAttivi={(annoFilter !== annoCorrente ? 1 : 0) + (statoFilter !== "all" ? 1 : 0) + (pagamentoFilter !== "all" ? 1 : 0)}
+        filtriAttivi={numeroFiltriMobile}
         onApriFiltri={() => setFiltriMobileAperti(true)}
       />
 
@@ -1684,6 +1688,12 @@ export default function FattureRicevutePage() {
             <ChipFiltro key={c.testo} attivo={c.attivo} onClick={c.fai} conteggio={c.n}>{c.testo}</ChipFiltro>
           ))}
           {categoriaFilter === "__nessuna__" && <span className="text-xs text-muted-foreground">{tr("Manca la categoria proposta dall’AI. La fattura può essere già contabilizzata o pagata.")}</span>}
+          {!addebito && opzioniMetodo.includes("Bonifico") && !(metodoFilter === "Bonifico" && pagamentoFilter === "insolute") &&
+            <ChipFiltro attivo={false} onClick={() => filtriUrl.impostaPiu({ metodo: "Bonifico", pagamento: "insolute" })}>
+              {tr("Bonifico")} · {tr("Non pagate")}
+            </ChipFiltro>}
+          {metodoFilter !== "all" &&
+            <ChipFiltro attivo onClick={() => setMetodoFilter("all")}>{metodoFilter} ×</ChipFiltro>}
           {pagamentoFilter !== "all" && pagamentoFilter !== "da_pagare" &&
             <ChipFiltro attivo onClick={()=>setPagamentoFilter("all")}>{tr("Pagamento")} · {tr(pagamentiRicevute[pagamentoFilter])} ×</ChipFiltro>}
           {filtriAttivi > 0 && (
@@ -1737,6 +1747,7 @@ export default function FattureRicevutePage() {
         <span>{tr("Pagato e residuo non disponibili.")}</span>
         <Button variant="outline" size="sm" onClick={() => void rileggiSaldi()}>{tr("Riprova pagamenti")}</Button>
       </div>}
+      {ricercaInCorso && filtered.length > 0 && <p role="status" className="text-sm text-muted-foreground">{tr("Ricerca in corso…")}</p>}
       {usaIndice && ricercaIndice.errors.length > 0 && <p role="alert" className="text-sm text-destructive">{ricercaIndice.errors.map(message => tr(message)).join(" ")}</p>}
       {usaIndice && ricercaIndice.isError && <p role="alert" className="text-sm text-destructive">{ricercaIndice.error instanceof InvoiceSearchError && ricercaIndice.error.kind === "too-broad" ? tr(ricercaIndice.error.message) : tr("Ricerca non disponibile. Riprova.")} <Button variant="link" size="sm" onClick={() => void ricercaIndice.refetch()}>{tr("Riprova ricerca")}</Button></p>}
       {indiceNonInstallato && <p role="status" className="text-xs text-muted-foreground">{tr("Ricerca nei contenuti non disponibile: ricerca nei dati dell’elenco.")}</p>}
@@ -1746,7 +1757,7 @@ export default function FattureRicevutePage() {
           <span>{tr("Non riesco a caricare le fatture ricevute.")}</span>
           <Button variant="outline" size="sm" onClick={() => void rileggiFatture()}>{tr("Riprova fatture")}</Button>
         </div>
-      ) : filtroSenzaSaldi && erroreSaldi ? null : isLoading || (filtroSenzaSaldi && caricaSaldi) || ricercaInCorso || (ricercaRiferimentiInCorso && !filtered.length) ? (
+      ) : filtroSenzaSaldi && erroreSaldi ? null : isLoading || (filtroSenzaSaldi && caricaSaldi) || ((ricercaInCorso || ricercaRiferimentiInCorso) && !filtered.length) ? (
         <div className="flex items-center justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
@@ -2117,11 +2128,11 @@ export default function FattureRicevutePage() {
         </>
       )}
 
-      {/* Mobile: anno e stato. */}
+      {/* Mobile: anno, pagamento, modalità e stato. */}
       <PannelloFiltri
         aperto={filtriMobileAperti}
         onAperto={setFiltriMobileAperti}
-        attivi={(annoFilter !== annoCorrente ? 1 : 0) + (statoFilter !== "all" ? 1 : 0) + (pagamentoFilter !== "all" ? 1 : 0)}
+        attivi={numeroFiltriMobile}
         onAzzera={() => { salvaAnno(annoCorrente); azzeraFiltri(); }}
         risultati={isLoading || erroreFatture || filtroSenzaSaldi ? undefined : filtered.length}
       >
@@ -2133,6 +2144,8 @@ export default function FattureRicevutePage() {
         />
         <PilloleFiltro titolo={tr("Pagamento")} valore={pagamentoFilter}
           onScegli={v=>setPagamentoFilter(filtroPagamento(v))} scelte={sceltePagamento} />
+        {opzioniMetodo.length > 0 && <PilloleFiltro titolo={tr("Modalità di pagamento")} valore={metodoFilter}
+          onScegli={setMetodoFilter} scelte={[{ value: "all", label: tr("Tutti") }, ...opzioniMetodo.map(value => ({ value, label: value }))]} />}
         <PilloleFiltro
           titolo={tr("Stato")}
           valore={statoFilter}
