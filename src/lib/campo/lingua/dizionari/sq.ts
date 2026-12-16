@@ -25896,6 +25896,8 @@ const dizionario: Dizionario = {
   "Codice fiscale dell'intermediario (facoltativo)": "Kodi fiskal i ndërmjetësit (opsional)",
   "Commercialista che invia": "Kontabilisti që dërgon",
   "Le modifica l'amministrazione o lo studio con delega operativa.": "I ndryshon vetëm administrata ose studioja kontabël me delegim operativ.",
+  "Lo studio consulta i costi registrati. Costi presi dalle commesse e nomi dei fornitori li vede solo l'azienda.": "Studioja shikon kostot e regjistruara. Kostot nga punimet dhe emrat e furnitorëve i sheh vetëm kompania.",
+  "Lo studio consulta le scadenze. Le rate delle commesse non ancora fatturate e i nomi dei fornitori li vede solo l'azienda.": "Studioja shikon afatet. Këstet e punimeve ende të pafaturuara dhe emrat e furnitorëve i sheh vetëm kompania.",
   "Salva impostazioni": "Ruaj cilësimet",
   "Aggiorna impostazioni": "Përditëso cilësimet",
   "Impostazioni IVA dell'anno non compilate": "Cilësimet e TVSH-së të vitit të paplotësuara",

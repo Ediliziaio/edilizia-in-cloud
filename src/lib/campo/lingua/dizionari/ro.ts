@@ -25896,6 +25896,8 @@ const dizionario: Dizionario = {
   "Codice fiscale dell'intermediario (facoltativo)": "Codul fiscal al intermediarului (opțional)",
   "Commercialista che invia": "Contabilul care trimite",
   "Le modifica l'amministrazione o lo studio con delega operativa.": "Le pot modifica doar administrația sau cabinetul contabil cu delegare operativă.",
+  "Lo studio consulta i costi registrati. Costi presi dalle commesse e nomi dei fornitori li vede solo l'azienda.": "Cabinetul consultă costurile înregistrate. Costurile preluate din lucrări și numele furnizorilor le vede doar compania.",
+  "Lo studio consulta le scadenze. Le rate delle commesse non ancora fatturate e i nomi dei fornitori li vede solo l'azienda.": "Cabinetul consultă scadențele. Ratele lucrărilor încă nefacturate și numele furnizorilor le vede doar compania.",
   "Salva impostazioni": "Salvează setările",
   "Aggiorna impostazioni": "Actualizează setările",
   "Impostazioni IVA dell'anno non compilate": "Setările de TVA ale anului necompletate",

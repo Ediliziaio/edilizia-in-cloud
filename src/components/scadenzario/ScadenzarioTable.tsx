@@ -48,6 +48,8 @@ interface Props {
   /** Scrive la nota della riga: vale anche sulle scadenze nate da una fattura. */
   onNota?: (s: Scadenza, nota: string | null) => Promise<unknown>;
   onModifica?: (s: Scadenza) => void;
+  /** Chi consulta soltanto: note leggibili, niente incassi o pagamenti («Apri fonte» resta). */
+  solaLettura?: boolean;
   selezionate?: Set<string>;
   onSeleziona?: (id: string) => void;
   onSelezionaPagina?: (attive: boolean) => void;
@@ -85,7 +87,7 @@ const monthLabel = (d: Date | null) => {
 interface TotaliMese { incassi: number; pagamenti: number; apertoIn: number; apertoOut: number }
 
 
-export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnnullaIncasso, onAdd, onRowClick, onNota, onModifica, selezionate, onSeleziona, onSelezionaPagina, tutteSelezionate, selezioneParziale, inCorso = false, pagaSulPosto, colonne, rimandoVuoto, effetti, aziendaConti, contiDocumenti: disponibili }: Props) {
+export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnnullaIncasso, onAdd, onRowClick, onNota, onModifica, solaLettura = false, selezionate, onSeleziona, onSelezionaPagina, tutteSelezionate, selezioneParziale, inCorso = false, pagaSulPosto, colonne, rimandoVuoto, effetti, aziendaConti, contiDocumenti: disponibili }: Props) {
   const mostrate = colonne ?? colonneVisibili(DEF_SCADENZE);
   const tTesto = useT();
   const azionePagamento = (s: Scadenza) => pagaSulPosto?.(s) ? tTesto("Paga") : scadenzaDaFonte(s) ? tTesto("Apri fonte") : s.direction === "entrata" ? tTesto("Incassa") : tTesto("Paga");
@@ -194,7 +196,7 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
                 </p>
                 {isPaid || isCancelled ? (
                   <p className="mt-0.5 text-[11px] leading-tight text-muted-foreground">{isPaid ? tTesto("Saldato") : tTesto("Annullata")}</p>
-                ) : (
+                ) : solaLettura && !scadenzaDaFonte(s) ? null : (
                   <button
                     type="button"
                     // «Apri fonte» sul telefono sta nel dettaglio che si apre toccando la riga.
@@ -345,11 +347,12 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
                     {onNota && !scadenzaDaFonte(s) && (
                       <NotaRiga
                         nota={s.notes}
+                        solaLettura={solaLettura}
                         titolo={`${dueDate ? format(dueDate, "dd/MM/yyyy", { locale: dateFnsCampo() }) : tTesto("Senza data")} · ${s.description}`}
                         onSalva={(nota) => onNota(s, nota)}
                       />
                     )}
-                    {!isPaid && !isCancelled && (
+                    {!isPaid && !isCancelled && !(solaLettura && !scadenzaDaFonte(s)) && (
                       <Button variant="ghost" size="sm" className="h-7 px-1.5 text-xs" onClick={() => onMarkPaid(s)}>
                         <CreditCard className="mr-1 h-3.5 w-3.5" />{azionePagamento(s)}
                       </Button>

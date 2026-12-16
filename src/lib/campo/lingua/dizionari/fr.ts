@@ -25804,6 +25804,8 @@ const dizionario: Dizionario = {
   "Codice fiscale dell'intermediario (facoltativo)": "Code fiscal de l'intermédiaire (facultatif)",
   "Commercialista che invia": "Expert-comptable qui transmet",
   "Le modifica l'amministrazione o lo studio con delega operativa.": "Seuls l'administration ou le cabinet avec délégation opérationnelle peuvent les modifier.",
+  "Lo studio consulta i costi registrati. Costi presi dalle commesse e nomi dei fornitori li vede solo l'azienda.": "Le cabinet consulte les coûts enregistrés. Les coûts issus des chantiers et les noms des fournisseurs ne sont visibles que par l'entreprise.",
+  "Lo studio consulta le scadenze. Le rate delle commesse non ancora fatturate e i nomi dei fornitori li vede solo l'azienda.": "Le cabinet consulte les échéances. Les échéances des chantiers pas encore facturées et les noms des fournisseurs ne sont visibles que par l'entreprise.",
   "Salva impostazioni": "Enregistrer les paramètres",
   "Aggiorna impostazioni": "Mettre à jour les paramètres",
   "Impostazioni IVA dell'anno non compilate": "Paramètres IVA de l'année non remplis",

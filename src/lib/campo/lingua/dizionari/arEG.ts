@@ -25804,6 +25804,8 @@ const dizionario: Dizionario = {
   "Codice fiscale dell'intermediario (facoltativo)": "الكود الضريبي للوسيط (اختياري)",
   "Commercialista che invia": "المحاسب اللي بيبعت",
   "Le modifica l'amministrazione o lo studio con delega operativa.": "الإدارة أو مكتب المحاسبة اللي معاه تفويض تشغيلي بس اللي يقدروا يعدّلوها.",
+  "Lo studio consulta i costi registrati. Costi presi dalle commesse e nomi dei fornitori li vede solo l'azienda.": "المكتب يطّلع على التكاليف المسجلة. التكاليف المأخوذة من الأعمال وأسماء الموردين تظهر للشركة فقط.",
+  "Lo studio consulta le scadenze. Le rate delle commesse non ancora fatturate e i nomi dei fornitori li vede solo l'azienda.": "المكتب يطّلع على المواعيد المستحقة. أقساط الأعمال التي لم تصدر فواتيرها بعد وأسماء الموردين تظهر للشركة فقط.",
   "Salva impostazioni": "احفظ الإعدادات",
   "Aggiorna impostazioni": "حدّث الإعدادات",
   "Impostazioni IVA dell'anno non compilate": "إعدادات الـIVA للسنة متملتش",

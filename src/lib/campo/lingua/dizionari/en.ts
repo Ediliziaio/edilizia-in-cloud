@@ -25804,6 +25804,8 @@ const dizionario: Dizionario = {
   "Codice fiscale dell'intermediario (facoltativo)": "Intermediary's tax code (optional)",
   "Commercialista che invia": "Accountant who submits",
   "Le modifica l'amministrazione o lo studio con delega operativa.": "Only the administration or the accounting firm with an operational mandate can change them.",
+  "Lo studio consulta i costi registrati. Costi presi dalle commesse e nomi dei fornitori li vede solo l'azienda.": "The accounting firm can view the recorded costs. Costs taken from jobs and supplier names are visible only to the company.",
+  "Lo studio consulta le scadenze. Le rate delle commesse non ancora fatturate e i nomi dei fornitori li vede solo l'azienda.": "The accounting firm can view the due dates. Instalments of jobs not yet invoiced and supplier names are visible only to the company.",
   "Salva impostazioni": "Save settings",
   "Aggiorna impostazioni": "Update settings",
   "Impostazioni IVA dell'anno non compilate": "VAT settings for the year not filled in",
