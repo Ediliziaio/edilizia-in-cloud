@@ -1,3 +1,5 @@
+import {conDescrizioniFv, descrizioneClienteFv} from "../../../supabase/functions/_shared/fvListino";
+import {prezziListinoFv} from "./prezziListino";
 /**
  * React Query hooks per il modulo Fotovoltaico.
  * Tutte le query passano per Supabase con RLS company-scoped.
@@ -348,7 +350,7 @@ export function useArticoliFv(categoria?: string) {
   return useQuery({
     queryKey: QK.articoli(companyId, categoria),
     enabled: Boolean(companyId),
-    staleTime: 60 * 60 * 1000, // 1h
+    staleTime: 0,
     queryFn: async () => {
       let q = supabase
         .from("articoli_native")
@@ -360,7 +362,7 @@ export function useArticoliFv(categoria?: string) {
       if (categoria) q = q.eq("categoria_fv", categoria);
       const { data, error } = await q;
       if (error) throw error;
-      return (data as Array<Record<string, unknown>>) ?? [];
+      return conDescrizioniFv(supabase, companyId as string, data ?? []);
     },
   });
 }
@@ -418,6 +420,9 @@ export function useArticoliFvCatalogo() {
 
 // Prodotti del listino (article_families) per il "precompila dal listino".
 export interface ListinoOpzioneFv {
+  codice?: string | null;
+  testoPdf?: string | null;
+  unita?:string|null;
   id: string;
   nome: string | null;
   descrizione: string | null;
@@ -428,12 +433,12 @@ export interface ListinoOpzioneFv {
 export function useListinoPerFv(search?: string) {
   const companyId = useEffectiveCompanyId();
   return useQuery({
-    queryKey: ["fv", "listino-per-fv", companyId ?? "no-company", search ?? ""] as const,
+    queryKey: ["fv", "listino-per-fv", companyId ?? "no-company", search?.trim() ?? ""] as const,
     enabled: Boolean(companyId),
     queryFn: async () => {
       let q = supabase
         .from("article_families")
-        .select("id, nome, descrizione, prezzo_base_vendita, prezzo_base_acquisto")
+        .select("id, nome, codice, custom_field_values, descrizione, unit_of_measure, prezzo_base_vendita, prezzo_base_acquisto, prezzo_base_mode, sconto_fornitore_1, sconto_fornitore_2, markup_tipo, markup_valore")
         .eq("company_id", companyId as string)
         .eq("attivo", true)
         // Il cestino del listino usa deleted_at: i prodotti eliminati non si propongono.
@@ -442,21 +447,17 @@ export function useListinoPerFv(search?: string) {
         .limit(40);
       // Virgole e parentesi nel testo spezzavano il filtro .or(): errore 400 ed elenco vuoto.
       const term = termineDiRicerca(search);
-      if (term) q = q.or(`nome.ilike.%${term}%,descrizione.ilike.%${term}%`);
+      if (term) q = q.or(`nome.ilike.%${term}%,codice.ilike.%${term}%,descrizione.ilike.%${term}%`);
       const { data, error } = await q;
       if (error) throw error;
-      return ((data as unknown as Array<{
-        id: string;
-        nome: string | null;
-        descrizione: string | null;
-        prezzo_base_vendita: number | null;
-        prezzo_base_acquisto: number | null;
-      }>) ?? []).map((r) => ({
+      return (data ?? []).map((r) => ({
         id: r.id,
         nome: r.nome,
         descrizione: r.descrizione,
-        prezzo: r.prezzo_base_vendita,
-        prezzo_acquisto: r.prezzo_base_acquisto,
+        codice: r.codice,
+        testoPdf: descrizioneClienteFv(r),
+        unita: r.unit_of_measure,
+        ...prezziListinoFv(r),
       })) as ListinoOpzioneFv[];
     },
   });
@@ -842,6 +843,8 @@ export interface FvTariffaAziendale {
   nome: string;
   descrizione: string | null;
   unita: string;
+  unita_fatturazione?:string|null;
+  attiva?:boolean|null;
   prezzo_costo: number;
   prezzo_vendita: number;
   vertical_associato: string | null;
@@ -852,12 +855,12 @@ export function useTariffeFv() {
   return useQuery({
     queryKey: QK.tariffe(companyId),
     enabled: Boolean(companyId),
-    staleTime: 60 * 60 * 1000, // 1h
+    staleTime: 0,
     queryFn: async (): Promise<FvTariffaAziendale[]> => {
       const { data, error } = await supabase
         .from("tariffe_aziendali")
         .select(
-          "id, tipo, nome, descrizione, unita, prezzo_costo, prezzo_vendita, vertical_associato",
+          "id, tipo, nome, descrizione, unita, unita_fatturazione, attiva, prezzo_costo, prezzo_vendita, vertical_associato",
         )
         .eq("company_id", companyId as string)
         .eq("attivo", true)
@@ -865,7 +868,7 @@ export function useTariffeFv() {
         .order("tipo", { ascending: true })
         .order("nome", { ascending: true });
       if (error) throw error;
-      return ((data as never) ?? []) as FvTariffaAziendale[];
+      return ((data ?? []) as FvTariffaAziendale[]).filter(t=>t.attiva!==false);
     },
   });
 }

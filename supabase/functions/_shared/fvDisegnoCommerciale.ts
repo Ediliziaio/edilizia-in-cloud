@@ -14,7 +14,7 @@ export type DisegnoCommercialeFv = {
   distanzaBordo: number; spazioModuli: number;
   industriale?: {versione:1;posa:"aderente"|"sud"|"est_ovest";inclinazione:number;interfila:number;costi?:{strutturaModulo:number;inverterAggiuntivi:number;prezzoInverter:number}};
   rilievo?: {versione:1;id:string;nome:string};
-  schema3d?: {altezza:number;pendenza:number;copertura?:import("./fvAspettoTetto.ts").CoperturaFv};
+  schema3d?: {altezza:number;pendenza:number;invertita?:boolean;copertura?:import("./fvAspettoTetto.ts").CoperturaFv};
   vistePdf?: { satellite: boolean; pianta: boolean; treD: boolean };
   mappa?: MappaFv;
   confermaMisure?: ConfermaMisureFv;
@@ -305,7 +305,7 @@ export function leggiDisegnoCommerciale(raw: unknown): DisegnoCommercialeFv | nu
     rilievo={versione:1,id:r.id,nome:r.nome};
   }
   let schema3d:DisegnoCommercialeFv["schema3d"];
-  if(raw.schema3d!==undefined){const a=raw.schema3d;if(!record(a)||!finito(a.altezza)||a.altezza<2||a.altezza>150||!finito(a.pendenza)||a.pendenza<0||a.pendenza>75)return null;schema3d={altezza:a.altezza,pendenza:a.pendenza,...(a.copertura==="tegole"||a.copertura==="antracite"||a.copertura==="lamiera"?{copertura:a.copertura}:{})};}
+  if(raw.schema3d!==undefined){const a=raw.schema3d;if(!record(a)||!finito(a.altezza)||a.altezza<2||a.altezza>150||!finito(a.pendenza)||a.pendenza<0||a.pendenza>75)return null;if(a.invertita!==undefined && typeof a.invertita!=="boolean")return null;schema3d={altezza:a.altezza,pendenza:a.pendenza,...(a.invertita===true?{invertita:true}:{}),...(a.copertura==="tegole"||a.copertura==="antracite"||a.copertura==="lamiera"?{copertura:a.copertura}:{})};}
   const mappa=raw.mappa===undefined?undefined:leggiMappaFv(raw.mappa);
   if(raw.mappa!==undefined&&(!mappa||mappa.falde.length!==falde.length||mappa.falde.some(f=>!falde.some(q=>q.id===f.id))))return null;
   let vistePdf: DisegnoCommercialeFv["vistePdf"];
@@ -330,4 +330,33 @@ export function svgDisegnoCommerciale(piano: DisegnoCommercialeFv) {
   const c=piano.industriale;
   const legenda=c?'<text x="'+b.x+'" y="'+(b.y+b.h+.7)+'" font-size=".4" fill="#475569">Pianta · '+(c.posa==="aderente"?'posa aderente':c.posa==="sud"?'file sud':'coppie est–ovest')+' · supporti '+(c.posa==="aderente"?0:c.inclinazione)+'° · spazio libero '+c.interfila+' m</text>':'';
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + (b.x-1) + ' ' + (b.y-1) + ' ' + (b.w+2) + ' ' + (b.h+2) + '" role="img" aria-label="Disposizione proposta dei pannelli sul tetto" style="width:100%;height:auto;background:#FAFCFE">' + falde + ostacoli + moduli + legenda + '</svg>';
+}
+
+/** Proposta esplicita, senza spostare moduli tra falde o cambiare orientamento. */
+export function compattaPosaFv(piano: DisegnoCommercialeFv): DisegnoCommercialeFv | null {
+  const pannelli = piano.pannelli;
+  const primo = pannelli[0];
+  if (!primo || piano.industriale || pannelli.length > 500 || pannelli.some(p =>
+    p.supporto || p.rotazione || p.faldaId !== primo.faldaId || p.orizzontale !== primo.orizzontale)) return null;
+  const falda = piano.falde.find(f => f.id === primo.faldaId);
+  if (!falda) return null;
+  const b = limitiDisegno({falde:[falda]});
+  const {w,h} = dimensioniModulo(primo, piano.modulo);
+  const dx = Math.ceil((w+piano.spazioModuli)*100)/100;
+  const dy = Math.ceil((h+piano.spazioModuli)*100)/100;
+  const n = pannelli.length;
+  const griglie = Array.from({length:n}, (_,i) => {
+    const colonne=i+1, righe=Math.ceil(n/colonne);
+    const larghezza=w+(colonne-1)*dx, altezza=h+(righe-1)*dy;
+    return {colonne, larghezza, altezza, punteggio: colonne*righe-n + Math.abs(Math.log(larghezza/altezza))};
+  }).filter(g=>g.larghezza<=b.w-2*piano.distanzaBordo && g.altezza<=b.h-2*piano.distanzaBordo)
+    .sort((a,b)=>a.punteggio-b.punteggio);
+  for (const g of griglie.slice(0,12)) {
+    const prova = {...piano,pannelli:pannelli.map((p,i)=>({...p,
+      x:arrotondaMetro(b.x+(b.w-g.larghezza)/2+(i%g.colonne)*dx),
+      y:arrotondaMetro(b.y+(b.h-g.altezza)/2+Math.floor(i/g.colonne)*dy),
+    }))};
+    if (prova.pannelli.every(p=>posizioneModuloValida(prova,p))) return prova;
+  }
+  return null;
 }

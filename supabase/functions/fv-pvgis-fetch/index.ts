@@ -1,3 +1,4 @@
+import { parsePvgis } from "../_shared/fvPvgisResponse.ts";
 /**
  * Edge Function: fv-pvgis-fetch (§10)
  *
@@ -53,7 +54,12 @@ Deno.serve(async (req: Request) => {
     // Conversione: PVGIS aspect: 0 = sud, -90 = est, +90 = ovest
     const pvgisAzimuth = azimuthSolar - 180;
 
-    const cacheKey = `pvgis:${p.lat.toFixed(5)},${p.lng.toFixed(5)}:tilt${tilt}:az${pvgisAzimuth}:p${p.kwp}`;
+    if (![tilt, azimuthSolar, loss, p.kwp].every(Number.isFinite) ||
+        tilt < 0 || tilt > 90 || azimuthSolar < 0 || azimuthSolar > 360 || loss < 0 || loss >= 100) {
+      return errorResponse("Parametri PVGIS non validi", 400, corsHeaders);
+    }
+    const useMock = Deno.env.get("FV_USE_MOCK_PVGIS") === "true";
+    const cacheKey = `pvgis:5.3:${useMock ? "mock" : "sarah3"}:loss${loss}:${p.lat.toFixed(5)},${p.lng.toFixed(5)}:tilt${tilt}:az${pvgisAzimuth}:p${p.kwp}`;
 
     // Cache check
     const { data: cached } = await supabaseAdmin
@@ -67,8 +73,6 @@ Deno.serve(async (req: Request) => {
       return jsonResponse(cached.response, 200, corsHeaders);
     }
 
-    // Mock dev se necessario (fallback se API down) — useremo se DENO_ENV=mock
-    const useMock = Deno.env.get("FV_USE_MOCK_PVGIS") === "true";
     if (useMock) {
       const mock = buildMockPvgis(p.lat, p.lng, p.kwp, tilt, azimuthSolar);
       // upsert su cache_key (UNIQUE): rinnova la riga scaduta invece di violare
@@ -83,34 +87,20 @@ Deno.serve(async (req: Request) => {
 
     // Chiamata PVGIS
     const url =
-      `https://re.jrc.ec.europa.eu/api/v5_2/PVcalc` +
+      `https://re.jrc.ec.europa.eu/api/v5_3/PVcalc` +
       `?lat=${p.lat}&lon=${p.lng}` +
       `&peakpower=${p.kwp}&loss=${loss}&angle=${tilt}&aspect=${pvgisAzimuth}` +
-      `&outputformat=json&raddatabase=PVGIS-SARAH2`;
+      `&outputformat=json&raddatabase=PVGIS-SARAH3`;
 
-    let resp: Response;
+    let result: ReturnType<typeof parsePvgis>;
     try {
-      resp = await fetch(url);
-    } catch {
-      // PVGIS down — usa mock
-      const mock = buildMockPvgis(p.lat, p.lng, p.kwp, tilt, azimuthSolar);
-      mock._fallback = "PVGIS unreachable";
-      return jsonResponse(mock, 200, corsHeaders);
+      const resp = await fetch(url, { signal: AbortSignal.timeout(20000) });
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      result = parsePvgis(await resp.json());
+    } catch (error) {
+      console.error("[fv-pvgis-fetch] PVGIS", error);
+      return errorResponse("PVGIS non disponibile. Riprova o inserisci i dati manualmente.", 502, corsHeaders);
     }
-
-    if (!resp.ok) {
-      const txt = await resp.text();
-      // Body upstream loggato SOLO server-side (non al browser). Coerente col
-      // ramo catch: non blocchiamo il wizard con un 502, ripieghiamo sul mock
-      // (200) così il flusso prosegue come per "PVGIS unreachable".
-      console.error(`[fv-pvgis-fetch] PVGIS ${resp.status}:`, txt.slice(0, 500));
-      const mock = buildMockPvgis(p.lat, p.lng, p.kwp, tilt, azimuthSolar);
-      mock._fallback = `PVGIS ${resp.status}`;
-      return jsonResponse(mock, 200, corsHeaders);
-    }
-
-    const json = await resp.json();
-    const result = parsePvgis(json, p.kwp);
 
     // upsert su cache_key (UNIQUE): rinnova la riga scaduta (vedi nota sopra).
     await supabaseAdmin.from("fv_pvgis_cache").upsert({
@@ -128,37 +118,6 @@ Deno.serve(async (req: Request) => {
     return errorResponse("Errore interno", 500, corsHeaders);
   }
 });
-
-function parsePvgis(json: Record<string, unknown>, kwp: number) {
-  const outputs = (json.outputs as Record<string, unknown>) ?? {};
-  const totals = (outputs.totals as Record<string, unknown>) ?? {};
-  const fixed = (totals.fixed as Record<string, unknown>) ?? {};
-  const monthly = ((outputs.monthly as Record<string, unknown> | undefined)?.fixed as Array<Record<string, unknown>> | undefined) ?? [];
-
-  const inputs = (json.inputs as Record<string, unknown>) ?? {};
-  const meteo = (inputs.meteo_data as Record<string, unknown>) ?? {};
-  const location = (inputs.location as Record<string, unknown>) ?? {};
-
-  return {
-    fonte: "pvgis",
-    produzione_annua_kwh: fixed.E_y as number ?? kwp * 1300, // fallback
-    produzione_mensile_kwh: monthly.map((m) => m.E_m as number),
-    perdite_totali_pct: fixed.l_total as number ?? 14,
-    elevation: location.elevation as number ?? null,
-    raddatabase: meteo.radiation_db as string ?? "PVGIS-SARAH2",
-    // ore_sole_annue_equivalenti = irraggiamento LORDO sul piano (H(i)_y, kWh/m²/anno =
-    // ore di picco equivalenti). DEVE essere lordo: il motore finanziario applica a valle
-    // PR×perdite, esattamente come per Google Solar API (maxSunshineHoursPerYear, anch'esso
-    // lordo). Usare E_y/kwp (netto, già al netto delle perdite) qui causava un doppio
-    // conteggio delle perdite di sistema (~-24% di produzione sul percorso PVGIS).
-    ore_sole_annue_equivalenti:
-      (fixed["H(i)_y"] as number | undefined) != null
-        ? Math.round(fixed["H(i)_y"] as number)
-        : kwp > 0
-          ? Math.round((((fixed.E_y as number) ?? 0) / kwp) / 0.7565)
-          : 0,
-  };
-}
 
 function buildMockPvgis(lat: number, _lng: number, kwp: number, tilt: number, _azimuth: number): Record<string, unknown> {
   // Ore di picco equivalenti LORDE (irraggiamento sul piano), coerenti con H(i)_y di PVGIS
@@ -178,7 +137,7 @@ function buildMockPvgis(lat: number, _lng: number, kwp: number, tilt: number, _a
     produzione_mensile_kwh: monthly,
     perdite_totali_pct: 14,
     elevation: 100,
-    raddatabase: "PVGIS-SARAH2 (mock)",
+    raddatabase: "PVGIS-SARAH3 (mock)",
     ore_sole_annue_equivalenti: oreSole,
     _mock: true,
   };

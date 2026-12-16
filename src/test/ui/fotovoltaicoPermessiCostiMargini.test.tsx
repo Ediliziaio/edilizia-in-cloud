@@ -168,6 +168,7 @@ describe("Fase 5, prodotti extra: il costo d'acquisto", () => {
   const apriConUnProdottoExtra = async () => {
     seminaBozza();
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><FotovoltaicoWizard /></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "2. Prodotti" }, { timeout: 8000 }));
     fireEvent.click(await screen.findByRole("button", { name: /Prodotto libero/ }, { timeout: 8000 }));
     await screen.findByText("Vendita € (unit.)");
   };

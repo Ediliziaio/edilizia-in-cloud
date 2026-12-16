@@ -2,7 +2,7 @@ import { useSectionRequest } from "@/components/shared/livePreview/sectionReques
 import type {CampioneEditorFv} from "./FvPersonalizzazionePagine";
 import { useGoogleMapsDocumentoFv } from "@/hooks/useGoogleMapsDocumentoFv";
 /**
- * FvLivePreviewPanel — Anteprima preventivo Fotovoltaico LIVE persistente, a lato
+ * FvLivePreviewPanel — Anteprima fotovoltaico · dati di esempio LIVE persistente, a lato
  * dell'editor template (parità concettuale col pannello Serramenti).
  *
  * Il preventivo FV è HTML (renderFvPdfHtml, condiviso con la edge function), non
@@ -34,6 +34,9 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 interface Props {
   /** Stato corrente del template FV in editing. */
   form: Record<string, unknown>;
+  companyId?: string | null;
+  phone?: string | null;
+  email?: string | null;
   companyName?: string | null;
   logoUrl?: string | null;
   /** Sezione attiva nell'editor → auto-scroll alla sezione HTML. */
@@ -50,7 +53,7 @@ interface Props {
 // tagliato — era il "template FV zoomato al massimo con le scritte
 // disallineate". L'adattamento ora vive in useFitScale, condiviso.
 
-export function FvLivePreviewPanel({ form: formSalvato, companyName, logoUrl: logoSalvato, activeSection, debounceMs = 350, renderCampione }: Props) {
+export function FvLivePreviewPanel({ form: formSalvato, companyId, phone, email, companyName, logoUrl: logoSalvato, activeSection, debounceMs = 350, renderCampione }: Props) {
   const t = useT();
   // Le immagini del modello sono percorsi nel bucket privato: l'anteprima usa i
   // link firmati (vedi supabase/functions/_shared/immaginiModelloPdf.ts).
@@ -81,10 +84,10 @@ export function FvLivePreviewPanel({ form: formSalvato, companyName, logoUrl: lo
       const data: FvPdfTemplateData = {
         ...base,
         azienda: {
-          ...base.azienda,
+          ...base.azienda, company_id: companyId,
           name: str("ragione_sociale") || companyName || base.azienda.name,
-          phone: str("contatto_telefono") || base.azienda.phone,
-          email: str("contatto_email") || base.azienda.email,
+          phone: str("contatto_telefono") || phone || base.azienda.phone,
+          email: str("contatto_email") || email || base.azienda.email,
           website: str("url_sito") || base.azienda.website,
         },
         template: {
@@ -102,7 +105,7 @@ export function FvLivePreviewPanel({ form: formSalvato, companyName, logoUrl: lo
         return `<div style="padding:32px;font-family:sans-serif;color:#b91c1c">Anteprima non disponibile: ${String(e)}</div>`;
       }
     };
-  }, [form, companyName, logoUrl,renderCampione]);
+  }, [form, companyId, phone, email, companyName, logoUrl,renderCampione]);
 
   const formKey = useMemo(
     () => JSON.stringify(form) + "|" + (companyName ?? "") + "|" + (logoUrl ?? ""),
@@ -141,13 +144,32 @@ export function FvLivePreviewPanel({ form: formSalvato, companyName, logoUrl: lo
     if (target && win) win.scrollTo({ top: target.offsetTop, behavior: "smooth" });
   };
 
+  const verificaMargini = () => {
+    const frame = iframeRef.current;
+    const doc = frame?.contentDocument;
+    if (!doc || !frame?.clientWidth || !frame.clientHeight) return;
+    void Promise.resolve(doc.fonts?.ready).then(() => {
+      if (frame.contentDocument !== doc || !frame.clientWidth) return;
+      const fuori = Array.from(doc.querySelectorAll<HTMLElement>(".page")).flatMap((page, i) => {
+        if (!page.offsetHeight || page.querySelector(".cover")) return [];
+        const footer = page.querySelector(".page-footer")?.getBoundingClientRect();
+        const limite = footer?.height ? footer.top : page.getBoundingClientRect().bottom;
+        return Array.from(page.querySelectorAll(".content h1,.content h2,.content h3,.content p,.content img,.content table")).some(el => {
+          const box = el.getBoundingClientRect();
+          return box.height > 0 && box.bottom > limite + 1;
+        }) ? [i + 1] : [];
+      });
+      setPagineFuoriBordo(fuori);
+    });
+  };
+
   // srcDoc loads asynchronously: sync the new document, not the preceding DOM.
   const handleIframeLoad = () => {
     try { iframeRef.current?.contentWindow?.scrollTo(0, savedScrollRef.current); } catch { /* noop */ }
     syncSection();
     const doc=iframeRef.current?.contentDocument;
     mappe.carica(doc);
-    if(doc)setPagineFuoriBordo(Array.from(doc.querySelectorAll<HTMLElement>(".page")).flatMap((p,i)=>{if(p.querySelector(".cover"))return[];const limite=p.querySelector(".page-footer")?.getBoundingClientRect().top??p.getBoundingClientRect().bottom;return Array.from(p.querySelectorAll(".content h1,.content h2,.content h3,.content p,.content img,.content table")).some(e=>e.getBoundingClientRect().bottom>limite-2)?[i+1]:[];}));
+    verificaMargini();
   };
 
   // Navigation within an already loaded document uses the same semantic anchor.
@@ -155,7 +177,7 @@ export function FvLivePreviewPanel({ form: formSalvato, companyName, logoUrl: lo
     syncSection();
     const iframe = iframeRef.current;
     if (!iframe) return;
-    const observer = new ResizeObserver(() => { if (iframe.clientWidth > 0) syncSection(); });
+    const observer = new ResizeObserver(() => { if (iframe.clientWidth > 0) { syncSection(); verificaMargini(); } });
     observer.observe(iframe);
     return () => observer.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -176,7 +198,7 @@ export function FvLivePreviewPanel({ form: formSalvato, companyName, logoUrl: lo
         <div className="flex items-center gap-1.5 min-w-0">
           <Eye className="h-3.5 w-3.5 text-sky-500 shrink-0" />
           <span className="text-[11px] font-semibold uppercase tracking-wide text-sky-600 truncate">
-            {t("Anteprima live HTML")}
+            {t("Anteprima modello")}
           </span>
         </div>
         <div className="flex items-center gap-1 shrink-0">
@@ -202,7 +224,7 @@ export function FvLivePreviewPanel({ form: formSalvato, companyName, logoUrl: lo
         </div>
       </div>
       <p className="px-3 py-1.5 text-[10px] text-muted-foreground border-b shrink-0">
-        {t("Vista HTML del modello. Verifica l'impaginazione nel PDF esportato.")}
+        {t("Cliente e impianto di esempio. Per i dati reali apri «PDF vero» nel preventivo.")}
       </p>
       {mappe.errore && <p role="alert" className="border-b bg-amber-50 px-3 py-2 text-xs">{mappe.errore}</p>}
       {pagineFuoriBordo.length>0&&<p role="alert" className="shrink-0 border-b bg-amber-50 px-3 py-2 text-xs text-amber-900">{t("Contenuto oltre il margine nelle pagine {pagineFuoriBordo}. Riduci il testo o rivedi le immagini prima di esportare.", { pagineFuoriBordo: pagineFuoriBordo.join(", ") })}</p>}
@@ -226,7 +248,7 @@ export function FvLivePreviewPanel({ form: formSalvato, companyName, logoUrl: lo
           >
             <iframe
               ref={iframeRef}
-              srcDoc={html}
+              srcDoc={html.replace("</head>", "<style>@media screen{.pdf-action-bar{display:none!important}body{padding:0!important}.page{box-shadow:none}}</style></head>")}
               onLoad={handleIframeLoad}
               title={t("Anteprima preventivo Fotovoltaico")}
               className="border-0 bg-white"

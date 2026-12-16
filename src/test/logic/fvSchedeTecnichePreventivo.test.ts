@@ -41,6 +41,6 @@ describe("allegati tecnici dei prodotti FV", () => {
     const html = '<body><div class="page">Leggi le Condizioni generali di contratto</div><div class="page"><div data-fv-section="condizioni">Condizioni vere</div></div></body>';
     const result = inserisciPagineSchede(html, '<div class="page">ALLEGATO</div>');
     expect(result.indexOf("ALLEGATO")).toBeGreaterThan(result.indexOf("Leggi le"));
-    expect(result.indexOf("ALLEGATO")).toBeLessThan(result.indexOf('data-fv-section="condizioni"'));
+    expect(result.indexOf("ALLEGATO")).toBeGreaterThan(result.indexOf('data-fv-section="condizioni"'));
   });
 });

@@ -241,3 +241,29 @@ describe("la pagina «Composizione della fornitura»: tutte le righe e il totale
     expect(pagineDi(lunghe)).toBeGreaterThan(pagineDi(corte));
   });
 });
+
+describe("Listino nel PDF FV",()=>{
+  it.each([true,false])("conserva descrizione e metri senza duplicare la quantità, kit=%s",kit=>{
+    const d=dati();
+    const dettaglio="H1Z2Z2-K 1×6 mm² "+"Caratteristiche del cavo. ".repeat(110)+"Fine descrizione";
+    if(kit) d.bundle={nome:"Kit",voci:[{descrizione:"Cavo",dettaglio,quantita:40.25,unita:"ml"}]};
+    else d.componenti=[{categoria:"altro",descrizione:"Cavo — "+dettaglio,quantita:40.25,unita:"m"}];
+    const html=renderFvPdfHtml(d);
+    expect(html).toContain("H1Z2Z2-K");
+    expect(html).toContain("Fine descrizione");
+    expect(html.split('40,25<span class="forn-qta-u">m</span>')).toHaveLength(2);
+    expect(html.match(/class="forn-tot"/g)).toHaveLength(1);
+  });
+});
+
+it("distingue titolo, descrizione e metri del cavo nel kit FV", () => {
+  const html = renderFvPdfHtml(dati(d => {
+    d.bundle = { nome: "Kit FV", voci: [{
+      categoria: "Cablaggio", descrizione: "Cavo solare", dettaglio: "Posa in tubo & protezione", quantita: 70, unita: "m",
+    }] };
+  }));
+  expect(html).toContain('class="forn-cat">Cablaggio<');
+  expect(html).toContain('class="forn-t">Cavo solare<');
+  expect(html).toContain('class="forn-specs">Posa in tubo &amp; protezione<');
+  expect(html).toContain('70<span class="forn-qta-u">m<');
+});

@@ -12,7 +12,7 @@ function Monta(){const [value,setValue]=useState(piano);const patch=datiDalDiseg
 describe("Editor commerciale FV",()=>{
   it("confronta pose e allineamenti conservando quantità e potenza coerenti",()=>{
     render(<Monta/>);
-    fireEvent.click(screen.getByRole("button",{name:"Confronta pose e allineamenti"}));
+    fireEvent.click(screen.getByRole("button",{name:"Applica la posa più capiente"}));
     expect(screen.getByText(/Confronto pose:.*verticali.*orizzontali/)).toBeTruthy();
     expect(screen.getByLabelText("Quantità e potenza")).toHaveTextContent("16 / 7.2");
   });
@@ -53,7 +53,7 @@ it("le viste aggiuntive condividono bozza, sola lettura e annulla/ripeti dell’
     return <><output aria-label="Moduli della bozza">{patch.numero_pannelli_scelti}</output><FvDisegnoPreventivo value={value} onChange={onChange} modulo={modulo} potenzaModuloW={450} quantitaIniziale={16} modificabile contorniBloccati vistaIniziale="foto" visteAggiuntive={[{id:"foto",nome:"Foto sul tetto",contenuto:salva=><button onClick={()=>{const p=value.pannelli[0];const next=aggiornaOstacoloConPosa(value,{id:"camino",x:p.x,y:p.y,w:1,h:1});if(next)salva(next);}}>Segna ingombro di prova</button>} ]}/></>;
   }
   render(<MontaViste/>);
-  expect(screen.getByRole("button",{name:"Tetto e misure"})).toBeDisabled();
+  expect(screen.queryByRole("button",{name:"Tetto e misure"})).toBeNull();
   fireEvent.click(screen.getByRole("button",{name:"Segna ingombro di prova"}));
   expect(screen.getByRole("button",{name:"Annulla ultima modifica"})).not.toBeDisabled();
   fireEvent.click(screen.getByRole("button",{name:"Pianta delle falde"}));
@@ -159,4 +159,43 @@ it("conserva gli ostacoli quando cambia lo schema del tetto",()=>{
     fireEvent.click(screen.getByRole("button",{name:"Applica misure e ridisponi"}));
     expect(screen.getAllByRole("button",{name:/^Ostacolo /})).toHaveLength(1);
   } finally {vi.unstubAllGlobals();}
+});
+
+it("mostra l'angolo prima di applicarlo e permette di annullare la rotazione della falda",()=>{
+  function Gruppo(){
+    const [value,setValue]=useState(()=>{
+      const p=creaDisegnoTetto("singola",12,10,modulo);
+      return {...p,pannelli:[4,5.3].map(x=>({id:String(x),x,y:4,faldaId:p.falde[0].id,orizzontale:false}))};
+    });
+    return <FvDisegnoPreventivo value={value} onChange={setValue} modulo={modulo} potenzaModuloW={500} quantitaIniziale={2} modificabile/>;
+  }
+  render(<Gruppo/>);
+  const secondo=()=>screen.getByRole("button",{name:"Modulo 2"});
+  fireEvent.keyDown(screen.getByRole("button",{name:"Modulo 1"}),{key:"Enter"});
+  fireEvent.click(screen.getByRole("button",{name:"Falda · 2"}));
+  const posizione=secondo().getAttribute("transform");
+  fireEvent.click(screen.getByRole("button",{name:"Sposta gruppo verso destra"}));
+  expect(secondo().getAttribute("transform")).not.toEqual(posizione);
+  fireEvent.change(screen.getByLabelText("Regola angolo in pianta"),{target:{value:"-15"}});
+  expect(secondo().getAttribute("transform")).toContain("rotate(345 ");
+  fireEvent.click(screen.getByRole("button",{name:"Applica angolo"}));
+  expect(secondo().getAttribute("transform")).toContain("rotate(345 ");
+  fireEvent.click(screen.getByRole("button",{name:"Annulla ultima modifica"}));
+  expect(secondo().getAttribute("transform")).toContain("rotate(0 ");
+});
+it("non applica una proposta finché non viene scelta",()=>{
+  render(<Monta/>);
+  fireEvent.click(screen.getByRole("button",{name:"Anteprima delle pose"}));
+  fireEvent.click(screen.getByRole("button",{name:"Chiudi confronto"}));
+  expect(screen.getByLabelText("Quantità e potenza")).toHaveTextContent("16 / 7.2");
+});
+
+it("passa da colmo a centro basso e a tetto piano senza variare potenza",()=>{
+  render(<Monta/>);
+  fireEvent.click(screen.getByRole("button",{name:"Inclinazione"}));
+  fireEvent.click(screen.getByRole("button",{name:"Verso l’interno"}));
+  expect(screen.getByRole("button",{name:"Verso l’interno"})).toHaveAttribute("aria-pressed","true");
+  fireEvent.click(screen.getByRole("button",{name:"Piano"}));
+  expect(screen.getByLabelText("Pendenza schema 3D")).toHaveValue(0);
+  expect(screen.getByLabelText("Quantità e potenza")).toHaveTextContent("16 / 7.2");
 });

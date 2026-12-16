@@ -1,3 +1,6 @@
+import { PendenzaPosa } from "./tetto/PendenzaPosa";
+import { RotazionePosa } from "./tetto/RotazionePosa";
+import { angoloBordo } from "./tetto/geometriaRotazione";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useId, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Download, Grid2X2, Hand, Home, LayoutGrid, MousePointer2, PencilRuler, Plus, Redo2, RotateCw, Trash2, Undo2 } from "lucide-react";
@@ -23,10 +26,11 @@ export type FvDisegnoPreventivoProps = {
   nomeModulo?: string;
   consentiCapannone?: boolean;
   localita?: {lat:number;lng:number}|null;
-  riepilogoProposta?: (piano:DisegnoCommercialeFv)=>{kwp:number;totale:number|null};
+  riepilogoProposta?: (piano:DisegnoCommercialeFv)=>import("./tetto/valutaPose").StimaPosa;
   contorniBloccati?: boolean;
   visteAggiuntive?: Array<{ id: string; nome: string; secondaria?: boolean; contenuto: ReactNode | ((salva: (piano: DisegnoCommercialeFv) => void) => ReactNode) }>;
   vistaIniziale?: string;
+  apriMappa?: () => void;
 };
 type Drag = { tipo: "pannello"; id: string; start: PuntoFv; original: ModuloPosatoFv } | { tipo: "ostacolo"; id: string; start: PuntoFv; original: OstacoloFv } | { tipo: "vertice"; faldaId: string; indice: number };
 const num = (n: number, max = 2) => n.toLocaleString(intlCampo(), { maximumFractionDigits: max });
@@ -34,11 +38,11 @@ function ContenutoVista({contenuto,onChange}:{contenuto:NonNullable<FvDisegnoPre
   return <>{typeof contenuto === "function" ? contenuto(onChange) : contenuto}</>;
 }
 
-export function FvDisegnoPreventivo({ value, onChange, modulo, potenzaModuloW, quantitaIniziale, modificabile, nomeModulo, contorniBloccati=false, visteAggiuntive=[], vistaIniziale }: FvDisegnoPreventivoProps) {
+export function FvDisegnoPreventivo({ value, onChange, modulo, potenzaModuloW, quantitaIniziale, modificabile, nomeModulo, contorniBloccati=false, visteAggiuntive=[], vistaIniziale, apriMappa }: FvDisegnoPreventivoProps) {
   const tr = useT();
-  const [vistaExtra, setVistaExtra] = useState<string | null>(vistaIniziale ?? null);
+  const [vistaExtra, setVistaExtra] = useState<string | null>(vistaIniziale==="casa"?null:vistaIniziale ?? null);
   const vistaAggiuntiva = visteAggiuntive.find(v => v.id === vistaExtra);
-  const [vistaTetto, setVistaTetto] = useState(false);
+  const [vistaTetto, setVistaTetto] = useState(vistaIniziale==="casa");
   const [latoVista, setLatoVista] = useState(0);
   const [copertura, setCopertura] = useState<"antracite" | "tegole">("antracite");
   const [sezione, setSezione] = useState<"tetto" | "moduli">(value ? "moduli" : "tetto");
@@ -69,9 +73,12 @@ export function FvDisegnoPreventivo({ value, onChange, modulo, potenzaModuloW, q
   const idPrefix = useId().replace(/[^a-z0-9]/gi, "");
   const seriale = useRef(0);
   const id = () => idPrefix + "-" + (++seriale.current);
+  const [anteprimaAngolo,vediAngolo] = useState<{base:DisegnoCommercialeFv; id:string; piano:DisegnoCommercialeFv}|null>(null);
+  const [alternative,confronta] = useState<{base:DisegnoCommercialeFv; opzioni:{nome:string;piano:DisegnoCommercialeFv}[]}|null>(null);
   const piano = bozza ?? value;
   const salva = (next: DisegnoCommercialeFv) => {
     if (!modificabile) return;
+    vediAngolo(null); confronta(null);
     if (value) setUndo(h => [...h.slice(-29), value]);
     setRedo([]); setBozza(null); draftRef.current = null;
     onChange({ ...next, modulo });
@@ -87,7 +94,7 @@ export function FvDisegnoPreventivo({ value, onChange, modulo, potenzaModuloW, q
     setFaldaAttiva(faldaId);
     if (value) setRichiesti(value.pannelli.filter(p => !faldaId || p.faldaId === faldaId).length);
   };
-  const scegliTool = (t: Tool) => { setTool(t); setVistaExtra(null); setVistaTetto(false); setPunti([]); setNota(""); };
+  const scegliTool = (t: Tool) => { setSezione(t==="falda"?"tetto":"moduli"); setSelezionato(null); vediAngolo(null); confronta(null); setTool(t); setVistaExtra(null); setVistaTetto(false); setPunti([]); setNota(""); };
   const applicaOstacolo = (o: OstacoloFv) => {
     if (!value) return;
     const next = aggiornaOstacoloConPosa(value, o);
@@ -107,7 +114,7 @@ export function FvDisegnoPreventivo({ value, onChange, modulo, potenzaModuloW, q
     const richiesti = value?.pannelli.length ?? quantitaIniziale;
     setNota(nuovo.pannelli.length < richiesti ? tr("Nel nuovo tetto entrano {n} dei {richiesti} moduli. Controlla quantità e totale prima di confermare.", { n: nuovo.pannelli.length, richiesti }) : tr("Schema aggiornato. Misure e disposizione sono da confermare con sopralluogo."));
   };
-  if (!piano) return <section className="fv-roof-start"><Home size={28} /><h3>{tr("Disegna il tetto per il preventivo")}</h3>
+  if (!piano) return <section className="fv-roof-start">{apriMappa && <button type="button" onClick={apriMappa}>Pin e falde</button>}<Home size={28} /><h3>{tr("Disegna il tetto per il preventivo")}</h3>
     <p>{tr("Parti da uno schema, inserisci le misure e disponi i pannelli. Quantità e potenza seguono il disegno.")}</p>
     <button type="button" className="fv-roof-primary" disabled={!modificabile} onClick={() => preset()}>{tr("Crea il disegno del tetto")}</button></section>;
   const b = limitiDisegno(piano), margine = 1.2;
@@ -181,28 +188,47 @@ export function FvDisegnoPreventivo({ value, onChange, modulo, potenzaModuloW, q
     salva({ ...piano, pannelli: piano.pannelli.map(v => v.id === p.id ? p : v) }); setNota("");
   };
   const elimina = () => { salva({ ...piano, pannelli: piano.pannelli.filter(p => p.id !== selezionato), ostacoli: piano.ostacoli.filter(o => o.id !== selezionato) }); setSelezionato(null); setNota(tr("Elemento rimosso dalla disposizione.")); };
-  const bad = new Set(pannelliDaRivedere(piano));
+  const anteprima = anteprimaAngolo?.base===piano && anteprimaAngolo.id===selezionato && !vistaTetto && !vistaExtra && tool==="seleziona" ? anteprimaAngolo.piano : piano;
+  const bad = new Set(pannelliDaRivedere(anteprima));
+  const scegliPasso = (s:Tool) => {
+    setVistaTetto(false); setVistaExtra(null); setSelezionato(null); vediAngolo(null); confronta(null);
+    setSezione(s==="falda"?"tetto":"moduli"); setTool(s); setNota("");
+  };
   const scarica = () => {
     const url = URL.createObjectURL(new Blob([vistaTetto ? svgVistaTetto(piano, latoVista, piano.mappa ? undefined : copertura) : svgDisegnoCommerciale(piano)], { type: "image/svg+xml" }));
     const a = document.createElement("a"); a.href = url; a.download = "disposizione-pannelli.svg"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   return <section className={"fv-roof-editor" + (vistaTetto ? " fv-roof-render-mode" : "")} aria-label={tr("Disegno commerciale del tetto")}>
-    <header className="fv-roof-heading"><div><h3>{tr("Disposizione dei pannelli")}</h3><p>{tr("Imposta le falde e posiziona i moduli del pannello selezionato.")}</p></div>
-      <div className="fv-roof-heading-actions"><div className="fv-roof-view-switch" role="group" aria-label={tr("Vista del tetto")}><button type="button" aria-pressed={!vistaTetto && !vistaExtra} onClick={() => {setVistaTetto(false);setVistaExtra(null);}}>{contorniBloccati ? tr("Pianta delle falde") : tr("Pianta e posa")}</button>{(!contorniBloccati || !!piano.mappa) && <button type="button" aria-pressed={vistaTetto} onClick={() => {setVistaTetto(true);setVistaExtra(null);}}>{tr("Vista della casa")}</button>}{visteAggiuntive.filter(v => !v.secondaria).map(v => <button key={v.id} type="button" aria-pressed={vistaExtra === v.id} onClick={() => {setVistaTetto(false);setVistaExtra(v.id);}}>{v.nome}</button>)}{visteAggiuntive.some(v => v.secondaria) && <details className="fv-roof-more-views"><summary>{tr("Altri strumenti")}</summary><div>{visteAggiuntive.filter(v => v.secondaria).map(v => <button key={v.id} type="button" aria-pressed={vistaExtra === v.id} onClick={() => {setVistaTetto(false);setVistaExtra(v.id);}}>{v.nome}</button>)}</div></details>}</div><button type="button" onClick={scarica} title={tr("Scarica il disegno in SVG")}><Download size={16} /> {tr("Scarica tavola")}</button></div></header>
+    <header className="fv-roof-heading"><div><h3>{tr("Disposizione dei pannelli")}</h3><p>{tr("Seleziona un pannello per spostarlo o ruotarlo. Conferma la disposizione per usarla nel preventivo.")}</p></div>
+      <div className="fv-roof-heading-actions"><div className="fv-roof-view-switch" role="group" aria-label={tr("Vista del tetto")}><button type="button" aria-pressed={!vistaTetto && !vistaExtra} onClick={() => {setVistaTetto(false);setVistaExtra(null);}}>{contorniBloccati ? tr("Pianta delle falde") : tr("Pianta e posa")}</button>{apriMappa && <button type="button" onClick={apriMappa}>Pin e falde</button>}{(!contorniBloccati || !!piano.mappa) && <button type="button" aria-pressed={vistaTetto} onClick={() => {setVistaTetto(true);setVistaExtra(null);}}>{tr("Vista della casa")}</button>}{visteAggiuntive.filter(v => !v.secondaria).map(v => <button key={v.id} type="button" aria-pressed={vistaExtra === v.id} onClick={() => {setVistaTetto(false);setVistaExtra(v.id);}}>{v.nome}</button>)}{visteAggiuntive.some(v => v.secondaria) && <details className="fv-roof-more-views"><summary>{tr("Altri strumenti")}</summary><div>{visteAggiuntive.filter(v => v.secondaria).map(v => <button key={v.id} type="button" aria-pressed={vistaExtra === v.id} onClick={() => {setVistaTetto(false);setVistaExtra(v.id);}}>{v.nome}</button>)}</div></details>}</div><div className="fv-pose-actions">
+        <span role="status" className={piano.pannelli.length===quantitaIniziale?"text-emerald-800":"text-amber-800"}>
+          {piano.pannelli.length} / {quantitaIniziale} pannelli
+        </span>
+        <button type="button" onClick={scarica} title={tr("Scarica il disegno in SVG")}><Download size={16} /> {tr("Scarica tavola")}</button></div></div></header>
     <div className="fv-roof-body"><aside className="fv-roof-controls">
-      <div className="fv-roof-sections" role="group" aria-label={tr("Comandi del disegno")}><button type="button" disabled={contorniBloccati} aria-pressed={sezione === "tetto"} onClick={() => setSezione("tetto")}>{tr("Tetto e misure")}</button><button type="button" aria-pressed={sezione === "moduli"} onClick={() => setSezione("moduli")}>{tr("Pannelli e posa")}</button></div>
-      <div className="fv-roof-control-section" hidden={sezione !== "tetto"}><h4>01 <span>{tr("Forma del tetto")}</span></h4><div className="fv-roof-presets">{([
+      {!contorniBloccati && <div className="fv-roof-sections" role="group" aria-label={tr("Comandi del disegno")}>
+        <button type="button" aria-pressed={sezione==="tetto"} onClick={()=>scegliPasso("falda")}>{tr("Tetto e misure")}</button>
+        <button type="button" aria-pressed={sezione==="moduli"} onClick={()=>scegliPasso("seleziona")}>{tr("Pannelli e posa")}</button>
+      </div>}
+      {!piano.mappa && !piano.rilievo && !piano.industriale && <button className="fv-slope-action" type="button" aria-pressed={vistaExtra==="3d"||vistaTetto} onClick={()=>{
+        const ha3d=visteAggiuntive.some(v=>v.id==="3d");
+        setVistaExtra(ha3d?"3d":null);setVistaTetto(!ha3d);vediAngolo(null);confronta(null);
+      }}>Inclinazione</button>}
+      <div className="fv-roof-control-section" hidden={sezione !== "tetto"}><h4><span>{tr("Forma del tetto")}</span></h4><div className="fv-roof-presets">{([
         ["due_falde", "Due falde"], ["singola", "Falda singola"], ["elle", "Tetto a L"],
       ] as const).map(([key, label]) => <button type="button" key={key} disabled={!modificabile} aria-pressed={tipoTetto === key} onClick={() => preset(key)}><Home size={20} /><span>{tr(label)}</span></button>)}</div>
         <div className="fv-roof-measures"><label>{tr("Larghezza")} <span>m</span><input aria-label={tr("Larghezza del tetto")} type="number" min={3} max={100} step={0.5} disabled={!modificabile} value={larghezza} onChange={e => setLarghezza(Number(e.target.value))} /></label><label>{tr("Profondità")} <span>m</span><input aria-label={tr("Profondità del tetto")} type="number" min={3} max={100} step={0.5} disabled={!modificabile} value={altezza} onChange={e => setAltezza(Number(e.target.value))} /></label></div>
         <button className="fv-roof-text-button" type="button" disabled={!modificabile || !(larghezza >= 3 && larghezza <= 100 && altezza >= 3 && altezza <= 100)} onClick={() => preset()}>{tr("Applica misure e ridisponi")}</button>
         <p className="fv-roof-hint">{tr("Misure dello schema in pianta. Usa il rilievo per rappresentare il tetto del cliente.")}</p>
       </div>
-      <div className="fv-roof-control-section" hidden={sezione !== "moduli"}><h4>02 <span>{tr("Disposizione")}</span></h4>
+      <div className="fv-roof-control-section" hidden={sezione !== "moduli"}><h4><span>{tr("Disposizione")}</span></h4>
         <label className="fv-roof-label">{tr("Falde da riempire")}<UniformSelect aria-label={tr("Falde da riempire")} disabled={!modificabile} value={faldaAttiva} onChange={e => scegliFalda(e.target.value)}><option value="">{tr("Tutte le falde")}</option>{piano.falde.map(f => <option key={f.id} value={f.id}>{f.nome}</option>)}</UniformSelect></label>
         <div className="fv-roof-orient">{[[false, "Verticale"], [true, "Orizzontale"]].map(([key, label]) => <button type="button" key={String(label)} disabled={!modificabile} aria-pressed={orient === key} onClick={() => setOrient(key as boolean)}>{key ? <LayoutGrid size={15} /> : <Grid2X2 size={15} />}{tr(String(label))}</button>)}</div>
-        <label className="fv-roof-label">{tr("Rotazione nuovi pannelli (°)")}<input aria-label={tr("Rotazione nuovi pannelli in pianta")} type="number" min={0} max={359} step={1} value={rotazioneNuovi} disabled={!modificabile || (!!piano.industriale && piano.industriale.posa !== "aderente")} onChange={e => { const n=Number(e.target.value);if(Number.isFinite(n)&&n>=0&&n<360)setRotazioneNuovi(n); }}/></label>
-        <label className="fv-roof-label">{faldaAttiva ? tr("Moduli nella falda selezionata") : tr("Moduli totali da disporre")}<input aria-label={tr("Moduli da disporre")} type="number" min={0} max={limiteModuliDisegno(piano)} step={1} disabled={!modificabile} value={richiesti} onChange={e => setRichiesti(Number(e.target.value))} /></label>
+        <div className="fv-pose-inputs">
+        <label className="fv-roof-label">{faldaAttiva ? tr("In falda") : tr("Moduli")}<input aria-label={tr("Moduli da disporre")} type="number" min={0} max={limiteModuliDisegno(piano)} step={1} disabled={!modificabile} value={richiesti} onChange={e => setRichiesti(Number(e.target.value))} /></label>
+        <label className="fv-roof-label">{tr("Angolo (°)")}<input aria-label={tr("Rotazione nuovi pannelli in pianta")} type="number" min={0} max={359} step={1} value={rotazioneNuovi} disabled={!modificabile || (!!piano.industriale && piano.industriale.posa !== "aderente")} onChange={e => { const n=Number(e.target.value);if(Number.isFinite(n)&&n>=0&&n<360)setRotazioneNuovi(n); }}/></label>
+        <label className="fv-roof-label">{tr("Bordo (m)")}<input aria-label={tr("Distanza dal bordo")} type="number" min={0} max={2} step={0.05} value={piano.distanzaBordo} disabled={!modificabile} onChange={e => { const n = Number(e.target.value); if (Number.isFinite(n) && n >= 0 && n <= 2) salva({ ...piano, distanzaBordo: n }); }} /></label>
+        </div>
         <button type="button" className="fv-roof-primary" disabled={!modificabile || !Number.isSafeInteger(richiesti) || richiesti < 0 || richiesti > limiteModuliDisegno(piano)} onClick={() => {
           const next = disponiModuliAutomaticamente(piano, richiesti, orient, faldaAttiva || undefined, rotazioneNuovi); salva(next); setSelezionato(null);
           const posati = next.pannelli.filter(p => !faldaAttiva || p.faldaId === faldaAttiva).length;
@@ -222,21 +248,37 @@ export function FvDisegnoPreventivo({ value, onChange, modulo, potenzaModuloW, q
           setNota(faldaAttiva
             ? tr("Confronto pose: {verticali} verticali / {orizzontali} orizzontali. Applicata la proposta con {moduli} moduli; altre falde conservate. Capacità indicativa, da verificare sul tetto.", { verticali: conta(verticale), orizzontali: conta(orizzontale), moduli: conta(migliore) })
             : tr("Confronto pose: {verticali} verticali / {orizzontali} orizzontali. Applicata la proposta con {moduli} moduli. Capacità indicativa, da verificare sul tetto.", { verticali: conta(verticale), orizzontali: conta(orizzontale), moduli: conta(migliore) }));
-        }}>{tr("Confronta pose e allineamenti")}</button>
-        <label className="fv-roof-label">{tr("Distanza dal bordo")} <span>m</span><input aria-label={tr("Distanza dal bordo")} type="number" min={0} max={2} step={0.05} value={piano.distanzaBordo} disabled={!modificabile} onChange={e => { const n = Number(e.target.value); if (Number.isFinite(n) && n >= 0 && n <= 2) salva({ ...piano, distanzaBordo: n }); }} /></label>
+        }}>{tr("Applica la posa più capiente")}</button>
+        <button type="button" disabled={!modificabile || !Number.isSafeInteger(richiesti) || richiesti<1 || richiesti>limiteModuliDisegno(piano)} onClick={()=>{
+          const falda=piano.falde.find(f=>f.id===faldaAttiva) ?? piano.falde[0];
+          const gradi=rotazioneNuovi || (falda ? angoloBordo(falda) : 0) || 15;
+          const opzioni=[false,true].map(o=>({nome:o?"Orizzontale":"Verticale",piano:disponiModuliOttimizzati(piano,richiesti,o,faldaAttiva||undefined,0)}));
+          if(gradi && !piano.industriale) opzioni.push({nome:"Obliqua "+gradi+"°",piano:disponiModuliAutomaticamente(piano,richiesti,orient,faldaAttiva||undefined,gradi)});
+          scegliPasso("seleziona"); confronta({base:piano,opzioni});
+        }}>Anteprima delle pose</button>
       </div>
-      <div className="fv-roof-module"><div className="fv-roof-mini-panel" /><div><strong>{nomeModulo || tr("Modulo selezionato")}</strong><span>{potenzaModuloW>0?tr("{potenzaModuloW} Wp", { potenzaModuloW: String(num(potenzaModuloW,0) ?? "") }):tr("Potenza da definire")} · {num(modulo.corto)} × {num(modulo.lungo)} m</span><small>{modulo.stimato ? tr("Misure indicative: completa la scheda del pannello.") : tr("Dimensioni dalla scheda del pannello.")}</small></div></div>
+      <div className="fv-roof-module"><div className="fv-roof-mini-panel" /><div><strong>{nomeModulo || tr("Modulo selezionato")}</strong><span>{potenzaModuloW>0?tr("{potenzaModuloW} Wp", { potenzaModuloW: String(num(potenzaModuloW,0) ?? "") }):tr("Potenza da definire")} · {num(modulo.corto)} × {num(modulo.lungo)} m</span><small>{modulo.stimato || !(potenzaModuloW>0) ? tr("Misure indicative: completa la scheda del pannello.") : tr("Dimensioni dalla scheda del pannello.")}</small></div></div>
     </aside><div className="fv-roof-workspace">{vistaTetto ? <div className="fv-roof-toolbar"><span className="fv-roof-hint">{piano.mappa ? tr("Casa ricostruita dalle falde tracciate sulla mappa") : tr("Pannelli full black · resa illustrativa")}</span><div className="fv-roof-tools">{!piano.mappa && <UniformSelect aria-label={tr("Copertura della vista illustrativa")} value={copertura} onChange={e => setCopertura(e.target.value as "antracite" | "tegole")}><option value="antracite">{tr("Tetto antracite")}</option><option value="tegole">{tr("Tetto in tegole")}</option></UniformSelect>}<button type="button" onClick={() => setLatoVista(v => (v + 1) % 4)}><RotateCw size={16} /> {tr("Ruota vista")}</button></div></div> : <div className="fv-roof-toolbar"><div className="fv-roof-tools">{([
       ["seleziona", "Seleziona e sposta", MousePointer2], ["pannello", "Aggiungi pannello", Plus], ["falda", "Disegna una falda", PencilRuler], ["ostacolo", "Aggiungi ostacolo", Home],
     ] as const).map(([t, label, Icon]) => <button key={t} type="button" hidden={contorniBloccati && t === "falda"} title={tr(label)} aria-label={tr(label)} aria-pressed={tool === t} disabled={!modificabile||(t==="pannello"&&!!piano.industriale&&piano.industriale.posa!=="aderente")} onClick={() => scegliTool(t)}><Icon size={17} /><span>{t === "seleziona" ? tr("Seleziona") : t === "pannello" ? tr("Pannello") : t === "falda" ? tr("Falda") : tr("Ostacolo")}</span></button>)}</div>
       <div className="fv-roof-tools"><button type="button" aria-label={tr("Annulla ultima modifica")} title={tr("Annulla")} disabled={!modificabile || !undo.length} onClick={() => { const prev = undo[undo.length - 1]; setUndo(h => h.slice(0, -1)); if (value) setRedo(h => [...h, value]); ripristina(prev); }}><Undo2 size={17} /></button><button type="button" aria-label={tr("Ripeti modifica")} title={tr("Ripeti")} disabled={!modificabile || !redo.length} onClick={() => { const next = redo[redo.length - 1]; setRedo(h => h.slice(0, -1)); if (value) setUndo(h => [...h, value]); ripristina(next); }}><Redo2 size={17} /></button></div></div>}
+      {(vistaTetto || vistaExtra==="3d") && <PendenzaPosa piano={piano} salva={salva} modificabile={modificabile}/>}
+      {alternative?.base===piano && modificabile && <div className="fv-angle"><div><strong>Scegli una posa</strong>
+        <button type="button" className="ml-auto" onClick={()=>confronta(null)}>Chiudi confronto</button></div>
+        <div>{alternative.opzioni.map(o=><button type="button" key={o.nome} className="min-w-28 flex-1" disabled={!o.piano.pannelli.length || !!pannelliDaRivedere(o.piano).length}
+          onClick={()=>{salva(o.piano);setTool("seleziona");setSelezionato(null);setNota("Posa applicata. Controlla la quantità prima di confermare.");}}>
+          <span className="block h-20 [&_svg]:h-full [&_svg]:w-full" dangerouslySetInnerHTML={{__html:svgDisegnoCommerciale(o.piano)}}/>
+          {o.nome} · {o.piano.pannelli.length} moduli</button>)}</div></div>}
+      {pSel && !pSel.supporto && modificabile && !vistaTetto && !vistaExtra && tool==="seleziona" &&
+        <RotazionePosa key={[pSel.id,pSel.faldaId,pSel.rotazione,pSel.orizzontale].join(":")} piano={piano} modulo={pSel}
+          mostra={v=>vediAngolo(v?{base:piano,id:pSel.id,piano:v}:null)} salva={salva}/>}
       {vistaAggiuntiva ? <div className="fv-roof-extra"><ContenutoVista contenuto={vistaAggiuntiva.contenuto} onChange={salva}/></div> : vistaTetto ? <div className="fv-roof-render" dangerouslySetInnerHTML={{ __html: svgVistaTetto(piano, latoVista, piano.mappa ? undefined : copertura) }} /> : <div className="fv-roof-canvas"><svg ref={svg} viewBox={[view.x, view.y, view.w, view.h].join(" ")} role="group" aria-label={tr("Pianta del tetto con disposizione dei pannelli")} onPointerDown={aggiungi} onPointerMove={muovi} onPointerUp={rilascia} onPointerCancel={() => { drag.current = null; draftRef.current = null; setBozza(null); }} style={{ touchAction: "none", cursor: tool === "seleziona" ? "default" : "crosshair" }}>
         <defs><pattern id={idPrefix + "grid"} width={1} height={1} patternUnits="userSpaceOnUse"><path d="M 1 0 L 0 0 0 1" fill="none" stroke="#dce5eb" strokeWidth=".015" /><circle cx={0} cy={0} r={0.025} fill="#c4d1dc" /></pattern><linearGradient id={idPrefix + "panel"} x2="1" y2="1"><stop stopColor="#303a40" /><stop offset=".45" stopColor="#171e23" /><stop offset="1" stopColor="#0d1317" /></linearGradient></defs>
         <rect x={view.x} y={view.y} width={view.w} height={view.h} fill={"url(#" + idPrefix + "grid)"} />
         {piano.falde.map((f, i) => <g key={f.id}><polygon points={f.punti.map(p => p.x + "," + p.y).join(" ")} fill={i % 2 ? "#dce3e7" : "#eaf0f2"} stroke={faldaAttiva === f.id ? "#ea7a21" : "#8a9ba6"} strokeWidth=".045" strokeLinejoin="round" /><text x={f.punti.reduce((n, p) => n + p.x, 0) / f.punti.length} y={Math.min(...f.punti.map(p => p.y)) + 0.22} fontSize=".15" fill="#64748b" textAnchor="middle">{f.nome.toUpperCase()}</text>
           {tool === "falda" && f.punti.map((p, j) => <circle key={j} cx={p.x} cy={p.y} r={0.09} fill="white" stroke="#e57a20" strokeWidth=".035" aria-label={"Vertice " + (j + 1) + " " + f.nome} onPointerDown={e => { if (!modificabile) return; cattura(e); drag.current = { tipo: "vertice", faldaId: f.id, indice: j }; }} />)}</g>)}
         {piano.ostacoli.map(o => <g key={o.id} role="button" tabIndex={0} aria-label={"Ostacolo " + o.id} onPointerDown={e => { if (tool !== "seleziona") return; e.stopPropagation(); setSelezionato(o.id); if (modificabile) { cattura(e); drag.current = { tipo: "ostacolo", id: o.id, start: snap(punto(e)), original: o }; } }} onKeyDown={e => { if (e.key === "Enter") setSelezionato(o.id); if (modificabile && e.key === "Delete") { salva({ ...piano, ostacoli: piano.ostacoli.filter(v => v.id !== o.id) }); } }}><rect x={o.x} y={o.y} width={o.w} height={o.h} rx=".04" fill="#d9af82" stroke={selezionato === o.id ? "#e57a20" : "#9d7953"} strokeWidth=".05" /><path d={"M" + o.x + " " + o.y + "l" + o.w + " " + o.h + " M" + (o.x + o.w) + " " + o.y + "l" + (-o.w) + " " + o.h} stroke="#9d7953" strokeWidth=".025" /></g>)}
-        {piano.pannelli.map((p, i) => { const r = ingombroModulo(p, modulo); return <g key={p.id} transform={`rotate(${p.rotazione ?? 0} ${r.x+r.w/2} ${r.y+r.h/2})`} role="button" tabIndex={0} aria-label={"Modulo " + (i + 1)} onPointerDown={e => { if (tool !== "seleziona") return; e.stopPropagation(); setSelezionato(p.id); if (!modificabile || tool !== "seleziona") return; cattura(e); drag.current = { tipo: "pannello", id: p.id, start: snap(punto(e)), original: p }; }} onKeyDown={e => { if (e.key === "Enter" || e.key === " "){e.preventDefault();setSelezionato(p.id);} if (!modificabile) return; if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); salva({ ...piano, pannelli: piano.pannelli.filter(v => v.id !== p.id) }); } }} style={{ cursor: modificabile ? "grab" : "default" }}>
+        {anteprima.pannelli.map((p, i) => { const r = ingombroModulo(p, modulo); return <g key={p.id} transform={`rotate(${p.rotazione ?? 0} ${r.x+r.w/2} ${r.y+r.h/2})`} role="button" tabIndex={0} aria-label={"Modulo " + (i + 1)} onPointerDown={e => { if (tool !== "seleziona") return; e.stopPropagation(); setSelezionato(p.id); if (!modificabile || tool !== "seleziona") return; cattura(e); drag.current = { tipo: "pannello", id: p.id, start: snap(punto(e)), original: p }; }} onKeyDown={e => { if (e.key === "Enter" || e.key === " "){e.preventDefault();setSelezionato(p.id);} if (!modificabile) return; if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); salva({ ...piano, pannelli: piano.pannelli.filter(v => v.id !== p.id) }); } }} style={{ cursor: modificabile ? "grab" : "default" }}>
           <rect x={r.x + .04} y={r.y + .04} width={r.w} height={r.h} rx=".04" fill="#6b7d8a" opacity=".22" /><rect x={r.x} y={r.y} width={r.w} height={r.h} rx=".035" fill={bad.has(p.id) ? "#b44242" : "url(#" + idPrefix + "panel)"} stroke={selezionato === p.id ? "#f98b36" : "#566168"} strokeWidth={selezionato === p.id ? .06 : .026} />
           <path d={"M" + (r.x + r.w / 2) + " " + r.y + "v" + r.h + " M" + r.x + " " + (r.y + r.h / 3) + "h" + r.w + " M" + r.x + " " + (r.y + 2 * r.h / 3) + "h" + r.w} fill="none" stroke="#7e8b90" strokeOpacity=".3" strokeWidth=".009" /><text x={r.x + r.w / 2} y={r.y + r.h / 2 + .06} textAnchor="middle" fill="#c5cfd2" fontSize=".14" pointerEvents="none">{i + 1}</text></g>; })}
         {punti.length > 0 && <g><polyline points={punti.map(p => p.x + "," + p.y).join(" ")} fill="rgba(249,115,22,.08)" stroke="#f07829" strokeWidth=".05" strokeDasharray=".12 .08" />{punti.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r=".07" fill="#f07829" />)}</g>}

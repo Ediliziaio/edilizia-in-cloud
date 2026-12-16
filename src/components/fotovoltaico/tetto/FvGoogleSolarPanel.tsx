@@ -1,3 +1,4 @@
+import {FvImpronta} from "./FvImpronta";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type {
@@ -21,6 +22,7 @@ type Analisi = {
   jpeg: string;
   dsm: RasterSolarFv;
   mask: RasterSolarFv;
+  rgb: Pick<RasterSolarFv,"w"|"h"|"gps">;
 };
 export function FvGoogleSolarPanel({
   progettoId,
@@ -123,6 +125,7 @@ export function FvGoogleSolarPanel({
         jpeg: jpegSolarFv(r),
         dsm: d,
         mask: m,
+        rgb:{w:r.w,h:r.h,gps:r.gps},
       });
       setMisure(null);
     } catch (e) {
@@ -205,11 +208,12 @@ export function FvGoogleSolarPanel({
       )}
       {attuale && (
         <>
-          <img
+          <div className="relative"><img
             src={attuale.jpeg}
             alt={t("Anteprima della foto Google Solar del tetto")}
             className="w-full rounded-lg"
           />
+          <FvImpronta key={attuale.chiave} mask={attuale.mask} rgb={attuale.rgb} posizione={posizione}/></div>
           <p className="text-xs" translate="no">
             Google Maps · Source: Includes solar data from Google
           </p>

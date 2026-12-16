@@ -77,7 +77,7 @@ vi.mock("@/lib/fotovoltaico/queries", async () => {
     useProfiliAutoconsumo: () => lista,
     useArticoliFv,
     useComponentiProgetto: () => ({ data: stato.componenti, isLoading: false }),
-    useListinoPerFv: () => lista,
+    useListinoPerFv: (q:string) => q === "Cavo" ? {data:[{id:"cavo1",nome:"Cavo solare",unita:"m",prezzo:3,testoPdf:"Posa in tubo"}]} : lista,
     useUpsertComponenti: () => ({...mutazione,mutateAsync:legacyRows}),
     useUpsertManodopera: () => ({...mutazione,mutateAsync:legacyRows}),
     useUpsertServizi: () => ({...mutazione,mutateAsync:legacyRows}),
@@ -223,6 +223,7 @@ describe('Demo 2: conversational FV transfer and atomic native save',()=>{
   });
   it('keeps the version belonging to the loaded editor, not a newer background project snapshot',async()=>{
     prepare();await screen.findByRole('button',{name:'Apri Silvio AI · configura l’impianto'});
+    fireEvent.click(await screen.findByRole('button',{name:'4. Prezzo e IVA'}));
     stato.progetto={...stato.progetto,updated_at:'2026-10-25T08:00:00Z'};
     fireEvent.change(screen.getByRole('textbox',{name:'Prezzo a corpo (imponibile, IVA esclusa)'}),{target:{value:'9000'}});
     fireEvent.click(screen.getByRole('button',{name:'Salva e chiudi'}));await waitFor(()=>expect(atomicSave).toHaveBeenCalledTimes(1));
@@ -377,6 +378,7 @@ describe("Fase 5: la potenza dell'impianto alla riapertura del progetto", () => 
     stato.progetto = riga({ layout_overlay: layout, numero_pannelli_scelti: 0, potenza_kwp: 0 });
     apriAllaFase(5, { layout_overlay: layout, pannello_id: "pan-1" });
     monta();
+    fireEvent.click(await screen.findByRole("button",{name:"3. Posa sul tetto"}));
     fireEvent.click(await screen.findByRole("button", { name: "Modifica disposizione pannelli" }));
     expect(await screen.findByText("450 Wp · 1,13 × 2,28 m")).toBeInTheDocument();
     expect(screen.getByText("Dimensioni dalla scheda del pannello.")).toBeInTheDocument();
@@ -523,4 +525,34 @@ describe("Fase 6: se il calcolo del server risponde con un errore si legge il me
     monta();
     expect(await screen.findByText("Il server non risponde: controlla la connessione e riprova.")).toBeTruthy();
   });
+});
+
+it("Fase 5 · usa il testo PDF del listino e impedisce un doppio inserimento", async () => {
+  progettoCon12ModuliDa450();
+  apriAllaFase(5, {pannello_id:"pan-1"});
+  monta();
+  fireEvent.click(await screen.findByRole("button", {name:/2. Prodotti/}));
+  fireEvent.click(await screen.findByRole("button", {name:"Cavo"}));
+  fireEvent.click(await screen.findByRole("button", {name:"Aggiungi Cavo solare"}));
+  expect(await screen.findByLabelText("Descrizione del prodotto nel PDF")).toHaveValue("Cavo solare — Posa in tubo");
+  fireEvent.click(screen.getByRole("button", {name:"Cavo"}));
+  expect(await screen.findByRole("button", {name:"Già aggiunto Cavo solare"})).toBeDisabled();
+  fireEvent.keyDown(screen.getByLabelText("Cerca nel listino"),{key:"Escape"});
+  expect(screen.queryByRole("button", {name:"Già aggiunto Cavo solare"})).toBeNull();
+});
+
+it("Fase 5 · conferma la posa del kit e permette di escluderla", async () => {
+  const {disponiModuliAutomaticamente} = await import("../../../supabase/functions/_shared/fvDisegnoCommerciale");
+  const layout = disponiModuliAutomaticamente(creaDisegnoTetto("singola",12,10),12);
+  const kit={kit_bundle_id:"kit1",kit_prezzo:8182,kit_nome:"Kit 1050",layout_overlay:layout,numero_pannelli_scelti:12,potenza_kwp:6};
+  stato.progetto=riga(kit);
+  apriAllaFase(5,kit);
+  monta();
+  fireEvent.click(await screen.findByRole("button",{name:/3. Posa sul tetto/}));
+  fireEvent.click(await screen.findByRole("button",{name:"Modifica disposizione pannelli"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Centra e compatta"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Conferma posa del kit per il PDF"}));
+  expect(await screen.findByText(/Posa confermata · 12/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"Escludi il disegno dal PDF"}));
+  expect(screen.queryByText(/Posa confermata · 12/)).toBeNull();
 });

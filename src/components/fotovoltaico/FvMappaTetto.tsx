@@ -1,3 +1,5 @@
+import { useSatelliteFv } from "./tetto/useSatelliteFv";
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { FvFotoSolar } from "./tetto/FvFotoSolar";
 import { FvGoogleSolarPanel } from "./tetto/FvGoogleSolarPanel";
 import { FvVerificaMisure } from "./tetto/FvVerificaMisure";
@@ -53,6 +55,7 @@ type Props = {
   piano: DisegnoCommercialeFv | null;
   modificabile: boolean;
   onPosizione: (r: RiferimentoTettoFv) => void;
+  onConferma?: (p: DisegnoCommercialeFv) => void;
   onChange: (p: DisegnoCommercialeFv) => void;
 };
 const num = (x: number) =>
@@ -65,6 +68,14 @@ const entroLimiti = (ps: PuntoFv[]) =>
     Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) <= 400 &&
     Math.abs(p.y) <= 400
   );
+function SatelliteStatico({centro,zoom}:{centro:PosizioneMappaFv;zoom:number}){
+  const foto=useSatelliteFv(centro,zoom);
+  return foto.url ? <img alt="Google Maps · Satellite statico" draggable={false} src={foto.url}
+    className="pointer-events-none absolute left-1/2 top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2"
+    style={{width:640,height:440}}/> :
+    <span role="status" className="absolute left-2 top-2 text-xs">{foto.errore || "Caricamento satellite…"}</span>;
+}
+
 export function FvMappaTetto(
   {
     ricerca,
@@ -73,7 +84,7 @@ export function FvMappaTetto(
     riferimento,
     piano,
     modificabile,
-    onPosizione,
+    onConferma, onPosizione,
     onChange,
   }: Props,
 ) {
@@ -283,7 +294,9 @@ export function FvMappaTetto(
         ? { ...piano, mappa: { ...piano.mappa, ...mappa } }
         : aggiornaPianoDaMappaFv(mappa, piano);
       // Conserva la posa delle falde che non hanno cambiato geometria.
-      onChange({ ...next, distanzaBordo: bordo, confermaMisure: piano?.confermaMisure });
+      const confermato = { ...next, distanzaBordo: bordo, confermaMisure: piano?.confermaMisure };
+      onChange(confermato);
+      onConferma?.(confermato);
       setErrore("");
     } catch (e) {
       setErrore(
@@ -461,8 +474,10 @@ export function FvMappaTetto(
               </p>
             )}
             <div
-              className="fv-mappa-canvas rounded-xl border bg-slate-100"
+              className="fv-mappa-canvas rounded-xl border bg-slate-100" style={satellite.errore&&!fotoSolar?{maxWidth:640,maxHeight:440,marginInline:"auto"}:undefined}
             >
+              {satellite.errore && !fotoSolar && <SatelliteStatico key={tentativoMappa} centro={centro} zoom={zoom}/>}
+              <div style={{visibility:satellite.errore?"hidden":"visible"}} className="absolute inset-0">
               <MappaGoogleFv
                 key={tentativoMappa}
                 centro={centro}
@@ -485,6 +500,7 @@ export function FvMappaTetto(
                   aggiornaZoom(z);
                 }}
               />
+              </div>
               <FvFotoSolar foto={fotoSolar} centro={centro} zoom={zoom} w={dimensioni.w} h={dimensioni.h}/>
               <svg
                 ref={svg}
@@ -493,7 +509,7 @@ export function FvMappaTetto(
                 style={{
                   display: "block",
                   background: "transparent",
-                  clipPath: satellite.pronto ? "inset(0 0 28px 0)" : undefined,
+                  clipPath: satellite.pronto || satellite.errore ? "inset(0 0 28px 0)" : undefined,
                   pointerEvents: satellite.pronto && tool === "sposta"
                     ? "none"
                     : "auto",
@@ -881,7 +897,7 @@ export function FvMappaTetto(
                       onClick={salva}
                       aria-label={mantieniPannelli ? tr("Conferma falde e mantieni i pannelli") : tr("Usa falde e prepara nuova disposizione")}
                     >
-                      {tr("Conferma falde")}
+                      {onConferma ? tr("Conferma falde e disponi i pannelli") : tr("Conferma falde")}
                     </Button>
                     <p className="text-xs text-slate-600">
                       {contorniInvariati ? tr("Falde confermate") : tr("Falde da confermare")}
@@ -1007,7 +1023,7 @@ export function FvMappaTetto(
               {falde.length > 0 && (
                 <>
                   <label className="block text-sm">
-                    {tr("Falda da verificare")}<select
+                    {tr("Falda da verificare")}<UniformSelect
                       aria-label={tr("Falda sulla mappa")}
                       className="ml-2 rounded border p-2"
                       value={attiva}
@@ -1019,7 +1035,7 @@ export function FvMappaTetto(
                       {falde.map((f) => (
                         <option key={f.id} value={f.id}>{f.nome}</option>
                       ))}
-                    </select>
+                    </UniformSelect>
                   </label>
                   {selezionata && (
                     <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-orange-50 p-3">
@@ -1031,7 +1047,7 @@ export function FvMappaTetto(
                       </span>
                       <label className="text-sm">
                         {tr("Pendenza")}{" "}
-                        <select
+                        <UniformSelect
                           aria-label={tr("Pendenza rapida della falda")}
                           className="ml-2 rounded-lg border bg-white p-2"
                           value={selezionata.inclinazione}
@@ -1054,11 +1070,11 @@ export function FvMappaTetto(
                               {selezionata.inclinazione}°
                             </option>
                           )}
-                        </select>
+                        </UniformSelect>
                       </label>
                       <label className="text-sm">
                         {tr("Esposta a")}{" "}
-                        <select
+                        <UniformSelect
                           aria-label={tr("Esposizione rapida della falda")}
                           className="ml-2 rounded-lg border bg-white p-2"
                           value={selezionata.azimut}
@@ -1083,7 +1099,7 @@ export function FvMappaTetto(
                               {selezionata.azimut}°
                             </option>
                           )}
-                        </select>
+                        </UniformSelect>
                       </label>
                       {selezionata.inclinazioneStimata && (
                         <span className="text-xs text-amber-800">
@@ -1159,7 +1175,7 @@ export function FvMappaTetto(
                         </div>
                         <div className="sm:col-span-3 grid gap-3 sm:grid-cols-3">
                           <label className="text-sm">
-                            {tr("Vertice da spostare")}<select
+                            {tr("Vertice da spostare")}<UniformSelect
                               aria-label={tr("Vertice della falda")}
                               className="block w-full rounded border p-2"
                               value={Math.min(
@@ -1172,7 +1188,7 @@ export function FvMappaTetto(
                               {selezionata.punti.map((_, i) => (
                                 <option key={i} value={i}>{tr("Vertice {i}", { i: i + 1 })}</option>
                               ))}
-                            </select>
+                            </UniformSelect>
                           </label>
                           {(["x", "y"] as const).map((k) => (
                             <label key={k} className="text-sm">

@@ -129,7 +129,7 @@ describe("Fotovoltaico nel guscio comune", () => {
     await arrivaAllaFase5();
     const fasi = Array.from(barra().querySelectorAll<HTMLElement>("[data-fase]"));
     expect(fasi.map((f) => f.getAttribute("aria-label"))).toEqual([
-      "Cliente", "Immobile", "Consumi", "Tetto", "Configurazione", "Anteprima finanziaria", "Vista impresa", "Genera preventivo",
+      "Cliente", "Immobile", "Consumi", "Configurazione", "Anteprima finanziaria", "Vista impresa", "Genera preventivo",
     ]);
     // Nome corto visibile; nome completo per lettori di schermo, senza una seconda riga ripetuta.
     expect(tab("Configurazione").textContent).toContain("Impianto");
@@ -170,6 +170,7 @@ describe("Fotovoltaico nel guscio comune", () => {
     monta();
     await arrivaAllaFase5();
 
+    fireEvent.click(screen.getByRole("button",{name:"2. Prodotti"}));
     // manodopera: 10 h × 50 €/h = 500 → 4.160 + IVA = 4.576
     fireEvent.click(screen.getAllByRole("button", { name: "+ Voce libera" })[0]);
     fireEvent.change(await screen.findByPlaceholderText("Descrizione"), { target: { value: "Posa impianto" } });
@@ -186,6 +187,7 @@ describe("Fotovoltaico nel guscio comune", () => {
     await waitFor(() => expect(within(barra()).getByText("€ 4.851,00")).toBeTruthy());
     expect(within(anteprima()).getByText("Pratica GSE")).toBeTruthy();
 
+    fireEvent.click(screen.getByRole("button",{name:"4. Prezzo e IVA"}));
     // sconto di 300 €: imponibile 4.110 + IVA = 4.521
     fireEvent.click(screen.getByRole("button", { name: "€" }));
     fireEvent.change(screen.getByPlaceholderText("es. 500"), { target: { value: "300" } });
@@ -320,7 +322,7 @@ describe("Preventivo fotovoltaico senza mappa", () => {
 
   it("calcola con PVGIS e salva geometria assente e scelta senza mappa sul progetto", async () => {
     stato.id = "progetto-locale";
-    apiInvoke.mockResolvedValue({ data: { ore_sole_annue_equivalenti: 1500 }, error: null });
+    apiInvoke.mockResolvedValueOnce({ data: { ore_sole_annue_equivalenti: 1500 }, error: null });
     seminaBozza(4, { latitudine: 42.56, longitudine: 12.64, ore_sole_annue: null, numero_pannelli_max: null, potenza_max_kwp: null });
     monta();
     await waitFor(() => expect(screen.getByLabelText("Ore equivalenti annue")).toHaveValue(1500));
@@ -331,7 +333,7 @@ describe("Preventivo fotovoltaico senza mappa", () => {
     }) }));
     fireEvent.click(screen.getByRole("button", { name: /^Avanti/ }));
     await arrivaAllaFase5();
-    expect(aggiorna).toHaveBeenLastCalledWith(expect.objectContaining({ patch: expect.objectContaining({ layout_overlay: { modalita: "senza_mappa" } }) }));
+    await waitFor(()=>expect(aggiorna).toHaveBeenCalledWith(expect.objectContaining({ patch: expect.objectContaining({numero_pannelli_scelti:12,ore_sole_annue:1500, layout_overlay: { modalita: "senza_mappa" } }) })));
     expect(apiInvoke).not.toHaveBeenCalledWith("fv-solar-api-fetch", expect.anything());
     expect(apiInvoke).not.toHaveBeenCalledWith("maps-proxy", expect.anything());
   });
@@ -365,7 +367,7 @@ it("se la stima automatica fallisce consente il retry dalla località senza chie
   await waitFor(() => expect(apiInvoke).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(screen.getByRole("button", { name: "Ricalcola dalla località" })).not.toBeDisabled());
   expect(screen.getByRole("button", { name: /^Avanti/ })).toBeDisabled();
-  apiInvoke.mockResolvedValue({ data: { ore_sole_annue_equivalenti: 1500 }, error: null });
+  apiInvoke.mockResolvedValueOnce({ data: { ore_sole_annue_equivalenti: 1500 }, error: null });
   fireEvent.click(screen.getByRole("button", { name: "Ricalcola dalla località" }));
   await waitFor(() => expect(screen.getByRole("button", { name: /^Avanti/ })).not.toBeDisabled());
   expect(apiInvoke).toHaveBeenCalledTimes(2);
@@ -378,6 +380,7 @@ it("il disegno aggiorna quantità, potenza e prezzi solo dopo conferma; Annulla 
   await import("@/components/fotovoltaico/tetto/FvEditorTettoInterno");
   seminaBozza(5,{layout_overlay:disponiModuliAutomaticamente(creaDisegnoTetto("due_falde"),12),con_accumulo:false});
   monta();await arrivaAllaFase5();
+  fireEvent.click(screen.getByRole("button",{name:"3. Posa sul tetto"}));
   fireEvent.click(screen.getByRole("button",{name:"Modifica disposizione pannelli"}));
   const dialogo = await screen.findByRole("dialog", { name: "Piano di posa dei pannelli" });
   fireEvent.keyDown(await within(dialogo).findByRole("button",{name:"Modulo 1"},{timeout:5000}),{key:"Delete"});
@@ -404,6 +407,7 @@ it("il disegno aggiorna quantità, potenza e prezzi solo dopo conferma; Annulla 
 it("aprire e chiudere il disegno facoltativo mantiene il preventivo senza mappa", async () => {
   seminaBozza(5,{numero_pannelli_max:null,potenza_max_kwp:null});monta();await arrivaAllaFase5();
   expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"3. Posa sul tetto"}));
   fireEvent.click(screen.getByRole("button",{name:"Disegna il tetto"}));
   expect(screen.getByRole("dialog",{name:"Piano di posa dei pannelli"})).toBeTruthy();
   fireEvent.click(screen.getByRole("button",{name:"Annulla"}));
@@ -416,12 +420,13 @@ it("aprire e chiudere il disegno facoltativo mantiene il preventivo senza mappa"
 
 it("prepara il tetto 2D/3D anche senza pannello senza inventare potenza o prezzo",async()=>{
  seminaBozza(5,{pannello_id:null,potenza_kwp:0});monta();await arrivaAllaFase5();
+ fireEvent.click(screen.getByRole("button",{name:"3. Posa sul tetto"}));
  expect(screen.getByRole("button",{name:"Disegna il tetto"})).not.toBeDisabled();
  fireEvent.click(screen.getByRole("button",{name:"Disegna il tetto"}));fireEvent.click(await screen.findByRole("button",{name:"Crea il disegno del tetto"}));
  expect(screen.getByRole("button",{name:"Vista 3D"})).toBeTruthy();expect(screen.queryByRole("button",{name:"Usa disposizione nel preventivo"})).toBeNull();
  expect(screen.getByLabelText("Riepilogo disposizione")).toHaveTextContent("Da definire");
- expect(screen.getByRole("button",{name:"Conserva il disegno e scegli il pannello"})).not.toBeDisabled();
- fireEvent.click(screen.getByRole("button",{name:"Conserva il disegno e scegli il pannello"}));expect(screen.queryByRole("dialog")).toBeNull();
+ expect(screen.getByRole("button",{name:"Conserva e scegli il pannello"})).not.toBeDisabled();
+ fireEvent.click(screen.getByRole("button",{name:"Conserva e scegli il pannello"}));expect(screen.queryByRole("dialog")).toBeNull();
  expect(screen.getByLabelText("Numero pannelli")).toHaveValue(12);
 });
 
@@ -432,15 +437,16 @@ it("riprende in configurazione la stessa falda e i pannelli orientati salvati ne
  const posizione={lat:45,lng:9};
  const piano=disponiModuliAutomaticamente(pianoDaMappaFv({versione:1,origine:posizione,ricerca:{indirizzo:"Via Roma 4",posizione},distanzaOstacoli:.3,falde:[{id:"tetto-cliente",nome:"Falda del cliente",punti:[{x:0,y:0},{x:18,y:0},{x:18,y:12},{x:0,y:12}],inclinazione:30,azimut:180,inclinazioneStimata:true}]},{corto:1.134,lungo:1.762,stimato:true}),4,false,undefined,27);
  seminaBozza(4,{latitudine:45,longitudine:9,layout_overlay:piano,numero_pannelli_scelti:4,potenza_kwp:1.8});monta();
- fireEvent.click(await screen.findByRole("button",{name:"Disponi pannelli sul tetto"}));
- const primo=screen.getByRole("dialog",{name:"Pannelli sul tetto selezionato"});
- await within(primo).findByRole("button",{name:"Pannelli sulla mappa"});
- expect(within(primo).queryByRole("button",{name:"Capannone"})).toBeNull();
- fireEvent.click(within(primo).getByRole("button",{name:"Conserva disposizione sul tetto"}));
- fireEvent.click(screen.getByRole("button",{name:/^Avanti/}));await arrivaAllaFase5();
+ await arrivaAllaFase5();expect(screen.queryByRole("button",{name:"Stima solare"})).toBeNull();
+ expect(screen.queryByRole("button",{name:"Disponi pannelli sul tetto"})).toBeNull();
+ expect(screen.queryByRole("button",{name:"Disegna falda"})).toBeNull();
  fireEvent.click(screen.getByRole("button",{name:"Modifica disposizione pannelli"}));
+ fireEvent.click(await screen.findByRole("button",{name:"Pin e falde"}));
+ fireEvent.click(screen.getByRole("button",{name:"Conferma falde e mantieni i pannelli"}));
  const secondo=screen.getByRole("dialog",{name:"Piano di posa dei pannelli"});
- expect(await within(secondo).findByRole("button",{name:"Pannelli sulla mappa"})).toHaveAttribute("aria-pressed","true");
+ expect(await within(secondo).findByRole("button",{name:"Pianta delle falde"})).toHaveAttribute("aria-pressed","true");
+ expect(within(secondo).queryByRole("button",{name:"Capannone"})).toBeNull();
+ fireEvent.click(within(secondo).getByRole("button",{name:"Pannelli sulla mappa"}));
  expect(within(secondo).getByRole("button",{name:"Modulo foto 1"})).toBeTruthy();
  fireEvent.click(within(secondo).getByRole("button",{name:"Pianta delle falde"}));
  expect(within(secondo).getByRole("button",{name:"Modulo 1"})).toHaveAttribute("transform",expect.stringContaining("rotate(27 "));
@@ -463,4 +469,16 @@ it("l'analisi solare non riscrive bollette modificate mentre la stima è in cors
   const patch=aggiorna.mock.calls.map(c=>(c[0] as unknown as {patch:Record<string,unknown>}).patch).find(p=>p?.ore_sole_annue===1500)!;
   expect(patch).not.toHaveProperty("analisi_consumi");expect(patch).not.toHaveProperty("riferimento_tetto");
   expect(screen.getByLabelText("Consumo annuo confermato (kWh)")).toHaveValue(7200);
+});
+
+it("passa dai consumi direttamente a Impianto e torna ai consumi", async()=>{
+  stato.id="flusso-impianto";
+  seminaBozza(3);
+  monta();
+  fireEvent.click(await screen.findByRole("button",{name:/^Avanti/}));
+  await arrivaAllaFase5();
+  expect(tab("Configurazione")).toHaveAttribute("aria-current","step");
+  expect(screen.queryByRole("button",{name:"Stima solare"})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:/^Indietro/}));
+  expect(tab("Consumi")).toHaveAttribute("aria-current","step");
 });

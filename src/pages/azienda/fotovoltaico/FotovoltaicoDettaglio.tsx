@@ -97,6 +97,7 @@ export default function FotovoltaicoDettaglio() {
   const [firmaRichiestaId, setFirmaRichiestaId] = useState<string | null>(null);
   const firmaInAttesa = firmaRichiestaId === id;
   const { data: progetto, isLoading } = useProgetto(id, firmaInAttesa);
+  const kitId=(progetto as {kit_bundle_id?:string|null}|undefined)?.kit_bundle_id;
   const queryClient = useQueryClient();
   const { data: componenti = [] } = useComponentiProgetto(id);
   const { data: manodopera = [] } = useManodoperaProgetto(id);
@@ -219,7 +220,7 @@ export default function FotovoltaicoDettaglio() {
         const res = await fetch(data.signedUrl);
         if (!res.ok) throw new Error("Errore download preventivo");
         let htmlContent = await res.text();
-        const pagineSchede = await costruisciPagineSchedeTecniche((componenti ?? []).map(c => c.articolo_id), progetto.company_id);
+        const pagineSchede = await costruisciPagineSchedeTecniche((componenti ?? []).map(c => c.articolo_id), progetto.company_id,kitId);
         htmlContent = inserisciPagineSchede(htmlContent, pagineSchede);
         if (options?.autoPrint) await stampaPreventivoNativo(htmlContent, "Preventivo-" + progetto.numero);
         else setAnteprimaHtml(htmlContent);
@@ -267,7 +268,7 @@ export default function FotovoltaicoDettaglio() {
       }
       // Gli allegati autorizzati devono esserci tutti, come nella copia da firmare.
       const articoloIds = (componenti ?? []).map((c) => (c as { articolo_id?: string | null }).articolo_id);
-      const pagineSchede = await costruisciPagineSchedeTecniche(articoloIds, progetto.company_id);
+      const pagineSchede = await costruisciPagineSchedeTecniche(articoloIds, progetto.company_id,kitId);
       const finale = inserisciPagineSchede(html, pagineSchede);
       await stampaPreventivoNativo(finale, `Preventivo-${progetto?.numero ?? "FV"}`);
       toast.success(
@@ -787,7 +788,7 @@ export default function FotovoltaicoDettaglio() {
 
           {/* TAB Allegati / Preventivo */}
           <TabsContent value="allegati" className="mt-4">
-            {progetto.stato!=="firmato"&&<FvAllegatiTecniciPreventivo companyId={progetto.company_id} articoloIds={(componenti??[]).map(c=>(c as {articolo_id?:string|null}).articolo_id)}/>}
+            {progetto.stato!=="firmato"&&<FvAllegatiTecniciPreventivo kitId={kitId} companyId={progetto.company_id} articoloIds={(componenti??[]).map(c=>(c as {articolo_id?:string|null}).articolo_id)}/>}
             <FvCard title={t("Preventivo cliente professionale")}>
               {!progetto.pdf_vendita_url && (
                 <>
