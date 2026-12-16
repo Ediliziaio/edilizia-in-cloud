@@ -111,6 +111,8 @@ export default function DettaglioFatturaImportata() {
   const navigate = useNavigaDocumento();
   const { effectiveCompany } = useAuth();
   const permessi = usePermissions();
+  // Lo studio delegato consulta: incassi, riaperture e note di credito restano dell'azienda.
+  const soloConsultazione = permessi.studioDelegato === true;
   const companyId = effectiveCompany?.id;
   const { data: azienda } = useAnagraficaAzienda();
   const [incasso, setIncasso] = useState<DocumentoFiscale | null>(null);
@@ -232,17 +234,17 @@ export default function DettaglioFatturaImportata() {
             </Button>
           </>
         )}
-        {importataPagabile(doc) && (
+        {!soloConsultazione && importataPagabile(doc) && (
           <Button variant="outline" size="sm" onClick={() => setIncasso(doc)} className="gap-1.5">
             <CreditCard className="h-4 w-4" /> {t("Segna pagata")}
           </Button>
         )}
-        {siRiportaDaIncassare(doc) && (
+        {!soloConsultazione && siRiportaDaIncassare(doc) && (
           <Button variant="outline" size="sm" onClick={() => setDaRiaprire(true)} className="gap-1.5">
             <RotateCcw className="h-4 w-4" /> {t("Riporta da incassare")}
           </Button>
         )}
-        {!esterna && !permessi.solaLettura && ncImportataDisponibile(doc) && (
+        {!esterna && !soloConsultazione && !permessi.solaLettura && ncImportataDisponibile(doc) && (
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="outline" size="sm" disabled={ncLoading} className="gap-1.5">
@@ -343,9 +345,10 @@ export default function DettaglioFatturaImportata() {
               {/* Lo storico degli incassi registrati qui, con «Annulla»: lo stesso pannello delle native. */}
               <IncassiFatturaImportata
                 invoiceId={f.id}
+                soloLettura={soloConsultazione}
                 stato={doc.stato === "pagata" ? "pagata" : doc.importo_pagato > 0.005 ? "parziale" : "altro"}
               />
-              {importataPagabile(doc) && (
+              {!soloConsultazione && importataPagabile(doc) && (
                 <Button variant="outline" size="sm" className="w-full" onClick={() => setIncasso(doc)}>
                   <CreditCard className="h-4 w-4 mr-1" /> {t("Registra incasso")}
                 </Button>

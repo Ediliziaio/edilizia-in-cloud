@@ -180,6 +180,9 @@ export interface Permissions {
    *  Serve anche dove non c'è una colonna di modifica: appuntamenti, attività,
    *  sopralluoghi (in DB policy RESTRICTIVE con utente_sola_lettura). */
   solaLettura: boolean;
+  /** Studio commercialista che guarda un'azienda cliente, con qualunque delega. Prima nota e
+   *  fatture importate le legge soltanto: lì il server non accetta le sue scritture. */
+  studioDelegato?: boolean;
   /** Studio commercialista con delega operativa su questa azienda: registra contabilità e IVA
    *  (il server lo ricontrolla con contabilita_puo_scrivere). Non è un amministratore. */
   studioOperativo?: boolean;
@@ -421,6 +424,7 @@ const NO_PERMISSIONS: Permissions = {
 // Edit per default = false (sola lettura). Per access_mode='operational'
 // in futuro si potranno abilitare i canEdit*.
 const COMMERCIALISTA_PERMISSIONS: Permissions = {
+  studioDelegato: true,
   canViewDashboard: true,
   canViewCruscotto: true,
   canViewControlloGestione: true,
