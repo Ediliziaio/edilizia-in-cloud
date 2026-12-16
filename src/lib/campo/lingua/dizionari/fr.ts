@@ -5443,6 +5443,7 @@ const dizionario: Dizionario = {
   "Apri l'altra azienda qui": "Ouvrir l’autre entreprise ici",
   "Azienda": "Entreprise",
   "Cambia azienda": "Changer d’entreprise",
+  "Quadro marketing di tutte le aziende": "Vue marketing de toutes les entreprises",
   "{ruolo} · {n} aziende": "{ruolo} · {n} entreprises",
   "Dati, permessi e moduli si aggiornano sul contesto scelto.": "Données, autorisations et modules se mettent à jour selon le contexte choisi.",
   "Cerca azienda o ruolo...": "Rechercher une entreprise ou un rôle...",

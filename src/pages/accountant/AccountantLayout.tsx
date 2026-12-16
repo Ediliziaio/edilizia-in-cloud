@@ -16,6 +16,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger, SheetC
 import {
   Bell,
   Building2,
+  ChartNoAxesColumn,
   LayoutDashboard,
   ListChecks,
   Loader2,
@@ -94,6 +95,7 @@ export default function AccountantLayout({ children }: { children?: ReactNode })
   const sidebarItems: SidebarItemDef[] = useMemo(
     () => [
       { to: "/commercialista", label: "Cruscotto", icon: LayoutDashboard, end: true },
+      { to: "/commercialista/quadro", label: "Quadro clienti", icon: ChartNoAxesColumn },
       { to: "/commercialista/inbox", label: "Inbox", icon: Bell, badge: inboxBadge },
       { to: "/commercialista/richieste", label: "Le mie richieste", icon: ListChecks },
       { to: "/commercialista/team", label: "Team studio", icon: Users },

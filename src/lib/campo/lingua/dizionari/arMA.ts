@@ -5443,6 +5443,7 @@ const dizionario: Dizionario = {
   "Apri l'altra azienda qui": "حل الشركة الأخرى هنا",
   "Azienda": "شركة",
   "Cambia azienda": "بدّل الشركة",
+  "Quadro marketing di tutte le aziende": "ملخص التسويق ديال كاع الشركات",
   "{ruolo} · {n} aziende": "{ruolo} · {n} شركات",
   "Dati, permessi e moduli si aggiornano sul contesto scelto.": "المعطيات، الصلاحيات والموديلات كيتحدّثو على السياق المختار.",
   "Cerca azienda o ruolo...": "قلّب على شركة ولا دور...",

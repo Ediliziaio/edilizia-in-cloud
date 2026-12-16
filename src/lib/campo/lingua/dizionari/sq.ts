@@ -4851,6 +4851,7 @@ const dizionario: Dizionario = {
   "Torna al gestionale": "Kthehu te sistemi i menaxhimit",
   "Azienda": "Kompania",
   "Cambia azienda": "Ndrysho kompaninë",
+  "Quadro marketing di tutte le aziende": "Përmbledhja e marketingut për të gjitha kompanitë",
   "{ruolo} · {n} aziende": "{ruolo} · {n} kompani",
   "Dati, permessi e moduli si aggiornano sul contesto scelto.": "Të dhënat, lejet dhe modulet përditësohen sipas kontekstit të zgjedhur.",
   "Cerca azienda o ruolo...": "Kërko kompani ose rol...",

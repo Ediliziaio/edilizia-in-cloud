@@ -4851,6 +4851,7 @@ const dizionario: Dizionario = {
   "Torna al gestionale": "Înapoi la program",
   "Azienda": "Firmă",
   "Cambia azienda": "Schimbă firma",
+  "Quadro marketing di tutte le aziende": "Situația de marketing a tuturor firmelor",
   "{ruolo} · {n} aziende": "{ruolo} · {n} firme",
   "Dati, permessi e moduli si aggiornano sul contesto scelto.": "Datele, permisiunile și modulele se actualizează pe contextul ales.",
   "Cerca azienda o ruolo...": "Caută firmă sau rol...",

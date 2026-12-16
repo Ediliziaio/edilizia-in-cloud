@@ -5443,6 +5443,7 @@ const dizionario: Dizionario = {
   "Apri l'altra azienda qui": "Open the other company here",
   "Azienda": "Company",
   "Cambia azienda": "Switch company",
+  "Quadro marketing di tutte le aziende": "Marketing overview for all companies",
   "{ruolo} · {n} aziende": "{ruolo} · {n} companies",
   "Dati, permessi e moduli si aggiornano sul contesto scelto.": "Data, permissions and modules update to the chosen context.",
   "Cerca azienda o ruolo...": "Search company or role...",
