@@ -5195,6 +5195,7 @@ const dizionario: Dizionario = {
   "Scadenzario": "Scadențar",
   "Fatture Ricevute": "Facturi primite",
   "Prima Nota": "Registru de casă",
+  "Banca e scadenze": "Bancă și scadențe",
   "Tesoreria": "Trezorerie",
   "Costi": "Costuri",
   "Contabilità generale": "Contabilitate generală",

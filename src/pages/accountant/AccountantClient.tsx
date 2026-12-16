@@ -70,7 +70,7 @@ export default function AccountantClient() {
           <Button asChild className="gap-1.5"><Link to={apri()}><LogIn aria-hidden="true" className="size-4" /> Apri azienda</Link></Button>
         </div>} />
       <StatoLettura q={scadenzario}>
-        {!cliente ? <p className="rounded-xl border bg-card p-5 text-sm">Questo cliente non ha una delega attiva con lo studio. Torna al <Link className={collegamento} to="/commercialista/quadro">quadro clienti</Link>.</p> : <>
+        {!cliente ? <p className="rounded-xl border bg-card p-5 text-sm">Questo cliente non ha una delega attiva con lo studio. Torna all’<Link className={collegamento} to="/commercialista/clienti">elenco clienti</Link>.</p> : <>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <Scelta aria-label="Cambia cliente" value={companyId} onChange={(e) => vai(`/commercialista/clienti/${e.target.value}${params.size ? `?${params}` : ""}`)} className="flex-[0_1_16rem] print:hidden">
               {scadenzario.clienti.map((c) => <option key={c.company_id} value={c.company_id}>{c.nome}</option>)}

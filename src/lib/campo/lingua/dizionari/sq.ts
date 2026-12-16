@@ -5195,6 +5195,7 @@ const dizionario: Dizionario = {
   "Scadenzario": "Afatorja",
   "Fatture Ricevute": "Faturat e Marra",
   "Prima Nota": "Prima Nota (regjistri i arkës)",
+  "Banca e scadenze": "Banka dhe afatet",
   "Tesoreria": "Thesari",
   "Costi": "Kostot",
   "Contabilità generale": "Kontabiliteti i përgjithshëm",

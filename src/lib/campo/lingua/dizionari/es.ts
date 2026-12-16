@@ -16879,6 +16879,7 @@ const dizionario: Dizionario = {
   "Scadenzario": "Vencimientos",
   "Fatture Ricevute": "Facturas recibidas",
   "Prima Nota": "Libro de caja",
+  "Banca e scadenze": "Banco y vencimientos",
   "Tesoreria": "Tesorería",
   "Contabilità generale": "Contabilidad general",
   "Analisi Acquisti": "Análisis de compras",

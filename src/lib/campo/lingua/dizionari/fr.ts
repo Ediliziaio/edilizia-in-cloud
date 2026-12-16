@@ -16879,6 +16879,7 @@ const dizionario: Dizionario = {
   "Scadenzario": "Échéancier",
   "Fatture Ricevute": "Factures reçues",
   "Prima Nota": "Journal de caisse",
+  "Banca e scadenze": "Banque et échéances",
   "Tesoreria": "Trésorerie",
   "Contabilità generale": "Comptabilité générale",
   "Analisi Acquisti": "Analyse des achats",

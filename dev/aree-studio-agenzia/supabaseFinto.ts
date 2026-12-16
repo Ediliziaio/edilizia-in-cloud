@@ -36,15 +36,24 @@ const risposte: Record<string, (a: Record<string, string>) => unknown> = {
     { chiave: "2", campagna: "Cappotto termico", lead: 14, vendite: 1, valore: 18500, spesa: 600 },
     { chiave: "3", campagna: "Passaparola", lead: 4, vendite: 1, valore: 9800, spesa: null },
   ],
+  resolve_company_features: () => FUNZIONI.map((feature_key) => ({ feature_key, is_enabled: true, access_level: "enabled" })),
   studio_elenca_deleghe: () => NOMI.map((name, i) => ({
     id: `d-${i}`, firm_id: "studio", company_id: `az-${i}`, company_name: name, company_legal_city: CITTA[i], company: { id: `az-${i}`, name, vat_number: null, fiscal_code: null, legal_city: CITTA[i] },
     status: "active", access_mode: "approval_required",
   })),
 };
 
+/** Quello che chiede la cornice del gestionale per mostrare il menu dentro l'azienda del cliente. */
+const FUNZIONI = ["cantieri_avanzati", "contabilita_fiscale", "documenti", "fatturazione", "hr_personale", "prima_nota", "tesoreria"];
+const AZIENDA_APERTA: Record<string, unknown[]> = {
+  companies: [{ id: "az-0", contabilita_generale_attiva: true }],
+  accountant_firm_members: [{ firm_id: "studio" }],
+  accountant_company_access: [{ access_mode: "approval_required" }],
+};
+
 const firm = { id: "studio", name: "Studio Esempio", status: "active" };
 function tabella(nome: string) {
-  const data = nome === "accountant_firms" ? [firm] : tabelleStudioFinte[nome] ?? [];
+  const data = nome === "accountant_firms" ? [firm] : tabelleStudioFinte[nome] ?? AZIENDA_APERTA[nome] ?? [];
   const q: Record<string, unknown> = new Proxy({}, {
     get: (_t, k) => k === "then" ? (ok: (r: unknown) => void) => ok({ data, error: null, count: data.length })
       : k === "maybeSingle" || k === "single" ? async () => ({ data: data[0] ?? null, error: null }) : () => q,
@@ -54,7 +63,8 @@ function tabella(nome: string) {
 const canale = { on: () => canale, subscribe: () => canale, unsubscribe: () => {} };
 export const supabase = {
   from: tabella, channel: () => canale, removeChannel: () => {}, auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
-  rpc: async (nome: string, argomenti: Record<string, string> = {}) => {
-    try { return { data: risposte[nome]?.(argomenti) ?? null, error: null }; } catch (error) { return { data: null, error }; }
+  rpc: (nome: string, argomenti: Record<string, string> = {}) => {
+    const risposta = (async () => { try { return { data: risposte[nome]?.(argomenti) ?? null, error: null }; } catch (error) { return { data: null, error }; } })();
+    return Object.assign(risposta, { abortSignal: () => risposta });
   },
 };

@@ -32,7 +32,7 @@ export function annoCliente(righe: MeseCliente[], anno: number, oggi = new Date(
 export const PAGINE_CLIENTE = [
   { label: "Fatture emesse", pagina: "/azienda/documenti" },
   { label: "Fatture ricevute", pagina: "/azienda/documenti/fatture-ricevute" },
-  { label: "Registri e liquidazione IVA", pagina: "/azienda/documenti?tab=fiscalita" },
+  { label: "Registri e liquidazione IVA", pagina: "/azienda/documenti?tab=fiscalita&sezione=iva" },
   { label: "Prima nota", pagina: "/azienda/prima-nota" },
   { label: "Contabilità generale", pagina: "/azienda/contabilita-generale" },
   { label: "Scadenzario", pagina: "/azienda/scadenzario" },

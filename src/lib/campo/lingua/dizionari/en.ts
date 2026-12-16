@@ -16879,6 +16879,7 @@ const dizionario: Dizionario = {
   "Scadenzario": "Payment schedule",
   "Fatture Ricevute": "Received Invoices",
   "Prima Nota": "Cash Book",
+  "Banca e scadenze": "Bank and due dates",
   "Tesoreria": "Treasury",
   "Contabilità generale": "General ledger",
   "Analisi Acquisti": "Purchase Analysis",

@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import AccountantClients from "@/pages/accountant/AccountantClients";
+import AccountantDashboard from "@/pages/accountant/AccountantDashboard";
 import AccountantClient from "@/pages/accountant/AccountantClient";
 import AccountantClosings from "@/pages/accountant/AccountantClosings";
 import AccountantDeadlines from "@/pages/accountant/AccountantDeadlines";
@@ -13,9 +15,10 @@ vi.mock("@/hooks/useSEO", () => ({ useSEO: vi.fn() }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "io" } }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: finto.rpc } }));
 vi.mock("@/hooks/accountant/useAccountantChangeRequests", () => ({ useMyChangeRequests: () => ({ data: [{ id: "r", company_id: "a", status: "pending", created_at: "2026-12-01T10:00:00Z" }, { id: "q", company_id: "b", status: "pending", created_at: "2026-12-02T10:00:00Z" }], isError: false, isPending: false }) }));
-const deleghe = vi.hoisted(() => [{ company_id: "a", company: { name: "Impresa Alfa", vat_number: "01", legal_city: "Forlì" } }, { company_id: "b", company: { name: "Impresa Beta" } }]);
+const deleghe = vi.hoisted(() => [{ company_id: "a", id: "d-a", status: "active", access_mode: "approval_required", company: { name: "Impresa Alfa", vat_number: "01", legal_city: "Forlì" } }, { company_id: "b", id: "d-b", status: "active", access_mode: "read_only", company: { name: "Impresa Beta" } }]);
 vi.mock("@/hooks/accountant/useAccountantPortalData", () => ({
   useAccountantFirm: () => ({ data: { id: "studio" } }),
+  useAccountantNotifications: () => ({ data: [] as { is_read: boolean }[], isError: false }),
   useAccountantCompanies: () => ({ data: deleghe, isPending: false, isError: false, refetch: vi.fn() }),
 }));
 
@@ -27,7 +30,7 @@ const chiamate = (nome: string) => finto.rpc.mock.calls.filter((c) => c[0] === n
 
 function apri(percorso: string) {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={[percorso]}><Routes>
-    <Route path="/commercialista/quadro" element={<AccountantOverview />} /><Route path="/commercialista/clienti/:companyId" element={<AccountantClient />} />
+    <Route path="/commercialista" element={<AccountantDashboard />} /><Route path="/commercialista/clienti" element={<AccountantClients />} /><Route path="/commercialista/quadro" element={<AccountantOverview />} /><Route path="/commercialista/clienti/:companyId" element={<AccountantClient />} />
     <Route path="/commercialista/scadenzario" element={<AccountantDeadlines />} /><Route path="/commercialista/chiusure" element={<AccountantClosings />} />
   </Routes></MemoryRouter></QueryClientProvider>);
 }
@@ -100,16 +103,29 @@ it("senza delega attiva la scheda non chiede i dati dell'azienda", async () => {
   expect(chiamate("studio_cliente_scaduti")).toEqual([]);
 });
 
-it("il quadro filtra, assegna in blocco e regge se le assegnazioni non ci sono", async () => {
-  apri("/commercialista/quadro?chi=nessuno");
-  expect(await screen.findByText("Senza responsabile", { selector: "p" })).toBeTruthy();
-  expect(screen.queryByRole("link", { name: "Scheda di Impresa Alfa" })).toBeNull();
+it("l'elenco clienti assegna in blocco solo quelli che si vedono", async () => {
+  apri("/commercialista/clienti?chi=nessuno");
+  expect(await screen.findByText("Senza responsabile", { selector: "span" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Impresa Alfa" })).toBeNull();
   fireEvent.click(screen.getByLabelText("Scegli tutti"));
   fireEvent.change(screen.getByLabelText("Assegna i clienti scelti"), { target: { value: "luca" } });
   await waitFor(() => expect(chiamate("studio_assegna_clienti")).toEqual([{ p_studio: "studio", p_aziende: ["b"], p_responsabile: "luca" }]));
-  cleanup();
+});
+
+it("numeri ed elenco reggono se le assegnazioni non ci sono", async () => {
   for (const k of ["studio_colleghi", "studio_elenco_clienti"]) finto.risposte[k] = Object.assign(new Error("x"), { code: "42501" });
   apri("/commercialista/quadro?chi=nessuno");
-  expect(await screen.findByRole("link", { name: "Scheda di Impresa Alfa" })).toBeTruthy();
+  expect(await screen.findByRole("link", { name: "Impresa Alfa" })).toBeTruthy();
   expect(screen.queryByLabelText("Chi se ne occupa")).toBeNull();
+  cleanup();
+  apri("/commercialista/clienti?chi=nessuno");
+  expect(await screen.findByRole("heading", { name: "Impresa Alfa" })).toBeTruthy();
+  expect(screen.queryByLabelText("Scegli tutti")).toBeNull();
+});
+
+it("il cruscotto mostra un trattino, non zero, quando una lettura non risponde", async () => {
+  finto.risposte.studio_quadro_clienti = Object.assign(new Error("x"), { code: "42501" });
+  apri("/commercialista");
+  expect(await screen.findByRole("link", { name: /^1?2 ?Scadenze entro 7 giorni$/ })).toBeTruthy();
+  expect(await screen.findByRole("link", { name: /^— ?Clienti con urgenze$/ })).toBeTruthy();
 });

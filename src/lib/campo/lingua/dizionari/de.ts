@@ -16879,6 +16879,7 @@ const dizionario: Dizionario = {
   "Scadenzario": "Fälligkeitsplan",
   "Fatture Ricevute": "Eingangsrechnungen",
   "Prima Nota": "Kassenbuch",
+  "Banca e scadenze": "Bank und Fälligkeiten",
   "Tesoreria": "Liquidität",
   "Contabilità generale": "Hauptbuchhaltung",
   "Analisi Acquisti": "Einkaufsanalyse",

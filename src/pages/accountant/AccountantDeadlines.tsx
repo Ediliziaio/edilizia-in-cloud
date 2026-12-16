@@ -76,7 +76,7 @@ export default function AccountantDeadlines() {
           {attivi && <Button size="sm" variant="ghost" onClick={() => cambia({ q: "", cliente: "", chi: "", tipo: "", stato: "" })}>Azzera filtri</Button>}
         </div>
         {agisci.length > 0 && (
-          <div role="group" aria-label="Azioni sulle scadenze scelte" className="sticky top-14 z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm shadow-sm lg:top-2 print:hidden">
+          <div role="group" aria-label="Azioni sulle scadenze scelte" className="sticky top-16 z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm shadow-sm  print:hidden">
             <b className="font-medium">{agisci.length} {agisci.length === 1 ? "scelta" : "scelte"}</b>
             <Button size="sm" disabled={segna.isPending || bloccate === agisci.length} onClick={() => applica({ stato: "fatto" })}>Segna fatte</Button>
             <Scelta aria-label="Cambia stato alle scelte" value="" disabled={segna.isPending || bloccate === agisci.length} onChange={(e) => applica({ stato: e.target.value })}><option value="" disabled>Altro stato…</option>{STATI_SCADENZA.filter((s) => s.value !== "fatto").map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</Scelta>

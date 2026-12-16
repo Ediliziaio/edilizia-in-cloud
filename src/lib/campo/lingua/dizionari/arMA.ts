@@ -16879,6 +16879,7 @@ const dizionario: Dizionario = {
   "Scadenzario": "الآجال",
   "Fatture Ricevute": "الفاتورات اللي وصلو",
   "Prima Nota": "دفتر اليومية",
+  "Banca e scadenze": "البنك والآجال",
   "Tesoreria": "الخزينة",
   "Contabilità generale": "المحاسبة العامة",
   "Analisi Acquisti": "تحليل الشرا",

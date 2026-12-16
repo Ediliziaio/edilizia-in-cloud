@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
+import AccountantClients from "@/pages/accountant/AccountantClients";
 import AccountantDashboard from "@/pages/accountant/AccountantDashboard";
 import AccountantRequests from "@/pages/accountant/AccountantRequests";
 
@@ -65,6 +66,7 @@ function renderStudio(path = "/commercialista") {
   render(<QueryClientProvider client={cache}><MemoryRouter initialEntries={[path]}>
     <Routes>
       <Route path="/commercialista" element={<AccountantDashboard />} />
+      <Route path="/commercialista/clienti" element={<AccountantClients />} />
       <Route path="/commercialista/richieste" element={<AccountantRequests />} />
     </Routes>
   </MemoryRouter></QueryClientProvider>);
@@ -72,8 +74,8 @@ function renderStudio(path = "/commercialista") {
 
 it("dà accesso allo storico dello studio selezionato e filtra le proposte per stato", async () => {
   renderStudio();
-  const requests = await screen.findByRole("link", { name: /Segui le richieste di modifica.*1 in attesa/ });
-  expect(screen.getByRole("link", { name: /Apri gli inviti e le notifiche.*1 invito/ }).getAttribute("href")).toBe("/commercialista/inbox");
+  const requests = await screen.findByRole("link", { name: /Richieste di modifica.*1 in attesa/ });
+  expect(screen.getByRole("link", { name: /Inviti e notifiche.*1 invito/ }).getAttribute("href")).toBe("/commercialista/inbox");
   fireEvent.click(requests);
   expect(await screen.findByText("Aggiorna la descrizione Alfa")).toBeTruthy();
   expect(screen.queryByText("Proposta altro studio")).toBeNull();
@@ -83,7 +85,7 @@ it("dà accesso allo storico dello studio selezionato e filtra le proposte per s
 });
 
 it("combina ricerca, stato e livello della delega e conserva i filtri al ritorno", () => {
-  renderStudio();
+  renderStudio("/commercialista/clienti");
   fireEvent.click(screen.getByRole("button", { name: /attive/i }));
   fireEvent.change(screen.getByRole("combobox", { name: "Livello di accesso" }), { target: { value: "approval_required" } });
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "forli 12345000001" } });
@@ -101,7 +103,7 @@ it("combina ricerca, stato e livello della delega e conserva i filtri al ritorno
 });
 
 it("apre le richieste in attesa della singola azienda e mantiene la bozza mentre si filtra lo storico", async () => {
-  renderStudio();
+  renderStudio("/commercialista/clienti");
   fireEvent.click(await screen.findByRole("link", { name: "1 richiesta in attesa" }));
   expect(await screen.findByText("Aggiorna la descrizione Alfa")).toBeTruthy();
   expect((screen.getByRole("combobox", { name: "Filtra richieste per azienda" }) as HTMLSelectElement).value).toBe("impresa-alfa");
