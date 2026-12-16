@@ -87,6 +87,17 @@ export function unisciFattureScadenze(fatture: FatturaFornitore[], rate: RataSca
   }).sort((a, b) => (b.data_fattura ?? "").localeCompare(a.data_fattura ?? "") || a.id.localeCompare(b.id));
 }
 
+// Una sola RPC anche con più anni. Il filtro sugli ID riduce le righe trasferite,
+// quello sull'anno restringe anche il calcolo nella funzione PostgreSQL.
+export function perimetroSaldi(fatture: Pick<FatturaFornitore, "id" | "data_fattura">[]) {
+  const anni = new Set(fatture.map(f => dataScadenza(f.data_fattura)?.slice(0, 4)));
+  const anno = anni.size === 1 ? Number(anni.values().next().value) : null;
+  return {
+    anno: anno && anno >= 1 && anno <= 9998 ? anno : null,
+    ids: fatture.length <= 100 ? fatture.map(f => f.id) : null,
+  };
+}
+
 export function useFattureFornitoreContestuali({ companyId, fatturaId, supplierId, piva, cf, paese, enabled }: {
   companyId: string | null | undefined; fatturaId: string | null; supplierId?: string | null;
   piva?: string | null; cf?: string | null; paese?: string | null; enabled: boolean;
@@ -95,30 +106,36 @@ export function useFattureFornitoreContestuali({ companyId, fatturaId, supplierI
   return useQuery({
     queryKey: ["fatture-ricevute", "contesto-fornitore", companyId, fatturaId, supplierId, piva, cf, paese],
     enabled: enabled && !!companyId && !!fatturaId && filtri.length > 0,
-    queryFn: async (): Promise<FatturaConScadenze[]> => {
+    queryFn: async ({ signal }): Promise<FatturaConScadenze[]> => {
       // RLS e company_id si applicano a entrambe le letture; la ricerca fiscale
       // recupera solo fatture non ancora associate a un'altra anagrafica.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const db = supabase as any;
       const fatture = await tutteLePagine<FatturaFornitore>((from, to) => db.from("fatture_ricevute")
         .select("id,numero_fattura,data_fattura,tipo_documento,stato,pagata_il,company_cost_id,totale_documento,piano_pagamento")
-        .eq("company_id", companyId).or(filtri.join(",")).order("id").range(from, to));
+        .eq("company_id", companyId).or(filtri.join(",")).order("id").abortSignal(signal).range(from, to));
       const ids = fatture.map(f => f.id);
       const rate: RataScadenzario[] = [];
       const dirette: RataDiretta[] = [];
       // Questo saldo è già disponibile nell'elenco delle fatture ricevute e non
       // espone i movimenti di Prima Nota. È il totale del documento, non della rata.
-      const saldi = ids.length ? await tutteLePagine<SaldoFattura>((from, to) => db.rpc("fatture_ricevute_saldi", {
-        p_company_id: companyId, p_anno: null,
-      }).select("id,pagato,residuo,segnata_non_registrata").order("id").range(from, to)) : [];
+      const perimetro = perimetroSaldi(fatture);
+      const saldi = ids.length ? await tutteLePagine<SaldoFattura>((from, to) => {
+        let q = db.rpc("fatture_ricevute_saldi", {
+          p_company_id: companyId, p_anno: perimetro.anno,
+        }).select("id,pagato,residuo,segnata_non_registrata");
+        // Evita URL lunghi e la ripetizione del calcolo per ogni lotto.
+        if (perimetro.ids) q = q.in("id", perimetro.ids);
+        return q.order("id").abortSignal(signal).range(from, to);
+      }) : [];
       // Batch limitati per non superare la lunghezza delle richieste PostgREST.
       for (let i = 0; i < ids.length; i += 100) {
         const blocco = ids.slice(i, i + 100);
         rate.push(...await tutteLePagine<RataScadenzario>((from, to) => db.rpc("scadenzario_rate_fornitori", { p_company_id: companyId })
-          .in("fattura_id", blocco).order("id").range(from, to)));
+          .in("fattura_id", blocco).order("id").abortSignal(signal).range(from, to)));
         dirette.push(...await tutteLePagine<RataDiretta>((from, to) => db.from("rate_fornitori")
           .select("id,numero,scadenza,importo,metodo,stato,pagata_il,updated_at,fattura_ricevuta_id")
-          .eq("company_id", companyId).in("fattura_ricevuta_id", blocco).order("id").range(from, to)));
+          .eq("company_id", companyId).in("fattura_ricevuta_id", blocco).order("id").abortSignal(signal).range(from, to)));
       }
       return unisciFattureScadenze(fatture, completaRateFornitore(rate, dirette), saldi);
     },

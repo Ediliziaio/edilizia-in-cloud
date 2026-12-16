@@ -1,7 +1,7 @@
 import { corrispondePagamento, filtroPagamento, pagamentiRicevute, type FiltroPagamento } from "@/lib/fatturazione/filtroPagamentoRicevute";
 import { verificaPianoRicevuta } from "@/lib/fatturazione/verificaPianoRicevuta";
 import { classificaLotti } from "../../../../shared/finance/classificazioneLotti";
-import { useContiDocumenti } from "@/hooks/useContiDocumenti";
+import { RigheContiVisibili } from "@/components/fatturazione/RigheContiVisibili";
 import { ContoDocumentoCella } from "@/components/fatturazione/ContoDocumentoCella";
 import { etichettaPagamento, conflittoPagamento, saldoRicevutaConfermato } from "@/lib/fatturazione/saldoDocumento";
 import { CampoRicercaRicevute } from "@/components/fatturazione/CampoRicercaRicevute";
@@ -82,7 +82,6 @@ import {
 } from "@/components/ui/select";
 import {
   Table,
-  TableBody,
   TableCell,
   TableHead,
   TableHeader,
@@ -675,7 +674,6 @@ export default function FattureRicevutePage() {
 
   // Le fatture divise tra più ordini: una quota per ordine (30/10/2026).
   // Il tipo dei fornitori collegati (materiali, subappalto, spese generali…).
-  const contiDocumenti = useContiDocumenti(companyId, { ricevute: fatture.map(f => f.id) }, colonne.has("conto"));
   const { data: tipiFornitori = {} } = useQuery({
     queryKey: ["fatture-ricevute-tipi-fornitori", companyId],
     enabled: !!companyId,
@@ -1858,8 +1856,10 @@ export default function FattureRicevutePage() {
                 <TableHead className="text-right">{tr("Azioni")}</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
-              {filtered.map((f) => {
+            <RigheContiVisibili righe={filtered} azienda={companyId} abilitato={colonne.has("conto")}
+              className="[&:last-child_tr:last-child]:border-0"
+              fonti={righe => ({ ricevute: righe.map(f => f.id) })}>
+              {(f, _indice, contiDocumenti) => {
                 const saldo = saldi?.get(f.id);
                 const metodo = metodiPagamento(f.piano_pagamento).join(", ");
                 const split = (saldo?.iva_split ?? 0) > 0;
@@ -2108,8 +2108,8 @@ export default function FattureRicevutePage() {
                   </TableCell>
                 </TableRow>
                 );
-              })}
-            </TableBody>
+              }}
+            </RigheContiVisibili>
           </Table>
         </Card>
         {/* La barra delle modifiche in blocco è fissa: senza questo spazio coprirebbe le ultime righe. */}

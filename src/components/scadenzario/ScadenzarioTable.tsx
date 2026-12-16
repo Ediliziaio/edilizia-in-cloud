@@ -1,3 +1,4 @@
+import { RigheContiVisibili } from "@/components/fatturazione/RigheContiVisibili";
 import type { ContoDocumento } from "@/hooks/useContiDocumenti";
 import { ContoDocumentoCella } from "@/components/fatturazione/ContoDocumentoCella";
 import { scadenzaDaFonte } from "@/lib/finance/fontiScadenzario";
@@ -33,6 +34,7 @@ import { EmailAlCliente } from "@/components/fatturazione/StoricoEmailDocumento"
 
 interface Props {
   scadenze: Scadenza[];
+  aziendaConti?: string | null;
   contiDocumenti?: { data?: ContoDocumento[]; isFetching: boolean; isError: boolean; refetch: () => unknown };
   /** Elenco vuoto ma altrove ci sono righe: un rimando invece del solo «Nessuna scadenza». */
   rimandoVuoto?: { testo: string; onClick: () => void };
@@ -83,7 +85,7 @@ const monthLabel = (d: Date | null) => {
 interface TotaliMese { incassi: number; pagamenti: number; apertoIn: number; apertoOut: number }
 
 
-export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnnullaIncasso, onAdd, onRowClick, onNota, onModifica, selezionate, onSeleziona, onSelezionaPagina, tutteSelezionate, selezioneParziale, inCorso = false, pagaSulPosto, colonne, rimandoVuoto, effetti, contiDocumenti = { data: [], isFetching: false, isError: false, refetch: () => {} } }: Props) {
+export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnnullaIncasso, onAdd, onRowClick, onNota, onModifica, selezionate, onSeleziona, onSelezionaPagina, tutteSelezionate, selezioneParziale, inCorso = false, pagaSulPosto, colonne, rimandoVuoto, effetti, aziendaConti, contiDocumenti: disponibili }: Props) {
   const mostrate = colonne ?? colonneVisibili(DEF_SCADENZE);
   const tTesto = useT();
   const azionePagamento = (s: Scadenza) => pagaSulPosto?.(s) ? tTesto("Paga") : scadenzaDaFonte(s) ? tTesto("Apri fonte") : s.direction === "entrata" ? tTesto("Incassa") : tTesto("Paga");
@@ -235,8 +237,14 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
             <th className="py-2"><span className="sr-only">{tTesto("Azioni")}</span></th>
           </tr>
         </thead>
-        <tbody>
-          {scadenze.map((s, idx) => {
+        <RigheContiVisibili righe={scadenze} azienda={aziendaConti} disponibili={disponibili}
+          abilitato={mostrate.some(c => c.chiave === "conto")}
+          fonti={righe => ({
+            ricevute: righe.flatMap(s => s.fattura_ricevuta_id ? [s.fattura_ricevuta_id] : []),
+            emesse: righe.flatMap(s => s.invoice_id ? [s.invoice_id] : []),
+            costi: righe.flatMap(s => s.cost_id ? [s.cost_id] : []),
+          })}>
+          {(s, idx, contiDocumenti) => {
             const dueDate = s.due_date ? new Date(s.due_date) : null;
             const showMonthHeader = idx === 0 || monthLabel(dueDate) !== monthLabel(scadenze[idx - 1].due_date ? new Date(scadenze[idx - 1].due_date!) : null);
             const remaining = Math.max(0, s.amount - s.paid_amount);
@@ -357,8 +365,8 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
               </tr>
               </Fragment>
             );
-          })}
-        </tbody>
+          }}
+        </RigheContiVisibili>
       </table>
     </div>
     </>
