@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 /** Campo dentro una finestra. */
 export const CAMPO = "h-10 min-w-0 rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 /** Filtro della barra: 32px come nel gestionale, alto quanto un dito su telefono e tablet. */
-export const FILTRO = "h-8 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-xs max-lg:h-10 max-lg:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+export const FILTRO = "h-8 min-w-0 max-w-full appearance-none rounded-md border border-input bg-background bg-[url(data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20fill=%27none%27%20stroke=%27%2364748b%27%20stroke-width=%272%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20d=%27m6%209%206%206%206-6%27/%3E%3C/svg%3E)] bg-[length:14px] bg-[right_0.5rem_center] bg-no-repeat pl-2.5 pr-7 text-xs max-lg:h-10 max-lg:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 export const GRAVE = "text-red-700 dark:text-red-300";
 export const AVVISO = "text-amber-800 dark:text-amber-300";
 export const BENE = "text-emerald-700 dark:text-emerald-300";

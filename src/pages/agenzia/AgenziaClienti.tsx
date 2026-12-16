@@ -5,7 +5,7 @@ import { LayoutDashboard, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AVVISO, Attesa, ConVariazione, Errore, Fascia, Esporta, FILTRO, GRAVE, Periodo, Riquadro, Testata, Vuoto } from "@/components/agenzia/comuni";
-import { Elenco, type Colonna } from "@/components/agenzia/Elenco";
+import { ElencoClienti, type RigaCliente } from "@/components/agenzia/ElencoClienti";
 import { LogoCliente } from "@/components/agenzia/LogoCliente";
 import { LeadAlGiorno } from "@/components/piu-aziende/LeadAlGiorno";
 import { OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
@@ -14,8 +14,8 @@ import { useClientiAgenzia } from "@/hooks/agenzia/useAgenzia";
 import { useApriCliente } from "@/hooks/agenzia/useApriCliente";
 import { useAttivitaAgenzia, usePersoneAgenzia, useSchedeClienti } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useSEO } from "@/hooks/useSEO";
-import { avanzamento, passoMese, type SchedaCliente } from "@/lib/agenzia/lavoro";
-import { avvisiCliente, costoLeadTotale, indici, leadDiTutti, totali, type AvvisoAgenzia, type ClienteAgenzia } from "@/lib/agenzia/riepilogo";
+import { avanzamento, passoMese } from "@/lib/agenzia/lavoro";
+import { avvisiCliente, costoLeadTotale, indici, leadDiTutti, totali, type AvvisoAgenzia } from "@/lib/agenzia/riepilogo";
 import { formatCount, formatCurrency } from "@/lib/formatters";
 import { creaCsv, giornoIso, intervalloPeriodo, leggiPeriodo } from "@/lib/periodoReport";
 import { cn } from "@/lib/utils";
@@ -23,7 +23,8 @@ import { cn } from "@/lib/utils";
 const euro = (v: number | null) => (v === null ? "—" : formatCurrency(v));
 const ORDINI = [
   { value: "attenzione", label: "Prima chi ha bisogno" }, { value: "lead", label: "Più lead" },
-  { value: "spesa", label: "Più spesa" }, { value: "valore", label: "Più venduto" }, { value: "nome", label: "Nome" },
+  { value: "valore", label: "Più venduto" }, { value: "vendite", label: "Più vendite" },
+  { value: "appuntamenti", label: "Più appuntamenti" }, { value: "spesa", label: "Più spesa" }, { value: "costo", label: "Lead più cari" }, { value: "lenti", label: "Più lenti a rispondere" }, { value: "nome", label: "Nome" },
 ] as const;
 
 export default function AgenziaClienti() {
@@ -49,14 +50,16 @@ export default function AgenziaClienti() {
   const tot = useMemo(() => totali(data ?? []), [data]);
   const ix = indici(tot);
   const clienti = useMemo(() => {
-    const peso = { attenzione: (c: Riga) => c.avvisi.reduce((t, a) => t + (a.grave ? 10 : 1), 0), lead: (c: Riga) => c.lead, spesa: (c: Riga) => c.ix.spesa, valore: (c: Riga) => c.valore_vendite, nome: () => 0 }[ordine];
+    const peso = { attenzione: (c: RigaCliente) => c.avvisi.reduce((t, a) => t + (a.grave ? 10 : 1), 0), lead: (c: RigaCliente) => c.lead, spesa: (c: RigaCliente) => c.ix.spesa, valore: (c: RigaCliente) => c.valore_vendite,
+      vendite: (c: RigaCliente) => c.vendite, appuntamenti: (c: RigaCliente) => c.appuntamenti, costo: (c: RigaCliente) => c.ix.cpl ?? -1, lenti: (c: RigaCliente) => c.ore_primo_contatto ?? -1, nome: () => 0 }[ordine];
     const perCliente = new Map((schede.data ?? []).map((s) => [s.company_id, s]));
     return (data ?? []).map((c) => {
       const scheda = perCliente.get(c.company_id);
       // Gli obiettivi sono mensili: su un trimestre non c'è niente da giudicare.
-      const fuori = scheda && passoMese(dal, al) && c.livello === "completo" ? avanzamento(c, scheda, dal, al).filter((m) => m.esito === "fuori" || m.esito === "attenzione") : [];
+      const misure = scheda && passoMese(dal, al) && c.livello === "completo" ? avanzamento(c, scheda, dal, al) : [];
+      const fuori = misure.filter((m) => m.esito === "fuori" || m.esito === "attenzione");
       const avvisi = [...avvisiCliente(c), ...fuori.map((m) => ({ testo: `${m.titolo}: ${m.testo.charAt(0).toLowerCase()}${m.testo.slice(1)}`, grave: m.esito === "fuori", pagina: `/agenzia/obiettivi${periodo === "mese-scorso" ? "?mese=scorso" : ""}` }))];
-      return { ...c, scheda, avvisi, ix: indici(c) };
+      return { ...c, scheda, avvisi, ix: indici(c), obiettivoLead: misure.find((m) => m.chiave === "lead") };
     })
       .filter((c) => (!miei || c.scheda?.referente_id === io) && `${c.nome} ${c.citta ?? ""}`.toLowerCase().includes(cerca.trim().toLowerCase()))
       .sort((a, b) => peso(b) - peso(a) || a.nome.localeCompare(b.nome, "it"));
@@ -73,25 +76,9 @@ export default function AgenziaClienti() {
   const visibili = clienti.filter((c) => c.livello === "completo"), chiusi = clienti.filter((c) => c.livello !== "completo");
   const daFare = clienti.flatMap((c) => c.avvisi.map((a) => ({ c, a }))).sort((x, y) => Number(y.a.grave) - Number(x.a.grave));
   const serie = useMemo(() => leadDiTutti(data ?? []), [data]);
-  const avviso = (c: Riga, a: AvvisoAgenzia, testo: string, stile: string) => a.pagina.startsWith("/agenzia")
+  const avviso = (c: RigaCliente, a: AvvisoAgenzia, testo: string, stile: string) => a.pagina.startsWith("/agenzia")
     ? <Link key={a.testo} className={stile} to={a.pagina.startsWith("/agenzia/lead") ? `${a.pagina}&periodo=${periodo}` : a.pagina}>{testo}</Link>
     : <button type="button" key={a.testo} disabled={inApertura !== null} onClick={() => void apri(c.company_id, a.pagina)} className={stile}>{testo}</button>;
-
-  const colonne: Colonna<Riga>[] = [
-    { titolo: "Cliente", posto: "testa", classe: "min-w-52", ordina: (c) => c.nome, cella: (c) => (
-      <div className="flex items-start gap-2.5"><LogoCliente nome={c.nome} logo={c.logo_url} /><div className="min-w-0">
-        <Link to={`/agenzia/clienti/${c.company_id}?periodo=${periodo}`} aria-label={`Report di ${c.nome}`} className="break-words font-semibold underline-offset-2 hover:underline">{c.nome}</Link>
-        <p className="text-xs text-muted-foreground">{[c.propria ? "la tua azienda" : null, c.citta, c.scheda?.referente ? `lo segue ${c.scheda.referente}` : null].filter(Boolean).join(" · ")}</p>
-      </div></div>) },
-    { titolo: "Lead", numero: true, ordina: (c) => c.lead, cella: (c) => <ConVariazione valore={formatCount(c.lead)} adesso={c.lead} prima={c.lead_prec} /> },
-    { titolo: "Appuntamenti", numero: true, ordina: (c) => c.appuntamenti, cella: (c) => formatCount(c.appuntamenti) },
-    { titolo: "Vendite", numero: true, ordina: (c) => c.vendite, cella: (c) => formatCount(c.vendite) },
-    { titolo: "Venduto", numero: true, ordina: (c) => c.valore_vendite, cella: (c) => (c.valore_vendite > 0 ? formatCurrency(c.valore_vendite) : "—") },
-    { titolo: "Spesa", numero: true, ordina: (c) => c.ix.spesa || null, cella: (c) => (c.ix.spesa > 0 ? formatCurrency(c.ix.spesa) : "—") },
-    { titolo: "Costo per lead", numero: true, ordina: (c) => c.ix.cpl, cella: (c) => euro(c.ix.cpl) },
-    { titolo: "Primo contatto", numero: true, ordina: (c) => c.ore_primo_contatto, cella: (c) => (c.ore_primo_contatto === null ? "—" : `${String(c.ore_primo_contatto).replace(".", ",")} ore`) },
-    { titolo: "Azioni", posto: "azioni", cella: (c) => <Button size="sm" variant="outline" className="h-8 px-2.5 text-xs max-lg:h-10 max-lg:text-sm" disabled={inApertura !== null} aria-label={`Apri il marketing di ${c.nome}`} onClick={() => void apri(c.company_id, "/azienda/marketing")}>{inApertura === c.company_id ? "Apertura…" : "Entra"}</Button> },
-  ];
 
   return (
     <div className="space-y-3 lg:space-y-4">
@@ -129,10 +116,10 @@ export default function AgenziaClienti() {
         </div>
 
         <Riquadro titolo="Clienti" conto={`${visibili.length} di ${data.length}`} destra={<div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:w-full">
-          <select aria-label="Ordina per" value={ordine} onChange={(e) => cambia("ordine", e.target.value)} className={FILTRO}>{ORDINI.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+          <select aria-label="Ordina per" value={ordine} onChange={(e) => cambia("ordine", e.target.value)} className={cn(FILTRO, "max-sm:w-full")}>{ORDINI.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
           <div className="relative w-full sm:w-56"><Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input type="search" aria-label="Cerca cliente" placeholder="Cerca cliente" className="h-8 pl-8 text-xs max-lg:h-10 max-lg:text-sm" value={cerca} onChange={(e) => cambia("q", e.target.value)} /></div></div>}>
-          {visibili.length === 0 ? <Vuoto>{miei && !cerca ? "Nessun cliente è affidato a te." : "Nessun cliente con questi filtri."}</Vuoto> : <Elenco etichetta="Clienti" righe={visibili} colonne={colonne} chiave={(c) => c.company_id} />}
+          {visibili.length === 0 ? <Vuoto>{miei && !cerca ? "Nessun cliente è affidato a te." : "Nessun cliente con questi filtri."}</Vuoto> : <ElencoClienti righe={visibili} periodo={periodo} inApertura={inApertura} entra={(c) => void apri(c.company_id, "/azienda/marketing")} avviso={avviso} />}
         </Riquadro>
         {chiusi.length > 0 && <Riquadro titolo="Clienti senza numeri" conto={String(chiusi.length)}><ul className="divide-y">{chiusi.map((c) => (
           <li key={c.company_id} className="flex flex-wrap items-center gap-2.5 p-3 sm:px-4"><LogoCliente nome={c.nome} logo={c.logo_url} /><div className="min-w-0 flex-1 basis-56"><p className="break-words text-[13px] font-semibold">{c.nome}</p>
@@ -143,5 +130,3 @@ export default function AgenziaClienti() {
     </div>
   );
 }
-
-type Riga = ClienteAgenzia & { scheda?: SchedaCliente; avvisi: ReturnType<typeof avvisiCliente>; ix: ReturnType<typeof indici> };
