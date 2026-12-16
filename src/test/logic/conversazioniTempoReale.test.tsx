@@ -39,7 +39,7 @@ vi.mock("@/integrations/supabase/client", () => {
     supabase: {
       channel: () => ch,
       removeChannel: () => { db.rimossi++; return Promise.resolve("ok"); },
-      rpc,
+      rpc: (fn: string) => fn === "conversazioni_non_lette" ? { abortSignal: () => rpc(fn) } : rpc(fn),
     },
   };
 });
@@ -54,6 +54,7 @@ import {
   useConversazioniList,
   useConversazioniTempoReale,
 } from "@/hooks/useConversazioni";
+import { withHeavyDatabaseRead } from "@/lib/limitHeavyReads";
 import { attesaNonLette, useConversazioniNonLette } from "@/hooks/useConversazioniNonLette";
 
 const LISTA = "conversazioni_lista";
@@ -190,6 +191,22 @@ describe("Conversazioni: le ricariche non accelerano quando il database rallenta
 
 describe("Badge «Chat»: il conteggio dei non letti rallenta col database", () => {
   const montaBadge = () => renderHook(() => useConversazioniNonLette(), { wrapper: wrapperDi(client) });
+
+  it("annulla il conteggio in coda se la scheda si chiude mentre due letture sono attive", async () => {
+    const blocca = () => new Promise<number>(resolve => setTimeout(() => resolve(1), 200));
+    const attive = [withHeavyDatabaseRead(blocca), withHeavyDatabaseRead(blocca)];
+    await vi.advanceTimersByTimeAsync(1);
+    const badge = montaBadge();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(chiamate("conversazioni_non_lette")).toBe(0);
+    badge.unmount();
+    await vi.advanceTimersByTimeAsync(250);
+    await Promise.all(attive);
+    expect(chiamate("conversazioni_non_lette")).toBe(0);
+    montaBadge();
+    await vi.advanceTimersByTimeAsync(101);
+    expect(chiamate("conversazioni_non_lette")).toBe(1);
+  });
 
   // 31/10/2026: base da 30 a 90 secondi, massimo da 2 a 5 minuti (175.000 chiamate in 14 giorni).
   it("l'attesa è 90 secondi, o cinque volte l'ultima risposta, fino a 5 minuti", () => {

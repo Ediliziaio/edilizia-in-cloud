@@ -1,4 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { useAmbitoLettura } from "./useAmbitoLettura";
+import { saldiDisponibili } from "./useSaldiRicevute";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 import { pagamentoDaMostrare } from "@/lib/fatturazione/pagamentoFatturaRicevuta";
@@ -102,11 +104,13 @@ export function useFattureFornitoreContestuali({ companyId, fatturaId, supplierI
   companyId: string | null | undefined; fatturaId: string | null; supplierId?: string | null;
   piva?: string | null; cf?: string | null; paese?: string | null; enabled: boolean;
 }) {
+  const client = useQueryClient();
+  const ambito = useAmbitoLettura();
   const filtri = filtriFornitore(supplierId, piva, cf, paese);
   return useQuery({
-    queryKey: ["fatture-ricevute", "contesto-fornitore", companyId, fatturaId, supplierId, piva, cf, paese],
+    queryKey: ["fatture-ricevute", "contesto-fornitore", companyId, fatturaId, filtri, ambito],
     enabled: enabled && !!companyId && !!fatturaId && filtri.length > 0,
-    queryFn: async ({ signal }): Promise<FatturaConScadenze[]> => {
+    queryFn: async ({ signal, queryKey }): Promise<FatturaConScadenze[]> => {
       // RLS e company_id si applicano a entrambe le letture; la ricerca fiscale
       // recupera solo fatture non ancora associate a un'altra anagrafica.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -120,14 +124,20 @@ export function useFattureFornitoreContestuali({ companyId, fatturaId, supplierI
       // Questo saldo è già disponibile nell'elenco delle fatture ricevute e non
       // espone i movimenti di Prima Nota. È il totale del documento, non della rata.
       const perimetro = perimetroSaldi(fatture);
-      const saldi = ids.length ? await tutteLePagine<SaldoFattura>((from, to) => {
+      // Il dettaglio e la lista possono aver già letto gli stessi saldi.
+      // Al refresh esplicito o dopo una modifica esigiamo dati nuovi.
+      const stato = client.getQueryState(queryKey);
+      const disponibili = stato && !stato.isInvalidated && stato.dataUpdateCount === 0
+        ? saldiDisponibili(client, companyId!, perimetro.anno, ambito, ids)
+        : undefined;
+      const saldi = disponibili ?? (ids.length ? await tutteLePagine<SaldoFattura>((from, to) => {
         let q = db.rpc("fatture_ricevute_saldi", {
           p_company_id: companyId, p_anno: perimetro.anno,
         }).select("id,pagato,residuo,segnata_non_registrata");
         // Evita URL lunghi e la ripetizione del calcolo per ogni lotto.
         if (perimetro.ids) q = q.in("id", perimetro.ids);
         return q.order("id").abortSignal(signal).range(from, to);
-      }) : [];
+      }) : []);
       // Batch limitati per non superare la lunghezza delle richieste PostgREST.
       for (let i = 0; i < ids.length; i += 100) {
         const blocco = ids.slice(i, i + 100);

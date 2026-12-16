@@ -32,10 +32,11 @@ vi.mock("@/integrations/supabase/client", () => ({
       };
       return query;
     },
-    rpc: async (funzione: string): Promise<{ data: number | { unread_count: number }[]; error: null }> => {
+    rpc: (funzione: string) => {
       richieste.letture(funzione);
       const data = funzione === "get_internal_chat_sidebar_state" ? [{ unread_count: 3 }] : 2;
-      return { data, error: null };
+      const risposta = Promise.resolve({ data, error: null });
+      return Object.assign(risposta, { abortSignal: () => risposta });
     },
     channel: (nome: string) => {
       richieste.apriCanale(nome);

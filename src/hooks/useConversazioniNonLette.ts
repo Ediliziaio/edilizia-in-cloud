@@ -19,6 +19,8 @@
  * il giro base passa da 30 a 90 secondi, il massimo da 2 a 5 minuti. È il
  * numero sul menu, non la chat: la pagina Chat ha i suoi tempi.
  */
+import { withHeavyDatabaseRead } from "@/lib/limitHeavyReads";
+import { useAmbitoLettura } from "./useAmbitoLettura";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -40,9 +42,10 @@ interface ConteggioNonLette {
 export function useConversazioniNonLette(enabled = true): number {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
+  const ambito = useAmbitoLettura();
 
   const { data = 0 } = useQuery({
-    queryKey: ["conversazioni-non-lette", companyId],
+    queryKey: ["conversazioni-non-lette", companyId, ambito],
     enabled: enabled && !!companyId,
     // Anche il ritorno sulla scheda aspetta lo stesso tempo del giro.
     staleTime: (query) => attesaNonLette(query.state.data?.durataMs ?? 0),
@@ -50,18 +53,15 @@ export function useConversazioniNonLette(enabled = true): number {
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     select: (conteggio: ConteggioNonLette) => conteggio.n,
-    queryFn: async (): Promise<ConteggioNonLette> => {
+    retry: false,
+    queryFn: async ({ signal }): Promise<ConteggioNonLette> => {
       const inizio = Date.now();
-      // Cast tipato: la RPC non è nei tipi generati.
-      const rpc = supabase.rpc.bind(supabase) as unknown as (
-        fn: string,
-        args: Record<string, string>,
-      ) => Promise<{ data: number | null; error: unknown }>;
-      // Chi non ha accesso alle conversazioni riceve un errore dalla RPC: il
-      // badge resta a zero, la sidebar non si rompe.
-      const { data, error } = await rpc.call(supabase, "conversazioni_non_lette", {
-        p_company_id: companyId!,
-      });
+      const { data, error } = await withHeavyDatabaseRead(
+        requestSignal => supabase.rpc("conversazioni_non_lette" as never, {
+          p_company_id: companyId!,
+        } as never).abortSignal(requestSignal),
+        "Conteggio conversazioni", 30_000, signal,
+      );
       return { n: error || typeof data !== "number" ? 0 : data, durataMs: Date.now() - inizio };
     },
   });

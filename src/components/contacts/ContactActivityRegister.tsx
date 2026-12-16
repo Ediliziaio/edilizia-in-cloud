@@ -17,6 +17,7 @@
  * (Oggi/Ieri/data), tempo relativo, autore dell'azione, testo espandibile,
  * evidenza appuntamenti futuri, pulsante aggiorna. Nessuna nuova tabella.
  */
+import { withHeavyDatabaseRead } from "@/lib/limitHeavyReads";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -338,17 +339,20 @@ export function ContactActivityRegister({
   });
 
   // WhatsApp
-  const { data: waRows = [], isLoading: lWa } = useQuery({
+  const { data: waRows = [], isLoading: lWa, isError: erroreWa, refetch: rileggiWa } = useQuery({
     queryKey: ["reg-wa", companyId, tail],
     enabled: !!companyId && !!tail,
     staleTime: 30_000,
-    queryFn: async (): Promise<RegItem[]> => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data, error } = await (supabase as any).from("whatsapp_messages")
-        .select("id, direction, to_phone, from_phone, content_text, created_at")
-        .eq("company_id", companyId).or(`to_phone.ilike.%${tail}%,from_phone.ilike.%${tail}%`)
-        .order("created_at", { ascending: false }).limit(30);
-      if (error) return [];
+    retry: false,
+    queryFn: async ({ signal }): Promise<RegItem[]> => {
+      const { data, error } = await withHeavyDatabaseRead(
+        requestSignal => supabase.from("whatsapp_messages")
+          .select("id, direction, to_phone, from_phone, content_text, created_at")
+          .eq("company_id", companyId!).or(`to_phone.ilike.%${tail}%,from_phone.ilike.%${tail}%`)
+          .order("created_at", { ascending: false }).limit(30).abortSignal(requestSignal),
+        "Registro WhatsApp", 20_000, signal,
+      );
+      if (error) throw error;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return (data ?? []).map((r: any) => {
         const inbound = r.direction === "inbound";
@@ -565,6 +569,7 @@ export function ContactActivityRegister({
 
   return (
     <div className={cn("space-y-3", className)}>
+      {erroreWa && <button className="text-sm text-destructive" onClick={() => void rileggiWa()}>WhatsApp · {t("Riprova")}</button>}
       {preventivi.isError && includiPreventivi && <button className="text-sm text-destructive" onClick={()=>void preventivi.refetch()}>{t("Preventivi non disponibili · Riprova")}</button>}
       {/* Header — mobile no: il nome è già sulla scheda «Registro» e si aggiorna da solo alla riapertura. */}
       <div className="flex items-center gap-2 max-sm:hidden">

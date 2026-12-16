@@ -4,6 +4,11 @@ import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { perimetroSaldi, useFattureFornitoreContestuali } from "@/hooks/useFattureFornitoreContestuali";
 
+const lettore = { utente: "u", role: "company_admin" };
+vi.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { id: lettore.utente }, role: lettore.role }),
+}));
+
 const stato = vi.hoisted(() => ({ chiamate: [] as Array<{ tipo: string; azienda?: string; ids?: string[]; filtro?: string }>, errore: false, erroreSaldi: false }));
 vi.mock("@/integrations/supabase/client", () => {
   const fatture = Array.from({ length: 101 }, (_, i): Record<string, unknown> => ({ id: `F${i}`, numero_fattura: `F${i}`, data_fattura: "2026-11-01", tipo_documento: "TD01", stato: "letta", pagata_il: null, totale_documento: 100, company_cost_id: "costo", piano_pagamento: [] }));
@@ -79,3 +84,39 @@ it("limita saldi per anno certo e documento senza perdere date nulle o anni dive
   expect(perimetroSaldi(Array(100).fill(a)).ids).toHaveLength(100);
   expect(perimetroSaldi(Array(101).fill(a))).toEqual({ anno: 2026, ids: null });
 });
+
+function montaConSaldi(caso = "validi") {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const righe = new Map(Array.from({ length: caso === "parziali" ? 100 : 101 }, (_, i) =>
+    [`F${i}`, { id: `F${i}`, pagato: 75, residuo: 25, segnata_non_registrata: 5 }] as const));
+  const key = ["fatture-ricevute-pagamento", "saldi", caso === "azienda" ? "altra" : azienda,
+    caso === "anno" ? "2025" : "2026",
+    { ...lettore, ...(caso === "utente" ? { utente: "altro" } : caso === "ruolo" ? { role: "staff" } : {}) }];
+  client.setQueryData(key, righe, { updatedAt: Date.now() - (caso === "scaduti" ? 31_000 : 100) });
+  if (caso === "invalidati") void client.invalidateQueries({ queryKey: key });
+  return renderHook(() => useFattureFornitoreContestuali({
+    companyId: azienda, fatturaId: "F0", supplierId: fornitore, enabled: true,
+  }), { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+}
+
+it("evita la seconda lettura di 101 saldi validi, ma aggiorna dal server al ricaricamento", async () => {
+  const { result } = montaConSaldi();
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(stato.chiamate.filter(c => c.tipo === "saldi")).toHaveLength(0);
+  expect(result.current.data).toHaveLength(101);
+  expect(result.current.data?.find(f => f.id === "F0")).toMatchObject({
+    residuoFattura: 25, pagatoFattura: 75, segnataNonRegistrata: 5,
+  });
+  const nuovi = await result.current.refetch();
+  expect(stato.chiamate.filter(c => c.tipo === "saldi")).toHaveLength(1);
+  expect(nuovi.data?.find(f => f.id === "F0")?.residuoFattura).toBe(60);
+});
+
+it.each(["parziali", "scaduti", "invalidati", "azienda", "anno", "utente", "ruolo"])(
+  "rilegge i saldi senza mescolare risultati in caso di cache diversa o non valida (%s)", async caso => {
+    const { result } = montaConSaldi(caso);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(stato.chiamate.filter(c => c.tipo === "saldi")).toHaveLength(1);
+    expect(result.current.data?.find(f => f.id === "F0")?.residuoFattura).toBe(60);
+  },
+);

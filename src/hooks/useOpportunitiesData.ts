@@ -251,7 +251,7 @@ export function useOpportunitySummary(pipelineId: string | null, filtri: FiltriS
     // Mentre si scrive nella ricerca i numeri restano quelli di prima invece
     // di tornare a zero; cambiando pipeline no, sarebbero di un'altra.
     placeholderData: (precedente, queryPrecedente) =>
-      queryPrecedente?.queryKey[3] === pipelineId ? precedente : undefined,
+      queryPrecedente?.queryKey[2] === companyId && queryPrecedente?.queryKey[3] === pipelineId ? precedente : undefined,
     retry: retryListQuery,
     staleTime: 30_000,
     gcTime: 10 * 60 * 1000,
@@ -360,7 +360,7 @@ export function useStageOpportunities({ pipelineId, stageId, filtri, sortField, 
     // Solo le schede della stessa colonna: cambiando fase si aspetta, non si
     // mostrano quelle di prima sotto un'altra intestazione.
     placeholderData: (precedenti, queryPrecedente) =>
-      stessaColonna(queryPrecedente?.queryKey, pipelineId, stageId) ? precedenti : undefined,
+      queryPrecedente?.queryKey[2] === companyId && stessaColonna(queryPrecedente?.queryKey, pipelineId, stageId) ? precedenti : undefined,
     retry: retryListQuery,
     staleTime: 60_000,
     gcTime: 10 * 60 * 1000,
@@ -387,7 +387,7 @@ export function useOpportunityList({ pipelineId, stageId, filtri, sortField, sor
     // Solo le schede della stessa colonna: cambiando fase si aspetta, non si
     // mostrano quelle di prima sotto un'altra intestazione.
     placeholderData: (precedenti, queryPrecedente) =>
-      stessaColonna(queryPrecedente?.queryKey, pipelineId, stageId) ? precedenti : undefined,
+      queryPrecedente?.queryKey[2] === companyId && stessaColonna(queryPrecedente?.queryKey, pipelineId, stageId) ? precedenti : undefined,
     retry: retryListQuery,
     staleTime: 60_000,
     gcTime: 10 * 60 * 1000,
@@ -416,7 +416,10 @@ export function useOpportunityTags(pipelineId: string | null, enabled: boolean) 
   return useQuery({
     queryKey: queryKeys.opportunities.etichette(companyId, pipelineId),
     queryFn: async ({ signal }) => {
-      const { data, error } = await supabase.rpc("opportunita_etichette" as never, { p_pipeline: pipelineId } as never).abortSignal(signal);
+      const { data, error } = await withHeavyDatabaseRead(
+        requestSignal => supabase.rpc("opportunita_etichette" as never, { p_pipeline: pipelineId } as never).abortSignal(requestSignal),
+        "Etichette opportunità", 20_000, signal,
+      );
       if (error) throw error;
       return Array.isArray(data) ? (data as string[]) : [];
     },
