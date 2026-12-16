@@ -78,6 +78,8 @@ it("un'attività nuova si crea per più clienti e ripetuta", async () => {
 it("con cose aperte il periodo si chiude solo scrivendo il motivo", async () => {
   apri("/commercialista/chiusure?periodo=2026-11");
   const alfa = within((await screen.findByRole("heading", { name: "Impresa Alfa" })).closest("li")!);
+  await waitFor(() => expect(alfa.queryByRole("checkbox", { name: "Banca riconciliata", hidden: true })).toHaveProperty("disabled", false));
+  fireEvent.click(alfa.getByRole("button", { name: "Dettaglio di Impresa Alfa" }));
   const chiudi = (await alfa.findByRole("button", { name: "Chiudi periodo" })) as HTMLButtonElement;
   expect(chiudi.disabled).toBe(true);
   expect(alfa.getByRole("link", { name: "2 fatture in bozza" }).getAttribute("href")).toContain("/azienda/documenti?stato=bozza&");
@@ -85,6 +87,18 @@ it("con cose aperte il periodo si chiude solo scrivendo il motivo", async () => 
   expect(chiudi.disabled).toBe(false);
   fireEvent.click(chiudi);
   await waitFor(() => expect(chiamate("studio_salva_chiusura")[0]).toMatchObject({ p_azienda: "a", p_dal: "2026-11-01", p_al: "2026-11-30", p_stato: "chiusa", p_revisione: 3, p_nota: "Bozze di prova" }));
+});
+
+it("chiusure: chi è pronto si chiude dalla riga, i gruppi filtrano e le frecce cambiano periodo", async () => {
+  finto.risposte.studio_chiusura_periodo = [chiusura("a", { bozze: 2 }), chiusura("b", { controlli: ["documenti_ricevuti", "banca", "registri_iva", "prima_nota", "f24"] })];
+  apri("/commercialista/chiusure?periodo=2026-10");
+  await screen.findByRole("heading", { name: "Impresa Alfa" });
+  fireEvent.click(screen.getByRole("button", { name: "Pronte 1" }));
+  expect(screen.queryByRole("heading", { name: "Impresa Alfa" })).toBeNull();
+  fireEvent.click(await screen.findByRole("button", { name: /^Chiudi / }));
+  await waitFor(() => expect(chiamate("studio_salva_chiusura")[0]).toMatchObject({ p_azienda: "b", p_dal: "2026-10-01", p_stato: "chiusa" }));
+  fireEvent.click(screen.getByRole("button", { name: "Vai a Settembre 2026" }));
+  await waitFor(() => expect(chiamate("studio_chiusura_periodo").at(-1)).toMatchObject({ p_dal: "2026-09-01", p_al: "2026-09-30" }));
 });
 
 it("la scheda mostra solo le cose di quel cliente e dice quando l'elenco è tagliato", async () => {

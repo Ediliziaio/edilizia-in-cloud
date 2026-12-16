@@ -32,11 +32,11 @@ export function periodiChiusura(oggi = new Date()): { mesi: PeriodoChiusura[]; t
 export const codiceUltimoMese = (oggi = new Date()) => giornoIso(new Date(oggi.getFullYear(), oggi.getMonth() - 1, 1)).slice(0, 7);
 
 export const CONTROLLI_MANUALI = [
-  { value: "documenti_ricevuti", label: "Documenti ricevuti dal cliente" },
-  { value: "banca", label: "Banca riconciliata" },
-  { value: "registri_iva", label: "Registri IVA controllati" },
-  { value: "prima_nota", label: "Prima nota registrata" },
-  { value: "f24", label: "F24 preparati" },
+  { value: "documenti_ricevuti", breve: "Documenti", label: "Documenti ricevuti dal cliente" },
+  { value: "banca", breve: "Banca", label: "Banca riconciliata" },
+  { value: "registri_iva", breve: "Registri IVA", label: "Registri IVA controllati" },
+  { value: "prima_nota", breve: "Prima nota", label: "Prima nota registrata" },
+  { value: "f24", breve: "F24", label: "F24 preparati" },
 ] as const;
 
 export interface RigaChiusura {
