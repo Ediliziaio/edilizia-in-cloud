@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { usePermissions } from "@/hooks/usePermissions";
+import { puoScrivereContabilita } from "@/lib/contabilita/puoScrivereContabilita";
 import { readAllPages } from "@/lib/personale/readAllPages";
 import { fiscalCommand } from "@/lib/fatturazione/fiscalCommands";
 import { messaggioErrore } from "@/lib/messaggioErrore";
@@ -67,8 +68,7 @@ export function useF24(anno?: number) {
   const companyId = effectiveCompany?.id;
   const qc = useQueryClient();
   const permissions = usePermissions();
-  const canEdit =
-    permissions.isAdmin && !permissions.solaLettura && !permissions.isLoading;
+  const canEdit = puoScrivereContabilita(permissions);
   const annoCorrente = anno ?? new Date().getFullYear();
 
   const f24Query = useQuery({

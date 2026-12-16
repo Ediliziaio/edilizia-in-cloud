@@ -7,6 +7,7 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useImpostazioniIVA } from "@/hooks/useImpostazioniIVA";
 import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
 import { usePermissions } from "@/hooks/usePermissions";
+import { puoScrivereContabilita } from "@/lib/contabilita/puoScrivereContabilita";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -436,8 +437,7 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro }: { 
   const tr = useT();
   const company = useEffectiveCompanyId();
   const qc = useQueryClient();
-  const { isAdmin, solaLettura } = usePermissions();
-  const puoScrivere = isAdmin && !solaLettura;
+  const puoScrivere = puoScrivereContabilita(usePermissions());
   const { impostazioni, isLoading, isError, refetch } = useImpostazioniIVA(anno);
   const { data: azienda } = useAnagraficaAzienda();
   // undefined = segue il primo periodo da confermare; null = chiuso a mano.

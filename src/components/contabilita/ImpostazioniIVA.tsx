@@ -204,7 +204,7 @@ function Modulo({ anno, s, cfAzienda, onSalvate }: { anno: number; s: ReturnType
       </fieldset>
 
       <div className="flex items-center justify-end gap-3">
-        {!s.puoModificare && <p className="text-sm text-muted-foreground">{t("Solo l'amministrazione può modificarle.")}</p>}
+        {!s.puoModificare && <p className="text-sm text-muted-foreground">{t("Le modifica l'amministrazione o lo studio con delega operativa.")}</p>}
         <Button type="submit" disabled={off || !periodicitaScelta}>
           {s.isSalvando ? t("Salvataggio…") : nuova ? t("Salva impostazioni") : t("Aggiorna impostazioni")}
         </Button>

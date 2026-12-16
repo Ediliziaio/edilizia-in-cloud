@@ -66,6 +66,8 @@ vi.mock("@/integrations/supabase/client", () => ({
     },
   },
 }));
+const permessi = vi.hoisted(() => ({ isAdmin: true, solaLettura: false, studioOperativo: false }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => permessi }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-finta" } }) }));
 vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => ({ data: { ragione_sociale: "Prova srl" } }) }));
 
@@ -137,4 +139,17 @@ it("esercizio chiuso: lo dice, non registra e per riaprire chiede il motivo", as
   fireEvent.click(riapri);
   await waitFor(() => expect(state.rpc.some((c) => c.fn === "contabilita_riapri_esercizio"
     && c.args.p_motivo === "Fattura di dicembre arrivata tardi")).toBe(true));
+});
+
+it("chi legge soltanto vede le anteprime di fine anno ma non registra né chiude", async () => {
+  permessi.isAdmin = false;
+  try {
+    apri();
+    expect(await screen.findByText("Escavatore finto")).toBeTruthy();
+    expect(await screen.findByText(/7 conti economici da chiudere/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Registra" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Chiudi l'esercizio 2026" })).toBeNull();
+  } finally {
+    permessi.isAdmin = true;
+  }
 });

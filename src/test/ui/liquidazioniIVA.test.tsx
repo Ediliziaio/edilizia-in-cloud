@@ -9,10 +9,10 @@ const s = vi.hoisted(() => ({
   rpc: [] as { fn: string; args: Record<string, unknown> }[],
   anno: [] as unknown[],
   righi: {} as Record<string, unknown>,
-  admin: true,
+  admin: true, studio: false,
 }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "c1" }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: s.admin, solaLettura: false }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: s.admin, studioOperativo: s.studio, solaLettura: false }) }));
 vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => ({ data: { partita_iva: "IT50000010152" } }) }));
 vi.mock("@/hooks/useImpostazioniIVA", () => ({ useImpostazioniIVA: () => ({ impostazioni: s.imp, isLoading: false }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -35,7 +35,7 @@ const wrap = (ui: ReactNode) => render(<QueryClientProvider client={new QueryCli
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-20T10:00:00Z"));
-  s.imp = imp; s.rpc = []; s.anno = []; s.admin = true; s.righi = { calcolabile: true, trimestre: 1, righi }; });
+  s.imp = imp; s.rpc = []; s.anno = []; s.admin = true; s.studio = false; s.righi = { calcolabile: true, trimestre: 1, righi }; });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe("liquidazione IVA", () => {
@@ -54,6 +54,17 @@ describe("liquidazione IVA", () => {
     await waitFor(() => expect(s.rpc.some((r) => r.fn === "liquidazione_iva_righi" && (r.args.p_manuali as { vp10?: number }).vp10 === 12.5)).toBe(true));
     fireEvent.click(await screen.findByRole("button", { name: "Conferma liquidazione" }));
     await waitFor(() => expect(s.rpc.find((r) => r.fn === "liquidazione_iva_conferma")?.args).toMatchObject({ p_periodo: 1, p_manuali: { vp10: 12.5 } }));
+  });
+
+  it("lo studio con delega operativa conferma, quello in sola lettura guarda soltanto", async () => {
+    s.admin = false;
+    wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
+    expect((await screen.findAllByText("Versamenti auto F24 elementi identificativi")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Conferma liquidazione" })).toBeNull();
+    cleanup();
+    s.studio = true;
+    wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
+    expect(await screen.findByRole("button", { name: "Conferma liquidazione" })).toBeEnabled();
   });
 
   it("periodo non calcolabile: dice il motivo e non si conferma", async () => {
