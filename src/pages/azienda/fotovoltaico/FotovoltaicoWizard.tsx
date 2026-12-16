@@ -2,8 +2,8 @@ import {stimaKit} from "@/lib/fotovoltaico/stimaKit";
 import {VerificaListinoFv} from "@/components/fotovoltaico/VerificaListinoFv";
 import {testoListino,unitaFv,tariffaOrariaFv,posaDaListino} from "../../../../supabase/functions/_shared/fvListino";
 import {separaExtraKit} from "@/lib/fotovoltaico/extraKit";
-import { angoloBordo } from "@/components/fotovoltaico/tetto/geometriaRotazione";
-import {compattaPosaFv, disponiModuliOttimizzati, disponiModuliAutomaticamente} from "../../../../supabase/functions/_shared/fvDisegnoCommerciale";
+import { posaRapidaMappa } from "@/components/fotovoltaico/tetto/geometriaRotazione";
+import {compattaPosaFv, disponiModuliAutomaticamente} from "../../../../supabase/functions/_shared/fvDisegnoCommerciale";
 import {leggiKitFv} from "../../../../supabase/functions/_shared/fvKitSchede";
 import {DistintaProva,distintaProva,imponibileProva,type RigaProva} from "@/components/fotovoltaico/DistintaProva";
 import { FvKitProdotti } from "@/components/fotovoltaico/FvKitProdotti";
@@ -154,7 +154,7 @@ import { useConfigurazioneAtomica } from "@/lib/fotovoltaico/useConfigurazioneAt
 import { consentiPreventivoConversazionale } from "@/lib/preventivi/quoteRollout";
 import { servizioDaCatalogo } from '@/lib/fotovoltaico/servizioDaCatalogo';
 const FvConversationalAi=lazy(()=>import('@/components/fotovoltaico/FotovoltaicoConversationalAiDialog'));
-import { anteprimaFotovoltaico, stimaProduzioneFv } from "@/lib/fotovoltaico/anteprima";
+import { economiaOffertaFv, anteprimaFotovoltaico, stimaProduzioneFv } from "@/lib/fotovoltaico/anteprima";
 // F16: ricostruisce l'etichetta orientamento (es. "S 180°") dall'azimut numerico
 // salvato in DB (fv_progetti.azimut_tetto) all'idratazione del progetto.
 import { etichettaAzimut } from "@/lib/fotovoltaico/tetto";
@@ -3327,6 +3327,7 @@ export function FvScontoCard({
   data,
   update,
   readOnlyMode,
+  prezzoLive,
   scenario,
   calcolando,
   onRicalcola,
@@ -3334,6 +3335,7 @@ export function FvScontoCard({
   data: WizardData;
   update: <K extends keyof WizardData>(k: K, v: WizardData[K]) => void;
   readOnlyMode: boolean;
+  prezzoLive?: ReturnType<typeof economiaOffertaFv>["prezzo"];
   scenario: Record<string, unknown> | null;
   calcolando: boolean;
   onRicalcola: () => void;
@@ -3365,10 +3367,10 @@ export function FvScontoCard({
     ? (costi.prezzo_pieno_netto ?? ((costi.prezzo_vendita_netto ?? 0) + (costi.sconto_eur_applicato ?? 0)))
     : null;
   const baseFromKit = data.kit_bundle_id && data.kit_prezzo != null ? data.kit_prezzo : null;
-  const prezzoPienoNetto = baseFromScenario ?? baseFromKit ?? 0;
+  const prezzoPienoNetto = prezzoLive?.prezzoPieno ?? baseFromScenario ?? baseFromKit ?? 0;
   const hasBase = prezzoPienoNetto > 0;
-  const costoTotaleNetto = costi?.costo_totale_netto ?? 0;
-  const hasCosto = costi?.costo_totale_netto != null && !costi.costi_incompleti;
+  const costoTotaleNetto = prezzoLive?.costoNetto ?? costi?.costo_totale_netto ?? 0;
+  const hasCosto = prezzoLive ? !prezzoLive.costiIncompleti : costi?.costo_totale_netto != null && !costi.costi_incompleti;
 
   const scontoValoreNum = data.sconto_valore ?? 0;
   const scontoAttivo = scontoValoreNum > 0;
@@ -3388,12 +3390,12 @@ export function FvScontoCard({
     ? classifyDiscount(scontoPctRichiesto, discountEval)
     : "ok";
   const scontoCapEur = (prezzoPienoNetto * discountEval.scontoMaxPct) / 100;
-  const scontoApplicatoLive = hasBase ? Math.min(scontoEurRichiesto, scontoCapEur) : scontoEurRichiesto;
-  const prezzoNettoScontatoLive = Math.max(0, prezzoPienoNetto - scontoApplicatoLive);
+  const scontoApplicatoLive = prezzoLive?.scontoApplicato ?? (hasBase ? Math.min(scontoEurRichiesto, scontoCapEur) : scontoEurRichiesto);
+  const prezzoNettoScontatoLive = prezzoLive?.imponibile ?? Math.max(0, prezzoPienoNetto - scontoApplicatoLive);
   const margineLiveEur = prezzoNettoScontatoLive - costoTotaleNetto;
   const margineLivePct = prezzoNettoScontatoLive > 0 ? (margineLiveEur / prezzoNettoScontatoLive) * 100 : 0;
   const scontoServerApplicato = costi?.sconto_eur_applicato ?? 0;
-  const scontoDaRicalcolare = hasBase && Math.abs(scontoApplicatoLive - scontoServerApplicato) > 0.5;
+  const scontoDaRicalcolare = hasBase && Math.abs(scontoApplicatoLive - scontoServerApplicato) > 0.005;
 
   const RicalcolaBtn = (
     <button
@@ -3475,7 +3477,7 @@ export function FvScontoCard({
         <p className="text-xs text-emerald-700 mb-3 flex items-center gap-1.5">
           {t("✓ Sconto")} {scontoPctRichiesto.toFixed(1)}{t("% entro le regole —")} <strong>{t("autorizzato")}</strong>
           {puoVedereImpresa && hasCosto && hasBase && (
-            <> {t("· margine post-sconto")} <strong>{margineLivePct.toFixed(1)}%</strong> ({formatEur(margineLiveEur)})</>
+            <> {t("· margine post-sconto")} <strong>{margineLivePct.toFixed(1)}%</strong> ({formattaEuro(margineLiveEur, 2)})</>
           )}
         </p>
       )}
@@ -3509,12 +3511,12 @@ export function FvScontoCard({
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-sm">
           <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
             <div className="text-xs text-slate-500">{t("Prezzo pieno (netto)")}</div>
-            <div className="font-extrabold text-slate-900 tabular-nums">{formatEur(prezzoPienoNetto)}</div>
+            <div className="font-extrabold text-slate-900 tabular-nums">{formattaEuro(prezzoPienoNetto, 2)}</div>
           </div>
           <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
             <div className="text-xs text-slate-500">{t("Sconto applicato")}</div>
             <div className="font-extrabold text-slate-900 tabular-nums">
-              −{formatEur(scontoApplicatoLive)}
+              −{formattaEuro(scontoApplicatoLive, 2)}
               {scontoApplicatoLive > 0 && (
                 <span className="text-xs font-medium text-slate-500 ml-1">
                   ({((scontoApplicatoLive / prezzoPienoNetto) * 100).toFixed(1)}%)
@@ -3524,20 +3526,20 @@ export function FvScontoCard({
           </div>
           <div className="rounded-lg bg-orange-50 border border-orange-200 p-3">
             <div className="text-xs text-orange-700">{t("Prezzo netto scontato")}</div>
-            <div className="font-extrabold text-orange-800 tabular-nums">{formatEur(prezzoNettoScontatoLive)}</div>
+            <div className="font-extrabold text-orange-800 tabular-nums">{formattaEuro(prezzoNettoScontatoLive, 2)}</div>
           </div>
           {puoVedereImpresa && (hasCosto ? (
             <div className={`rounded-lg border p-3 ${margineLiveEur >= 0 ? "bg-emerald-50 border-emerald-200" : "bg-rose-50 border-rose-200"}`}>
               <div className={`text-xs ${margineLiveEur >= 0 ? "text-emerald-700" : "text-rose-700"}`}>{t("Margine post-sconto")}</div>
               <div className={`font-extrabold tabular-nums ${margineLiveEur >= 0 ? "text-emerald-800" : "text-rose-700"}`}>
-                {formatEur(margineLiveEur)}
+                {formattaEuro(margineLiveEur, 2)}
                 <span className="text-xs font-medium ml-1">({margineLivePct.toFixed(1)}%)</span>
               </div>
             </div>
           ) : (
             <div className="rounded-lg bg-slate-50 border border-slate-200 p-3">
               <div className="text-xs text-slate-500">{t("Margine post-sconto")}</div>
-              <div className="text-xs text-slate-400 pt-1">{costi?.costi_incompleti ? t("Non disponibile: mancano i costi d'acquisto") : t("Calcola per vederlo")}</div>
+              <div className="text-xs text-slate-400 pt-1">{(prezzoLive?.costiIncompleti ?? costi?.costi_incompleti) ? t("Non disponibile: mancano i costi d'acquisto") : t("Calcola per vederlo")}</div>
             </div>
           ))}
         </div>
@@ -3631,7 +3633,15 @@ export function Step5Configurazione({
   const posaKitValida = !!disegnoBozza?.pannelli.length && !problemiDisegno.length &&
     disegnoBozza.pannelli.length === data.numero_pannelli_scelti && wattDisegno > 0;
   const datiDisegno = disegnoBozza && wattDisegno > 0 ? { ...data, ...datiDalDisegno(disegnoBozza, wattDisegno, data.prodotti_extra) } : data;
-  const totaleDisegno = provaKit && !data.kit_bundle_id && !data.pannello_id && disegnoBozza ? (150*disegnoBozza.pannelli.length+1800)*(1+aliquotaIvaFv(data.iva_aliquota)) : anteprimaFotovoltaico(datiDisegno, { listino: { pannelli, inverter, accumuli }, regoleSconto: regoleDisegno, impiantoConfigurato: true }).totaleDocumento;
+  const { prezzo: prezzoLive, haQualcosaDaSommare } = useMemo(() =>
+    economiaOffertaFv(data, { listino: { pannelli, inverter, accumuli }, regoleSconto: regoleDisegno, impiantoConfigurato: true }),
+    [data, pannelli, inverter, accumuli, regoleDisegno]);
+  const [obiettivoMargine, setObiettivoMargine] = useState("");
+  const obiettivo = Number(obiettivoMargine.replace(",", "."));
+  const nettoObiettivo = /^\d{1,2}([.,]\d{1,2})?$/.test(obiettivoMargine) && obiettivo < 100
+    ? Math.ceil(prezzoLive.costoNetto * 10000 / (100 - obiettivo) - 1e-8) / 100
+    : null;
+  const totaleDisegno = anteprimaFotovoltaico(datiDisegno, { listino: { pannelli, inverter, accumuli }, regoleSconto: regoleDisegno, impiantoConfigurato: true }).totaleDocumento;
   const applicaDisegno = () => {
     if ((readOnlyMode && !provaKit) || !disegnoBozza || problemiDisegno.length || !(wattDisegno > 0)) return;
     const patch = datiDalDisegno(disegnoBozza, wattDisegno, data.prodotti_extra);
@@ -3646,7 +3656,7 @@ export function Step5Configurazione({
   // ── Composizione offerta: Kit pronto vs configurazione manuale ──
   // Solo kit con un prezzo: senza, il preventivo usciva a 0 €.
   const kitDisponibili = useMemo(
-    () => kitFv.filter((k) => k.attivo && k.fv_kwp != null && Number(k.prezzo_offerta) > 0),
+    () => kitFv.filter((k) => k.attivo && Number(k.fv_kwp) > 0 && Number(k.prezzo_offerta) > 0),
     [kitFv],
   );
   // Filtri catalogo kit (con ~100 kit servono ricerca + filtri).
@@ -3660,6 +3670,7 @@ export function Step5Configurazione({
   const [kitSort, setKitSort] = useState<"nome" | "prezzo" | "potenza" | "vicini">("vicini");
   // Catalogo kit in un popup: con ~100 kit l'elenco inline è ingestibile.
   const [kitDialogOpen, setKitDialogOpen] = useState(false);
+  const moduliDisegnati = disegnoAttuale?.pannelli.length ?? 0;
   const kitFiltrati = useMemo(() => {
     const q = kitSearch.trim().toLowerCase();
     const arr = kitDisponibili.filter((k) => {
@@ -3677,6 +3688,10 @@ export function Step5Configurazione({
     });
     return [...arr].sort((a, b) => {
       if(kitSort==="vicini"&&conDistinta(a)!==conDistinta(b))return conDistinta(a)?-1:1;
+      if (kitSort === "vicini" && moduliDisegnati > 0) {
+        const coincide = (k: Bundle) => Number(k.descrizione?.match(/^(\d+) pannelli/i)?.[1]) === moduliDisegnati;
+        if (coincide(a) !== coincide(b)) return coincide(a) ? -1 : 1;
+      }
       if (kitSort === "vicini" && data.potenza_kwp > 0) {
         const distanza = (k: Bundle) => Number(k.fv_kwp) > 0 ? Math.abs(Number(k.fv_kwp) - data.potenza_kwp) : Infinity;
         const batteria = (k: Bundle) => Math.abs(Number(k.fv_accumulo_kwh ?? 0) - (data.con_accumulo ? data.capacita_accumulo_kwh : 0));
@@ -3687,7 +3702,7 @@ export function Step5Configurazione({
       if (kitSort === "potenza") return Number(a.fv_kwp ?? 0) - Number(b.fv_kwp ?? 0);
       return (a.nome ?? "").localeCompare(b.nome ?? "");
     });
-  }, [soloDistinta, kitDisponibili, kitSearch, kitPotenza, kitAccumulo, kitSort, data.potenza_kwp, data.con_accumulo, data.capacita_accumulo_kwh]);
+  }, [moduliDisegnati, soloDistinta, kitDisponibili, kitSearch, kitPotenza, kitAccumulo, kitSort, data.potenza_kwp, data.con_accumulo, data.capacita_accumulo_kwh]);
   // La potenza dell'impianto (kWp) = moduli × watt del modello (540 W se non ne è scelto uno), e si
   // ricalcola quando chi compila cambia il numero di moduli o il modello. Prima era un effetto che
   // partiva anche alla riapertura del progetto: se il catalogo dei pannelli arrivava dopo i componenti
@@ -3934,11 +3949,7 @@ export function Step5Configurazione({
     if (!confermato) setNumeroPosa(data.numero_pannelli_scelti || 1);
     if (confermato && !confermato.pannelli.length) {
       const base = {...confermato, modulo:moduloDisegno};
-      const angolo = base.falde.length === 1 ? angoloBordo(base.falde[0]) : 0;
-      const allineato = disponiModuliOttimizzati(base, numeroPosa, "auto", undefined, angolo);
-      const alternativo = angolo && allineato.pannelli.length < numeroPosa
-        ? disponiModuliOttimizzati(base, numeroPosa) : allineato;
-      setDisegnoBozza(alternativo.pannelli.length > allineato.pannelli.length ? alternativo : allineato);
+      setDisegnoBozza(posaRapidaMappa(base,numeroPosa));
       setDisegnoAperto(true);
       return;
     }
@@ -4109,6 +4120,8 @@ export function Step5Configurazione({
                                   <CheckCircle2 className="absolute right-3 top-3 h-5 w-5 text-emerald-600" />
                                 )}
                                 <p className="pr-6 text-sm font-semibold text-slate-900">{k.nome}</p>
+                                {moduliDisegnati > 0 && Number(k.descrizione?.match(/^(\d+) pannelli/i)?.[1]) === moduliDisegnati &&
+                                  <p className="text-xs text-slate-600">{moduliDisegnati} pannelli come in pianta · verifica le dimensioni</p>}
                                 <span className={conDistinta(k)?"text-xs text-emerald-700":"text-xs text-amber-800"}>{conDistinta(k)?"Distinta prodotti disponibile":k.descrizione?.match(/^\d+ pannelli/i)?"Composizione da verificare":"Solo prezzo · nessun prodotto collegato"}</span>
                                 <div className="mt-2 flex flex-wrap gap-1.5">
                                   <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
@@ -4687,7 +4700,7 @@ export function Step5Configurazione({
             modificabile={!readOnlyMode||provaKit}
             onChange={setDisegnoBozza} />
           {mappaAperta && conCoordinate && <>
-          <FvMappaTetto
+          <FvMappaTetto industriale={data.tipologia_immobile === "capannone" || data.archetipo === "industriale_grande"}
             posaRapida={{numero:numeroPosa,cambia:setNumeroPosa,fisso:!!data.kit_bundle_id || !!disegnoBozza?.pannelli.length}}
             progettoId={sito?.progettoId} ricerca={{lat:data.latitudine!,lng:data.longitudine!}}
             indirizzo={data.indirizzo} riferimento={pinBozza??null} piano={bozzaMappa ?? disegnoBozza}
@@ -4845,47 +4858,53 @@ export function Step5Configurazione({
               <p className="mt-1 text-[11px] text-slate-500 max-md:hidden">{tr("Vale per tutto il preventivo: totale, PDF e commessa.")}</p>
             </div>
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-              {(data.kit_bundle_id ? Number(data.kit_prezzo ?? 0) : Number(data.prezzo_vendita_manuale ?? 0)) > 0 ? (
-                <>
-                  <p className="text-xs text-slate-500">{tr("Chiavi in mano (IVA {iva_aliquota}% inclusa)", { iva_aliquota: String(percentualeIvaFv(data.iva_aliquota) ?? "") })}</p>
-                  <p className="text-2xl font-extrabold text-slate-900 tabular-nums">
-                    {formatEur(
-                      Math.round(
-                        (data.kit_bundle_id ? Number(data.kit_prezzo ?? 0) : Number(data.prezzo_vendita_manuale ?? 0)) *
-                          (1 + aliquotaIvaFv(data.iva_aliquota)),
-                      ),
-                    )}
-                  </p>
-                  {data.kit_bundle_id && data.sconto_valore != null && data.sconto_valore > 0 && (
-                    <p className="text-[11px] text-slate-500">{tr("Prima dello sconto.")}</p>
-                  )}
-                  {!data.kit_bundle_id && !readOnlyMode && (
-                    <button
-                      type="button"
-                      onClick={() => update("prezzo_vendita_manuale", null)}
-                      className="mt-1 text-xs font-semibold text-orange-600 underline"
-                    >
-                      {tr("Torna al prezzo calcolato dal listino")}
-                    </button>
-                  )}
-                </>
-              ) : (
-                <p className="text-xs text-slate-500">
-                  {tr("Prezzo calcolato da componenti, manodopera e servizi. Il totale chiavi in mano è nella")}{" "}
-                  <strong>{tr("Fase 6")}</strong>.
-                </p>
+              <p className="text-xs text-slate-600">Totale IVA inclusa · {percentualeIvaFv(data.iva_aliquota)}%</p>
+              <p className="text-xl font-bold tabular-nums text-emerald-800">
+                {haQualcosaDaSommare ? formattaEuro(prezzoLive.totale, 2) : "Da calcolare"}
+              </p>
+              {prezzoLive.usaPrezzoManuale && !readOnlyMode && (
+                <button type="button" className="text-xs underline" onClick={() => update("prezzo_vendita_manuale", null)}>
+                  {tr("Torna al prezzo calcolato dal listino")}
+                </button>
               )}
             </div>
           </div>
+          {haQualcosaDaSommare && (
+            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t pt-3 text-xs tabular-nums">
+              <span>Imponibile <b>{formattaEuro(prezzoLive.imponibile, 2)}</b></span>
+              <span>IVA <b>{formattaEuro(prezzoLive.ivaImporto, 2)}</b></span>
+              {prezzoLive.scontoLimitato && <span className="text-amber-800">Sconto limitato a {formattaEuro(prezzoLive.scontoApplicato, 2)}</span>}
+              {puoVedereImpresa && (prezzoLive.costiIncompleti ?
+                <span className="text-amber-800">Costi incompleti · margine non disponibile</span> :
+                <span>Costo netto <b>{formattaEuro(prezzoLive.costoNetto, 2)}</b></span>)}
+              {puoVedereImpresa && prezzoLive.usaPrezzoManuale && prezzoLive.margineEur != null && (
+                <strong className={prezzoLive.margineEur < 0 ? "text-rose-700" : "text-emerald-800"}>
+                  Margine {formattaEuro(prezzoLive.margineEur, 2)} · {prezzoLive.marginePct?.toLocaleString("it-IT", { maximumFractionDigits: 2 })}%
+                </strong>
+              )}
+              {puoVedereImpresa && !prezzoLive.costiIncompleti && !data.kit_bundle_id && (
+                <div className="flex w-full flex-wrap items-center gap-2 pt-1">
+                  <label>Simula margine %
+                    <input className="ml-2 w-16 rounded border p-1" inputMode="decimal" placeholder="30"
+                      value={obiettivoMargine} onChange={e => setObiettivoMargine(e.target.value.trim())} />
+                  </label>
+                  <output>{nettoObiettivo != null
+                    ? "Imponibile dopo lo sconto da raggiungere " + formattaEuro(nettoObiettivo, 2)
+                    : obiettivoMargine ? "Inserisci una percentuale da 0 a 99,99" : "La simulazione lascia invariata l’offerta"}</output>
+                </div>
+              )}
+            </div>
+          )}
         </FvCard>
       </div>
 
       {/* ── Sconto commerciale (Fase 5): scontistica + autorizzazione ──────────
           Non si mostra con un prezzo di vendita libero a corpo: quello è già il
           prezzo finale e bypassa lo sconto. */}
-      {!(data.prezzo_vendita_manuale != null && data.prezzo_vendita_manuale > 0) && (
+      {!prezzoLive.usaPrezzoManuale && (
         <div className="mt-4">
           <FvScontoCard
+            prezzoLive={prezzoLive}
             data={data}
             update={update}
             readOnlyMode={readOnlyMode}

@@ -1,4 +1,4 @@
-import {conDescrizioniFv, descrizioneClienteFv} from "../_shared/fvListino.ts";
+import {voceExtraKitFv, conDescrizioniFv, descrizioneClienteFv} from "../_shared/fvListino.ts";
 // 10/11/2026: ripubblicata per _shared/quoteTemplateComposer, contrattoStandard e punteggiatura (niente doppio punto).
 // 10/11/2026: il piè di Impresa Vulcano con le righe dell'esempio del titolare (fvHtmlTemplate). Rimpicciolito lo stesso giorno. Questo commento fa ripubblicare la funzione.
 import {riferimentoClienteEconomia} from "../_shared/fvEconomiaAzienda.ts";
@@ -879,7 +879,9 @@ Deno.serve(async (req: Request) => {
             quantita: Number(v.quantita) || 1,
             foto: u ? (bundleVociImgB64.get(u) ?? u) : null,
           };
-        }), ...(bundleVoci.length ? componentRows.filter(c=>c.categoria==="altro"&&Number(c.ordinamento)>=10).map(c=>({descrizione:"Extra · "+String(c.descrizione),unita:firstString(c.unita_misura),quantita:Number(c.quantita)})) : [])],
+        }), ...(bundleVoci.length ? componentRows.filter(c=>c.categoria==="altro"&&Number(c.ordinamento)>=10).map(c =>
+          voceExtraKitFv(c, articoliById.get(String(c.articolo_id)), componentImgB64)
+        ) : [])],
       } : null,
       costi: {
         prezzo_vendita_iva_inclusa: Number(prog.prezzo_vendita_iva_inclusa) || 0,

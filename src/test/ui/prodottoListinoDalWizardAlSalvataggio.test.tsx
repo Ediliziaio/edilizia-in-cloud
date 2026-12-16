@@ -40,7 +40,7 @@ vi.mock("@/integrations/supabase/client", () => {
   };
   const dati = (tabella: string, singolo: boolean, perId: boolean): unknown => {
     const p = stato.prefisso;
-    if (tabella === "article_families") return [FAMIGLIA];
+    if (tabella === "article_families") return [{ ...FAMIGLIA, macrocategoria_id: "multi", tipo: { attivo: true, verticali_abilitati: MODULI.map(m => m.slug) } }];
     if (tabella === `${p}_progetti` && !perId) return singolo ? null : [];
     if (tabella === `${p}_progetti`) {
       const riga = {

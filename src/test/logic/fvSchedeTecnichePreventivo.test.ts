@@ -4,7 +4,7 @@ const state = vi.hoisted(() => ({ db: null as unknown as DbMinimo, destroy: vi.f
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (t: string) => state.db.from(t) } }));
 vi.mock("pdfjs-dist", () => ({ GlobalWorkerOptions: {}, getDocument: () => ({ destroy: state.destroy, promise: Promise.resolve({ numPages: 2, destroy: state.destroy, getPage: async () => ({ getViewport: () => ({ width: 600, height: 850 }), render: () => ({ promise: Promise.resolve() }) }) }) }) }));
 vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "worker.js" }));
-import { costruisciPagineSchedeTecniche, inserisciPagineSchede } from "../../lib/fotovoltaico/schedeTecnichePreventivo";
+import { indiceDocumentoFv, costruisciPagineSchedeTecniche, inserisciPagineSchede } from "../../lib/fotovoltaico/schedeTecnichePreventivo";
 beforeEach(() => {
   state.db = new DbMinimo(); state.destroy.mockClear();
   state.db.tabelle.articoli_native_documenti = [
@@ -43,4 +43,19 @@ describe("allegati tecnici dei prodotti FV", () => {
     expect(result.indexOf("ALLEGATO")).toBeGreaterThan(result.indexOf("Leggi le"));
     expect(result.indexOf("ALLEGATO")).toBeGreaterThan(result.indexOf('data-fv-section="condizioni"'));
   });
+});
+
+it("indicizza la prima pagina della fornitura e di ogni scheda multipagina", () => {
+  const doc = new DOMParser().parseFromString(`
+    <div class="page"></div>
+    <div class="page"><table class="forn-tabella"></table></div>
+    <div class="page"><table class="forn-tabella"></table></div>
+    <div class="page" data-fv-inizio="0" data-fv-scheda="Cavo &amp; posa"></div>
+    <div class="page" data-fv-inizio="1" data-fv-scheda="Cavo &amp; posa"></div>
+    <div class="page" data-fv-inizio="0" data-fv-scheda="Inverter"></div>`, "text/html");
+  expect(indiceDocumentoFv(doc)).toEqual([
+    { pagina: 2, nome: "Prodotti e descrizioni" },
+    { pagina: 4, nome: "Cavo & posa" },
+    { pagina: 6, nome: "Inverter" },
+  ]);
 });

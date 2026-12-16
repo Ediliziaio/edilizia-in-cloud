@@ -44,6 +44,7 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuCheckboxItem,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -54,7 +55,7 @@ import { cn } from "@/lib/utils";
 import type { FamilyWithAxes } from "@/types/articleFamily";
 import type { TipologiaStandard } from "@/lib/listino/areeStandard";
 import { formattaMaggiorazione } from "@/lib/listino/maggiorazione";
-import { statoMargine } from "@/lib/listino/filtriListino";
+import { SOGLIA_MARGINE_LISTINO, statoMargine } from "@/lib/listino/filtriListino";
 import { MiniaturaDisegnoFamiglia } from "@/components/serramenti/AnteprimaDisegnoFamiglia";
 import { haDisegno } from "@/lib/serramenti/disegnoDaFamiglia";
 import { datiTecniciScheda, schedaVuota, type SchedaLinea } from "@/lib/listino/schedeLinea";
@@ -82,7 +83,14 @@ const ICONE_AREA: Record<string, LucideIcon> = {
   generale: Package,
 };
 
+type CampoProdotto = "descrizione" | "foto" | "schede";
 export interface AzioniProdotto {
+  globale?: boolean;
+  cambiaAmbito?: (tutti: boolean) => void;
+  filtroDati?: string | null;
+  cambiaFiltroDati?: (valore: string) => void;
+  schede?: { data?: Record<string, number>; isError: boolean; refetch: () => unknown };
+  onCompleta?: (f: FamilyWithAxes, campo: CampoProdotto) => void;
   onApri: (famiglia: FamilyWithAxes) => void;
   onDuplica?: (famiglia: FamilyWithAxes) => void;
   onSposta?: (famiglia: FamilyWithAxes) => void;
@@ -131,6 +139,32 @@ export function ListinoNavigatore(props: ListinoNavigatoreProps) {
   const { aree, selezione, onSelezione, cercando, isAdmin } = props;
   const { area, tipologia, linea } = useMemo(() => risolviSelezione(aree, selezione), [aree, selezione]);
 
+  const elenco = useMemo(() => {
+    if (!props.azioni.globale) return null;
+    const unici = new Map<string, RigaListino>();
+    const percorsi = new Map<string, string[]>();
+    for (const area of aree) for (const tipo of area.tipologie) for (const linea of tipo.linee) {
+      for (const riga of linea.righe) {
+        const id = riga.famiglia.id;
+        if (!unici.has(id)) unici.set(id, riga);
+        const nomi = percorsi.get(id) ?? [];
+        nomi.push([area.nome, tipo.nome, linea.nome].filter(Boolean).join(" / "));
+        percorsi.set(id, nomi);
+      }
+    }
+    return { righe: [...unici.values()], percorsi };
+  }, [aree, props.azioni.globale]);
+  const ambito = props.azioni.cambiaAmbito && (
+    <button type="button" className="shrink-0 rounded-md border bg-background px-3 py-2 text-xs font-medium hover:bg-muted"
+      onClick={() => props.azioni.cambiaAmbito?.(!elenco)}>
+      {elenco ? "Torna alle aree" : "Tutti i prodotti"}
+    </button>
+  );
+  if (elenco) return <div className="space-y-2">
+    <div className="flex items-center justify-between gap-2 text-sm"><strong>Tutte le aree · {elenco.righe.length} prodotti distinti</strong>{ambito}</div>
+    <TabellaProdotti {...elenco} isAdmin={isAdmin} azioni={props.azioni} inAttesa={props.inAttesa} />
+  </div>;
+
   if (aree.length === 0) {
     return cercando ? (
       <StatoVuoto
@@ -156,6 +190,7 @@ export function ListinoNavigatore(props: ListinoNavigatoreProps) {
   return (
     <div className="min-w-0 max-w-full overflow-hidden rounded-xl border bg-card">
       <CappelloAree
+        ambito={ambito}
         aree={aree}
         attiva={area}
         cercando={cercando}
@@ -194,12 +229,14 @@ export function ListinoNavigatore(props: ListinoNavigatoreProps) {
 }
 
 export function CappelloAree({
+  ambito,
   aree,
   attiva,
   cercando,
   onScegli,
   onNuovaArea,
 }: {
+  ambito?: React.ReactNode;
   aree: AreaListino[];
   attiva: AreaListino | null;
   cercando: boolean;
@@ -249,8 +286,8 @@ export function CappelloAree({
     : 0;
   return (
     <div className="border-b bg-muted/30">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
-        <label className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
+      <div className="flex min-w-0 items-center gap-2 px-2 py-1">
+        <label className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground sm:hidden">
           {tr("Scegli area")}
           <UniformSelect
             aria-label={tr("Scegli area del listino")}
@@ -262,12 +299,6 @@ export function CappelloAree({
             {aree.map((a) => <option key={a.chiave} value={a.chiave}>{a.nome} ({a.articoli})</option>)}
           </UniformSelect>
         </label>
-        {onNuovaArea && !cercando && (
-          <Button variant="outline" size="sm" className="h-10 shrink-0 gap-1 border-dashed" onClick={onNuovaArea}>
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> {tr("Area")}
-          </Button>
-        )}
-      </div>
       <div className="hidden min-w-0 items-center gap-1 px-1 sm:flex">
       <Button type="button" variant="ghost" size="icon" className="h-11 w-9 shrink-0" aria-label={tr("Scorri aree a sinistra")} disabled={!scorrimento.prima} onClick={() => scorri(-1)}>
         <ChevronLeft className="h-5 w-5" aria-hidden="true" />
@@ -310,7 +341,7 @@ export function CappelloAree({
                 <Icona className="h-4 w-4" aria-hidden="true" />
               </span>
               <span className="leading-tight">
-                <span className="block text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{tr("Area")}</span>
+                <span className="sr-only">{tr("Area")} </span>
                 <span className="block text-sm font-semibold">{a.nome}</span>
               </span>
               <span className="rounded-full bg-background px-2 py-0.5 text-xs tabular-nums ring-1 ring-border">
@@ -323,6 +354,13 @@ export function CappelloAree({
       <Button type="button" variant="ghost" size="icon" className="h-11 w-9 shrink-0" aria-label={tr("Scorri aree a destra")} disabled={!scorrimento.dopo} onClick={() => scorri(1)}>
         <ChevronRight className="h-5 w-5" aria-hidden="true" />
       </Button>
+      </div>
+        {ambito}
+        {onNuovaArea && !cercando && (
+          <Button variant="outline" size="sm" className="h-10 shrink-0 gap-1 border-dashed" onClick={onNuovaArea}>
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> {tr("Area")}
+          </Button>
+        )}
       </div>
       {attiva && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t bg-background/60 px-4 py-1.5 text-xs text-muted-foreground">
@@ -849,35 +887,118 @@ function SchedaProdotto({ riga, isAdmin, azioni }: { riga: RigaListino; isAdmin:
 }
 
 function TabellaProdotti({
+  percorsi,
   righe,
   isAdmin,
   azioni,
   inAttesa,
 }: {
   righe: RigaListino[];
+  percorsi?: Map<string, string[]>;
   isAdmin: boolean;
   azioni: AzioniProdotto;
   inAttesa?: Set<string>;
 }) {
   const tr = useT();
+  const [locale, setLocale] = useState("tutti");
+  const scelta = azioni.cambiaFiltroDati ? azioni.filtroDati : locale;
+  const setFiltro = azioni.cambiaFiltroDati ?? setLocale;
+  const documenti = azioni.schede?.isError ? undefined : azioni.schede?.data;
+  const [ordine, setOrdine] = useState<"base" | "prezzo" | "margine">("base");
+  const [colonne, setColonne] = useState({ codice: false, descrizione: true, foto: true, schede: true, costo: true, margine: true });
+  const codici = new Map<string, Set<string>>();
+  for (const { famiglia } of righe) {
+    const codice = famiglia.codice?.trim().toUpperCase();
+    if (!codice) continue;
+    if (!codici.has(codice)) codici.set(codice, new Set());
+    codici.get(codice)!.add(famiglia.id);
+  }
+  const prodotti = righe.map(r => {
+    const f = r.famiglia;
+    const pdf = f.custom_field_values?.fv_descrizione_pdf;
+    const descrizione = typeof pdf === "string" && pdf.trim() ? "Testo FV" : f.descrizione?.trim() ? "Standard" : null;
+    const foto = f.immagine_url?.trim() ? "Presente" : haDisegno(f) ? "Disegno" : null;
+    const n = documenti?.[f.id] ?? 0;
+    const schede = documenti ? (n ? n + " PDF" : null) : undefined;
+    const economia = economiaRiga(r);
+    const singolo = !economia.griglia && (percorsi?.get(f.id)?.length ?? 0) <= 1;
+    const prezzo = singolo ? economia.vendita || null : null;
+    const margine = singolo ? economia.marginePct : null;
+    const duplicato = (codici.get(f.codice?.trim().toUpperCase() ?? "")?.size ?? 0) > 1;
+    return { r, economia, prezzo, margine, singolo, duplicato, descrizione, foto, schede, mancanti: !descrizione || !foto || schede === null };
+  });
+  const filtri = [
+    ["tutti", "Tutti"], ["mancanti", "Da completare"], ["descrizione", "Senza descrizione"],
+    ["foto", "Senza foto"], ["schede", "Senza scheda"],
+    ["prezzo", "Senza prezzo"], ["costo", "Senza costo"], ["margine", `Margine < ${SOGLIA_MARGINE_LISTINO}%`], ["duplicato", "SKU ripetuto"],
+  ] as const;
+  const filtro = filtri.find(([key]) => key === scelta)?.[0] ?? "tutti";
+  const passa = (p: typeof prodotti[number], k: typeof filtro) =>
+    k === "duplicato" ? p.duplicato :
+    k === "prezzo" ? p.singolo && p.prezzo === null :
+    k === "costo" ? p.singolo && p.economia.acquisto === null :
+    k === "margine" ? statoMargine(p.margine) === "low" :
+    k === "tutti" || (k === "mancanti" ? p.mancanti : p[k] === null);
+  const attivo = filtro === "schede" && !documenti ? "tutti" : filtro;
+  const visibili = prodotti.filter(p => passa(p, attivo));
+  if (ordine !== "base") {
+    visibili.sort((a,b) => (a[ordine] ?? Infinity) - (b[ordine] ?? Infinity));
+  }
   return (
     <div className="overflow-x-auto rounded-lg border">
-      <Table>
-        <TableHeader>
+      <div className="flex flex-wrap items-center gap-1 border-b bg-muted/20 p-2 text-xs">
+        {filtri.map(([key, label]) => (
+          <button type="button" key={key} aria-pressed={attivo === key}
+            disabled={key === "schede" && !documenti}
+            className="rounded-md px-2.5 py-1.5 hover:bg-muted aria-pressed:bg-primary aria-pressed:text-primary-foreground disabled:opacity-50"
+            onClick={() => setFiltro(key)}>
+            {label} · {key === "schede" && !documenti ? "—" : prodotti.filter(p => passa(p, key)).length}
+          </button>
+        ))}
+        <UniformSelect aria-label="Ordina prodotti" className="ml-auto h-8 rounded-md border bg-background px-2"
+          value={ordine} onChange={e => setOrdine(e.target.value as typeof ordine)}>
+          <option value="base">Ordine listino</option>
+          <option value="margine">Margine crescente</option>
+          <option value="prezzo">Prezzo crescente</option>
+        </UniformSelect>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" className="h-8 rounded-md border bg-background px-3">Colonne</button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {([["codice","SKU"],["descrizione","Descrizione"],["foto","Foto"],["schede","Schede PDF"],["costo","Costo"],["margine","Margine"]] as const).map(([key,label]) =>
+              <DropdownMenuCheckboxItem key={key} checked={colonne[key]} onSelect={e => e.preventDefault()}
+                onCheckedChange={v => setColonne(prev => ({ ...prev, [key]: v === true }))}>{label}</DropdownMenuCheckboxItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {azioni.schede?.isError && <button type="button" className="text-amber-800 underline" onClick={() => azioni.schede?.refetch()}>Schede non disponibili · Riprova</button>}
+      </div>
+      <Table wrapperClassName="max-h-[70vh]">
+        <TableHeader className="sticky top-0 z-10 bg-background">
           <TableRow>
-            <TableHead>{tr("Prodotto")}</TableHead>
+            <TableHead className="min-w-52">{tr("Prodotto")}</TableHead>
+            {(colonne.codice || attivo === "duplicato") && <TableHead>SKU</TableHead>}
+            {colonne.descrizione && <TableHead className="text-center">Descrizione</TableHead>}
+            {colonne.foto && <TableHead className="text-center">Foto</TableHead>}
+            {colonne.schede && <TableHead className="whitespace-nowrap text-center" title="Schede del prodotto, escluse quelle delle singole varianti">Schede PDF</TableHead>}
             <TableHead className="text-right">{tr("Prezzo")}</TableHead>
-            <TableHead className="hidden text-right md:table-cell">{tr("Costo")}</TableHead>
-            <TableHead className="text-right">{tr("Margine")}</TableHead>
+            {colonne.costo && <TableHead className="text-right">{tr("Costo")}</TableHead>}
+            {colonne.margine && <TableHead className="text-right">{tr("Margine")}</TableHead>}
             <TableHead className="hidden w-[72px] text-center sm:table-cell">{tr("Attivo")}</TableHead>
             <TableHead className="hidden w-[96px] text-center sm:table-cell">{tr("Preventivi")}</TableHead>
             {isAdmin && <TableHead className="w-[44px]" />}
           </TableRow>
         </TableHeader>
         <TableBody>
-          {righe.map((r) => {
+          {!visibili.length && <TableRow><TableCell colSpan={isAdmin ? 10 : 9} className="text-center">
+            Nessun prodotto per questo filtro. <button type="button" className="underline" onClick={() => setFiltro("tutti")}>Mostra tutti</button>
+          </TableCell></TableRow>}
+          {visibili.map(({ r, economia, descrizione, foto, schede }) => {
             const f = r.famiglia;
-            const economia = economiaRiga(r);
+            const nomi = percorsi?.get(f.id) ?? [];
+            const multiplo = nomi.length > 1;
+
             const bloccato = inAttesa?.has(f.id) ?? false;
             // La stessa tipologia sta in ogni linea: accenderla o spegnerla vale per tutte.
             const nota = r.linea ? tr("Vale per la tipologia in tutte le sue linee") : undefined;
@@ -902,6 +1023,9 @@ function TabellaProdotti({
                       <p className="max-w-[22rem] truncate text-sm font-medium" title={f.nome}>
                         {f.nome}
                       </p>
+                      {nomi.length > 0 && <p title={nomi.join("\n")} className="max-w-72 truncate text-xs text-muted-foreground">
+                        {multiplo ? nomi.length + " linee · " : ""}{nomi[0]}
+                      </p>}
                       <Segnali famiglia={f} />
                       {/* Sotto i 640 px le due colonne «Attivo» e «Preventivi» spariscono: qui restano a un tocco. */}
                       <div
@@ -931,15 +1055,31 @@ function TabellaProdotti({
                     </div>
                   </div>
                 </TableCell>
+                {(colonne.codice || attivo === "duplicato") && <TableCell className="whitespace-nowrap text-xs">{f.codice || "—"}</TableCell>}
+                {(["descrizione", "foto", "schede"] as const).map(campo => {
+                  if (!colonne[campo]) return null;
+                  const stato = { descrizione, foto, schede }[campo];
+                  const testo = stato === undefined ? (azioni.schede?.isError ? "Da verificare" : "…")
+                    : stato ?? (isAdmin && azioni.onCompleta ? "+ Aggiungi" : "Assente");
+                  const stile = cn("inline-block whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium",
+                    stato === undefined ? "text-muted-foreground" : stato === null ? "bg-amber-50 text-amber-900" : "bg-emerald-50 text-emerald-800");
+                  return <TableCell key={campo} className="px-1 text-center">
+                    {isAdmin && azioni.onCompleta && stato !== undefined && stato !== "Disegno" ?
+                      <button type="button" className={cn(stile, "hover:underline")}
+                        aria-label={testo + " · " + campo + " · " + f.nome}
+                        onClick={e => { e.stopPropagation(); azioni.onCompleta?.(f, campo); }}>{testo}</button>
+                      : <span className={stile}>{testo}</span>}
+                  </TableCell>;
+                })}
                 <TableCell className="text-right">
-                  <Prezzo economia={economia} />
+                  {multiplo ? "Per linea" : <Prezzo economia={economia} />}
                 </TableCell>
-                <TableCell className="hidden text-right text-sm tabular-nums text-muted-foreground md:table-cell">
-                  {economia.acquisto != null ? EURO.format(economia.acquisto) : "—"}
-                </TableCell>
-                <TableCell className="text-right">
-                  <Margine economia={economia} />
-                </TableCell>
+                {colonne.costo && <TableCell className="text-right text-sm tabular-nums text-muted-foreground">
+                  {!multiplo && economia.acquisto != null ? EURO.format(economia.acquisto) : "—"}
+                </TableCell>}
+                {colonne.margine && <TableCell className="text-right">
+                  {multiplo ? "—" : <Margine economia={economia} />}
+                </TableCell>}
                 <TableCell className="hidden text-center sm:table-cell" onClick={(e) => e.stopPropagation()} title={nota}>
                   <Switch
                     checked={f.attivo}

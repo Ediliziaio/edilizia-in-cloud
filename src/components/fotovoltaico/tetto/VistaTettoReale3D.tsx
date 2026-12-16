@@ -1,3 +1,4 @@
+import {superficieSolar} from "./superficieSolar";
 import type { DisegnoCommercialeFv } from "../../../../supabase/functions/_shared/fvDisegnoCommerciale";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
@@ -84,8 +85,28 @@ export function VistaReale({ industriale = false, pannelli, ids, faldaId, alto, 
             texture.colorSpace = THREE.SRGBColorSpace;
             texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
         }
+        const superficie = foto && orto && !modello ? superficieSolar(areaPosa?.mappa,areaPosa?.schema3d?.altezza) : null;
         const facciate: THREE.Texture[] = [];
+        if(superficie && orto){
+            const geo=new THREE.BufferGeometry().setFromPoints(superficie.punti.map(vec));
+            // Evita di stirare la foto zenitale sui salti verticali del DSM.
+            const piani:number[]=[],pareti:number[]=[];
+            for(let i=0;i<superficie.indici.length;i+=3){
+                const a=superficie.indici[i],b=superficie.indici[i+1],c=superficie.indici[i+2];
+                const z0=superficie.punti[a].z,z1=superficie.punti[b].z,z2=superficie.punti[c].z;
+                (Math.max(z0,z1,z2)-Math.min(z0,z1,z2)>1?pareti:piani).push(a,b,c);
+            }
+            geo.setIndex(piani.concat(pareti));
+            geo.addGroup(0,piani.length,0);
+            geo.addGroup(piani.length,pareti.length,1);
+            geo.setAttribute("uv",new THREE.Float32BufferAttribute(superficie.punti.flatMap(p=>{const uv=proiettaUV(orto,p);return [uv.u,uv.v]}),2));
+            const mat=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide});
+            const muro=new THREE.MeshBasicMaterial({color:"#aba59a",side:THREE.DoubleSide});
+            geometrie.push(geo);materiali.push(mat,muro);
+            scena.add(new THREE.Mesh(geo,[mat,muro]));
+        }
         for (const f of edificio.facce) {
+            if(superficie && f.tipo==="WallSurface")continue;
             const piano = pianoDellaFaccia(f);
             const tris = triangoliFaccia(f), geo = new THREE.BufferGeometry().setFromPoints(tris.map(vec));
             geo.computeVertexNormals();
@@ -234,7 +255,7 @@ export function VistaReale({ industriale = false, pannelli, ids, faldaId, alto, 
         materiali.push(terrenoMat);
         const terreno = new THREE.Mesh(terrenoGeo, terrenoMat);
         terreno.receiveShadow = true;
-        scena.add(terreno);
+        if(!superficie)scena.add(terreno);
         const contesto = new THREE.Box3();
         if (modello)
             contesto.setFromObject(modello);
@@ -252,7 +273,7 @@ export function VistaReale({ industriale = false, pannelli, ids, faldaId, alto, 
         scena.add(sole.target);
         const camera = new THREE.PerspectiveCamera(36, Math.max(.1, nodo.clientWidth / nodo.clientHeight), .05, 10000);
         const az = azimutVistaTettoFv(edificio.facce.filter(f => f.tipo === "RoofSurface").map(f => ({ id: f.id, azimut: f.azimut, area: new THREE.Box3().setFromPoints(f.anelli.flat().map(vec)).getSize(new THREE.Vector3()).lengthSq() })), areaPosa?.pannelli ?? []) * Math.PI / 180;
-        const direzione = alto ? new THREE.Vector3(0, 1, .00001) : new THREE.Vector3(Math.sin(az), .9, -Math.cos(az)).normalize();
+        const direzione = alto ? new THREE.Vector3(0, 1, .00001) : new THREE.Vector3(Math.sin(az), foto && !industriale && (areaPosa?.falde.length ?? 0)>2 ? 1.65 : .9, -Math.cos(az)).normalize();
         let daInquadrare = contesto;
         camera.position.copy(centro).addScaledVector(direzione, distanzaCameraTettoFv(contesto, direzione, camera.fov, camera.aspect));
         const controls = new OrbitControls(camera, renderer.domElement);

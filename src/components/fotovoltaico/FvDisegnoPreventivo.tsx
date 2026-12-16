@@ -1,7 +1,7 @@
 import { aspettoTettoFv, copertureFv, coperturaValidaFv } from "../../../supabase/functions/_shared/fvAspettoTetto";
 import { PendenzaPosa } from "./tetto/PendenzaPosa";
 import { RotazionePosa } from "./tetto/RotazionePosa";
-import { angoloBordo, provaRotazione } from "./tetto/geometriaRotazione";
+import { posaRapidaMappa, angoloBordo, provaRotazione } from "./tetto/geometriaRotazione";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useId, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Download, Grid2X2, Hand, Home, LayoutGrid, MousePointer2, PencilRuler, Plus, Redo2, RotateCw, Trash2, Undo2 } from "lucide-react";
@@ -58,7 +58,7 @@ export function FvDisegnoPreventivo({ value, onChange, modulo, potenzaModuloW, q
   const faldaAttiva = value?.falde.some(f=>f.id===faldaScelta) ? faldaScelta : "";
   const [orient, setOrient] = useState(value?.pannelli[0]?.orizzontale ?? false);
   const [richiesti, setRichiesti] = useState(value?.pannelli.length || Math.max(1, quantitaIniziale));
-  const [rotazioneNuovi, setRotazioneNuovi] = useState(value?.pannelli[0]?.rotazione ?? 0);
+  const [rotazioneNuovi, setRotazioneNuovi] = useState(Math.round((value?.pannelli[0]?.rotazione ?? 0)*10)%3600/10);
   const [punti, setPunti] = useState<PuntoFv[]>([]);
   const [nota, setNota] = useState("");
   const [undo, setUndo] = useState<DisegnoCommercialeFv[]>([]);
@@ -325,6 +325,9 @@ export function FvDisegnoPreventivo({ value, onChange, modulo, potenzaModuloW, q
           const falda=piano.falde.find(f=>f.id===faldaAttiva) ?? piano.falde[0];
           const gradi=rotazioneNuovi || (falda ? angoloBordo(falda) : 0) || 15;
           const opzioni=[false,true].map(o=>({nome:o?"Orizzontale":"Verticale",piano:disponiModuliOttimizzati(piano,richiesti,o,faldaAttiva||undefined,0)}));
+          if(piano.mappa && !piano.industriale && !faldaAttiva && richiesti>0 && richiesti<=100 && piano.mappa.falde.some(f=>f.inclinazione>=5)){
+            opzioni.unshift({nome:"File per falda", piano:posaRapidaMappa({...piano,pannelli:[]},richiesti)});
+          }
           if(gradi && !piano.industriale) opzioni.push({nome:"Obliqua "+gradi+"°",piano:disponiModuliAutomaticamente(piano,richiesti,orient,faldaAttiva||undefined,gradi)});
           scegliPasso("seleziona"); confronta({base:piano,opzioni});
         }}>Anteprima delle pose</button>

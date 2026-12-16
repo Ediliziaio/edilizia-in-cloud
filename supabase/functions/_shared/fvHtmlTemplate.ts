@@ -1784,9 +1784,10 @@ function pagineFornitura(d: FvPdfTemplateData): RigaFornitura[][] {
   // Una descrizione estesa può superare la pagina. La continuazione non è una seconda quantità.
   const parti = righe.flatMap((r, i) => {
     const [titolo] = r.titolo.split(" — ");
-    const separa = r.titolo.length > 100;
+    const separa = r.titolo.length > 100 || r.titolo.includes(" — ");
     const nome = separa ? (titolo.length > 100 ? titolo.slice(0,100) : titolo) : r.titolo;
-    let testo = [separa ? r.titolo.slice(nome.length).replace(/^ — /,"") : "", ...r.specs].filter(Boolean).join(" · ");
+    const coda = separa ? r.titolo.slice(nome.length).replace(/^ — /,"").trim() : "";
+    let testo = [...new Set([coda, ...r.specs].filter(Boolean))].join(" · ");
     const pezzi: RigaFornitura[] = [];
     do {
       const spazio = testo.lastIndexOf(" ", 1250);

@@ -50,9 +50,17 @@ export function dettagliFacciata(l: number, h: number, industriale: boolean) {
       for(let z=.4;z<a-.04;z+=.4) rett(x,z,4,.034,"#526673");
     }
   } else {
-    const n=Math.min(5,Math.floor(l/3.5)), livelli=Math.min(8,Math.max(1,Math.floor((h+.35)/3)));
+    const n=Math.max(1,Math.min(5,Math.floor(l/4.2))), livelli=Math.min(8,Math.max(1,Math.floor((h+.35)/3)));
     for(let i=0;i<n;i++) for(let j=0;j<livelli;j++) {
       const x=l*(i+.5)/n, z=j*h/livelli;
+      if (j===0 && n>=3 && i===Math.floor(n/2)) {
+        const a=Math.min(2.2,h/livelli-.3);
+        rett(x-.61,0,1.22,a+.1,"#e6dfd1");
+        rett(x-.52,0,1.04,a,"#425654");
+        rett(x-.41,a*.54,.82,a*.4,"#9eb8bc");
+        rett(x+.36,.96,.08,.08,"#d1b582");
+        continue;
+      }
       vetro(x-.57,z+.86,1.14,Math.min(1.35,h/livelli*.8-.86));
       for(const lato of [-.88,.61]) rett(x+lato,z+.86,.27,Math.min(1.35,h/livelli*.8-.86),"#49615e");
     }

@@ -13,6 +13,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { areaDiVerticale } from "@/lib/listino/areeStandard";
 import { termineDiRicerca } from "@/lib/ricercaPostgrest";
 import {
   COLONNE_FAMIGLIA_PICKER,
@@ -35,32 +36,41 @@ export function useProdottiListino(term: string, verticale: VerticaleModulo, att
     queryKey: ["prodotti-listino-computo", companyId, verticale, term, limite],
     enabled: !!companyId && attivo,
     staleTime: 60_000,
-    queryFn: async () => {
+    queryFn: async ({signal}) => {
       const t = termineDiRicerca(term);
-      const base = () => {
-        let q = sb()
-          .from("article_families")
-          .select(COLONNE_FAMIGLIA_PICKER)
+      const propri: RigaFamigliaPicker[] = [];
+      const altri: RigaFamigliaPicker[] = [];
+      const visti = new Set<string>();
+      const pagina = 200;
+      // Filtra dopo aver risolto sia la tipologia diretta sia quella della linea.
+      // Il limite sui risultati non deve troncare le associazioni successive.
+      for(let from=0; propri.length < limite; from+=pagina){
+        let q = sb().from("article_families")
+          .select(COLONNE_FAMIGLIA_PICKER + ",macrocategoria_id,tipo:listino_macrocategorie!article_families_macrocategoria_id_fkey(attivo,verticali_abilitati),linea:listino_categorie!article_families_categoria_id_fkey(tipo:listino_macrocategorie!listino_categorie_macrocategoria_id_fkey(attivo,verticali_abilitati))")
           .eq("company_id", companyId!)
           .eq("attivo", true)
           .eq("mostra_preventivo", true)
           .is("deleted_at", null)
           .in("modalita_prezzo_base", ["pz", "mq"]);
-        // Virgole e parentesi nel testo spezzavano il .or(): il termine passa da termineDiRicerca.
-        if (t) q = q.or(`nome.ilike.%${t}%,codice.ilike.%${t}%`);
-        return q;
-      };
-      const [propri, altri] = await Promise.all([
-        base().eq("vertical", verticale).order("nome").limit(limite),
-        // Le altre aree solo se si sta cercando qualcosa: senza testo l'elenco sarebbe tutto il listino.
-        t.length >= 2
-          ? base().neq("vertical", verticale).not("vertical", "in", `(${VERTICALI_ESCLUSI.join(",")})`).order("nome").limit(15)
-          : Promise.resolve({ data: [] as unknown[], error: null as { message: string } | null }),
-      ]);
-      if (propri.error) throw new Error(propri.error.message);
-      if (altri.error) throw new Error(altri.error.message);
-      const righe = [...((propri.data ?? []) as RigaFamigliaPicker[]), ...((altri.data ?? []) as RigaFamigliaPicker[])];
-      return righe.filter(eProdottoPrezzabile).map(famigliaInProdotto);
+        if(t) q=q.or(`nome.ilike.%${t}%,codice.ilike.%${t}%`);
+        const {data,error}=await q.order("nome").order("id").range(from,from+pagina-1).abortSignal(signal);
+        if(error) throw new Error(error.message);
+        type Tipo={attivo:boolean;verticali_abilitati:string[]|null};
+        for(const r of (data??[]) as (RigaFamigliaPicker & {macrocategoria_id?:string;tipo?:Tipo;linea?:{tipo?:Tipo}})[]){
+          if(visti.has(r.id)) throw new Error("Listino modificato durante la ricerca. Riprova.");
+          visti.add(r.id);
+          const tipo=r.macrocategoria_id?r.tipo:r.linea?.tipo;
+          if(tipo?.attivo===false || !eProdottoPrezzabile(r))continue;
+          const abilitate=tipo?.verticali_abilitati??[];
+          if(abilitate.length){
+            if(abilitate.some(v=>areaDiVerticale(v)===areaDiVerticale(verticale))) propri.push({...r,vertical:verticale});
+          }else if(areaDiVerticale(r.vertical)===areaDiVerticale(verticale)) propri.push(r);
+          else if(t.length>=2 && altri.length<15 && !VERTICALI_ESCLUSI.includes(areaDiVerticale(r.vertical)??"")) altri.push(r);
+          if(propri.length>=limite)break;
+        }
+        if(!data || data.length<pagina)break;
+      }
+      return [...propri,...altri].map(famigliaInProdotto);
     },
   });
 }

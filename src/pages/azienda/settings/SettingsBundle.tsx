@@ -202,8 +202,8 @@ function motivoErrore(errore: unknown, generico: string): string {
 
 /** «7.900 €»: l'italiano non raggruppa i numeri a quattro cifre da solo, e in tabella servono i punti dei migliaia. */
 // `useGrouping: "always"` è dei browser di oggi ma non è ancora nei tipi della libreria di TypeScript usata qui.
-const euroSenzaCentesimi = (n: number) => new Intl.NumberFormat(intlCampo(), {
-  style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always",
+const euroOfferta = (n: number) => new Intl.NumberFormat(intlCampo(), {
+  style: "currency", currency: "EUR", maximumFractionDigits: 2, useGrouping: "always",
 } as unknown as Intl.NumberFormatOptions).format(n);
 
 function emptyDraft(): DraftBundle {
@@ -362,6 +362,8 @@ export default function SettingsBundle() {
   });
 
   // ── UI state
+  const [prodottoRichiesto, setProdottoRichiesto] = useState(() => new URLSearchParams(window.location.search).get("prodotto"));
+  const daListino = families.find(f => f.id === prodottoRichiesto && f.company_id === companyId && f.attivo);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [draft, setDraft] = useState<DraftBundle>(emptyDraft());
   const [deleteTarget, setDeleteTarget] = useState<Bundle | null>(null);
@@ -424,7 +426,7 @@ export default function SettingsBundle() {
     setDialogOpen(true);
   };
 
-  const addVoce = (type: VoceType) => {
+  const addVoce = (type: VoceType, familyId: string | null = null) => {
     setDraft((prev) => ({
       ...prev,
       voci: [
@@ -432,7 +434,7 @@ export default function SettingsBundle() {
         {
           _key: newKey(),
           type,
-          family_id: null,
+          family_id: familyId,
           prodotto_id: null,
           tariffa_id: null,
           vano_label: "",
@@ -604,6 +606,10 @@ export default function SettingsBundle() {
 
   return (
     <div className="space-y-4">
+      {daListino && puoModificare && <div className="flex items-center justify-between gap-2 rounded-md border bg-muted/30 px-3 py-2 text-sm">
+        <span><strong>{daListino.nome}</strong> · Apri un kit o creane uno per aggiungere il prodotto. Verifica quantità, varianti e prezzo prima di salvare.</span>
+        <Button size="sm" variant="ghost" onClick={()=>setProdottoRichiesto(null)}>Chiudi</Button>
+      </div>}
       {/* Il titolo della pagina lo mette il layout (Listino › scheda «Kit e pacchetti»): qui solo a cosa serve, e i pulsanti. */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <p className="min-w-0 max-w-2xl text-sm text-muted-foreground">
@@ -745,6 +751,7 @@ export default function SettingsBundle() {
                   <TableRow key={b.id} className={!b.attivo ? "opacity-60" : ""}>
                     <TableCell className="font-medium">
                       <div>{b.nome}</div>
+                      {daListino && b.voci?.some(v => v.family_id === daListino.id) && <span className="text-xs text-emerald-700">Prodotto già incluso</span>}
                       {b.descrizione && (
                         <div className="text-xs text-muted-foreground line-clamp-1">{b.descrizione}</div>
                       )}
@@ -756,14 +763,14 @@ export default function SettingsBundle() {
                         <span className="text-muted-foreground">—</span>
                       )}
                     </TableCell>
-                    <TableCell>{b.voci?.length ?? 0}</TableCell>
+                    <TableCell>{b.voci == null ? "—" : b.voci.length || <span className="text-amber-700">{tr("Nessuna voce")}</span>}</TableCell>
                     {isFvVertical && (
                       <>
                         <TableCell className="whitespace-nowrap tabular-nums">
                           {b.fv_kwp != null ? `${Number(b.fv_kwp).toLocaleString(intlCampo())} kWp` : "—"}
                         </TableCell>
                         <TableCell className="whitespace-nowrap tabular-nums">
-                          {b.prezzo_offerta != null ? tr("{prezzo} + IVA", { prezzo: euroSenzaCentesimi(Number(b.prezzo_offerta)) }) : "—"}
+                          {b.prezzo_offerta != null ? tr("{prezzo} + IVA", { prezzo: euroOfferta(Number(b.prezzo_offerta)) }) : "—"}
                         </TableCell>
                       </>
                     )}
@@ -934,7 +941,7 @@ export default function SettingsBundle() {
                     <Label htmlFor="pacchetto-fv-prezzo" className="mb-1 block">{tr("Prezzo offerta (€, IVA esclusa)")}</Label>
                     <Input
                       id="pacchetto-fv-prezzo"
-                      type="number" min={0} step={1} inputMode="decimal"
+                      type="number" min={0} step={0.01} inputMode="decimal"
                       value={draft.prezzo_offerta ?? ""}
                       onChange={(e) =>
                         setDraft((d) => ({ ...d, prezzo_offerta: e.target.value === "" ? null : Number(e.target.value) }))
@@ -1012,6 +1019,11 @@ export default function SettingsBundle() {
                 <h3 className="font-semibold">{tr("Voci del pacchetto")}</h3>
                 <div className="flex flex-wrap items-center gap-2" role="group" aria-labelledby="pacchetto-aggiungi-voce">
                   <span id="pacchetto-aggiungi-voce" className="text-sm text-muted-foreground">{tr("Aggiungi:")}</span>
+                  {daListino && puoModificare && <Button type="button" size="sm"
+                    disabled={draft.voci.some(v => v.family_id === daListino.id)}
+                    onClick={() => addVoce("family", daListino.id)}>
+                    <span className="max-w-60 truncate">{draft.voci.some(v => v.family_id === daListino.id) ? "Già incluso" : "Aggiungi"} · {daListino.nome}</span>
+                  </Button>}
                   <Button type="button" size="sm" variant="outline" onClick={() => addVoce("family")}>
                     <Home className="h-4 w-4 mr-1" aria-hidden="true" /> {tr(TIPI_VOCE.family.nome)}
                   </Button>

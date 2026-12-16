@@ -5,6 +5,7 @@ import type { DiscountRule } from "@/hooks/useDiscountRules";
 import {
   type DatiAnteprimaFv,
   type OpzioniAnteprimaFv,
+  economiaOffertaFv,
   anteprimaFotovoltaico,
   stimaProduzioneFv,
 } from "@/lib/fotovoltaico/anteprima";
@@ -216,4 +217,25 @@ describe("anteprimaFotovoltaico — la testata", () => {
     expect(a.codice).toBeNull();
     expect(a.totaleDocumento).toBeNull();
   });
+});
+
+describe("Fase impianto e totale documento", () => {
+  for (const iva of [0.04, 0.1, 0.22]) {
+    it.each([
+      ["listino", {}, 5000],
+      ["sconto 5%", { sconto_valore: 5 }, 4750],
+      ["limite aziendale", { sconto_valore: 30 }, 4500],
+      ["a corpo", { prezzo_vendita_manuale: 4123.45, sconto_valore: 5 }, 4123.45],
+      ["kit con extra", { kit_bundle_id: "k", kit_prezzo: 6000, prezzo_vendita_manuale: 42,
+        prodotti_extra: [{ descrizione: "Cavo", quantita: 10, prezzo_vendita: 3, prezzo_acquisto: 1 }] }, 7430],
+    ] as const)("%s con IVA " + iva, (_, patch, netto) => {
+      const dati = { ...DATI, ...patch, iva_aliquota: iva, prodotti_extra: [...("prodotti_extra" in patch ? patch.prodotti_extra : [])] };
+      const { prezzo } = economiaOffertaFv(dati, OPZIONI);
+      expect(prezzo.imponibile).toBeCloseTo(netto, 2);
+      expect(prezzo.totale).toBe(Math.round(Math.round(netto * 100) * (100 + Math.round(iva * 100)) / 100) / 100);
+      expect(costruisci(dati).totaleDocumento).toBe(prezzo.totale);
+      if (dati.kit_bundle_id) expect(prezzo.margineEur).toBeNull();
+      else expect(prezzo.margineEur).toBeCloseTo(netto - 3140, 2);
+    });
+  }
 });

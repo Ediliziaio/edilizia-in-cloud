@@ -113,6 +113,7 @@ export function useFamilyMutations() {
 
   const invalidate = (familyId?: string) => {
     qc.invalidateQueries({ queryKey: queryKeys.articleFamilies.all });
+    void qc.invalidateQueries({ queryKey: ["prodotti-listino-computo", companyId] });
     // Prezzi e varianti cambiati arrivano subito anche nei preventivi serramenti aperti.
     invalidaListinoNelPreventivatore(qc);
     if (familyId) {
@@ -142,16 +143,20 @@ export function useFamilyMutations() {
   });
 
   const updateFamily = useMutation({
-    mutationFn: async (args: { id: string; patch: FamilyUpdate }) => {
+    mutationFn: async (args: { id: string; patch: FamilyUpdate; expectedUpdatedAt?: string }) => {
       if (!companyId) throw new Error("Azienda non identificata");
       validateFamilyEconomics(args.patch);
-      const { data, error } = await supabase
-        .from("article_families")
+      let richiesta = supabase.from("article_families")
         .update(serializzaFamiglia(args.patch))
-        .eq("id", args.id)
-        .eq("company_id", companyId)
-        .select("*")
-        .single();
+        .eq("id", args.id).eq("company_id", companyId);
+      if (args.expectedUpdatedAt) {
+        richiesta = richiesta.eq("updated_at", args.expectedUpdatedAt).is("deleted_at", null);
+      }
+      const { data, error } = await richiesta.select("*").single();
+      if (args.expectedUpdatedAt && error?.code === "PGRST116") {
+        invalidate(args.id);
+        throw new Error("Prodotto modificato o non più disponibile. Copia il testo e riapri la scheda aggiornata.");
+      }
       if (error) throw erroreDb(error);
       return data as unknown as ArticleFamily;
     },

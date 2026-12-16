@@ -24,3 +24,20 @@ export function impostaLunghezzaLatoFv(punti: PuntoFv[], lato: number, metri: nu
   if (!poligonoValido(next) || next.some(p => Math.abs(p.x) > 400 || Math.abs(p.y) > 400)) throw Error("Questa quota crea un contorno non valido: controlla i vertici vicini.");
   return next;
 }
+
+// Proietta sul segmento, mai sul prolungamento del bordo.
+export function bordoVicino(p: PuntoFv, falde: {punti:PuntoFv[]}[], soglia:number) {
+  let punto: PuntoFv | undefined;
+  for (const {punti} of falde) {
+    for(let i=0;i<punti.length;i++){
+      const a=punti[i], b=punti[(i+1)%punti.length];
+      const dx=b.x-a.x,dy=b.y-a.y;
+      const t=((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy);
+      if(!(t>0 && t<1))continue;
+      const q={x:a.x+t*dx,y:a.y+t*dy};
+      const d=Math.hypot(p.x-q.x,p.y-q.y);
+      if(d<soglia){punto=q;soglia=d}
+    }
+  }
+  return punto;
+}

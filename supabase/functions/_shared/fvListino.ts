@@ -50,3 +50,21 @@ export async function conDescrizioniFv(db: any, azienda: string, articoli: Recor
     return testo ? {...a, descrizione_estesa: testo} : a;
   });
 }
+
+/** In tabella il nome resta in evidenza anche quando la riga è stata salvata come "nome — testo". */
+export function voceExtraKitFv(
+  riga: Record<string, unknown>, articolo: Record<string, unknown> | undefined,
+  immagini: ReadonlyMap<string, string>,
+) {
+  const testo = (v: unknown) => typeof v === "string" ? v.trim() : "";
+  const [nome, ...parti] = testo(riga.descrizione).split(" — ");
+  const dettaglio = testo(articolo?.descrizione_estesa) || testo(articolo?.descrizione_lunga) || parti.join(" — ");
+  const url = testo(articolo?.immagine_url) || testo(articolo?.image_url) || testo(articolo?.foto_url);
+  return {
+    descrizione: "Extra · " + (nome || testo(articolo?.descrizione) || "Prodotto"),
+    dettaglio: dettaglio && dettaglio !== nome ? dettaglio : undefined,
+    foto: url ? immagini.get(url) ?? url : null,
+    quantita: Number(riga.quantita),
+    unita: unitaFv(testo(riga.unita_misura)),
+  };
+}
