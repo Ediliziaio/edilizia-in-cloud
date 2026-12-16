@@ -1606,7 +1606,8 @@ function pageTetto3D(d: FvPdfTemplateData, pageN: number, total: number, da: num
     <div class="eyebrow">Il tuo tetto · volume e misure</div>
     <h1 class="page-title">Le tue falde,<br/>anche in 3D.</h1>
     <p class="page-subtitle">Stessi contorni e stessi ${tetto.pannelli.length} pannelli del progetto. ${da ? `Dettaglio falde ${da + 1}–${Math.min(da + 6, tetto.falde.length)}.` : ""}</p>
-      ${tavolaConFoto(d, piano, svgTettoDocumento(tetto, "3d", 0, !!piano.industriale || d.cliente.tipologia_immobile === "capannone"), "96mm")}
+      ${tavolaConFoto(d, piano, svgTettoDocumento(tetto, "3d", 0, !!piano.industriale || d.cliente.tipologia_immobile === "capannone", d.satellite_tetto, da), "96mm")}
+      ${d.satellite_tetto?.solar ? '<p style="font-size:8pt;color:#475569">Google Maps · Source: Includes solar data from Google. Ortofoto sulle falde coperte. Facciate illustrative.</p>' : ''}
     <style>.fv-roof-table{width:100%;border-collapse:collapse;font-size:8pt;line-height:1.3;table-layout:fixed;margin:3mm 0}.fv-roof-table th,.fv-roof-table td{padding:2mm 1.5mm;text-align:left;border-bottom:1px solid #dce5eb;overflow-wrap:anywhere}.fv-roof-table th{color:#fff;font-size:7.5pt}.fv-roof-table th:first-child{width:29%}</style>
     ${tabellaFaldeDocumento(tetto, da)}
     <p style="font-size:8pt;line-height:1.4;color:#64748b">Superficie = area sulla falda inclinata. Azimut: nord 0°, est 90°, sud 180°. * Pendenza stimata, da verificare. Altezza alla gronda ${fmtNum(tetto.altezza, 1)} m${piano.schema3d ? ", inserita nel modello" : ", illustrativa"}. ${escHtml(statoMisureFv(piano).testo)}</p>
@@ -2917,7 +2918,7 @@ function renderFvPdfHtmlBase(d: FvPdfTemplateData): string {
     cliente:{nome:d.cliente.nome,cognome:d.cliente.cognome,nome_completo:nomeCommittenti(d.cliente)},
     azienda:{ragione_sociale:d.azienda.name,email:d.azienda.email??'',telefono:d.azienda.phone??''},
     cantiere:{indirizzo:indirizzoCompleto(d.cliente)},
-    preventivo:{numero:d.progetto.numero,data:fmtData(d.progetto.creato_il),totale:fmtEur(d.costi.prezzo_vendita_iva_inclusa, 2),piano_pagamenti:plainText((d.template as {condizioni_pagamento_testo?:string}).condizioni_pagamento_testo)||'come da piano di pagamento concordato'},
+    preventivo:{numero:d.progetto.numero,iva:String(d.costi.iva_perc).replace(".",",")+"%",data:fmtData(d.progetto.creato_il),totale:fmtEur(d.costi.prezzo_vendita_iva_inclusa, 2),piano_pagamenti:plainText((d.template as {condizioni_pagamento_testo?:string}).condizioni_pagamento_testo)||'come da piano di pagamento concordato'},
   })}};
   if(d.economia_azienda||d.economia_azienda_richiesta)d={...d,finanziamento:null,modalita_pagamento:null,costi:{...d.costi,detrazione_eur:0,detrazione_perc:0,costo_netto_dopo_detrazione:d.costi.prezzo_vendita_iva_inclusa}};
   if(d.economia_azienda&&modelloAzienda(d.template)){

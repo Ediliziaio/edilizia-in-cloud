@@ -125,8 +125,9 @@ describe("fotovoltaico PDF template", () => {
   });
   it('risolve i campi del contratto anche nell’anteprima locale senza invocare il server',()=>{
     const data=basePdfData();
-    data.template={...data.template,condizioni_legali_attivo:true,condizioni_legali_testo:'<p>Cliente {{cliente.nome_completo}} · Preventivo {{preventivo.numero}}</p>'};
+    data.template={...data.template,condizioni_legali_attivo:true,condizioni_legali_testo:'<p>Cliente {{cliente.nome_completo}} · Preventivo {{preventivo.numero}} (IVA {{preventivo.iva}})</p>'};
     const html=renderFvPdfHtml(data);
+    expect(html).toContain(`(IVA ${data.costi.iva_perc}%)`);
     expect(html).not.toContain('{{cliente.nome_completo}}');
     expect(html).not.toContain('{{preventivo.numero}}');
     expect(html).toContain(`${data.cliente.nome} ${data.cliente.cognome}`);

@@ -327,7 +327,7 @@ Deno.serve(async (req: Request) => {
     const senzaMappa = preventivoSenzaMappa(prog.layout_overlay) || !!disegnoCommerciale;
     const googleMapsKey = senzaMappa ? "" : (await getPlatformSetting("google_maps_api_key", "GOOGLE_MAPS_API_KEY")) || "";
     let satelliteTetto: SatelliteDocumentoFv | null = null;
-    if (disegnoCommerciale && vistePdfTetto(disegnoCommerciale).satellite) {
+    if (disegnoCommerciale && (vistePdfTetto(disegnoCommerciale).satellite || (vistePdfTetto(disegnoCommerciale).treD && disegnoCommerciale.mappa?.fotoSolar))) {
       const vista = inquadraturaSatellitePdf(disegnoCommerciale);
       // La mappa viene caricata dall'SDK JavaScript ufficiale nell'app prima
       // dell'anteprima e della stampa. Non scarica né conserva tile o chiavi.

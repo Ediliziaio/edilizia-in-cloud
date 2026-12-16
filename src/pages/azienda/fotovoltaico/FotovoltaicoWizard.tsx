@@ -1441,13 +1441,18 @@ function FotovoltaicoWizard() {
           } as never,
         });
       }
+      const primaDelCalcolo = configurationVersionRef.current;
       const { data: result, error } = await supabase.functions.invoke(
         "fv-calcolo-finanziario",
-        { body: { progetto_id: progettoId } },
+        { body: { progetto_id: progettoId, versione_attesa: !readOnlyMode && primaDelCalcolo?.projectId === progettoId ? primaDelCalcolo.updatedAt : undefined } },
       );
       // Il messaggio vero (es. «Progetto non trovato») sta nel corpo della risposta, non in `error.message`.
       if (error) throw new Error(await edgeErrorMessage(error, "Calcolo non riuscito"));
       if (!mountedRef.current) return null;
+      const versione = result?.versione_progetto;
+      if (versione?.id === progettoId && versione.updated_at && configurationVersionRef.current === primaDelCalcolo) {
+        configurationVersionRef.current = { projectId: progettoId, updatedAt: versione.updated_at };
+      }
       setScenarioFin(result as Record<string, unknown>);
       setCompletedSteps((s) => new Set(s).add(6));
       // Nota clamp server-side: se lo sconto richiesto superava le regole

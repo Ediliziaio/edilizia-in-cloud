@@ -83,3 +83,16 @@ it("sposta il tetto intero nel PDF conservando le pose su entrambe le falde", as
     expect(p.y).toBeCloseTo(originali[i].punti[j].y-2,5);
   }));
 });
+
+it("proietta l'ortofoto soltanto sulla falda coperta, senza alterare la pianta",()=>{
+  const m=mappa(), geo=geometriaTettoDocumento(pianoDaMappaFv(m,modulo))!;
+  const foto:NonNullable<Parameters<typeof svgTettoDocumento>[4]>={
+    img:"data:image/jpeg;base64,/9j/2Q==",centro:m.origine,zoom:20,w:640,h:440,provider:"google",
+    solar:{path:"demo/tetto.jpg",larghezza:640,altezza:440,data:"2025-07-09",qualita:"HIGH",risoluzione:.1,
+      angoli:[{lat:45.001,lng:8.999},{lat:45.001,lng:9.001},{lat:44.999,lng:8.999}]}
+  };
+  expect(svgTettoDocumento(geo,"3d",0,false,foto)).toContain('fill="url(#fv-ortofoto-0-0)"');
+  expect(svgTettoDocumento(geo,"pianta",0,false,foto)).toBe(svgTettoDocumento(geo,"pianta"));
+  foto.solar!.angoli.forEach(p=>p.lat+=1);
+  expect(svgTettoDocumento(geo,"3d",0,false,foto)).not.toContain('fill="url(#fv-ortofoto-');
+});
